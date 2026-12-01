@@ -95,7 +95,7 @@ namespace ccm::_internal::support::traits
 #ifdef __STDCPP_BFLOAT16_T__
 	template <> struct internal_is_floating_point_helper<__gnu_cxx::__bfloat16_t> : public std::true_type{};
 #endif
-#ifdef CCM_TYPES_HAS_FLOAT128
+#if defined(CCM_TYPES_HAS_FLOAT128) && !defined(CCM_TYPES_FLOAT128_IS_LONG_DOUBLE)
 	template <> struct internal_is_floating_point_helper<types::float128> : std::true_type{};
 #endif
 

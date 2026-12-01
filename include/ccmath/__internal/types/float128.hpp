@@ -34,6 +34,7 @@ namespace ccm::_internal::types
 // If neither _Float128 nor __float128 are available, check if long double is 128 bits.
 #elif (LDBL_MANT_DIG == 113)
 	#define CCM_TYPES_HAS_FLOAT128
+	#define CCM_TYPES_FLOAT128_IS_LONG_DOUBLE
 	using float128 = long double;
 #endif
 

@@ -47,7 +47,7 @@ def _content_hash(text):
 
 
 def _rewrite_powf_impl(content, variant_name):
-    """Keep ccm::gen::impl::internal::impl for data-table linkage. Add asmlab entry."""
+    """Keep ccm::_internal::gen::impl::internal::impl for data-table linkage. Add asmlab entry."""
     import re
     content = re.sub(
         r"\n\tconstexpr float powf_impl\(float base, float exp\) noexcept\s*\{"
@@ -61,14 +61,14 @@ def _rewrite_powf_impl(content, variant_name):
         "\nnamespace asmlab { namespace variant { namespace powf_impl { "
         "namespace %s {\n"
         "float powf_impl(float base, float exp) noexcept {\n"
-        "\treturn ::ccm::gen::impl::internal::impl::powf_impl(base, exp);\n"
+        "\treturn ::ccm::_internal::gen::impl::internal::impl::powf_impl(base, exp);\n"
         "}\n"
         "} } } }\n" % variant_name
     )
-    if "} // namespace ccm::gen::impl" in content:
+    if "} // namespace ccm::_internal::gen::impl" in content:
         content = content.replace(
-            "} // namespace ccm::gen::impl",
-            "} // namespace ccm::gen::impl" + entry,
+            "} // namespace ccm::_internal::gen::impl",
+            "} // namespace ccm::_internal::gen::impl" + entry,
         )
     else:
         content = content + entry
@@ -76,18 +76,15 @@ def _rewrite_powf_impl(content, variant_name):
 
 
 def _rewrite_sqrt_rt(content, variant_name):
-    """Rewrite ccm::rt sqrt_rt into isolated variant namespace."""
-    marker = "namespace ccm::rt::simd_impl"
+    """Rewrite ccm::_internal::rt sqrt_rt into isolated variant namespace."""
+    marker = "namespace ccm::_internal::rt"
     idx = content.find(marker)
     if idx == -1:
-        C.fail("sqrt_rt candidate rewrite failed: missing ccm::rt::simd_impl")
+        C.fail("sqrt_rt candidate rewrite failed: missing ccm::_internal::rt")
     header = content[:idx]
     body = content[idx:]
-    body = body.replace("namespace ccm::rt::simd_impl", "namespace ccm_rt_simd_impl")
-    body = body.replace("} // namespace ccm::rt::simd_impl", "} // namespace ccm_rt_simd_impl")
-    body = body.replace("namespace ccm::rt\n{", "namespace ccm_rt {")
-    body = body.replace("} // namespace ccm::rt", "} // namespace ccm_rt")
-    body = body.replace("simd_impl::", "ccm_rt_simd_impl::")
+    body = body.replace("namespace ccm::_internal::rt\n{", "namespace ccm_rt {\nusing namespace ::ccm::_internal;")
+    body = body.replace("} // namespace ccm::_internal::rt", "} // namespace ccm_rt")
     open_ns = "namespace asmlab { namespace variant { namespace sqrt { namespace %s {\n" % (
         variant_name)
     close_ns = "\n} } } } // namespace asmlab variant sqrt\n"

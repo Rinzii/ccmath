@@ -138,6 +138,7 @@ TEST(CcmathMathConstexprSmokeTest, DomainAndSpecialInputs)
 	static_assert(ccm::isnan(ccm::pow(-1.0, 0.5)));
 	static_assert(ccm::tgamma(0.0) == std::numeric_limits<double>::infinity());
 	static_assert(ccm::ilogb(0.0) == FP_ILOGB0);
+	static_assert(ccm::ilogb(std::numeric_limits<double>::quiet_NaN()) == FP_ILOGBNAN);
 
 	// sin/cos of an infinity is a domain error. The generic kernel must yield a NaN that is
 	// usable in a constant expression. The old code built it as x + quiet_nan, which constant

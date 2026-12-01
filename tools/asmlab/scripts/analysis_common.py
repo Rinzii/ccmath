@@ -41,7 +41,7 @@ def attribution_layer(path):
     p = path.replace("\\", "/")
     if "out/asmlab" in p and "harness" in p:
         return "harness"
-    if "include/ccmath/internal/" in p:
+    if "include/ccmath/__internal/" in p or ("include/ccmath/" in p and "/__" in p.split("include/ccmath/", 1)[1]):
         return "ccmath_internal"
     if "include/ccmath/" in p:
         return "ccmath_public"

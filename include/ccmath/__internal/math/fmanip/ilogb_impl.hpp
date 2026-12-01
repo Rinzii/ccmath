@@ -25,8 +25,11 @@ namespace ccm::_internal::impl
 
 	constexpr int fp_ilogb0() noexcept
 	{
-#ifdef FP_ILOGB0
+#if defined(FP_ILOGB0)
 		return FP_ILOGB0;
+#elif defined(__GLIBC__) && !(defined(__x86_64__) || defined(__i386__) || defined(__m68k__))
+		// glibc uses -INT_MAX outside x86 and m68k (bits/fp-logb.h).
+		return -INT_MAX;
 #else
 		return INT_MIN;
 #endif
@@ -34,8 +37,11 @@ namespace ccm::_internal::impl
 
 	constexpr int fp_ilogbnan() noexcept
 	{
-#ifdef FP_ILOGBNAN
+#if defined(FP_ILOGBNAN)
 		return FP_ILOGBNAN;
+#elif defined(__GLIBC__) && !(defined(__x86_64__) || defined(__i386__))
+		// glibc uses INT_MAX outside x86 (bits/fp-logb.h).
+		return INT_MAX;
 #else
 		return INT_MIN;
 #endif

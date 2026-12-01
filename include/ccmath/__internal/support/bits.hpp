@@ -352,7 +352,7 @@ namespace ccm::_internal::support
 			}
 		}
 
-		return zero_bits;
+		return static_cast<int>(zero_bits);
 	}
 #endif // CCM_HAS_BUILTIN(__builtin_clzg)
 

@@ -29,7 +29,8 @@ are exact or not implemented at every type so they stay one row each.
 
 Only binary32 is measured. Its sweep is exhaustive over all bit patterns so the max is a proven worst case. binary64 and long double are pending.
 
-The Tested kernel column names the symbol that runs. Generic kernels are templates so one symbol instantiates at each type (ccm::gen::pow_gen<float>, ccm::gen::
+The Tested kernel column names the symbol that runs. Generic kernels are templates so one symbol instantiates at each type (ccm::_internal::gen::pow_gen<float>,
+ccm::_internal::gen::
 pow_gen<double>). asin, acos, atan, tgamma and lgamma have separate float and double functions with no long double kernel so their long double variant uses the
 double one.
 
@@ -85,29 +86,29 @@ Function classes and the measured-function list live in tools/ulp_status_registr
 
 ### Exponential
 
-| Variant              | Class   | Max ULP | Avg ULP  | Tested kernel                    | Notes |
-|----------------------|---------|---------|----------|----------------------------------|-------|
-| expf (binary32)      | Bounded | 1       | 7.62e-05 | ccm::gen::exp_gen<float>         |       |
-| exp (binary64)       | Bounded | pending | pending  | ccm::gen::exp_gen<double>        |       |
-| expl (long double)   | Bounded | pending | pending  | ccm::gen::exp_gen<long double>   |       |
-| exp2f (binary32)     | Bounded | pending | pending  | ccm::gen::exp2_gen<float>        |       |
-| exp2 (binary64)      | Bounded | pending | pending  | ccm::gen::exp2_gen<double>       |       |
-| exp2l (long double)  | Bounded | pending | pending  | ccm::gen::exp2_gen<long double>  |       |
-| expm1f (binary32)    | Bounded | pending | pending  | ccm::gen::expm1_gen<float>       |       |
-| expm1 (binary64)     | Bounded | pending | pending  | ccm::gen::expm1_gen<double>      |       |
-| expm1l (long double) | Bounded | pending | pending  | ccm::gen::expm1_gen<long double> |       |
-| logf (binary32)      | Bounded | pending | pending  | ccm::gen::log_gen<float>         |       |
-| log (binary64)       | Bounded | pending | pending  | ccm::gen::log_gen<double>        |       |
-| logl (long double)   | Bounded | pending | pending  | ccm::gen::log_gen<long double>   |       |
-| log1pf (binary32)    | Bounded | 2       | 0.00453  | ccm::gen::log1p_gen<float>       |       |
-| log1p (binary64)     | Bounded | pending | pending  | ccm::gen::log1p_gen<double>      |       |
-| log1pl (long double) | Bounded | pending | pending  | ccm::gen::log1p_gen<long double> |       |
-| log2f (binary32)     | Bounded | pending | pending  | ccm::gen::log2_gen<float>        |       |
-| log2 (binary64)      | Bounded | pending | pending  | ccm::gen::log2_gen<double>       |       |
-| log2l (long double)  | Bounded | pending | pending  | ccm::gen::log2_gen<long double>  |       |
-| log10f (binary32)    | Bounded | pending | pending  | ccm::gen::log10_gen<float>       |       |
-| log10 (binary64)     | Bounded | pending | pending  | ccm::gen::log10_gen<double>      |       |
-| log10l (long double) | Bounded | pending | pending  | ccm::gen::log10_gen<long double> |       |
+| Variant              | Class   | Max ULP | Avg ULP  | Tested kernel                               | Notes |
+|----------------------|---------|---------|----------|---------------------------------------------|-------|
+| expf (binary32)      | Bounded | 1       | 7.62e-05 | ccm::_internal::gen::exp_gen<float>         |       |
+| exp (binary64)       | Bounded | pending | pending  | ccm::_internal::gen::exp_gen<double>        |       |
+| expl (long double)   | Bounded | pending | pending  | ccm::_internal::gen::exp_gen<long double>   |       |
+| exp2f (binary32)     | Bounded | pending | pending  | ccm::_internal::gen::exp2_gen<float>        |       |
+| exp2 (binary64)      | Bounded | pending | pending  | ccm::_internal::gen::exp2_gen<double>       |       |
+| exp2l (long double)  | Bounded | pending | pending  | ccm::_internal::gen::exp2_gen<long double>  |       |
+| expm1f (binary32)    | Bounded | pending | pending  | ccm::_internal::gen::expm1_gen<float>       |       |
+| expm1 (binary64)     | Bounded | pending | pending  | ccm::_internal::gen::expm1_gen<double>      |       |
+| expm1l (long double) | Bounded | pending | pending  | ccm::_internal::gen::expm1_gen<long double> |       |
+| logf (binary32)      | Bounded | pending | pending  | ccm::_internal::gen::log_gen<float>         |       |
+| log (binary64)       | Bounded | pending | pending  | ccm::_internal::gen::log_gen<double>        |       |
+| logl (long double)   | Bounded | pending | pending  | ccm::_internal::gen::log_gen<long double>   |       |
+| log1pf (binary32)    | Bounded | 2       | 0.00453  | ccm::_internal::gen::log1p_gen<float>       |       |
+| log1p (binary64)     | Bounded | pending | pending  | ccm::_internal::gen::log1p_gen<double>      |       |
+| log1pl (long double) | Bounded | pending | pending  | ccm::_internal::gen::log1p_gen<long double> |       |
+| log2f (binary32)     | Bounded | pending | pending  | ccm::_internal::gen::log2_gen<float>        |       |
+| log2 (binary64)      | Bounded | pending | pending  | ccm::_internal::gen::log2_gen<double>       |       |
+| log2l (long double)  | Bounded | pending | pending  | ccm::_internal::gen::log2_gen<long double>  |       |
+| log10f (binary32)    | Bounded | pending | pending  | ccm::_internal::gen::log10_gen<float>       |       |
+| log10 (binary64)     | Bounded | pending | pending  | ccm::_internal::gen::log10_gen<double>      |       |
+| log10l (long double) | Bounded | pending | pending  | ccm::_internal::gen::log10_gen<long double> |       |
 
 ### Float manipulation
 
@@ -149,20 +150,20 @@ Function classes and the measured-function list live in tools/ulp_status_registr
 
 ### Power
 
-| Variant              | Class             | Max ULP | Avg ULP | Tested kernel                   | Notes                                                                                                                              |
-|----------------------|-------------------|---------|---------|---------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
-| cbrtf (binary32)     | Bounded           | 1       | 0.296   | ccm::gen::cbrt_gen<float>       |                                                                                                                                    |
-| cbrt (binary64)      | Bounded           | pending | pending | ccm::gen::cbrt_gen<double>      |                                                                                                                                    |
-| cbrtl (long double)  | Bounded           | pending | pending | ccm::gen::cbrt_gen<long double> |                                                                                                                                    |
-| hypotf (binary32)    | Bounded           | pending | pending |                                 | Binary argument. Measurement is pending a binary sweep harness.                                                                    |
-| hypot (binary64)     | Bounded           | pending | pending |                                 |                                                                                                                                    |
-| hypotl (long double) | Bounded           | pending | pending |                                 |                                                                                                                                    |
-| powf (binary32)      | Bounded           | 0       | 0       | ccm::gen::pow_gen<float>        | Binary, so sampled over the finite-result band and broad bit patterns rather than exhaustive. See the pow campaign appendix below. |
-| pow (binary64)       | Bounded           | pending | pending | ccm::gen::pow_gen<double>       |                                                                                                                                    |
-| powl (long double)   | Bounded           | pending | pending | ccm::gen::pow_gen<long double>  |                                                                                                                                    |
-| sqrtf (binary32)     | Correctly rounded | 0       | 0       | ccm::gen::sqrt_gen<float>       | Correctly rounded by IEEE 754.                                                                                                     |
-| sqrt (binary64)      | Correctly rounded | pending | pending | ccm::gen::sqrt_gen<double>      |                                                                                                                                    |
-| sqrtl (long double)  | Correctly rounded | pending | pending | ccm::gen::sqrt_gen<long double> |                                                                                                                                    |
+| Variant              | Class             | Max ULP | Avg ULP | Tested kernel                              | Notes                                                                                                                              |
+|----------------------|-------------------|---------|---------|--------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
+| cbrtf (binary32)     | Bounded           | 1       | 0.296   | ccm::_internal::gen::cbrt_gen<float>       |                                                                                                                                    |
+| cbrt (binary64)      | Bounded           | pending | pending | ccm::_internal::gen::cbrt_gen<double>      |                                                                                                                                    |
+| cbrtl (long double)  | Bounded           | pending | pending | ccm::_internal::gen::cbrt_gen<long double> |                                                                                                                                    |
+| hypotf (binary32)    | Bounded           | pending | pending |                                            | Binary argument. Measurement is pending a binary sweep harness.                                                                    |
+| hypot (binary64)     | Bounded           | pending | pending |                                            |                                                                                                                                    |
+| hypotl (long double) | Bounded           | pending | pending |                                            |                                                                                                                                    |
+| powf (binary32)      | Bounded           | 0       | 0       | ccm::_internal::gen::pow_gen<float>        | Binary, so sampled over the finite-result band and broad bit patterns rather than exhaustive. See the pow campaign appendix below. |
+| pow (binary64)       | Bounded           | pending | pending | ccm::_internal::gen::pow_gen<double>       |                                                                                                                                    |
+| powl (long double)   | Bounded           | pending | pending | ccm::_internal::gen::pow_gen<long double>  |                                                                                                                                    |
+| sqrtf (binary32)     | Correctly rounded | 0       | 0       | ccm::_internal::gen::sqrt_gen<float>       | Correctly rounded by IEEE 754.                                                                                                     |
+| sqrt (binary64)      | Correctly rounded | pending | pending | ccm::_internal::gen::sqrt_gen<double>      |                                                                                                                                    |
+| sqrtl (long double)  | Correctly rounded | pending | pending | ccm::_internal::gen::sqrt_gen<long double> |                                                                                                                                    |
 
 ### Special functions
 
@@ -192,43 +193,43 @@ Function classes and the measured-function list live in tools/ulp_status_registr
 
 ### Trigonometric
 
-| Variant              | Class   | Max ULP | Avg ULP  | Tested kernel                    | Notes                                                           |
-|----------------------|---------|---------|----------|----------------------------------|-----------------------------------------------------------------|
-| acosf (binary32)     | Bounded | pending | pending  | ccm::internal::impl::acos_float  |                                                                 |
-| acos (binary64)      | Bounded | pending | pending  | ccm::internal::impl::acos_double |                                                                 |
-| acosl (long double)  | Bounded | pending | pending  | ccm::internal::impl::acos_double |                                                                 |
-| asinf (binary32)     | Bounded | pending | pending  | ccm::internal::impl::asin_float  |                                                                 |
-| asin (binary64)      | Bounded | pending | pending  | ccm::internal::impl::asin_double |                                                                 |
-| asinl (long double)  | Bounded | pending | pending  | ccm::internal::impl::asin_double |                                                                 |
-| atanf (binary32)     | Bounded | 1       | 4.67e-10 | ccm::internal::impl::atan_float  |                                                                 |
-| atan (binary64)      | Bounded | pending | pending  | ccm::internal::impl::atan_double |                                                                 |
-| atanl (long double)  | Bounded | pending | pending  | ccm::internal::impl::atan_double |                                                                 |
-| atan2f (binary32)    | Bounded | pending | pending  |                                  | Binary argument. Measurement is pending a binary sweep harness. |
-| atan2 (binary64)     | Bounded | pending | pending  |                                  |                                                                 |
-| atan2l (long double) | Bounded | pending | pending  |                                  |                                                                 |
-| cosf (binary32)      | Bounded | pending | pending  | ccm::gen::cos_gen<float>         |                                                                 |
-| cos (binary64)       | Bounded | pending | pending  | ccm::gen::cos_gen<double>        |                                                                 |
-| cosl (long double)   | Bounded | pending | pending  | ccm::gen::cos_gen<long double>   |                                                                 |
-| sinf (binary32)      | Bounded | pending | pending  | ccm::gen::sin_gen<float>         |                                                                 |
-| sin (binary64)       | Bounded | pending | pending  | ccm::gen::sin_gen<double>        |                                                                 |
-| sinl (long double)   | Bounded | pending | pending  | ccm::gen::sin_gen<long double>   |                                                                 |
-| tanf (binary32)      | Bounded | pending | pending  | ccm::gen::tan_gen<float>         |                                                                 |
-| tan (binary64)       | Bounded | pending | pending  | ccm::gen::tan_gen<double>        |                                                                 |
-| tanl (long double)   | Bounded | pending | pending  | ccm::gen::tan_gen<long double>   |                                                                 |
+| Variant              | Class   | Max ULP | Avg ULP  | Tested kernel                             | Notes                                                           |
+|----------------------|---------|---------|----------|-------------------------------------------|-----------------------------------------------------------------|
+| acosf (binary32)     | Bounded | pending | pending  | ccm::_internal::impl::acos_float          |                                                                 |
+| acos (binary64)      | Bounded | pending | pending  | ccm::_internal::impl::acos_double         |                                                                 |
+| acosl (long double)  | Bounded | pending | pending  | ccm::_internal::impl::acos_double         |                                                                 |
+| asinf (binary32)     | Bounded | pending | pending  | ccm::_internal::impl::asin_float          |                                                                 |
+| asin (binary64)      | Bounded | pending | pending  | ccm::_internal::impl::asin_double         |                                                                 |
+| asinl (long double)  | Bounded | pending | pending  | ccm::_internal::impl::asin_double         |                                                                 |
+| atanf (binary32)     | Bounded | 1       | 4.67e-10 | ccm::_internal::impl::atan_float          |                                                                 |
+| atan (binary64)      | Bounded | pending | pending  | ccm::_internal::impl::atan_double         |                                                                 |
+| atanl (long double)  | Bounded | pending | pending  | ccm::_internal::impl::atan_double         |                                                                 |
+| atan2f (binary32)    | Bounded | pending | pending  |                                           | Binary argument. Measurement is pending a binary sweep harness. |
+| atan2 (binary64)     | Bounded | pending | pending  |                                           |                                                                 |
+| atan2l (long double) | Bounded | pending | pending  |                                           |                                                                 |
+| cosf (binary32)      | Bounded | pending | pending  | ccm::_internal::gen::cos_gen<float>       |                                                                 |
+| cos (binary64)       | Bounded | pending | pending  | ccm::_internal::gen::cos_gen<double>      |                                                                 |
+| cosl (long double)   | Bounded | pending | pending  | ccm::_internal::gen::cos_gen<long double> |                                                                 |
+| sinf (binary32)      | Bounded | pending | pending  | ccm::_internal::gen::sin_gen<float>       |                                                                 |
+| sin (binary64)       | Bounded | pending | pending  | ccm::_internal::gen::sin_gen<double>      |                                                                 |
+| sinl (long double)   | Bounded | pending | pending  | ccm::_internal::gen::sin_gen<long double> |                                                                 |
+| tanf (binary32)      | Bounded | pending | pending  | ccm::_internal::gen::tan_gen<float>       |                                                                 |
+| tan (binary64)       | Bounded | pending | pending  | ccm::_internal::gen::tan_gen<double>      |                                                                 |
+| tanl (long double)   | Bounded | pending | pending  | ccm::_internal::gen::tan_gen<long double> |                                                                 |
 
 ### Miscellaneous
 
-| Variant               | Class   | Max ULP | Avg ULP | Tested kernel                | Notes                                                                                                               |
-|-----------------------|---------|---------|---------|------------------------------|---------------------------------------------------------------------------------------------------------------------|
-| tgammaf (binary32)    | Bounded | pending | pending | ccm::internal::gamma_float   | Listed as gamma in earlier status docs.                                                                             |
-| tgamma (binary64)     | Bounded | pending | pending | ccm::internal::gamma_double  |                                                                                                                     |
-| tgammal (long double) | Bounded | pending | pending | ccm::internal::gamma_double  |                                                                                                                     |
-| lerp (binary32)       | Bounded | pending | pending |                              | Ternary argument, and a C++ template with no f or l suffix variant. Measurement is pending a ternary sweep harness. |
-| lerp (binary64)       | Bounded | pending | pending |                              |                                                                                                                     |
-| lerp (long double)    | Bounded | pending | pending |                              |                                                                                                                     |
-| lgammaf (binary32)    | Bounded | pending | pending | ccm::internal::lgamma_float  |                                                                                                                     |
-| lgamma (binary64)     | Bounded | pending | pending | ccm::internal::lgamma_double |                                                                                                                     |
-| lgammal (long double) | Bounded | pending | pending | ccm::internal::lgamma_double |                                                                                                                     |
+| Variant               | Class   | Max ULP | Avg ULP | Tested kernel                 | Notes                                                                                                               |
+|-----------------------|---------|---------|---------|-------------------------------|---------------------------------------------------------------------------------------------------------------------|
+| tgammaf (binary32)    | Bounded | pending | pending | ccm::_internal::gamma_float   | Listed as gamma in earlier status docs.                                                                             |
+| tgamma (binary64)     | Bounded | pending | pending | ccm::_internal::gamma_double  |                                                                                                                     |
+| tgammal (long double) | Bounded | pending | pending | ccm::_internal::gamma_double  |                                                                                                                     |
+| lerp (binary32)       | Bounded | pending | pending |                               | Ternary argument, and a C++ template with no f or l suffix variant. Measurement is pending a ternary sweep harness. |
+| lerp (binary64)       | Bounded | pending | pending |                               |                                                                                                                     |
+| lerp (long double)    | Bounded | pending | pending |                               |                                                                                                                     |
+| lgammaf (binary32)    | Bounded | pending | pending | ccm::_internal::lgamma_float  |                                                                                                                     |
+| lgamma (binary64)     | Bounded | pending | pending | ccm::_internal::lgamma_double |                                                                                                                     |
+| lgammal (long double) | Bounded | pending | pending | ccm::_internal::lgamma_double |                                                                                                                     |
 
 <!-- END GENERATED -->
 

@@ -27,15 +27,15 @@ TEMPLATE = (SHOWCASE / "common" / "compile" / "probe_template.cpp.in").read_text
 CCMATH_PATHS = {
     "sqrt": [
         ("ccmath/public_default", '#include "ccmath/math/power/sqrt.hpp"', "ccm::sqrt({x})"),
-        ("ccmath/generic_gen", '#include "ccmath/internal/math/generic/func/power/sqrt_gen.hpp"', "ccm::gen::sqrt_gen<double>({x})"),
-        ("ccmath/runtime_rt", '#include "ccmath/internal/math/runtime/func/power/sqrt_rt.hpp"', "ccm::rt::sqrt_rt<double>({x})"),
-        ("ccmath/runtime_simd", '#include "ccmath/internal/math/runtime/simd/func/catalog.hpp"\n#include "ccmath/internal/math/runtime/func/rt_dispatch.hpp"', "ccm::rt::simd_impl::sqrt_simd_impl({x})"),
+        ("ccmath/generic_gen", '#include "ccmath/math/power/__sqrt/kernel.hpp"', "ccm::_internal::gen::sqrt_gen<double>({x})"),
+        ("ccmath/runtime_rt", '#include "ccmath/math/power/__sqrt/policy.hpp"', "ccm::_internal::rt::sqrt_rt<double>({x})"),
+        # TODO: add the runtime_simd row back once the SSE2 and NEON layer exists.
         ("ccmath/runtime_builtin", '#include <cmath>', "__builtin_sqrt({x})"),
     ],
     "sin": [
         ("ccmath/public_default", '#include "ccmath/math/trig/sin.hpp"', "ccm::sin({x})"),
-        ("ccmath/generic_gen", '#include "ccmath/internal/math/generic/func/trig/sin_gen.hpp"', "ccm::gen::sin_gen({x})"),
-        ("ccmath/runtime_rt", '#include "ccmath/internal/math/runtime/func/trig/sin_rt.hpp"', "ccm::rt::sin_rt({x})"),
+        ("ccmath/generic_gen", '#include "ccmath/math/trig/__sin/kernel.hpp"', "ccm::_internal::gen::sin_gen({x})"),
+        ("ccmath/runtime_rt", '#include "ccmath/math/trig/__sin/policy.hpp"', "ccm::_internal::rt::sin_rt({x})"),
         ("ccmath/runtime_builtin", '#include <cmath>', "__builtin_sin({x})"),
     ],
 }
