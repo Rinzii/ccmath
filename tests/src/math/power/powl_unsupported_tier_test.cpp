@@ -8,9 +8,9 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
-#include "ccmath/ccmath.hpp"
 #include "ccmath/__internal/config/long_double_format.hpp"
 #include "ccmath/__internal/config/powl_policy.hpp"
+#include "ccmath/ccmath.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
 #include "oracle/powl_path_reporting.hpp"
 
@@ -58,7 +58,8 @@ TEST(PowlUnsupportedTier, PolicySelectsFallbackOrUnsupported)
 		const long double actual   = ccm::_internal::gen::pow_gen(base, exponent);
 		const long double expected = static_cast<long double>(ccm::_internal::gen::pow_gen(static_cast<double>(base), static_cast<double>(exponent)));
 		EXPECT_EQ(actual, expected);
-	} else
+	}
+	else
 	{
 		EXPECT_TRUE(path == ccm::test::oracle::PowlImplementationPath::Ld128Unsupported ||
 					path == ccm::test::oracle::PowlImplementationPath::UnknownUnsupported);

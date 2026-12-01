@@ -10,10 +10,10 @@
 
 #pragma once
 
+#include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/trig/__atan/builtin.hpp"
 #include "ccmath/math/trig/__atan/policy.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
 
 #include <type_traits>
 
@@ -26,7 +26,8 @@ namespace ccm
 	 * \param num Floating-point value.
 	 * \return Inverse tangent of num in radians.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T atan(T num)
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T atan(T num)
 	{
 		if (!_internal::support::is_constant_evaluated())
 		{
@@ -64,7 +65,8 @@ namespace ccm
 	 * \param num Input value.
 	 * \return Inverse tangent in radians as double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double atan(Integer num)
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double atan(Integer num)
 	{
 		return ccm::atan<double>(static_cast<double>(num));
 	}

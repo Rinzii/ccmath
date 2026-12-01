@@ -39,7 +39,8 @@ namespace ccm
 	 * \param num A floating-point or integer value to find the natural logarithm of.
 	 * \return If no errors occur, the natural (base-e) logarithm of num (ln(num) or loge(num)) is returned.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T log(const T num) noexcept
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T log(const T num) noexcept
 	{
 		// If the argument is 1, exact zero is returned.
 		if (num == static_cast<T>(1))
@@ -107,7 +108,8 @@ namespace ccm
 	 * \param num An integer value to find the natural logarithm of.
 	 * \return If no errors occur, the natural (base-e) logarithm of num (ln(num) or loge(num)) is returned.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double log(const Integer num) noexcept
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double log(const Integer num) noexcept
 	{
 		return ccm::log<double>(static_cast<double>(num));
 	}

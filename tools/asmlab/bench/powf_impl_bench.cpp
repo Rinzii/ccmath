@@ -78,24 +78,28 @@ static void BM_asmlab_powf_impl_positive_finite_general(benchmark::State & state
 {
 	bench_pair(state, 2.0f, 3.0f);
 }
+
 BENCHMARK(BM_asmlab_powf_impl_positive_finite_general);
 
 static void BM_asmlab_powf_impl_near_one(benchmark::State & state)
 {
 	bench_pair(state, 1.0001f, 1.5f);
 }
+
 BENCHMARK(BM_asmlab_powf_impl_near_one);
 
 static void BM_asmlab_powf_impl_integer_exponent(benchmark::State & state)
 {
 	bench_pair(state, 2.0f, 4.0f);
 }
+
 BENCHMARK(BM_asmlab_powf_impl_integer_exponent);
 
 static void BM_asmlab_powf_impl_rand_positive_finite(benchmark::State & state)
 {
 	bench_rand_pairs(state, 0.5f, 8.0f, 0.25f, 6.0f);
 }
+
 BENCHMARK(BM_asmlab_powf_impl_rand_positive_finite)->RangeMultiplier(2)->Range(64, 64 << 4);
 
 BENCHMARK_MAIN();

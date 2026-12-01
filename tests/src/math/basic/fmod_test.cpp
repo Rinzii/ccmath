@@ -33,11 +33,13 @@ namespace
 		SCOPED_TRACE(testing::Message() << "fmod(" << x << ", " << y << ")");
 		ccm::test::ExpectFpEq(ccm::fmod(x, y), std::fmod(x, y));
 	}
+
 	void expect_public_exact_f(float x, float y)
 	{
 		SCOPED_TRACE(testing::Message() << "fmodf(" << x << ", " << y << ")");
 		ccm::test::ExpectFpEq(ccm::fmod(x, y), std::fmod(x, y));
 	}
+
 	// Exercises the chunked-modulo kernel directly at runtime (the public path uses __builtin_fmod on
 	// GCC/Clang, so without this the kernel only has compile-time coverage). runtime_value defeats
 	// constant folding so the kernel really executes.
@@ -46,6 +48,7 @@ namespace
 		SCOPED_TRACE(testing::Message() << "kernel fmod(" << x << ", " << y << ")");
 		ccm::test::ExpectFpEq(ccm::_internal::fmod(runtime_value(x), runtime_value(y)), std::fmod(x, y));
 	}
+
 	void expect_kernel_exact_f(float x, float y)
 	{
 		SCOPED_TRACE(testing::Message() << "kernel fmodf(" << x << ", " << y << ")");

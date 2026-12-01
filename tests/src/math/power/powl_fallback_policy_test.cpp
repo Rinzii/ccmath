@@ -8,9 +8,9 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
-#include "ccmath/ccmath.hpp"
 #include "ccmath/__internal/config/long_double_format.hpp"
 #include "ccmath/__internal/config/powl_policy.hpp"
+#include "ccmath/ccmath.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
 #include "oracle/powl_path_reporting.hpp"
 
@@ -92,7 +92,8 @@ TEST(PowlFallbackPolicy, UnsupportedTierPolicy)
 		const auto path = classify_powl_gen_path(base, exponent);
 		EXPECT_TRUE(path == PowlImplementationPath::Ld128ReducedPrecisionFallback || path == PowlImplementationPath::UnknownReducedPrecisionFallback);
 		EXPECT_TRUE(powl_path_is_reduced_precision(path));
-	} else
+	}
+	else
 	{
 		const auto path = classify_powl_gen_path(base, exponent);
 		EXPECT_TRUE(path == PowlImplementationPath::Ld128Unsupported || path == PowlImplementationPath::UnknownUnsupported);

@@ -10,12 +10,12 @@
 
 #pragma once
 
-#include "ccmath/math/nearest/__round/builtin.hpp"
-#include "ccmath/math/nearest/__round/policy.hpp"
 #include "ccmath/__internal/support/fp/directional_rounding_utils.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/compare/__isinf/kernel.hpp"
 #include "ccmath/math/compare/__isnan/kernel.hpp"
+#include "ccmath/math/nearest/__round/builtin.hpp"
+#include "ccmath/math/nearest/__round/policy.hpp"
 
 #include <type_traits>
 
@@ -28,7 +28,8 @@ namespace ccm
 	 * \param num A floating-point or integer value.
 	 * \return The rounded value.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T round(T num) noexcept
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T round(T num) noexcept
 	{
 		if constexpr (_internal::builtin::has_constexpr_round<T>)
 		{
@@ -62,7 +63,8 @@ namespace ccm
 	 * \param num Integer value.
 	 * \return num converted to double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double round(Integer num) noexcept
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double round(Integer num) noexcept
 	{
 		return static_cast<double>(num);
 	}

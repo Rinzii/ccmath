@@ -6,7 +6,8 @@
 
 namespace
 {
-	template <typename T> void SmokePath(ccm::test::pow_path::validation_path path)
+	template <typename T>
+	void SmokePath(ccm::test::pow_path::validation_path path)
 	{
 		const auto support = ccm::test::pow_path::path_is_supported<T>(path);
 		if (!support.supported)

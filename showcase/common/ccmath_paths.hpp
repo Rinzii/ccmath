@@ -151,7 +151,11 @@ namespace ccm::showcase::ccmath_path
 		case path::runtime_rt	 : return ccm::rt::sin_rt(input);
 		case path::runtime_simd:
 #if defined(CCMATH_HAS_SIMD) && !(CCM_HAS_BUILTIN(__builtin_sin) || defined(__builtin_sin))
-			return ccm::rt::simd_impl::unary_via_scalar_abi(input, [](double v) { return ccm::gen::sin_gen(v); });
+			return ccm::rt::simd_impl::unary_via_scalar_abi(input,
+															[](double v)
+															{
+																return ccm::gen::sin_gen(v);
+															});
 #else
 			return ccm::gen::sin_gen(input);
 #endif

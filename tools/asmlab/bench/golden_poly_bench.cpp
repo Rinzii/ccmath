@@ -25,6 +25,7 @@ static void BM_golden_poly_horner(benchmark::State & state)
 		benchmark::DoNotOptimize(asmlab::golden::poly_horner::poly_horner(x));
 	}
 }
+
 BENCHMARK(BM_golden_poly_horner);
 
 static void BM_golden_poly_estrin(benchmark::State & state)
@@ -35,6 +36,7 @@ static void BM_golden_poly_estrin(benchmark::State & state)
 		benchmark::DoNotOptimize(asmlab::golden::poly_estrin::poly_estrin(x));
 	}
 }
+
 BENCHMARK(BM_golden_poly_estrin);
 
 BENCHMARK_MAIN();

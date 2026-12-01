@@ -306,11 +306,12 @@ namespace
 
 		std::cout << "powl corpus=" << corpus_name << " format=" << ccm::_internal::config::long_double_format_name(format)
 				  << " rounding_modes=" << rounding_modes.size() << " fallback_enabled=" << (report.fallback_enabled ? "yes" : "no")
-				  << " validated_native=" << report.validated_native_count << " validated_exceptional=" << report.validated_exceptional_count << " skipped_unsupported=" << report.skipped_unsupported_count
-				  << " skipped_reduced_precision=" << report.skipped_reduced_precision_count << " failures=" << report.failure_count
-				  << " max_ulp=" << report.max_observed_ulp << " target_ulp=" << target_ulp << " above_target=" << report.above_target_count
-				  << " oracle_precision=" << precision << " configuration=" << ccm::test::oracle::configuration_name()
-				  << " compiler=" << ccm::test::oracle::compiler_id() << " platform=" << ccm::test::oracle::platform_id() << '\n';
+				  << " validated_native=" << report.validated_native_count << " validated_exceptional=" << report.validated_exceptional_count
+				  << " skipped_unsupported=" << report.skipped_unsupported_count << " skipped_reduced_precision=" << report.skipped_reduced_precision_count
+				  << " failures=" << report.failure_count << " max_ulp=" << report.max_observed_ulp << " target_ulp=" << target_ulp
+				  << " above_target=" << report.above_target_count << " oracle_precision=" << precision
+				  << " configuration=" << ccm::test::oracle::configuration_name() << " compiler=" << ccm::test::oracle::compiler_id()
+				  << " platform=" << ccm::test::oracle::platform_id() << '\n';
 
 		for (const auto & item : report.case_results)
 		{
@@ -342,12 +343,20 @@ int main(int argc, char ** argv)
 	constexpr auto format		= ccm::_internal::config::detect_long_double_format();
 	const mpfr_prec_t precision = ccm::test::oracle::powl_oracle_precision(format);
 	const std::uint64_t max_ulp = ccm::test::oracle::parse_option_or<std::uint64_t>(
-		ccm::test::oracle::option_value(argc, argv, "--max-ulp="), [](const std::string & value) { return static_cast<std::uint64_t>(std::stoull(value)); }, 4);
+		ccm::test::oracle::option_value(argc, argv, "--max-ulp="),
+		[](const std::string & value)
+		{
+			return static_cast<std::uint64_t>(std::stoull(value));
+		},
+		4);
 	// Hard ceiling stays at 4 ULP. The correctly-rounded target is 0.5 ULP, which in the
 	// integer ULP-distance metric versus the rounded MPFR reference is distance 0.
 	const std::uint64_t target_ulp = ccm::test::oracle::parse_option_or<std::uint64_t>(
 		ccm::test::oracle::option_value(argc, argv, "--target-ulp="),
-		[](const std::string & value) { return static_cast<std::uint64_t>(std::stoull(value)); },
+		[](const std::string & value)
+		{
+			return static_cast<std::uint64_t>(std::stoull(value));
+		},
 		0);
 	const auto rounding_modes = ccm::test::oracle::parse_rounding_modes(argc, argv);
 	mpfr_set_default_rounding_mode(MPFR_RNDN);

@@ -33,7 +33,8 @@ namespace ccm
 	 * \param exp Integer value.
 	 * \return If no errors occur, num multiplied by FLT_RADIX to the power of exp (num×FLT_RADIX^exp) is returned.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T scalbn(T num, int exp) noexcept
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T scalbn(T num, int exp) noexcept
 	{
 		if (!_internal::support::is_constant_evaluated())
 		{
@@ -59,7 +60,8 @@ namespace ccm
 	 * \param exp Integer value.
 	 * \return If no errors occur, num multiplied by FLT_RADIX to the power of exp (num×FLT_RADIX^exp) is returned.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T scalbn(T num, long exp) noexcept
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T scalbn(T num, long exp) noexcept
 	{
 		if (!_internal::support::is_constant_evaluated())
 		{
@@ -85,7 +87,8 @@ namespace ccm
 	 * \param exp Integer value.
 	 * \return If no errors occur, num multiplied by FLT_RADIX to the power of exp (num×FLT_RADIX^exp) is returned as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double scalbn(Integer num, int exp) noexcept
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double scalbn(Integer num, int exp) noexcept
 	{
 		return ccm::scalbn<double>(static_cast<double>(num), exp);
 	}
@@ -97,17 +100,20 @@ namespace ccm
 	 * \param exp Integer value.
 	 * \return If no errors occur, num multiplied by FLT_RADIX to the power of exp (num×FLT_RADIX^exp) is returned as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double scalbn(Integer num, long exp) noexcept
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double scalbn(Integer num, long exp) noexcept
 	{
 		return ccm::scalbn<double>(static_cast<double>(num), exp);
 	}
 
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T scalbln(T num, long int exp) noexcept
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T scalbln(T num, long int exp) noexcept
 	{
 		return ccm::scalbn(num, exp);
 	}
 
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double scalbln(Integer num, long int exp) noexcept
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double scalbln(Integer num, long int exp) noexcept
 	{
 		return ccm::scalbn<double>(static_cast<double>(num), exp);
 	}

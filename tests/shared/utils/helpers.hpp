@@ -7,7 +7,8 @@
 #include <ostream>
 #include <type_traits>
 
-template <typename T> int64_t ulp_difference(T a, T b)
+template <typename T>
+int64_t ulp_difference(T a, T b)
 {
 	static_assert(std::is_floating_point_v<T>, "T must be a floating-point type.");
 
@@ -15,7 +16,8 @@ template <typename T> int64_t ulp_difference(T a, T b)
 	return (distance > static_cast<std::uint64_t>(std::numeric_limits<int64_t>::max())) ? std::numeric_limits<int64_t>::max() : static_cast<int64_t>(distance);
 }
 
-template <typename T> class ULPEqualsMatcher : public ::testing::MatcherInterface<T>
+template <typename T>
+class ULPEqualsMatcher : public ::testing::MatcherInterface<T>
 {
 public:
 	ULPEqualsMatcher(T expected, int64_t max_ulp) : expected_(expected), max_ulp_(max_ulp)
@@ -60,13 +62,15 @@ private:
 	int64_t max_ulp_;
 };
 
-template <typename T>::testing::Matcher<T> IsWithinULP(T expected, int64_t max_ulp)
+template <typename T>
+::testing::Matcher<T> IsWithinULP(T expected, int64_t max_ulp)
 {
 	return ::testing::MakeMatcher(new ULPEqualsMatcher<T>(expected, max_ulp));
 }
 
 // Convenience Matcher for IsWithinULP with a maximum ULP difference of 1.
-template <typename T>::testing::Matcher<T> IsWithinOneULP(T expected)
+template <typename T>
+::testing::Matcher<T> IsWithinOneULP(T expected)
 {
 	return IsWithinULP(expected, 1);
 }

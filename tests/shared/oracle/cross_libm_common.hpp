@@ -61,7 +61,8 @@ namespace ccm::test::oracle::cross_libm
 		return backends;
 	}
 
-	template <typename T> inline disagreement_kind classify(T lhs, T rhs)
+	template <typename T>
+	inline disagreement_kind classify(T lhs, T rhs)
 	{
 		if (lhs == rhs)
 		{

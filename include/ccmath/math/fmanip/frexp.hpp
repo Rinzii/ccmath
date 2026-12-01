@@ -27,7 +27,8 @@ namespace ccm
 	 * \param exp Pointer that receives the extracted exponent.
 	 * \return Normalized fraction in the range [-1, -0.5) or [0.5, 1), or zero when x is zero.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T frexp(T x, int * exp)
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T frexp(T x, int * exp)
 	{
 		if constexpr (_internal::builtin::has_constexpr_frexp<T>)
 		{
@@ -44,7 +45,8 @@ namespace ccm
 		}
 	}
 
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T frexp(T x, int & exp)
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T frexp(T x, int & exp)
 	{
 		return ccm::frexp(x, &exp);
 	}

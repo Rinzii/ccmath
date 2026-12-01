@@ -10,10 +10,10 @@
 
 #pragma once
 
+#include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/trig/__atan2/builtin.hpp"
 #include "ccmath/math/trig/__atan2/policy.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
 
 #include <type_traits>
 
@@ -27,7 +27,8 @@ namespace ccm
 	 * \param x Denominator component.
 	 * \return Angle in radians in the correct quadrant.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T atan2(T y, T x)
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T atan2(T y, T x)
 	{
 		if (!_internal::support::is_constant_evaluated())
 		{

@@ -29,7 +29,8 @@ namespace
 	using testing::TestWithParam;
 	using testing::ValuesIn;
 
-	template <typename T> struct TruncTestParams
+	template <typename T>
+	struct TruncTestParams
 	{
 		T input{};
 		T expected{};
@@ -129,8 +130,10 @@ namespace
 
 class CcmathTruncDoubleTests : public TestWithParam<TruncTestParams<double>>
 {};
+
 class CcmathTruncFloatTests : public TestWithParam<TruncTestParams<float>>
 {};
+
 class CcmathTruncLongDoubleTests : public TestWithParam<TruncTestParams<long double>>
 {};
 

@@ -31,7 +31,8 @@ namespace ccm
 	 * \param num A floating-point value.
 	 * \return If no errors occur, the rounded floating point value. Otherwise, returns the input floating point value unmodified.
 	 */
-	template <class T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T nearbyint(T num) noexcept
+	template <class T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T nearbyint(T num) noexcept
 	{
 		if (!_internal::support::is_constant_evaluated())
 		{
@@ -48,7 +49,8 @@ namespace ccm
 	 * \param num An integral value.
 	 * \return If no errors occur, the rounded floating point value. Otherwise, returns the input integer value unmodified.
 	 */
-	template <class Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double nearbyint(Integer num) noexcept
+	template <class Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double nearbyint(Integer num) noexcept
 	{
 		return static_cast<double>(num);
 	}

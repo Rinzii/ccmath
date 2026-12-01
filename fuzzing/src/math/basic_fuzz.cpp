@@ -17,7 +17,8 @@
 
 namespace
 {
-	template <typename T> void basic(uint8_t const * data, size_t size)
+	template <typename T>
+	void basic(uint8_t const * data, size_t size)
 	{
 		ccm::fuzz::Inputs<T> in;
 		if (!in.load_xyz(data, size))
@@ -25,13 +26,48 @@ namespace
 			return;
 		}
 
-		ccm::fuzz::fuzz_unary_vs_std(in.x, ccm::fabs<T>, [](T v) { return std::fabs(v); });
-		ccm::fuzz::fuzz_binary_vs_std(in.x, in.y, ccm::fdim<T>, [](T a, T b) { return std::fdim(a, b); });
+		ccm::fuzz::fuzz_unary_vs_std(in.x,
+									 ccm::fabs<T>,
+									 [](T v)
+									 {
+										 return std::fabs(v);
+									 });
+		ccm::fuzz::fuzz_binary_vs_std(in.x,
+									  in.y,
+									  ccm::fdim<T>,
+									  [](T a, T b)
+									  {
+										  return std::fdim(a, b);
+									  });
 		ccm::fuzz::check_same_floating(ccm::fma(in.x, in.y, in.z), std::fma(in.x, in.y, in.z));
-		ccm::fuzz::fuzz_binary_vs_std(in.x, in.y, ccm::fmod<T>, [](T a, T b) { return std::fmod(a, b); });
-		ccm::fuzz::fuzz_binary_vs_std(in.x, in.y, ccm::max<T>, [](T a, T b) { return std::fmax(a, b); });
-		ccm::fuzz::fuzz_binary_vs_std(in.x, in.y, ccm::min<T>, [](T a, T b) { return std::fmin(a, b); });
-		ccm::fuzz::fuzz_binary_vs_std(in.x, in.y, ccm::remainder<T>, [](T a, T b) { return std::remainder(a, b); });
+		ccm::fuzz::fuzz_binary_vs_std(in.x,
+									  in.y,
+									  ccm::fmod<T>,
+									  [](T a, T b)
+									  {
+										  return std::fmod(a, b);
+									  });
+		ccm::fuzz::fuzz_binary_vs_std(in.x,
+									  in.y,
+									  ccm::max<T>,
+									  [](T a, T b)
+									  {
+										  return std::fmax(a, b);
+									  });
+		ccm::fuzz::fuzz_binary_vs_std(in.x,
+									  in.y,
+									  ccm::min<T>,
+									  [](T a, T b)
+									  {
+										  return std::fmin(a, b);
+									  });
+		ccm::fuzz::fuzz_binary_vs_std(in.x,
+									  in.y,
+									  ccm::remainder<T>,
+									  [](T a, T b)
+									  {
+										  return std::remainder(a, b);
+									  });
 		ccm::fuzz::check_remquo_vs_std(in.x, in.y);
 	}
 } // namespace

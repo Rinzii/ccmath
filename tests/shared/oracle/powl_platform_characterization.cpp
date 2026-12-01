@@ -13,9 +13,9 @@ namespace
 {
 	struct platform_report
 	{
-		std::size_t sizeof_long_double				 = 0;
-		int digits									 = 0;
-		int max_exponent							 = 0;
+		std::size_t sizeof_long_double							= 0;
+		int digits												= 0;
+		int max_exponent										= 0;
 		ccm::_internal::config::LongDoubleFormat classification = ccm::_internal::config::LongDoubleFormat::eUnknown;
 		std::string classification_name;
 		bool fallback_enabled = false;

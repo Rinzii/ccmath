@@ -67,35 +67,42 @@ namespace ccm::test::oracle
 		mpfr_rnd_t previous_;
 	};
 
-	template <typename T> inline void mpfr_set_scalar(mpfr_t value, T input)
+	template <typename T>
+	inline void mpfr_set_scalar(mpfr_t value, T input)
 	{
 		if constexpr (std::is_same_v<T, float>)
 		{
 			mpfr_set_flt(value, input, MPFR_RNDN);
-		} else if constexpr (std::is_same_v<T, double>)
+		}
+		else if constexpr (std::is_same_v<T, double>)
 		{
 			mpfr_set_d(value, input, MPFR_RNDN);
-		} else if constexpr (std::is_same_v<T, long double>)
+		}
+		else if constexpr (std::is_same_v<T, long double>)
 		{
 			mpfr_set_ld(value, input, MPFR_RNDN);
 		}
 	}
 
-	template <typename T> inline T mpfr_get_scalar(const mpfr_t value, mpfr_rnd_t rounding)
+	template <typename T>
+	inline T mpfr_get_scalar(const mpfr_t value, mpfr_rnd_t rounding)
 	{
 		if constexpr (std::is_same_v<T, float>)
 		{
 			return mpfr_get_flt(value, rounding);
-		} else if constexpr (std::is_same_v<T, double>)
+		}
+		else if constexpr (std::is_same_v<T, double>)
 		{
 			return mpfr_get_d(value, rounding);
-		} else if constexpr (std::is_same_v<T, long double>)
+		}
+		else if constexpr (std::is_same_v<T, long double>)
 		{
 			return mpfr_get_ld(value, rounding);
 		}
 	}
 
-	template <typename T> inline bool oracle_match(T actual, T expected, std::uint64_t max_ulp, std::uint64_t & ulp_distance, std::string & notes)
+	template <typename T>
+	inline bool oracle_match(T actual, T expected, std::uint64_t max_ulp, std::uint64_t & ulp_distance, std::string & notes)
 	{
 		const auto distance = ccm::test::ulp::classify_distance(actual, expected);
 		ulp_distance		= distance.distance;
@@ -140,7 +147,8 @@ namespace ccm::test::oracle
 		return true;
 	}
 
-	template <typename T> inline bool exceptional_or_zero_match(T actual, T reference)
+	template <typename T>
+	inline bool exceptional_or_zero_match(T actual, T reference)
 	{
 		if (std::isnan(actual))
 		{
@@ -157,7 +165,8 @@ namespace ccm::test::oracle
 		return actual == reference;
 	}
 
-	template <typename T> inline bool is_exceptional_or_zero_result(T value)
+	template <typename T>
+	inline bool is_exceptional_or_zero_result(T value)
 	{
 		return std::isnan(value) || std::isinf(value) || value == T{};
 	}
@@ -182,7 +191,8 @@ namespace ccm::test::oracle
 		const mpfr_rnd_t rounding = current_mpfr_rounding_mode();
 		const T actual			  = actual_fn(test_case.base, test_case.exponent);
 
-		const auto finish_case = [&](T expected) -> std::optional<failure_record<T>> {
+		const auto finish_case = [&](T expected) -> std::optional<failure_record<T>>
+		{
 			std::uint64_t distance = 0;
 			std::string notes;
 			const bool pass = oracle_match(actual, expected, max_ulp, distance, notes);
@@ -286,7 +296,8 @@ namespace ccm::test::oracle
 		return finish_case(reference_fn(test_case.base, test_case.exponent, oracle_precision, rounding));
 	}
 
-	template <typename T> struct ternary_case
+	template <typename T>
+	struct ternary_case
 	{
 		T x;
 		T y;
@@ -294,7 +305,8 @@ namespace ccm::test::oracle
 		std::string provenance;
 	};
 
-	template <typename T> struct ternary_failure_record
+	template <typename T>
+	struct ternary_failure_record
 	{
 		std::string function_name;
 		std::string input_type;
@@ -325,7 +337,8 @@ namespace ccm::test::oracle
 		std::string event_kind;
 	};
 
-	template <typename T> struct ternary_run_summary
+	template <typename T>
+	struct ternary_run_summary
 	{
 		std::size_t case_count				   = 0;
 		std::size_t failure_count			   = 0;
@@ -453,13 +466,15 @@ namespace ccm::test::oracle
 										   notes.empty() ? "ULP threshold exceeded" : notes);
 	}
 
-	template <typename T> struct unary_case
+	template <typename T>
+	struct unary_case
 	{
 		T input;
 		std::string provenance;
 	};
 
-	template <typename T> struct unary_failure_record
+	template <typename T>
+	struct unary_failure_record
 	{
 		std::string function_name;
 		std::string input_type;
@@ -485,7 +500,8 @@ namespace ccm::test::oracle
 		std::string event_kind;
 	};
 
-	template <typename T> struct unary_run_summary
+	template <typename T>
+	struct unary_run_summary
 	{
 		std::size_t case_count				   = 0;
 		std::size_t failure_count			   = 0;
@@ -555,7 +571,8 @@ namespace ccm::test::oracle
 		const T std_expected	  = exceptional_reference_fn(test_case.input);
 		const T mpfr_expected	  = reference_fn(test_case.input, oracle_precision, rounding);
 
-		const auto finish_case = [&](T expected) -> std::optional<unary_failure_record<T>> {
+		const auto finish_case = [&](T expected) -> std::optional<unary_failure_record<T>>
+		{
 			std::uint64_t distance = 0;
 			std::string notes;
 			const bool pass = oracle_match(actual, expected, max_ulp, distance, notes);

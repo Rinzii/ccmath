@@ -32,7 +32,8 @@ namespace ccm
 	 * \param num Floating-point or integer value
 	 * \return If no errors occur, the base-2 exponential of num (2^num) is returned.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T exp2(T num)
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T exp2(T num)
 	{
 		if (!_internal::support::is_constant_evaluated())
 		{
@@ -57,7 +58,8 @@ namespace ccm
 	 * \param num Integer value
 	 * \return If no errors occur, the base-2 exponential of num (2^num) is returned as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double exp2(Integer num)
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double exp2(Integer num)
 	{
 		return ccm::exp2<double>(static_cast<double>(num));
 	}

@@ -34,18 +34,21 @@ namespace
 		std::memcpy(&f, &u, sizeof(f));
 		return f;
 	}
+
 	std::uint32_t f_to_bits(float f)
 	{
 		std::uint32_t u{};
 		std::memcpy(&u, &f, sizeof(u));
 		return u;
 	}
+
 	double d_from_bits(std::uint64_t u)
 	{
 		double f{};
 		std::memcpy(&f, &u, sizeof(f));
 		return f;
 	}
+
 	std::uint64_t d_to_bits(double f)
 	{
 		std::uint64_t u{};
@@ -58,6 +61,7 @@ namespace
 		std::uint32_t x, y, z;
 		std::array<std::uint32_t, 4> expected; // FE_TONEAREST, FE_TOWARDZERO, FE_UPWARD, FE_DOWNWARD
 	};
+
 	struct DoubleCase
 	{
 		std::uint64_t x, y, z;

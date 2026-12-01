@@ -10,10 +10,10 @@
 
 #pragma once
 
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/power/__hypot/builtin.hpp"
 #include "ccmath/math/power/__hypot/kernel.hpp"
 #include "ccmath/math/power/__hypot/policy.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
 
 #include <type_traits>
 
@@ -27,7 +27,8 @@ namespace ccm
 	 * \param y Second value.
 	 * \return sqrt(x*x + y*y) computed with scaling behavior suitable for floating-point range.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T hypot(T x, T y) noexcept
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T hypot(T x, T y) noexcept
 	{
 		if (!_internal::support::is_constant_evaluated())
 		{

@@ -29,7 +29,8 @@ namespace
 	using testing::TestWithParam;
 	using testing::ValuesIn;
 
-	template <typename InputType, typename OutputType = InputType> struct NearbyIntTestParams
+	template <typename InputType, typename OutputType = InputType>
+	struct NearbyIntTestParams
 	{
 		InputType input{};
 		OutputType expected{};

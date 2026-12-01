@@ -24,7 +24,8 @@ namespace ccm
 	 * \param num The number to check.
 	 * \return True if the number is infinite, false otherwise.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr bool isinf(T num) noexcept
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr bool isinf(T num) noexcept
 	{
 		return _internal::gen::isinf_gen(num);
 	}
@@ -34,7 +35,8 @@ namespace ccm
 	 * \tparam Integer The type of the integer to check.
 	 * \return True if the number is infinite, false otherwise.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr bool isinf(Integer /* num */) noexcept
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr bool isinf(Integer /* num */) noexcept
 	{
 		return false; // Integers cannot be infinite
 	}

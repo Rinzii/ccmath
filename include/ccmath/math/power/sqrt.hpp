@@ -10,10 +10,10 @@
 
 #pragma once
 
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/power/__sqrt/builtin.hpp"
 #include "ccmath/math/power/__sqrt/kernel.hpp"
 #include "ccmath/math/power/__sqrt/policy.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
 
 #include <type_traits>
 
@@ -26,7 +26,8 @@ namespace ccm
 	 * \param num Floating-point or integer number.
 	 * \return If no errors occur, square root of num (√num), is returned.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T sqrt(T num)
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T sqrt(T num)
 	{
 		if (!_internal::support::is_constant_evaluated())
 		{
@@ -51,7 +52,8 @@ namespace ccm
 	 * \param num Integer number.
 	 * \return If no errors occur, square root of num (√num), is returned.
 	 */
-	template <typename Integer, std::enable_if_t<!std::is_floating_point_v<Integer>, bool> = true> constexpr double sqrt(Integer num)
+	template <typename Integer, std::enable_if_t<!std::is_floating_point_v<Integer>, bool> = true>
+	constexpr double sqrt(Integer num)
 	{
 		return ccm::sqrt<double>(static_cast<double>(num));
 	}

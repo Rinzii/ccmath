@@ -1,7 +1,7 @@
 #pragma once
 
-#include "ccmath/ccmath.hpp"
 #include "ccmath/__internal/support/bits.hpp"
+#include "ccmath/ccmath.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -92,29 +92,35 @@ namespace ccm::test
 		return oss.str();
 	}
 
-	template <typename T> inline constexpr const char * scalar_type_name()
+	template <typename T>
+	inline constexpr const char * scalar_type_name()
 	{
 		if constexpr (std::is_same_v<T, float>)
 		{
 			return "float";
-		} else if constexpr (std::is_same_v<T, double>)
+		}
+		else if constexpr (std::is_same_v<T, double>)
 		{
 			return "double";
-		} else if constexpr (std::is_same_v<T, long double>)
+		}
+		else if constexpr (std::is_same_v<T, long double>)
 		{
 			return "long double";
-		} else
+		}
+		else
 		{
 			return "unknown";
 		}
 	}
 
-	template <typename T> inline constexpr const char * pow_builtin_status()
+	template <typename T>
+	inline constexpr const char * pow_builtin_status()
 	{
 		return ccm::_internal::builtin::has_runtime_pow<T> ? "available" : "unavailable";
 	}
 
-	template <typename T> inline constexpr const char * fma_builtin_status()
+	template <typename T>
+	inline constexpr const char * fma_builtin_status()
 	{
 		if constexpr (ccm::_internal::builtin::runtime_builtin_fma_trusted<T>)
 		{
@@ -136,7 +142,8 @@ namespace ccm::test
 #endif
 	}
 
-	template <typename T> inline std::string bits_hex(T value)
+	template <typename T>
+	inline std::string bits_hex(T value)
 	{
 		using fp_bits	   = ccm::_internal::support::fp::FPBits<T>;
 		using storage_type = typename fp_bits::storage_type;
@@ -147,7 +154,8 @@ namespace ccm::test
 		if constexpr (sizeof(storage_type) <= sizeof(std::uint64_t))
 		{
 			oss << std::setw(static_cast<int>(sizeof(storage_type) * 2)) << static_cast<std::uint64_t>(bits);
-		} else
+		}
+		else
 		{
 			const auto hi = static_cast<std::uint64_t>(bits >> 64);
 			const auto lo = static_cast<std::uint64_t>(bits);

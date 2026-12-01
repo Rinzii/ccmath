@@ -12,9 +12,9 @@
 
 #include "ccmath/__internal/config/long_double_format.hpp"
 #include "ccmath/__internal/config/powl_policy.hpp"
-#include "ccmath/math/power/__pow/powl.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/math/compare/isnan.hpp"
+#include "ccmath/math/power/__pow/powl.hpp"
 
 #include <cmath>
 #include <cstdint>

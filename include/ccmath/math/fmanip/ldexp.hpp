@@ -61,7 +61,8 @@ namespace ccm
 	 * \return \f$\text{num} \times 2^\text{exp}\f$.
 	 * \attention At compile time errno may or may not be set, depending on the compiler. Assume it is not.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T ldexp(T num, int exp)
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T ldexp(T num, int exp)
 	{
 		if (!_internal::support::is_constant_evaluated())
 		{
@@ -92,7 +93,8 @@ namespace ccm
 	 * \return \f$\text{num} \times 2^\text{exp}\f$ as a \c double.
 	 * \attention At compile time errno may or may not be set, depending on the compiler. Assume it is not.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double ldexp(Integer num, int exp)
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double ldexp(Integer num, int exp)
 	{
 		return ccm::ldexp<double>(static_cast<double>(num), exp);
 	}

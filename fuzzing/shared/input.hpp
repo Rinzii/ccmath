@@ -27,7 +27,8 @@ namespace ccm::fuzz
 	// soundness reason the harness does not cycle rounding modes). Raw byte mutation lands on
 	// them constantly, so reject them. Every binary32/binary64/binary128 bit pattern is a valid
 	// encoding, so this is a no-op for those types.
-	template <typename T> bool is_canonical_encoding(T value)
+	template <typename T>
+	bool is_canonical_encoding(T value)
 	{
 		if constexpr (std::numeric_limits<T>::digits == 64 && sizeof(T) >= 10)
 		{
@@ -37,7 +38,8 @@ namespace ccm::fuzz
 			const unsigned exponent = (static_cast<unsigned>(bytes[9] & 0x7FU) << 8) | bytes[8];
 			// Canonical iff the integer bit is set exactly when the biased exponent is non-zero.
 			return integer_bit == (exponent != 0);
-		} else
+		}
+		else
 		{
 			static_cast<void>(value);
 			return true;
@@ -49,12 +51,14 @@ namespace ccm::fuzz
 	// example glibc returns NaN for pow(sNaN, 0) while the Annex F rule that ccmath follows
 	// returns 1. Reject signaling-NaN operands so the comparison only covers behavior the
 	// standard actually pins down (quiet NaN classification is still exercised).
-	template <typename T> bool is_testable_operand(T value)
+	template <typename T>
+	bool is_testable_operand(T value)
 	{
 		return is_canonical_encoding(value) && !ccm::_internal::support::fp::FPBits<T>(value).is_signaling_nan();
 	}
 
-	template <typename T> T load_floating(uint8_t const * data, size_t size, size_t byte_offset = 0)
+	template <typename T>
+	T load_floating(uint8_t const * data, size_t size, size_t byte_offset = 0)
 	{
 		static_assert(std::is_floating_point_v<T>, "T must be floating-point");
 
@@ -83,7 +87,8 @@ namespace ccm::fuzz
 	// Adversarial values raw byte mutation essentially never lands on exactly: format
 	// boundaries, integer and half-integer parity thresholds, kernel range-reduction and
 	// clamp constants. Indexed by the low selector bits so every entry stays reachable.
-	template <typename T> T special_value(uint8_t index)
+	template <typename T>
+	T special_value(uint8_t index)
 	{
 		using limits = std::numeric_limits<T>;
 		switch (index % 24)
@@ -119,7 +124,8 @@ namespace ccm::fuzz
 	// Optional per-operand selector bytes trail the raw operands. A set high bit swaps the
 	// operand for a table entry. Bit 6 flips the sign. Inputs without trailing bytes (and
 	// every pre-existing seed) decode exactly as before.
-	template <typename T> void apply_selector(T & value, uint8_t const * data, size_t size, size_t selector_offset)
+	template <typename T>
+	void apply_selector(T & value, uint8_t const * data, size_t size, size_t selector_offset)
 	{
 		if (selector_offset >= size)
 		{
@@ -138,7 +144,8 @@ namespace ccm::fuzz
 		value = substituted;
 	}
 
-	template <typename T> struct Inputs
+	template <typename T>
+	struct Inputs
 	{
 		T x{};
 		T y{};

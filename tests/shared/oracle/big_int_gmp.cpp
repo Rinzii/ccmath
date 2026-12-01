@@ -53,7 +53,8 @@ namespace
 		}
 	};
 
-	template <typename Big> [[nodiscard]] Big make_big(const std::array<std::uint64_t, Big::WORD_COUNT> & words)
+	template <typename Big>
+	[[nodiscard]] Big make_big(const std::array<std::uint64_t, Big::WORD_COUNT> & words)
 	{
 		return Big(words);
 	}
@@ -144,7 +145,8 @@ namespace
 		return out;
 	}
 
-	template <typename Big> [[nodiscard]] mpz_holder mpz_from_unsigned_big(const Big & value)
+	template <typename Big>
+	[[nodiscard]] mpz_holder mpz_from_unsigned_big(const Big & value)
 	{
 		mpz_holder out;
 		std::array<std::uint64_t, Big::WORD_COUNT> words{};
@@ -156,7 +158,8 @@ namespace
 		return out;
 	}
 
-	template <std::size_t Bits> [[nodiscard]] mpz_holder mpz_from_signed_big(const BigInt<Bits, true> & value)
+	template <std::size_t Bits>
+	[[nodiscard]] mpz_holder mpz_from_signed_big(const BigInt<Bits, true> & value)
 	{
 		mpz_holder out = mpz_from_unsigned_big(value);
 		if (value.is_neg())
@@ -169,7 +172,8 @@ namespace
 		return out;
 	}
 
-	template <typename Big> [[nodiscard]] bool matches_unsigned_bits(const Big & actual, const mpz_t expected)
+	template <typename Big>
+	[[nodiscard]] bool matches_unsigned_bits(const Big & actual, const mpz_t expected)
 	{
 		mpz_holder reduced;
 		mpz_fdiv_r_2exp(reduced.value, expected, to_bitcnt(Big::BITS));
@@ -183,7 +187,8 @@ namespace
 		return true;
 	}
 
-	template <typename Big> [[nodiscard]] std::string bits_hex(const Big & value)
+	template <typename Big>
+	[[nodiscard]] std::string bits_hex(const Big & value)
 	{
 		std::ostringstream out;
 		out << "0x";
@@ -194,7 +199,8 @@ namespace
 		return out.str();
 	}
 
-	template <typename Big> int fail(const char * label, const Big & lhs, const Big & rhs)
+	template <typename Big>
+	int fail(const char * label, const Big & lhs, const Big & rhs)
 	{
 		std::cerr << label << '\n' << "lhs=" << bits_hex(lhs) << '\n' << "rhs=" << bits_hex(rhs) << '\n';
 		return 1;

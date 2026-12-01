@@ -10,10 +10,10 @@
 
 #pragma once
 
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/power/__cbrt/builtin.hpp"
 #include "ccmath/math/power/__cbrt/kernel.hpp"
 #include "ccmath/math/power/__cbrt/policy.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
 
 #include <type_traits>
 
@@ -26,7 +26,8 @@ namespace ccm
 	 * \param num Floating-point value.
 	 * \return Cube root of num.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T cbrt(T num) noexcept
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T cbrt(T num) noexcept
 	{
 		if (!_internal::support::is_constant_evaluated())
 		{

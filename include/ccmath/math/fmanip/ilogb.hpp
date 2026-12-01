@@ -26,7 +26,8 @@ namespace ccm
 	 * \param num Floating-point value.
 	 * \return Unbiased base-2 exponent as int (or implementation-defined special values for zero/NaN).
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr int ilogb(T num) noexcept
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr int ilogb(T num) noexcept
 	{
 		if (!_internal::support::is_constant_evaluated())
 		{

@@ -34,7 +34,8 @@ namespace ccm::test::oracle::pow_cases
 	template <typename EligibilityFn>
 	void append_double_cases(std::vector<pow_case<double>> & cases, campaign_mode mode, std::uint64_t seed, EligibilityFn eligible)
 	{
-		auto maybe_add = [&](double base, double exponent, const char * provenance) {
+		auto maybe_add = [&](double base, double exponent, const char * provenance)
+		{
 			if (eligible(base, exponent))
 			{
 				cases.push_back({base, exponent, provenance});
@@ -147,7 +148,8 @@ namespace ccm::test::oracle::pow_cases
 		}
 	}
 
-	template <typename EligibilityFn> std::vector<pow_case<double>> build_double_cases(campaign_mode mode, std::uint64_t seed, EligibilityFn eligible)
+	template <typename EligibilityFn>
+	std::vector<pow_case<double>> build_double_cases(campaign_mode mode, std::uint64_t seed, EligibilityFn eligible)
 	{
 		std::vector<pow_case<double>> cases;
 		append_double_cases(cases, mode, seed, eligible);
@@ -156,7 +158,12 @@ namespace ccm::test::oracle::pow_cases
 
 	inline std::vector<pow_case<double>> build_double_cases(campaign_mode mode, std::uint64_t seed)
 	{
-		return build_double_cases(mode, seed, [](double, double) { return true; });
+		return build_double_cases(mode,
+								  seed,
+								  [](double, double)
+								  {
+									  return true;
+								  });
 	}
 
 	template <typename EligibilityFn>
@@ -168,19 +175,25 @@ namespace ccm::test::oracle::pow_cases
 		std::vector<pow_case<float>> cases;
 		const bool filter_all = domain_filter.empty();
 
-		auto domain_enabled = [&](std::string_view domain) { return filter_all || domain_filter.find(domain) != domain_filter.end(); };
+		auto domain_enabled = [&](std::string_view domain)
+		{
+			return filter_all || domain_filter.find(domain) != domain_filter.end();
+		};
 
-		auto mark_domain = [&](std::string_view domain, bool enabled) {
+		auto mark_domain = [&](std::string_view domain, bool enabled)
+		{
 			if (enabled)
 			{
 				domains_covered.emplace_back(domain);
-			} else
+			}
+			else
 			{
 				domains_skipped.emplace_back(domain);
 			}
 		};
 
-		auto maybe_add = [&](float base, float exponent, const char * provenance) {
+		auto maybe_add = [&](float base, float exponent, const char * provenance)
+		{
 			if (eligible(base, exponent))
 			{
 				cases.push_back({base, exponent, provenance});
@@ -242,12 +255,16 @@ namespace ccm::test::oracle::pow_cases
 			{
 				maybe_add(test_case.base, test_case.exponent, test_case.provenance.c_str());
 			}
-		} else
+		}
+		else
 		{
 			mark_domain("structured-corpus", false);
 		}
 
-		const auto add_case = [&](float base, float exponent, const char * provenance) { maybe_add(base, exponent, provenance); };
+		const auto add_case = [&](float base, float exponent, const char * provenance)
+		{
+			maybe_add(base, exponent, provenance);
+		};
 
 		const auto filter_copy	 = domain_filter;
 		const std::size_t before = cases.size();
@@ -274,7 +291,8 @@ namespace ccm::test::oracle::pow_cases
 		{
 			mark_domain("unit-interval", true);
 			powf_domains::add_unit_interval(mode, add_case, {"mantissa-sweep"});
-		} else
+		}
+		else
 		{
 			mark_domain("unit-interval", false);
 		}
@@ -310,6 +328,14 @@ namespace ccm::test::oracle::pow_cases
 	inline std::vector<pow_case<float>> build_float_cases(campaign_mode mode, const std::set<std::string_view> & domain_filter, std::uint64_t seed,
 														  std::vector<std::string> & domains_covered, std::vector<std::string> & domains_skipped)
 	{
-		return build_float_cases(mode, domain_filter, seed, domains_covered, domains_skipped, [](float, float) { return true; });
+		return build_float_cases(mode,
+								 domain_filter,
+								 seed,
+								 domains_covered,
+								 domains_skipped,
+								 [](float, float)
+								 {
+									 return true;
+								 });
 	}
 } // namespace ccm::test::oracle::pow_cases

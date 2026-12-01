@@ -8,8 +8,8 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
-#include "ccmath/ccmath.hpp"
 #include "ccmath/__internal/config/long_double_format.hpp"
+#include "ccmath/ccmath.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
 #include "utils/ulp_suite.hpp"
 

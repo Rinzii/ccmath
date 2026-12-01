@@ -31,7 +31,8 @@ namespace ccm
 	 * \param num A floating-point or integer value.
 	 * \return The rounded value.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T rint(T num) noexcept
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T rint(T num) noexcept
 	{
 		if (!_internal::support::is_constant_evaluated())
 		{
@@ -48,7 +49,8 @@ namespace ccm
 	 * \param num Integer value.
 	 * \return num converted to double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double rint(Integer num) noexcept
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double rint(Integer num) noexcept
 	{
 		return static_cast<double>(num);
 	}

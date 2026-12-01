@@ -37,7 +37,8 @@ namespace ccm
 	 * \param num The number to calculate the base 2 logarithm of.
 	 * \return The base 2 logarithm of the number.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T log2(T num) noexcept
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T log2(T num) noexcept
 	{
 		// If the argument is ±0, -∞ is returned
 		if (num == static_cast<T>(0))
@@ -111,7 +112,8 @@ namespace ccm
 	 * \param num The number to calculate the base 2 logarithm of.
 	 * \return The base 2 logarithm of the number as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double log2(Integer num) noexcept
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double log2(Integer num) noexcept
 	{
 		return ccm::log2<double>(static_cast<double>(num));
 	}

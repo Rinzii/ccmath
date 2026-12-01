@@ -98,8 +98,10 @@ TEST(CcmathBasicTests, Nan_Double)
 	EXPECT_EQ(ccmNanBits, stdNanBits);
 
 	// Check the outcome if we are handling a string with a VERY large number
-	ccmNanBits = ccm::_internal::support::bit_cast<std::uint64_t>(ccm::nan("123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890"));
-	stdNanBits = ccm::_internal::support::bit_cast<std::uint64_t>(std::nan("123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890"));
+	ccmNanBits =
+	ccm::_internal::support::bit_cast<std::uint64_t>(ccm::nan("123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890"));
+	stdNanBits =
+	ccm::_internal::support::bit_cast<std::uint64_t>(std::nan("123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890"));
 	EXPECT_EQ(ccmNanBits, stdNanBits);
 	*/
 }
@@ -171,7 +173,8 @@ TEST(CcmathBasicTests, Nan_LDouble64bit)
  * Because this is where the information to determine NaN stops and
  * the remainder afterward is padding that can't be determined or tested.
  */
-template <std::size_t N> void removePaddingBits(std::array<std::byte, N> & byteArray)
+template <std::size_t N>
+void removePaddingBits(std::array<std::byte, N> & byteArray)
 {
 	// If the array has 10 or fewer elements, there's nothing to zero out
 	if (N <= 10)
@@ -186,7 +189,8 @@ template <std::size_t N> void removePaddingBits(std::array<std::byte, N> & byteA
 	}
 }
 
-template <std::size_t N> std::array<std::byte, N> ldoubleToByteArray(long double value)
+template <std::size_t N>
+std::array<std::byte, N> ldoubleToByteArray(long double value)
 {
 	std::array<std::byte, N> byteArray{};
 	std::memcpy(byteArray.data(), &value, sizeof(long double));

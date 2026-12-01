@@ -8,9 +8,9 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "ccmath/__internal/support/bits.hpp"
 #include "ccmath/ccmath.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
-#include "ccmath/__internal/support/bits.hpp"
 #include "utils/conformance_suite.hpp"
 #include "utils/test_runtime.hpp"
 #include "utils/ulp_suite.hpp"
@@ -33,7 +33,8 @@ namespace
 {
 	using ccm::test::runtime_value;
 
-	template <typename T> void consume(T value)
+	template <typename T>
+	void consume(T value)
 	{
 		[[maybe_unused]] volatile T sink = value;
 	}
@@ -354,19 +355,51 @@ TEST(CcmathPowerTests, PowZeroPoleRaisesDivByZero)
 
 	// pow(0, -1) should raise FE_DIVBYZERO
 	ccm::test::ExpectFenvFlagsMatchStd(
-		[] { consume(ccm::pow(runtime_value(0.0), runtime_value(-1.0))); }, [] { consume(std::pow(runtime_value(0.0), runtime_value(-1.0))); }, FE_DIVBYZERO);
+		[]
+		{
+			consume(ccm::pow(runtime_value(0.0), runtime_value(-1.0)));
+		},
+		[]
+		{
+			consume(std::pow(runtime_value(0.0), runtime_value(-1.0)));
+		},
+		FE_DIVBYZERO);
 
 	// pow(0, -2) should raise FE_DIVBYZERO
 	ccm::test::ExpectFenvFlagsMatchStd(
-		[] { consume(ccm::pow(runtime_value(0.0), runtime_value(-2.0))); }, [] { consume(std::pow(runtime_value(0.0), runtime_value(-2.0))); }, FE_DIVBYZERO);
+		[]
+		{
+			consume(ccm::pow(runtime_value(0.0), runtime_value(-2.0)));
+		},
+		[]
+		{
+			consume(std::pow(runtime_value(0.0), runtime_value(-2.0)));
+		},
+		FE_DIVBYZERO);
 
 	// pow(-0, -3) should raise FE_DIVBYZERO
 	ccm::test::ExpectFenvFlagsMatchStd(
-		[] { consume(ccm::pow(runtime_value(-0.0), runtime_value(-3.0))); }, [] { consume(std::pow(runtime_value(-0.0), runtime_value(-3.0))); }, FE_DIVBYZERO);
+		[]
+		{
+			consume(ccm::pow(runtime_value(-0.0), runtime_value(-3.0)));
+		},
+		[]
+		{
+			consume(std::pow(runtime_value(-0.0), runtime_value(-3.0)));
+		},
+		FE_DIVBYZERO);
 
 	// pow(0, -0.5) should raise FE_DIVBYZERO
 	ccm::test::ExpectFenvFlagsMatchStd(
-		[] { consume(ccm::pow(runtime_value(0.0), runtime_value(-0.5))); }, [] { consume(std::pow(runtime_value(0.0), runtime_value(-0.5))); }, FE_DIVBYZERO);
+		[]
+		{
+			consume(ccm::pow(runtime_value(0.0), runtime_value(-0.5)));
+		},
+		[]
+		{
+			consume(std::pow(runtime_value(0.0), runtime_value(-0.5)));
+		},
+		FE_DIVBYZERO);
 }
 
 // FE_INVALID: pow(x, y) for finite x < 0 and finite non-integer y.
@@ -376,10 +409,26 @@ TEST(CcmathPowerTests, PowNegBaseNonIntExpRaisesInvalid)
 	CCMATH_SKIP_MSVC_FENV();
 
 	ccm::test::ExpectFenvFlagsMatchStd(
-		[] { consume(ccm::pow(runtime_value(-1.0), runtime_value(0.5))); }, [] { consume(std::pow(runtime_value(-1.0), runtime_value(0.5))); }, FE_INVALID);
+		[]
+		{
+			consume(ccm::pow(runtime_value(-1.0), runtime_value(0.5)));
+		},
+		[]
+		{
+			consume(std::pow(runtime_value(-1.0), runtime_value(0.5)));
+		},
+		FE_INVALID);
 
 	ccm::test::ExpectFenvFlagsMatchStd(
-		[] { consume(ccm::pow(runtime_value(-2.0), runtime_value(1.5))); }, [] { consume(std::pow(runtime_value(-2.0), runtime_value(1.5))); }, FE_INVALID);
+		[]
+		{
+			consume(ccm::pow(runtime_value(-2.0), runtime_value(1.5)));
+		},
+		[]
+		{
+			consume(std::pow(runtime_value(-2.0), runtime_value(1.5)));
+		},
+		FE_INVALID);
 }
 
 // Overflow: pow with large positive results should match std overflow behavior.
@@ -625,16 +674,18 @@ TEST(CcmathPowerTests, PowDoubleUnderflowScalePathBoundary)
 
 TEST(CcmathPowerTests, PowRoundingModeConformance)
 {
-	ccm::test::ForEachRoundingModeOrSkip([](int mode) {
-		SCOPED_TRACE(ccm::test::RoundingModeName(mode));
+	ccm::test::ForEachRoundingModeOrSkip(
+		[](int mode)
+		{
+			SCOPED_TRACE(ccm::test::RoundingModeName(mode));
 
-		// Special cases must hold regardless of rounding mode
-		ccm::test::ExpectSameFloatingAsStd(ccm::pow(runtime_value(1.0), runtime_value(42.0)), std::pow(1.0, 42.0));
-		ccm::test::ExpectSameFloatingAsStd(ccm::pow(runtime_value(2.0), runtime_value(0.0)), std::pow(2.0, 0.0));
-		ccm::test::ExpectSameFloatingAsStd(ccm::pow(runtime_value(0.0), runtime_value(3.0)), std::pow(0.0, 3.0));
+			// Special cases must hold regardless of rounding mode
+			ccm::test::ExpectSameFloatingAsStd(ccm::pow(runtime_value(1.0), runtime_value(42.0)), std::pow(1.0, 42.0));
+			ccm::test::ExpectSameFloatingAsStd(ccm::pow(runtime_value(2.0), runtime_value(0.0)), std::pow(2.0, 0.0));
+			ccm::test::ExpectSameFloatingAsStd(ccm::pow(runtime_value(0.0), runtime_value(3.0)), std::pow(0.0, 3.0));
 
-		// Representative numeric cases
-		ccm::test::ExpectSameFloatingAsStd(ccm::pow(runtime_value(2.0), runtime_value(10.0)), std::pow(2.0, 10.0));
-		ccm::test::ExpectSameFloatingAsStd(ccm::pow(runtime_value(3.0), runtime_value(7.0)), std::pow(3.0, 7.0));
-	});
+			// Representative numeric cases
+			ccm::test::ExpectSameFloatingAsStd(ccm::pow(runtime_value(2.0), runtime_value(10.0)), std::pow(2.0, 10.0));
+			ccm::test::ExpectSameFloatingAsStd(ccm::pow(runtime_value(3.0), runtime_value(7.0)), std::pow(3.0, 7.0));
+		});
 }

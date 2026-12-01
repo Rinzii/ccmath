@@ -17,6 +17,7 @@
 #include "ccmath/math/compare/__isinf/kernel.hpp"
 #include "ccmath/math/compare/__isnan/kernel.hpp"
 
+#include <limits>
 #include <type_traits>
 #include <limits>
 
@@ -30,7 +31,8 @@ namespace ccm
 	 * \param num The number to classify
 	 * \return The classification of the number as an integer
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr int fpclassify(T num)
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr int fpclassify(T num)
 	{
 		if (_internal::gen::isnan_gen(num))
 		{

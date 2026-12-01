@@ -10,10 +10,10 @@
 
 #pragma once
 
-#include "ccmath/math/misc/__gamma/builtin.hpp"
-#include "ccmath/math/misc/__gamma/policy.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/misc/__gamma/builtin.hpp"
 #include "ccmath/math/misc/__gamma/gamma_impl.hpp"
+#include "ccmath/math/misc/__gamma/policy.hpp"
 
 #include <type_traits>
 
@@ -26,7 +26,8 @@ namespace ccm
 	 * \param num floating-point or integer value
 	 * \return If no errors occur, the gamma function value of num is returned.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T tgamma(T num)
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T tgamma(T num)
 	{
 		if (!_internal::support::is_constant_evaluated())
 		{
@@ -68,17 +69,20 @@ namespace ccm
 	 * \param num Integer value.
 	 * \return Gamma function value of num as double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double tgamma(Integer num)
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double tgamma(Integer num)
 	{
 		return ccm::tgamma<double>(static_cast<double>(num));
 	}
 
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T gamma(T num)
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T gamma(T num)
 	{
 		return ccm::tgamma(num);
 	}
 
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double gamma(Integer num)
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double gamma(Integer num)
 	{
 		return ccm::tgamma(num);
 	}

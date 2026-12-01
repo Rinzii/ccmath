@@ -32,18 +32,21 @@ namespace
 		std::memcpy(&u, &v, sizeof(u));
 		return u;
 	}
+
 	std::uint32_t f_bits(float v)
 	{
 		std::uint32_t u{};
 		std::memcpy(&u, &v, sizeof(u));
 		return u;
 	}
+
 	double d_from(std::uint64_t u)
 	{
 		double v{};
 		std::memcpy(&v, &u, sizeof(v));
 		return v;
 	}
+
 	float f_from(std::uint32_t u)
 	{
 		float v{};
@@ -56,16 +59,19 @@ namespace
 		std::uint64_t u = d_bits(v);
 		return (u & 0x8000000000000000ULL) ? -static_cast<long long>(u & 0x7fffffffffffffffULL) : static_cast<long long>(u | 0x8000000000000000ULL);
 	}
+
 	long long f_mono(float v)
 	{
 		std::uint32_t u = f_bits(v);
 		return (u & 0x80000000U) ? -static_cast<long long>(u & 0x7fffffffU) : static_cast<long long>(u | 0x80000000U);
 	}
+
 	long long d_ulp(double a, double b)
 	{
 		long long d = d_mono(a) - d_mono(b);
 		return d < 0 ? -d : d;
 	}
+
 	long long f_ulp(float a, float b)
 	{
 		long long d = f_mono(a) - f_mono(b);

@@ -24,8 +24,12 @@ namespace
 
 TEST(CcmathFmaRoundingConformanceTests, FmafMatchesStdAllModesStructuredCases)
 {
-	const auto ccm_fmaf = [](float x, float y, float z) { return ccm::fmaf(runtime_value(x), runtime_value(y), runtime_value(z)); };
-	const auto std_fmaf = [](float x, float y, float z) {
+	const auto ccm_fmaf = [](float x, float y, float z)
+	{
+		return ccm::fmaf(runtime_value(x), runtime_value(y), runtime_value(z));
+	};
+	const auto std_fmaf = [](float x, float y, float z)
+	{
 		return static_cast<float (*)(float, float, float)>(std::fma)(runtime_value(x), runtime_value(y), runtime_value(z));
 	};
 
@@ -34,8 +38,12 @@ TEST(CcmathFmaRoundingConformanceTests, FmafMatchesStdAllModesStructuredCases)
 
 TEST(CcmathFmaRoundingConformanceTests, FmaMatchesStdAllModesStructuredCases)
 {
-	const auto ccm_fma = [](double x, double y, double z) { return ccm::fma(runtime_value(x), runtime_value(y), runtime_value(z)); };
-	const auto std_fma = [](double x, double y, double z) {
+	const auto ccm_fma = [](double x, double y, double z)
+	{
+		return ccm::fma(runtime_value(x), runtime_value(y), runtime_value(z));
+	};
+	const auto std_fma = [](double x, double y, double z)
+	{
 		return static_cast<double (*)(double, double, double)>(std::fma)(runtime_value(x), runtime_value(y), runtime_value(z));
 	};
 
@@ -44,12 +52,20 @@ TEST(CcmathFmaRoundingConformanceTests, FmaMatchesStdAllModesStructuredCases)
 
 TEST(CcmathFmaRoundingConformanceTests, ExactCancellationZeroSignMatchesStdAllModes)
 {
-	const auto ccm_float = [](float x, float y, float z) { return ccm::fmaf(runtime_value(x), runtime_value(y), runtime_value(z)); };
-	const auto std_float = [](float x, float y, float z) {
+	const auto ccm_float = [](float x, float y, float z)
+	{
+		return ccm::fmaf(runtime_value(x), runtime_value(y), runtime_value(z));
+	};
+	const auto std_float = [](float x, float y, float z)
+	{
 		return static_cast<float (*)(float, float, float)>(std::fma)(runtime_value(x), runtime_value(y), runtime_value(z));
 	};
-	const auto ccm_double = [](double x, double y, double z) { return ccm::fma(runtime_value(x), runtime_value(y), runtime_value(z)); };
-	const auto std_double = [](double x, double y, double z) {
+	const auto ccm_double = [](double x, double y, double z)
+	{
+		return ccm::fma(runtime_value(x), runtime_value(y), runtime_value(z));
+	};
+	const auto std_double = [](double x, double y, double z)
+	{
 		return static_cast<double (*)(double, double, double)>(std::fma)(runtime_value(x), runtime_value(y), runtime_value(z));
 	};
 

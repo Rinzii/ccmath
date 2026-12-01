@@ -30,7 +30,8 @@ namespace ccm
 	 * \warning ccm::signbit may fail
 	 * to compile if you are not using the cmake build for ccmath or do not have access to __builtin_bit_cast.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr bool signbit(T num) noexcept
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr bool signbit(T num) noexcept
 	{
 		return _internal::gen::signbit_gen(num);
 	}

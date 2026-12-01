@@ -34,9 +34,9 @@
 #include "ccmath/math/basic/__fmod/policy.hpp"
 #include "ccmath/math/basic/__remainder/policy.hpp"
 #include "ccmath/math/expo/__exp2/policy.hpp"
+#include "ccmath/math/expo/__log/policy.hpp"
 #include "ccmath/math/expo/__log10/policy.hpp"
 #include "ccmath/math/expo/__log2/policy.hpp"
-#include "ccmath/math/expo/__log/policy.hpp"
 #include "ccmath/math/misc/__gamma/policy.hpp"
 #include "ccmath/math/misc/__lgamma/policy.hpp"
 #include "ccmath/math/trig/__cos/policy.hpp"
@@ -48,7 +48,8 @@
 namespace
 {
 	// Force a genuine runtime call so the runtime dispatch is exercised rather than constant folded.
-	template <typename T> T runtime(T value)
+	template <typename T>
+	T runtime(T value)
 	{
 		volatile T sink = value;
 		return sink;

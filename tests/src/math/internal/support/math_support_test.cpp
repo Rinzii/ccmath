@@ -19,7 +19,8 @@
 
 namespace
 {
-	template <typename T> [[nodiscard]] constexpr T trailing_ones_ref(std::size_t count)
+	template <typename T>
+	[[nodiscard]] constexpr T trailing_ones_ref(std::size_t count)
 	{
 		constexpr std::size_t digits = std::numeric_limits<T>::digits;
 		if (count == 0)
@@ -33,7 +34,8 @@ namespace
 		return static_cast<T>((T(1) << count) - T(1));
 	}
 
-	template <typename T> [[nodiscard]] constexpr T leading_ones_ref(std::size_t count)
+	template <typename T>
+	[[nodiscard]] constexpr T leading_ones_ref(std::size_t count)
 	{
 		constexpr std::size_t digits = std::numeric_limits<T>::digits;
 		if (count == 0)
@@ -47,7 +49,8 @@ namespace
 		return static_cast<T>(~trailing_ones_ref<T>(digits - count));
 	}
 
-	template <typename T, std::size_t Count = 0> void expect_masks_for_all_counts()
+	template <typename T, std::size_t Count = 0>
+	void expect_masks_for_all_counts()
 	{
 		EXPECT_EQ((ccm::_internal::support::mask_trailing_ones<T, Count>()), trailing_ones_ref<T>(Count));
 		EXPECT_EQ((ccm::_internal::support::mask_leading_ones<T, Count>()), leading_ones_ref<T>(Count));
@@ -65,7 +68,7 @@ TEST(CcmathInternalSupportTests, AddOverflowUint8MatchesReferenceExhaustively)
 	{
 		for (int rhs = 0; rhs <= 0xFF; ++rhs)
 		{
-			std::uint8_t out			 = 0;
+			std::uint8_t out	= 0;
 			const bool overflow = ccm::_internal::support::add_overflow<std::uint8_t>(static_cast<std::uint8_t>(lhs), static_cast<std::uint8_t>(rhs), out);
 			const std::uint16_t expected = static_cast<std::uint16_t>(lhs + rhs);
 
@@ -81,7 +84,7 @@ TEST(CcmathInternalSupportTests, SubOverflowUint8MatchesReferenceExhaustively)
 	{
 		for (int rhs = 0; rhs <= 0xFF; ++rhs)
 		{
-			std::uint8_t out			 = 0;
+			std::uint8_t out	= 0;
 			const bool overflow = ccm::_internal::support::sub_overflow<std::uint8_t>(static_cast<std::uint8_t>(lhs), static_cast<std::uint8_t>(rhs), out);
 			const bool expected_overflow = lhs < rhs;
 
@@ -97,9 +100,9 @@ TEST(CcmathInternalSupportTests, AddOverflowInt8MatchesReferenceExhaustively)
 	{
 		for (int rhs = std::numeric_limits<std::int8_t>::min(); rhs <= std::numeric_limits<std::int8_t>::max(); ++rhs)
 		{
-			std::int8_t out				 = 0;
+			std::int8_t out		= 0;
 			const bool overflow = ccm::_internal::support::add_overflow<std::int8_t>(static_cast<std::int8_t>(lhs), static_cast<std::int8_t>(rhs), out);
-			const int expected			 = lhs + rhs;
+			const int expected	= lhs + rhs;
 			const bool expected_overflow = expected < std::numeric_limits<std::int8_t>::min() || expected > std::numeric_limits<std::int8_t>::max();
 
 			EXPECT_EQ(overflow, expected_overflow);
@@ -117,9 +120,9 @@ TEST(CcmathInternalSupportTests, SubOverflowInt8MatchesReferenceExhaustively)
 	{
 		for (int rhs = std::numeric_limits<std::int8_t>::min(); rhs <= std::numeric_limits<std::int8_t>::max(); ++rhs)
 		{
-			std::int8_t out				 = 0;
+			std::int8_t out		= 0;
 			const bool overflow = ccm::_internal::support::sub_overflow<std::int8_t>(static_cast<std::int8_t>(lhs), static_cast<std::int8_t>(rhs), out);
-			const int expected			 = lhs - rhs;
+			const int expected	= lhs - rhs;
 			const bool expected_overflow = expected < std::numeric_limits<std::int8_t>::min() || expected > std::numeric_limits<std::int8_t>::max();
 
 			EXPECT_EQ(overflow, expected_overflow);
@@ -159,7 +162,7 @@ TEST(CcmathInternalSupportTests, SubWithBorrowUint8MatchesReferenceExhaustively)
 		{
 			for (std::uint8_t borrow_in : {static_cast<std::uint8_t>(0), static_cast<std::uint8_t>(1)})
 			{
-				std::uint8_t borrow_out = 0;
+				std::uint8_t borrow_out	  = 0;
 				const std::uint8_t actual = ccm::_internal::support::sub_with_borrow<std::uint8_t>(
 					static_cast<std::uint8_t>(lhs), static_cast<std::uint8_t>(rhs), borrow_in, borrow_out);
 

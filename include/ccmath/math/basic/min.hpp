@@ -10,12 +10,12 @@
 
 #pragma once
 
+#include "ccmath/__internal/predef/unlikely.hpp"
+#include "ccmath/__internal/support/fp/fp_bits.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/basic/__min/builtin.hpp"
 #include "ccmath/math/basic/__min/kernel.hpp"
 #include "ccmath/math/basic/__min/policy.hpp"
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
 
 #include <type_traits>
 
@@ -29,7 +29,8 @@ namespace ccm
 	 * \param y Right-hand side of the comparison.
 	 * \return If successful, returns the smaller of two floating point values. The value returned is exact and does not depend on any rounding modes.
 	 */
-	template <typename T> constexpr T min(const T x, const T y) noexcept
+	template <typename T>
+	constexpr T min(const T x, const T y) noexcept
 	{
 		if constexpr (std::is_floating_point_v<T>)
 		{
@@ -63,7 +64,8 @@ namespace ccm
 	 * \param y Right-hand side of the comparison.
 	 * \return If successful, returns the smaller of two floating point values. The value returned is exact and does not depend on any rounding modes.
 	 */
-	template <typename T, typename U> constexpr T min(const T x, const U y) noexcept
+	template <typename T, typename U>
+	constexpr T min(const T x, const U y) noexcept
 	{
 		// Find the common type of the two arguments
 		using shared_type = std::common_type_t<T, U>;
@@ -79,7 +81,8 @@ namespace ccm
 	 * \param y Right-hand side of the comparison.
 	 * \return If successful, returns the smaller of two floating point values. The value returned is exact and does not depend on any rounding modes.
 	 */
-	template <typename Real, std::enable_if_t<!std::is_integral_v<Real>, bool> = true> constexpr Real fmin(const Real x, const Real y) noexcept
+	template <typename Real, std::enable_if_t<!std::is_integral_v<Real>, bool> = true>
+	constexpr Real fmin(const Real x, const Real y) noexcept
 	{
 		return min<Real>(x, y);
 	}
@@ -92,7 +95,8 @@ namespace ccm
 	 * \param y Right-hand side of the comparison.
 	 * \return If successful, returns the smaller of two floating point values. The value returned is exact and does not depend on any rounding modes.
 	 */
-	template <typename T, typename U> constexpr auto fmin(const T x, const U y) noexcept
+	template <typename T, typename U>
+	constexpr auto fmin(const T x, const U y) noexcept
 	{
 		// Find the common type of the two arguments
 		using shared_type = std::common_type_t<T, U>;
@@ -108,7 +112,8 @@ namespace ccm
 	 * \param y Left-hand side of the comparison.
 	 * \return If successful, returns the smaller of two floating point values. The value returned is exact and does not depend on any rounding modes.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr Integer fmin(const Integer x, const Integer y) noexcept
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr Integer fmin(const Integer x, const Integer y) noexcept
 	{
 		return min<Integer>(x, y);
 	}
