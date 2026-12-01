@@ -90,8 +90,7 @@ namespace ccm::test::pow_path
 #else
 			return {false, "runtime_no_builtin requires CCMATH_TEST_DISABLE_RUNTIME_BUILTIN=ON at configure time"};
 #endif
-		case validation_path::runtime_simd:
-			return {false, "runtime_simd requires runtime SIMD to be compiled in"};
+		case validation_path::runtime_simd: return {false, "runtime_simd requires runtime SIMD to be compiled in"};
 		case validation_path::runtime_builtin:
 			if constexpr (ccm::_internal::builtin::has_runtime_pow<T>)
 			{

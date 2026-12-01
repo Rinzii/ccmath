@@ -19,7 +19,6 @@
 
 #include <limits>
 #include <type_traits>
-#include <limits>
 
 namespace ccm
 {
