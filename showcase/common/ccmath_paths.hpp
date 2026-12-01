@@ -1,7 +1,7 @@
 #pragma once
 
-#include "ccmath/ccmath.hpp"
 #include "ccmath/__internal/predef/has_builtin.hpp"
+#include "ccmath/ccmath.hpp"
 #include "ccmath/math/power/__sqrt/kernel.hpp"
 #include "ccmath/math/power/__sqrt/policy.hpp"
 #include "ccmath/math/trig/__sin/kernel.hpp"
