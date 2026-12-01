@@ -61,8 +61,7 @@ if (NOT CCMATH_COREMATH_FOUND AND CCMATH_FETCH_COREMATH)
     FetchContent_Declare(
             coremath_upstream
             GIT_REPOSITORY https://github.com/mockingbirdnest/core-math.git
-            GIT_TAG master
-            GIT_SHALLOW TRUE
+            GIT_TAG 5dd63f1ba80eb17488e0e43558269a4c61d1aca9
     )
     FetchContent_MakeAvailable(coremath_upstream)
 
