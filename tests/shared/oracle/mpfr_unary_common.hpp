@@ -817,10 +817,10 @@ namespace ccm::test::oracle::unary_oracle
 		{
 			if constexpr (std::is_same_v<T, float>)
 			{
-				cases.push_back({ccm::support::bit_cast<float>(static_cast<std::uint32_t>(bits()))});
+				cases.push_back({ccm::_internal::support::bit_cast<float>(static_cast<std::uint32_t>(bits()))});
 			} else
 			{
-				cases.push_back({ccm::support::bit_cast<double>(bits())});
+				cases.push_back({ccm::_internal::support::bit_cast<double>(bits())});
 			}
 		}
 		return cases;
@@ -952,10 +952,10 @@ namespace ccm::test::oracle::unary_oracle
 	{
 		if constexpr (sizeof(T) == 4)
 		{
-			return ccm::support::bit_cast<std::uint32_t>(value);
+			return ccm::_internal::support::bit_cast<std::uint32_t>(value);
 		} else
 		{
-			return ccm::support::bit_cast<std::uint64_t>(value);
+			return ccm::_internal::support::bit_cast<std::uint64_t>(value);
 		}
 	}
 
@@ -1140,7 +1140,10 @@ namespace ccm::test::oracle::unary_oracle
 			return {bit_interval{lo, hi + 1}};
 		}
 
-		const auto to_bits = [](float value) { return static_cast<std::uint64_t>(ccm::support::bit_cast<std::uint32_t>(value)); };
+		const auto to_bits = [](float value)
+		{
+			return static_cast<std::uint64_t>(ccm::_internal::support::bit_cast<std::uint32_t>(value));
+		};
 		if (std::isfinite(axis0.lo) && std::isfinite(axis0.hi))
 		{
 			const float lo = static_cast<float>(axis0.lo);
@@ -1412,7 +1415,7 @@ namespace ccm::test::oracle::unary_oracle
 						const std::uint64_t end = std::min(begin + chunk_size, total_patterns);
 						for (std::uint64_t index = begin; index < end; ++index)
 						{
-							const float input = ccm::support::bit_cast<float>(pattern_at(index));
+							const float input = ccm::_internal::support::bit_cast<float>(pattern_at(index));
 							if (std::isnan(input))
 							{
 								continue;

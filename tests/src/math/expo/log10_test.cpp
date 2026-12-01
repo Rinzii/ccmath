@@ -9,7 +9,7 @@
  */
 
 #include "ccmath/ccmath.hpp"
-#include "ccmath/internal/math/generic/func/expo/log10_gen.hpp"
+#include "ccmath/math/expo/__log10/kernel.hpp"
 #include "utils/test_runtime.hpp"
 #include "utils/ulp_suite.hpp"
 
@@ -48,6 +48,6 @@ TEST(CcmathExponentialTests, Log10DoubleLastTableBucket)
 	};
 	for (double input : inputs)
 	{
-		ccm::test::ExpectUlpUnaryVsStd(ccm::test::runtime_value(input), ccm::gen::log10_gen<double>, static_cast<double (*)(double)>(std::log10));
+		ccm::test::ExpectUlpUnaryVsStd(ccm::test::runtime_value(input), ccm::_internal::gen::log10_gen<double>, static_cast<double (*)(double)>(std::log10));
 	}
 }

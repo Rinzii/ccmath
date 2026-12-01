@@ -6,3 +6,10 @@ ccm_add_headers(
         sinh.hpp
         tanh.hpp
 )
+
+add_subdirectory(__acosh)
+add_subdirectory(__asinh)
+add_subdirectory(__atanh)
+add_subdirectory(__cosh)
+add_subdirectory(__sinh)
+add_subdirectory(__tanh)

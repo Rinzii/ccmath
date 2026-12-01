@@ -14,6 +14,7 @@
 
 namespace ccm::ext
 {
+
 	/**
 	 * \brief Cubic interpolation.
 	 * \tparam T Type of the input and output.
@@ -35,4 +36,5 @@ namespace ccm::ext
 
 		return (a0 * t * t2) + (a1 * t2) + (a2 * t) + a3;
 	}
+
 } // namespace ccm::ext

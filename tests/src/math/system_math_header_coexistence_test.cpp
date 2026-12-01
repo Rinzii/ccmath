@@ -31,17 +31,17 @@
 
 // Pull in the runtime headers that carried the forward declarations directly, so the guard holds even
 // if the umbrella header stops including one of them.
-#include "ccmath/internal/math/runtime/func/basic/fmod_rt.hpp"
-#include "ccmath/internal/math/runtime/func/basic/remainder_rt.hpp"
-#include "ccmath/internal/math/runtime/func/expo/exp2_rt.hpp"
-#include "ccmath/internal/math/runtime/func/expo/log10_rt.hpp"
-#include "ccmath/internal/math/runtime/func/expo/log2_rt.hpp"
-#include "ccmath/internal/math/runtime/func/expo/log_rt.hpp"
-#include "ccmath/internal/math/runtime/func/misc/gamma_rt.hpp"
-#include "ccmath/internal/math/runtime/func/misc/lgamma_rt.hpp"
-#include "ccmath/internal/math/runtime/func/trig/cos_rt.hpp"
-#include "ccmath/internal/math/runtime/func/trig/sin_rt.hpp"
-#include "ccmath/internal/math/runtime/func/trig/tan_rt.hpp"
+#include "ccmath/math/basic/__fmod/policy.hpp"
+#include "ccmath/math/basic/__remainder/policy.hpp"
+#include "ccmath/math/expo/__exp2/policy.hpp"
+#include "ccmath/math/expo/__log10/policy.hpp"
+#include "ccmath/math/expo/__log2/policy.hpp"
+#include "ccmath/math/expo/__log/policy.hpp"
+#include "ccmath/math/misc/__gamma/policy.hpp"
+#include "ccmath/math/misc/__lgamma/policy.hpp"
+#include "ccmath/math/trig/__cos/policy.hpp"
+#include "ccmath/math/trig/__sin/policy.hpp"
+#include "ccmath/math/trig/__tan/policy.hpp"
 
 #include <gtest/gtest.h>
 
@@ -76,8 +76,8 @@ TEST(CcmathSystemMathHeaderCoexistence, RuntimeKernelsResolveAlongsideSystemMath
 TEST(CcmathSystemMathHeaderCoexistence, RuntimeEntryPointsResolveAlongsideSystemMath)
 {
 	// The runtime entry points are what included the previously conflicting headers, so call them too.
-	EXPECT_DOUBLE_EQ(ccm::rt::exp2_rt(runtime(3.0)), 8.0);
-	EXPECT_DOUBLE_EQ(ccm::rt::sin_rt(runtime(0.0)), 0.0);
-	EXPECT_DOUBLE_EQ(ccm::rt::gamma_rt(runtime(5.0)), 24.0);
-	EXPECT_DOUBLE_EQ(ccm::rt::remainder_rt(runtime(7.0), runtime(3.0)), 1.0);
+	EXPECT_DOUBLE_EQ(ccm::_internal::rt::exp2_rt(runtime(3.0)), 8.0);
+	EXPECT_DOUBLE_EQ(ccm::_internal::rt::sin_rt(runtime(0.0)), 0.0);
+	EXPECT_DOUBLE_EQ(ccm::_internal::rt::gamma_rt(runtime(5.0)), 24.0);
+	EXPECT_DOUBLE_EQ(ccm::_internal::rt::remainder_rt(runtime(7.0), runtime(3.0)), 1.0);
 }

@@ -10,10 +10,10 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/power/sqrt.hpp"
-#include "ccmath/internal/math/generic/func/power/sqrt_gen.hpp"
-#include "ccmath/internal/math/runtime/func/power/sqrt_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/power/__sqrt/builtin.hpp"
+#include "ccmath/math/power/__sqrt/kernel.hpp"
+#include "ccmath/math/power/__sqrt/policy.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
 
 #include <type_traits>
 
@@ -28,17 +28,21 @@ namespace ccm
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T sqrt(T num)
 	{
-		if constexpr (ccm::builtin::has_constexpr_sqrt<T>)
+		if (!_internal::support::is_constant_evaluated())
 		{
-			return ccm::builtin::sqrt_ct(num);
-		} else
-		{
-			if (ccm::support::is_constant_evaluated())
-			{
-				return ccm::gen::sqrt_gen<T>(num);
-			}
-			return ccm::rt::sqrt_rt<T>(num);
+			return _internal::rt::sqrt_rt<T>(num);
 		}
+
+		const T reference = _internal::gen::sqrt_gen<T>(num);
+		if constexpr (_internal::builtin::has_constexpr_sqrt<T>)
+		{
+			if (_internal::builtin::can_fold(reference, num))
+			{
+				return _internal::builtin::sqrt_ct(num);
+			}
+		}
+
+		return reference;
 	}
 
 	/**
@@ -71,6 +75,7 @@ namespace ccm
 	{
 		return ccm::sqrt<long double>(num);
 	}
+
 } // namespace ccm
 
 /// \ingroup power

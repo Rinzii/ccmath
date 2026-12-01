@@ -9,8 +9,8 @@
  */
 
 #include "ccmath/ccmath.hpp"
-#include "ccmath/internal/config/long_double_format.hpp"
-#include "ccmath/internal/math/generic/func/power/pow_gen.hpp"
+#include "ccmath/__internal/config/long_double_format.hpp"
+#include "ccmath/math/power/__pow/kernel.hpp"
 
 #include <gtest/gtest.h>
 
@@ -20,15 +20,15 @@ namespace
 {
 	void ExpectAliasMatchesDouble(long double base, long double exponent)
 	{
-		const long double via_powl = ccm::gen::pow_gen(base, exponent);
-		const long double expected = static_cast<long double>(ccm::gen::pow_gen(static_cast<double>(base), static_cast<double>(exponent)));
+		const long double via_powl = ccm::_internal::gen::pow_gen(base, exponent);
+		const long double expected = static_cast<long double>(ccm::_internal::gen::pow_gen(static_cast<double>(base), static_cast<double>(exponent)));
 		EXPECT_EQ(via_powl, expected) << "base=" << base << " exponent=" << exponent;
 	}
 } // namespace
 
 TEST(PowlLd64Alias, SelectsDoubleShapedPath)
 {
-	if (ccm::config::detect_long_double_format() != ccm::config::LongDoubleFormat::Double)
+	if (ccm::_internal::config::detect_long_double_format() != ccm::_internal::config::LongDoubleFormat::eDouble)
 	{
 		GTEST_SKIP() << "long double is not double-shaped on this platform";
 	}
@@ -42,7 +42,7 @@ TEST(PowlLd64Alias, SelectsDoubleShapedPath)
 
 TEST(PowlLd64Alias, PublicPowlMatchesGenPath)
 {
-	if (ccm::config::detect_long_double_format() != ccm::config::LongDoubleFormat::Double)
+	if (ccm::_internal::config::detect_long_double_format() != ccm::_internal::config::LongDoubleFormat::eDouble)
 	{
 		GTEST_SKIP() << "long double is not double-shaped on this platform";
 	}
@@ -53,7 +53,7 @@ TEST(PowlLd64Alias, PublicPowlMatchesGenPath)
 	{
 		for (long double exponent : exponents)
 		{
-			EXPECT_EQ(ccm::powl(base, exponent), ccm::gen::pow_gen(base, exponent));
+			EXPECT_EQ(ccm::powl(base, exponent), ccm::_internal::gen::pow_gen(base, exponent));
 		}
 	}
 }

@@ -38,8 +38,8 @@ from proof_reporting import (
 
 ROOT = Path(__file__).resolve().parents[4]
 PROOF_DIR = Path(__file__).resolve().parent
-COMMON_CONSTANTS = ROOT / "include/ccmath/internal/support/common_math_constants.hpp"
-POWF_IMPL = ROOT / "include/ccmath/internal/math/generic/func/power/pow_impl/powf_impl.hpp"
+COMMON_CONSTANTS = ROOT / "include/ccmath/__internal/support/common_math_constants.hpp"
+POWF_IMPL = ROOT / "include/ccmath/math/power/__pow/powf_impl.hpp"
 LOG_GAPPA = PROOF_DIR / "pow_float_log_eval.g"
 EXP_GAPPA = PROOF_DIR / "pow_float_exp_eval.g"
 

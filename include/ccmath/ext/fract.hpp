@@ -16,6 +16,7 @@
 
 namespace ccm::ext
 {
+
 	/**
 	 * \brief Returns the fractional part of a floating-point number.
 	 * \tparam T Type of the input and output.
@@ -26,4 +27,5 @@ namespace ccm::ext
 	{
 		return x - ccm::floor(x);
 	}
+
 } // namespace ccm::ext

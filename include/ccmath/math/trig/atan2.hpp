@@ -10,15 +10,16 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/trig/atan2.hpp"
-#include "ccmath/internal/math/runtime/func/trig/atan2_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/trig/impl/inv_trig_impl.hpp"
+#include "ccmath/math/trig/__atan2/builtin.hpp"
+#include "ccmath/math/trig/__atan2/policy.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
 
 #include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Computes the principal value of the arc tangent of y/x, using signs to determine quadrant.
 	 * \tparam T Floating-point type.
@@ -28,25 +29,34 @@ namespace ccm
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T atan2(T y, T x)
 	{
-		if constexpr (ccm::builtin::has_constexpr_atan2<T>)
+		if (!_internal::support::is_constant_evaluated())
 		{
-			return ccm::builtin::atan2_ct(y, x);
-		} else if (ccm::support::is_constant_evaluated())
-		{
-			if constexpr (std::is_same_v<T, float>)
-			{
-				return internal::impl::atan2_float(y, x);
-			} else if constexpr (std::is_same_v<T, double>)
-			{
-				return internal::impl::atan2_double(y, x);
-			} else
-			{
-				return static_cast<long double>(internal::impl::atan2_double(static_cast<double>(y), static_cast<double>(x)));
-			}
-		} else
-		{
-			return ccm::rt::atan2_rt(y, x);
+			return _internal::rt::atan2_rt(y, x);
 		}
+
+		T reference{};
+		if constexpr (std::is_same_v<T, float>)
+		{
+			reference = _internal::impl::atan2_float(y, x);
+		}
+		else if constexpr (std::is_same_v<T, double>)
+		{
+			reference = _internal::impl::atan2_double(y, x);
+		}
+		else
+		{
+			reference = static_cast<long double>(_internal::impl::atan2_double(static_cast<double>(y), static_cast<double>(x)));
+		}
+
+		if constexpr (_internal::builtin::has_constexpr_atan2<T>)
+		{
+			if (_internal::builtin::can_fold(reference, y, x))
+			{
+				return _internal::builtin::atan2_ct(y, x);
+			}
+		}
+
+		return reference;
 	}
 
 	/**
@@ -70,6 +80,7 @@ namespace ccm
 	{
 		return ccm::atan2<long double>(y, x);
 	}
+
 } // namespace ccm
 
 /// \ingroup trig

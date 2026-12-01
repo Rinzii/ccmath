@@ -9,8 +9,8 @@
  */
 
 #include "ccmath/ccmath.hpp"
-#include "ccmath/internal/math/generic/func/power/pow_gen.hpp"
-#include "ccmath/internal/support/fp/fp_bits.hpp"
+#include "ccmath/math/power/__pow/kernel.hpp"
+#include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "utils/math_samples.hpp"
 #include "utils/ulp_distance.hpp"
 
@@ -25,7 +25,7 @@
 #include <string>
 #include <type_traits>
 
-using namespace ccm::support::fp;
+using namespace ccm::_internal::support::fp;
 
 namespace
 {
@@ -191,8 +191,15 @@ int main()
 		[](float base, float exponent) { return std::pow(base, exponent); });
 	print_stats<float>("powf suite", float_suite);
 
-	const auto float_generic = measure_random<float>([](float base, float exponent) { return ccm::gen::pow_gen(base, exponent); },
-													 [](float base, float exponent) { return std::pow(base, exponent); });
+	const auto float_generic = measure_random<float>(
+		[](float base, float exponent)
+		{
+			return ccm::_internal::gen::pow_gen(base, exponent);
+		},
+		[](float base, float exponent)
+		{
+			return std::pow(base, exponent);
+		});
 	print_stats<float>("pow_gen<float> random", float_generic);
 
 	const auto double_suite = measure_grid<double>(
@@ -202,8 +209,15 @@ int main()
 		[](double base, double exponent) { return std::pow(base, exponent); });
 	print_stats<double>("pow<double> suite", double_suite);
 
-	const auto double_generic = measure_random<double>([](double base, double exponent) { return ccm::gen::pow_gen(base, exponent); },
-													   [](double base, double exponent) { return std::pow(base, exponent); });
+	const auto double_generic = measure_random<double>(
+		[](double base, double exponent)
+		{
+			return ccm::_internal::gen::pow_gen(base, exponent);
+		},
+		[](double base, double exponent)
+		{
+			return std::pow(base, exponent);
+		});
 	print_stats<double>("pow_gen<double> random", double_generic);
 
 	const auto long_double_suite = measure_grid<long double>(
@@ -213,8 +227,15 @@ int main()
 		[](long double base, long double exponent) { return std::pow(base, exponent); });
 	print_stats<long double>("powl suite", long_double_suite);
 
-	const auto long_double_generic = measure_random<long double>([](long double base, long double exponent) { return ccm::gen::pow_gen(base, exponent); },
-																 [](long double base, long double exponent) { return std::pow(base, exponent); });
+	const auto long_double_generic = measure_random<long double>(
+		[](long double base, long double exponent)
+		{
+			return ccm::_internal::gen::pow_gen(base, exponent);
+		},
+		[](long double base, long double exponent)
+		{
+			return std::pow(base, exponent);
+		});
 	print_stats<long double>("pow_gen<long double> random", long_double_generic);
 
 	return 0;

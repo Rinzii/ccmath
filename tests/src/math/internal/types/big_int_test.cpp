@@ -8,8 +8,8 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
-#include "ccmath/internal/support/math_support.hpp"
-#include "ccmath/internal/types/big_int.hpp"
+#include "ccmath/__internal/support/math_support.hpp"
+#include "ccmath/__internal/types/big_int.hpp"
 
 #include <gtest/gtest.h>
 
@@ -553,7 +553,7 @@ namespace
 	}
 
 	template <std::size_t Bits, bool Signed, typename WordType>
-	[[nodiscard]] RefUint<Bits> to_ref_unsigned(const ccm::types::BigInt<Bits, Signed, WordType> & value)
+	[[nodiscard]] RefUint<Bits> to_ref_unsigned(const ccm::_internal::types::BigInt<Bits, Signed, WordType> & value)
 	{
 		RefUint<Bits> out;
 		for (std::size_t bit = 0; bit < Bits; ++bit)
@@ -566,7 +566,8 @@ namespace
 		return out;
 	}
 
-	template <std::size_t Bits, typename WordType> [[nodiscard]] RefInt<Bits> to_ref_signed(const ccm::types::BigInt<Bits, true, WordType> & value)
+	template <std::size_t Bits, typename WordType>
+	[[nodiscard]] RefInt<Bits> to_ref_signed(const ccm::_internal::types::BigInt<Bits, true, WordType> & value)
 	{
 		return RefInt<Bits>{to_ref_unsigned(value)};
 	}
@@ -746,8 +747,8 @@ namespace
 		EXPECT_TRUE(actual_ref == expected) << "actual=" << actual_ref.hex_string() << " expected=" << expected.hex_string();
 	}
 
-	using UInt64 = ccm::types::UInt<64>;
-	using UInt32 = ccm::types::UInt<32>;
+	using UInt64 = ccm::_internal::types::UInt<64>;
+	using UInt32 = ccm::_internal::types::UInt<32>;
 } // namespace
 
 TEST(CcmathInternalTypesTests, BigIntGetBitAndDecrement)
@@ -770,7 +771,7 @@ TEST(CcmathInternalTypesTests, BigIntGetBitAndDecrement)
 TEST(CcmathInternalTypesTests, BigIntCrossWordConversion)
 {
 	UInt32 small(0x12345678U);
-	const ccm::types::UInt<128> wide(small);
+	const ccm::_internal::types::UInt<128> wide(small);
 
 	EXPECT_EQ(wide[0], 0x12345678U);
 	EXPECT_EQ(wide[1], 0U);
@@ -783,16 +784,16 @@ TEST(CcmathInternalTypesTests, AddWithCarryDetectsUint64Wrap)
 {
 	std::uint64_t carry = 0;
 
-	EXPECT_EQ(ccm::support::add_with_carry<std::uint64_t>(std::numeric_limits<std::uint64_t>::max(), 1ULL, 0ULL, carry), 0ULL);
+	EXPECT_EQ(ccm::_internal::support::add_with_carry<std::uint64_t>(std::numeric_limits<std::uint64_t>::max(), 1ULL, 0ULL, carry), 0ULL);
 	EXPECT_EQ(carry, 1ULL);
 
-	EXPECT_EQ(ccm::support::add_with_carry<std::uint64_t>(std::numeric_limits<std::uint64_t>::max(), 0ULL, 1ULL, carry), 0ULL);
+	EXPECT_EQ(ccm::_internal::support::add_with_carry<std::uint64_t>(std::numeric_limits<std::uint64_t>::max(), 0ULL, 1ULL, carry), 0ULL);
 	EXPECT_EQ(carry, 1ULL);
 }
 
 TEST(CcmathInternalTypesTests, BigIntFullMultiplyPreservesLowWordCarries)
 {
-	using UInt128x64 = ccm::types::BigInt<128, false, std::uint64_t>;
+	using UInt128x64 = ccm::_internal::types::BigInt<128, false, std::uint64_t>;
 
 	const UInt128x64 value(std::numeric_limits<std::uint64_t>::max());
 	const auto product = value.ful_mul(value);
@@ -820,7 +821,7 @@ TEST(CcmathInternalTypesTests, BigIntMultiwordMul2MatchesReference)
 		SCOPED_TRACE(lhs);
 		SCOPED_TRACE(rhs);
 
-		const auto actual	= ccm::types::multiword::mul2<std::uint64_t>(lhs, rhs);
+		const auto actual	= ccm::_internal::types::multiword::mul2<std::uint64_t>(lhs, rhs);
 		const auto expected = RefUint<64>::from_u64(lhs).full_mul(RefUint<64>::from_u64(rhs));
 
 		EXPECT_EQ(actual[0], expected.template truncate_low<64>().to_u64());
@@ -830,7 +831,7 @@ TEST(CcmathInternalTypesTests, BigIntMultiwordMul2MatchesReference)
 
 TEST(CcmathInternalTypesTests, BigIntUnsignedShiftsAndCountHelpersMatchReference)
 {
-	using Big = ccm::types::BigInt<256, false, std::uint64_t>;
+	using Big = ccm::_internal::types::BigInt<256, false, std::uint64_t>;
 
 	const auto cases						 = build_unsigned_cases<256>();
 	const std::array<std::size_t, 15> shifts = {0, 1, 7, 31, 32, 33, 63, 64, 65, 95, 127, 128, 129, 191, 255};
@@ -840,11 +841,11 @@ TEST(CcmathInternalTypesTests, BigIntUnsignedShiftsAndCountHelpersMatchReference
 		const Big big = to_bigint<Big>(value);
 		SCOPED_TRACE(value.hex_string());
 
-		EXPECT_EQ(ccm::support::countl_zero(big), countl_zero_ref(value));
-		EXPECT_EQ(ccm::support::countr_zero(big), countr_zero_ref(value));
-		EXPECT_EQ(ccm::support::countl_one(big), countl_one_ref(value));
-		EXPECT_EQ(ccm::support::countr_one(big), countr_one_ref(value));
-		EXPECT_EQ(ccm::support::bit_width(big), bit_width_ref(value));
+		EXPECT_EQ(ccm::_internal::support::countl_zero(big), countl_zero_ref(value));
+		EXPECT_EQ(ccm::_internal::support::countr_zero(big), countr_zero_ref(value));
+		EXPECT_EQ(ccm::_internal::support::countl_one(big), countl_one_ref(value));
+		EXPECT_EQ(ccm::_internal::support::countr_one(big), countr_one_ref(value));
+		EXPECT_EQ(ccm::_internal::support::bit_width(big), bit_width_ref(value));
 
 		for (std::size_t shift : shifts)
 		{
@@ -857,7 +858,7 @@ TEST(CcmathInternalTypesTests, BigIntUnsignedShiftsAndCountHelpersMatchReference
 
 TEST(CcmathInternalTypesTests, BigIntUnsignedArithmeticMatchesReference)
 {
-	using Big = ccm::types::BigInt<256, false, std::uint64_t>;
+	using Big = ccm::_internal::types::BigInt<256, false, std::uint64_t>;
 
 	const auto cases = build_unsigned_cases<256>();
 	for (const auto & lhs_ref : cases)
@@ -889,7 +890,7 @@ TEST(CcmathInternalTypesTests, BigIntUnsignedArithmeticMatchesReference)
 
 TEST(CcmathInternalTypesTests, BigIntQuickMulHiRespectsReferenceErrorBound)
 {
-	using Big = ccm::types::BigInt<256, false, std::uint64_t>;
+	using Big = ccm::_internal::types::BigInt<256, false, std::uint64_t>;
 
 	const auto cases = build_unsigned_cases<256>();
 	for (const auto & lhs_ref : cases)
@@ -917,7 +918,7 @@ TEST(CcmathInternalTypesTests, BigIntQuickMulHiRespectsReferenceErrorBound)
 
 TEST(CcmathInternalTypesTests, BigIntPowNMatchesReference)
 {
-	using Big = ccm::types::BigInt<128, false, std::uint64_t>;
+	using Big = ccm::_internal::types::BigInt<128, false, std::uint64_t>;
 
 	const auto cases = build_unsigned_cases<128>();
 	for (std::size_t i = 0; i < std::min<std::size_t>(cases.size(), 10); ++i)
@@ -950,8 +951,8 @@ TEST(CcmathInternalTypesTests, BigIntPowNMatchesReference)
 
 TEST(CcmathInternalTypesTests, BigIntDivHalfWordTimesPowerOfTwoMatchesReference)
 {
-	using Big	   = ccm::types::BigInt<256, false, std::uint64_t>;
-	using HalfWord = ccm::types::multiword::half_width_t<std::uint64_t>;
+	using Big	   = ccm::_internal::types::BigInt<256, false, std::uint64_t>;
+	using HalfWord = ccm::_internal::types::multiword::half_width_t<std::uint64_t>;
 
 	const auto cases						 = build_unsigned_cases<256>();
 	const std::array<HalfWord, 6> divisors	 = {1U, 3U, 5U, 0x7FFFFFFFU, 0x80000001U, 0xFFFFFFFFU};
@@ -986,7 +987,7 @@ TEST(CcmathInternalTypesTests, BigIntDivHalfWordTimesPowerOfTwoMatchesReference)
 
 TEST(CcmathInternalTypesTests, BigIntSignedArithmeticAndDivisionMatchReference)
 {
-	using Big = ccm::types::BigInt<128, true, std::uint64_t>;
+	using Big = ccm::_internal::types::BigInt<128, true, std::uint64_t>;
 
 	const auto cases						 = build_signed_cases<128>();
 	const std::array<std::size_t, 10> shifts = {0, 1, 2, 31, 32, 33, 63, 64, 65, 127};
@@ -1041,7 +1042,7 @@ TEST(CcmathInternalTypesTests, BigIntSignedArithmeticAndDivisionMatchReference)
 
 TEST(CcmathInternalTypesTests, BigIntSignedDivisionHandlesMinimumOperandEdges)
 {
-	using Big = ccm::types::BigInt<128, true, std::uint64_t>;
+	using Big = ccm::_internal::types::BigInt<128, true, std::uint64_t>;
 
 	const Big min_value = Big::min();
 	const Big max_value = Big::max();
@@ -1063,10 +1064,10 @@ TEST(CcmathInternalTypesTests, BigIntSignedDivisionHandlesMinimumOperandEdges)
 
 TEST(CcmathInternalTypesTests, BigIntCrossWordSignedAndUnsignedConversionsPreserveBits)
 {
-	using SmallUnsigned = ccm::types::BigInt<96, false, std::uint32_t>;
-	using WideUnsigned	= ccm::types::BigInt<192, false, std::uint64_t>;
-	using SmallSigned	= ccm::types::BigInt<96, true, std::uint32_t>;
-	using WideSigned	= ccm::types::BigInt<192, true, std::uint64_t>;
+	using SmallUnsigned = ccm::_internal::types::BigInt<96, false, std::uint32_t>;
+	using WideUnsigned	= ccm::_internal::types::BigInt<192, false, std::uint64_t>;
+	using SmallSigned	= ccm::_internal::types::BigInt<96, true, std::uint32_t>;
+	using WideSigned	= ccm::_internal::types::BigInt<192, true, std::uint64_t>;
 
 	const RefUint<96> unsigned_ref			  = generated_case<96>(0xD1B54A32D192ED03ULL);
 	const RefUint<192> wide_unsigned_expected = unsigned_ref.template slice<192>(0);
@@ -1098,7 +1099,7 @@ TEST(CcmathInternalTypesTests, BigIntCrossWordSignedAndUnsignedConversionsPreser
 
 TEST(CcmathInternalSupportTests, BigIntMaskHelpersMatchReference)
 {
-	using Big = ccm::types::BigInt<256, false, std::uint64_t>;
+	using Big = ccm::_internal::types::BigInt<256, false, std::uint64_t>;
 
 	const auto expect_trailing = [](const auto & actual, std::size_t count) {
 		RefUint<256> expected;
@@ -1118,23 +1119,23 @@ TEST(CcmathInternalSupportTests, BigIntMaskHelpersMatchReference)
 		expect_bigint_equals_ref(actual, expected);
 	};
 
-	expect_trailing(ccm::support::mask_trailing_ones<Big, 0>(), 0);
-	expect_trailing(ccm::support::mask_trailing_ones<Big, 1>(), 1);
-	expect_trailing(ccm::support::mask_trailing_ones<Big, 63>(), 63);
-	expect_trailing(ccm::support::mask_trailing_ones<Big, 64>(), 64);
-	expect_trailing(ccm::support::mask_trailing_ones<Big, 65>(), 65);
-	expect_trailing(ccm::support::mask_trailing_ones<Big, 127>(), 127);
-	expect_trailing(ccm::support::mask_trailing_ones<Big, 128>(), 128);
-	expect_trailing(ccm::support::mask_trailing_ones<Big, 255>(), 255);
-	expect_trailing(ccm::support::mask_trailing_ones<Big, 256>(), 256);
+	expect_trailing(ccm::_internal::support::mask_trailing_ones<Big, 0>(), 0);
+	expect_trailing(ccm::_internal::support::mask_trailing_ones<Big, 1>(), 1);
+	expect_trailing(ccm::_internal::support::mask_trailing_ones<Big, 63>(), 63);
+	expect_trailing(ccm::_internal::support::mask_trailing_ones<Big, 64>(), 64);
+	expect_trailing(ccm::_internal::support::mask_trailing_ones<Big, 65>(), 65);
+	expect_trailing(ccm::_internal::support::mask_trailing_ones<Big, 127>(), 127);
+	expect_trailing(ccm::_internal::support::mask_trailing_ones<Big, 128>(), 128);
+	expect_trailing(ccm::_internal::support::mask_trailing_ones<Big, 255>(), 255);
+	expect_trailing(ccm::_internal::support::mask_trailing_ones<Big, 256>(), 256);
 
-	expect_leading(ccm::support::mask_leading_ones<Big, 0>(), 0);
-	expect_leading(ccm::support::mask_leading_ones<Big, 1>(), 1);
-	expect_leading(ccm::support::mask_leading_ones<Big, 63>(), 63);
-	expect_leading(ccm::support::mask_leading_ones<Big, 64>(), 64);
-	expect_leading(ccm::support::mask_leading_ones<Big, 65>(), 65);
-	expect_leading(ccm::support::mask_leading_ones<Big, 127>(), 127);
-	expect_leading(ccm::support::mask_leading_ones<Big, 128>(), 128);
-	expect_leading(ccm::support::mask_leading_ones<Big, 255>(), 255);
-	expect_leading(ccm::support::mask_leading_ones<Big, 256>(), 256);
+	expect_leading(ccm::_internal::support::mask_leading_ones<Big, 0>(), 0);
+	expect_leading(ccm::_internal::support::mask_leading_ones<Big, 1>(), 1);
+	expect_leading(ccm::_internal::support::mask_leading_ones<Big, 63>(), 63);
+	expect_leading(ccm::_internal::support::mask_leading_ones<Big, 64>(), 64);
+	expect_leading(ccm::_internal::support::mask_leading_ones<Big, 65>(), 65);
+	expect_leading(ccm::_internal::support::mask_leading_ones<Big, 127>(), 127);
+	expect_leading(ccm::_internal::support::mask_leading_ones<Big, 128>(), 128);
+	expect_leading(ccm::_internal::support::mask_leading_ones<Big, 255>(), 255);
+	expect_leading(ccm::_internal::support::mask_leading_ones<Big, 256>(), 256);
 }

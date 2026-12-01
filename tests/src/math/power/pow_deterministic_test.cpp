@@ -9,8 +9,8 @@
  */
 
 #include "ccmath/ccmath.hpp"
-#include "ccmath/internal/math/generic/func/power/pow_gen.hpp"
-#include "ccmath/internal/support/bits.hpp"
+#include "ccmath/math/power/__pow/kernel.hpp"
+#include "ccmath/__internal/support/bits.hpp"
 
 #include <gtest/gtest.h>
 
@@ -26,7 +26,7 @@ namespace
 	template <typename T> bool same_bits(T a, T b) noexcept
 	{
 		using U = std::conditional_t<sizeof(T) == 4, std::uint32_t, std::uint64_t>;
-		return ccm::support::bit_cast<U>(a) == ccm::support::bit_cast<U>(b);
+		return ccm::_internal::support::bit_cast<U>(a) == ccm::_internal::support::bit_cast<U>(b);
 	}
 
 	constexpr std::array<double, 6> kBases	   = {2.0, 0.5, 1.25, 3.0, 10.0, 0.1};
@@ -42,7 +42,7 @@ TEST(PowDeterministic, DoubleRuntimeMatchesGenericKernel)
 		for (double exp : kExponents)
 		{
 			const double via_public	 = ccm::pow(base, exp);
-			const double via_generic = ccm::gen::pow_gen(base, exp);
+			const double via_generic = ccm::_internal::gen::pow_gen(base, exp);
 			EXPECT_TRUE(same_bits(via_public, via_generic)) << "base=" << base << " exp=" << exp;
 		}
 	}
@@ -57,7 +57,7 @@ TEST(PowDeterministic, FloatRuntimeMatchesGenericKernel)
 			const auto b			= static_cast<float>(base);
 			const auto e			= static_cast<float>(exp);
 			const float via_public	= ccm::pow(b, e);
-			const float via_generic = ccm::gen::pow_gen(b, e);
+			const float via_generic = ccm::_internal::gen::pow_gen(b, e);
 			EXPECT_TRUE(same_bits(via_public, via_generic)) << "base=" << b << " exp=" << e;
 		}
 	}

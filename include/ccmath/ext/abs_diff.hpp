@@ -14,6 +14,7 @@
 
 namespace ccm::ext
 {
+
 	/**
 	 * \brief Compute the absolute difference between two integral values.
 	 * \tparam T Integral type of both inputs.
@@ -27,4 +28,5 @@ namespace ccm::ext
 		using U = std::make_unsigned_t<T>;
 		return lhs > rhs ? static_cast<U>(static_cast<U>(lhs) - static_cast<U>(rhs)) : static_cast<U>(static_cast<U>(rhs) - static_cast<U>(lhs));
 	}
+
 } // namespace ccm::ext

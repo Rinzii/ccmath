@@ -105,7 +105,10 @@ namespace
 				argc,
 				argv,
 				"ccm::exp",
-				[](T x) { return ccm::gen::exp_gen(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::exp_gen(ccm::test::runtime_value(x));
+				},
 				[](T x) { return ccm::exp(ccm::test::runtime_value(x)); },
 				mpfr_exp,
 				[](T x) { return std::exp(x); },
@@ -118,7 +121,10 @@ namespace
 				argc,
 				argv,
 				"ccm::exp2",
-				[](T x) { return ccm::gen::exp2_gen(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::exp2_gen(ccm::test::runtime_value(x));
+				},
 				[](T x) { return ccm::exp2(ccm::test::runtime_value(x)); },
 				mpfr_exp2,
 				[](T x) { return std::exp2(x); },
@@ -131,7 +137,10 @@ namespace
 				argc,
 				argv,
 				"ccm::expm1",
-				[](T x) { return ccm::gen::expm1_gen(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::expm1_gen(ccm::test::runtime_value(x));
+				},
 				[](T x) { return ccm::expm1(ccm::test::runtime_value(x)); },
 				mpfr_expm1,
 				[](T x) { return std::expm1(x); },
@@ -144,7 +153,10 @@ namespace
 				argc,
 				argv,
 				"ccm::log",
-				[](T x) { return ccm::gen::log_gen(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::log_gen(ccm::test::runtime_value(x));
+				},
 				[](T x) { return ccm::log(ccm::test::runtime_value(x)); },
 				mpfr_log,
 				[](T x) { return std::log(x); },
@@ -157,7 +169,10 @@ namespace
 				argc,
 				argv,
 				"ccm::log1p",
-				[](T x) { return ccm::gen::log1p_gen(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::log1p_gen(ccm::test::runtime_value(x));
+				},
 				[](T x) { return ccm::log1p(ccm::test::runtime_value(x)); },
 				mpfr_log1p,
 				[](T x) { return std::log1p(x); },
@@ -170,7 +185,10 @@ namespace
 				argc,
 				argv,
 				"ccm::log2",
-				[](T x) { return ccm::gen::log2_gen(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::log2_gen(ccm::test::runtime_value(x));
+				},
 				[](T x) { return ccm::log2(ccm::test::runtime_value(x)); },
 				mpfr_log2,
 				[](T x) { return std::log2(x); },
@@ -183,7 +201,10 @@ namespace
 				argc,
 				argv,
 				"ccm::log10",
-				[](T x) { return ccm::gen::log10_gen(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::log10_gen(ccm::test::runtime_value(x));
+				},
 				[](T x) { return ccm::log10(ccm::test::runtime_value(x)); },
 				mpfr_log10,
 				[](T x) { return std::log10(x); },
@@ -196,7 +217,10 @@ namespace
 				argc,
 				argv,
 				"ccm::sin",
-				[](T x) { return ccm::gen::sin_gen(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::sin_gen(ccm::test::runtime_value(x));
+				},
 				[](T x) { return ccm::sin(ccm::test::runtime_value(x)); },
 				mpfr_sin,
 				[](T x) { return std::sin(x); },
@@ -209,7 +233,10 @@ namespace
 				argc,
 				argv,
 				"ccm::cos",
-				[](T x) { return ccm::gen::cos_gen(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::cos_gen(ccm::test::runtime_value(x));
+				},
 				[](T x) { return ccm::cos(ccm::test::runtime_value(x)); },
 				mpfr_cos,
 				[](T x) { return std::cos(x); },
@@ -222,7 +249,10 @@ namespace
 				argc,
 				argv,
 				"ccm::tan",
-				[](T x) { return ccm::gen::tan_gen(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::tan_gen(ccm::test::runtime_value(x));
+				},
 				[](T x) { return ccm::tan(ccm::test::runtime_value(x)); },
 				mpfr_tan,
 				[](T x) { return std::tan(x); },
@@ -238,10 +268,10 @@ namespace
 				[](T x) -> T {
 					if constexpr (std::is_same_v<T, float>)
 					{
-						return ccm::internal::impl::asin_float(ccm::test::runtime_value(x));
+						return ccm::_internal::impl::asin_float(ccm::test::runtime_value(x));
 					} else
 					{
-						return ccm::internal::impl::asin_double(ccm::test::runtime_value(x));
+						return ccm::_internal::impl::asin_double(ccm::test::runtime_value(x));
 					}
 				},
 				[](T x) { return ccm::asin(ccm::test::runtime_value(x)); },
@@ -259,10 +289,10 @@ namespace
 				[](T x) -> T {
 					if constexpr (std::is_same_v<T, float>)
 					{
-						return ccm::internal::impl::acos_float(ccm::test::runtime_value(x));
+						return ccm::_internal::impl::acos_float(ccm::test::runtime_value(x));
 					} else
 					{
-						return ccm::internal::impl::acos_double(ccm::test::runtime_value(x));
+						return ccm::_internal::impl::acos_double(ccm::test::runtime_value(x));
 					}
 				},
 				[](T x) { return ccm::acos(ccm::test::runtime_value(x)); },
@@ -280,10 +310,10 @@ namespace
 				[](T x) -> T {
 					if constexpr (std::is_same_v<T, float>)
 					{
-						return ccm::internal::impl::atan_float(ccm::test::runtime_value(x));
+						return ccm::_internal::impl::atan_float(ccm::test::runtime_value(x));
 					} else
 					{
-						return ccm::internal::impl::atan_double(ccm::test::runtime_value(x));
+						return ccm::_internal::impl::atan_double(ccm::test::runtime_value(x));
 					}
 				},
 				[](T x) { return ccm::atan(ccm::test::runtime_value(x)); },
@@ -298,7 +328,10 @@ namespace
 				argc,
 				argv,
 				"ccm::cbrt",
-				[](T x) { return ccm::gen::cbrt_gen(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::cbrt_gen(ccm::test::runtime_value(x));
+				},
 				[](T x) { return ccm::cbrt(ccm::test::runtime_value(x)); },
 				mpfr_cbrt,
 				[](T x) { return std::cbrt(x); },
@@ -311,7 +344,10 @@ namespace
 				argc,
 				argv,
 				"ccm::sqrt",
-				[](T x) { return ccm::gen::sqrt_gen(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::sqrt_gen(ccm::test::runtime_value(x));
+				},
 				[](T x) { return ccm::sqrt(ccm::test::runtime_value(x)); },
 				mpfr_sqrt,
 				[](T x) { return std::sqrt(x); },
@@ -327,10 +363,10 @@ namespace
 				[](T x) -> T {
 					if constexpr (std::is_same_v<T, float>)
 					{
-						return ccm::internal::gamma_float(ccm::test::runtime_value(x));
+						return ccm::_internal::gamma_float(ccm::test::runtime_value(x));
 					} else
 					{
-						return ccm::internal::gamma_double(ccm::test::runtime_value(x));
+						return ccm::_internal::gamma_double(ccm::test::runtime_value(x));
 					}
 				},
 				[](T x) { return ccm::tgamma(ccm::test::runtime_value(x)); },
@@ -355,10 +391,10 @@ namespace
 					}
 					if constexpr (std::is_same_v<T, float>)
 					{
-						return ccm::internal::lgamma_float(ccm::test::runtime_value(inputs[0]));
+						return ccm::_internal::lgamma_float(ccm::test::runtime_value(inputs[0]));
 					} else
 					{
-						return ccm::internal::lgamma_double(ccm::test::runtime_value(inputs[0]));
+						return ccm::_internal::lgamma_double(ccm::test::runtime_value(inputs[0]));
 					}
 				},
 				oracle::make_lgamma_ref<T>(),
@@ -382,7 +418,7 @@ namespace
 					case oracle::impl_kind::public_api: return ccm::pow(ccm::test::runtime_value(inputs[0]), ccm::test::runtime_value(inputs[1]));
 					case oracle::impl_kind::generic	  : break;
 					}
-					return ccm::gen::pow_gen(ccm::test::runtime_value(inputs[0]), ccm::test::runtime_value(inputs[1]));
+					return ccm::_internal::gen::pow_gen(ccm::test::runtime_value(inputs[0]), ccm::test::runtime_value(inputs[1]));
 				},
 				oracle::make_pow_ref<T>(),
 				[](const std::array<T, 2> & inputs) { return std::pow(inputs[0], inputs[1]); },

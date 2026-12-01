@@ -10,20 +10,21 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/expo/expm1.hpp"
-#include "ccmath/internal/math/generic/func/expo/expm1_gen.hpp"
-#include "ccmath/internal/math/runtime/func/expo/expm1_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/expo/__expm1/builtin.hpp"
+#include "ccmath/math/expo/__expm1/kernel.hpp"
+#include "ccmath/math/expo/__expm1/policy.hpp"
 
 #include <type_traits>
 
 #if defined(_MSC_VER) && !defined(__clang__)
-	#include "ccmath/internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
+	#include "ccmath/__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
 CCM_DISABLE_MSVC_WARNING(4702)
 #endif
 
 namespace ccm
 {
+
 	/**
 	 * \brief Computes exp(num) - 1 with improved accuracy near zero.
 	 * \tparam T Floating-point type.
@@ -32,18 +33,21 @@ namespace ccm
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T expm1(T num)
 	{
-		if constexpr (ccm::builtin::has_constexpr_expm1<T>)
+		if (!_internal::support::is_constant_evaluated())
 		{
-			return ccm::builtin::expm1_ct(num);
-		} else
-		{
-			if (!ccm::support::is_constant_evaluated())
-			{
-				return ccm::rt::expm1_rt(num);
-			}
-
-			return gen::expm1_gen(num);
+			return _internal::rt::expm1_rt(num);
 		}
+
+		const T reference = _internal::gen::expm1_gen(num);
+		if constexpr (_internal::builtin::has_constexpr_expm1<T>)
+		{
+			if (_internal::builtin::can_fold(reference, num))
+			{
+				return _internal::builtin::expm1_ct(num);
+			}
+		}
+
+		return reference;
 	}
 
 	/**
@@ -76,4 +80,5 @@ namespace ccm
 	{
 		return ccm::expm1<long double>(num);
 	}
+
 } // namespace ccm

@@ -10,13 +10,13 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/compare/isunordered.hpp"
-#include "ccmath/math/compare/isnan.hpp"
+#include "ccmath/math/compare/__isunordered/kernel.hpp"
 
 #include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Checks if the given number is unordered, that is, one or both are NaN and thus cannot be meaningfully compared with each other.
 	 * \tparam T The type of the number.
@@ -26,13 +26,7 @@ namespace ccm
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr bool isunordered(T x, T y) noexcept
 	{
-		if constexpr (ccm::builtin::has_constexpr_isunordered<T>)
-		{
-			return ccm::builtin::isunordered_ct(x, y);
-		} else
-		{
-			return ccm::isnan(x) || ccm::isnan(y);
-		}
+		return _internal::gen::isunordered_gen(x, y);
 	}
 
 	/**
@@ -59,6 +53,7 @@ namespace ccm
 		using shared_type = std::common_type_t<T, U>;
 		return static_cast<shared_type>(isunordered<shared_type>(static_cast<shared_type>(x), static_cast<shared_type>(y)));
 	}
+
 } // namespace ccm
 
 /// \ingroup compare

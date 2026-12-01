@@ -9,15 +9,15 @@
  */
 
 #include "ccmath/ccmath.hpp"
-#include "ccmath/internal/math/generic/func/expo/exp2_gen.hpp"
-#include "ccmath/internal/math/generic/func/expo/exp_gen.hpp"
-#include "ccmath/internal/math/generic/func/expo/log10_gen.hpp"
-#include "ccmath/internal/math/generic/func/expo/log2_gen.hpp"
-#include "ccmath/internal/math/generic/func/expo/log_gen.hpp"
+#include "ccmath/math/expo/__exp2/kernel.hpp"
+#include "ccmath/math/expo/__exp/kernel.hpp"
+#include "ccmath/math/expo/__log10/kernel.hpp"
+#include "ccmath/math/expo/__log2/kernel.hpp"
+#include "ccmath/math/expo/__log/kernel.hpp"
 // TODO(IanP): re-enable alongside the log1p / expm1 directed-mode tests below once their generic
 // kernels meet the accuracy contract.
-// #include "ccmath/internal/math/generic/func/expo/expm1_gen.hpp"
-// #include "ccmath/internal/math/generic/func/expo/log1p_gen.hpp"
+// #include "ccmath/math/expo/__expm1/kernel.hpp"
+// #include "ccmath/math/expo/__log1p/kernel.hpp"
 #include "utils/conformance_suite.hpp"
 #include "utils/math_samples.hpp"
 #include "utils/test_runtime.hpp"
@@ -194,7 +194,7 @@ TEST(CcmathRoundingConformanceTests, FmodRemainderIndependentOfRoundingMode)
 		ccm::test::ExpectFpEq(ccm::fmod(runtime_value(7.5), runtime_value(2.0)), 1.5);
 		ccm::test::ExpectFpEq(ccm::fmod(runtime_value(-10.0), runtime_value(3.0)), -1.0);
 		ccm::test::ExpectFpEq(ccm::fmod(runtime_value(1e30), runtime_value(3.0)), 1.0);
-		ccm::test::ExpectFpEq(ccm::internal::fmod(runtime_value(1e300), runtime_value(7.0)), 1.0);
+		ccm::test::ExpectFpEq(ccm::_internal::fmod(runtime_value(1e300), runtime_value(7.0)), 1.0);
 
 		ccm::test::ExpectFpEq(ccm::remainder(runtime_value(5.0), runtime_value(3.0)), -1.0);
 		ccm::test::ExpectFpEq(ccm::remainder(runtime_value(7.5), runtime_value(2.0)), -0.5);
@@ -206,17 +206,32 @@ TEST(CcmathRoundingConformanceTests, FmodRemainderIndependentOfRoundingMode)
 // for bit over normal inputs.
 TEST(CcmathRoundingConformanceTests, LogRuntimeMatchesGenericInDirectedModes)
 {
-	ExpectRuntimeMatchesGenericInDirectedModes(kLogDirectedProbes, ccm::log<double>, [](double v) { return ccm::gen::log_gen<double>(v); });
+	ExpectRuntimeMatchesGenericInDirectedModes(kLogDirectedProbes,
+											   ccm::log<double>,
+											   [](double v)
+											   {
+												   return ccm::_internal::gen::log_gen<double>(v);
+											   });
 }
 
 TEST(CcmathRoundingConformanceTests, Log2RuntimeMatchesGenericInDirectedModes)
 {
-	ExpectRuntimeMatchesGenericInDirectedModes(kLogDirectedProbes, ccm::log2<double>, [](double v) { return ccm::gen::log2_gen<double>(v); });
+	ExpectRuntimeMatchesGenericInDirectedModes(kLogDirectedProbes,
+											   ccm::log2<double>,
+											   [](double v)
+											   {
+												   return ccm::_internal::gen::log2_gen<double>(v);
+											   });
 }
 
 TEST(CcmathRoundingConformanceTests, Log10RuntimeMatchesGenericInDirectedModes)
 {
-	ExpectRuntimeMatchesGenericInDirectedModes(kLogDirectedProbes, ccm::log10<double>, [](double v) { return ccm::gen::log10_gen<double>(v); });
+	ExpectRuntimeMatchesGenericInDirectedModes(kLogDirectedProbes,
+											   ccm::log10<double>,
+											   [](double v)
+											   {
+												   return ccm::_internal::gen::log10_gen<double>(v);
+											   });
 }
 
 // TODO(IanP): re-enable once the generic log1p double kernel meets the accuracy contract. Until
@@ -225,18 +240,28 @@ TEST(CcmathRoundingConformanceTests, Log10RuntimeMatchesGenericInDirectedModes)
 /*
 TEST(CcmathRoundingConformanceTests, Log1pRuntimeMatchesGenericInDirectedModes)
 {
-	ExpectRuntimeMatchesGenericInDirectedModes(kLog1pDirectedProbes, ccm::log1p<double>, [](double v) { return ccm::gen::log1p_gen<double>(v); });
+	ExpectRuntimeMatchesGenericInDirectedModes(kLog1pDirectedProbes, ccm::log1p<double>, [](double v) { return ccm::_internal::gen::log1p_gen<double>(v); });
 }
 */
 
 TEST(CcmathRoundingConformanceTests, ExpRuntimeMatchesGenericInDirectedModes)
 {
-	ExpectRuntimeMatchesGenericInDirectedModes(kExpDirectedProbes, ccm::exp<double>, [](double v) { return ccm::gen::exp_gen<double>(v); });
+	ExpectRuntimeMatchesGenericInDirectedModes(kExpDirectedProbes,
+											   ccm::exp<double>,
+											   [](double v)
+											   {
+												   return ccm::_internal::gen::exp_gen<double>(v);
+											   });
 }
 
 TEST(CcmathRoundingConformanceTests, Exp2RuntimeMatchesGenericInDirectedModes)
 {
-	ExpectRuntimeMatchesGenericInDirectedModes(kExpDirectedProbes, ccm::exp2<double>, [](double v) { return ccm::gen::exp2_gen<double>(v); });
+	ExpectRuntimeMatchesGenericInDirectedModes(kExpDirectedProbes,
+											   ccm::exp2<double>,
+											   [](double v)
+											   {
+												   return ccm::_internal::gen::exp2_gen<double>(v);
+											   });
 }
 
 // TODO(IanP): re-enable once the generic expm1 double kernel meets the accuracy contract. Until
@@ -245,6 +270,6 @@ TEST(CcmathRoundingConformanceTests, Exp2RuntimeMatchesGenericInDirectedModes)
 /*
 TEST(CcmathRoundingConformanceTests, Expm1RuntimeMatchesGenericInDirectedModes)
 {
-	ExpectRuntimeMatchesGenericInDirectedModes(kExpDirectedProbes, ccm::expm1<double>, [](double v) { return ccm::gen::expm1_gen<double>(v); });
+	ExpectRuntimeMatchesGenericInDirectedModes(kExpDirectedProbes, ccm::expm1<double>, [](double v) { return ccm::_internal::gen::expm1_gen<double>(v); });
 }
 */

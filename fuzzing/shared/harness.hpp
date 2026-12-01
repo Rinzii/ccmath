@@ -11,7 +11,7 @@
 #pragma once
 
 #include "ccmath/ccmath.hpp"
-#include "ccmath/internal/support/fp/fp_bits.hpp"
+#include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "input.hpp"
 
 #include <cmath>
@@ -46,7 +46,7 @@ namespace ccm::fuzz
 	{
 		static_assert(std::is_floating_point_v<T>, "T must be floating-point");
 
-		using namespace ccm::support::fp;
+		using namespace ccm::_internal::support::fp;
 		using fp_bits_t = FPBits<T>;
 
 		fp_bits_t fp_a(a);
@@ -97,7 +97,7 @@ namespace ccm::fuzz
 
 	template <typename T> bool values_equal(T a, T b)
 	{
-		using fp_bits_t = ccm::support::fp::FPBits<T>;
+		using fp_bits_t = ccm::_internal::support::fp::FPBits<T>;
 
 		fp_bits_t fp_a(a);
 		fp_bits_t fp_b(b);
@@ -112,7 +112,7 @@ namespace ccm::fuzz
 
 	template <typename T> void check_same_floating(T actual, T expected, int64_t max_ulp = kMaxAllowedUlp)
 	{
-		using fp_bits_t = ccm::support::fp::FPBits<T>;
+		using fp_bits_t = ccm::_internal::support::fp::FPBits<T>;
 
 		fp_bits_t fp_expected(expected);
 
@@ -183,7 +183,7 @@ namespace ccm::fuzz
 
 	template <typename T> void check_remquo_vs_std(T x, T y)
 	{
-		using fp_bits_t = ccm::support::fp::FPBits<T>;
+		using fp_bits_t = ccm::_internal::support::fp::FPBits<T>;
 
 		int ccm_quo{};
 		int std_quo{};

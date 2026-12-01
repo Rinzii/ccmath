@@ -10,15 +10,16 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/trig/asin.hpp"
-#include "ccmath/internal/math/runtime/func/trig/asin_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/trig/impl/inv_trig_impl.hpp"
+#include "ccmath/math/trig/__asin/builtin.hpp"
+#include "ccmath/math/trig/__asin/policy.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
 
 #include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Computes the principal value of the inverse sine in radians.
 	 * \tparam T Floating-point type.
@@ -27,25 +28,34 @@ namespace ccm
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T asin(T num)
 	{
-		if constexpr (ccm::builtin::has_constexpr_asin<T>)
+		if (!_internal::support::is_constant_evaluated())
 		{
-			return ccm::builtin::asin_ct(num);
-		} else if (ccm::support::is_constant_evaluated())
-		{
-			if constexpr (std::is_same_v<T, float>)
-			{
-				return internal::impl::asin_float(num);
-			} else if constexpr (std::is_same_v<T, double>)
-			{
-				return internal::impl::asin_double(num);
-			} else
-			{
-				return static_cast<long double>(internal::impl::asin_double(static_cast<double>(num)));
-			}
-		} else
-		{
-			return ccm::rt::asin_rt(num);
+			return _internal::rt::asin_rt(num);
 		}
+
+		T reference{};
+		if constexpr (std::is_same_v<T, float>)
+		{
+			reference = _internal::impl::asin_float(num);
+		}
+		else if constexpr (std::is_same_v<T, double>)
+		{
+			reference = _internal::impl::asin_double(num);
+		}
+		else
+		{
+			reference = static_cast<long double>(_internal::impl::asin_double(static_cast<double>(num)));
+		}
+
+		if constexpr (_internal::builtin::has_constexpr_asin<T>)
+		{
+			if (_internal::builtin::can_fold(reference, num))
+			{
+				return _internal::builtin::asin_ct(num);
+			}
+		}
+
+		return reference;
 	}
 
 	/**
@@ -78,6 +88,7 @@ namespace ccm
 	{
 		return ccm::asin<long double>(num);
 	}
+
 } // namespace ccm
 
 /// \ingroup trig

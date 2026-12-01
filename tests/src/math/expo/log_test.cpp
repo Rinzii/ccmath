@@ -9,7 +9,7 @@
  */
 
 #include "ccmath/ccmath.hpp"
-#include "ccmath/internal/math/generic/func/expo/log_gen.hpp"
+#include "ccmath/math/expo/__log/kernel.hpp"
 #include "utils/std_compare.hpp"
 #include "utils/test_runtime.hpp"
 
@@ -62,6 +62,6 @@ TEST(CcmathExponentialTests, LogDoubleLastTableBucket)
 	};
 	for (double input : inputs)
 	{
-		ccm::test::ExpectUnaryMatchesStd(ccm::test::runtime_value(input), ccm::gen::log_gen<double>, static_cast<double (*)(double)>(std::log));
+		ccm::test::ExpectUnaryMatchesStd(ccm::test::runtime_value(input), ccm::_internal::gen::log_gen<double>, static_cast<double (*)(double)>(std::log));
 	}
 }

@@ -1,4 +1,4 @@
-#include "ccmath/internal/types/big_int.hpp"
+#include "ccmath/__internal/types/big_int.hpp"
 
 #include <gmp.h>
 
@@ -14,7 +14,8 @@
 
 namespace
 {
-	template <std::size_t Bits, bool Signed> using BigInt = ccm::types::BigInt<Bits, Signed, std::uint64_t>;
+	template <std::size_t Bits, bool Signed>
+	using BigInt = ccm::_internal::types::BigInt<Bits, Signed, std::uint64_t>;
 
 	using U256 = BigInt<256, false>;
 	using S256 = BigInt<256, true>;

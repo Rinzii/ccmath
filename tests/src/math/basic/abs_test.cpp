@@ -19,8 +19,8 @@
 
 // NOLINTBEGIN
 
-#include <ccmath/internal/predef/compiler_suppression/gcc_compiler_suppression.hpp>
-#include <ccmath/internal/predef/compiler_suppression/msvc_compiler_suppression.hpp>
+#include <ccmath/__internal/predef/compiler_suppression/gcc_compiler_suppression.hpp>
+#include <ccmath/__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp>
 
 // TODO(IanP): MSVC 4756 overflow in constant arithmetic on int abs edge cases.
 CCM_DISABLE_MSVC_WARNING(4756) // 4756: overflow in constant arithmetic

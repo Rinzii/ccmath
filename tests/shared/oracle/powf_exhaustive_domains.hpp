@@ -52,7 +52,7 @@ namespace ccm::test::oracle::powf_domains
 			const std::uint32_t step = (mode == campaign_mode::quick) ? (1u << 15) : (mode == campaign_mode::extended ? (1u << 8) : 1u);
 			for (std::uint32_t mantissa = 0; mantissa < (1u << 23); mantissa += step)
 			{
-				add_case(ccm::support::bit_cast<float>(0x3f800000u | mantissa), exponent, "reduced-domain exhaustive [1,2) mantissa sweep");
+				add_case(ccm::_internal::support::bit_cast<float>(0x3f800000u | mantissa), exponent, "reduced-domain exhaustive [1,2) mantissa sweep");
 			}
 		}
 	}
@@ -69,7 +69,7 @@ namespace ccm::test::oracle::powf_domains
 		{
 			for (std::uint32_t bits = 0; bits < 0x7f800000u; bits += step)
 			{
-				add_case(ccm::support::bit_cast<float>(bits), exponent, "all-x-for-selected-y");
+				add_case(ccm::_internal::support::bit_cast<float>(bits), exponent, "all-x-for-selected-y");
 			}
 		}
 	}
@@ -86,7 +86,7 @@ namespace ccm::test::oracle::powf_domains
 		{
 			for (std::uint32_t bits = 0; bits < 0x7f800000u; bits += step)
 			{
-				add_case(base, ccm::support::bit_cast<float>(bits), "all-y-for-selected-x");
+				add_case(base, ccm::_internal::support::bit_cast<float>(bits), "all-y-for-selected-x");
 			}
 		}
 	}
@@ -102,7 +102,7 @@ namespace ccm::test::oracle::powf_domains
 		{
 			for (const std::uint32_t raw_exponent : {0x00000000u, 0x3f800000u, 0x40000000u, 0x40400000u, 0xbf800000u})
 			{
-				add_case(base, ccm::support::bit_cast<float>(raw_exponent), "selected-x sweep across exact exponent anchors");
+				add_case(base, ccm::_internal::support::bit_cast<float>(raw_exponent), "selected-x sweep across exact exponent anchors");
 			}
 		}
 
@@ -111,7 +111,7 @@ namespace ccm::test::oracle::powf_domains
 			for (std::uint32_t exp_field = 0; exp_field < 256u; ++exp_field)
 			{
 				const std::uint32_t raw = (exp_field << 23) | 0x400000u;
-				add_case(1.25F, ccm::support::bit_cast<float>(raw), "mantissa-fixed exponent-field sweep");
+				add_case(1.25F, ccm::_internal::support::bit_cast<float>(raw), "mantissa-fixed exponent-field sweep");
 			}
 		}
 	}
@@ -126,8 +126,8 @@ namespace ccm::test::oracle::powf_domains
 		const std::uint32_t step = (mode == campaign_mode::quick) ? (1u << 15) : (mode == campaign_mode::extended ? (1u << 8) : 1u);
 		for (std::uint32_t bits = 1; bits < 0x00800000u; bits += step)
 		{
-			add_case(ccm::support::bit_cast<float>(bits), 2.0F, "subnormal-base sweep");
-			add_case(ccm::support::bit_cast<float>(bits | 0x80000000u), 2.0F, "negative subnormal-base sweep");
+			add_case(ccm::_internal::support::bit_cast<float>(bits), 2.0F, "subnormal-base sweep");
+			add_case(ccm::_internal::support::bit_cast<float>(bits | 0x80000000u), 2.0F, "negative subnormal-base sweep");
 		}
 	}
 

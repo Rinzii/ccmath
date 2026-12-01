@@ -10,19 +10,20 @@
 
 #pragma once
 
-#include "ccmath/internal/support/bits.hpp"
+#include "ccmath/__internal/support/bits.hpp"
 
 #include <cstddef>
 #include <type_traits>
 
 namespace ccm::ext
 {
+
 	namespace AlignmentRounding
 	{
 		enum class Direction : char
 		{
-			eUP,
-			eDOWN,
+			eUp,
+			eDown,
 		};
 	} // namespace AlignmentRounding
 
@@ -32,16 +33,16 @@ namespace ccm::ext
 	 * \brief Aligns a value to the nearest multiple of the alignment.
 	 * \tparam T The type of the value to align.
 	 * \tparam alignment Alignment boundary as a compile-time constant.
-	 * \tparam mode Alignment direction (eUP or eDOWN).
+	 * \tparam mode Alignment direction (eUp or eDown).
 	 * \param value Value to align.
 	 * \return value rounded to the nearest aligned multiple according to mode.
 	 */
 	template <typename T, std::size_t alignment, AR::Direction mode, std::enable_if_t<std::is_integral_v<T>, bool> = true> constexpr T align(T value) noexcept
 	{
 		static_assert(alignment != 0, "Alignment must be non-zero");
-		static_assert(support::has_single_bit(alignment), "Alignment must be a power of two");
+		static_assert(_internal::support::has_single_bit(alignment), "Alignment must be a power of two");
 
-		if constexpr (mode == AR::Direction::eUP)
+		if constexpr (mode == AR::Direction::eUp)
 		{
 			/*
 			 * What is happening here:
@@ -62,7 +63,8 @@ namespace ccm::ext
 			 */
 			const T align_mask = static_cast<T>(alignment - 1);
 			return (value + align_mask) & ~align_mask;
-		} else
+		}
+		else
 		{
 			/*
 			 * What is happening here:
@@ -92,7 +94,7 @@ namespace ccm::ext
 	 */
 	template <typename T, std::size_t alignment, std::enable_if_t<std::is_integral_v<T>, bool> = true> constexpr T align_up(T value) noexcept
 	{
-		return align<T, alignment, AR::Direction::eUP>(value);
+		return align<T, alignment, AR::Direction::eUp>(value);
 	}
 
 	/**
@@ -104,6 +106,7 @@ namespace ccm::ext
 	 */
 	template <typename T, std::size_t alignment, std::enable_if_t<std::is_integral_v<T>, bool> = true> constexpr T align_down(T value) noexcept
 	{
-		return align<T, alignment, AR::Direction::eDOWN>(value);
+		return align<T, alignment, AR::Direction::eDown>(value);
 	}
+
 } // namespace ccm::ext

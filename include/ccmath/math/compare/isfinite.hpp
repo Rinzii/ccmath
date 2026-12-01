@@ -10,11 +10,14 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/compare/isfinite.hpp"
-#include "ccmath/internal/support/fp/fp_bits.hpp"
+#include "ccmath/math/compare/__isfinite/builtin.hpp"
+#include "ccmath/__internal/support/fp/fp_bits.hpp"
+
+#include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Checks if the given number has a finite value.
 	 * \tparam T The type of the number.
@@ -23,12 +26,13 @@ namespace ccm
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr bool isfinite(T num)
 	{
-		if constexpr (ccm::builtin::has_constexpr_isfinite<T>)
+		if constexpr (_internal::builtin::has_constexpr_isfinite<T>)
 		{
-			return ccm::builtin::isfinite_ct(num);
-		} else
+			return _internal::builtin::isfinite_ct(num);
+		}
+		else
 		{
-			using FPBits_t = typename ccm::support::fp::FPBits<T>;
+			using FPBits_t = _internal::support::fp::FPBits<T>;
 			const FPBits_t num_bits(num);
 			return num_bits.is_finite();
 		}

@@ -17,6 +17,7 @@
 
 namespace ccm::ext
 {
+
 	/**
 	 * \brief Clamps a value between a minimum and maximum value.
 	 * \tparam T Type of the input and output.
@@ -45,4 +46,5 @@ namespace ccm::ext
 	{
 		return ccm::min(ccm::max(v, lo), hi);
 	}
+
 } // namespace ccm::ext

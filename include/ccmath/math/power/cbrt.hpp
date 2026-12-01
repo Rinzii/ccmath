@@ -10,15 +10,16 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/power/cbrt.hpp"
-#include "ccmath/internal/math/generic/func/power/cbrt_gen.hpp"
-#include "ccmath/internal/math/runtime/func/power/cbrt_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/power/__cbrt/builtin.hpp"
+#include "ccmath/math/power/__cbrt/kernel.hpp"
+#include "ccmath/math/power/__cbrt/policy.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
 
 #include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Computes the cube root of a floating-point value.
 	 * \tparam T Floating-point type.
@@ -27,17 +28,21 @@ namespace ccm
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T cbrt(T num) noexcept
 	{
-		if constexpr (ccm::builtin::has_constexpr_cbrt<T>)
+		if (!_internal::support::is_constant_evaluated())
 		{
-			return ccm::builtin::cbrt_ct(num);
-		} else
-		{
-			if (ccm::support::is_constant_evaluated())
-			{
-				return ccm::gen::cbrt_gen<T>(num);
-			}
-			return ccm::rt::cbrt_rt<T>(num);
+			return _internal::rt::cbrt_rt<T>(num);
 		}
+
+		const T reference = _internal::gen::cbrt_gen<T>(num);
+		if constexpr (_internal::builtin::has_constexpr_cbrt<T>)
+		{
+			if (_internal::builtin::can_fold(reference, num))
+			{
+				return _internal::builtin::cbrt_ct(num);
+			}
+		}
+
+		return reference;
 	}
 
 	/**
@@ -59,6 +64,7 @@ namespace ccm
 	{
 		return ccm::cbrt(num);
 	}
+
 } // namespace ccm
 
 /// \ingroup power

@@ -9,9 +9,9 @@
  */
 
 #include "ccmath/ccmath.hpp"
-#include "ccmath/internal/math/generic/func/power/pow_gen.hpp"
-#include "ccmath/internal/predef/attributes/never_inline.hpp"
-#include "ccmath/internal/support/fenv/fenv_support.hpp"
+#include "ccmath/math/power/__pow/kernel.hpp"
+#include "ccmath/__internal/predef/attributes/never_inline.hpp"
+#include "ccmath/__internal/support/fenv/fenv_support.hpp"
 #include "utils/conformance_suite.hpp"
 #include "utils/test_runtime.hpp"
 
@@ -33,18 +33,19 @@ namespace
 
 	CCM_NEVER_INLINE double invoke_pow_gen(double base, double exp)
 	{
-		return ccm::gen::pow_gen(base, exp);
+		return ccm::_internal::gen::pow_gen(base, exp);
 	}
 
 	CCM_NEVER_INLINE float invoke_powf_gen(float base, float exp)
 	{
-		return ccm::gen::pow_gen(base, exp);
+		return ccm::_internal::gen::pow_gen(base, exp);
 	}
 } // namespace
 
 TEST(CcmathPowErrnoTests, GenericPowSetsErrnoWhenRuntimeErrnoIsEnabled)
 {
-	if constexpr ((ccm::support::fenv::ccm_math_err_handling() & ccm::support::fenv::get_mode(ccm::support::fenv::ccm_math_err_mode::eErrno)) == 0)
+	if constexpr ((ccm::_internal::support::fenv::ccm_math_err_handling() &
+				   ccm::_internal::support::fenv::get_mode(ccm::_internal::support::fenv::ccm_math_err_mode::eErrno)) == 0)
 	{
 		GTEST_SKIP() << "this build does not advertise errno-setting math error handling";
 	}

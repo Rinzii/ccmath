@@ -10,21 +10,29 @@
 
 #pragma once
 
-#include "ccmath/internal/config/compiler.hpp"
-#include "ccmath/internal/math/generic/builtins/expo/log.hpp"
-#include "ccmath/internal/math/generic/func/expo/log_gen.hpp"
-#include "ccmath/internal/math/runtime/func/expo/log_rt.hpp"
-#include "ccmath/internal/support/fenv/fenv_support.hpp"
-#include "ccmath/internal/support/fp/directional_rounding_utils.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
+#include "ccmath/__internal/config/compiler.hpp"
+#include "ccmath/__internal/predef/unlikely.hpp"
+#include "ccmath/__internal/support/fenv/fenv_support.hpp"
+#include "ccmath/__internal/support/fp/directional_rounding_utils.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/compare/__isnan/kernel.hpp"
+#include "ccmath/math/expo/__log/builtin.hpp"
+#include "ccmath/math/expo/__log/kernel.hpp"
+#include "ccmath/math/expo/__log/policy.hpp"
+
+#include <cerrno>
+#include <limits>
+#include <type_traits>
 
 #if defined(_MSC_VER) && !defined(__clang__)
-	#include "ccmath/internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
+	#include "ccmath/__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
+
 CCM_DISABLE_MSVC_WARNING(4702)
 #endif
 
 namespace ccm
 {
+
 	/**
 	 * \brief Computes the natural (base e) logarithm (lnx) of a number.
 	 * \tparam T The type of the number.
@@ -33,63 +41,64 @@ namespace ccm
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T log(const T num) noexcept
 	{
-		if constexpr (ccm::builtin::has_constexpr_log<T>)
+		// If the argument is 1, exact zero is returned.
+		if (num == static_cast<T>(1))
 		{
-			if (ccm::support::is_constant_evaluated())
+			if (_internal::support::is_constant_evaluated())
 			{
-				return ccm::builtin::log_ct(num);
-			}
-		}
-		{
-			// If the argument is 1, exact zero is returned.
-			if (num == static_cast<T>(1))
-			{
-				if (ccm::support::is_constant_evaluated())
-				{
-					return static_cast<T>(0);
-				}
-#if defined(CCMATH_COMPILER_APPLE_CLANG) || (defined(_MSC_VER) && !defined(__clang__))
-				return ccm::support::fp::signed_zero_for_current_mode<T>();
-#else
 				return static_cast<T>(0);
+			}
+
+#if defined(CCMATH_COMPILER_APPLE_CLANG) || (defined(_MSC_VER) && !defined(__clang__))
+			return _internal::support::fp::signed_zero_for_current_mode<T>();
+#else
+			return static_cast<T>(0);
 #endif
-			}
-
-			// If the argument is ±0, -∞ is returned.
-			if (num == static_cast<T>(0))
-			{
-				ccm::support::fenv::set_errno_if_required(ERANGE);
-				ccm::support::fenv::raise_except_if_required(FE_DIVBYZERO);
-				return -std::numeric_limits<T>::infinity();
-			}
-
-			// If the argument is negative, -NaN is returned.
-			if (num < static_cast<T>(0))
-			{
-				ccm::support::fenv::set_errno_if_required(EDOM);
-				ccm::support::fenv::raise_except_if_required(FE_INVALID);
-				return -std::numeric_limits<T>::quiet_NaN();
-			}
-
-			// If the argument is +∞, +∞ is returned.
-			if (CCM_UNLIKELY(num == std::numeric_limits<T>::infinity()))
-			{
-				return std::numeric_limits<T>::infinity();
-			}
-
-			// If the argument is NaN, NaN is returned.
-			if (CCM_UNLIKELY(ccm::isnan(num)))
-			{
-				return std::numeric_limits<T>::quiet_NaN();
-			}
-
-			if (!ccm::support::is_constant_evaluated())
-			{
-				return ccm::rt::log_rt(num);
-			}
-
-			return gen::log_gen(num);
 		}
+
+		// If the argument is ±0, -∞ is returned.
+		if (num == static_cast<T>(0))
+		{
+			_internal::support::fenv::set_errno_if_required(ERANGE);
+			_internal::support::fenv::raise_except_if_required(FE_DIVBYZERO);
+			return -std::numeric_limits<T>::infinity();
+		}
+
+		// If the argument is negative, -NaN is returned.
+		if (num < static_cast<T>(0))
+		{
+			_internal::support::fenv::set_errno_if_required(EDOM);
+			_internal::support::fenv::raise_except_if_required(FE_INVALID);
+			return -std::numeric_limits<T>::quiet_NaN();
+		}
+
+		// If the argument is +∞, +∞ is returned.
+		if (CCM_UNLIKELY(num == std::numeric_limits<T>::infinity()))
+		{
+			return std::numeric_limits<T>::infinity();
+		}
+
+		// If the argument is NaN, NaN is returned.
+		if (CCM_UNLIKELY(_internal::gen::isnan_gen(num)))
+		{
+			return std::numeric_limits<T>::quiet_NaN();
+		}
+
+		if (!_internal::support::is_constant_evaluated())
+		{
+			return _internal::rt::log_rt(num);
+		}
+
+		const T reference = _internal::gen::log_gen(num);
+		if constexpr (_internal::builtin::has_constexpr_log<T>)
+		{
+			if (_internal::builtin::can_fold(reference, num))
+			{
+				return _internal::builtin::log_ct(num);
+			}
+		}
+
+		return reference;
 	}
 
 	/**
@@ -122,6 +131,7 @@ namespace ccm
 	{
 		return ccm::log<long double>(num);
 	}
+
 } // namespace ccm
 
 #if defined(_MSC_VER) && !defined(__clang__)

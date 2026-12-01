@@ -20,7 +20,7 @@
 //     its low limb, and
 //   - negative-base integer exponents whose sign must be folded in before the directed rounding.
 
-#include "ccmath/internal/math/generic/func/power/pow_gen.hpp"
+#include "ccmath/math/power/__pow/kernel.hpp"
 
 #include <gtest/gtest.h>
 
@@ -95,7 +95,7 @@ TEST(CcmathPowCorrectRounding, BinaryDoubleAllModes)
 		for (std::size_t m = 0; m < kModes.size(); ++m)
 		{
 			std::fesetround(kModes[m]);
-			const double got = ccm::gen::pow_gen<double>(base, exp);
+			const double got = ccm::_internal::gen::pow_gen<double>(base, exp);
 			std::fesetround(saved);
 
 			SCOPED_TRACE(kNames[m]);

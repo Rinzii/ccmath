@@ -14,6 +14,7 @@
 
 namespace ccm::ext
 {
+
 	namespace unsafe
 	{
 		/**
@@ -76,4 +77,5 @@ namespace ccm::ext
 
 		return ext::unsafe::remap(src_start, src_end, dst_start, dst_end, x);
 	}
+
 } // namespace ccm::ext
