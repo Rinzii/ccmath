@@ -4,6 +4,7 @@
 
 set(CCMATH_UNIT_MODULE_basic ccmath-simple-basic)
 set(CCMATH_UNIT_MODULE_basic_EXCLUDE
+        src/math/basic/abs_nonstandard_extensions_config_test.cpp
         src/math/basic/fma_constexpr_upward_config_test.cpp)
 set(CCMATH_UNIT_MODULE_compare ccmath-simple-compare)
 set(CCMATH_UNIT_MODULE_expo ccmath-simple-exponential)

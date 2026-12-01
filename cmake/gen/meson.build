@@ -36,6 +36,9 @@ endif
 if get_option('deterministic')
   _ccmath_defines += '-DCCM_CONFIG_DETERMINISTIC'
 endif
+if get_option('enable_nonstandard_extensions')
+    _ccmath_defines += '-DCCM_CONFIG_NONSTANDARD_EXTENSIONS'
+endif
 if get_option('deterministic')
   _ccmath_defines += '-ffp-contract=off'
 endif

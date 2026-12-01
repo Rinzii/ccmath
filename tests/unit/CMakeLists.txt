@@ -38,6 +38,11 @@ ccmath_add_command_gtest(ccmath-simple-constexpr-fmaf-upward
         LABELS simple
         COMPILE_DEFINITIONS CCM_CONSTEXPR_ROUNDING_MODE=FE_UPWARD)
 
+ccmath_add_command_gtest(ccmath-simple-abs-nonstandard-extensions
+        SOURCES ../src/math/basic/abs_nonstandard_extensions_config_test.cpp
+        LABELS simple
+        COMPILE_DEFINITIONS CCM_CONFIG_NONSTANDARD_EXTENSIONS)
+
 ccmath_add_gtest_suite(ccmath-simple-math-constexpr
         SOURCES ../src/math/constexpr_smoke_test.cpp
         LABELS simple)

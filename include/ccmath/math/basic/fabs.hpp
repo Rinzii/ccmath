@@ -10,7 +10,10 @@
 
 #pragma once
 
+#include "ccmath/__internal/config/type_support.hpp" // IWYU pragma: keep
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/__internal/support/type_traits.hpp" // IWYU pragma: keep
+#include "ccmath/__internal/types/int128_types.hpp"	 // IWYU pragma: keep
 #include "ccmath/math/basic/__fabs/builtin.hpp"
 #include "ccmath/math/basic/__fabs/kernel.hpp"
 #include "ccmath/math/basic/__fabs/policy.hpp"
@@ -46,27 +49,63 @@ namespace ccm
 
 	/**
 	 * \brief Computes the absolute value of a number.
-	 * \tparam T Numeric type.
-	 * \param num Floating-point or integer value.
-	 * \return If successful, returns the absolute value of arg (|arg|). The value returned is exact and does not depend on any rounding modes.
+	 * \param num Integer value. Types narrower than int arrive here by integral promotion.
+	 * \return The absolute value of num. The behavior is undefined if the result cannot be represented.
 	 */
-	template <typename T>
-	constexpr auto abs(T num) -> std::enable_if_t<std::is_integral_v<T> && std::is_signed_v<T>, T>
+	constexpr int abs(int num)
 	{
-		return static_cast<T>(num < 0 ? -num : num);
+		return num < 0 ? -num : num;
 	}
 
 	/**
-	 * \brief Computes the absolute value of an unsigned value.
-	 * \tparam T Unsigned integer type.
+	 * \brief Computes the absolute value of a number.
+	 * \param num Integer value.
+	 * \return The absolute value of num. The behavior is undefined if the result cannot be represented.
+	 */
+	constexpr long abs(long num)
+	{
+		return num < 0 ? -num : num;
+	}
+
+	/**
+	 * \brief Computes the absolute value of a number.
+	 * \param num Integer value.
+	 * \return The absolute value of num. The behavior is undefined if the result cannot be represented.
+	 */
+	constexpr long long abs(long long num)
+	{
+		return num < 0 ? -num : num;
+	}
+
+#ifdef CCM_CONFIG_NONSTANDARD_EXTENSIONS
+
+	/**
+	 * \brief Non-standard extension. Returns an unsigned value unchanged where the standard makes the call ill-formed.
+	 * \tparam T Unsigned integer type that integral promotion does not convert to int.
 	 * \param num Unsigned value.
-	 * \return num unchanged. An unsigned value is already non-negative, so its absolute value is itself.
+	 * \return num unchanged.
 	 */
 	template <typename T>
-	constexpr auto abs(T num) -> std::enable_if_t<std::is_unsigned_v<T>, T>
+	constexpr auto abs(T num) -> std::enable_if_t<_internal::support::traits::is_unsigned_integer_v<T> && !std::is_same_v<decltype(+num), int>, T>
 	{
 		return num;
 	}
+
+	#ifdef CCM_TYPES_HAS_INT128
+
+	/**
+	 * \brief Non-standard extension. Computes the absolute value of a 128-bit integer.
+	 * \param num Integer value.
+	 * \return The absolute value of num. The behavior is undefined if the result cannot be represented.
+	 */
+	constexpr _internal::types::int128_t abs(_internal::types::int128_t num)
+	{
+		return num < 0 ? -num : num;
+	}
+
+	#endif
+
+#endif
 
 	/**
 	 * \brief Computes the absolute value of a number.
@@ -119,7 +158,7 @@ namespace ccm
 	 */
 	constexpr long labs(long num)
 	{
-		return ccm::abs<long>(num);
+		return ccm::abs(num);
 	}
 
 	/**
@@ -129,7 +168,7 @@ namespace ccm
 	 */
 	constexpr long long llabs(long long num)
 	{
-		return ccm::abs<long long>(num);
+		return ccm::abs(num);
 	}
 
 } // namespace ccm
