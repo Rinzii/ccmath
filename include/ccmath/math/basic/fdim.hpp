@@ -10,13 +10,16 @@
 
 #pragma once
 
-#include "ccmath/internal/math/common/basic/fdim.hpp"
-#include "ccmath/internal/math/generic/builtins/basic/fdim.hpp"
-#include "ccmath/internal/math/runtime/func/basic/fdim_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/basic/__fdim/builtin.hpp"
+#include "ccmath/math/basic/__fdim/kernel.hpp"
+#include "ccmath/math/basic/__fdim/policy.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+
+#include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Computes the positive difference of two floating point values (max(0,x−y))
 	 * \tparam T A floating-point type.
@@ -26,16 +29,21 @@ namespace ccm
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T fdim(T x, T y)
 	{
-		if constexpr (ccm::builtin::has_constexpr_fdim<T>)
+		if (!_internal::support::is_constant_evaluated())
 		{
-			return ccm::builtin::fdim_ct(x, y);
-		} else if (ccm::support::is_constant_evaluated())
-		{
-			return func::fdim(x, y);
-		} else
-		{
-			return ccm::rt::fdim_rt(x, y);
+			return _internal::rt::fdim_rt(x, y);
 		}
+
+		const T reference = _internal::gen::fdim(x, y);
+		if constexpr (_internal::builtin::has_constexpr_fdim<T>)
+		{
+			if (_internal::builtin::can_fold(reference, x, y))
+			{
+				return _internal::builtin::fdim_ct(x, y);
+			}
+		}
+
+		return reference;
 	}
 
 	/**
@@ -86,6 +94,7 @@ namespace ccm
 	{
 		return ccm::fdim<long double>(x, y);
 	}
+
 } // namespace ccm
 
 /// \ingroup basic

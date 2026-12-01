@@ -33,17 +33,19 @@
 
 #pragma once
 
-#include "ccmath/internal/config/builtin/ldexp_support.hpp"
-#include "ccmath/internal/math/generic/builtins/fmanip/ldexp.hpp"
-#include "ccmath/internal/math/runtime/func/fmanip/ldexp_rt.hpp"
-#include "ccmath/internal/support/helpers/internal_ldexp.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
+#include "ccmath/__internal/support/helpers/internal_ldexp.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/fmanip/__ldexp/builtin.hpp"
+#include "ccmath/math/fmanip/__ldexp/policy.hpp"
+
+#include <type_traits>
 
 /**
  * \brief global ccm namespace
  */
 namespace ccm
 {
+
 	/**
 	 * \brief Scales a floating-point \p num by \f$2^\text{exp}\f$.
 	 *
@@ -61,18 +63,21 @@ namespace ccm
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T ldexp(T num, int exp)
 	{
-		if constexpr (ccm::builtin::has_constexpr_ldexp<T>)
+		if (!_internal::support::is_constant_evaluated())
 		{
-			if (ccm::support::is_constant_evaluated())
+			return _internal::rt::ldexp_rt(num, exp);
+		}
+
+		const T reference = _internal::support::helpers::internal_ldexp(num, exp);
+		if constexpr (_internal::builtin::has_constexpr_ldexp<T>)
+		{
+			if (_internal::builtin::can_fold(reference, num))
 			{
-				return builtin::ldexp_ct(num, exp);
+				return _internal::builtin::ldexp_ct(num, exp);
 			}
 		}
-		if (!ccm::support::is_constant_evaluated())
-		{
-			return ccm::rt::ldexp_rt(num, exp);
-		}
-		return support::helpers::internal_ldexp(num, exp);
+
+		return reference;
 	}
 
 	/**

@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "ccmath/internal/support/fp/fp_bits.hpp"
+#include "ccmath/__internal/support/fp/fp_bits.hpp"
 
 #include <gtest/gtest.h>
 
@@ -24,7 +24,7 @@ namespace ccm::test
 	{
 		static_assert(std::is_floating_point_v<T>, "T must be floating-point");
 
-		using FPBits = ccm::support::fp::FPBits<T>;
+		using FPBits = ccm::_internal::support::fp::FPBits<T>;
 		FPBits actual_bits(actual);
 		FPBits expected_bits(expected);
 
@@ -39,7 +39,7 @@ namespace ccm::test
 
 	template <typename T> void ExpectFpNe(T actual, T expected)
 	{
-		using FPBits = ccm::support::fp::FPBits<T>;
+		using FPBits = ccm::_internal::support::fp::FPBits<T>;
 		FPBits actual_bits(actual);
 		FPBits expected_bits(expected);
 

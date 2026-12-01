@@ -10,15 +10,19 @@
 
 #pragma once
 
-#include "ccmath/internal/support/helpers/fpclassify_helper.hpp"
-#include "ccmath/math/basic/fabs.hpp"
-#include "ccmath/math/compare/isinf.hpp"
-#include "ccmath/math/compare/isnan.hpp"
+#include "ccmath/__internal/support/helpers/fpclassify_helper.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/basic/__fabs/kernel.hpp"
+#include "ccmath/math/basic/__fabs/policy.hpp"
+#include "ccmath/math/compare/__isinf/kernel.hpp"
+#include "ccmath/math/compare/__isnan/kernel.hpp"
 
 #include <type_traits>
+#include <limits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Classify the floating point number
 	 * \attention This function is heavily implementation defined and may not work as expected on unknown compilers
@@ -28,22 +32,28 @@ namespace ccm
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr int fpclassify(T num)
 	{
-		if (ccm::isnan(num))
+		if (_internal::gen::isnan_gen(num))
 		{
-			return ccm::support::helpers::floating_point_defines::eFP_NAN;
+			return _internal::support::helpers::floating_point_defines::eFP_NAN;
 		}
-		if (ccm::isinf(num))
+
+		if (_internal::gen::isinf_gen(num))
 		{
-			return ccm::support::helpers::floating_point_defines::eFP_INFINITE;
+			return _internal::support::helpers::floating_point_defines::eFP_INFINITE;
 		}
+
 		if (num == static_cast<T>(0))
 		{
-			return ccm::support::helpers::floating_point_defines::eFP_ZERO;
+			return _internal::support::helpers::floating_point_defines::eFP_ZERO;
 		}
-		if (ccm::abs(num) < std::numeric_limits<T>::min() && ccm::abs(num) > 0)
+
+		const T magnitude = _internal::support::is_constant_evaluated() ? _internal::gen::abs(num) : _internal::rt::fabs_rt(num);
+		if (magnitude < std::numeric_limits<T>::min() && magnitude > 0)
 		{
-			return ccm::support::helpers::floating_point_defines::eFP_SUBNORMAL;
+			return _internal::support::helpers::floating_point_defines::eFP_SUBNORMAL;
 		}
-		return ccm::support::helpers::floating_point_defines::eFP_NORMAL;
+
+		return _internal::support::helpers::floating_point_defines::eFP_NORMAL;
 	}
+
 } // namespace ccm

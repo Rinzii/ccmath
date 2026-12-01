@@ -17,6 +17,7 @@
 
 namespace ccm::ext
 {
+
 	/**
 	 * \brief Move an angle toward a target angle without overshooting.
 	 * \tparam T Type of the input and output.
@@ -30,4 +31,5 @@ namespace ccm::ext
 		const T delta = ext::delta_angle(current, target);
 		return ext::move_towards(current, current + delta, max_delta);
 	}
+
 } // namespace ccm::ext

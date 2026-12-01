@@ -14,6 +14,7 @@
 
 namespace ccm::ext
 {
+
 	/**
 	 * \brief Return 0 if value is less than edge, otherwise return 1.
 	 * \tparam T Type of the input and output.
@@ -25,4 +26,5 @@ namespace ccm::ext
 	{
 		return value < edge ? T(0) : T(1);
 	}
+
 } // namespace ccm::ext

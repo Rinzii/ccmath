@@ -10,15 +10,16 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/misc/lgamma.hpp"
-#include "ccmath/internal/math/runtime/func/misc/lgamma_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/misc/impl/lgamma_impl.hpp"
+#include "ccmath/math/misc/__lgamma/policy.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/misc/__lgamma/lgamma_impl.hpp"
+#include "ccmath/math/misc/__lgamma/builtin.hpp"
 
 #include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Computes the natural logarithm of the absolute value of the gamma function.
 	 * \tparam T floating-point or integer type
@@ -27,24 +28,27 @@ namespace ccm
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T lgamma(T num)
 	{
-		if (!ccm::support::is_constant_evaluated())
+		if (!_internal::support::is_constant_evaluated())
 		{
-			return ccm::rt::lgamma_rt(num);
+			return _internal::rt::lgamma_rt(num);
 		}
 
 		if constexpr (std::is_same_v<T, float>)
 		{
-			return internal::lgamma_float(num);
+			return _internal::lgamma_float(num);
 		}
+
 		if constexpr (std::is_same_v<T, double>)
 		{
-			return internal::lgamma_double(num);
+			return _internal::lgamma_double(num);
 		}
+
 		if constexpr (std::is_same_v<T, long double>)
 		{
-			return static_cast<long double>(internal::lgamma_double(static_cast<double>(num)));
+			return static_cast<long double>(_internal::lgamma_double(static_cast<double>(num)));
 		}
-		return static_cast<T>(internal::lgamma_double(static_cast<double>(num)));
+
+		return static_cast<T>(_internal::lgamma_double(static_cast<double>(num)));
 	}
 
 	/**
@@ -77,4 +81,5 @@ namespace ccm
 	{
 		return ccm::lgamma<long double>(num);
 	}
+
 } // namespace ccm

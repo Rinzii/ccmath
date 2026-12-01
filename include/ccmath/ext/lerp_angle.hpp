@@ -16,6 +16,7 @@
 
 namespace ccm::ext
 {
+
 	/**
 	 * \brief Linearly interpolate between two angles in radians along the shortest arc.
 	 *
@@ -31,4 +32,5 @@ namespace ccm::ext
 	{
 		return start + (ext::delta_angle(start, end) * t);
 	}
+
 } // namespace ccm::ext

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ccmath/ccmath.hpp"
-#include "ccmath/internal/support/bits.hpp"
+#include "ccmath/__internal/support/bits.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -111,16 +111,16 @@ namespace ccm::test
 
 	template <typename T> inline constexpr const char * pow_builtin_status()
 	{
-		return ccm::builtin::has_runtime_pow<T> ? "available" : "unavailable";
+		return ccm::_internal::builtin::has_runtime_pow<T> ? "available" : "unavailable";
 	}
 
 	template <typename T> inline constexpr const char * fma_builtin_status()
 	{
-		if constexpr (ccm::builtin::runtime_builtin_fma_trusted<T>)
+		if constexpr (ccm::_internal::builtin::runtime_builtin_fma_trusted<T>)
 		{
 			return "trusted";
 		}
-		if constexpr (ccm::builtin::has_fma<T>)
+		if constexpr (ccm::_internal::builtin::has_fma<T>)
 		{
 			return "available";
 		}
@@ -138,7 +138,7 @@ namespace ccm::test
 
 	template <typename T> inline std::string bits_hex(T value)
 	{
-		using fp_bits	   = ccm::support::fp::FPBits<T>;
+		using fp_bits	   = ccm::_internal::support::fp::FPBits<T>;
 		using storage_type = typename fp_bits::storage_type;
 
 		const storage_type bits = fp_bits(value).uintval();

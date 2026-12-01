@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ccmath/internal/support/fp/fp_bits.hpp"
+#include "ccmath/__internal/support/fp/fp_bits.hpp"
 
 #include <cstdint>
 #include <limits>
@@ -40,9 +40,10 @@ namespace ccm::test::ulp
 		}
 	}
 
-	template <typename T> constexpr auto ordered_bits(ccm::support::fp::FPBits<T> bits)
+	template <typename T>
+	constexpr auto ordered_bits(ccm::_internal::support::fp::FPBits<T> bits)
 	{
-		using fp_bits	   = ccm::support::fp::FPBits<T>;
+		using fp_bits	   = ccm::_internal::support::fp::FPBits<T>;
 		using storage_type = typename fp_bits::storage_type;
 
 		const storage_type raw = bits.uintval();
@@ -58,7 +59,7 @@ namespace ccm::test::ulp
 	{
 		static_assert(std::is_floating_point_v<T>, "T must be floating-point");
 
-		using fp_bits = ccm::support::fp::FPBits<T>;
+		using fp_bits = ccm::_internal::support::fp::FPBits<T>;
 
 		const fp_bits lhs_bits(lhs);
 		const fp_bits rhs_bits(rhs);

@@ -8,4 +8,10 @@ ccm_add_headers(
         tan.hpp
 )
 
-add_subdirectory(impl)
+add_subdirectory(__acos)
+add_subdirectory(__asin)
+add_subdirectory(__atan)
+add_subdirectory(__atan2)
+add_subdirectory(__cos)
+add_subdirectory(__sin)
+add_subdirectory(__tan)

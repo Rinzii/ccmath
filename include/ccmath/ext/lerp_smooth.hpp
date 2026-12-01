@@ -14,6 +14,7 @@
 
 namespace ccm::ext
 {
+
 	/**
 	 * \brief Frame rate independent linear interpolation smoothing.
 	 * \tparam T Type of the input and output.
@@ -28,4 +29,5 @@ namespace ccm::ext
 		// ReSharper disable once CppRedundantParentheses
 		return b + ((a - b) * ccm::exp2<T>(-t / h));
 	}
+
 } // namespace ccm::ext

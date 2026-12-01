@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "ccmath/internal/support/fp/fp_bits.hpp"
+#include "ccmath/__internal/support/fp/fp_bits.hpp"
 
 #include <array>
 #include <cstdint>
@@ -51,7 +51,7 @@ namespace ccm::fuzz
 	// standard actually pins down (quiet NaN classification is still exercised).
 	template <typename T> bool is_testable_operand(T value)
 	{
-		return is_canonical_encoding(value) && !ccm::support::fp::FPBits<T>(value).is_signaling_nan();
+		return is_canonical_encoding(value) && !ccm::_internal::support::fp::FPBits<T>(value).is_signaling_nan();
 	}
 
 	template <typename T> T load_floating(uint8_t const * data, size_t size, size_t byte_offset = 0)

@@ -16,6 +16,7 @@
 
 namespace ccm::ext
 {
+
 	/**
 	 * \brief Saturate a floating-point value to the range [0, 1].
 	 * \tparam T Type of the input and output.
@@ -26,4 +27,5 @@ namespace ccm::ext
 	{
 		return ext::clamp(value, T(0), T(1));
 	}
+
 } // namespace ccm::ext

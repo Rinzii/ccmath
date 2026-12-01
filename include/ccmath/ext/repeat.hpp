@@ -16,6 +16,7 @@
 
 namespace ccm::ext
 {
+
 	namespace unsafe
 	{
 		/**
@@ -55,4 +56,5 @@ namespace ccm::ext
 
 		return ext::unsafe::repeat(value, length);
 	}
+
 } // namespace ccm::ext

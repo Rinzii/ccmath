@@ -14,6 +14,7 @@
 
 namespace ccm::ext
 {
+
 	/**
 	 * \brief Calculates a fast, approximate, reciprocal.
 	 * \tparam T Type of the input and output.
@@ -24,4 +25,5 @@ namespace ccm::ext
 	{
 		return static_cast<T>(1) / x;
 	}
+
 } // namespace ccm::ext

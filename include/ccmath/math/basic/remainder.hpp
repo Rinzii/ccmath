@@ -10,12 +10,15 @@
 
 #pragma once
 
-#include "ccmath/internal/math/runtime/func/basic/remainder_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/basic/remquo.hpp"
+#include "ccmath/math/basic/__remainder/policy.hpp"
+#include "ccmath/math/basic/__remquo/kernel.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+
+#include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Returns the remainder of the division of x by y.
 	 * \tparam T Type of the values to compare.
@@ -25,19 +28,14 @@ namespace ccm
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T remainder(T x, T y)
 	{
-		if (!ccm::support::is_constant_evaluated())
+		if (!_internal::support::is_constant_evaluated())
 		{
-			return ccm::rt::remainder_rt(x, y);
+			return _internal::rt::remainder_rt(x, y);
 		}
 
-		// remainder is the remainder component of remquo, so reuse the exact iterative reduction
-		// already implemented there. The quotient rounds to nearest, ties-to-even, which keeps the
-		// result in the closed interval from -abs(y) / 2 to +abs(y) / 2. The result is an exact
-		// subtraction, so it does not depend on the active rounding mode, and the remquo kernel also
-		// covers the special cases (remainder of a finite value by an infinity is that finite value,
-		// and NaN is returned for an infinite dividend, a zero divisor, or a NaN argument).
+		// remainder is the remainder component of remquo.
 		int quotient = 0;
-		return ccm::remquo<T>(x, y, &quotient);
+		return _internal::gen::remquo_gen<T>(x, y, &quotient);
 	}
 
 	/**
@@ -73,6 +71,7 @@ namespace ccm
 	{
 		return ccm::remainder<long double>(x, y);
 	}
+
 } // namespace ccm
 
 /// \ingroup basic

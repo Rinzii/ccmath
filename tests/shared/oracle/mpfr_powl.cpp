@@ -1,4 +1,4 @@
-#include "ccmath/internal/config/type_support.hpp"
+#include "ccmath/__internal/config/type_support.hpp"
 #include "mpfr_pow_common.hpp"
 #include "oracle/powl_path_reporting.hpp"
 
@@ -126,7 +126,7 @@ namespace
 
 	struct powl_campaign_report
 	{
-		ccm::config::LongDoubleFormat format = ccm::config::LongDoubleFormat::Unknown;
+		ccm::_internal::config::LongDoubleFormat format = ccm::_internal::config::LongDoubleFormat::eUnknown;
 		std::string corpus;
 		bool fallback_enabled						= false;
 		std::size_t case_count						= 0;
@@ -161,7 +161,7 @@ namespace
 		}
 
 		const mpfr_rnd_t rounding  = ccm::test::oracle::current_mpfr_rounding_mode();
-		const long double actual   = ccm::gen::pow_gen(test_case.base, test_case.exponent);
+		const long double actual   = ccm::_internal::gen::pow_gen(test_case.base, test_case.exponent);
 		const long double mpfr_ref = ccm::test::oracle::mpfr_pow_reference(test_case.base, test_case.exponent, precision, rounding);
 		const long double std_ref  = std::pow(test_case.base, test_case.exponent);
 
@@ -236,14 +236,14 @@ namespace
 		return "failed";
 	}
 
-	void write_json(const std::string & path, const std::vector<powl_campaign_report> & reports, ccm::config::LongDoubleFormat format)
+	void write_json(const std::string & path, const std::vector<powl_campaign_report> & reports, ccm::_internal::config::LongDoubleFormat format)
 	{
 		std::ofstream out(path, std::ios::trunc);
 		out << "{\n";
-		out << "  \"format\": \"" << ccm::config::long_double_format_name(format) << "\",\n";
+		out << "  \"format\": \"" << ccm::_internal::config::long_double_format_name(format) << "\",\n";
 		out << "  \"digits\": " << std::numeric_limits<long double>::digits << ",\n";
 		out << "  \"max_exponent\": " << std::numeric_limits<long double>::max_exponent << ",\n";
-		out << "  \"fallback_enabled\": " << (ccm::config::reduced_precision_powl_fallback_enabled() ? "true" : "false") << ",\n";
+		out << "  \"fallback_enabled\": " << (ccm::_internal::config::reduced_precision_powl_fallback_enabled() ? "true" : "false") << ",\n";
 		out << "  \"configuration_name\": \"" << ccm::test::oracle::configuration_name() << "\",\n";
 		out << "  \"compiler\": \"" << ccm::test::oracle::json_escape(ccm::test::oracle::compiler_id()) << "\",\n";
 		out << "  \"platform\": \"" << ccm::test::oracle::platform_id() << "\",\n";
@@ -284,12 +284,12 @@ namespace
 	}
 
 	powl_campaign_report run_corpus(const std::string & corpus_name, const std::vector<pow_case<long double>> & cases, const std::vector<int> & rounding_modes,
-									ccm::config::LongDoubleFormat format, mpfr_prec_t precision, std::uint64_t max_ulp, std::uint64_t target_ulp)
+									ccm::_internal::config::LongDoubleFormat format, mpfr_prec_t precision, std::uint64_t max_ulp, std::uint64_t target_ulp)
 	{
 		powl_campaign_report report;
 		report.format			= format;
 		report.corpus			= corpus_name;
-		report.fallback_enabled = ccm::config::reduced_precision_powl_fallback_enabled();
+		report.fallback_enabled = ccm::_internal::config::reduced_precision_powl_fallback_enabled();
 
 		for (const int rounding_mode : rounding_modes)
 		{
@@ -304,9 +304,9 @@ namespace
 			}
 		}
 
-		std::cout << "powl corpus=" << corpus_name << " format=" << ccm::config::long_double_format_name(format) << " rounding_modes=" << rounding_modes.size()
-				  << " fallback_enabled=" << (report.fallback_enabled ? "yes" : "no") << " validated_native=" << report.validated_native_count
-				  << " validated_exceptional=" << report.validated_exceptional_count << " skipped_unsupported=" << report.skipped_unsupported_count
+		std::cout << "powl corpus=" << corpus_name << " format=" << ccm::_internal::config::long_double_format_name(format)
+				  << " rounding_modes=" << rounding_modes.size() << " fallback_enabled=" << (report.fallback_enabled ? "yes" : "no")
+				  << " validated_native=" << report.validated_native_count << " validated_exceptional=" << report.validated_exceptional_count << " skipped_unsupported=" << report.skipped_unsupported_count
 				  << " skipped_reduced_precision=" << report.skipped_reduced_precision_count << " failures=" << report.failure_count
 				  << " max_ulp=" << report.max_observed_ulp << " target_ulp=" << target_ulp << " above_target=" << report.above_target_count
 				  << " oracle_precision=" << precision << " configuration=" << ccm::test::oracle::configuration_name()
@@ -339,7 +339,7 @@ int main(int argc, char ** argv)
 
 	// detect_long_double_format() is constexpr, so the format dispatch below is resolved at
 	// compile time. Using if constexpr keeps MSVC /W4 from flagging the constant condition (C4127).
-	constexpr auto format		= ccm::config::detect_long_double_format();
+	constexpr auto format		= ccm::_internal::config::detect_long_double_format();
 	const mpfr_prec_t precision = ccm::test::oracle::powl_oracle_precision(format);
 	const std::uint64_t max_ulp = ccm::test::oracle::parse_option_or<std::uint64_t>(
 		ccm::test::oracle::option_value(argc, argv, "--max-ulp="), [](const std::string & value) { return static_cast<std::uint64_t>(std::stoull(value)); }, 4);
@@ -352,17 +352,18 @@ int main(int argc, char ** argv)
 	const auto rounding_modes = ccm::test::oracle::parse_rounding_modes(argc, argv);
 	mpfr_set_default_rounding_mode(MPFR_RNDN);
 
-	std::cout << "powl MPFR harness format=" << ccm::config::long_double_format_name(format) << " digits=" << std::numeric_limits<long double>::digits
-			  << " max_exponent=" << std::numeric_limits<long double>::max_exponent << " rounding_modes=" << rounding_modes.size()
-			  << " fallback_enabled=" << (ccm::config::reduced_precision_powl_fallback_enabled() ? "yes" : "no") << '\n';
+	std::cout << "powl MPFR harness format=" << ccm::_internal::config::long_double_format_name(format)
+			  << " digits=" << std::numeric_limits<long double>::digits << " max_exponent=" << std::numeric_limits<long double>::max_exponent
+			  << " rounding_modes=" << rounding_modes.size()
+			  << " fallback_enabled=" << (ccm::_internal::config::reduced_precision_powl_fallback_enabled() ? "yes" : "no") << '\n';
 
 	std::vector<powl_campaign_report> reports;
-	if constexpr (format == ccm::config::LongDoubleFormat::Double)
+	if constexpr (format == ccm::_internal::config::LongDoubleFormat::eDouble)
 	{
 		reports.push_back(run_corpus("ld64_conservative", build_ld64_cases(), rounding_modes, format, precision, max_ulp, target_ulp));
 	}
 #if defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80)
-	else if constexpr (format == ccm::config::LongDoubleFormat::X87Extended)
+	else if constexpr (format == ccm::_internal::config::LongDoubleFormat::eX87Extended)
 	{
 		reports.push_back(run_corpus("ld80_special_cases", build_ld80_special_cases(), rounding_modes, format, precision, max_ulp, target_ulp));
 		reports.push_back(run_corpus("ld80_bounded_integer", build_ld80_bounded_integer_cases(), rounding_modes, format, precision, max_ulp, target_ulp));
@@ -371,8 +372,8 @@ int main(int argc, char ** argv)
 #endif
 	else
 	{
-		std::cout << "powl MPFR harness: detection-only on format=" << ccm::config::long_double_format_name(format)
-				  << " fallback_enabled=" << (ccm::config::reduced_precision_powl_fallback_enabled() ? "yes" : "no") << '\n';
+		std::cout << "powl MPFR harness: detection-only on format=" << ccm::_internal::config::long_double_format_name(format)
+				  << " fallback_enabled=" << (ccm::_internal::config::reduced_precision_powl_fallback_enabled() ? "yes" : "no") << '\n';
 	}
 
 	if (!reports.empty())

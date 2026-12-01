@@ -14,11 +14,11 @@ AllowShortBlocksOnASingleLine: Empty
 AllowShortCaseLabelsOnASingleLine: true
 AllowShortEnumsOnASingleLine: false
 AllowShortFunctionsOnASingleLine: Empty
-AllowShortIfStatementsOnASingleLine: WithoutElse
-AllowShortLambdasOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLambdasOnASingleLine: Empty
 AllowShortLoopsOnASingleLine: false
 AlwaysBreakBeforeMultilineStrings: true
-AlwaysBreakTemplateDeclarations: MultiLine
+BreakTemplateDeclarations: Yes
 BasedOnStyle: LLVM
 BinPackArguments: false
 BraceWrapping:
@@ -31,9 +31,9 @@ BraceWrapping:
   AfterNamespace: true
   AfterStruct: true
   AfterUnion: true
-  BeforeCatch: false
-  BeforeElse: false
-  BeforeLambdaBody: false
+  BeforeCatch: true
+  BeforeElse: true
+  BeforeLambdaBody: true
   BeforeWhile: false
   IndentBraces: false
   SplitEmptyFunction: false
@@ -71,6 +71,7 @@ NamespaceIndentation: All
 PackConstructorInitializers: CurrentLine
 PointerAlignment: Middle
 ReferenceAlignment: Middle
+SeparateDefinitionBlocks: Always
 SortIncludes: CaseInsensitive
 SpaceAfterTemplateKeyword: true
 SpaceBeforeParens: ControlStatements

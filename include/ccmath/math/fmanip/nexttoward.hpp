@@ -10,15 +10,16 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/fmanip/nexttoward.hpp"
-#include "ccmath/internal/math/generic/func/fmanip/nextafter_gen.hpp"
-#include "ccmath/internal/math/runtime/func/fmanip/nexttoward_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/fmanip/__nextafter/kernel.hpp"
+#include "ccmath/math/fmanip/__nexttoward/builtin.hpp"
+#include "ccmath/math/fmanip/__nexttoward/policy.hpp"
 
 #include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Returns the next representable value from from toward to using long double direction precision.
 	 * \tparam T Floating-point type for the return value and first argument.
@@ -28,16 +29,21 @@ namespace ccm
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T nexttoward(T from, long double to) noexcept
 	{
-		if constexpr (ccm::builtin::has_constexpr_nexttoward<T>)
+		if (!_internal::support::is_constant_evaluated())
 		{
-			return ccm::builtin::nexttoward_ct(from, to);
-		} else if (ccm::support::is_constant_evaluated())
-		{
-			return gen::nextafter_gen(from, to);
-		} else
-		{
-			return ccm::rt::nexttoward_rt(from, to);
+			return _internal::rt::nexttoward_rt(from, to);
 		}
+
+		const T reference = _internal::gen::nextafter_gen(from, to);
+		if constexpr (_internal::builtin::has_constexpr_nexttoward<T>)
+		{
+			if (_internal::builtin::can_fold(reference, from, to))
+			{
+				return _internal::builtin::nexttoward_ct(from, to);
+			}
+		}
+
+		return reference;
 	}
 
 	/**
@@ -49,7 +55,7 @@ namespace ccm
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double nexttoward(Integer from, long double to) noexcept
 	{
-		return gen::nextafter_gen(from, to);
+		return _internal::gen::nextafter_gen(from, to);
 	}
 
 	/**
@@ -60,7 +66,7 @@ namespace ccm
 	 */
 	constexpr float nexttowardf(float from, long double to) noexcept
 	{
-		return gen::nextafter_gen(from, to);
+		return _internal::gen::nextafter_gen(from, to);
 	}
 
 	/**
@@ -71,7 +77,7 @@ namespace ccm
 	 */
 	constexpr long double nexttowardl(long double from, long double to) noexcept
 	{
-		return gen::nextafter_gen(from, to);
+		return _internal::gen::nextafter_gen(from, to);
 	}
 
 } // namespace ccm

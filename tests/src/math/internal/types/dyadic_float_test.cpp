@@ -8,7 +8,7 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
-#include "ccmath/internal/types/dyadic_float.hpp"
+#include "ccmath/__internal/types/dyadic_float.hpp"
 
 #include <gtest/gtest.h>
 
@@ -16,7 +16,7 @@
 
 namespace
 {
-	using Float128 = ccm::types::DyadicFloat<128>;
+	using Float128 = ccm::_internal::types::DyadicFloat<128>;
 
 	constexpr bool kNoFpExceptions = false;
 
@@ -30,18 +30,18 @@ TEST(CcmathInternalTypesTests, DyadicFloatQuickSubAndNegation)
 {
 	const Float128 a(1.5);
 	const Float128 b(0.25);
-	const Float128 diff = ccm::types::quick_sub(a, b);
+	const Float128 diff = ccm::_internal::types::quick_sub(a, b);
 
 	EXPECT_DOUBLE_EQ(to_double(diff), 1.25);
-	EXPECT_EQ((-a).sign, ccm::types::Sign::NEG);
+	EXPECT_EQ((-a).sign, ccm::_internal::types::Sign::NEG);
 }
 
 TEST(CcmathInternalTypesTests, DyadicFloatRoundedMulMatchesQuickMulNearOne)
 {
 	const Float128 a(1.125);
 	const Float128 b(1.0625);
-	const Float128 quick   = ccm::types::quick_mul(a, b);
-	const Float128 rounded = ccm::types::rounded_mul(a, b);
+	const Float128 quick   = ccm::_internal::types::quick_mul(a, b);
+	const Float128 rounded = ccm::_internal::types::rounded_mul(a, b);
 
 	EXPECT_NEAR(to_double(quick), 1.1953125, 1e-12);
 	EXPECT_NEAR(to_double(rounded), to_double(quick), 1e-9);

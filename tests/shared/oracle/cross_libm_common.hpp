@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ccmath/internal/config/type_support.hpp"
+#include "ccmath/__internal/config/type_support.hpp"
 
 #include <cmath>
 #include <limits>

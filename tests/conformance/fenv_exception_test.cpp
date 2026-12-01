@@ -8,7 +8,7 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
-#include "ccmath/internal/math/generic/func/power/pow_gen.hpp"
+#include "ccmath/math/power/__pow/kernel.hpp"
 #include "utils/conformance_suite.hpp"
 #include "utils/test_runtime.hpp"
 
@@ -69,9 +69,16 @@ TEST(CcmathFenvExceptionTests, DomainErrorsRaiseInvalidLikeStd)
 	// [c.math]/1: pow inherits the C library domain-error semantics, including FE_INVALID for negative bases with non-integral exponents.
 	ccm::test::ExpectFenvFlagsMatchStd(
 		[] { consume(ccm::pow(runtime_value(-1.0), runtime_value(0.5))); }, [] { consume(std::pow(runtime_value(-1.0), runtime_value(0.5))); }, FE_INVALID);
-	ccm::test::ExpectFenvFlagsMatchStd([] { consume(ccm::gen::pow_gen(runtime_value(-1.0), runtime_value(0.5))); },
-									   [] { consume(std::pow(runtime_value(-1.0), runtime_value(0.5))); },
-									   FE_INVALID);
+	ccm::test::ExpectFenvFlagsMatchStd(
+		[]
+		{
+			consume(ccm::_internal::gen::pow_gen(runtime_value(-1.0), runtime_value(0.5)));
+		},
+		[]
+		{
+			consume(std::pow(runtime_value(-1.0), runtime_value(0.5)));
+		},
+		FE_INVALID);
 }
 
 TEST(CcmathFenvExceptionTests, DomainErrorsIndependentOfRoundingMode)
@@ -83,9 +90,16 @@ TEST(CcmathFenvExceptionTests, DomainErrorsIndependentOfRoundingMode)
 		ccm::test::ExpectFenvFlagsMatchStd([] { consume(ccm::sqrt(runtime_value(-1.0))); }, [] { consume(std::sqrt(runtime_value(-1.0))); }, FE_INVALID);
 		ccm::test::ExpectFenvFlagsMatchStd(
 			[] { consume(ccm::pow(runtime_value(-1.0), runtime_value(0.5))); }, [] { consume(std::pow(runtime_value(-1.0), runtime_value(0.5))); }, FE_INVALID);
-		ccm::test::ExpectFenvFlagsMatchStd([] { consume(ccm::gen::pow_gen(runtime_value(-1.0), runtime_value(0.5))); },
-										   [] { consume(std::pow(runtime_value(-1.0), runtime_value(0.5))); },
-										   FE_INVALID);
+		ccm::test::ExpectFenvFlagsMatchStd(
+			[]
+			{
+				consume(ccm::_internal::gen::pow_gen(runtime_value(-1.0), runtime_value(0.5)));
+			},
+			[]
+			{
+				consume(std::pow(runtime_value(-1.0), runtime_value(0.5)));
+			},
+			FE_INVALID);
 	});
 }
 
@@ -98,9 +112,16 @@ TEST(CcmathFenvExceptionTests, PoleErrorsRaiseDivByZeroLikeStd)
 	// [c.math]/1: pow inherits the C library pole-error semantics, including FE_DIVBYZERO for zero raised to a negative exponent.
 	ccm::test::ExpectFenvFlagsMatchStd(
 		[] { consume(ccm::pow(runtime_value(0.0), runtime_value(-1.0))); }, [] { consume(std::pow(runtime_value(0.0), runtime_value(-1.0))); }, FE_DIVBYZERO);
-	ccm::test::ExpectFenvFlagsMatchStd([] { consume(ccm::gen::pow_gen(runtime_value(0.0), runtime_value(-1.0))); },
-									   [] { consume(std::pow(runtime_value(0.0), runtime_value(-1.0))); },
-									   FE_DIVBYZERO);
+	ccm::test::ExpectFenvFlagsMatchStd(
+		[]
+		{
+			consume(ccm::_internal::gen::pow_gen(runtime_value(0.0), runtime_value(-1.0)));
+		},
+		[]
+		{
+			consume(std::pow(runtime_value(0.0), runtime_value(-1.0)));
+		},
+		FE_DIVBYZERO);
 	ccm::test::ExpectFenvFlagsMatchStd([] { consume(ccm::logb(runtime_value(0.0))); }, [] { consume(std::logb(runtime_value(0.0))); }, FE_DIVBYZERO);
 	ccm::test::ExpectFenvFlagsMatchStd([] { consume(ccm::logb(runtime_value(-0.0))); }, [] { consume(std::logb(runtime_value(-0.0))); }, FE_DIVBYZERO);
 	ccm::test::ExpectFenvFlagsMatchStd([] { consume(ccm::log1p(runtime_value(-1.0))); }, [] { consume(std::log1p(runtime_value(-1.0))); }, FE_DIVBYZERO);
@@ -116,9 +137,16 @@ TEST(CcmathFenvExceptionTests, PoleErrorsIndependentOfRoundingMode)
 		ccm::test::ExpectFenvFlagsMatchStd([] { consume(ccm::pow(runtime_value(0.0), runtime_value(-1.0))); },
 										   [] { consume(std::pow(runtime_value(0.0), runtime_value(-1.0))); },
 										   FE_DIVBYZERO);
-		ccm::test::ExpectFenvFlagsMatchStd([] { consume(ccm::gen::pow_gen(runtime_value(0.0), runtime_value(-1.0))); },
-										   [] { consume(std::pow(runtime_value(0.0), runtime_value(-1.0))); },
-										   FE_DIVBYZERO);
+		ccm::test::ExpectFenvFlagsMatchStd(
+			[]
+			{
+				consume(ccm::_internal::gen::pow_gen(runtime_value(0.0), runtime_value(-1.0)));
+			},
+			[]
+			{
+				consume(std::pow(runtime_value(0.0), runtime_value(-1.0)));
+			},
+			FE_DIVBYZERO);
 	});
 }
 

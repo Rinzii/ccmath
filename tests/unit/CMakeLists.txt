@@ -1,5 +1,10 @@
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/config/TestModuleRegistry.cmake)
 
+# TODO(IanP): re-enable once the SSE2/NEON SIMD layer exists
+set(CCMATH_UNIT_MODULE_power_EXCLUDE
+        src/math/power/pow_simd_test.cpp
+        src/math/power/powf_simd_test.cpp)
+
 foreach (_module IN LISTS CCMATH_UNIT_MATH_MODULE_ORDER)
     set(_module_args)
     set(_exclude_var CCMATH_UNIT_MODULE_${_module}_EXCLUDE)
@@ -26,11 +31,6 @@ ccmath_add_unit_module(
 ccmath_add_unit_module(
         TARGET ccmath-simple-internal-support
         MODULE internal/support
-        LABELS simple)
-
-ccmath_add_unit_module(
-        TARGET ccmath-simple-internal-simd
-        MODULE internal/simd
         LABELS simple)
 
 ccmath_add_command_gtest(ccmath-simple-constexpr-fmaf-upward

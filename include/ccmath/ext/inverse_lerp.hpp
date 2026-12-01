@@ -16,6 +16,7 @@
 
 namespace ccm::ext
 {
+
 	/**
 	 * \brief Compute the inverse linear interpolation parameter of a value.
 	 *
@@ -35,4 +36,5 @@ namespace ccm::ext
 	{
 		return ext::unlerp(start, end, value);
 	}
+
 } // namespace ccm::ext

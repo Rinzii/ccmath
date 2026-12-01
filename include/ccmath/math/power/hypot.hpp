@@ -10,15 +10,16 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/power/hypot.hpp"
-#include "ccmath/internal/math/generic/func/power/hypot_gen.hpp"
-#include "ccmath/internal/math/runtime/func/power/hypot_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/power/__hypot/builtin.hpp"
+#include "ccmath/math/power/__hypot/kernel.hpp"
+#include "ccmath/math/power/__hypot/policy.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
 
 #include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Computes the length of the hypotenuse from two coordinates.
 	 * \tparam T Floating-point type.
@@ -28,17 +29,21 @@ namespace ccm
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T hypot(T x, T y) noexcept
 	{
-		if constexpr (ccm::builtin::has_constexpr_hypot<T>)
+		if (!_internal::support::is_constant_evaluated())
 		{
-			return ccm::builtin::hypot_ct(x, y);
-		} else
-		{
-			if (ccm::support::is_constant_evaluated())
-			{
-				return ccm::gen::hypot_gen<T>(x, y);
-			}
-			return ccm::rt::hypot_rt<T>(x, y);
+			return _internal::rt::hypot_rt<T>(x, y);
 		}
+
+		const T reference = _internal::gen::hypot_gen<T>(x, y);
+		if constexpr (_internal::builtin::has_constexpr_hypot<T>)
+		{
+			if (_internal::builtin::can_fold(reference, x, y))
+			{
+				return _internal::builtin::hypot_ct(x, y);
+			}
+		}
+
+		return reference;
 	}
 
 	/**
@@ -93,6 +98,7 @@ namespace ccm
 	{
 		return ccm::hypot(x, y);
 	}
+
 } // namespace ccm
 
 /// \ingroup power

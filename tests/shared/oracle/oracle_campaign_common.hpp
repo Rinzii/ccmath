@@ -209,7 +209,7 @@ namespace ccm::test::oracle
 
 	template <typename T> inline bool oracle_fp_bits_match(T actual, T expected)
 	{
-		using fp_bits = ccm::support::fp::FPBits<T>;
+		using fp_bits = ccm::_internal::support::fp::FPBits<T>;
 		return fp_bits(actual).uintval() == fp_bits(expected).uintval();
 	}
 
@@ -624,15 +624,15 @@ namespace ccm::test::oracle
 				const auto base_bits = static_cast<std::uint32_t>(rng());
 				const auto exp_bits	 = static_cast<std::uint32_t>(rng());
 				cases.push_back(pow_case<T>{
-					ccm::support::bit_cast<float>(base_bits),
-					ccm::support::bit_cast<float>(exp_bits),
+					ccm::_internal::support::bit_cast<float>(base_bits),
+					ccm::_internal::support::bit_cast<float>(exp_bits),
 					provenance,
 				});
 			} else
 			{
 				cases.push_back(pow_case<T>{
-					ccm::support::bit_cast<double>(rng()),
-					ccm::support::bit_cast<double>(rng()),
+					ccm::_internal::support::bit_cast<double>(rng()),
+					ccm::_internal::support::bit_cast<double>(rng()),
 					provenance,
 				});
 			}
@@ -653,7 +653,7 @@ namespace ccm::test::oracle
 		std::mt19937_64 rng(seed);
 		const int max_exp	  = std::is_same_v<T, float> ? 120 : 1000; // keep results finite
 		const int mant_bits	  = std::numeric_limits<T>::digits - 1;
-		const uint_t one_bits = ccm::support::bit_cast<uint_t>(static_cast<T>(1));
+		const uint_t one_bits = ccm::_internal::support::bit_cast<uint_t>(static_cast<T>(1));
 
 		std::uniform_real_distribution<double> unit(1.0, 2.0);
 		std::uniform_int_distribution<int> base_exp(-(max_exp / 4), max_exp / 4);
@@ -685,7 +685,7 @@ namespace ccm::test::oracle
 		for (std::size_t i = 0; i < per; ++i)
 		{
 			const auto off	 = static_cast<std::int64_t>(rng() % (uint_t(1) << (mant_bits - 4))) - (std::int64_t(1) << (mant_bits - 5));
-			const T base	 = ccm::support::bit_cast<T>(static_cast<uint_t>(static_cast<std::int64_t>(one_bits) + off));
+			const T base	 = ccm::_internal::support::bit_cast<T>(static_cast<uint_t>(static_cast<std::int64_t>(one_bits) + off));
 			const double mag = std::is_same_v<T, float> ? 1.0e6 : 1.0e9;
 			std::uniform_real_distribution<double> yd(-mag, mag);
 			add(base, static_cast<T>(yd(rng)));

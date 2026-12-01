@@ -14,7 +14,7 @@
 #include <gtest/gtest.h>
 
 #include <ccmath/ccmath.hpp>
-#include <ccmath/internal/support/fp/fma.hpp>
+#include <ccmath/__internal/support/fp/fma.hpp>
 
 #include <cmath>
 #include <limits>
@@ -61,13 +61,27 @@ TEST(CcmathSoftwareFmaFenvTests, InvalidFlagWithQuietNanAddendMatchesStd)
 	const double inf_d = std::numeric_limits<double>::infinity();
 	const double nan_d = std::numeric_limits<double>::quiet_NaN();
 
-	ccm::test::ExpectFenvFlagsMatchStd([&] { consume(ccm::support::fp::public_fma<float>(runtime_value(0.0F), runtime_value(inf_f), runtime_value(nan_f))); },
-									   [&] { consume(std::fmaf(runtime_value(0.0F), runtime_value(inf_f), runtime_value(nan_f))); },
-									   FE_INVALID);
+	ccm::test::ExpectFenvFlagsMatchStd(
+		[&]
+		{
+			consume(ccm::_internal::support::fp::public_fma<float>(runtime_value(0.0F), runtime_value(inf_f), runtime_value(nan_f)));
+		},
+		[&]
+		{
+			consume(std::fmaf(runtime_value(0.0F), runtime_value(inf_f), runtime_value(nan_f)));
+		},
+		FE_INVALID);
 
-	ccm::test::ExpectFenvFlagsMatchStd([&] { consume(ccm::support::fp::public_fma<double>(runtime_value(inf_d), runtime_value(0.0), runtime_value(nan_d))); },
-									   [&] { consume(std::fma(runtime_value(inf_d), runtime_value(0.0), runtime_value(nan_d))); },
-									   FE_INVALID);
+	ccm::test::ExpectFenvFlagsMatchStd(
+		[&]
+		{
+			consume(ccm::_internal::support::fp::public_fma<double>(runtime_value(inf_d), runtime_value(0.0), runtime_value(nan_d)));
+		},
+		[&]
+		{
+			consume(std::fma(runtime_value(inf_d), runtime_value(0.0), runtime_value(nan_d)));
+		},
+		FE_INVALID);
 }
 
 TEST(CcmathSoftwareFmaFenvTests, RangeFlagsMatchStdAllModes)

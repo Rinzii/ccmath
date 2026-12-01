@@ -17,6 +17,7 @@
  */
 namespace ccm::numbers
 {
+
 	// Values taken from llvm-project
 	// https://github.com/llvm/llvm-project/blob/main/libcxx/include/numbers
 
@@ -74,4 +75,5 @@ namespace ccm::numbers
 	inline constexpr double inv_sqrt3  = inv_sqrt3_v<double>;
 	inline constexpr double egamma	   = egamma_v<double>;
 	inline constexpr double phi		   = phi_v<double>;
+
 } // namespace ccm::numbers

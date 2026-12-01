@@ -10,20 +10,22 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/fmanip/scalbn.hpp"
-#include "ccmath/internal/math/runtime/func/fmanip/scalbn_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/fmanip/impl/scalbn_double_impl.hpp"
-#include "ccmath/math/fmanip/impl/scalbn_float_impl.hpp"
-#include "ccmath/math/fmanip/impl/scalbn_ldouble_impl.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/fmanip/__scalbn/builtin.hpp"
+#include "ccmath/math/fmanip/__scalbn/kernel.hpp"
+#include "ccmath/math/fmanip/__scalbn/policy.hpp"
+
+#include <type_traits>
 
 #if defined(_MSC_VER) && !defined(__clang__)
-	#include "ccmath/internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
+	#include "ccmath/__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
+
 CCM_DISABLE_MSVC_WARNING(4702) // 4702: unreachable code
 #endif
 
 namespace ccm
 {
+
 	/**
 	 * \brief Multiplies a number by FLT_RADIX raised to a power
 	 * \tparam T Floating-point or integer type.
@@ -33,30 +35,21 @@ namespace ccm
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T scalbn(T num, int exp) noexcept
 	{
-		if constexpr (ccm::builtin::has_constexpr_scalbn<T>)
+		if (!_internal::support::is_constant_evaluated())
 		{
-			return ccm::builtin::scalbn_ct(num, exp);
-		} else
-		{
-			if (!ccm::support::is_constant_evaluated())
-			{
-				return ccm::rt::scalbn_rt(num, exp);
-			}
-
-			if constexpr (std::is_same_v<T, float>)
-			{
-				return internal::scalbn_float(num, exp);
-			}
-			if constexpr (std::is_same_v<T, double>)
-			{
-				return internal::scalbn_double(num, exp);
-			}
-			if constexpr (std::is_same_v<T, long double>)
-			{
-				return internal::scalbn_ldouble(num, exp);
-			}
-			return static_cast<T>(internal::scalbn_ldouble(num, exp));
+			return _internal::rt::scalbn_rt(num, exp);
 		}
+
+		const T reference = _internal::gen::scalbn_gen(num, exp);
+		if constexpr (_internal::builtin::has_constexpr_scalbn<T>)
+		{
+			if (_internal::builtin::can_fold(reference, num))
+			{
+				return _internal::builtin::scalbn_ct(num, exp);
+			}
+		}
+
+		return reference;
 	}
 
 	/**
@@ -68,30 +61,21 @@ namespace ccm
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T scalbn(T num, long exp) noexcept
 	{
-		if constexpr (ccm::builtin::has_constexpr_scalbn<T>)
+		if (!_internal::support::is_constant_evaluated())
 		{
-			return ccm::builtin::scalbn_ct(num, exp);
-		} else
-		{
-			if (!ccm::support::is_constant_evaluated())
-			{
-				return ccm::rt::scalbn_rt(num, static_cast<int>(exp));
-			}
-
-			if constexpr (std::is_same_v<T, float>)
-			{
-				return internal::scalbn_float(num, exp);
-			}
-			if constexpr (std::is_same_v<T, double>)
-			{
-				return internal::scalbn_double(num, exp);
-			}
-			if constexpr (std::is_same_v<T, long double>)
-			{
-				return internal::scalbn_ldouble(num, exp);
-			}
-			return static_cast<T>(internal::scalbn_ldouble(num, exp));
+			return _internal::rt::scalbn_rt(num, static_cast<int>(exp));
 		}
+
+		const T reference = _internal::gen::scalbn_gen(num, exp);
+		if constexpr (_internal::builtin::has_constexpr_scalbn<T>)
+		{
+			if (_internal::builtin::can_fold(reference, num))
+			{
+				return _internal::builtin::scalbn_ct(num, exp);
+			}
+		}
+
+		return reference;
 	}
 
 	/**
@@ -181,6 +165,7 @@ namespace ccm
 	{
 		return ccm::scalbln<long double>(num, exp);
 	}
+
 } // namespace ccm
 
 #if defined(_MSC_VER) && !defined(__clang__)

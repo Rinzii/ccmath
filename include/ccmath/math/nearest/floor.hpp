@@ -10,17 +10,16 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/nearest/floor.hpp"
-#include "ccmath/internal/math/runtime/func/nearest/floor_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/compare/isinf.hpp"
-#include "ccmath/math/compare/isnan.hpp"
-#include "ccmath/math/nearest/trunc.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/nearest/__floor/builtin.hpp"
+#include "ccmath/math/nearest/__floor/kernel.hpp"
+#include "ccmath/math/nearest/__floor/policy.hpp"
 
 #include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Computes the largest integer value not greater than num.
 	 * \tparam T The type of the number.
@@ -29,33 +28,20 @@ namespace ccm
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T floor(T num) noexcept
 	{
-		if constexpr (ccm::builtin::has_constexpr_floor<T>)
+		if constexpr (_internal::builtin::has_constexpr_floor<T>)
 		{
-			if (ccm::support::is_constant_evaluated())
+			if (_internal::support::is_constant_evaluated())
 			{
-				return ccm::builtin::floor_ct(num);
+				return _internal::builtin::floor_ct(num);
 			}
 		}
+
+		if (!_internal::support::is_constant_evaluated())
 		{
-			// If num is NaN, NaN is returned.
-			// If num is ±∞ or ±0, num is returned, unmodified.
-			if (ccm::isinf(num) || num == static_cast<T>(0) || ccm::isnan(num))
-			{
-				return num;
-			}
-
-			if (!ccm::support::is_constant_evaluated())
-			{
-				return ccm::rt::floor_rt(num);
-			}
-
-			const T truncated = ccm::trunc(num);
-			if (truncated == num || num > static_cast<T>(0))
-			{
-				return truncated;
-			}
-			return truncated - static_cast<T>(1);
+			return _internal::rt::floor_rt(num);
 		}
+
+		return _internal::gen::floor_gen(num);
 	}
 
 	/**
@@ -87,6 +73,7 @@ namespace ccm
 	{
 		return ccm::floor<long double>(num);
 	}
+
 } // namespace ccm
 
 /// \ingroup nearest

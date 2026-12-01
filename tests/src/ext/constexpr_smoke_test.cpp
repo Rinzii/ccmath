@@ -45,7 +45,7 @@ TEST(CcmathExtConstexprSmokeTest, AllFunctions)
 	static_assert(ccm::ext::abs_diff(5, 2) == 3);
 	static_assert(ccm::ext::align_up<unsigned, 8>(9) == 16);
 	static_assert(ccm::ext::align_down<unsigned, 8>(9) == 8);
-	static_assert((ccm::ext::align<unsigned, 8, ccm::ext::AR::Direction::eUP>(9) == 16));
+	static_assert((ccm::ext::align<unsigned, 8, ccm::ext::AR::Direction::eUp>(9) == 16));
 	static_assert(ccm::ext::approximately(1.0, 1.0, 0.001));
 	static_assert(ccm::ext::ceil_div(7, 3) == 3);
 	static_assert(ccm::ext::clamp(5.0, 0.0, 10.0) == 5.0);

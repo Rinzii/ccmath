@@ -16,6 +16,7 @@
 
 namespace ccm::ext
 {
+
 	/**
 	 * \brief Move a value toward a target without overshooting.
 	 * \tparam T Type of the input and output.
@@ -35,4 +36,5 @@ namespace ccm::ext
 
 		return current + ((delta > T(0)) ? max_delta : -max_delta);
 	}
+
 } // namespace ccm::ext

@@ -10,18 +10,19 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/nearest/ceil.hpp"
-#include "ccmath/internal/math/runtime/func/nearest/ceil_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/compare/isinf.hpp"
-#include "ccmath/math/compare/isnan.hpp"
-#include "ccmath/math/nearest/trunc.hpp"
+#include "ccmath/math/nearest/__ceil/builtin.hpp"
+#include "ccmath/math/nearest/__ceil/policy.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/compare/__isinf/kernel.hpp"
+#include "ccmath/math/compare/__isnan/kernel.hpp"
+#include "ccmath/math/nearest/__trunc/kernel.hpp"
 
 #include <limits>
 #include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Computes the smallest integer value not less than num.
 	 * \tparam T The type of the number.
@@ -30,31 +31,33 @@ namespace ccm
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T ceil(T num) noexcept
 	{
-		if constexpr (ccm::builtin::has_constexpr_ceil<T>)
+		if constexpr (_internal::builtin::has_constexpr_ceil<T>)
 		{
-			if (ccm::support::is_constant_evaluated())
+			if (_internal::support::is_constant_evaluated())
 			{
-				return ccm::builtin::ceil_ct(num);
+				return _internal::builtin::ceil_ct(num);
 			}
 		}
+
 		{
 			// If num is NaN, NaN is returned.
 			// If num is ±∞ or ±0, num is returned, unmodified.
-			if (ccm::isinf(num) || num == static_cast<T>(0) || ccm::isnan(num))
+			if (_internal::gen::isinf_gen(num) || num == static_cast<T>(0) || _internal::gen::isnan_gen(num))
 			{
 				return num;
 			}
 
-			if (!ccm::support::is_constant_evaluated())
+			if (!_internal::support::is_constant_evaluated())
 			{
-				return ccm::rt::ceil_rt(num);
+				return _internal::rt::ceil_rt(num);
 			}
 
-			const T truncated = ccm::trunc(num);
+			const T truncated = _internal::gen::trunc_gen(num);
 			if (truncated == num || num < static_cast<T>(0))
 			{
 				return truncated;
 			}
+
 			return truncated + static_cast<T>(1);
 		}
 	}
@@ -89,6 +92,7 @@ namespace ccm
 	{
 		return ccm::ceil<long double>(num);
 	}
+
 } // namespace ccm
 
 /// \ingroup nearest

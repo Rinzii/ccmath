@@ -10,13 +10,14 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/compare/isgreaterequal.hpp"
-#include "ccmath/math/compare/isunordered.hpp"
+#include "ccmath/math/compare/__isgreaterequal/builtin.hpp"
+#include "ccmath/math/compare/__isunordered/kernel.hpp"
 
 #include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Checks if the first argument is greater than or equal to the second.
 	 * \tparam T Type of the values to compare.
@@ -26,12 +27,13 @@ namespace ccm
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr bool isgreaterequal(T x, T y) noexcept
 	{
-		if constexpr (ccm::builtin::has_constexpr_isgreaterequal<T>)
+		if constexpr (_internal::builtin::has_constexpr_isgreaterequal<T>)
 		{
-			return ccm::builtin::isgreaterequal_ct(x, y);
-		} else
+			return _internal::builtin::isgreaterequal_ct(x, y);
+		}
+		else
 		{
-			return !ccm::isunordered(x, y) && (x >= y);
+			return !_internal::gen::isunordered_gen(x, y) && (x >= y);
 		}
 	}
 
@@ -46,12 +48,10 @@ namespace ccm
 	template <typename Arithmetic1, typename Arithmetic2, std::enable_if_t<std::is_arithmetic_v<Arithmetic1> && std::is_arithmetic_v<Arithmetic2>, bool> = true>
 	constexpr bool isgreaterequal(Arithmetic1 x, Arithmetic2 y) noexcept
 	{
-		// Find the common type of the two arguments
 		using shared_type = std::common_type_t<Arithmetic1, Arithmetic2>;
-
-		// Then cast the arguments to the common type and call the single argument version
 		return static_cast<shared_type>(isgreaterequal<shared_type>(static_cast<shared_type>(x), static_cast<shared_type>(y)));
 	}
+
 } // namespace ccm
 
 /// \ingroup compare

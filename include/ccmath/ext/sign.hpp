@@ -14,6 +14,7 @@
 
 namespace ccm::ext
 {
+
 	/**
 	 * \brief Return the sign of a value.
 	 * \tparam T Type of the input and output.
@@ -24,4 +25,5 @@ namespace ccm::ext
 	{
 		return static_cast<T>((T(0) < value) - (value < T(0)));
 	}
+
 } // namespace ccm::ext

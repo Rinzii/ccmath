@@ -10,18 +10,22 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/expo/exp.hpp"
-#include "ccmath/internal/math/generic/func/expo/exp_gen.hpp"
-#include "ccmath/internal/math/runtime/func/expo/exp_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/expo/__exp/builtin.hpp"
+#include "ccmath/math/expo/__exp/kernel.hpp"
+#include "ccmath/math/expo/__exp/policy.hpp"
+
+#include <type_traits>
 
 #if defined(_MSC_VER) && !defined(__clang__)
-	#include "ccmath/internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
+	#include "ccmath/__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
+
 CCM_DISABLE_MSVC_WARNING(4702) // 4702: unreachable code
 #endif
 
 namespace ccm
 {
+
 	/**
 	 * \brief Computes e raised to the given power
 	 * \tparam T floating-point or integer type
@@ -30,18 +34,21 @@ namespace ccm
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T exp(T num)
 	{
-		if constexpr (ccm::builtin::has_constexpr_exp<T>)
+		if (!_internal::support::is_constant_evaluated())
 		{
-			return ccm::builtin::exp_ct(num);
-		} else
-		{
-			if (!ccm::support::is_constant_evaluated())
-			{
-				return ccm::rt::exp_rt(num);
-			}
-
-			return gen::exp_gen(num);
+			return _internal::rt::exp_rt(num);
 		}
+
+		const T reference = _internal::gen::exp_gen(num);
+		if constexpr (_internal::builtin::has_constexpr_exp<T>)
+		{
+			if (_internal::builtin::can_fold(reference, num))
+			{
+				return _internal::builtin::exp_ct(num);
+			}
+		}
+
+		return reference;
 	}
 
 	/**

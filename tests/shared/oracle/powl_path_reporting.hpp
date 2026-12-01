@@ -10,10 +10,10 @@
 
 #pragma once
 
-#include "ccmath/internal/config/long_double_format.hpp"
-#include "ccmath/internal/config/powl_policy.hpp"
-#include "ccmath/internal/math/generic/func/power/powl_gen.hpp"
-#include "ccmath/internal/support/fp/fp_bits.hpp"
+#include "ccmath/__internal/config/long_double_format.hpp"
+#include "ccmath/__internal/config/powl_policy.hpp"
+#include "ccmath/math/power/__pow/powl.hpp"
+#include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/math/compare/isnan.hpp"
 
 #include <cmath>
@@ -100,7 +100,7 @@ namespace ccm::test::oracle
 				return true;
 			}
 
-			using FPBits_t = support::fp::FPBits<long double>;
+			using FPBits_t = _internal::support::fp::FPBits<long double>;
 			const FPBits_t base_bits(base);
 			const FPBits_t exp_bits(exp);
 
@@ -116,7 +116,7 @@ namespace ccm::test::oracle
 			{
 				return true;
 			}
-			if (base_bits.is_neg() && !gen::internal::powl_bits::is_integer(exp))
+			if (base_bits.is_neg() && !_internal::gen::internal::powl_bits::is_integer(exp))
 			{
 				return true;
 			}
@@ -131,7 +131,7 @@ namespace ccm::test::oracle
 			}
 
 			std::int64_t ignored = 0;
-			return gen::internal::powl_bits::try_extract_int64(exp, ignored);
+			return _internal::gen::internal::powl_bits::try_extract_int64(exp, ignored);
 		}
 
 		constexpr PowlImplementationPath classify_ld80_path(long double base, long double exp) noexcept
@@ -151,16 +151,16 @@ namespace ccm::test::oracle
 
 	constexpr PowlImplementationPath classify_powl_gen_path(long double base, long double exp) noexcept
 	{
-		switch (config::detect_long_double_format())
+		switch (_internal::config::detect_long_double_format())
 		{
-		case config::LongDoubleFormat::Double	  : return PowlImplementationPath::Ld64DoubleAlias;
-		case config::LongDoubleFormat::X87Extended: return powl_path_detail::classify_ld80_path(base, exp);
-		case config::LongDoubleFormat::IEEEBinary128:
-			return config::reduced_precision_powl_fallback_enabled() ? PowlImplementationPath::Ld128ReducedPrecisionFallback
-																	 : PowlImplementationPath::Ld128Unsupported;
-		case config::LongDoubleFormat::Unknown:
-			return config::reduced_precision_powl_fallback_enabled() ? PowlImplementationPath::UnknownReducedPrecisionFallback
-																	 : PowlImplementationPath::UnknownUnsupported;
+		case _internal::config::LongDoubleFormat::eDouble	  : return PowlImplementationPath::Ld64DoubleAlias;
+		case _internal::config::LongDoubleFormat::eX87Extended: return powl_path_detail::classify_ld80_path(base, exp);
+		case _internal::config::LongDoubleFormat::eIEEEBinary128:
+			return _internal::config::reduced_precision_powl_fallback_enabled() ? PowlImplementationPath::Ld128ReducedPrecisionFallback
+																				: PowlImplementationPath::Ld128Unsupported;
+		case _internal::config::LongDoubleFormat::eUnknown:
+			return _internal::config::reduced_precision_powl_fallback_enabled() ? PowlImplementationPath::UnknownReducedPrecisionFallback
+																				: PowlImplementationPath::UnknownUnsupported;
 		}
 		return PowlImplementationPath::UnknownUnsupported;
 	}

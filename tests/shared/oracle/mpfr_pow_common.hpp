@@ -1,8 +1,8 @@
 #pragma once
 
-#include "ccmath/internal/config/long_double_format.hpp"
-#include "ccmath/internal/math/generic/builtins/power/pow.hpp"
-#include "ccmath/internal/math/generic/func/power/pow_gen.hpp"
+#include "ccmath/__internal/config/long_double_format.hpp"
+#include "ccmath/math/power/__pow/builtin.hpp"
+#include "ccmath/math/power/__pow/kernel.hpp"
 #include "mpfr_oracle_harness.hpp"
 
 namespace ccm::test::oracle
@@ -16,14 +16,14 @@ namespace ccm::test::oracle
 #endif
 	}
 
-	inline mpfr_prec_t powl_oracle_precision(ccm::config::LongDoubleFormat format)
+	inline mpfr_prec_t powl_oracle_precision(ccm::_internal::config::LongDoubleFormat format)
 	{
 		switch (format)
 		{
-		case ccm::config::LongDoubleFormat::Double		 : return 256;
-		case ccm::config::LongDoubleFormat::X87Extended	 : return 256;
-		case ccm::config::LongDoubleFormat::IEEEBinary128: return 256;
-		case ccm::config::LongDoubleFormat::Unknown		 : return 256;
+		case ccm::_internal::config::LongDoubleFormat::eDouble		 : return 256;
+		case ccm::_internal::config::LongDoubleFormat::eX87Extended	 : return 256;
+		case ccm::_internal::config::LongDoubleFormat::eIEEEBinary128: return 256;
+		case ccm::_internal::config::LongDoubleFormat::eUnknown		 : return 256;
 		}
 		return 256;
 	}

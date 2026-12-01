@@ -14,9 +14,9 @@
 // holds: runtime routing pinned to round-to-nearest, explicit ccmath exception signaling disabled,
 // and errno handling still compilable. Ordinary arithmetic may still set hardware flags.
 
-#include "ccmath/internal/support/fenv/fenv_support.hpp"
-#include "ccmath/internal/support/fenv/host_fenv.hpp"
-#include "ccmath/internal/support/fenv/rounding_mode.hpp"
+#include "ccmath/__internal/support/fenv/fenv_support.hpp"
+#include "ccmath/__internal/support/fenv/host_fenv.hpp"
+#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
 #include "ccmath/math/nearest/rint.hpp"
 
 #include <gtest/gtest.h>
@@ -25,7 +25,7 @@
 	#error "fenv_disabled_test must be built with CCM_CONFIG_DISABLE_FENV so no host fenv is selected"
 #endif
 
-namespace fenv = ccm::support::fenv;
+namespace fenv = ccm::_internal::support::fenv;
 
 TEST(CcmathFenvDisabledTests, RoundingModeIsPinnedToNearest)
 {

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/basic/fma.hpp"
-#include "ccmath/internal/support/fp/fma.hpp"
+#include "ccmath/math/basic/__fma/builtin.hpp"
+#include "ccmath/__internal/support/fp/fma.hpp"
 #include "oracle_campaign_ternary.hpp"
 #include "utils/math_samples.hpp"
 #include "utils/test_runtime.hpp"
@@ -96,11 +96,11 @@ namespace ccm::test::oracle::fma_oracle
 				return ccm::fma(ccm::test::runtime_value(x), ccm::test::runtime_value(y), ccm::test::runtime_value(z));
 			}
 		case validation_path::software_fallback:
-			return ccm::support::fp::public_fma(ccm::test::runtime_value(x), ccm::test::runtime_value(y), ccm::test::runtime_value(z));
+			return ccm::_internal::support::fp::public_fma(ccm::test::runtime_value(x), ccm::test::runtime_value(y), ccm::test::runtime_value(z));
 		case validation_path::quiet_generic:
-			return ccm::support::fp::generic_fma(ccm::test::runtime_value(x), ccm::test::runtime_value(y), ccm::test::runtime_value(z));
+			return ccm::_internal::support::fp::generic_fma(ccm::test::runtime_value(x), ccm::test::runtime_value(y), ccm::test::runtime_value(z));
 		}
-		return ccm::support::fp::public_fma(ccm::test::runtime_value(x), ccm::test::runtime_value(y), ccm::test::runtime_value(z));
+		return ccm::_internal::support::fp::public_fma(ccm::test::runtime_value(x), ccm::test::runtime_value(y), ccm::test::runtime_value(z));
 	}
 
 	template <typename T> inline T std_fma_reference(T x, T y, T z)
@@ -216,17 +216,17 @@ namespace ccm::test::oracle::fma_oracle
 			if constexpr (std::is_same_v<T, float>)
 			{
 				cases.push_back({
-					ccm::support::bit_cast<float>(static_cast<std::uint32_t>(rng())),
-					ccm::support::bit_cast<float>(static_cast<std::uint32_t>(rng())),
-					ccm::support::bit_cast<float>(static_cast<std::uint32_t>(rng())),
+					ccm::_internal::support::bit_cast<float>(static_cast<std::uint32_t>(rng())),
+					ccm::_internal::support::bit_cast<float>(static_cast<std::uint32_t>(rng())),
+					ccm::_internal::support::bit_cast<float>(static_cast<std::uint32_t>(rng())),
 					"deterministic random bit-pattern campaign",
 				});
 			} else
 			{
 				cases.push_back({
-					ccm::support::bit_cast<double>(rng()),
-					ccm::support::bit_cast<double>(rng()),
-					ccm::support::bit_cast<double>(rng()),
+					ccm::_internal::support::bit_cast<double>(rng()),
+					ccm::_internal::support::bit_cast<double>(rng()),
+					ccm::_internal::support::bit_cast<double>(rng()),
 					"deterministic random bit-pattern campaign",
 				});
 			}

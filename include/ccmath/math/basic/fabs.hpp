@@ -10,14 +10,16 @@
 
 #pragma once
 
-#include "ccmath/internal/math/common/basic/fabs.hpp"
-#include "ccmath/internal/math/runtime/func/basic/fabs_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/basic/__fabs/builtin.hpp"
+#include "ccmath/math/basic/__fabs/kernel.hpp"
+#include "ccmath/math/basic/__fabs/policy.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
 
 #include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Computes the absolute value of a number.
 	 * \tparam T Numeric type.
@@ -26,11 +28,19 @@ namespace ccm
 	 */
 	template <typename T> constexpr auto abs(T num) -> std::enable_if_t<std::is_floating_point_v<T> && std::is_signed_v<T>, T>
 	{
-		if (!ccm::support::is_constant_evaluated())
+		if (!_internal::support::is_constant_evaluated())
 		{
-			return ccm::rt::fabs_rt(num);
+			return _internal::rt::fabs_rt(num);
 		}
-		return func::fabs(num);
+
+		if constexpr (_internal::builtin::has_constexpr_abs<T>)
+		{
+			return _internal::builtin::abs_ct(num);
+		}
+		else
+		{
+			return _internal::gen::abs<T>(num);
+		}
 	}
 
 	/**
@@ -41,9 +51,6 @@ namespace ccm
 	 */
 	template <typename T> constexpr auto abs(T num) -> std::enable_if_t<std::is_integral_v<T> && std::is_signed_v<T>, T>
 	{
-		// If num is less than zero, return -num, otherwise return num. The explicit cast keeps the
-		// result in T, where -num integer-promotes to int and would otherwise narrow on return for
-		// types narrower than int such as signed char and short.
 		return static_cast<T>(num < 0 ? -num : num);
 	}
 
@@ -55,9 +62,6 @@ namespace ccm
 	 */
 	template <typename T> constexpr auto abs(T num) -> std::enable_if_t<std::is_unsigned_v<T>, T>
 	{
-		// An unsigned value is already non-negative, so the absolute value is the value itself.
-		// Returning num directly is lossless and type-preserving, where routing through int would
-		// narrow wide unsigned values and trip -Wsign-conversion.
 		return num;
 	}
 
@@ -122,6 +126,7 @@ namespace ccm
 	{
 		return ccm::abs<long long>(num);
 	}
+
 } // namespace ccm
 
 /// \ingroup basic

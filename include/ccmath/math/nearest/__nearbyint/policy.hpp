@@ -1,0 +1,39 @@
+/*
+ * Copyright (c) Ian Pike
+ * Copyright (c) CCMath contributors
+ *
+ * CCMath is provided under the Apache-2.0 License WITH LLVM-exception.
+ * See LICENSE for more information.
+ *
+ * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ */
+
+#pragma once
+
+#include "ccmath/__internal/math/policy/type_split.hpp"
+#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
+#include "ccmath/__internal/support/fp/directional_rounding_utils.hpp"
+#include "ccmath/math/nearest/__nearbyint/builtin.hpp"
+
+#include <type_traits>
+
+/// \cond CCMATH_INTERNAL
+namespace ccm::_internal::rt
+{
+
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	[[nodiscard]] inline T nearbyint_rt(T num) noexcept
+	{
+		if constexpr (builtin::has_runtime_nearbyint<T>)
+		{
+			return builtin::nearbyint_rt(num);
+		}
+		else
+		{
+			return support::fp::directional_round(num, support::fenv::get_rounding_mode());
+		}
+	}
+
+} // namespace ccm::_internal::rt
+
+/// \endcond

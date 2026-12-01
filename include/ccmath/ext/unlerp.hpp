@@ -14,6 +14,7 @@
 
 namespace ccm::ext
 {
+
 	namespace unsafe
 	{
 		/**
@@ -64,4 +65,5 @@ namespace ccm::ext
 
 		return ext::unsafe::unlerp(start, end, value);
 	}
+
 } // namespace ccm::ext

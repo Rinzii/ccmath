@@ -16,6 +16,7 @@
 
 namespace ccm::ext
 {
+
 	namespace unsafe
 	{
 		/**
@@ -63,4 +64,5 @@ namespace ccm::ext
 
 		return ext::unsafe::normalize(value, min, max);
 	}
+
 } // namespace ccm::ext

@@ -1,5 +1,5 @@
-#include "ccmath/internal/config/long_double_format.hpp"
-#include "ccmath/internal/config/powl_policy.hpp"
+#include "ccmath/__internal/config/long_double_format.hpp"
+#include "ccmath/__internal/config/powl_policy.hpp"
 #include "mpfr_pow_common.hpp"
 #include "utils/pow_path_dispatch.hpp"
 
@@ -16,7 +16,7 @@ namespace
 		std::size_t sizeof_long_double				 = 0;
 		int digits									 = 0;
 		int max_exponent							 = 0;
-		ccm::config::LongDoubleFormat classification = ccm::config::LongDoubleFormat::Unknown;
+		ccm::_internal::config::LongDoubleFormat classification = ccm::_internal::config::LongDoubleFormat::eUnknown;
 		std::string classification_name;
 		bool fallback_enabled = false;
 		std::string powl_path;
@@ -30,12 +30,12 @@ namespace
 	std::string detect_powl_path()
 	{
 #if defined(CCMATH_HAS_CONSTEXPR_BUILTIN_POW)
-		if (ccm::builtin::has_constexpr_pow<long double>)
+		if (ccm::_internal::builtin::has_constexpr_pow<long double>)
 		{
 			return "constexpr_builtin";
 		}
 #endif
-		if (ccm::builtin::has_runtime_pow<long double>)
+		if (ccm::_internal::builtin::has_runtime_pow<long double>)
 		{
 			return "runtime_builtin";
 		}
@@ -49,7 +49,7 @@ namespace
 	void run_conservative_oracle(platform_report & report)
 	{
 		// ReSharper disable once CppDFAConstantConditions
-		if (report.classification != ccm::config::LongDoubleFormat::Double)
+		if (report.classification != ccm::_internal::config::LongDoubleFormat::eDouble)
 		{
 			// ReSharper disable CppDFAUnreachableCode
 			report.mpfr_oracle_supported = false;
@@ -128,9 +128,9 @@ int main(int argc, char ** argv)
 	report.sizeof_long_double  = sizeof(long double);
 	report.digits			   = std::numeric_limits<long double>::digits;
 	report.max_exponent		   = std::numeric_limits<long double>::max_exponent;
-	report.classification	   = ccm::config::detect_long_double_format();
-	report.classification_name = ccm::config::long_double_format_name(report.classification);
-	report.fallback_enabled	   = ccm::config::reduced_precision_powl_fallback_enabled();
+	report.classification	   = ccm::_internal::config::detect_long_double_format();
+	report.classification_name = ccm::_internal::config::long_double_format_name(report.classification);
+	report.fallback_enabled	   = ccm::_internal::config::reduced_precision_powl_fallback_enabled();
 	report.powl_path		   = detect_powl_path();
 	run_conservative_oracle(report);
 	write_json(json_output, report);

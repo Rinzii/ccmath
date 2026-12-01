@@ -10,13 +10,13 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/compare/signbit.hpp"
-#include "ccmath/internal/support/bits.hpp"
-#include "ccmath/internal/support/floating_point_traits.hpp"
-#include "ccmath/math/compare/isnan.hpp"
+#include "ccmath/math/compare/__signbit/kernel.hpp"
+
+#include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Detects the sign bit of zeroes, infinities, and NaNs.
 	 * \tparam T A floating-point type.
@@ -32,20 +32,7 @@ namespace ccm
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr bool signbit(T num) noexcept
 	{
-		if constexpr (builtin::has_constexpr_signbit<T>)
-		{
-			return builtin::signbit_ct(num);
-		} else
-		{
-			// Check for the sign of +0.0 and -0.0 with bit_cast
-			if (num == static_cast<T>(0) || ccm::isnan(num))
-			{
-				const auto bits = support::bit_cast<support::float_bits_t<T>>(num);
-				return (bits & support::sign_mask_v<T>) != 0;
-			}
-
-			return num < static_cast<T>(0);
-		}
+		return _internal::gen::signbit_gen(num);
 	}
 
 	/**

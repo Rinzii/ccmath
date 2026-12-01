@@ -17,6 +17,7 @@
 
 namespace ccm::ext
 {
+
 	/**
 	 * \brief Ping-pong a value between 0 and a specified range.
 	 * \tparam T Type of the input.
@@ -31,6 +32,7 @@ namespace ccm::ext
 			return T(0);
 		}
 
-		return ccm::abs((ccm::ext::fract((a - b) / (b * 2.0)) * b * 2.0) - b);
+		return ccm::abs((ext::fract((a - b) / (b * 2.0)) * b * 2.0) - b);
 	}
+
 } // namespace ccm::ext

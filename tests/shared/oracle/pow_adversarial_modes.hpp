@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ccmath/internal/support/bits.hpp"
+#include "ccmath/__internal/support/bits.hpp"
 #include "mpfr_pow_common.hpp"
 #include "utils/worst_case_samples.hpp"
 
@@ -153,7 +153,7 @@ namespace ccm::test::oracle::adversarial
 				{
 					base_bits ^= static_cast<std::uint32_t>(1u << (rng() % 23));
 				}
-				cases.push_back({ccm::support::bit_cast<T>(base_bits), ccm::support::bit_cast<T>(exp_bits), std::string(mode)});
+				cases.push_back({ccm::_internal::support::bit_cast<T>(base_bits), ccm::_internal::support::bit_cast<T>(exp_bits), std::string(mode)});
 			} else
 			{
 				std::uint64_t base_bits = rng();
@@ -165,7 +165,7 @@ namespace ccm::test::oracle::adversarial
 				{
 					base_bits ^= (1ull << (rng() % 52));
 				}
-				cases.push_back({ccm::support::bit_cast<T>(base_bits), ccm::support::bit_cast<T>(exp_bits), std::string(mode)});
+				cases.push_back({ccm::_internal::support::bit_cast<T>(base_bits), ccm::_internal::support::bit_cast<T>(exp_bits), std::string(mode)});
 			}
 		}
 	}

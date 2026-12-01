@@ -14,6 +14,7 @@
 
 namespace ccm::ext
 {
+
 	/**
 	 * \brief Divide two integral values and round the quotient toward positive infinity.
 	 *
@@ -40,9 +41,11 @@ namespace ccm::ext
 		{
 			const bool quotient_positive = (value < 0) == (divisor < 0);
 			return static_cast<T>(value / divisor + (value % divisor != 0 && quotient_positive));
-		} else
+		}
+		else
 		{
 			return static_cast<T>(value / divisor + (value % divisor != 0));
 		}
 	}
+
 } // namespace ccm::ext

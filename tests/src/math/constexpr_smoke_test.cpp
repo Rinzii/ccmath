@@ -8,10 +8,10 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
-#include "ccmath/internal/math/generic/func/trig/cos_gen.hpp"
-#include "ccmath/internal/math/generic/func/trig/sin_gen.hpp"
-#include "ccmath/internal/support/bits.hpp"
-#include "ccmath/internal/support/fenv/fenv_support.hpp"
+#include "ccmath/math/trig/__cos/kernel.hpp"
+#include "ccmath/math/trig/__sin/kernel.hpp"
+#include "ccmath/__internal/support/bits.hpp"
+#include "ccmath/__internal/support/fenv/fenv_support.hpp"
 
 #include <gtest/gtest.h>
 
@@ -159,32 +159,32 @@ TEST(CcmathMathConstexprSmokeTest, SincosInfinityAndNanPayload)
 	const double inf  = std::numeric_limits<double>::infinity();
 	const float inf_f = std::numeric_limits<float>::infinity();
 
-	EXPECT_TRUE(ccm::isnan(ccm::gen::sin_gen(inf)));
-	EXPECT_TRUE(ccm::isnan(ccm::gen::cos_gen(inf)));
-	EXPECT_TRUE(ccm::isnan(ccm::gen::sin_gen(inf_f)));
-	EXPECT_TRUE(ccm::isnan(ccm::gen::cos_gen(inf_f)));
+	EXPECT_TRUE(ccm::isnan(ccm::_internal::gen::sin_gen(inf)));
+	EXPECT_TRUE(ccm::isnan(ccm::_internal::gen::cos_gen(inf)));
+	EXPECT_TRUE(ccm::isnan(ccm::_internal::gen::sin_gen(inf_f)));
+	EXPECT_TRUE(ccm::isnan(ccm::_internal::gen::cos_gen(inf_f)));
 
 	// A quiet NaN with the sign bit set and a distinctive payload must come back bit for bit.
 	const std::uint64_t qnan_bits = 0xfff8'0000'1234'5678ULL;
-	const double qnan_in		  = ccm::support::bit_cast<double>(qnan_bits);
-	EXPECT_EQ(ccm::support::bit_cast<std::uint64_t>(ccm::gen::sin_gen(qnan_in)), qnan_bits);
-	EXPECT_EQ(ccm::support::bit_cast<std::uint64_t>(ccm::gen::cos_gen(qnan_in)), qnan_bits);
+	const double qnan_in		  = ccm::_internal::support::bit_cast<double>(qnan_bits);
+	EXPECT_EQ(ccm::_internal::support::bit_cast<std::uint64_t>(ccm::_internal::gen::sin_gen(qnan_in)), qnan_bits);
+	EXPECT_EQ(ccm::_internal::support::bit_cast<std::uint64_t>(ccm::_internal::gen::cos_gen(qnan_in)), qnan_bits);
 
 	const std::uint32_t qnan_bits_f = 0xffc0'abcdU;
-	const float qnan_in_f			= ccm::support::bit_cast<float>(qnan_bits_f);
-	EXPECT_EQ(ccm::support::bit_cast<std::uint32_t>(ccm::gen::sin_gen(qnan_in_f)), qnan_bits_f);
-	EXPECT_EQ(ccm::support::bit_cast<std::uint32_t>(ccm::gen::cos_gen(qnan_in_f)), qnan_bits_f);
+	const float qnan_in_f			= ccm::_internal::support::bit_cast<float>(qnan_bits_f);
+	EXPECT_EQ(ccm::_internal::support::bit_cast<std::uint32_t>(ccm::_internal::gen::sin_gen(qnan_in_f)), qnan_bits_f);
+	EXPECT_EQ(ccm::_internal::support::bit_cast<std::uint32_t>(ccm::_internal::gen::cos_gen(qnan_in_f)), qnan_bits_f);
 
 	// FE_INVALID and errno are each reported only when the build's error-handling mode asks for
 	// them. -fno-math-errno (the default on some toolchains) keeps the fp exception but drops the
 	// errno write, so gate each check on the mode it belongs to rather than on a single flag.
-	using ccm::support::fenv::ccm_math_err_mode;
-	using ccm::support::fenv::get_mode;
-	const int handling = ccm::support::fenv::ccm_math_err_handling();
+	using ccm::_internal::support::fenv::ccm_math_err_mode;
+	using ccm::_internal::support::fenv::get_mode;
+	const int handling = ccm::_internal::support::fenv::ccm_math_err_handling();
 
 	std::feclearexcept(FE_ALL_EXCEPT);
 	errno = 0;
-	EXPECT_TRUE(ccm::isnan(ccm::gen::sin_gen(inf)));
+	EXPECT_TRUE(ccm::isnan(ccm::_internal::gen::sin_gen(inf)));
 	if ((handling & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0)
 	{
 		EXPECT_NE(std::fetestexcept(FE_INVALID), 0);

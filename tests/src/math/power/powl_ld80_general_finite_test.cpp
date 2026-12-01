@@ -9,8 +9,8 @@
  */
 
 #include "ccmath/ccmath.hpp"
-#include "ccmath/internal/config/long_double_format.hpp"
-#include "ccmath/internal/math/generic/func/power/pow_gen.hpp"
+#include "ccmath/__internal/config/long_double_format.hpp"
+#include "ccmath/math/power/__pow/kernel.hpp"
 #include "utils/ulp_suite.hpp"
 
 #include <gtest/gtest.h>
@@ -24,7 +24,7 @@ namespace
 #define REQUIRE_POWL_LD80()                                                                                                                                    \
 	do                                                                                                                                                         \
 	{                                                                                                                                                          \
-		if (ccm::config::detect_long_double_format() != ccm::config::LongDoubleFormat::X87Extended)                                                            \
+		if (ccm::_internal::config::detect_long_double_format() != ccm::_internal::config::LongDoubleFormat::eX87Extended)                                     \
 		{                                                                                                                                                      \
 			GTEST_SKIP() << "x87 80-bit long double required";                                                                                                 \
 		}                                                                                                                                                      \
@@ -32,7 +32,7 @@ namespace
 
 	void ExpectPowlMatchesStd(long double base, long double exponent)
 	{
-		const long double actual   = ccm::gen::pow_gen(base, exponent);
+		const long double actual   = ccm::_internal::gen::pow_gen(base, exponent);
 		const long double expected = std::pow(base, exponent);
 		if (std::isnan(expected))
 		{

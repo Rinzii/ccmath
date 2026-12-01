@@ -10,18 +10,19 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/basic/fmax.hpp"
-#include "ccmath/internal/math/generic/func/basic/max_gen.hpp"
-#include "ccmath/internal/math/runtime/func/basic/fmax_rt.hpp"
-#include "ccmath/internal/predef/unlikely.hpp"
-#include "ccmath/internal/support/fp/fp_bits.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/basic/__max/builtin.hpp"
+#include "ccmath/math/basic/__max/kernel.hpp"
+#include "ccmath/math/basic/__max/policy.hpp"
+#include "ccmath/__internal/predef/unlikely.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/__internal/support/fp/fp_bits.hpp"
 
 #include <limits>
 #include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Computes the larger of the two values.
 	 * \tparam T Type of the values to compare.
@@ -31,19 +32,27 @@ namespace ccm
 	 */
 	template <typename T> constexpr T max(T x, T y) noexcept
 	{
-		if constexpr (ccm::builtin::has_constexpr_fmax<T>)
+		if constexpr (std::is_floating_point_v<T>)
 		{
-			return ccm::builtin::fmax_ct(x, y);
-		} else if constexpr (std::is_floating_point_v<T>)
-		{
-			if (ccm::support::is_constant_evaluated())
+			if (!_internal::support::is_constant_evaluated())
 			{
-				return ccm::gen::max(x, y);
+				return _internal::rt::fmax_rt(x, y);
 			}
-			return ccm::rt::fmax_rt(x, y);
-		} else
+
+			const T reference = _internal::gen::max(x, y);
+			if constexpr (_internal::builtin::has_constexpr_fmax<T>)
+			{
+				if (_internal::builtin::can_fold(reference, x, y))
+				{
+					return _internal::builtin::fmax_ct(x, y);
+				}
+			}
+
+			return reference;
+		}
+		else
 		{
-			return ccm::gen::max(x, y);
+			return _internal::gen::max(x, y);
 		}
 	}
 
@@ -125,6 +134,7 @@ namespace ccm
 	{
 		return fmax<long double>(x, y);
 	}
+
 } // namespace ccm
 
 /// \ingroup basic

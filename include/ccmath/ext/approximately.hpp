@@ -16,6 +16,7 @@
 
 namespace ccm::ext
 {
+
 	/**
 	 * \brief Check whether two floating-point values are approximately equal.
 	 * \tparam T Type of the input values.
@@ -28,4 +29,5 @@ namespace ccm::ext
 	{
 		return ccm::abs(lhs - rhs) <= epsilon;
 	}
+
 } // namespace ccm::ext
