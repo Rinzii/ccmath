@@ -26,7 +26,8 @@ namespace ccm
 	 * \param num A floating-point or integer value.
 	 * \return If no errors occur, the largest integer value not greater than num, that is ⌊num⌋, is returned.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T floor(T num) noexcept
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T floor(T num) noexcept
 	{
 		if constexpr (_internal::builtin::has_constexpr_floor<T>)
 		{
@@ -49,7 +50,8 @@ namespace ccm
 	 * \param num A integer value.
 	 * \return If no errors occur, the largest integer value not greater than num, that is ⌊num⌋, is returned.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double floor(Integer num) noexcept
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double floor(Integer num) noexcept
 	{
 		return static_cast<double>(num); // All integers already have a floor value. Just cast to double and return.
 	}

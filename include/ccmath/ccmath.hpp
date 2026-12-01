@@ -35,9 +35,9 @@
 #include "math/special.hpp"
 
 /// Trigonometric func
-#include "math/trig.hpp"
 #include "ccmath/math/misc/gamma.hpp"
 #include "ccmath/math/misc/lerp.hpp"
 #include "ccmath/math/misc/lgamma.hpp"
+#include "math/trig.hpp"
 
 /// Uncategorized func

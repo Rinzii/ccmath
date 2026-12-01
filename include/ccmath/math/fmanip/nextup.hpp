@@ -20,7 +20,8 @@
 namespace ccm
 {
 
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T nextup(T x) noexcept
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T nextup(T x) noexcept
 	{
 		if (_internal::support::is_constant_evaluated())
 		{
@@ -30,7 +31,8 @@ namespace ccm
 		return _internal::rt::nextafter_rt(x, std::numeric_limits<T>::infinity());
 	}
 
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double nextup(Integer x) noexcept
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double nextup(Integer x) noexcept
 	{
 		return ccm::nextup(static_cast<double>(x));
 	}

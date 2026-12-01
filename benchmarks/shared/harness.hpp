@@ -14,13 +14,15 @@ namespace ccm::bench
 	inline constexpr std::int64_t kRangeMin = 8;
 	inline constexpr std::int64_t kRangeMax = 8 << 10;
 
-	template <typename T> T load_arg(T value)
+	template <typename T>
+	T load_arg(T value)
 	{
 		volatile T storage = value;
 		return storage;
 	}
 
-	template <typename T, typename Fn> void unary_fixed(benchmark::State & state, T value, Fn && fn)
+	template <typename T, typename Fn>
+	void unary_fixed(benchmark::State & state, T value, Fn && fn)
 	{
 		T const x = load_arg(value);
 		for (auto _ : state)
@@ -29,7 +31,8 @@ namespace ccm::bench
 		}
 	}
 
-	template <typename T, typename Fn> void binary_fixed(benchmark::State & state, T x_value, T y_value, Fn && fn)
+	template <typename T, typename Fn>
+	void binary_fixed(benchmark::State & state, T x_value, T y_value, Fn && fn)
 	{
 		T const x = load_arg(x_value);
 		T const y = load_arg(y_value);
@@ -39,7 +42,8 @@ namespace ccm::bench
 		}
 	}
 
-	template <typename T, typename Fn> void ternary_fixed(benchmark::State & state, T x_value, T y_value, T z_value, Fn && fn)
+	template <typename T, typename Fn>
+	void ternary_fixed(benchmark::State & state, T x_value, T y_value, T z_value, Fn && fn)
 	{
 		T const x = load_arg(x_value);
 		T const y = load_arg(y_value);
@@ -50,7 +54,8 @@ namespace ccm::bench
 		}
 	}
 
-	template <typename T, typename Fn> void unary_scalar(benchmark::State & state, Fn && fn)
+	template <typename T, typename Fn>
+	void unary_scalar(benchmark::State & state, Fn && fn)
 	{
 		for (auto _ : state)
 		{
@@ -59,7 +64,8 @@ namespace ccm::bench
 		state.SetComplexityN(state.range(0));
 	}
 
-	template <typename Vec, typename Fn> void unary_vector(benchmark::State & state, Fn && fn, Vec const & inputs)
+	template <typename Vec, typename Fn>
+	void unary_vector(benchmark::State & state, Fn && fn, Vec const & inputs)
 	{
 		for (auto _ : state)
 		{
@@ -71,7 +77,8 @@ namespace ccm::bench
 		state.SetComplexityN(state.range(0));
 	}
 
-	template <typename T, typename Fn> void binary_scalar(benchmark::State & state, Fn && fn)
+	template <typename T, typename Fn>
+	void binary_scalar(benchmark::State & state, Fn && fn)
 	{
 		T const x = static_cast<T>(state.range(0));
 		T const y = static_cast<T>(state.range(0));
@@ -82,7 +89,8 @@ namespace ccm::bench
 		state.SetComplexityN(state.range(0));
 	}
 
-	template <typename T, typename Fn> void ternary_scalar(benchmark::State & state, Fn && fn)
+	template <typename T, typename Fn>
+	void ternary_scalar(benchmark::State & state, Fn && fn)
 	{
 		T const x = static_cast<T>(state.range(0));
 		T const y = static_cast<T>(state.range(0));
@@ -107,7 +115,8 @@ namespace ccm::bench
 		state.SetComplexityN(state.range(0));
 	}
 
-	template <typename Fn, typename VecX, typename VecY> void binary_vector(benchmark::State & state, Fn && fn, VecX const & xs, VecY const & ys)
+	template <typename Fn, typename VecX, typename VecY>
+	void binary_vector(benchmark::State & state, Fn && fn, VecX const & xs, VecY const & ys)
 	{
 		for (auto _ : state)
 		{

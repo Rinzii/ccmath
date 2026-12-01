@@ -8,8 +8,8 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
-#include <ccmath/ccmath.hpp>
 #include <ccmath/__internal/support/bits.hpp>
+#include <ccmath/ccmath.hpp>
 
 #include <cstdint>
 

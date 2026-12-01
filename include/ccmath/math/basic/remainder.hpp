@@ -10,9 +10,9 @@
 
 #pragma once
 
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/basic/__remainder/policy.hpp"
 #include "ccmath/math/basic/__remquo/kernel.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
 
 #include <type_traits>
 
@@ -26,7 +26,8 @@ namespace ccm
 	 * \param y Divisor.
 	 * \return The remainder of the division of x by y.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T remainder(T x, T y)
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T remainder(T x, T y)
 	{
 		if (!_internal::support::is_constant_evaluated())
 		{
@@ -45,7 +46,8 @@ namespace ccm
 	 * \param y Divisor.
 	 * \return The remainder of the division of x by y as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double remainder(Integer x, Integer y)
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double remainder(Integer x, Integer y)
 	{
 		return ccm::remainder<double>(static_cast<double>(x), static_cast<double>(y));
 	}

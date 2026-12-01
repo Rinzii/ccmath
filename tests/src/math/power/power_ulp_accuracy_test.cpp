@@ -8,9 +8,9 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "ccmath/__internal/support/bits.hpp"
 #include "ccmath/ccmath.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
-#include "ccmath/__internal/support/bits.hpp"
 #include "utils/math_samples.hpp"
 #include "utils/ulp_suite.hpp"
 
@@ -120,8 +120,26 @@ TEST(CcmathPowerUlpTests, PowNegativeBaseIntegerExponent)
 	ccm::test::ExpectSameFloatingAsStd(ccm::pow(-4.0, 2.0), std::pow(-4.0, 2.0));
 	ccm::test::ExpectSameFloatingAsStd(ccm::pow(-4.0, 3.0), std::pow(-4.0, 3.0));
 	ccm::test::ExpectSameFloatingAsStd(ccm::pow(-2.0, 4.0), std::pow(-2.0, 4.0));
-	ccm::test::ExpectDomainEdgeMatchesStd(-4.0, [](double b) { return ccm::pow(b, 0.5); }, [](double b) { return std::pow(b, 0.5); });
-	ccm::test::ExpectDomainEdgeMatchesStd(-4.0, [](double b) { return ccm::pow(b, 1.5); }, [](double b) { return std::pow(b, 1.5); });
+	ccm::test::ExpectDomainEdgeMatchesStd(
+		-4.0,
+		[](double b)
+		{
+			return ccm::pow(b, 0.5);
+		},
+		[](double b)
+		{
+			return std::pow(b, 0.5);
+		});
+	ccm::test::ExpectDomainEdgeMatchesStd(
+		-4.0,
+		[](double b)
+		{
+			return ccm::pow(b, 1.5);
+		},
+		[](double b)
+		{
+			return std::pow(b, 1.5);
+		});
 }
 
 // [c.math]/1: checks that standard special-case behavior is preserved for NaNs, zero exponents, and pole cases.
@@ -130,11 +148,25 @@ TEST(CcmathPowerUlpTests, PowSpecialCasesMatchLibm)
 	ccm::test::ExpectSameFloatingAsStd(ccm::pow(1.0, 0.0), std::pow(1.0, 0.0));
 	ccm::test::ExpectSameFloatingAsStd(ccm::pow(2.0, 0.0), std::pow(2.0, 0.0));
 	ccm::test::ExpectDomainEdgeMatchesStd(
-		std::numeric_limits<double>::quiet_NaN(), [](double x) { return ccm::pow(x, 1.0); }, [](double x) { return std::pow(x, 1.0); });
+		std::numeric_limits<double>::quiet_NaN(),
+		[](double x)
+		{
+			return ccm::pow(x, 1.0);
+		},
+		[](double x)
+		{
+			return std::pow(x, 1.0);
+		});
 	ccm::test::ExpectDomainEdgeMatchesStd(
 		2.0,
-		[](double x) { return ccm::pow(x, std::numeric_limits<double>::quiet_NaN()); },
-		[](double x) { return std::pow(x, std::numeric_limits<double>::quiet_NaN()); });
+		[](double x)
+		{
+			return ccm::pow(x, std::numeric_limits<double>::quiet_NaN());
+		},
+		[](double x)
+		{
+			return std::pow(x, std::numeric_limits<double>::quiet_NaN());
+		});
 	ccm::test::ExpectSameFloatingAsStd(ccm::pow(0.0, 2.0), std::pow(0.0, 2.0));
 	ccm::test::ExpectSameFloatingAsStd(ccm::pow(0.0, -1.0), std::pow(0.0, -1.0));
 }

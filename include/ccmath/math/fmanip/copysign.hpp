@@ -27,7 +27,8 @@ namespace ccm
 	 * \param sgn A floating-point or integer value
 	 * \return If no errors occur, the floating point value with the magnitude of mag and the sign of sgn is returned.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T copysign(T mag, T sgn)
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T copysign(T mag, T sgn)
 	{
 		if constexpr (_internal::builtin::has_constexpr_copysign<T>)
 		{
@@ -51,7 +52,8 @@ namespace ccm
 	 * \param sgn A integer value
 	 * \return If no errors occur, the floating point value with the magnitude of mag and the sign of sgn is returned.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double copysign(Integer mag, Integer sgn)
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double copysign(Integer mag, Integer sgn)
 	{
 		return ccm::copysign<double>(static_cast<double>(mag), static_cast<double>(sgn));
 	}

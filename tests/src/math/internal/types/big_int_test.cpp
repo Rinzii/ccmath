@@ -26,7 +26,8 @@
 
 namespace
 {
-	template <std::size_t Bits> struct RefUint
+	template <std::size_t Bits>
+	struct RefUint
 	{
 		static_assert(Bits > 0 && Bits % 32 == 0, "RefUint requires a 32-bit limb width");
 
@@ -68,7 +69,8 @@ namespace
 			return out;
 		}
 
-		template <std::size_t WordCount> [[nodiscard]] static RefUint from_words64(const std::array<std::uint64_t, WordCount> & words)
+		template <std::size_t WordCount>
+		[[nodiscard]] static RefUint from_words64(const std::array<std::uint64_t, WordCount> & words)
 		{
 			RefUint out;
 			for (std::size_t i = 0; i < WordCount; ++i)
@@ -143,6 +145,7 @@ namespace
 		{
 			return limbs == other.limbs;
 		}
+
 		[[nodiscard]] bool operator!=(const RefUint & other) const
 		{
 			return !(*this == other);
@@ -185,7 +188,8 @@ namespace
 			return {out, borrow != 0};
 		}
 
-		template <std::size_t OtherBits> [[nodiscard]] RefUint<Bits + OtherBits> full_mul(const RefUint<OtherBits> & other) const
+		template <std::size_t OtherBits>
+		[[nodiscard]] RefUint<Bits + OtherBits> full_mul(const RefUint<OtherBits> & other) const
 		{
 			RefUint<Bits + OtherBits> out;
 			for (std::size_t i = 0; i < limb_count; ++i)
@@ -301,7 +305,8 @@ namespace
 			return {quotient, remainder};
 		}
 
-		template <std::size_t NewBits> [[nodiscard]] RefUint<NewBits> truncate_low() const
+		template <std::size_t NewBits>
+		[[nodiscard]] RefUint<NewBits> truncate_low() const
 		{
 			RefUint<NewBits> out;
 			const std::size_t max_limbs = std::min<std::size_t>(limb_count, RefUint<NewBits>::limb_count);
@@ -312,7 +317,8 @@ namespace
 			return out;
 		}
 
-		template <std::size_t NewBits> [[nodiscard]] RefUint<NewBits> slice(std::size_t bit_offset) const
+		template <std::size_t NewBits>
+		[[nodiscard]] RefUint<NewBits> slice(std::size_t bit_offset) const
 		{
 			RefUint<NewBits> out;
 			for (std::size_t bit = 0; bit < NewBits; ++bit)
@@ -366,7 +372,8 @@ namespace
 					}
 					out << std::hex << std::uppercase << limbs[i];
 					started = true;
-				} else
+				}
+				else
 				{
 					out << std::hex << std::uppercase << std::setfill('0') << std::setw(8) << limbs[i];
 				}
@@ -379,7 +386,8 @@ namespace
 		}
 	};
 
-	template <std::size_t Bits> struct RefInt
+	template <std::size_t Bits>
+	struct RefInt
 	{
 		RefUint<Bits> raw{};
 
@@ -468,10 +476,12 @@ namespace
 		{
 			return RefInt{raw.add(other.raw).first};
 		}
+
 		[[nodiscard]] RefInt sub(const RefInt & other) const
 		{
 			return RefInt{raw.sub(other.raw).first};
 		}
+
 		[[nodiscard]] RefInt mul(const RefInt & other) const
 		{
 			return RefInt{raw.full_mul(other.raw).template truncate_low<Bits>()};
@@ -534,7 +544,8 @@ namespace
 		}
 	};
 
-	template <typename Big, std::size_t Bits> [[nodiscard]] Big to_bigint(const RefUint<Bits> & ref)
+	template <typename Big, std::size_t Bits>
+	[[nodiscard]] Big to_bigint(const RefUint<Bits> & ref)
 	{
 		Big out{};
 		for (std::size_t bit = 0; bit < Bits; ++bit)
@@ -547,7 +558,8 @@ namespace
 		return out;
 	}
 
-	template <typename Big, std::size_t Bits> [[nodiscard]] Big to_bigint(const RefInt<Bits> & ref)
+	template <typename Big, std::size_t Bits>
+	[[nodiscard]] Big to_bigint(const RefInt<Bits> & ref)
 	{
 		return to_bigint<Big>(ref.raw);
 	}
@@ -572,21 +584,24 @@ namespace
 		return RefInt<Bits>{to_ref_unsigned(value)};
 	}
 
-	template <std::size_t Bits> [[nodiscard]] RefUint<Bits> repeat_limb(std::uint32_t value)
+	template <std::size_t Bits>
+	[[nodiscard]] RefUint<Bits> repeat_limb(std::uint32_t value)
 	{
 		RefUint<Bits> out;
 		out.limbs.fill(value);
 		return out;
 	}
 
-	template <std::size_t Bits> [[nodiscard]] RefUint<Bits> single_bit(std::size_t bit)
+	template <std::size_t Bits>
+	[[nodiscard]] RefUint<Bits> single_bit(std::size_t bit)
 	{
 		RefUint<Bits> out;
 		out.set_bit(bit);
 		return out;
 	}
 
-	template <std::size_t Bits> [[nodiscard]] RefUint<Bits> generated_case(std::uint64_t seed)
+	template <std::size_t Bits>
+	[[nodiscard]] RefUint<Bits> generated_case(std::uint64_t seed)
 	{
 		RefUint<Bits> out;
 		std::uint64_t state = seed;
@@ -601,7 +616,8 @@ namespace
 		return out;
 	}
 
-	template <std::size_t Bits> [[nodiscard]] std::vector<RefUint<Bits>> build_unsigned_cases()
+	template <std::size_t Bits>
+	[[nodiscard]] std::vector<RefUint<Bits>> build_unsigned_cases()
 	{
 		std::vector<RefUint<Bits>> out;
 		out.push_back(RefUint<Bits>::zero());
@@ -650,7 +666,8 @@ namespace
 		return out;
 	}
 
-	template <std::size_t Bits> [[nodiscard]] std::vector<RefInt<Bits>> build_signed_cases()
+	template <std::size_t Bits>
+	[[nodiscard]] std::vector<RefInt<Bits>> build_signed_cases()
 	{
 		std::vector<RefInt<Bits>> out = {
 			RefInt<Bits>::zero(),
@@ -674,7 +691,8 @@ namespace
 		return out;
 	}
 
-	template <std::size_t Bits> [[nodiscard]] int countl_zero_ref(const RefUint<Bits> & value)
+	template <std::size_t Bits>
+	[[nodiscard]] int countl_zero_ref(const RefUint<Bits> & value)
 	{
 		int count = 0;
 		for (std::size_t bit = Bits; bit-- > 0;)
@@ -688,7 +706,8 @@ namespace
 		return count;
 	}
 
-	template <std::size_t Bits> [[nodiscard]] int countr_zero_ref(const RefUint<Bits> & value)
+	template <std::size_t Bits>
+	[[nodiscard]] int countr_zero_ref(const RefUint<Bits> & value)
 	{
 		int count = 0;
 		for (std::size_t bit = 0; bit < Bits; ++bit)
@@ -702,7 +721,8 @@ namespace
 		return count;
 	}
 
-	template <std::size_t Bits> [[nodiscard]] int countl_one_ref(const RefUint<Bits> & value)
+	template <std::size_t Bits>
+	[[nodiscard]] int countl_one_ref(const RefUint<Bits> & value)
 	{
 		int count = 0;
 		for (std::size_t bit = Bits; bit-- > 0;)
@@ -716,7 +736,8 @@ namespace
 		return count;
 	}
 
-	template <std::size_t Bits> [[nodiscard]] int countr_one_ref(const RefUint<Bits> & value)
+	template <std::size_t Bits>
+	[[nodiscard]] int countr_one_ref(const RefUint<Bits> & value)
 	{
 		int count = 0;
 		for (std::size_t bit = 0; bit < Bits; ++bit)
@@ -730,18 +751,21 @@ namespace
 		return count;
 	}
 
-	template <std::size_t Bits> [[nodiscard]] int bit_width_ref(const RefUint<Bits> & value)
+	template <std::size_t Bits>
+	[[nodiscard]] int bit_width_ref(const RefUint<Bits> & value)
 	{
 		return value.is_zero() ? 0 : static_cast<int>(Bits) - countl_zero_ref(value);
 	}
 
-	template <typename Big, typename Ref> void expect_bigint_equals_ref(const Big & actual, const Ref & expected)
+	template <typename Big, typename Ref>
+	void expect_bigint_equals_ref(const Big & actual, const Ref & expected)
 	{
 		const auto actual_ref = to_ref_unsigned(actual);
 		EXPECT_TRUE(actual_ref == expected) << "actual=" << actual_ref.hex_string() << " expected=" << expected.hex_string();
 	}
 
-	template <typename Big, std::size_t Bits> void expect_signed_bigint_equals_ref(const Big & actual, const RefInt<Bits> & expected)
+	template <typename Big, std::size_t Bits>
+	void expect_signed_bigint_equals_ref(const Big & actual, const RefInt<Bits> & expected)
 	{
 		const auto actual_ref = to_ref_signed(actual);
 		EXPECT_TRUE(actual_ref == expected) << "actual=" << actual_ref.hex_string() << " expected=" << expected.hex_string();
@@ -1101,7 +1125,8 @@ TEST(CcmathInternalSupportTests, BigIntMaskHelpersMatchReference)
 {
 	using Big = ccm::_internal::types::BigInt<256, false, std::uint64_t>;
 
-	const auto expect_trailing = [](const auto & actual, std::size_t count) {
+	const auto expect_trailing = [](const auto & actual, std::size_t count)
+	{
 		RefUint<256> expected;
 		for (std::size_t bit = 0; bit < count; ++bit)
 		{
@@ -1110,7 +1135,8 @@ TEST(CcmathInternalSupportTests, BigIntMaskHelpersMatchReference)
 		expect_bigint_equals_ref(actual, expected);
 	};
 
-	const auto expect_leading = [](const auto & actual, std::size_t count) {
+	const auto expect_leading = [](const auto & actual, std::size_t count)
+	{
 		RefUint<256> expected;
 		for (std::size_t bit = 256 - count; bit < 256; ++bit)
 		{

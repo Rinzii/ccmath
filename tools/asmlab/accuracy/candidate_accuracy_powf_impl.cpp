@@ -172,13 +172,16 @@ int main(int argc, char ** argv)
 		if (std::strcmp(argv[i], "--check") == 0 && i + 1 < argc)
 		{
 			check = argv[++i];
-		} else if (std::strcmp(argv[i], "--base") == 0 && i + 1 < argc)
+		}
+		else if (std::strcmp(argv[i], "--base") == 0 && i + 1 < argc)
 		{
 			base = parse_float(argv[++i]);
-		} else if (std::strcmp(argv[i], "--exp") == 0 && i + 1 < argc)
+		}
+		else if (std::strcmp(argv[i], "--exp") == 0 && i + 1 < argc)
 		{
 			exp = parse_float(argv[++i]);
-		} else if (std::strcmp(argv[i], "--max-ulp") == 0 && i + 1 < argc)
+		}
+		else if (std::strcmp(argv[i], "--max-ulp") == 0 && i + 1 < argc)
 		{
 			max_ulp = std::strtoll(argv[++i], nullptr, 10);
 		}
@@ -188,13 +191,16 @@ int main(int argc, char ** argv)
 	if (check == "ulp")
 	{
 		ok = check_ulp_vs_std(base, exp, max_ulp);
-	} else if (check == "special")
+	}
+	else if (check == "special")
 	{
 		ok = check_special_vs_std(base, exp);
-	} else if (check == "domain")
+	}
+	else if (check == "domain")
 	{
 		ok = check_domain_vs_std(base, exp);
-	} else
+	}
+	else
 	{
 		std::cerr << "unknown check: " << check << "\n";
 		return 2;

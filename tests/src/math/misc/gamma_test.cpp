@@ -20,7 +20,8 @@
 
 namespace
 {
-	template <typename T, typename CcmFn, typename StdFn> void ExpectRelativeNearStd(T input, CcmFn ccm_fn, StdFn std_fn, T rel_tol)
+	template <typename T, typename CcmFn, typename StdFn>
+	void ExpectRelativeNearStd(T input, CcmFn ccm_fn, StdFn std_fn, T rel_tol)
 	{
 		const T actual	 = ccm_fn(input);
 		const T expected = std_fn(input);

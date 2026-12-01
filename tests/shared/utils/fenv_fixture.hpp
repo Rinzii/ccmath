@@ -157,7 +157,8 @@ namespace ccm::test
 		ScopedRoundingMode scope_;
 	};
 
-	template <typename Fn> void ForEachRoundingMode(Fn && fn)
+	template <typename Fn>
+	void ForEachRoundingMode(Fn && fn)
 	{
 		for (int mode : kStdRoundingModes)
 		{
@@ -172,7 +173,8 @@ namespace ccm::test
 		}
 	}
 
-	template <typename Fn> void ForEachRoundingModeOrSkip(Fn && fn)
+	template <typename Fn>
+	void ForEachRoundingModeOrSkip(Fn && fn)
 	{
 		if (!FenvIsSupported())
 		{

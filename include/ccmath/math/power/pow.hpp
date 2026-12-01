@@ -10,10 +10,10 @@
 
 #pragma once
 
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/power/__pow/builtin.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
 #include "ccmath/math/power/__pow/policy.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
 
 #include <type_traits>
 
@@ -21,9 +21,11 @@
 namespace ccm::_internal::detail
 {
 
-	template <typename T> using cmath_pow_argument_t = std::conditional_t<std::is_integral_v<std::remove_cv_t<T>>, double, std::remove_cv_t<T>>;
+	template <typename T>
+	using cmath_pow_argument_t = std::conditional_t<std::is_integral_v<std::remove_cv_t<T>>, double, std::remove_cv_t<T>>;
 
-	template <typename T, typename U> struct cmath_pow_result
+	template <typename T, typename U>
+	struct cmath_pow_result
 	{
 		using left_type	 = cmath_pow_argument_t<T>;
 		using right_type = cmath_pow_argument_t<U>;
@@ -32,7 +34,8 @@ namespace ccm::_internal::detail
 										std::conditional_t<std::is_same_v<left_type, double> || std::is_same_v<right_type, double>, double, float>>;
 	};
 
-	template <typename T, typename U> using cmath_pow_result_t = typename cmath_pow_result<T, U>::type;
+	template <typename T, typename U>
+	using cmath_pow_result_t = typename cmath_pow_result<T, U>::type;
 
 } // namespace ccm::_internal::detail
 
@@ -48,7 +51,8 @@ namespace ccm
 	 * \param exp Exponent value.
 	 * \return base raised to exp.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T pow(T base, T exp)
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T pow(T base, T exp)
 	{
 #ifdef CCM_CONFIG_DETERMINISTIC
 		// long double has no cross-hardware-portable format, so deterministic mode evaluates it in

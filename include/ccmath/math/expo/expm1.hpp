@@ -31,7 +31,8 @@ namespace ccm
 	 * \param num Floating-point value.
 	 * \return exp(num) - 1.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T expm1(T num)
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T expm1(T num)
 	{
 		if (!_internal::support::is_constant_evaluated())
 		{
@@ -56,7 +57,8 @@ namespace ccm
 	 * \param num Integer value.
 	 * \return exp(num) - 1 as double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double expm1(Integer num)
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double expm1(Integer num)
 	{
 		return ccm::expm1<double>(static_cast<double>(num));
 	}

@@ -25,7 +25,8 @@ namespace ccm
 	 * \param t Interpolation factor.
 	 * \return Interpolated value equivalent to a + t * (b - a) with stability handling for edge cases.
 	 */
-	template <typename T> constexpr T lerp(T a, T b, T t) noexcept
+	template <typename T>
+	constexpr T lerp(T a, T b, T t) noexcept
 	{
 		if (_internal::gen::isnan_gen(a) || _internal::gen::isnan_gen(b) || _internal::gen::isnan_gen(t))
 		{

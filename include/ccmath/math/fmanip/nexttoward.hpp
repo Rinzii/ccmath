@@ -27,7 +27,8 @@ namespace ccm
 	 * \param to Direction target as long double.
 	 * \return Next representable value after from toward to.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T nexttoward(T from, long double to) noexcept
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T nexttoward(T from, long double to) noexcept
 	{
 		if (!_internal::support::is_constant_evaluated())
 		{
@@ -53,7 +54,8 @@ namespace ccm
 	 * \param to Direction target as long double.
 	 * \return Next representable double value after converting from to floating-point.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double nexttoward(Integer from, long double to) noexcept
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double nexttoward(Integer from, long double to) noexcept
 	{
 		return _internal::gen::nextafter_gen(from, to);
 	}

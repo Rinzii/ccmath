@@ -27,7 +27,8 @@ namespace ccm
 	 * \param to Direction target.
 	 * \return Next representable value after from in the direction of to.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T nextafter(T from, T to) noexcept
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T nextafter(T from, T to) noexcept
 	{
 		if (!_internal::support::is_constant_evaluated())
 		{

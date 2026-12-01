@@ -10,10 +10,10 @@
 
 #pragma once
 
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/basic/__fdim/builtin.hpp"
 #include "ccmath/math/basic/__fdim/kernel.hpp"
 #include "ccmath/math/basic/__fdim/policy.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
 
 #include <type_traits>
 
@@ -27,7 +27,8 @@ namespace ccm
 	 * \param y A floating-point or integer values
 	 * \return If successful, returns the positive difference between x and y.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T fdim(T x, T y)
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T fdim(T x, T y)
 	{
 		if (!_internal::support::is_constant_evaluated())
 		{
@@ -54,7 +55,8 @@ namespace ccm
 	 * \param y A floating-point value.
 	 * \return If successful, returns the positive difference between x and y.
 	 */
-	template <typename T, typename U, std::enable_if_t<std::is_floating_point_v<T> && std::is_floating_point_v<U>, bool> = true> constexpr auto fdim(T x, U y)
+	template <typename T, typename U, std::enable_if_t<std::is_floating_point_v<T> && std::is_floating_point_v<U>, bool> = true>
+	constexpr auto fdim(T x, U y)
 	{
 		using shared_type = std::common_type_t<T, U>;
 
@@ -68,7 +70,8 @@ namespace ccm
 	 * \param y An integral value.
 	 * \return If successful, returns the positive difference between x and y.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double fdim(Integer x, Integer y)
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double fdim(Integer x, Integer y)
 	{
 		return ccm::fdim<double>(static_cast<double>(x), static_cast<double>(y));
 	}

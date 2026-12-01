@@ -45,7 +45,8 @@ namespace ccm
 	 *  }
 	 *  \endcode
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T remquo(T x, T y, int * quo)
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T remquo(T x, T y, int * quo)
 	{
 		return _internal::gen::remquo_gen<T>(x, y, quo);
 	}

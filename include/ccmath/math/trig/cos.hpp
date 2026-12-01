@@ -10,10 +10,10 @@
 
 #pragma once
 
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/trig/__cos/builtin.hpp"
 #include "ccmath/math/trig/__cos/kernel.hpp"
 #include "ccmath/math/trig/__cos/policy.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
 
 #include <type_traits>
 
@@ -26,7 +26,8 @@ namespace ccm
 	 * \param num Angle in radians.
 	 * \return Cosine of num.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T cos(T num)
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T cos(T num)
 	{
 		if (!_internal::support::is_constant_evaluated())
 		{
@@ -51,7 +52,8 @@ namespace ccm
 	 * \param num Angle in radians.
 	 * \return Cosine of num as double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double cos(Integer num)
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double cos(Integer num)
 	{
 		return ccm::cos<double>(static_cast<double>(num));
 	}

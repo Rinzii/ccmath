@@ -38,7 +38,8 @@ namespace ccm
 	 * \param num Floating-point value.
 	 * \return Base-10 logarithm of num. Returns -inf for zero and NaN for negative inputs.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T log10(T num)
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T log10(T num)
 	{
 		if (num == static_cast<T>(1))
 		{
@@ -101,7 +102,8 @@ namespace ccm
 	 * \param num Integer value.
 	 * \return Base-10 logarithm of num as double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double log10(Integer num)
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double log10(Integer num)
 	{
 		return ccm::log10<double>(static_cast<double>(num));
 	}

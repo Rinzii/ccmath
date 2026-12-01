@@ -40,7 +40,8 @@ namespace ccm::test::oracle::powf_domains
 		return filter.empty() || filter.find(domain) != filter.end();
 	}
 
-	template <typename AddCaseFn> void add_mantissa_sweep(campaign_mode mode, AddCaseFn add_case, const std::set<std::string_view> & filter)
+	template <typename AddCaseFn>
+	void add_mantissa_sweep(campaign_mode mode, AddCaseFn add_case, const std::set<std::string_view> & filter)
 	{
 		if (!domain_enabled(filter, "mantissa-sweep"))
 		{
@@ -57,7 +58,8 @@ namespace ccm::test::oracle::powf_domains
 		}
 	}
 
-	template <typename AddCaseFn> void add_all_x_for_y(campaign_mode mode, AddCaseFn add_case, const std::set<std::string_view> & filter)
+	template <typename AddCaseFn>
+	void add_all_x_for_y(campaign_mode mode, AddCaseFn add_case, const std::set<std::string_view> & filter)
 	{
 		if (!domain_enabled(filter, "all-x-for-y"))
 		{
@@ -74,7 +76,8 @@ namespace ccm::test::oracle::powf_domains
 		}
 	}
 
-	template <typename AddCaseFn> void add_all_y_for_x(campaign_mode mode, AddCaseFn add_case, const std::set<std::string_view> & filter)
+	template <typename AddCaseFn>
+	void add_all_y_for_x(campaign_mode mode, AddCaseFn add_case, const std::set<std::string_view> & filter)
 	{
 		if (!domain_enabled(filter, "all-y-for-x"))
 		{
@@ -91,7 +94,8 @@ namespace ccm::test::oracle::powf_domains
 		}
 	}
 
-	template <typename AddCaseFn> void add_exponent_field_sweep(campaign_mode mode, AddCaseFn add_case, const std::set<std::string_view> & filter)
+	template <typename AddCaseFn>
+	void add_exponent_field_sweep(campaign_mode mode, AddCaseFn add_case, const std::set<std::string_view> & filter)
 	{
 		if (!domain_enabled(filter, "exponent-field-sweep"))
 		{
@@ -116,7 +120,8 @@ namespace ccm::test::oracle::powf_domains
 		}
 	}
 
-	template <typename AddCaseFn> void add_subnormal_x(campaign_mode mode, AddCaseFn add_case, const std::set<std::string_view> & filter)
+	template <typename AddCaseFn>
+	void add_subnormal_x(campaign_mode mode, AddCaseFn add_case, const std::set<std::string_view> & filter)
 	{
 		if (!domain_enabled(filter, "subnormal-x"))
 		{
@@ -131,7 +136,8 @@ namespace ccm::test::oracle::powf_domains
 		}
 	}
 
-	template <typename AddCaseFn> void add_unit_interval(campaign_mode mode, AddCaseFn add_case, const std::set<std::string_view> & filter)
+	template <typename AddCaseFn>
+	void add_unit_interval(campaign_mode mode, AddCaseFn add_case, const std::set<std::string_view> & filter)
 	{
 		if (!domain_enabled(filter, "unit-interval"))
 		{
@@ -140,7 +146,8 @@ namespace ccm::test::oracle::powf_domains
 		add_mantissa_sweep(mode, add_case, {"mantissa-sweep"});
 	}
 
-	template <typename AddCaseFn> void add_negative_base([[maybe_unused]] campaign_mode mode, AddCaseFn add_case, const std::set<std::string_view> & filter)
+	template <typename AddCaseFn>
+	void add_negative_base([[maybe_unused]] campaign_mode mode, AddCaseFn add_case, const std::set<std::string_view> & filter)
 	{
 		if (!domain_enabled(filter, "negative-base"))
 		{
@@ -157,7 +164,8 @@ namespace ccm::test::oracle::powf_domains
 		}
 	}
 
-	template <typename AddCaseFn> void add_overflow_threshold(AddCaseFn add_case, const std::set<std::string_view> & filter)
+	template <typename AddCaseFn>
+	void add_overflow_threshold(AddCaseFn add_case, const std::set<std::string_view> & filter)
 	{
 		if (!domain_enabled(filter, "overflow-threshold"))
 		{
@@ -170,7 +178,8 @@ namespace ccm::test::oracle::powf_domains
 		}
 	}
 
-	template <typename AddCaseFn> void add_underflow_threshold(AddCaseFn add_case, const std::set<std::string_view> & filter)
+	template <typename AddCaseFn>
+	void add_underflow_threshold(AddCaseFn add_case, const std::set<std::string_view> & filter)
 	{
 		if (!domain_enabled(filter, "underflow-threshold"))
 		{

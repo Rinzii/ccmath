@@ -8,8 +8,8 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
-#include "ccmath/ccmath.hpp"
 #include "ccmath/__internal/config/long_double_format.hpp"
+#include "ccmath/ccmath.hpp"
 #include "ccmath/math/power/__pow/powl.hpp"
 
 #include <gtest/gtest.h>
@@ -73,7 +73,8 @@ TEST(PowlLd80IntegerClass, NegativeBaseParityMatchesStdPow)
 {
 	REQUIRE_POWL_LD80();
 
-	const auto expect_parity = [](long double exponent, long double expected) {
+	const auto expect_parity = [](long double exponent, long double expected)
+	{
 		const long double actual = ccm::_internal::gen::pow_gen(-1.0L, exponent);
 		EXPECT_EQ(actual, expected) << "exponent=" << exponent;
 	};

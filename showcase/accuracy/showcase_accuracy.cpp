@@ -61,7 +61,8 @@ int main(int argc, char ** argv)
 
 	int exit_code = 0;
 
-	const auto run_ccmath = [&](ccm::showcase::ccmath_path::path path) {
+	const auto run_ccmath = [&](ccm::showcase::ccmath_path::path path)
+	{
 		std::optional<std::string> path_log;
 		if (log_output.has_value())
 		{
@@ -79,10 +80,12 @@ int main(int argc, char ** argv)
 			run_ccmath(ccm::showcase::ccmath_path::path::runtime_rt);
 			run_ccmath(ccm::showcase::ccmath_path::path::runtime_simd);
 			run_ccmath(ccm::showcase::ccmath_path::path::runtime_builtin);
-		} else if (const auto path = ccm::showcase::ccmath_path::parse(path_raw))
+		}
+		else if (const auto path = ccm::showcase::ccmath_path::parse(path_raw))
 		{
 			run_ccmath(*path);
-		} else
+		}
+		else
 		{
 			std::cerr << "unknown path: " << path_raw << '\n';
 			return 2;

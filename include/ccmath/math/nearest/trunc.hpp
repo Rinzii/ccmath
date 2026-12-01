@@ -26,7 +26,8 @@ namespace ccm
 	 * \param num The value to truncate.
 	 * \return Returns a truncated value.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T trunc(T num) noexcept
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T trunc(T num) noexcept
 	{
 		if constexpr (_internal::builtin::has_constexpr_trunc<T>)
 		{
@@ -52,7 +53,8 @@ namespace ccm
 	 * \param num The value to truncate.
 	 * \return Returns a truncated value.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double trunc(Integer num) noexcept
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double trunc(Integer num) noexcept
 	{
 		return static_cast<double>(num);
 	}

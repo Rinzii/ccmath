@@ -26,7 +26,8 @@ namespace ccm
 	 * \param num Floating-point value.
 	 * \return Unbiased exponent of num in the return type T.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T logb(T num) noexcept
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T logb(T num) noexcept
 	{
 		if (!_internal::support::is_constant_evaluated())
 		{

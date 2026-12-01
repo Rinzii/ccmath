@@ -9,11 +9,11 @@
  */
 
 #include "ccmath/ccmath.hpp"
-#include "ccmath/math/expo/__exp2/kernel.hpp"
 #include "ccmath/math/expo/__exp/kernel.hpp"
+#include "ccmath/math/expo/__exp2/kernel.hpp"
+#include "ccmath/math/expo/__log/kernel.hpp"
 #include "ccmath/math/expo/__log10/kernel.hpp"
 #include "ccmath/math/expo/__log2/kernel.hpp"
-#include "ccmath/math/expo/__log/kernel.hpp"
 // TODO(IanP): re-enable alongside the log1p / expm1 directed-mode tests below once their generic
 // kernels meet the accuracy contract.
 // #include "ccmath/math/expo/__expm1/kernel.hpp"
@@ -80,18 +80,20 @@ namespace
 	template <typename CcmFn, typename GenFn, std::size_t N>
 	void ExpectRuntimeMatchesGenericInDirectedModes(const std::array<double, N> & inputs, CcmFn ccm_fn, GenFn gen_fn)
 	{
-		ccm::test::ForEachRoundingModeOrSkip([&](int mode) {
-			if (mode == FE_TONEAREST)
+		ccm::test::ForEachRoundingModeOrSkip(
+			[&](int mode)
 			{
-				return;
-			} // round to nearest keeps the builtin, nothing to pin here
-			for (double input : inputs)
-			{
-				SCOPED_TRACE(input);
-				const double x = runtime_value(input);
-				ccm::test::ExpectFpEq(ccm_fn(x), gen_fn(x));
-			}
-		});
+				if (mode == FE_TONEAREST)
+				{
+					return;
+				} // round to nearest keeps the builtin, nothing to pin here
+				for (double input : inputs)
+				{
+					SCOPED_TRACE(input);
+					const double x = runtime_value(input);
+					ccm::test::ExpectFpEq(ccm_fn(x), gen_fn(x));
+				}
+			});
 	}
 } // namespace
 
@@ -109,35 +111,41 @@ TEST(CcmathRoundingConformanceTests, NearbyIntMatchesStdAllModesFloat)
 
 TEST(CcmathRoundingConformanceTests, LogOneMatchesStdAllModes)
 {
-	ccm::test::ForEachRoundingModeOrSkip([&](int mode) {
-		ccm::test::ScopedRoundingMode scope(mode);
-		ASSERT_TRUE(scope.active());
+	ccm::test::ForEachRoundingModeOrSkip(
+		[&](int mode)
+		{
+			ccm::test::ScopedRoundingMode scope(mode);
+			ASSERT_TRUE(scope.active());
 
-		const double one = runtime_value(1.0);
-		ccm::test::ExpectFpEq(ccm::log(one), std::log(one));
-	});
+			const double one = runtime_value(1.0);
+			ccm::test::ExpectFpEq(ccm::log(one), std::log(one));
+		});
 }
 
 TEST(CcmathRoundingConformanceTests, Log10OneMatchesStdAllModes)
 {
-	ccm::test::ForEachRoundingModeOrSkip([&](int mode) {
-		ccm::test::ScopedRoundingMode scope(mode);
-		ASSERT_TRUE(scope.active());
+	ccm::test::ForEachRoundingModeOrSkip(
+		[&](int mode)
+		{
+			ccm::test::ScopedRoundingMode scope(mode);
+			ASSERT_TRUE(scope.active());
 
-		const double one = runtime_value(1.0);
-		ccm::test::ExpectFpEq(ccm::log10(one), std::log10(one));
-	});
+			const double one = runtime_value(1.0);
+			ccm::test::ExpectFpEq(ccm::log10(one), std::log10(one));
+		});
 }
 
 TEST(CcmathRoundingConformanceTests, Log2OneMatchesStdAllModes)
 {
-	ccm::test::ForEachRoundingModeOrSkip([&](int mode) {
-		ccm::test::ScopedRoundingMode scope(mode);
-		ASSERT_TRUE(scope.active());
+	ccm::test::ForEachRoundingModeOrSkip(
+		[&](int mode)
+		{
+			ccm::test::ScopedRoundingMode scope(mode);
+			ASSERT_TRUE(scope.active());
 
-		const double one = runtime_value(1.0);
-		ccm::test::ExpectFpEq(ccm::log2(one), std::log2(one));
-	});
+			const double one = runtime_value(1.0);
+			ccm::test::ExpectFpEq(ccm::log2(one), std::log2(one));
+		});
 }
 
 TEST(CcmathRoundingConformanceTests, Log1pZeroMatchesStdAllModes)
@@ -186,19 +194,21 @@ TEST(CcmathRoundingConformanceTests, FmodRemainderIndependentOfRoundingMode)
 {
 	// fmod and remainder are exact operations, so the result must not vary with the active rounding
 	// mode. Both operands go through runtime_value so the kernels read the dynamic mode at run time.
-	ccm::test::ForEachRoundingModeOrSkip([&](int mode) {
-		ccm::test::ScopedRoundingMode scope(mode);
-		ASSERT_TRUE(scope.active());
+	ccm::test::ForEachRoundingModeOrSkip(
+		[&](int mode)
+		{
+			ccm::test::ScopedRoundingMode scope(mode);
+			ASSERT_TRUE(scope.active());
 
-		ccm::test::ExpectFpEq(ccm::fmod(runtime_value(10.0), runtime_value(3.0)), 1.0);
-		ccm::test::ExpectFpEq(ccm::fmod(runtime_value(7.5), runtime_value(2.0)), 1.5);
-		ccm::test::ExpectFpEq(ccm::fmod(runtime_value(-10.0), runtime_value(3.0)), -1.0);
-		ccm::test::ExpectFpEq(ccm::fmod(runtime_value(1e30), runtime_value(3.0)), 1.0);
-		ccm::test::ExpectFpEq(ccm::_internal::fmod(runtime_value(1e300), runtime_value(7.0)), 1.0);
+			ccm::test::ExpectFpEq(ccm::fmod(runtime_value(10.0), runtime_value(3.0)), 1.0);
+			ccm::test::ExpectFpEq(ccm::fmod(runtime_value(7.5), runtime_value(2.0)), 1.5);
+			ccm::test::ExpectFpEq(ccm::fmod(runtime_value(-10.0), runtime_value(3.0)), -1.0);
+			ccm::test::ExpectFpEq(ccm::fmod(runtime_value(1e30), runtime_value(3.0)), 1.0);
+			ccm::test::ExpectFpEq(ccm::_internal::fmod(runtime_value(1e300), runtime_value(7.0)), 1.0);
 
-		ccm::test::ExpectFpEq(ccm::remainder(runtime_value(5.0), runtime_value(3.0)), -1.0);
-		ccm::test::ExpectFpEq(ccm::remainder(runtime_value(7.5), runtime_value(2.0)), -0.5);
-	});
+			ccm::test::ExpectFpEq(ccm::remainder(runtime_value(5.0), runtime_value(3.0)), -1.0);
+			ccm::test::ExpectFpEq(ccm::remainder(runtime_value(7.5), runtime_value(2.0)), -0.5);
+		});
 }
 
 // The following pin the FE_TONEAREST guard in the expo runtime headers: outside round to nearest

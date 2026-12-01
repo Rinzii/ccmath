@@ -27,7 +27,8 @@ namespace ccm
 	 * \param iptr Pointer that receives the integral part.
 	 * \return Fractional part of x, with the same sign as x.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T modf(T x, T * iptr) noexcept
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T modf(T x, T * iptr) noexcept
 	{
 		if constexpr (_internal::builtin::has_constexpr_modf<T>)
 		{

@@ -22,7 +22,10 @@ TEST(CcmathBasicTests, Fmax)
 	// Test that fmax works with static_assert
 	static_assert(ccm::max(1.0, 2.0) == 2, "max has failed testing that it is static_assert-able!");
 
-	const auto ccm_fmax_double = [](double x, double y) { return ccm::fmax(x, y); };
+	const auto ccm_fmax_double = [](double x, double y)
+	{
+		return ccm::fmax(x, y);
+	};
 
 	ccm::test::ExpectBinaryMatchesStd(1.0, 2.0, ccm_fmax_double, static_cast<double (*)(double, double)>(std::fmax));
 	ccm::test::ExpectBinaryMatchesStd(2.0, 1.0, ccm_fmax_double, static_cast<double (*)(double, double)>(std::fmax));

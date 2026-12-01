@@ -8,9 +8,9 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "ccmath/__internal/support/bits.hpp"
 #include "ccmath/ccmath.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
-#include "ccmath/__internal/support/bits.hpp"
 
 #include <gtest/gtest.h>
 
@@ -23,7 +23,8 @@
 
 namespace
 {
-	template <typename T> bool same_bits(T a, T b) noexcept
+	template <typename T>
+	bool same_bits(T a, T b) noexcept
 	{
 		using U = std::conditional_t<sizeof(T) == 4, std::uint32_t, std::uint64_t>;
 		return ccm::_internal::support::bit_cast<U>(a) == ccm::_internal::support::bit_cast<U>(b);

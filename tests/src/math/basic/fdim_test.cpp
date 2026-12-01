@@ -23,7 +23,8 @@ namespace
 	using testing::TestWithParam;
 	using testing::ValuesIn;
 
-	template <typename T> struct FDimTestParams
+	template <typename T>
+	struct FDimTestParams
 	{
 		T x{};
 		T y{};
@@ -124,8 +125,10 @@ namespace
 
 class CcmathFDimDoubleTests : public TestWithParam<FDimTestParams<double>>
 {};
+
 class CcmathFDimFloatTests : public TestWithParam<FDimTestParams<float>>
 {};
+
 class CcmathFDimLongDoubleTests : public TestWithParam<FDimTestParams<long double>>
 {};
 

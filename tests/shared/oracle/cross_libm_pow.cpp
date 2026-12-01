@@ -75,7 +75,8 @@ int main(int argc, char ** argv)
 	if (format == "csv")
 	{
 		out << "base,exponent,backend_a,backend_b,kind,result_a,result_b\n";
-	} else
+	}
+	else
 	{
 		out << "[\n";
 	}
@@ -105,7 +106,8 @@ int main(int argc, char ** argv)
 					out << test_case.base << ',' << test_case.exponent << ',' << active[i].id << ',' << active[j].id << ','
 						<< ccm::test::oracle::cross_libm::disagreement_name(kind) << ',' << test_case.results[active[i].id] << ','
 						<< test_case.results[active[j].id] << '\n';
-				} else
+				}
+				else
 				{
 					if (!first_json)
 					{

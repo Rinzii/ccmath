@@ -10,11 +10,11 @@
 
 #pragma once
 
-#include "ccmath/math/nearest/__ceil/builtin.hpp"
-#include "ccmath/math/nearest/__ceil/policy.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/compare/__isinf/kernel.hpp"
 #include "ccmath/math/compare/__isnan/kernel.hpp"
+#include "ccmath/math/nearest/__ceil/builtin.hpp"
+#include "ccmath/math/nearest/__ceil/policy.hpp"
 #include "ccmath/math/nearest/__trunc/kernel.hpp"
 
 #include <limits>
@@ -29,7 +29,8 @@ namespace ccm
 	 * \param num A floating-point or integer value.
 	 * \return The smallest integer value not less than num.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T ceil(T num) noexcept
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T ceil(T num) noexcept
 	{
 		if constexpr (_internal::builtin::has_constexpr_ceil<T>)
 		{
@@ -68,7 +69,8 @@ namespace ccm
 	 * \param num Integer value.
 	 * \return num converted to double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double ceil(Integer num) noexcept
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double ceil(Integer num) noexcept
 	{
 		return static_cast<double>(num);
 	}

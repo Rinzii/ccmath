@@ -37,7 +37,8 @@ namespace ccm
 	 * \param num Floating-point value.
 	 * \return Natural logarithm of 1 + num. Returns -inf for num == -1 and NaN for num < -1.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T log1p(T num)
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T log1p(T num)
 	{
 		if (num == static_cast<T>(0))
 		{
@@ -96,7 +97,8 @@ namespace ccm
 	 * \param num Integer value.
 	 * \return Natural logarithm of 1 + num as double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double log1p(Integer num)
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double log1p(Integer num)
 	{
 		return ccm::log1p<double>(static_cast<double>(num));
 	}

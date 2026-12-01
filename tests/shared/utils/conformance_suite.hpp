@@ -31,7 +31,8 @@ namespace ccm::test
 		ExpectSameFloatingAsStd(ccm_fn(input), std_fn(input), max_ulp);
 	}
 
-	template <typename CcmFn, typename StdFn> void ExpectFenvFlagsMatchStd(CcmFn ccm_fn, StdFn std_fn, int expected_flags_mask = FE_ALL_EXCEPT)
+	template <typename CcmFn, typename StdFn>
+	void ExpectFenvFlagsMatchStd(CcmFn ccm_fn, StdFn std_fn, int expected_flags_mask = FE_ALL_EXCEPT)
 	{
 		ScopedFenvEnvironment env;
 		ASSERT_TRUE(env.active());
@@ -47,7 +48,8 @@ namespace ccm::test
 		EXPECT_EQ(ccm_flags & expected_flags_mask, std_flags & expected_flags_mask);
 	}
 
-	template <typename Fn> void ExpectFenvFlags(Fn fn, int expected_flags, int flags_mask = FE_ALL_EXCEPT)
+	template <typename Fn>
+	void ExpectFenvFlags(Fn fn, int expected_flags, int flags_mask = FE_ALL_EXCEPT)
 	{
 		ScopedFenvEnvironment env;
 		ASSERT_TRUE(env.active());
@@ -81,7 +83,11 @@ namespace ccm::test
 	template <typename T, typename CcmFn, typename StdFn, std::size_t N>
 	void ExpectUlpUnaryOverAllRoundingModes(const std::array<T, N> & inputs, CcmFn ccm_fn, StdFn std_fn, int64_t max_ulp = kMaxAllowedUlp)
 	{
-		ForEachRoundingModeOrSkip([&](int mode) { ExpectUlpUnaryOverInMode(mode, inputs, ccm_fn, std_fn, max_ulp); });
+		ForEachRoundingModeOrSkip(
+			[&](int mode)
+			{
+				ExpectUlpUnaryOverInMode(mode, inputs, ccm_fn, std_fn, max_ulp);
+			});
 	}
 
 	template <typename T, typename CcmFn, typename StdFn, std::size_t N>
@@ -89,30 +95,35 @@ namespace ccm::test
 											 int64_t max_ulp = kMaxAllowedUlp)
 	{
 		static_assert(N > 0, "need at least one (base, exponent) pair");
-		ForEachRoundingModeOrSkip([&](int mode) {
-			for (std::size_t i = 0; i < N; ++i)
+		ForEachRoundingModeOrSkip(
+			[&](int mode)
 			{
-				SCOPED_TRACE(bases[i]);
-				SCOPED_TRACE(exponents[i]);
-				if (std::isnan(std_fn(bases[i], exponents[i])))
+				for (std::size_t i = 0; i < N; ++i)
 				{
-					continue;
+					SCOPED_TRACE(bases[i]);
+					SCOPED_TRACE(exponents[i]);
+					if (std::isnan(std_fn(bases[i], exponents[i])))
+					{
+						continue;
+					}
+					ExpectUlpBinaryVsStdInMode(mode, bases[i], exponents[i], ccm_fn, std_fn, max_ulp);
 				}
-				ExpectUlpBinaryVsStdInMode(mode, bases[i], exponents[i], ccm_fn, std_fn, max_ulp);
-			}
-		});
+			});
 	}
 
-	template <typename T, typename CcmFn, typename StdFn> void ExpectFpTernaryMatchesStdAllModes(T x, T y, T z, CcmFn ccm_fn, StdFn std_fn)
+	template <typename T, typename CcmFn, typename StdFn>
+	void ExpectFpTernaryMatchesStdAllModes(T x, T y, T z, CcmFn ccm_fn, StdFn std_fn)
 	{
-		ForEachRoundingModeOrSkip([&](int mode) {
-			ForceRoundingMode force(mode);
-			if (!force)
+		ForEachRoundingModeOrSkip(
+			[&](int mode)
 			{
-				ADD_FAILURE() << "could not set " << RoundingModeName(mode);
-			}
-			ExpectFpEq(ccm_fn(x, y, z), std_fn(x, y, z));
-		});
+				ForceRoundingMode force(mode);
+				if (!force)
+				{
+					ADD_FAILURE() << "could not set " << RoundingModeName(mode);
+				}
+				ExpectFpEq(ccm_fn(x, y, z), std_fn(x, y, z));
+			});
 	}
 
 	template <typename TernaryCase, typename CcmFn, typename StdFn, std::size_t N>
@@ -128,16 +139,19 @@ namespace ccm::test
 	}
 
 	/// Bit-exact check under each rounding mode. Both sides evaluated inside the forced mode.
-	template <typename T, typename CcmFn, typename StdFn> void ExpectFpUnaryMatchesStdAllModes(T input, CcmFn ccm_fn, StdFn std_fn)
+	template <typename T, typename CcmFn, typename StdFn>
+	void ExpectFpUnaryMatchesStdAllModes(T input, CcmFn ccm_fn, StdFn std_fn)
 	{
-		ForEachRoundingModeOrSkip([&](int mode) {
-			ForceRoundingMode force(mode);
-			if (!force)
+		ForEachRoundingModeOrSkip(
+			[&](int mode)
 			{
-				ADD_FAILURE() << "could not set " << RoundingModeName(mode);
-			}
-			ExpectFpEq(ccm_fn(input), std_fn(input));
-		});
+				ForceRoundingMode force(mode);
+				if (!force)
+				{
+					ADD_FAILURE() << "could not set " << RoundingModeName(mode);
+				}
+				ExpectFpEq(ccm_fn(input), std_fn(input));
+			});
 	}
 
 	template <typename T, typename CcmFn, typename StdFn, std::size_t N>
@@ -150,17 +164,20 @@ namespace ccm::test
 		}
 	}
 
-	template <typename T, typename CcmFn, typename StdFn> void ExpectDomainEdgeMatchesStdAllModes(T input, CcmFn ccm_fn, StdFn std_fn)
+	template <typename T, typename CcmFn, typename StdFn>
+	void ExpectDomainEdgeMatchesStdAllModes(T input, CcmFn ccm_fn, StdFn std_fn)
 	{
-		ForEachRoundingModeOrSkip([&](int mode) {
-			SCOPED_TRACE(input);
-			ForceRoundingMode force(mode);
-			if (!force)
+		ForEachRoundingModeOrSkip(
+			[&](int mode)
 			{
-				ADD_FAILURE() << "could not set " << RoundingModeName(mode);
-			}
-			ExpectSameFloatingAsStd(ccm_fn(input), std_fn(input), kMaxAllowedUlp);
-		});
+				SCOPED_TRACE(input);
+				ForceRoundingMode force(mode);
+				if (!force)
+				{
+					ADD_FAILURE() << "could not set " << RoundingModeName(mode);
+				}
+				ExpectSameFloatingAsStd(ccm_fn(input), std_fn(input), kMaxAllowedUlp);
+			});
 	}
 
 } // namespace ccm::test

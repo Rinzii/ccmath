@@ -10,10 +10,10 @@
 
 #pragma once
 
-#include "ccmath/math/misc/__lgamma/policy.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/misc/__lgamma/lgamma_impl.hpp"
 #include "ccmath/math/misc/__lgamma/builtin.hpp"
+#include "ccmath/math/misc/__lgamma/lgamma_impl.hpp"
+#include "ccmath/math/misc/__lgamma/policy.hpp"
 
 #include <type_traits>
 
@@ -26,7 +26,8 @@ namespace ccm
 	 * \param num floating-point or integer value
 	 * \return If no errors occur, the natural logarithm of the absolute value of the gamma function at num is returned.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T lgamma(T num)
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T lgamma(T num)
 	{
 		if (!_internal::support::is_constant_evaluated())
 		{
@@ -57,7 +58,8 @@ namespace ccm
 	 * \param num Integer value.
 	 * \return Natural logarithm of |gamma(num)| as double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double lgamma(Integer num)
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double lgamma(Integer num)
 	{
 		return ccm::lgamma<double>(static_cast<double>(num));
 	}

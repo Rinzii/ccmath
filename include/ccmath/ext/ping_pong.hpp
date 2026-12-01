@@ -25,7 +25,8 @@ namespace ccm::ext
 	 * \param b Range to ping-pong within.
 	 * \return The ping-ponged value.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T ping_pong(T a, T b) noexcept
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T ping_pong(T a, T b) noexcept
 	{
 		if (b == 0)
 		{

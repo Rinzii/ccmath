@@ -76,7 +76,8 @@ namespace ccm::test::pow_path
 		std::string skip_reason;
 	};
 
-	template <typename T> inline path_support path_is_supported(validation_path path)
+	template <typename T>
+	inline path_support path_is_supported(validation_path path)
 	{
 		switch (path)
 		{
@@ -89,8 +90,7 @@ namespace ccm::test::pow_path
 #else
 			return {false, "runtime_no_builtin requires CCMATH_TEST_DISABLE_RUNTIME_BUILTIN=ON at configure time"};
 #endif
-		case validation_path::runtime_simd:
-			return {false, "runtime_simd requires runtime SIMD to be compiled in"};
+		case validation_path::runtime_simd: return {false, "runtime_simd requires runtime SIMD to be compiled in"};
 		case validation_path::runtime_builtin:
 			if constexpr (ccm::_internal::builtin::has_runtime_pow<T>)
 			{
@@ -101,7 +101,8 @@ namespace ccm::test::pow_path
 		return {false, "unknown path"};
 	}
 
-	template <typename T> inline T invoke(validation_path path, T base, T exponent)
+	template <typename T>
+	inline T invoke(validation_path path, T base, T exponent)
 	{
 		switch (path)
 		{
@@ -109,10 +110,12 @@ namespace ccm::test::pow_path
 			if constexpr (std::is_same_v<T, float>)
 			{
 				return ccm::powf(ccm::test::runtime_value(base), ccm::test::runtime_value(exponent));
-			} else if constexpr (std::is_same_v<T, double>)
+			}
+			else if constexpr (std::is_same_v<T, double>)
 			{
 				return ccm::pow(ccm::test::runtime_value(base), ccm::test::runtime_value(exponent));
-			} else
+			}
+			else
 			{
 				return ccm::powl(ccm::test::runtime_value(base), ccm::test::runtime_value(exponent));
 			}
@@ -127,7 +130,8 @@ namespace ccm::test::pow_path
 			if constexpr (ccm::_internal::builtin::has_runtime_pow<T>)
 			{
 				return ccm::_internal::builtin::pow_rt(ccm::test::runtime_value(base), ccm::test::runtime_value(exponent));
-			} else
+			}
+			else
 			{
 				return ccm::_internal::gen::pow_gen(ccm::test::runtime_value(base), ccm::test::runtime_value(exponent));
 			}
@@ -147,7 +151,8 @@ namespace ccm::test::pow_path
 		std::string simd_available;
 	};
 
-	template <typename T> inline configuration_report make_configuration_report(validation_path path)
+	template <typename T>
+	inline configuration_report make_configuration_report(validation_path path)
 	{
 		return configuration_report{
 			ccm::test::pow_configuration_name(),

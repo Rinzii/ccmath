@@ -16,9 +16,9 @@
 
 #include <gtest/gtest.h>
 
-#include <ccmath/ccmath.hpp>
 #include <ccmath/__internal/support/bits.hpp>
 #include <ccmath/__internal/support/fp/fma.hpp>
+#include <ccmath/ccmath.hpp>
 
 #include <cfenv>
 #include <cmath>
@@ -26,15 +26,18 @@
 
 namespace
 {
-	template <typename T> constexpr bool same_bits(T lhs, T rhs)
+	template <typename T>
+	constexpr bool same_bits(T lhs, T rhs)
 	{
 		if constexpr (std::is_same_v<T, float>)
 		{
 			return ccm::_internal::support::bit_cast<std::uint32_t>(lhs) == ccm::_internal::support::bit_cast<std::uint32_t>(rhs);
-		} else if constexpr (std::is_same_v<T, double>)
+		}
+		else if constexpr (std::is_same_v<T, double>)
 		{
 			return ccm::_internal::support::bit_cast<std::uint64_t>(lhs) == ccm::_internal::support::bit_cast<std::uint64_t>(rhs);
-		} else
+		}
+		else
 		{
 			return lhs == rhs;
 		}

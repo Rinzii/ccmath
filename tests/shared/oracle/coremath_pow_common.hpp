@@ -12,15 +12,18 @@
 
 namespace ccm::test::oracle
 {
-	template <typename T> inline T coremath_pow_reference(T base, T exponent)
+	template <typename T>
+	inline T coremath_pow_reference(T base, T exponent)
 	{
 		if constexpr (std::is_same_v<T, float>)
 		{
 			return cr_powf(base, exponent);
-		} else if constexpr (std::is_same_v<T, double>)
+		}
+		else if constexpr (std::is_same_v<T, double>)
 		{
 			return cr_pow(base, exponent);
-		} else
+		}
+		else
 		{
 			return static_cast<T>(cr_pow(static_cast<double>(base), static_cast<double>(exponent)));
 		}
@@ -97,17 +100,20 @@ namespace ccm::test::oracle
 	// correctly rounded (confirmed by a higher-precision cross-check), i.e. the oracle
 	// is wrong for this case. float cross-checks against the round-to-odd double oracle,
 	// double resolves the near-1 region where cr_pow ignores directed rounding.
-	template <typename T> inline bool function_matches_high_precision_truth([[maybe_unused]] T base, [[maybe_unused]] T exponent, [[maybe_unused]] T actual)
+	template <typename T>
+	inline bool function_matches_high_precision_truth([[maybe_unused]] T base, [[maybe_unused]] T exponent, [[maybe_unused]] T actual)
 	{
 		if constexpr (std::is_same_v<T, float>)
 		{
 			const float truth = coremath_float_truth(base, exponent);
 			return oracle_fp_bits_match(actual, truth);
-		} else if constexpr (std::is_same_v<T, double>)
+		}
+		else if constexpr (std::is_same_v<T, double>)
 		{
 			const std::optional<double> truth = coremath_double_near_one_truth(base, exponent);
 			return truth.has_value() && oracle_fp_bits_match(actual, *truth);
-		} else
+		}
+		else
 		{
 			return false;
 		}
@@ -124,9 +130,18 @@ namespace ccm::test::oracle
 			path_name,
 			rounding_mode,
 			fn,
-			[](T base, T exponent) { return coremath_pow_reference(base, exponent); },
-			[](T base, T exponent) { return is_coremath_oracle_case(base, exponent); },
-			[](T base, T exponent, T actual) { return function_matches_high_precision_truth(base, exponent, actual); },
+			[](T base, T exponent)
+			{
+				return coremath_pow_reference(base, exponent);
+			},
+			[](T base, T exponent)
+			{
+				return is_coremath_oracle_case(base, exponent);
+			},
+			[](T base, T exponent, T actual)
+			{
+				return function_matches_high_precision_truth(base, exponent, actual);
+			},
 			summary,
 			seed,
 			search_mode,
@@ -145,9 +160,18 @@ namespace ccm::test::oracle
 			path_name,
 			rounding_modes,
 			fn,
-			[](T base, T exponent) { return coremath_pow_reference(base, exponent); },
-			[](T base, T exponent) { return is_coremath_oracle_case(base, exponent); },
-			[](T base, T exponent, T actual) { return function_matches_high_precision_truth(base, exponent, actual); },
+			[](T base, T exponent)
+			{
+				return coremath_pow_reference(base, exponent);
+			},
+			[](T base, T exponent)
+			{
+				return is_coremath_oracle_case(base, exponent);
+			},
+			[](T base, T exponent, T actual)
+			{
+				return function_matches_high_precision_truth(base, exponent, actual);
+			},
 			summary,
 			failures,
 			seed,

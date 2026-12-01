@@ -10,8 +10,8 @@
 
 #pragma once
 
-#include "ccmath/math/compare/__isfinite/builtin.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
+#include "ccmath/math/compare/__isfinite/builtin.hpp"
 
 #include <type_traits>
 
@@ -24,7 +24,8 @@ namespace ccm
 	 * \param num A floating-point or integer value
 	 * \return true if the number has a finite value, false otherwise.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr bool isfinite(T num)
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr bool isfinite(T num)
 	{
 		if constexpr (_internal::builtin::has_constexpr_isfinite<T>)
 		{
@@ -43,7 +44,8 @@ namespace ccm
 	 * \tparam Integer The type of the integer.
 	 * \return true if the number has a finite value, false otherwise.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr bool isfinite(Integer /* x */)
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr bool isfinite(Integer /* x */)
 	{
 		return true; // All integers are finite
 	}

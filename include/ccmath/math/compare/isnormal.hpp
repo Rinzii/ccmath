@@ -29,7 +29,8 @@ namespace ccm
 	 * \param num A floating-point or integer value
 	 * \return true if the number has a normal value, false otherwise.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr bool isnormal(T num) noexcept
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr bool isnormal(T num) noexcept
 	{
 		if constexpr (_internal::builtin::has_constexpr_isnormal<T>)
 		{
@@ -48,7 +49,8 @@ namespace ccm
 	 * \param num A integer value to check.
 	 * \return true if the number has a normal value, false otherwise.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr bool isnormal(Integer num) noexcept
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr bool isnormal(Integer num) noexcept
 	{
 		return num != static_cast<Integer>(0);
 	}

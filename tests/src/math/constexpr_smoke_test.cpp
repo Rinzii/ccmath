@@ -8,10 +8,10 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
-#include "ccmath/math/trig/__cos/kernel.hpp"
-#include "ccmath/math/trig/__sin/kernel.hpp"
 #include "ccmath/__internal/support/bits.hpp"
 #include "ccmath/__internal/support/fenv/fenv_support.hpp"
+#include "ccmath/math/trig/__cos/kernel.hpp"
+#include "ccmath/math/trig/__sin/kernel.hpp"
 
 #include <gtest/gtest.h>
 

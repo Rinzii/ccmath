@@ -46,7 +46,7 @@ namespace ccm::_internal
 
 			switch (support::fenv::get_rounding_mode())
 			{
-			case FE_DOWNWARD  :
+			case FE_DOWNWARD:
 			case FE_TOWARDZERO: return FloatBits::max_normal().get_val();
 			case FE_UPWARD	  :
 			case FE_TONEAREST : [[fallthrough]];

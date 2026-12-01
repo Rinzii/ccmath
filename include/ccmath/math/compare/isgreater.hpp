@@ -25,7 +25,8 @@ namespace ccm
 	 * \param y A floating-point or integer value.
 	 * \return true if the first argument is greater than the second, false otherwise.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr bool isgreater(T x, T y) noexcept
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr bool isgreater(T x, T y) noexcept
 	{
 		if constexpr (_internal::builtin::has_constexpr_isgreater<T>)
 		{

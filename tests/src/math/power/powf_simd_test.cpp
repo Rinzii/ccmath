@@ -14,8 +14,8 @@
 // overflow/underflow edges. The kernel runs in any build (pp deduces its own ABIs), so no
 // runtime-simd configuration is required here.
 
-#include "ccmath/math/power/__pow/powf_impl.hpp"
 #include "ccmath/internal/math/generic/func/power/pow_impl/powf_simd_impl.hpp"
+#include "ccmath/math/power/__pow/powf_impl.hpp"
 
 #include <gtest/gtest.h>
 
@@ -53,7 +53,8 @@ namespace
 	{
 		std::vector<float> xs;
 		std::vector<float> ys;
-		const auto add = [&](float x, float y) {
+		const auto add = [&](float x, float y)
+		{
 			xs.push_back(x);
 			ys.push_back(y);
 		};
@@ -123,7 +124,8 @@ namespace
 		return {std::move(xs), std::move(ys)};
 	}
 
-	template <typename V> void expect_matches_scalar(const std::vector<float> & xs, const std::vector<float> & ys, const char * tag)
+	template <typename V>
+	void expect_matches_scalar(const std::vector<float> & xs, const std::vector<float> & ys, const char * tag)
 	{
 		constexpr int width = static_cast<int>(V::size());
 		ASSERT_EQ(xs.size(), ys.size());
@@ -154,7 +156,8 @@ namespace
 		}
 	}
 
-	template <typename V> float scalar_lane(float x, float y)
+	template <typename V>
+	float scalar_lane(float x, float y)
 	{
 		return ccm::_internal::gen::impl::powf_simd(V(x), V(y))[0];
 	}
@@ -178,7 +181,8 @@ TEST(CcmathPowfSimd, BitIdenticalToScalarKernelWidth8)
 	{
 		const auto [xs, ys] = build_inputs();
 		expect_matches_scalar<simd<float, 8>>(xs, ys, "w8");
-	} else
+	}
+	else
 	{
 		GTEST_SKIP() << "8-wide float/double simd not available on this target";
 	}

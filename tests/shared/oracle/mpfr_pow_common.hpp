@@ -57,7 +57,8 @@ namespace ccm::test::oracle
 		return false;
 	}
 
-	template <typename T> inline T mpfr_pow_reference(T base, T exponent, mpfr_prec_t precision, mpfr_rnd_t rounding)
+	template <typename T>
+	inline T mpfr_pow_reference(T base, T exponent, mpfr_prec_t precision, mpfr_rnd_t rounding)
 	{
 		mpfr_t base_mpfr;
 		mpfr_t exp_mpfr;
@@ -89,10 +90,22 @@ namespace ccm::test::oracle
 			path_name,
 			path,
 			fn,
-			[](T base, T exponent, mpfr_prec_t precision, mpfr_rnd_t rounding) { return mpfr_pow_reference(base, exponent, precision, rounding); },
-			[](T base, T exponent) { return static_cast<T>(std::pow(base, exponent)); },
-			[](ccm::test::pow_path::validation_path candidate_path) { return uses_public_mpfr_oracle(candidate_path); },
-			[](ccm::test::pow_path::validation_path candidate_path, T base, T exponent) { return kernel_path_skip_reason(candidate_path, base, exponent); },
+			[](T base, T exponent, mpfr_prec_t precision, mpfr_rnd_t rounding)
+			{
+				return mpfr_pow_reference(base, exponent, precision, rounding);
+			},
+			[](T base, T exponent)
+			{
+				return static_cast<T>(std::pow(base, exponent));
+			},
+			[](ccm::test::pow_path::validation_path candidate_path)
+			{
+				return uses_public_mpfr_oracle(candidate_path);
+			},
+			[](ccm::test::pow_path::validation_path candidate_path, T base, T exponent)
+			{
+				return kernel_path_skip_reason(candidate_path, base, exponent);
+			},
 			oracle_precision,
 			max_ulp,
 			summary,

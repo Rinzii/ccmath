@@ -26,7 +26,8 @@ namespace ccm::test
 	// with a TODO in the implementation plus a regression test.
 	inline constexpr int64_t kMaxAllowedUlp = 4;
 
-	template <typename T> void ExpectSameFloatingAsStd(T actual, T expected, int64_t max_ulp = kMaxAllowedUlp)
+	template <typename T>
+	void ExpectSameFloatingAsStd(T actual, T expected, int64_t max_ulp = kMaxAllowedUlp)
 	{
 		static_assert(std::is_floating_point_v<T>, "T must be floating-point");
 
@@ -51,17 +52,20 @@ namespace ccm::test
 		EXPECT_LE(ulp_difference(actual, expected), max_ulp) << "actual=" << actual << " expected=" << expected;
 	}
 
-	template <typename T> void ExpectUlpNearVsStd(T actual, T expected, int64_t max_ulp = kMaxAllowedUlp)
+	template <typename T>
+	void ExpectUlpNearVsStd(T actual, T expected, int64_t max_ulp = kMaxAllowedUlp)
 	{
 		ExpectSameFloatingAsStd(actual, expected, max_ulp);
 	}
 
-	template <typename T, typename CcmFn, typename StdFn> void ExpectUlpUnaryVsStd(T input, CcmFn ccm_fn, StdFn std_fn, int64_t max_ulp = kMaxAllowedUlp)
+	template <typename T, typename CcmFn, typename StdFn>
+	void ExpectUlpUnaryVsStd(T input, CcmFn ccm_fn, StdFn std_fn, int64_t max_ulp = kMaxAllowedUlp)
 	{
 		ExpectSameFloatingAsStd(ccm_fn(input), std_fn(input), max_ulp);
 	}
 
-	template <typename T, typename CcmFn, typename StdFn> void ExpectUlpBinaryVsStd(T x, T y, CcmFn ccm_fn, StdFn std_fn, int64_t max_ulp = kMaxAllowedUlp)
+	template <typename T, typename CcmFn, typename StdFn>
+	void ExpectUlpBinaryVsStd(T x, T y, CcmFn ccm_fn, StdFn std_fn, int64_t max_ulp = kMaxAllowedUlp)
 	{
 		ExpectSameFloatingAsStd(ccm_fn(x, y), std_fn(x, y), max_ulp);
 	}
@@ -86,13 +90,15 @@ namespace ccm::test
 		}
 	}
 
-	template <typename T, typename CcmFn, typename StdFn> void ExpectDomainEdgeMatchesStd(T input, CcmFn ccm_fn, StdFn std_fn)
+	template <typename T, typename CcmFn, typename StdFn>
+	void ExpectDomainEdgeMatchesStd(T input, CcmFn ccm_fn, StdFn std_fn)
 	{
 		SCOPED_TRACE(input);
 		ExpectSameFloatingAsStd(ccm_fn(input), std_fn(input), kMaxAllowedUlp);
 	}
 
-	template <typename T, typename CcmFn> void ExpectCcmNegativeDomainNaN(T input, CcmFn ccm_fn)
+	template <typename T, typename CcmFn>
+	void ExpectCcmNegativeDomainNaN(T input, CcmFn ccm_fn)
 	{
 		SCOPED_TRACE(input);
 		const T result = ccm_fn(input);
@@ -100,7 +106,8 @@ namespace ccm::test
 		EXPECT_TRUE(std::signbit(result));
 	}
 
-	template <typename T, typename CcmFn, typename StdFn> bool IsLikelyUnimplementedStub(T probe, CcmFn ccm_fn, StdFn std_fn)
+	template <typename T, typename CcmFn, typename StdFn>
+	bool IsLikelyUnimplementedStub(T probe, CcmFn ccm_fn, StdFn std_fn)
 	{
 		return ccm_fn(probe) == T{} && std_fn(probe) != T{};
 	}
