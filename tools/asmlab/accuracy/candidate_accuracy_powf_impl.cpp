@@ -23,8 +23,8 @@
 	#include "candidate.hpp"
 	#define ASMLAB_POWF_IMPL_CALL(base, exp) ::asmlab::variant::powf_impl::ASMLAB_VARIANT_NAME::powf_impl((base), (exp))
 #else
-	#include "ccmath/internal/math/generic/func/power/pow_impl/powf_impl.hpp"
-	#define ASMLAB_POWF_IMPL_CALL(base, exp) ::ccm::gen::impl::powf_impl((base), (exp))
+	#include "ccmath/math/power/__pow/powf_impl.hpp"
+	#define ASMLAB_POWF_IMPL_CALL(base, exp) ::ccm::_internal::gen::impl::powf_impl((base), (exp))
 #endif
 
 namespace
@@ -38,30 +38,37 @@ namespace
 		{
 			return std::numeric_limits<float>::quiet_NaN();
 		}
+
 		if (std::strcmp(text, "inf") == 0 || std::strcmp(text, "+inf") == 0)
 		{
 			return std::numeric_limits<float>::infinity();
 		}
+
 		if (std::strcmp(text, "-inf") == 0)
 		{
 			return -std::numeric_limits<float>::infinity();
 		}
+
 		if (std::strcmp(text, "-0") == 0 || std::strcmp(text, "-0.0") == 0)
 		{
 			return -0.0F;
 		}
+
 		if (std::strcmp(text, "denorm_min") == 0)
 		{
 			return std::numeric_limits<float>::denorm_min();
 		}
+
 		if (std::strcmp(text, "min") == 0)
 		{
 			return std::numeric_limits<float>::min();
 		}
+
 		if (std::strcmp(text, "max") == 0)
 		{
 			return std::numeric_limits<float>::max();
 		}
+
 		return static_cast<float>(std::strtod(text, nullptr));
 	}
 
@@ -82,8 +89,10 @@ namespace
 				std::cerr << "expected NaN got " << actual << "\n";
 				return false;
 			}
+
 			return true;
 		}
+
 		if (std::isinf(expected))
 		{
 			if (actual != expected)
@@ -91,8 +100,10 @@ namespace
 				std::cerr << "expected " << expected << " got " << actual << "\n";
 				return false;
 			}
+
 			return true;
 		}
+
 		if (same_signed_zero(actual, expected))
 		{
 			return true;
@@ -104,6 +115,7 @@ namespace
 			std::cerr << "ulp=" << dist << " actual=" << actual << " expected=" << expected << "\n";
 			return false;
 		}
+
 		return true;
 	}
 
@@ -119,8 +131,10 @@ namespace
 				std::cerr << "expected NaN got " << actual << "\n";
 				return false;
 			}
+
 			return true;
 		}
+
 		if (std::isinf(expected))
 		{
 			if (actual != expected)
@@ -128,16 +142,20 @@ namespace
 				std::cerr << "expected " << expected << " got " << actual << "\n";
 				return false;
 			}
+
 			return true;
 		}
+
 		if (same_signed_zero(actual, expected))
 		{
 			return true;
 		}
+
 		if (actual == expected)
 		{
 			return true;
 		}
+
 		std::cerr << "special mismatch actual=" << actual << " expected=" << expected << "\n";
 		return false;
 	}
@@ -153,8 +171,10 @@ namespace
 				std::cerr << "domain expected NaN got " << actual << "\n";
 				return false;
 			}
+
 			return true;
 		}
+
 		return check_special_vs_std(base, exp);
 	}
 
@@ -211,6 +231,7 @@ int main(int argc, char ** argv)
 		std::cout << "PASS\n";
 		return 0;
 	}
+
 	std::cout << "FAIL\n";
 	return 1;
 }

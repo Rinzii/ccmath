@@ -2,7 +2,7 @@
 
 #include "backends.hpp"
 #include "ccmath_paths.hpp"
-#include "helpers/randomizers.hpp"
+#include "shared/inputs.hpp"
 
 #include <benchmark/benchmark.h>
 
@@ -12,7 +12,7 @@ namespace ccm::showcase::bench
 	inline void register_random_doubles(benchmark::State & state, EvalFn eval_fn)
 	{
 		ccm::bench::Randomizer ran;
-		const auto values = ran.generateRandomDoubles(static_cast<std::size_t>(state.range(0)));
+		const auto values = ran.doubles(state.range(0));
 		for ([[maybe_unused]] auto _ : state)
 		{
 			for (double x : values)
@@ -20,6 +20,7 @@ namespace ccm::showcase::bench
 				benchmark::DoNotOptimize(eval_fn(x));
 			}
 		}
+
 		state.SetComplexityN(state.range(0));
 	}
 } // namespace ccm::showcase::bench

@@ -18,8 +18,8 @@
 	#include "candidate.hpp"
 	#define ASMLAB_POWF_IMPL_CALL(base, exp) ::asmlab::variant::powf_impl::ASMLAB_VARIANT_NAME::powf_impl((base), (exp))
 #else
-	#include "ccmath/internal/math/generic/func/power/pow_impl/powf_impl.hpp"
-	#define ASMLAB_POWF_IMPL_CALL(base, exp) ::ccm::gen::impl::powf_impl((base), (exp))
+	#include "ccmath/math/power/__pow/powf_impl.hpp"
+	#define ASMLAB_POWF_IMPL_CALL(base, exp) ::ccm::_internal::gen::impl::powf_impl((base), (exp))
 #endif
 
 namespace
@@ -35,6 +35,7 @@ namespace
 		unsigned b = bits;
 		float out;
 		std::memcpy(&out, &b, sizeof(out));
+
 		return out;
 	}
 
@@ -59,10 +60,12 @@ namespace
 		{
 			b = bdist(gen);
 		}
+
 		for (auto & e : exps)
 		{
 			e = edist(gen);
 		}
+
 		while (state.KeepRunning())
 		{
 			for (std::size_t i = 0; i < bases.size(); ++i)
@@ -70,6 +73,7 @@ namespace
 				benchmark::DoNotOptimize(ASMLAB_POWF_IMPL_CALL(load_float(bases[i]), load_float(exps[i])));
 			}
 		}
+
 		state.SetItemsProcessed(static_cast<int64_t>(state.iterations()) * static_cast<int64_t>(bases.size()));
 	}
 } // namespace

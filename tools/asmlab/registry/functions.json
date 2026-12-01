@@ -27,9 +27,11 @@
     },
     "sqrt_rt": {
       "module": "power",
-      "includes": ["ccmath/internal/math/runtime/func/power/sqrt_rt.hpp"],
+      "includes": [
+        "ccmath/math/power/__sqrt/policy.hpp"
+      ],
       "signature": {"ret": "double", "args": ["double"]},
-      "expr": "ccm::rt::sqrt_rt<double>(a0)",
+      "expr": "ccm::_internal::rt::sqrt_rt<double>(a0)",
       "harness_mode": "runtime_flatten",
       "intended_path": "ccmath_internal_kernel",
       "path_hints": {"expects_libm": false},
@@ -77,7 +79,7 @@
       "module": "power",
       "includes": ["ccmath/math/power/pow.hpp"],
       "signature": {"ret": "double", "args": ["double", "double"]},
-      "expr": "ccm::rt::pow_rt(a0, a1)",
+      "expr": "ccm::_internal::rt::pow_rt(a0, a1)",
       "harness_mode": "runtime_flatten",
       "intended_path": "ccmath_internal_kernel",
       "path_hints": {"expects_libm": false},
@@ -89,7 +91,7 @@
       "module": "power",
       "includes": ["ccmath/math/power/pow.hpp"],
       "signature": {"ret": "float", "args": ["float", "float"]},
-      "expr": "ccm::rt::pow_rt(a0, a1)",
+      "expr": "ccm::_internal::rt::pow_rt(a0, a1)",
       "harness_mode": "runtime_flatten",
       "intended_path": "ccmath_internal_kernel",
       "path_hints": {"expects_libm": false},
@@ -99,9 +101,11 @@
     },
     "pow_gen": {
       "module": "power",
-      "includes": ["ccmath/internal/math/generic/func/power/pow_gen.hpp"],
+      "includes": [
+        "ccmath/math/power/__pow/kernel.hpp"
+      ],
       "signature": {"ret": "double", "args": ["double", "double"]},
-      "expr": "ccm::gen::pow_gen(a0, a1)",
+      "expr": "ccm::_internal::gen::pow_gen(a0, a1)",
       "harness_mode": "constexpr_probe",
       "intended_path": "ccmath_constexpr_path",
       "path_hints": {"expects_libm": false},
@@ -115,9 +119,11 @@
     },
     "pow_impl": {
       "module": "power",
-      "includes": ["ccmath/internal/math/generic/func/power/pow_impl/pow_impl.hpp"],
+      "includes": [
+        "ccmath/math/power/__pow/pow_impl.hpp"
+      ],
       "signature": {"ret": "double", "args": ["double", "double"]},
-      "expr": "ccm::gen::impl::pow_impl(a0, a1)",
+      "expr": "ccm::_internal::gen::impl::pow_impl(a0, a1)",
       "harness_mode": "runtime_flatten",
       "intended_path": "ccmath_internal_kernel",
       "path_hints": {"expects_libm": false},
@@ -127,9 +133,11 @@
     },
     "powf_impl": {
       "module": "power",
-      "includes": ["ccmath/internal/math/generic/func/power/pow_impl/powf_impl.hpp"],
+      "includes": [
+        "ccmath/math/power/__pow/powf_impl.hpp"
+      ],
       "signature": {"ret": "float", "args": ["float", "float"]},
-      "expr": "ccm::gen::impl::powf_impl(a0, a1)",
+      "expr": "ccm::_internal::gen::impl::powf_impl(a0, a1)",
       "harness_mode": "runtime_flatten",
       "intended_path": "ccmath_internal_kernel",
       "path_hints": {"expects_libm": false},

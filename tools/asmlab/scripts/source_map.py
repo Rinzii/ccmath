@@ -111,7 +111,7 @@ def _attribution_layer(path, fn):
         return "candidate_source", "candidate"
     if "out/asmlab" in p and "harness.cpp" in p:
         return "generated_harness", "harness-only"
-    if "include/ccmath/internal/" in p:
+    if "include/ccmath/__internal/" in p or ("include/ccmath/" in p and "/__" in p.split("include/ccmath/", 1)[1]):
         return "ccmath_internal", "ccmath-internal"
     if "include/ccmath/" in p:
         return "ccmath_public", "ccmath-public"
