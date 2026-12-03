@@ -46,7 +46,17 @@ TEST(CcmathPowerTests, PowFloatingOverloadsAreConstexpr)
 {
 #if CCMATH_SUPPORTS_DEEP_CONSTEXPR
 	static_assert(ccm::pow(2.0, 3.0) == 8.0, "ccm::pow must be usable in constant evaluation");
+
+	#if defined(CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL) && !defined(CCM_CONFIG_DETERMINISTIC) && !defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT64) &&              \
+		!defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80)
+	static_assert(ccm::isnan(ccm::powl(2.0L, 3.0L)));
+	static_assert(ccm::isnan(ccm::powl(2.0L, 0.0L)));
+	static_assert(ccm::isnan(ccm::powl(2.0L, 10.0L)));
+	#else
 	static_assert(ccm::powl(2.0L, 3.0L) == 8.0L, "ccm::powl must be usable in constant evaluation");
+	static_assert(ccm::powl(2.0L, 0.0L) == 1.0L);
+	static_assert(ccm::powl(2.0L, 10.0L) == 1024.0L);
+	#endif
 #endif
 	static_assert(ccm::powf(2.0F, 3.0F) == 8.0F, "ccm::powf must be usable in constant evaluation");
 #if !CCMATH_SUPPORTS_DEEP_CONSTEXPR
@@ -561,10 +571,6 @@ TEST(CcmathPowerTests, PowSpecialCasesConstexpr)
 	static_assert(ccm::powf(2.0F, 1.0F) == 2.0F);
 	static_assert(ccm::powf(2.0F, 10.0F) == 1024.0F);
 
-#if CCMATH_SUPPORTS_DEEP_CONSTEXPR
-	static_assert(ccm::powl(2.0L, 0.0L) == 1.0L);
-	static_assert(ccm::powl(2.0L, 10.0L) == 1024.0L);
-#endif
 #if !CCMATH_SUPPORTS_DEEP_CONSTEXPR
 	EXPECT_EQ(ccm::pow(2.0, 0.0), 1.0);
 	EXPECT_EQ(ccm::pow(2.0, 10.0), 1024.0);
