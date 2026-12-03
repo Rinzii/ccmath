@@ -57,21 +57,21 @@ namespace ccm::_internal::impl
 		if (CCM_UNLIKELY(bits.is_nan()))
 		{
 			support::fenv::set_errno_if_required(EDOM);
-			support::fenv::raise_except_if_required(FE_INVALID);
+			support::fenv::raise_except_if_required(CCM_FE_INVALID);
 			return fp_ilogbnan();
 		}
 
 		if (CCM_UNLIKELY(bits.is_inf()))
 		{
 			support::fenv::set_errno_if_required(EDOM);
-			support::fenv::raise_except_if_required(FE_INVALID);
+			support::fenv::raise_except_if_required(CCM_FE_INVALID);
 			return INT_MAX;
 		}
 
 		if (CCM_UNLIKELY(bits.is_zero()))
 		{
 			support::fenv::set_errno_if_required(EDOM);
-			support::fenv::raise_except_if_required(FE_INVALID);
+			support::fenv::raise_except_if_required(CCM_FE_INVALID);
 			return fp_ilogb0();
 		}
 

@@ -115,14 +115,14 @@ namespace ccm::_internal::impl
 		{
 			if (xbits.is_inf() && xbits.is_neg())
 			{
-				support::fenv::raise_except_if_required(FE_INVALID);
+				support::fenv::raise_except_if_required(CCM_FE_INVALID);
 				support::fenv::set_errno_if_required(EDOM);
 				return fp_bits::quiet_nan().get_val();
 			}
 
 			if (xbits.is_signaling_nan())
 			{
-				support::fenv::raise_except_if_required(FE_INVALID);
+				support::fenv::raise_except_if_required(CCM_FE_INVALID);
 				return fp_bits::quiet_nan().get_val();
 			}
 
@@ -131,7 +131,7 @@ namespace ccm::_internal::impl
 
 		if (CCM_UNLIKELY(xbits.is_zero()))
 		{
-			support::fenv::raise_except_if_required(FE_DIVBYZERO);
+			support::fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
 			support::fenv::set_errno_if_required(ERANGE);
 
 			return fp_bits::inf(xbits.sign()).get_val();
@@ -143,12 +143,12 @@ namespace ccm::_internal::impl
 			const double f = (1.0 / x) + d;
 			if (CCM_UNLIKELY(fp_bits(f).is_inf()))
 			{
-				support::fenv::raise_except_if_required(FE_OVERFLOW | FE_INEXACT);
+				support::fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
 				support::fenv::set_errno_if_required(ERANGE);
 			}
 			else
 			{
-				support::fenv::raise_except_if_required(FE_INEXACT);
+				support::fenv::raise_except_if_required(CCM_FE_INEXACT);
 			}
 
 			return f;
@@ -156,7 +156,7 @@ namespace ccm::_internal::impl
 
 		if (CCM_UNLIKELY(!xbits.is_neg() && x >= 171.6263688021478))
 		{
-			support::fenv::raise_except_if_required(FE_OVERFLOW | FE_INEXACT);
+			support::fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
 			support::fenv::set_errno_if_required(ERANGE);
 			return fp_bits::inf().get_val();
 		}
@@ -166,7 +166,7 @@ namespace ccm::_internal::impl
 			const auto k = static_cast<std::int32_t>(support::is_constant_evaluated() ? gen::floor_gen(x) : rt::floor_rt(x));
 			if (xbits.is_neg())
 			{
-				support::fenv::raise_except_if_required(FE_INVALID);
+				support::fenv::raise_except_if_required(CCM_FE_INVALID);
 				support::fenv::set_errno_if_required(EDOM);
 				return fp_bits::quiet_nan().get_val();
 			}
@@ -182,7 +182,7 @@ namespace ccm::_internal::impl
 		const double result = f * w;
 		if (CCM_UNLIKELY(fp_bits(result).is_inf()))
 		{
-			support::fenv::raise_except_if_required(FE_OVERFLOW | FE_INEXACT);
+			support::fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
 			support::fenv::set_errno_if_required(ERANGE);
 		}
 		else if (CCM_UNLIKELY(result == 0.0 && !xbits.is_neg()))

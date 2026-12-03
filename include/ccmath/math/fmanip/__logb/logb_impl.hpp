@@ -39,7 +39,7 @@ namespace ccm::_internal::impl
 
 		if (CCM_UNLIKELY(bits.is_zero()))
 		{
-			support::fenv::raise_except_if_required(FE_DIVBYZERO);
+			support::fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
 			return -fp_bits_t::inf().get_val();
 		}
 

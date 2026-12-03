@@ -34,7 +34,7 @@ TEST(CcmathFenvDisabledTests, RoundingModeIsPinnedToNearest)
 	// rather than letting the constant evaluator fold it.
 	volatile int rm = 0;
 	rm				= fenv::get_rounding_mode();
-	EXPECT_EQ(static_cast<int>(rm), FE_TONEAREST);
+	EXPECT_EQ(static_cast<int>(rm), CCM_FE_TONEAREST);
 
 	EXPECT_TRUE(fenv::rounding_mode_is_round_to_nearest());
 	EXPECT_FALSE(fenv::rounding_mode_is_round_up());
@@ -45,8 +45,8 @@ TEST(CcmathFenvDisabledTests, RoundingModeIsPinnedToNearest)
 TEST(CcmathFenvDisabledTests, ExplicitExceptionSignalingIsNoOp)
 {
 	// The explicit ccmath entry points do nothing when the host fenv is unavailable.
-	EXPECT_EQ(fenv::raise_except_if_required(FE_OVERFLOW | FE_INVALID), 0);
-	EXPECT_EQ(fenv::set_except_if_required(FE_INEXACT), 0);
+	EXPECT_EQ(fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INVALID), 0);
+	EXPECT_EQ(fenv::set_except_if_required(CCM_FE_INEXACT), 0);
 	EXPECT_EQ(fenv::ccm_math_err_handling() & fenv::get_mode(fenv::ccm_math_err_mode::eErrnoExcept), 0);
 }
 

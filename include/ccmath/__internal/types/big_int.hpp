@@ -771,7 +771,7 @@ namespace ccm::_internal::types
 			{
 				// Attempt to set errno to ERANGE and raise FE_OVERFLOW if we are able to.
 				support::fenv::set_errno_if_required(ERANGE);
-				support::fenv::raise_except_if_required(FE_OVERFLOW);
+				support::fenv::raise_except_if_required(CCM_FE_OVERFLOW);
 			}
 
 			return *this;

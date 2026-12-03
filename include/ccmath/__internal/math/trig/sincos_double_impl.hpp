@@ -71,14 +71,14 @@ namespace ccm::_internal::impl
 				{
 					if (xbits.is_signaling_nan())
 					{
-						support::fenv::raise_except_if_required(FE_INVALID);
+						support::fenv::raise_except_if_required(CCM_FE_INVALID);
 						return FPBits::quiet_nan().get_val();
 					}
 
 					if (x_abs == 0x7ff0'0000'0000'0000ULL)
 					{
 						support::fenv::set_errno_if_required(EDOM);
-						support::fenv::raise_except_if_required(FE_INVALID);
+						support::fenv::raise_except_if_required(CCM_FE_INVALID);
 						// sin/cos of an infinity is a domain error, so return a canonical quiet NaN.
 						// Forming it as x + quiet_nan is ill-formed in a constant expression, which
 						// rejects floating-point arithmetic that produces a NaN.

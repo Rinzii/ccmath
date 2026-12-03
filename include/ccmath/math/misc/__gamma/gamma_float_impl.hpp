@@ -40,14 +40,14 @@ namespace ccm::_internal::impl
 		{
 			if (xbits.is_inf() && xbits.is_neg())
 			{
-				support::fenv::raise_except_if_required(FE_INVALID);
+				support::fenv::raise_except_if_required(CCM_FE_INVALID);
 				support::fenv::set_errno_if_required(EDOM);
 				return fp_bits::quiet_nan().get_val();
 			}
 
 			if (xbits.is_signaling_nan())
 			{
-				support::fenv::raise_except_if_required(FE_INVALID);
+				support::fenv::raise_except_if_required(CCM_FE_INVALID);
 				return fp_bits::quiet_nan().get_val();
 			}
 
@@ -56,14 +56,14 @@ namespace ccm::_internal::impl
 
 		if (CCM_UNLIKELY(xbits.is_zero()))
 		{
-			support::fenv::raise_except_if_required(FE_DIVBYZERO);
+			support::fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
 			support::fenv::set_errno_if_required(ERANGE);
 			return fp_bits::inf(xbits.sign()).get_val();
 		}
 
 		if (CCM_UNLIKELY(!xbits.is_neg() && x >= 34.8F))
 		{
-			support::fenv::raise_except_if_required(FE_OVERFLOW | FE_INEXACT);
+			support::fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
 			support::fenv::set_errno_if_required(ERANGE);
 			return fp_bits::inf().get_val();
 		}

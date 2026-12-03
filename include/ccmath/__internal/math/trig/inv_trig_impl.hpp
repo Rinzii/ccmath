@@ -135,7 +135,7 @@ namespace ccm::_internal::impl
 		if (CCM_UNLIKELY(bits.is_inf()))
 		{
 			support::fenv::set_errno_if_required(EDOM);
-			support::fenv::raise_except_if_required(FE_INVALID);
+			support::fenv::raise_except_if_required(CCM_FE_INVALID);
 			return fp_bits_t::quiet_nan().get_val();
 		}
 
@@ -143,7 +143,7 @@ namespace ccm::_internal::impl
 		if (ax > static_cast<T>(1))
 		{
 			support::fenv::set_errno_if_required(EDOM);
-			support::fenv::raise_except_if_required(FE_INVALID);
+			support::fenv::raise_except_if_required(CCM_FE_INVALID);
 			return fp_bits_t::quiet_nan().get_val();
 		}
 

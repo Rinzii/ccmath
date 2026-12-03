@@ -19,39 +19,72 @@
 // floating-point arithmetic in round-to-nearest, ties-to-even, so ccmath assumes the same by
 // default. Users who want ccmath's constexpr results to follow a directed rounding mode can define
 // CCM_CONSTEXPR_ROUNDING_MODE to FE_UPWARD, FE_DOWNWARD, or FE_TOWARDZERO before including ccmath.
-#ifndef CCM_CONSTEXPR_ROUNDING_MODE
-	#define CCM_CONSTEXPR_ROUNDING_MODE FE_TONEAREST
-#endif
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::support::fenv
 {
 
+#if defined(CCM_CONSTEXPR_ROUNDING_MODE) && !defined(CCM_CONFIG_HAS_FENV)
+	constexpr int configured_rounding_mode = []() -> int
+	{
+		enum fallback_rounding_mode
+		{
+	#ifndef FE_TONEAREST
+			FE_TONEAREST = -1,
+	#endif
+	#ifndef FE_DOWNWARD
+			FE_DOWNWARD = -2,
+	#endif
+	#ifndef FE_UPWARD
+			FE_UPWARD = -3,
+	#endif
+	#ifndef FE_TOWARDZERO
+			FE_TOWARDZERO = -4,
+	#endif
+		};
+
+		switch (static_cast<int>(CCM_CONSTEXPR_ROUNDING_MODE))
+		{
+		case FE_TONEAREST : return CCM_FE_TONEAREST;
+		case FE_DOWNWARD  : return CCM_FE_DOWNWARD;
+		case FE_UPWARD	  : return CCM_FE_UPWARD;
+		case FE_TOWARDZERO: return CCM_FE_TOWARDZERO;
+		default			  : return CCM_CONSTEXPR_ROUNDING_MODE;
+		}
+	}();
+#else
+	#ifndef CCM_CONSTEXPR_ROUNDING_MODE
+		#define CCM_CONSTEXPR_ROUNDING_MODE CCM_FE_TONEAREST
+	#endif
+
+	constexpr int configured_rounding_mode = CCM_CONSTEXPR_ROUNDING_MODE;
+#endif
+
 	constexpr int constant_eval_rounding_mode() noexcept
 	{
-		return CCM_CONSTEXPR_ROUNDING_MODE;
+		return configured_rounding_mode;
 	}
 
 	namespace internal
 	{
 		inline bool rt_rounding_mode_is_round_up()
 		{
-			return host::get_round() == FE_UPWARD;
+			return host::get_round() == CCM_FE_UPWARD;
 		}
 
 		inline bool rt_rounding_mode_is_round_down()
 		{
-			return host::get_round() == FE_DOWNWARD;
+			return host::get_round() == CCM_FE_DOWNWARD;
 		}
 
 		inline bool rt_rounding_mode_is_round_to_nearest()
 		{
-			return host::get_round() == FE_TONEAREST;
+			return host::get_round() == CCM_FE_TONEAREST;
 		}
 
 		inline bool rt_rounding_mode_is_round_to_zero()
 		{
-			return host::get_round() == FE_TOWARDZERO;
+			return host::get_round() == CCM_FE_TOWARDZERO;
 		}
 
 		inline int rt_get_rounding_mode()
@@ -64,7 +97,7 @@ namespace ccm::_internal::support::fenv
 	{
 		if (is_constant_evaluated())
 		{
-			return constant_eval_rounding_mode() == FE_UPWARD;
+			return constant_eval_rounding_mode() == CCM_FE_UPWARD;
 		}
 
 		return internal::rt_rounding_mode_is_round_up();
@@ -74,7 +107,7 @@ namespace ccm::_internal::support::fenv
 	{
 		if (is_constant_evaluated())
 		{
-			return constant_eval_rounding_mode() == FE_DOWNWARD;
+			return constant_eval_rounding_mode() == CCM_FE_DOWNWARD;
 		}
 
 		return internal::rt_rounding_mode_is_round_down();
@@ -84,7 +117,7 @@ namespace ccm::_internal::support::fenv
 	{
 		if (is_constant_evaluated())
 		{
-			return constant_eval_rounding_mode() == FE_TONEAREST;
+			return constant_eval_rounding_mode() == CCM_FE_TONEAREST;
 		}
 
 		return internal::rt_rounding_mode_is_round_to_nearest();
@@ -94,7 +127,7 @@ namespace ccm::_internal::support::fenv
 	{
 		if (is_constant_evaluated())
 		{
-			return constant_eval_rounding_mode() == FE_TOWARDZERO;
+			return constant_eval_rounding_mode() == CCM_FE_TOWARDZERO;
 		}
 
 		return internal::rt_rounding_mode_is_round_to_zero();

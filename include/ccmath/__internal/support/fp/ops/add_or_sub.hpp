@@ -58,7 +58,7 @@ namespace ccm::_internal::support::fp::op
 			{
 				if (x_bits.is_signaling_nan() || y_bits.is_signaling_nan())
 				{
-					fenv::raise_except_if_required(FE_INVALID);
+					fenv::raise_except_if_required(CCM_FE_INVALID);
 				}
 
 				if (x_bits.is_quiet_nan())
@@ -84,7 +84,7 @@ namespace ccm::_internal::support::fp::op
 				{
 					if (!is_effectively_add)
 					{
-						fenv::raise_except_if_required(FE_INVALID);
+						fenv::raise_except_if_required(CCM_FE_INVALID);
 						return OutFPBits::quiet_nan().get_val();
 					}
 
@@ -105,7 +105,7 @@ namespace ccm::_internal::support::fp::op
 				{
 					switch (fenv::get_rounding_mode())
 					{
-					case FE_DOWNWARD: return OutFPBits::zero(types::Sign::NEG).get_val();
+					case CCM_FE_DOWNWARD: return OutFPBits::zero(types::Sign::NEG).get_val();
 					default			: return OutFPBits::zero(types::Sign::POS).get_val();
 					}
 				}
@@ -141,7 +141,7 @@ namespace ccm::_internal::support::fp::op
 		{
 			switch (fenv::get_rounding_mode())
 			{
-			case FE_DOWNWARD: return OutFPBits::zero(types::Sign::NEG).get_val();
+			case CCM_FE_DOWNWARD: return OutFPBits::zero(types::Sign::NEG).get_val();
 			default			: return OutFPBits::zero(types::Sign::POS).get_val();
 			}
 		}

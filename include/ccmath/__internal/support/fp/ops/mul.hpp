@@ -56,7 +56,7 @@ namespace ccm::_internal::support::fp::op
 			{
 				if (x_bits.is_signaling_nan() || y_bits.is_signaling_nan())
 				{
-					fenv::raise_except_if_required(FE_INVALID);
+					fenv::raise_except_if_required(CCM_FE_INVALID);
 				}
 
 				if (x_bits.is_quiet_nan())
@@ -81,7 +81,7 @@ namespace ccm::_internal::support::fp::op
 				if (y_bits.is_zero())
 				{
 					fenv::set_errno_if_required(EDOM);
-					fenv::raise_except_if_required(FE_INVALID);
+					fenv::raise_except_if_required(CCM_FE_INVALID);
 					return OutFPBits::quiet_nan().get_val();
 				}
 
@@ -93,7 +93,7 @@ namespace ccm::_internal::support::fp::op
 				if (x_bits.is_zero())
 				{
 					fenv::set_errno_if_required(EDOM);
-					fenv::raise_except_if_required(FE_INVALID);
+					fenv::raise_except_if_required(CCM_FE_INVALID);
 					return OutFPBits::quiet_nan().get_val();
 				}
 

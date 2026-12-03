@@ -58,14 +58,14 @@ namespace ccm
 		if (num == static_cast<T>(0))
 		{
 			_internal::support::fenv::set_errno_if_required(ERANGE);
-			_internal::support::fenv::raise_except_if_required(FE_DIVBYZERO);
+			_internal::support::fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
 			return -std::numeric_limits<T>::infinity();
 		}
 
 		if (num < static_cast<T>(0))
 		{
 			_internal::support::fenv::set_errno_if_required(EDOM);
-			_internal::support::fenv::raise_except_if_required(FE_INVALID);
+			_internal::support::fenv::raise_except_if_required(CCM_FE_INVALID);
 			return -std::numeric_limits<T>::quiet_NaN();
 		}
 

@@ -25,7 +25,7 @@ namespace ccm::_internal::support::fp
 	template <typename T>
 	constexpr std::enable_if_t<std::is_floating_point_v<T>, T> signed_zero_for_current_mode() noexcept
 	{
-		if (fenv::get_rounding_mode() == FE_DOWNWARD)
+		if (fenv::get_rounding_mode() == CCM_FE_DOWNWARD)
 		{
 			return T(-0.0);
 		}
@@ -156,9 +156,9 @@ namespace ccm::_internal::support::fp
 	{
 		switch (host_mode)
 		{
-		case FE_DOWNWARD  : return directional_round(val, rounding_mode::eDownward);
-		case FE_UPWARD	  : return directional_round(val, rounding_mode::eUpward);
-		case FE_TOWARDZERO: return directional_round(val, rounding_mode::eTowardZero);
+		case CCM_FE_DOWNWARD  : return directional_round(val, rounding_mode::eDownward);
+		case CCM_FE_UPWARD	  : return directional_round(val, rounding_mode::eUpward);
+		case CCM_FE_TOWARDZERO: return directional_round(val, rounding_mode::eTowardZero);
 		default			  : return directional_round(val, rounding_mode::eToNearest);
 		}
 	}

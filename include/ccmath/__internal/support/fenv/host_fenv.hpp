@@ -60,41 +60,32 @@
 	#include <cfenv>
 #elif defined(CCM_CONFIG_FENV_USE_FENV_H)
 	#include <fenv.h>
+#endif
+
+#if defined(CCM_CONFIG_HAS_FENV)
+	#define CCM_FE_TONEAREST  FE_TONEAREST
+	#define CCM_FE_DOWNWARD	  FE_DOWNWARD
+	#define CCM_FE_UPWARD	  FE_UPWARD
+	#define CCM_FE_TOWARDZERO FE_TOWARDZERO
+	#define CCM_FE_INVALID	  FE_INVALID
+	#define CCM_FE_DIVBYZERO  FE_DIVBYZERO
+	#define CCM_FE_OVERFLOW	  FE_OVERFLOW
+	#define CCM_FE_UNDERFLOW  FE_UNDERFLOW
+	#define CCM_FE_INEXACT	  FE_INEXACT
 #else
 	// No host floating-point environment. Provide fallback FE_* constants so the call sites still
 	// compile. The values are not handed to a host fenv call in this mode, but they have to stay
 	// distinct so that switches on the rounding mode keep working. The values match the common x86
 	// glibc layout for the sake of familiarity.
-	#ifndef FE_TONEAREST
-		#define FE_TONEAREST 0x0000
-	#endif
-	#ifndef FE_DOWNWARD
-		#define FE_DOWNWARD 0x0400
-	#endif
-	#ifndef FE_UPWARD
-		#define FE_UPWARD 0x0800
-	#endif
-	#ifndef FE_TOWARDZERO
-		#define FE_TOWARDZERO 0x0C00
-	#endif
-	#ifndef FE_INVALID
-		#define FE_INVALID 0x01
-	#endif
-	#ifndef FE_DIVBYZERO
-		#define FE_DIVBYZERO 0x04
-	#endif
-	#ifndef FE_OVERFLOW
-		#define FE_OVERFLOW 0x08
-	#endif
-	#ifndef FE_UNDERFLOW
-		#define FE_UNDERFLOW 0x10
-	#endif
-	#ifndef FE_INEXACT
-		#define FE_INEXACT 0x20
-	#endif
-	#ifndef FE_ALL_EXCEPT
-		#define FE_ALL_EXCEPT (FE_INVALID | FE_DIVBYZERO | FE_OVERFLOW | FE_UNDERFLOW | FE_INEXACT)
-	#endif
+	#define CCM_FE_TONEAREST  0x0000
+	#define CCM_FE_DOWNWARD	  0x0400
+	#define CCM_FE_UPWARD	  0x0800
+	#define CCM_FE_TOWARDZERO 0x0C00
+	#define CCM_FE_INVALID	  0x01
+	#define CCM_FE_DIVBYZERO  0x04
+	#define CCM_FE_OVERFLOW	  0x08
+	#define CCM_FE_UNDERFLOW  0x10
+	#define CCM_FE_INEXACT	  0x20
 #endif
 
 // Thin wrappers over the host floating-point environment. This is the only place in ccmath that
@@ -196,7 +187,7 @@ namespace ccm::_internal::support::fenv::host
 
 	inline int get_round()
 	{
-		return FE_TONEAREST;
+		return CCM_FE_TONEAREST;
 	}
 
 	inline int set_round([[maybe_unused]] int rounding_mode)

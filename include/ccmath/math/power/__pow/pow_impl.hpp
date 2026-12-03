@@ -341,10 +341,10 @@ namespace ccm::_internal::gen::impl
 				bool round_up_mag  = false;
 				switch (mode)
 				{
-				case FE_TONEAREST : round_up_mag = frac > 0.5 || (frac == 0.5 && (units & 1) != 0); break;
-				case FE_UPWARD	  : round_up_mag = !neg && inexact; break;
-				case FE_DOWNWARD  : round_up_mag = neg && inexact; break;
-				case FE_TOWARDZERO:
+				case CCM_FE_TONEAREST : round_up_mag = frac > 0.5 || (frac == 0.5 && (units & 1) != 0); break;
+				case CCM_FE_UPWARD	  : round_up_mag = !neg && inexact; break;
+				case CCM_FE_DOWNWARD  : round_up_mag = neg && inexact; break;
+				case CCM_FE_TOWARDZERO:
 				default			  : break;
 				}
 
@@ -482,12 +482,12 @@ namespace ccm::_internal::gen::impl
 				} // exact
 
 				const double rp = next_up(r); // r < 1/sqrt(x) < rp
-				if (mode == FE_UPWARD)
+				if (mode == CCM_FE_UPWARD)
 				{
 					return rp;
 				}
 
-				if (mode != FE_TONEAREST)
+				if (mode != CCM_FE_TONEAREST)
 				{
 					return r;
 				} // toward zero / downward
@@ -651,10 +651,10 @@ namespace ccm::_internal::gen::impl
 					bool round_up_mag  = false;
 					switch (support::fenv::get_rounding_mode())
 					{
-					case FE_TONEAREST : round_up_mag = frac > 0.5 || (frac == 0.5 && (units & 1) != 0); break;
-					case FE_UPWARD	  : round_up_mag = !neg && inexact; break;
-					case FE_DOWNWARD  : round_up_mag = neg && inexact; break;
-					case FE_TOWARDZERO:
+					case CCM_FE_TONEAREST : round_up_mag = frac > 0.5 || (frac == 0.5 && (units & 1) != 0); break;
+					case CCM_FE_UPWARD	  : round_up_mag = !neg && inexact; break;
+					case CCM_FE_DOWNWARD  : round_up_mag = neg && inexact; break;
+					case CCM_FE_TOWARDZERO:
 					default			  : break;
 					}
 
@@ -788,12 +788,12 @@ namespace ccm::_internal::gen::impl
 					if (dd_bits.is_inf())
 					{
 						support::fenv::set_errno_if_required(ERANGE);
-						support::fenv::raise_except_if_required(FE_OVERFLOW);
+						support::fenv::raise_except_if_required(CCM_FE_OVERFLOW);
 					}
 					else if (dd_bits.is_zero() || dd_bits.abs().uintval() < FPBits_t::min_normal().uintval())
 					{
 						support::fenv::set_errno_if_required(ERANGE);
-						support::fenv::raise_except_if_required(FE_UNDERFLOW);
+						support::fenv::raise_except_if_required(CCM_FE_UNDERFLOW);
 					}
 				}
 
@@ -837,13 +837,13 @@ namespace ccm::_internal::gen::impl
 					if (final_bits.is_inf())
 					{
 						support::fenv::set_errno_if_required(ERANGE);
-						support::fenv::raise_except_if_required(FE_OVERFLOW);
+						support::fenv::raise_except_if_required(CCM_FE_OVERFLOW);
 						final = FPBits_t::inf(types::Sign::POS).get_val();
 					}
 					else
 					{
 						support::fenv::set_errno_if_required(ERANGE);
-						support::fenv::raise_except_if_required(FE_UNDERFLOW);
+						support::fenv::raise_except_if_required(CCM_FE_UNDERFLOW);
 						final = 0.0;
 					}
 				}
@@ -851,7 +851,7 @@ namespace ccm::_internal::gen::impl
 						 final_bits.abs().uintval() < FPBits_t::min_subnormal().uintval())
 				{
 					support::fenv::set_errno_if_required(ERANGE);
-					support::fenv::raise_except_if_required(FE_UNDERFLOW);
+					support::fenv::raise_except_if_required(CCM_FE_UNDERFLOW);
 					final = 0.0;
 				}
 			}
@@ -873,7 +873,7 @@ namespace ccm::_internal::gen::impl
 #ifndef _WIN32
 			if (base_bits.is_signaling_nan() || exp_bits.is_signaling_nan())
 			{
-				support::fenv::raise_except_if_required(FE_INVALID);
+				support::fenv::raise_except_if_required(CCM_FE_INVALID);
 			}
 #endif
 
@@ -898,7 +898,7 @@ namespace ccm::_internal::gen::impl
 				if (exp < 0.0)
 				{
 					support::fenv::set_errno_if_required(EDOM);
-					support::fenv::raise_except_if_required(FE_DIVBYZERO);
+					support::fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
 					return FPBits_t::inf(out_is_neg ? Sign::NEG : Sign::POS).get_val();
 				}
 
@@ -940,7 +940,7 @@ namespace ccm::_internal::gen::impl
 			if (base < 0.0 && !is_integer(exp))
 			{
 				support::fenv::set_errno_if_required(EDOM);
-				support::fenv::raise_except_if_required(FE_INVALID);
+				support::fenv::raise_except_if_required(CCM_FE_INVALID);
 				return std::numeric_limits<double>::quiet_NaN();
 			}
 
@@ -999,7 +999,7 @@ namespace ccm::_internal::gen::impl
 							if (r_bits.is_subnormal())
 							{
 								support::fenv::set_errno_if_required(ERANGE);
-								support::fenv::raise_except_if_required(FE_UNDERFLOW);
+								support::fenv::raise_except_if_required(CCM_FE_UNDERFLOW);
 							}
 
 							return r;
@@ -1054,7 +1054,7 @@ namespace ccm::_internal::gen::impl
 						if (r_bits.is_subnormal())
 						{
 							support::fenv::set_errno_if_required(ERANGE);
-							support::fenv::raise_except_if_required(FE_UNDERFLOW);
+							support::fenv::raise_except_if_required(CCM_FE_UNDERFLOW);
 						}
 
 						return r;
