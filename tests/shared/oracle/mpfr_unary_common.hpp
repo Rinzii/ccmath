@@ -12,6 +12,7 @@
 
 #include "mpfr_oracle_harness.hpp"
 #include "oracle_campaign_common.hpp"
+#include "unary_failure_log.hpp"
 
 #include <mpfr.h>
 
@@ -288,6 +289,7 @@ namespace ccm::test::oracle::unary_oracle
 			const T mpfr_expected = reference(inputs, precision, rounding);
 			if (!exceptional_or_zero_match(actual, mpfr_expected))
 			{
+				record_hard_failure(inputs, rounding, actual, mpfr_expected);
 				++summary.failure_count;
 			}
 			return;
@@ -300,6 +302,7 @@ namespace ccm::test::oracle::unary_oracle
 			const T std_expected = std_reference(inputs);
 			if (!exceptional_or_zero_match(actual, std_expected) && !exceptional_or_zero_match(actual, mpfr_expected))
 			{
+				record_hard_failure(inputs, rounding, actual, mpfr_expected);
 				++summary.failure_count;
 			}
 			return;
@@ -324,6 +327,7 @@ namespace ccm::test::oracle::unary_oracle
 		}
 		if (!pass)
 		{
+			record_hard_failure(inputs, rounding, actual, mpfr_expected);
 			++summary.failure_count;
 		}
 		else if (distance > 0)

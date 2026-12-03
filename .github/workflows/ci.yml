@@ -51,15 +51,31 @@ jobs:
   baseline:
     needs: scope
     if: needs.scope.outputs.native == 'true'
-    uses: ./.github/workflows/native.yml
-    with:
-      runner: ubuntu-24.04
-      compiler: g++-14
-      family: GNU
-      arch: x64
-      standard: '17'
-      profile: Release
-      mode: default
+    name: C++17 compile (${{ matrix.compiler }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, compiler: g++-14}
+          - {runner: ubuntu-24.04, compiler: clang++-18}
+          - {runner: windows-2022, compiler: cl}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+
+      - if: runner.os == 'Linux'
+        env:
+          CXX: ${{ matrix.compiler }}
+        run: '"$CXX" -std=c++17 -Iinclude -c .github/ci/builtin_bit_cast_floor.cpp'
+
+      - if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cl /nologo /std:c++17 /Zc:__cplusplus /permissive- /EHsc /Iinclude /c .github\ci\builtin_bit_cast_floor.cpp
 
   ready:
     needs: [scope, lint, actionlint, baseline]
@@ -124,6 +140,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libmpfr-dev libgmp-dev pkg-config
       - env:
+          FULL: ${{ needs.scope.outputs.full }}
           EXAMPLES: ${{ needs.scope.outputs.examples }}
           BENCHMARKS: ${{ needs.scope.outputs.benchmarks }}
           SHOWCASE: ${{ needs.scope.outputs.showcase }}
@@ -195,7 +212,7 @@ jobs:
       contents: read
       actions: read
     if: always()
-    needs: [scope, lint, actionlint, baseline, ready, linux, macos, windows, integration, programs, fuzz, proofs, compilers, architectures]
+    needs: [scope, lint, actionlint, baseline, ready, linux, macos, windows, deterministic, integration, programs, fuzz, proofs, compilers, architectures]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:

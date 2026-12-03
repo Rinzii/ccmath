@@ -14,11 +14,21 @@
 
 #include <gtest/gtest.h>
 
+#include <ccmath/__internal/predef/has_builtin.hpp>
+
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <ios>
 #include <limits>
 #include <type_traits>
+
+#if (CCM_HAS_BUILTIN(__builtin_FILE) && CCM_HAS_BUILTIN(__builtin_LINE)) || (defined(_MSC_VER) && !defined(__clang__) && _MSC_VER >= 1927)
+	#define CCM_TEST_CALLER const char *caller_file = __builtin_FILE(), int caller_line = __builtin_LINE()
+#else
+	#define CCM_TEST_CALLER const char *caller_file = "", int caller_line = 0
+#endif
+#define CCM_TEST_TRACE_CALLER " caller=" << caller_file << ':' << caller_line
 
 namespace ccm::test
 {
@@ -27,9 +37,22 @@ namespace ccm::test
 	inline constexpr int64_t kMaxAllowedUlp = 4;
 
 	template <typename T>
-	void ExpectSameFloatingAsStd(T actual, T expected, int64_t max_ulp = kMaxAllowedUlp)
+	constexpr const char * ComparisonType()
+	{
+		return std::is_same_v<T, double> ? "double" : std::is_same_v<T, float> ? "float" : std::is_same_v<T, long double> ? "long_double" : "other";
+	}
+
+	template <typename T>
+	::testing::Message UnaryComparisonTrace(T input, const char * caller_file, int caller_line)
+	{
+		return ::testing::Message() << "unary=" << ComparisonType<T>() << " input=" << std::hexfloat << input << CCM_TEST_TRACE_CALLER;
+	}
+
+	template <typename T>
+	void ExpectSameFloatingAsStd(T actual, T expected, int64_t max_ulp = kMaxAllowedUlp, CCM_TEST_CALLER)
 	{
 		static_assert(std::is_floating_point_v<T>, "T must be floating-point");
+		SCOPED_TRACE(::testing::Message() << "comparison=" << ComparisonType<T>() << CCM_TEST_TRACE_CALLER);
 
 		if (std::isnan(expected))
 		{
@@ -59,8 +82,9 @@ namespace ccm::test
 	}
 
 	template <typename T, typename CcmFn, typename StdFn>
-	void ExpectUlpUnaryVsStd(T input, CcmFn ccm_fn, StdFn std_fn, int64_t max_ulp = kMaxAllowedUlp)
+	void ExpectUlpUnaryVsStd(T input, CcmFn ccm_fn, StdFn std_fn, int64_t max_ulp = kMaxAllowedUlp, CCM_TEST_CALLER)
 	{
+		SCOPED_TRACE(UnaryComparisonTrace(input, caller_file, caller_line));
 		ExpectSameFloatingAsStd(ccm_fn(input), std_fn(input), max_ulp);
 	}
 

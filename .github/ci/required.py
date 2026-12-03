@@ -10,7 +10,7 @@ if scope["result"] != "success":
 outputs = scope["outputs"]
 groups = {
     ("code",): ["lint", "actionlint", "ready"],
-    ("native",): ["baseline", "linux", "macos", "windows", "integration"],
+    ("native",): ["baseline", "linux", "macos", "windows", "deterministic", "integration"],
     ("math",): ["fuzz", "proofs"],
     ("compilers",): ["compilers"],
     ("full",): ["architectures"],
@@ -23,6 +23,7 @@ for keys, names in groups.items():
         enabled = outputs.get(key)
         if enabled not in {"true", "false"}:
             sys.exit(f"Missing CI scope: {key}")
+
         if os.environ["GITHUB_EVENT_NAME"] != "pull_request" and enabled != "true":
             sys.exit(f"Full CI required: {key}")
 

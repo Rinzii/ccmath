@@ -15,6 +15,17 @@ permissions:
   contents: read
 
 jobs:
+  gcc:
+    uses: ./.github/workflows/native.yml
+    with:
+      runner: ubuntu-24.04
+      compiler: g++-14
+      family: GNU
+      arch: x64
+      standard: '17'
+      profile: Release
+      mode: default
+
   arm64:
     uses: ./.github/workflows/native.yml
     with:
@@ -22,7 +33,7 @@ jobs:
       compiler: clang++-18
       family: Clang
       arch: arm64
-      standard: '20'
+      standard: ${{ inputs.full && '20' || '26' }}
       profile: Debug
       mode: default
 
@@ -79,6 +90,7 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
           persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && 2 || 1 }}
 
       - name: Install oracle dependencies
         run: |
@@ -87,15 +99,18 @@ jobs:
           bash tools/coremath/build_prefix.sh "$GITHUB_WORKSPACE/coremath-prefix"
 
       - name: Run numerical campaigns
+        id: validation
         shell: bash
         env:
+          CI_COMPARISON_BUILD_DIR: build-rigorous
+          CI_MAIN_BASE: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.base.sha || '' }}
           CXX: clang++-18
           MODE: ${{ matrix.mode }}
           FULL: ${{ inputs.full }}
         run: |
           options=()
-          if [[ "$FULL" != true ]]; then options+=(--quick); fi
-          python3 .github/ci/native-oracles.py "$MODE" "${options[@]}"
+          if [[ "$FULL" != true ]]; then options+=(--quick --standard 26); fi
+          python3 .github/ci/compare-main.py native-oracles.py "$MODE" "${options[@]}"
 
       - name: Save oracle results
         if: '!cancelled()'
@@ -104,6 +119,7 @@ jobs:
           name: oracles-${{ runner.os }}-${{ matrix.mode }}
           path: |
             build-rigorous/oracle-logs
+            ${{ steps.validation.outputs.comparison_dir }}
             build-rigorous/oracle-runs
             build-rigorous/Testing/Temporary/LastTest.log
           if-no-files-found: ignore

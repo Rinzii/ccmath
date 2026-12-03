@@ -23,6 +23,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Test CI scripts
+        run: python3 -m unittest discover -s .github/ci -p 'test_*.py'
+
       - name: Run actionlint
         run: |
           archive="$RUNNER_TEMP/actionlint.tar.gz"
