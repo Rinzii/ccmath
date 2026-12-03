@@ -38,13 +38,6 @@ double get_std_rem(double x, double y)
 	return remainder;
 }
 
-int get_std_quo(double x, double y)
-{
-	int quotient{0};
-	std::remquo(x, y, &quotient);
-	return quotient;
-}
-
 TEST(CcmathBasicTests, Remquo)
 {
 	// Test that remquo can be uses in a static_assert
