@@ -12,6 +12,7 @@
 
 #include "ccmath/__internal/math/expo/exp_double_impl.hpp"
 #include "ccmath/__internal/math/expo/exp_float_impl.hpp"
+#include "ccmath/__internal/support/fp/fp_bits.hpp"
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal
@@ -25,6 +26,17 @@ namespace ccm::_internal
 	constexpr double expm1_double(double num) noexcept
 	{
 		return impl::expm1_double_impl(num);
+	}
+
+	[[nodiscard]] constexpr long double expm1_long_double(long double num) noexcept
+	{
+#ifndef CCM_CONFIG_DETERMINISTIC
+		if (support::fp::FPBits<long double>(num).is_finite() && num <= -512.0L)
+		{
+			return impl::expm1_large_negative<long double>();
+		}
+#endif
+		return static_cast<long double>(expm1_double(static_cast<double>(num)));
 	}
 
 } // namespace ccm::_internal

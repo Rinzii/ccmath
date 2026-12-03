@@ -60,7 +60,7 @@ namespace ccm::_internal::gen
 				}
 			}
 
-			return static_cast<T>(_internal::expm1_double(static_cast<double>(num)));
+			return _internal::expm1_long_double(num);
 		}
 	}
 
