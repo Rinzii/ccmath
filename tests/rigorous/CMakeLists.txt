@@ -50,6 +50,10 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/config/OracleCampaignRegistry.cm
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/helpers/CcmOracleHelpers.cmake)
 ccmath_apply_oracle_registries(${CCMATH_ORACLE_LOG_DIR})
 
+if (TARGET ccmath-rigorous-mpfr-powl AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND NOT MSVC)
+    target_compile_options(ccmath-rigorous-mpfr-powl PRIVATE -Wno-error=unneeded-internal-declaration)
+endif ()
+
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/helpers/CcmOptionalTooling.cmake)
 ccmath_add_pow_proof_smoke_target()
 ccmath_add_pow_proof_ulp_aspiration_target()

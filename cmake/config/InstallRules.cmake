@@ -2,7 +2,6 @@ if (NOT DEFINED CCMATH_ROOT_DIR)
     message(FATAL_ERROR "CCMATH_ROOT_DIR not defined in cmake for install rules!")
 endif ()
 
-include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
 install(DIRECTORY

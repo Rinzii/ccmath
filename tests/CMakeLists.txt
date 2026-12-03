@@ -19,7 +19,6 @@ target_link_libraries(ccmath-test
 )
 
 target_include_directories(ccmath-test PUBLIC
-        ${Abseil_INCLUDE_DIRS}
         ${CMAKE_CURRENT_SOURCE_DIR}/shared
         ${CMAKE_CURRENT_SOURCE_DIR}
 )

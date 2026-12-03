@@ -1,113 +1,64 @@
 name: lint
 
 on:
-  push:
-    tags-ignore:
-      - v*.*
-    branches:
-      - '**'
-    paths:
-      - '.clang-format'
-      - '.github/actions/install-clang-format/**'
-      - '.github/workflows/lint.yml'
-      - '**/*.hpp'
-      - '**/*.cpp'
-      - '**/*.h'
-      - 'tools/apply_format.sh'
-      - 'tools/clang_format_version'
-      - 'tools/ensure_format.sh'
-      - 'tools/clang_tidy_version'
-      - 'tools/install_clang_tidy_linux.sh'
-      - 'tools/run_clang_tidy.sh'
-      - '.clang-tidy'
-  pull_request:
-    branches:
-      - '**'
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: lint-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  format_check:
-    if: github.event_name == 'pull_request'
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+  quality:
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+      matrix:
+        include:
+          - check: format_check
+            tool: clang-format
+          - check: clang_tidy
+            tool: clang-tidy
 
-      - uses: ./.github/actions/install-clang-format
-
-      - name: Check clang-format
-        run: bash tools/ensure_format.sh
-
-  format_autofix:
-    if: github.event_name == 'push'
-    permissions:
-      contents: write
-    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
-          ref: ${{ github.ref_name }}
-          fetch-depth: 0
+          persist-credentials: false
 
-      - uses: ./.github/actions/install-clang-format
+      - name: Restore pinned LLVM tool
+        id: cache
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae
+        with:
+          path: .ci-cache/llvm
+          key: quality-llvm-x64-${{ matrix.tool }}-${{ hashFiles('.github/ci/quality-llvm.sh', 'tools/clang_format_version', 'tools/clang_tidy_version') }}
+
+      - name: Install pinned LLVM tool
+        env:
+          TOOL: ${{ matrix.tool }}
+        run: |
+          bash .github/ci/quality-llvm.sh "$TOOL" "$PWD/.ci-cache/llvm"
+          echo "$PWD/.ci-cache/llvm/bin" >> "$GITHUB_PATH"
+
+      - name: Save trusted tool cache
+        if: github.event_name == 'push' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae
+        with:
+          path: .ci-cache/llvm
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
       - name: Check clang-format
-        id: check_format
+        if: matrix.tool == 'clang-format'
         run: bash tools/ensure_format.sh
-        continue-on-error: true
-
-      - name: Apply clang-format
-        if: steps.check_format.outcome == 'failure'
-        run: bash tools/apply_format.sh
-
-      - name: Commit clang-format fixes
-        if: steps.check_format.outcome == 'failure'
-        run: |
-          if git diff --quiet -- '*.hpp' '*.cpp' '*.h'; then
-            echo "No formatting changes to commit."
-            exit 0
-          fi
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add '*.hpp' '*.cpp' '*.h'
-          git commit -m "ci: apply clang-format"
-          git push origin HEAD:${{ github.ref_name }}
-
-      - name: Verify clang-format after auto-fix
-        if: steps.check_format.outcome == 'failure'
-        run: bash tools/ensure_format.sh
-
-  clang_tidy:
-    if: github.event_name == 'pull_request'
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-
-      - name: Install dependencies
-        run: sudo apt-get update -qq && sudo apt-get install -yqq --no-install-recommends ninja-build
-
-      - name: Install clang-tidy
-        run: bash tools/install_clang_tidy_linux.sh
 
       - name: Configure for compile database
-        run: >
+        if: matrix.tool == 'clang-tidy'
+        run: >-
           cmake -S . -B build-tidy -G Ninja
-          -DCCMATH_BUILD_TESTS=ON
-          -DCCMATH_BUILD_SIMPLE_TESTS=ON
+          -DCCMATH_BUILD_TESTS=ON -DCCMATH_BUILD_SIMPLE_TESTS=ON
           -DCCMATH_BUILD_RIGOROUS_TESTS=OFF
-          -DCCMATH_ENABLE_MPFR_TESTS=OFF
-          -DCCMATH_ENABLE_SEARCH_TOOLS=OFF
           -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 
       - name: Run clang-tidy
-        run: bash tools/run_clang_tidy.sh build-tidy/compile_commands.json
+        if: matrix.tool == 'clang-tidy'
+        run: bash .github/ci/quality-tidy.sh build-tidy/compile_commands.json

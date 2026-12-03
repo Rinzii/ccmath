@@ -4,27 +4,6 @@
 
 include_guard(GLOBAL)
 
-function(_ccmath_oracle_test_requires TEST_PREFIX OUT_VAR)
-    set(_requires_var ${TEST_PREFIX}_REQUIRES)
-    if (DEFINED ${_requires_var})
-        set(${OUT_VAR} ${${_requires_var}} PARENT_SCOPE)
-    else ()
-        set(${OUT_VAR} "" PARENT_SCOPE)
-    endif ()
-endfunction()
-
-function(_ccmath_oracle_test_condition_ok REQUIRES_EXPR)
-    if (REQUIRES_EXPR STREQUAL "")
-        set(_ok TRUE PARENT_SCOPE)
-        return ()
-    endif ()
-    if (${REQUIRES_EXPR})
-        set(_ok TRUE PARENT_SCOPE)
-    else ()
-        set(_ok FALSE PARENT_SCOPE)
-    endif ()
-endfunction()
-
 function(_ccmath_oracle_register_ctest BACKEND TEST_ID LOG_DIR)
     set(_prefix CCMATH_ORACLE_${BACKEND}_TEST_${TEST_ID})
 
@@ -35,10 +14,10 @@ function(_ccmath_oracle_register_ctest BACKEND TEST_ID LOG_DIR)
         message(FATAL_ERROR "Oracle registry: missing ${_prefix}_TARGET")
     endif ()
 
-    _ccmath_oracle_test_requires(${_prefix} _requires)
-    _ccmath_oracle_test_condition_ok("${_requires}" _register)
-    if (NOT _register)
-        return ()
+    if (DEFINED ${_prefix}_REQUIRES)
+        if (NOT (${${_prefix}_REQUIRES}))
+            return ()
+        endif ()
     endif ()
 
     set(_ctest_args)

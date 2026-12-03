@@ -1,14 +1,11 @@
 name: fuzz
 
 on:
-  push:
-    tags-ignore:
-      - v*.*
-    branches:
-      - '**'
-  pull_request:
-    branches:
-      - '**'
+  workflow_call:
+    inputs:
+      full:
+        type: boolean
+        required: true
   schedule:
     # Nightly deep campaign (corpus-accumulating, artifact-uploading).
     - cron: '0 5 * * *'
@@ -26,16 +23,20 @@ jobs:
   #  - default: public dispatch (libm-backed transcendentals + complete kernels)
   #  - generic: the in-house kernels directly, the high-value differential target
   libfuzzer-smoke:
+    if: inputs.full || github.event_name != 'schedule'
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
+        os: ${{ fromJSON((inputs.full || github.event_name == 'workflow_dispatch') && '["ubuntu-24.04","macos-15"]' || '["ubuntu-24.04"]') }}
         fuzz_mode: [default, generic]
 
     runs-on: ${{ matrix.os }}
 
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
 
       - name: Install dependencies (macOS)
         if: runner.os == 'macOS'
@@ -68,36 +69,40 @@ jobs:
             -DCCMATH_FUZZ_GENERIC=${{ matrix.fuzz_mode == 'generic' && 'ON' || 'OFF' }}
 
       - name: Build fuzz targets
-        run: cmake --build --preset=build-ninja-fuzz-debug
+        run: cmake --build out/build/ninja/ninja-fuzz-debug --config Debug --target ccmath-fuzz-all
 
       - name: Fuzz smoke tests
-        run: ctest --preset=test-ninja-fuzz-debug -C Debug --output-on-failure
+        run: |
+          ctest --preset=test-ninja-fuzz-debug -C Debug -L fuzz --output-on-failure --no-tests=error --output-junit "$RUNNER_TEMP/fuzz.xml"
+          python3 .github/ci/quality-fuzz.py "$RUNNER_TEMP/fuzz.xml"
 
       - name: Upload crash artifacts
         if: failure()
         uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
         with:
           name: fuzz-crashes-${{ matrix.os }}-${{ matrix.fuzz_mode }}
-          path: out/build/ninja/ninja-fuzz-debug/fuzzing/artifacts/**/crash-*
+          path: out/build/ninja/ninja-fuzz-debug/fuzzing/artifacts/
           if-no-files-found: ignore
 
   # Nightly discovery: long campaigns with a persistent corpus. Non-blocking, since this is
   # where new kernel bugs surface; reproducers are uploaded for triage.
   libfuzzer-campaign:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.workflow == 'fuzz' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     strategy:
       fail-fast: false
       matrix:
         fuzz_mode: [default, generic]
 
-    runs-on: ubuntu-latest
-    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
     env:
       CCMATH_FUZZ_MAX_TOTAL_TIME: 120
       CCMATH_FUZZ_KEEP_CORPUS: 1
 
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
 
       - name: Install dependencies
         run: >
@@ -121,9 +126,6 @@ jobs:
             -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld-18" \
             -DCCMATH_FUZZ_GENERIC=${{ matrix.fuzz_mode == 'generic' && 'ON' || 'OFF' }}
 
-      - name: Build fuzz targets
-        run: cmake --build --preset=build-ninja-fuzz-debug
-
       - name: Run fuzz campaign
         run: cmake --build --preset=build-ninja-fuzz-debug --target ccmath-fuzz-campaign-all
 
@@ -132,5 +134,5 @@ jobs:
         uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
         with:
           name: fuzz-campaign-crashes-${{ matrix.fuzz_mode }}
-          path: out/build/ninja/ninja-fuzz-debug/fuzzing/artifacts/**/crash-*
+          path: out/build/ninja/ninja-fuzz-debug/fuzzing/artifacts/
           if-no-files-found: ignore

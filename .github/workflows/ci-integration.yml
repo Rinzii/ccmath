@@ -1,21 +1,21 @@
 name: ci-integration
 
 on:
-  push:
-    tags-ignore:
-      - v*.*
-    branches:
-      - '**'
-  pull_request:
-    branches:
-      - '**'
+  workflow_call:
+    inputs:
+      full:
+        type: boolean
+        required: true
 
 permissions:
   contents: read
 
 jobs:
   vendored-integration:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      CONSUMER_WORKSPACE: ${{ github.workspace }}/out/ci-consumers
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411 # v2.19.4
@@ -23,63 +23,48 @@ jobs:
           egress-policy: audit
 
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
 
-      - name: Install dependencies
+      - name: Install Meson and Premake
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -yqq --no-install-recommends ninja-build meson
+          sudo apt-get install -yqq --no-install-recommends meson ninja-build
+          archive="$RUNNER_TEMP/premake.tar.gz"
+          curl --fail --location --retry 1 --output "$archive" https://github.com/premake/premake-core/releases/download/v5.0.0-beta8/premake-5.0.0-beta8-linux.tar.gz
+          echo "63edd3e7461eebdd45b500a3c7e8ad4e7a67d68f230010f9a97cbb71b4ec59c8  $archive" | sha256sum --check
+          tar -xf "$archive" -C "$RUNNER_TEMP" premake5
+          chmod +x "$RUNNER_TEMP/premake5"
+          "$RUNNER_TEMP/premake5" --version
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
 
-      - name: Cache premake5
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
-        with:
-          path: .ci-cache/premake
-          key: premake-5.0.0-beta8-linux
+      - name: Prepare consumer projects
+        id: prepare
+        run: bash .github/ci/quality-consumers.sh prepare "$CONSUMER_WORKSPACE"
 
-      - name: Install premake5
-        env:
-          PREMAKE_CACHE_DIR: ${{ github.workspace }}/.ci-cache/premake
-        run: |
-          mkdir -p .ci-cache/premake
-          bash tools/install_premake5_linux.sh .ci-cache/premake
-          sudo install -m 755 .ci-cache/premake/premake5 /usr/local/bin/premake5
+      - name: Compare shipped wrappers with freshly generated files
+        run: bash .github/ci/quality-consumers.sh drift "$CONSUMER_WORKSPACE"
 
-      - name: Configure CCMath with CMake
-        run: |
-          cmake --preset ninja-clang-debug \
-            -DCCMATH_BUILD_TESTS=OFF \
-            -DCCMATH_BUILD_EXAMPLES=OFF \
-            -DCCMATH_BUILD_BENCHMARKS=OFF
+      - name: Test the installed CMake package
+        if: "!cancelled() && steps.prepare.outcome == 'success'"
+        run: bash .github/ci/quality-consumers.sh installed "$CONSUMER_WORKSPACE"
 
-      - name: Generate secondary build manifest
-        run: cmake --build out/build/ninja/ninja-clang-debug --target ccmath-generate-secondary-builds
+      - name: Test the vendored CMake target
+        if: "!cancelled() && steps.prepare.outcome == 'success'"
+        run: bash .github/ci/quality-consumers.sh vendored "$CONSUMER_WORKSPACE"
 
-      - name: Verify secondary build markers
-        run: |
-          python3 tools/gen_secondary_builds.py \
-            --check \
-            --manifest out/build/ninja/ninja-clang-debug/ccmath-build-manifest.json \
-            --source-dir . \
-            --output-dir out/build/ninja/ninja-clang-debug/gen-secondary
+      - name: Test the Meson subproject
+        if: "!cancelled() && steps.prepare.outcome == 'success'"
+        run: bash .github/ci/quality-consumers.sh meson "$CONSUMER_WORKSPACE"
 
-      - name: Prepare vendored CCMath tree
-        run: bash tools/integration/prepare_vendored_tree.sh out/build/ninja/ninja-clang-debug
+      - name: Compile the freestanding C++17 consumer
+        if: "!cancelled() && inputs.full && steps.prepare.outcome == 'success'"
+        run: bash .github/ci/quality-consumers.sh freestanding "$CONSUMER_WORKSPACE"
 
-      - name: CMake vendored integration
-        working-directory: integration/vendored-consumer
-        run: |
-          cmake -B build-cmake -G Ninja -DCMAKE_BUILD_TYPE=Debug
-          cmake --build build-cmake
-          ./build-cmake/vendored-ccmath-consumer
+      - name: Test the hosted extension option
+        if: "!cancelled() && inputs.full && steps.prepare.outcome == 'success'"
+        run: bash .github/ci/quality-consumers.sh extensions "$CONSUMER_WORKSPACE"
 
-      - name: Meson vendored integration
-        run: |
-          meson setup integration/vendored-consumer/build-meson integration/vendored-consumer
-          meson compile -C integration/vendored-consumer/build-meson
-          ./integration/vendored-consumer/build-meson/vendored-ccmath-consumer
-
-      - name: Premake vendored integration
-        working-directory: integration/vendored-consumer
-        run: |
-          premake5 gmake
-          make config=debug
-          ./bin/Debug/vendored-ccmath-consumer
+      - name: Test the Premake module
+        if: "!cancelled() && steps.prepare.outcome == 'success'"
+        run: bash .github/ci/quality-consumers.sh premake "$CONSUMER_WORKSPACE"

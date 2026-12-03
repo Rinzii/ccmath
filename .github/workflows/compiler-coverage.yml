@@ -1,0 +1,125 @@
+name: Compiler coverage
+
+on:
+  workflow_call:
+    inputs:
+      full:
+        type: boolean
+        default: true
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Include current releases and legacy qualification
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.inventory.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+      - id: inventory
+        env:
+          SCOPE: ${{ (inputs.full || github.event_name == 'schedule') && 'full' || 'floors' }}
+        run: echo "matrix=$(python3 .github/ci/compiler-matrix.py "$SCOPE")" >> "$GITHUB_OUTPUT"
+
+  linux:
+    name: ${{ matrix.family }} ${{ matrix.version }} (${{ matrix.family == 'edg-default' && matrix.profile == 'current' && 'current qualification' || matrix.profile }})
+    needs: inventory
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.inventory.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+      - id: host
+        run: echo "abi=$(g++ -dumpfullversion)-$(getconf GNU_LIBC_VERSION | tr ' ' '-')" >> "$GITHUB_OUTPUT"
+      - id: restore
+        if: matrix.family != 'aocc' && matrix.family != 'icx'
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae
+        with:
+          path: ${{ runner.temp }}/compiler-cache
+          key: compiler-${{ matrix.runner }}-${{ runner.arch }}-${{ steps.host.outputs.abi }}-${{ matrix.family }}-${{ matrix.version }}-${{ hashFiles('.github/ci/compiler-linux.sh', '.github/ci/compiler-edg.sh', '.github/ci/compiler-extract-llvm.py') }}
+      - env:
+          FAMILY: ${{ matrix.family }}
+          VERSION: ${{ matrix.version }}
+          PROFILE: ${{ matrix.profile }}
+        run: bash .github/ci/compiler-linux.sh "$FAMILY" "$VERSION" "$PROFILE"
+      - if: >-
+          success() && steps.restore.outcome == 'success' && steps.restore.outputs.cache-hit != 'true' &&
+          (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+          github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae
+        with:
+          path: ${{ runner.temp }}/compiler-cache
+          key: ${{ steps.restore.outputs.cache-primary-key }}
+
+  windows:
+    name: MSVC ${{ matrix.version }} (${{ matrix.profile }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON((inputs.full || github.event_name == 'schedule') && '[{"version":"19.27","profile":"floor","runner":"windows-2022"},{"version":"19.52","profile":"current","runner":"windows-2025-vs2026"}]' || '[{"version":"19.27","profile":"floor","runner":"windows-2022"}]') }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+      - env:
+          VERSION: ${{ matrix.version }}
+          PROFILE: ${{ matrix.profile }}
+        shell: pwsh
+        run: .github/ci/compiler-windows.ps1 $env:VERSION $env:PROFILE
+
+  apple:
+    name: Apple Clang (Xcode 27.2)
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+      - run: |
+          test "$(xcodebuild -version)" = "$(printf 'Xcode 27.2\nBuild version 27B52')"
+          SDKROOT=$(xcrun --show-sdk-path)
+          export SDKROOT
+          python3 .github/ci/compiler-check.py apple 21.0.0 "$(xcrun --find clang++)" --run-consumer
+
+  legacy-apple:
+    name: Apple Clang 12.0 qualification
+    if: >-
+      inputs.full && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: macos-15-intel
+    environment: legacy-xcode12
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+      - env:
+          ARCHIVE_URL: ${{ secrets.CCMATH_XCODE12_ARCHIVE_URL }}
+          ARCHIVE_SHA256: ${{ vars.CCMATH_XCODE12_ARCHIVE_SHA256 }}
+        run: bash .github/ci/compiler-legacy-apple.sh
+
+  release-pins:
+    name: Check compiler release pins
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+      - run: python3 .github/ci/compiler-releases.py

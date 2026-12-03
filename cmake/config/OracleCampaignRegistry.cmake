@@ -20,7 +20,7 @@ set(CCMATH_ORACLE_MPFR_mpfr_pow_double_CTESTS mpfr_pow_double_public mpfr_pow_do
 
 set(CCMATH_ORACLE_MPFR_TEST_mpfr_pow_double_public_NAME ccmath-rigorous-mpfr-pow)
 set(CCMATH_ORACLE_MPFR_TEST_mpfr_pow_double_public_TARGET ccmath-rigorous-mpfr-pow)
-set(CCMATH_ORACLE_MPFR_TEST_mpfr_pow_double_public_REQUIRES "NOT CCMATH_TEST_DISABLE_RUNTIME_BUILTIN")
+set(CCMATH_ORACLE_MPFR_TEST_mpfr_pow_double_public_REQUIRES NOT CCMATH_TEST_DISABLE_RUNTIME_BUILTIN)
 set(CCMATH_ORACLE_MPFR_TEST_mpfr_pow_double_public_TIMEOUT 600)
 set(CCMATH_ORACLE_MPFR_TEST_mpfr_pow_double_public_LABELS rigorous mpfr)
 set(CCMATH_ORACLE_MPFR_TEST_mpfr_pow_double_public_ARGS --mode=quick --path=public_default)

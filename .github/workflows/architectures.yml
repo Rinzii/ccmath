@@ -1,0 +1,113 @@
+name: Architecture coverage
+
+on:
+  workflow_call:
+    inputs:
+      full:
+        type: boolean
+        default: true
+  schedule:
+    - cron: '38 5 * * 2'
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    if: inputs.full || github.event_name == 'schedule'
+    name: Linux ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(inputs.full && '["s390x-linux-gnu","arm-linux-gnueabihf"]' || '["riscv64-linux-gnu"]') }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+
+      - name: Install cross compiler and emulator
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y "g++-$TARGET" googletest qemu-user
+
+      - name: Run target tests
+        env:
+          TARGET: ${{ matrix.target }}
+        run: bash .github/ci/arch-linux.sh "$TARGET"
+
+  freebsd:
+    name: FreeBSD amd64
+    if: github.event_name == 'schedule' && !inputs.full
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+
+      - uses: cross-platform-actions/action@30cde56b87a128507bebea9531205087890ee360
+        with:
+          operating_system: freebsd
+          version: '14.4'
+          architecture: x86-64
+          sync_files: runner-to-vm
+
+      - name: Build and run consumer
+        shell: cpa.sh {0}
+        run: |
+          set -eu
+          test "$(uname -s)" = FreeBSD
+          test "$(uname -m)" = amd64
+          c++ --version
+          c++ -std=c++17 -Iinclude .github/ci/builtin_bit_cast_floor.cpp integration/vendored-consumer/main.cpp -o /tmp/ccmath-consumer
+          /tmp/ccmath-consumer
+
+  iphone:
+    name: iPhone arm64
+    if: github.event_name == 'schedule' && !inputs.full
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+
+      - name: Link device and simulator consumers
+        run: |
+          for sdk in iphoneos iphonesimulator; do
+            target=arm64-apple-ios15.0
+            if [[ "$sdk" == iphonesimulator ]]; then
+              target+=-simulator
+            fi
+
+            xcrun --sdk "$sdk" clang++ -target "$target" -isysroot "$(xcrun --sdk "$sdk" --show-sdk-path)" \
+              -std=c++17 -Iinclude .github/ci/builtin_bit_cast_floor.cpp integration/vendored-consumer/main.cpp -o "$RUNNER_TEMP/$sdk"
+          done
+
+      - name: Run on iPhone simulator
+        run: |
+          device=$(xcrun simctl list devices available --json | jq -er 'first(.devices | to_entries[] | select(.key | contains("SimRuntime.iOS-")) | .value[] | select(.deviceTypeIdentifier | contains("SimDeviceType.iPhone-")) | .udid)')
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl spawn "$device" "$RUNNER_TEMP/iphonesimulator"
+
+  android:
+    name: Android arm64 NDK link
+    if: github.event_name == 'schedule' && !inputs.full
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+
+      - name: Link Android API 24 consumer
+        run: |
+          bin="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          "$bin/aarch64-linux-android24-clang++" --version
+          "$bin/aarch64-linux-android24-clang++" -std=c++17 -Iinclude .github/ci/builtin_bit_cast_floor.cpp \
+            integration/vendored-consumer/main.cpp -o "$RUNNER_TEMP/android-consumer"
+          "$bin/llvm-readelf" -h "$RUNNER_TEMP/android-consumer"

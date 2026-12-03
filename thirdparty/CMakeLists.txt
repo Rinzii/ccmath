@@ -7,8 +7,6 @@ include(FetchContent)
 #
 set(CCMATH_BENCHMARK_VERSION v1.9.1)
 set(CCMATH_GTEST_VERSION v1.15.2)
-set(CCMATH_ABSEIL_VERSION 20240722.0)
-set(CCMATH_RE2_VERSION 2024-07-02)
 
 
 #
@@ -27,21 +25,13 @@ if (CCMATH_BUILD_BENCHMARKS OR CCMATH_BUILD_SHOWCASE)
     FetchContent_MakeAvailable(benchmark)
 endif ()
 
-#
-# Fetch Abseil, RE2, GTest if building tests
-#
 if (CCMATH_BUILD_TESTS)
-    # Abseil config
     if (CCMATH_DESIRED_CXX_STANDARD AND NOT CMAKE_CXX_STANDARD)
         string(REGEX REPLACE "cxx_std_" "" _ccmath_requested_cxx_std "${CCMATH_DESIRED_CXX_STANDARD}")
         set(CMAKE_CXX_STANDARD "${_ccmath_requested_cxx_std}")
         set(CMAKE_CXX_STANDARD_REQUIRED ON)
         set(CMAKE_CXX_EXTENSIONS OFF)
     endif ()
-    set(ABSL_PROPAGATE_CXX_STD ON)
-    set(ABSL_BUILD_TESTING OFF CACHE BOOL "" FORCE)
-    set(ABSL_BUILD_TEST_HELPERS OFF CACHE BOOL "" FORCE)
-    set(ABSL_ENABLE_INSTALL ON)
 
     # GTest config
     if (WIN32)
@@ -53,29 +43,15 @@ if (CCMATH_BUILD_TESTS)
     set(gtest_build_samples OFF)
     set(gtest_build_tests OFF)
 
-    # --- Abseil ---
-    FetchContent_Declare(
-            abseil
-            GIT_REPOSITORY https://github.com/abseil/abseil-cpp.git
-            GIT_TAG ${CCMATH_ABSEIL_VERSION}
-            GIT_SHALLOW TRUE
-    )
-    FetchContent_MakeAvailable(abseil)
-
-    # --- RE2 ---
-    set(RE2_BUILD_TESTING OFF CACHE BOOL "" FORCE)
-    FetchContent_Declare(
-            re2
-            GIT_REPOSITORY https://github.com/google/re2.git
-            GIT_TAG ${CCMATH_RE2_VERSION}
-            GIT_SHALLOW TRUE
-    )
-    FetchContent_MakeAvailable(re2)
-
     # --- GTest ---
     if (CCMATH_FIND_GTEST_PACKAGE)
         # Use a pre-installed GTest if requested
         find_package(GTest REQUIRED)
+        if (NOT TARGET gtest::gtest)
+            add_library(ccmath-system-gtest INTERFACE)
+            target_link_libraries(ccmath-system-gtest INTERFACE GTest::gtest)
+            add_library(gtest::gtest ALIAS ccmath-system-gtest)
+        endif ()
     else ()
         FetchContent_Declare(
                 googletest
@@ -84,6 +60,16 @@ if (CCMATH_BUILD_TESTS)
                 GIT_SHALLOW TRUE
         )
         FetchContent_MakeAvailable(googletest)
+        if (APPLE AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+            target_compile_definitions(gtest PRIVATE _Static_assert=static_assert)
+        endif ()
+        # For Clang, silence some warnings in GTest itself
+        if (CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+            target_compile_options(gtest PRIVATE
+                    -Wno-everything
+                    -Wno-sign-conversion
+            )
+        endif ()
         if (CMAKE_CXX_COMPILER_ID STREQUAL "IntelLLVM" OR CMAKE_CXX_COMPILER_ID STREQUAL "Intel")
             set(HAVE_STD_REGEX CACHE BOOL ON "")
         endif ()
@@ -105,20 +91,7 @@ add_library(ccmath::ext ALIAS ccmath-ext)
 # Link dependencies conditionally
 #
 if (CCMATH_BUILD_TESTS)
-    target_link_libraries(ccmath-ext INTERFACE
-            gtest::gtest
-            absl::base
-            absl::debugging
-            re2::re2
-    )
-
-    # For Clang, silence some warnings in GTest itself
-    if (CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-        target_compile_options(gtest INTERFACE
-                -Wno-everything
-                -Wno-sign-conversion
-        )
-    endif ()
+    target_link_libraries(ccmath-ext INTERFACE gtest::gtest)
 endif ()
 
 if (CCMATH_BUILD_BENCHMARKS OR CCMATH_BUILD_SHOWCASE)

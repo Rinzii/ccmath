@@ -16,6 +16,7 @@ project(
 )
 
 # Include helper CMake files for project configuration
+include(GNUInstallDirs)
 include(cmake/config/ProjectIsTopLevel.cmake)
 include(cmake/config/ProjectOptions.cmake)
 
@@ -57,11 +58,14 @@ endif ()
 # Compiler Warning Options
 # ----------------------------------------------------------------------
 # Collect common warning flags for various compilers and conditions.
+set(ccmath_msvc_frontend "$<OR:$<CXX_COMPILER_ID:MSVC>,$<STREQUAL:$<BUILD_INTERFACE:${CMAKE_CXX_COMPILER_FRONTEND_VARIANT}>,MSVC>>")
 set(
         ccmath_warning_options
-        $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -Wconversion -Wpedantic -Werror=return-type -Wundef -Wnull-dereference>
-        $<$<CXX_COMPILER_ID:Clang>:-Wpedantic-macros>
-        $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive- /we4715>
+        $<$<NOT:${ccmath_msvc_frontend}>:-Wall -Wextra -Wconversion -Wpedantic -Wundef -Wnull-dereference>
+        $<$<AND:$<CXX_COMPILER_ID:Clang>,$<NOT:${ccmath_msvc_frontend}>>:-Wpedantic-macros>
+        $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Werror=return-type>
+        $<${ccmath_msvc_frontend}:/W4 /permissive->
+        $<$<CXX_COMPILER_ID:MSVC>:/we4715>
 )
 
 # Turn on -Werror or /WX if requested
@@ -69,8 +73,8 @@ if (CCMATH_ENABLE_WARNINGS_AS_ERRORS)
     set(
             ccmath_warning_options
             ${ccmath_warning_options}
-            $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Werror>
-            $<$<CXX_COMPILER_ID:MSVC>:/WX>
+            $<$<NOT:${ccmath_msvc_frontend}>:-Werror>
+            $<${ccmath_msvc_frontend}:/WX>
     )
 endif ()
 

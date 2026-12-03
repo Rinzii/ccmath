@@ -141,7 +141,6 @@ function(ccmath_setup_secondary_build_generation)
 
     add_custom_target(
             ccmath-generate-secondary-builds
-            ALL
             DEPENDS
             "${_ccmath_gen_dir}/BUILD_STAMP"
     )
