@@ -5,7 +5,7 @@ labels: ['T: Bugfix', 'S: Untriaged']
 body:
   - type: checkboxes
     attributes:
-      label: Due diligence
+      label: Before reporting
       options:
         - label: I searched existing issues and did not find a duplicate
           required: true
@@ -16,27 +16,15 @@ body:
     id: function
     attributes:
       label: Affected function(s)
-      description: 'The ccm:: function(s) involved.'
       placeholder: ccm::pow, ccm::sin
     validations:
       required: true
 
-  - type: dropdown
+  - type: input
     id: family
     attributes:
       label: Function family
-      options:
-        - basic
-        - compare
-        - expo
-        - fmanip
-        - hyper
-        - misc
-        - nearest
-        - power
-        - special
-        - trig
-        - not sure
+      description: Directory under include/ccmath/math. Enter "not sure" if unknown.
     validations:
       required: true
 
@@ -144,7 +132,6 @@ body:
     id: ccmath-version
     attributes:
       label: ccmath version or commit
-      placeholder: v0.2.0 or commit 65cb8ba9
     validations:
       required: true
 
@@ -152,32 +139,20 @@ body:
     id: compiler
     attributes:
       label: Compiler and version
-      placeholder: Clang 18.1.0
     validations:
       required: true
 
-  - type: dropdown
+  - type: input
     id: cpp-standard
     attributes:
       label: C++ standard
-      options:
-        - 'C++17'
-        - 'C++20'
-        - 'C++23'
-        - 'C++26'
     validations:
       required: true
 
-  - type: dropdown
+  - type: input
     id: arch
     attributes:
       label: Architecture
-      options:
-        - x86-64
-        - x86
-        - AArch64 / ARM
-        - RISC-V
-        - other
     validations:
       required: true
 
@@ -193,7 +168,6 @@ body:
     id: os
     attributes:
       label: Operating system
-      placeholder: Ubuntu 24.04
     validations:
       required: false
 

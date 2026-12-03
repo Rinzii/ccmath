@@ -10,47 +10,57 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/misc/tgamma.hpp"
-#include "ccmath/internal/math/runtime/func/misc/gamma_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/misc/impl/gamma_impl.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/misc/__gamma/builtin.hpp"
+#include "ccmath/math/misc/__gamma/gamma_impl.hpp"
+#include "ccmath/math/misc/__gamma/policy.hpp"
 
 #include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Computes the gamma function using the standard std::tgamma entry point.
 	 * \tparam T floating-point or integer type
 	 * \param num floating-point or integer value
 	 * \return If no errors occur, the gamma function value of num is returned.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T tgamma(T num)
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T tgamma(T num)
 	{
-		if constexpr (ccm::builtin::has_constexpr_gamma<T>)
+		if (!_internal::support::is_constant_evaluated())
 		{
-			return ccm::builtin::gamma_ct(num);
-		} else
-		{
-			if (!ccm::support::is_constant_evaluated())
-			{
-				return ccm::rt::gamma_rt(num);
-			}
-
-			if constexpr (std::is_same_v<T, float>)
-			{
-				return internal::gamma_float(num);
-			}
-			if constexpr (std::is_same_v<T, double>)
-			{
-				return internal::gamma_double(num);
-			}
-			if constexpr (std::is_same_v<T, long double>)
-			{
-				return static_cast<long double>(internal::gamma_double(static_cast<double>(num)));
-			}
-			return static_cast<T>(internal::gamma_double(static_cast<double>(num)));
+			return _internal::rt::gamma_rt(num);
 		}
+
+		T reference{};
+		if constexpr (std::is_same_v<T, float>)
+		{
+			reference = _internal::gamma_float(num);
+		}
+		else if constexpr (std::is_same_v<T, double>)
+		{
+			reference = _internal::gamma_double(num);
+		}
+		else if constexpr (std::is_same_v<T, long double>)
+		{
+			reference = static_cast<long double>(_internal::gamma_double(static_cast<double>(num)));
+		}
+		else
+		{
+			reference = static_cast<T>(_internal::gamma_double(static_cast<double>(num)));
+		}
+
+		if constexpr (_internal::builtin::has_constexpr_gamma<T>)
+		{
+			if (_internal::builtin::can_fold(reference, num))
+			{
+				return _internal::builtin::gamma_ct(num);
+			}
+		}
+
+		return reference;
 	}
 
 	/**
@@ -59,17 +69,20 @@ namespace ccm
 	 * \param num Integer value.
 	 * \return Gamma function value of num as double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double tgamma(Integer num)
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double tgamma(Integer num)
 	{
 		return ccm::tgamma<double>(static_cast<double>(num));
 	}
 
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T gamma(T num)
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T gamma(T num)
 	{
 		return ccm::tgamma(num);
 	}
 
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double gamma(Integer num)
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double gamma(Integer num)
 	{
 		return ccm::tgamma(num);
 	}
@@ -93,4 +106,5 @@ namespace ccm
 	{
 		return ccm::tgamma<long double>(num);
 	}
+
 } // namespace ccm

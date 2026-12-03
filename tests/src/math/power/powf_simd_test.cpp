@@ -14,8 +14,8 @@
 // overflow/underflow edges. The kernel runs in any build (pp deduces its own ABIs), so no
 // runtime-simd configuration is required here.
 
-#include "ccmath/internal/math/generic/func/power/pow_impl/powf_impl.hpp"
 #include "ccmath/internal/math/generic/func/power/pow_impl/powf_simd_impl.hpp"
+#include "ccmath/math/power/__pow/powf_impl.hpp"
 
 #include <gtest/gtest.h>
 
@@ -53,7 +53,8 @@ namespace
 	{
 		std::vector<float> xs;
 		std::vector<float> ys;
-		const auto add = [&](float x, float y) {
+		const auto add = [&](float x, float y)
+		{
 			xs.push_back(x);
 			ys.push_back(y);
 		};
@@ -123,7 +124,8 @@ namespace
 		return {std::move(xs), std::move(ys)};
 	}
 
-	template <typename V> void expect_matches_scalar(const std::vector<float> & xs, const std::vector<float> & ys, const char * tag)
+	template <typename V>
+	void expect_matches_scalar(const std::vector<float> & xs, const std::vector<float> & ys, const char * tag)
 	{
 		constexpr int width = static_cast<int>(V::size());
 		ASSERT_EQ(xs.size(), ys.size());
@@ -142,21 +144,22 @@ namespace
 
 			const V xv(xb, element_aligned);
 			const V yv(yb, element_aligned);
-			const V rv = ccm::gen::impl::powf_simd(xv, yv);
+			const V rv = ccm::_internal::gen::impl::powf_simd(xv, yv);
 
 			for (int i = 0; i < count; ++i)
 			{
 				const float got = rv[i];
-				const float ref = ccm::gen::impl::powf_impl(xb[i], yb[i]);
+				const float ref = ccm::_internal::gen::impl::powf_impl(xb[i], yb[i]);
 				EXPECT_TRUE(bit_equal(got, ref)) << tag << " pow(" << xb[i] << ", " << yb[i] << ") got=0x" << std::hex << float_bits(got) << " ref=0x"
 												 << float_bits(ref);
 			}
 		}
 	}
 
-	template <typename V> float scalar_lane(float x, float y)
+	template <typename V>
+	float scalar_lane(float x, float y)
 	{
-		return ccm::gen::impl::powf_simd(V(x), V(y))[0];
+		return ccm::_internal::gen::impl::powf_simd(V(x), V(y))[0];
 	}
 } // namespace
 
@@ -178,7 +181,8 @@ TEST(CcmathPowfSimd, BitIdenticalToScalarKernelWidth8)
 	{
 		const auto [xs, ys] = build_inputs();
 		expect_matches_scalar<simd<float, 8>>(xs, ys, "w8");
-	} else
+	}
+	else
 	{
 		GTEST_SKIP() << "8-wide float/double simd not available on this target";
 	}

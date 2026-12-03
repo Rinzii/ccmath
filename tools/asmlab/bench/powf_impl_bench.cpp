@@ -18,8 +18,8 @@
 	#include "candidate.hpp"
 	#define ASMLAB_POWF_IMPL_CALL(base, exp) ::asmlab::variant::powf_impl::ASMLAB_VARIANT_NAME::powf_impl((base), (exp))
 #else
-	#include "ccmath/internal/math/generic/func/power/pow_impl/powf_impl.hpp"
-	#define ASMLAB_POWF_IMPL_CALL(base, exp) ::ccm::gen::impl::powf_impl((base), (exp))
+	#include "ccmath/math/power/__pow/powf_impl.hpp"
+	#define ASMLAB_POWF_IMPL_CALL(base, exp) ::ccm::_internal::gen::impl::powf_impl((base), (exp))
 #endif
 
 namespace
@@ -35,6 +35,7 @@ namespace
 		unsigned b = bits;
 		float out;
 		std::memcpy(&out, &b, sizeof(out));
+
 		return out;
 	}
 
@@ -59,10 +60,12 @@ namespace
 		{
 			b = bdist(gen);
 		}
+
 		for (auto & e : exps)
 		{
 			e = edist(gen);
 		}
+
 		while (state.KeepRunning())
 		{
 			for (std::size_t i = 0; i < bases.size(); ++i)
@@ -70,6 +73,7 @@ namespace
 				benchmark::DoNotOptimize(ASMLAB_POWF_IMPL_CALL(load_float(bases[i]), load_float(exps[i])));
 			}
 		}
+
 		state.SetItemsProcessed(static_cast<int64_t>(state.iterations()) * static_cast<int64_t>(bases.size()));
 	}
 } // namespace
@@ -78,24 +82,28 @@ static void BM_asmlab_powf_impl_positive_finite_general(benchmark::State & state
 {
 	bench_pair(state, 2.0f, 3.0f);
 }
+
 BENCHMARK(BM_asmlab_powf_impl_positive_finite_general);
 
 static void BM_asmlab_powf_impl_near_one(benchmark::State & state)
 {
 	bench_pair(state, 1.0001f, 1.5f);
 }
+
 BENCHMARK(BM_asmlab_powf_impl_near_one);
 
 static void BM_asmlab_powf_impl_integer_exponent(benchmark::State & state)
 {
 	bench_pair(state, 2.0f, 4.0f);
 }
+
 BENCHMARK(BM_asmlab_powf_impl_integer_exponent);
 
 static void BM_asmlab_powf_impl_rand_positive_finite(benchmark::State & state)
 {
 	bench_rand_pairs(state, 0.5f, 8.0f, 0.25f, 6.0f);
 }
+
 BENCHMARK(BM_asmlab_powf_impl_rand_positive_finite)->RangeMultiplier(2)->Range(64, 64 << 4);
 
 BENCHMARK_MAIN();

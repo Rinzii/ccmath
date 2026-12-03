@@ -9,7 +9,8 @@
 
 namespace ccm::test::oracle
 {
-	template <typename T> inline bool has_unary_hard_failure(const std::vector<unary_failure_record<T>> & events)
+	template <typename T>
+	inline bool has_unary_hard_failure(const std::vector<unary_failure_record<T>> & events)
 	{
 		for (const auto & event : events)
 		{
@@ -21,7 +22,8 @@ namespace ccm::test::oracle
 		return false;
 	}
 
-	template <typename T> inline void write_unary_failure_json(const std::string & output_path, const std::vector<unary_failure_record<T>> & events)
+	template <typename T>
+	inline void write_unary_failure_json(const std::string & output_path, const std::vector<unary_failure_record<T>> & events)
 	{
 		std::ofstream out(output_path, std::ios::trunc);
 		out << "[\n";
@@ -53,7 +55,8 @@ namespace ccm::test::oracle
 		out << "]\n";
 	}
 
-	template <typename T> inline void print_unary_hard_failures(const std::vector<unary_failure_record<T>> & events)
+	template <typename T>
+	inline void print_unary_hard_failures(const std::vector<unary_failure_record<T>> & events)
 	{
 		for (const auto & event : events)
 		{

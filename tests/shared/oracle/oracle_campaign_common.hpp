@@ -28,16 +28,19 @@ namespace ccm::test::oracle
 		release,
 	};
 
-	template <typename T> struct pow_case
+	template <typename T>
+	struct pow_case
 	{
 		T base;
 		T exponent;
 		std::string provenance;
 	};
 
-	template <typename T> using binary_case = pow_case<T>;
+	template <typename T>
+	using binary_case = pow_case<T>;
 
-	template <typename T> struct failure_record
+	template <typename T>
+	struct failure_record
 	{
 		std::string function_name;
 		std::string input_type;
@@ -69,7 +72,8 @@ namespace ccm::test::oracle
 		std::string event_kind;
 	};
 
-	template <typename T> struct run_summary
+	template <typename T>
+	struct run_summary
 	{
 		std::size_t case_count				   = 0;
 		std::size_t skipped_count			   = 0;
@@ -89,7 +93,8 @@ namespace ccm::test::oracle
 		T worst_expected{};
 	};
 
-	template <typename T> struct campaign_report
+	template <typename T>
+	struct campaign_report
 	{
 		std::string configuration_name;
 		std::string path;
@@ -136,12 +141,14 @@ namespace ccm::test::oracle
 		return pow_configuration_name();
 	}
 
-	template <typename T> inline constexpr const char * builtin_status()
+	template <typename T>
+	inline constexpr const char * builtin_status()
 	{
 		return pow_builtin_status<T>();
 	}
 
-	template <typename T> inline bool is_modeled_generic_pow_case(T base, T exponent)
+	template <typename T>
+	inline bool is_modeled_generic_pow_case(T base, T exponent)
 	{
 		return std::isfinite(base) && std::isfinite(exponent) && base > T{};
 	}
@@ -169,7 +176,8 @@ namespace ccm::test::oracle
 		return "coremath_cr_finite_all_modes";
 	}
 
-	template <typename T> inline std::optional<std::string> kernel_path_skip_reason(ccm::test::pow_path::validation_path path, T base, T exponent)
+	template <typename T>
+	inline std::optional<std::string> kernel_path_skip_reason(ccm::test::pow_path::validation_path path, T base, T exponent)
 	{
 		if (uses_public_mpfr_oracle(path))
 		{
@@ -190,7 +198,8 @@ namespace ccm::test::oracle
 		return std::nullopt;
 	}
 
-	template <typename T> inline bool is_coremath_oracle_case(T base, T exponent)
+	template <typename T>
+	inline bool is_coremath_oracle_case(T base, T exponent)
 	{
 		if (!std::isfinite(base) || !std::isfinite(exponent))
 		{
@@ -207,13 +216,15 @@ namespace ccm::test::oracle
 		return true;
 	}
 
-	template <typename T> inline bool oracle_fp_bits_match(T actual, T expected)
+	template <typename T>
+	inline bool oracle_fp_bits_match(T actual, T expected)
 	{
-		using fp_bits = ccm::support::fp::FPBits<T>;
+		using fp_bits = ccm::_internal::support::fp::FPBits<T>;
 		return fp_bits(actual).uintval() == fp_bits(expected).uintval();
 	}
 
-	template <typename T> inline void record_worst_case(run_summary<T> & summary, std::uint64_t ulp_distance, T base, T exponent, T actual, T expected)
+	template <typename T>
+	inline void record_worst_case(run_summary<T> & summary, std::uint64_t ulp_distance, T base, T exponent, T actual, T expected)
 	{
 		if (ulp_distance >= summary.max_observed_ulp)
 		{
@@ -262,12 +273,14 @@ namespace ccm::test::oracle
 		};
 	}
 
-	template <typename T> inline bool is_hard_oracle_failure(const failure_record<T> & event)
+	template <typename T>
+	inline bool is_hard_oracle_failure(const failure_record<T> & event)
 	{
 		return event.event_kind == "mpfr_hard_failure" || event.event_kind == "coremath_bit_mismatch";
 	}
 
-	template <typename T> inline bool has_hard_oracle_failure(const std::vector<failure_record<T>> & events)
+	template <typename T>
+	inline bool has_hard_oracle_failure(const std::vector<failure_record<T>> & events)
 	{
 		for (const auto & event : events)
 		{
@@ -279,7 +292,8 @@ namespace ccm::test::oracle
 		return false;
 	}
 
-	template <typename T> inline void write_failure_json(const std::string & output_path, const std::vector<failure_record<T>> & failures)
+	template <typename T>
+	inline void write_failure_json(const std::string & output_path, const std::vector<failure_record<T>> & failures)
 	{
 		std::ofstream out(output_path, std::ios::trunc);
 		out << "[\n";
@@ -317,7 +331,8 @@ namespace ccm::test::oracle
 
 	// Echo hard-failure records to stdout so CI logs surface the offending input without an
 	// uploaded artifact. The JSON event log keeps the full record. This is the at-a-glance view.
-	template <typename T> inline void print_hard_failures(const std::vector<failure_record<T>> & events)
+	template <typename T>
+	inline void print_hard_failures(const std::vector<failure_record<T>> & events)
 	{
 		for (const auto & event : events)
 		{
@@ -370,7 +385,8 @@ namespace ccm::test::oracle
 		return false;
 	}
 
-	template <typename T, typename Parser> inline T parse_option_or(const std::optional<std::string> & raw_value, Parser parser, T fallback)
+	template <typename T, typename Parser>
+	inline T parse_option_or(const std::optional<std::string> & raw_value, Parser parser, T fallback)
 	{
 		return raw_value.has_value() ? parser(*raw_value) : fallback;
 	}
@@ -450,13 +466,16 @@ namespace ccm::test::oracle
 			if (token == "nearest" || token == "FE_TONEAREST")
 			{
 				modes.push_back(FE_TONEAREST);
-			} else if (token == "upward" || token == "FE_UPWARD")
+			}
+			else if (token == "upward" || token == "FE_UPWARD")
 			{
 				modes.push_back(FE_UPWARD);
-			} else if (token == "downward" || token == "FE_DOWNWARD")
+			}
+			else if (token == "downward" || token == "FE_DOWNWARD")
 			{
 				modes.push_back(FE_DOWNWARD);
-			} else if (token == "towardzero" || token == "FE_TOWARDZERO")
+			}
+			else if (token == "towardzero" || token == "FE_TOWARDZERO")
 			{
 				modes.push_back(FE_TOWARDZERO);
 			}
@@ -473,7 +492,8 @@ namespace ccm::test::oracle
 		return modes;
 	}
 
-	template <typename T> inline void write_campaign_summary_json(const std::string & output_path, const campaign_report<T> & report)
+	template <typename T>
+	inline void write_campaign_summary_json(const std::string & output_path, const campaign_report<T> & report)
 	{
 		std::ofstream out(output_path, std::ios::trunc);
 		out << "{\n";
@@ -614,7 +634,8 @@ namespace ccm::test::oracle
 		print_report(report, summary_path);
 	}
 
-	template <typename T> inline void add_random_cases(std::vector<pow_case<T>> & cases, std::uint64_t seed, std::size_t count, const char * provenance)
+	template <typename T>
+	inline void add_random_cases(std::vector<pow_case<T>> & cases, std::uint64_t seed, std::size_t count, const char * provenance)
 	{
 		std::mt19937_64 rng(seed);
 		for (std::size_t i = 0; i < count; ++i)
@@ -624,15 +645,16 @@ namespace ccm::test::oracle
 				const auto base_bits = static_cast<std::uint32_t>(rng());
 				const auto exp_bits	 = static_cast<std::uint32_t>(rng());
 				cases.push_back(pow_case<T>{
-					ccm::support::bit_cast<float>(base_bits),
-					ccm::support::bit_cast<float>(exp_bits),
+					ccm::_internal::support::bit_cast<float>(base_bits),
+					ccm::_internal::support::bit_cast<float>(exp_bits),
 					provenance,
 				});
-			} else
+			}
+			else
 			{
 				cases.push_back(pow_case<T>{
-					ccm::support::bit_cast<double>(rng()),
-					ccm::support::bit_cast<double>(rng()),
+					ccm::_internal::support::bit_cast<double>(rng()),
+					ccm::_internal::support::bit_cast<double>(rng()),
 					provenance,
 				});
 			}
@@ -653,12 +675,15 @@ namespace ccm::test::oracle
 		std::mt19937_64 rng(seed);
 		const int max_exp	  = std::is_same_v<T, float> ? 120 : 1000; // keep results finite
 		const int mant_bits	  = std::numeric_limits<T>::digits - 1;
-		const uint_t one_bits = ccm::support::bit_cast<uint_t>(static_cast<T>(1));
+		const uint_t one_bits = ccm::_internal::support::bit_cast<uint_t>(static_cast<T>(1));
 
 		std::uniform_real_distribution<double> unit(1.0, 2.0);
 		std::uniform_int_distribution<int> base_exp(-(max_exp / 4), max_exp / 4);
 
-		auto add = [&](T base, T exponent) { cases.push_back(pow_case<T>{base, exponent, provenance}); };
+		auto add = [&](T base, T exponent)
+		{
+			cases.push_back(pow_case<T>{base, exponent, provenance});
+		};
 
 		const std::size_t per = count / 4 + 1;
 
@@ -685,7 +710,7 @@ namespace ccm::test::oracle
 		for (std::size_t i = 0; i < per; ++i)
 		{
 			const auto off	 = static_cast<std::int64_t>(rng() % (uint_t(1) << (mant_bits - 4))) - (std::int64_t(1) << (mant_bits - 5));
-			const T base	 = ccm::support::bit_cast<T>(static_cast<uint_t>(static_cast<std::int64_t>(one_bits) + off));
+			const T base	 = ccm::_internal::support::bit_cast<T>(static_cast<uint_t>(static_cast<std::int64_t>(one_bits) + off));
 			const double mag = std::is_same_v<T, float> ? 1.0e6 : 1.0e9;
 			std::uniform_real_distribution<double> yd(-mag, mag);
 			add(base, static_cast<T>(yd(rng)));

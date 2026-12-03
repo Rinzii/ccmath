@@ -10,18 +10,22 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/power/pow.hpp"
-#include "ccmath/internal/math/generic/func/power/pow_gen.hpp"
-#include "ccmath/internal/math/runtime/func/power/pow_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/power/__pow/builtin.hpp"
+#include "ccmath/math/power/__pow/kernel.hpp"
+#include "ccmath/math/power/__pow/policy.hpp"
 
 #include <type_traits>
 
-namespace ccm::detail
+/// \cond CCMATH_INTERNAL
+namespace ccm::_internal::detail
 {
-	template <typename T> using cmath_pow_argument_t = std::conditional_t<std::is_integral_v<std::remove_cv_t<T>>, double, std::remove_cv_t<T>>;
 
-	template <typename T, typename U> struct cmath_pow_result
+	template <typename T>
+	using cmath_pow_argument_t = std::conditional_t<std::is_integral_v<std::remove_cv_t<T>>, double, std::remove_cv_t<T>>;
+
+	template <typename T, typename U>
+	struct cmath_pow_result
 	{
 		using left_type	 = cmath_pow_argument_t<T>;
 		using right_type = cmath_pow_argument_t<U>;
@@ -30,11 +34,16 @@ namespace ccm::detail
 										std::conditional_t<std::is_same_v<left_type, double> || std::is_same_v<right_type, double>, double, float>>;
 	};
 
-	template <typename T, typename U> using cmath_pow_result_t = typename cmath_pow_result<T, U>::type;
-} // namespace ccm::detail
+	template <typename T, typename U>
+	using cmath_pow_result_t = typename cmath_pow_result<T, U>::type;
+
+} // namespace ccm::_internal::detail
+
+/// \endcond
 
 namespace ccm
 {
+
 	/**
 	 * \brief Raises a floating-point base to a floating-point exponent.
 	 * \tparam T Floating-point type.
@@ -42,35 +51,39 @@ namespace ccm
 	 * \param exp Exponent value.
 	 * \return base raised to exp.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T pow(T base, T exp)
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T pow(T base, T exp)
 	{
 #ifdef CCM_CONFIG_DETERMINISTIC
 		// long double has no cross-hardware-portable format, so deterministic mode evaluates it in
 		// double precision (overriding native powl and any reduced-precision-powl setting) to keep
 		// the public result bit-identical everywhere. The native long double kernel stays reachable
-		// through ccm::gen::pow_gen for internal use.
+		// through ccm::_internal::gen::pow_gen for internal use.
 		if constexpr (std::is_same_v<T, long double>)
 		{
 			return static_cast<long double>(ccm::pow<double>(static_cast<double>(base), static_cast<double>(exp)));
-		} else
+		}
+		else
 #endif
-			if constexpr (ccm::builtin::has_constexpr_pow<T>)
 		{
 			// Constant evaluation always rounds to nearest, so the constexpr builtin is correct there.
 			// At runtime the builtin lowers to libm, so defer to the runtime dispatcher which only
 			// trusts the builtin under round to nearest.
-			if (support::is_constant_evaluated())
+			if (!_internal::support::is_constant_evaluated())
 			{
-				return ccm::builtin::pow_ct(base, exp);
+				return _internal::rt::pow_rt(base, exp);
 			}
-			return rt::pow_rt(base, exp);
-		} else
-		{
-			if (support::is_constant_evaluated())
+
+			const T reference = _internal::gen::pow_gen(base, exp);
+			if constexpr (_internal::builtin::has_constexpr_pow<T>)
 			{
-				return gen::pow_gen(base, exp);
+				if (_internal::builtin::can_fold(reference, base, exp))
+				{
+					return _internal::builtin::pow_ct(base, exp);
+				}
 			}
-			return rt::pow_rt(base, exp);
+
+			return reference;
 		}
 	}
 
@@ -88,7 +101,7 @@ namespace ccm
 							   bool> = true>
 	constexpr auto pow(Arithmetic1 base, Arithmetic2 exp)
 	{
-		using result_type = detail::cmath_pow_result_t<Arithmetic1, Arithmetic2>;
+		using result_type = _internal::detail::cmath_pow_result_t<Arithmetic1, Arithmetic2>;
 		return ccm::pow<result_type>(static_cast<result_type>(base), static_cast<result_type>(exp));
 	}
 
@@ -116,4 +129,5 @@ namespace ccm
 	{
 		return ccm::pow<long double>(base, exp);
 	}
+
 } // namespace ccm

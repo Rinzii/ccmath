@@ -10,19 +10,29 @@
 
 #pragma once
 
-#include "ccmath/math/fmanip/nextafter.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/fmanip/__nextafter/kernel.hpp"
+#include "ccmath/math/fmanip/__nextafter/policy.hpp"
 
 #include <limits>
 #include <type_traits>
 
 namespace ccm
 {
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T nextup(T x) noexcept
+
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T nextup(T x) noexcept
 	{
-		return ccm::nextafter(x, std::numeric_limits<T>::infinity());
+		if (_internal::support::is_constant_evaluated())
+		{
+			return _internal::gen::nextafter_gen(x, std::numeric_limits<T>::infinity());
+		}
+
+		return _internal::rt::nextafter_rt(x, std::numeric_limits<T>::infinity());
 	}
 
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double nextup(Integer x) noexcept
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double nextup(Integer x) noexcept
 	{
 		return ccm::nextup(static_cast<double>(x));
 	}
@@ -36,4 +46,5 @@ namespace ccm
 	{
 		return ccm::nextup<long double>(x);
 	}
+
 } // namespace ccm

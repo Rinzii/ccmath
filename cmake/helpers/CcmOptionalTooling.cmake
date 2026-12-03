@@ -49,7 +49,7 @@ function(ccmath_add_pow_proof_smoke_target)
                 COMMENT "pow proof smoke (${_missing_text} missing)")
     else ()
         add_custom_target(ccmath-rigorous-pow-proof-smoke
-                COMMAND ${Python3_EXECUTABLE} ${_script} --smoke-only --require-tools
+                COMMAND Python3::Interpreter ${_script} --smoke-only --require-tools
                 WORKING_DIRECTORY ${_workdir}
                 COMMENT "pow proof smoke")
     endif ()
@@ -69,12 +69,12 @@ function(ccmath_add_pow_proof_ulp_aspiration_target)
                 COMMENT "pow proof ULP aspiration (${_missing_text} missing)")
     else ()
         add_custom_target(ccmath-rigorous-pow-proof-ulp-aspiration
-                COMMAND ${Python3_EXECUTABLE} ${_script} --aspirational-ulp
+                COMMAND Python3::Interpreter ${_script} --aspirational-ulp
                 WORKING_DIRECTORY ${_workdir}
                 COMMENT "pow proof aspirational 0.5 and 1.5 ULP checks (non-blocking)")
 
         add_test(NAME ccmath-rigorous-pow-proof-ulp-aspiration
-                COMMAND ${Python3_EXECUTABLE} ${_script} --aspirational-ulp
+                COMMAND Python3::Interpreter ${_script} --aspirational-ulp
                 WORKING_DIRECTORY ${_workdir})
         set_tests_properties(ccmath-rigorous-pow-proof-ulp-aspiration PROPERTIES
                 LABELS "aspirational;proof")

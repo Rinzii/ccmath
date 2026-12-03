@@ -12,3 +12,16 @@ ccm_add_headers(
         isunordered.hpp
         signbit.hpp
 )
+
+add_subdirectory(__fpclassify)
+add_subdirectory(__isfinite)
+add_subdirectory(__isgreater)
+add_subdirectory(__isgreaterequal)
+add_subdirectory(__isinf)
+add_subdirectory(__isless)
+add_subdirectory(__islessequal)
+add_subdirectory(__islessgreater)
+add_subdirectory(__isnan)
+add_subdirectory(__isnormal)
+add_subdirectory(__isunordered)
+add_subdirectory(__signbit)

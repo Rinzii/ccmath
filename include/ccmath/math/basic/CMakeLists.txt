@@ -10,4 +10,12 @@ ccm_add_headers(
         remquo.hpp
 )
 
-add_subdirectory(impl)
+add_subdirectory(__fabs)
+add_subdirectory(__fdim)
+add_subdirectory(__fma)
+add_subdirectory(__fmod)
+add_subdirectory(__max)
+add_subdirectory(__min)
+add_subdirectory(__nan)
+add_subdirectory(__remainder)
+add_subdirectory(__remquo)

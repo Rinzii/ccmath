@@ -10,34 +10,40 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/trig/sin.hpp"
-#include "ccmath/internal/math/generic/func/trig/sin_gen.hpp"
-#include "ccmath/internal/math/runtime/func/trig/sin_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/trig/__sin/builtin.hpp"
+#include "ccmath/math/trig/__sin/kernel.hpp"
+#include "ccmath/math/trig/__sin/policy.hpp"
 
 #include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Computes the sine of an angle in radians.
 	 * \tparam T Floating-point type.
 	 * \param num Angle in radians.
 	 * \return Sine of num.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T sin(T num)
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T sin(T num)
 	{
-		if constexpr (ccm::builtin::has_constexpr_sin<T>)
+		if (!_internal::support::is_constant_evaluated())
 		{
-			return ccm::builtin::sin_ct(num);
-		} else
-		{
-			if (ccm::support::is_constant_evaluated())
-			{
-				return ccm::gen::sin_gen(num);
-			}
-			return ccm::rt::sin_rt(num);
+			return _internal::rt::sin_rt(num);
 		}
+
+		const T reference = _internal::gen::sin_gen(num);
+		if constexpr (_internal::builtin::has_constexpr_sin<T>)
+		{
+			if (_internal::builtin::can_fold(reference, num))
+			{
+				return _internal::builtin::sin_ct(num);
+			}
+		}
+
+		return reference;
 	}
 
 	/**
@@ -46,7 +52,8 @@ namespace ccm
 	 * \param num Angle in radians.
 	 * \return Sine of num as double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double sin(Integer num)
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double sin(Integer num)
 	{
 		return ccm::sin<double>(static_cast<double>(num));
 	}
@@ -70,6 +77,7 @@ namespace ccm
 	{
 		return ccm::sin<long double>(num);
 	}
+
 } // namespace ccm
 
 /// \ingroup trig

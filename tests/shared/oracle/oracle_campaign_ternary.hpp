@@ -9,12 +9,14 @@
 
 namespace ccm::test::oracle
 {
-	template <typename T> inline bool has_ternary_hard_failure(const std::vector<ternary_failure_record<T>> & events)
+	template <typename T>
+	inline bool has_ternary_hard_failure(const std::vector<ternary_failure_record<T>> & events)
 	{
 		return !events.empty();
 	}
 
-	template <typename T> inline void write_ternary_failure_json(const std::string & output_path, const std::vector<ternary_failure_record<T>> & events)
+	template <typename T>
+	inline void write_ternary_failure_json(const std::string & output_path, const std::vector<ternary_failure_record<T>> & events)
 	{
 		std::ofstream out(output_path, std::ios::trunc);
 		out << "[\n";
@@ -49,7 +51,8 @@ namespace ccm::test::oracle
 		out << "]\n";
 	}
 
-	template <typename T> inline void print_ternary_hard_failures(const std::vector<ternary_failure_record<T>> & events)
+	template <typename T>
+	inline void print_ternary_hard_failures(const std::vector<ternary_failure_record<T>> & events)
 	{
 		for (const auto & event : events)
 		{

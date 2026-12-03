@@ -1,7 +1,7 @@
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/basic/fma.hpp"
-#include "ccmath/internal/support/fp/fma.hpp"
+#include "ccmath/__internal/support/fp/fma.hpp"
+#include "ccmath/math/basic/__fma/builtin.hpp"
 #include "oracle_campaign_ternary.hpp"
 #include "utils/math_samples.hpp"
 #include "utils/test_runtime.hpp"
@@ -83,7 +83,8 @@ namespace ccm::test::oracle::fma_oracle
 		return paths;
 	}
 
-	template <typename T> inline T invoke(validation_path path, T x, T y, T z)
+	template <typename T>
+	inline T invoke(validation_path path, T x, T y, T z)
 	{
 		switch (path)
 		{
@@ -91,30 +92,34 @@ namespace ccm::test::oracle::fma_oracle
 			if constexpr (std::is_same_v<T, float>)
 			{
 				return ccm::fmaf(ccm::test::runtime_value(x), ccm::test::runtime_value(y), ccm::test::runtime_value(z));
-			} else
+			}
+			else
 			{
 				return ccm::fma(ccm::test::runtime_value(x), ccm::test::runtime_value(y), ccm::test::runtime_value(z));
 			}
 		case validation_path::software_fallback:
-			return ccm::support::fp::public_fma(ccm::test::runtime_value(x), ccm::test::runtime_value(y), ccm::test::runtime_value(z));
+			return ccm::_internal::support::fp::public_fma(ccm::test::runtime_value(x), ccm::test::runtime_value(y), ccm::test::runtime_value(z));
 		case validation_path::quiet_generic:
-			return ccm::support::fp::generic_fma(ccm::test::runtime_value(x), ccm::test::runtime_value(y), ccm::test::runtime_value(z));
+			return ccm::_internal::support::fp::generic_fma(ccm::test::runtime_value(x), ccm::test::runtime_value(y), ccm::test::runtime_value(z));
 		}
-		return ccm::support::fp::public_fma(ccm::test::runtime_value(x), ccm::test::runtime_value(y), ccm::test::runtime_value(z));
+		return ccm::_internal::support::fp::public_fma(ccm::test::runtime_value(x), ccm::test::runtime_value(y), ccm::test::runtime_value(z));
 	}
 
-	template <typename T> inline T std_fma_reference(T x, T y, T z)
+	template <typename T>
+	inline T std_fma_reference(T x, T y, T z)
 	{
 		if constexpr (std::is_same_v<T, float>)
 		{
 			return std::fmaf(x, y, z);
-		} else
+		}
+		else
 		{
 			return std::fma(x, y, z);
 		}
 	}
 
-	template <typename T> inline T mpfr_fma_reference(T x, T y, T z, mpfr_prec_t precision, mpfr_rnd_t rounding)
+	template <typename T>
+	inline T mpfr_fma_reference(T x, T y, T z, mpfr_prec_t precision, mpfr_rnd_t rounding)
 	{
 		mpfr_t x_mpfr;
 		mpfr_t y_mpfr;
@@ -138,7 +143,8 @@ namespace ccm::test::oracle::fma_oracle
 		return result;
 	}
 
-	template <typename T> inline void append_structured_cases(std::vector<ternary_case<T>> & cases)
+	template <typename T>
+	inline void append_structured_cases(std::vector<ternary_case<T>> & cases)
 	{
 		if constexpr (std::is_same_v<T, float>)
 		{
@@ -146,7 +152,8 @@ namespace ccm::test::oracle::fma_oracle
 			{
 				cases.push_back({input.x, input.y, input.z, "structured regression corpus"});
 			}
-		} else
+		}
+		else
 		{
 			for (const auto & input : ccm::test::samples::kFmaDoubleCases)
 			{
@@ -167,14 +174,16 @@ namespace ccm::test::oracle::fma_oracle
 		{
 			cases.push_back({min_normal, 0x1.0p-23F, -min_subnormal, "float exact subnormal cancellation"});
 			cases.push_back({min_normal, 0x1.0p-24F, -min_subnormal, "float sticky-bit underflow boundary"});
-		} else
+		}
+		else
 		{
 			cases.push_back({min_normal, 0x1.0p-52, -min_subnormal, "double exact subnormal cancellation"});
 			cases.push_back({min_normal, 0x1.0p-53, -min_subnormal, "double sticky-bit underflow boundary"});
 		}
 	}
 
-	template <typename T> inline void append_special_matrix(std::vector<ternary_case<T>> & cases)
+	template <typename T>
+	inline void append_special_matrix(std::vector<ternary_case<T>> & cases)
 	{
 		const std::array<T, 10> values = {
 			-std::numeric_limits<T>::infinity(),
@@ -205,7 +214,8 @@ namespace ccm::test::oracle::fma_oracle
 		cases.push_back({static_cast<T>(1), static_cast<T>(1), std::numeric_limits<T>::quiet_NaN(), "quiet NaN addend"});
 	}
 
-	template <typename T> inline void append_random_cases(std::vector<ternary_case<T>> & cases, campaign_mode mode, std::uint64_t seed)
+	template <typename T>
+	inline void append_random_cases(std::vector<ternary_case<T>> & cases, campaign_mode mode, std::uint64_t seed)
 	{
 		const std::size_t count = mode == campaign_mode::quick ? (std::is_same_v<T, float> ? 1024U : 512U)
 															   : (mode == campaign_mode::extended ? (std::is_same_v<T, float> ? 8192U : 4096U)
@@ -216,24 +226,26 @@ namespace ccm::test::oracle::fma_oracle
 			if constexpr (std::is_same_v<T, float>)
 			{
 				cases.push_back({
-					ccm::support::bit_cast<float>(static_cast<std::uint32_t>(rng())),
-					ccm::support::bit_cast<float>(static_cast<std::uint32_t>(rng())),
-					ccm::support::bit_cast<float>(static_cast<std::uint32_t>(rng())),
+					ccm::_internal::support::bit_cast<float>(static_cast<std::uint32_t>(rng())),
+					ccm::_internal::support::bit_cast<float>(static_cast<std::uint32_t>(rng())),
+					ccm::_internal::support::bit_cast<float>(static_cast<std::uint32_t>(rng())),
 					"deterministic random bit-pattern campaign",
 				});
-			} else
+			}
+			else
 			{
 				cases.push_back({
-					ccm::support::bit_cast<double>(rng()),
-					ccm::support::bit_cast<double>(rng()),
-					ccm::support::bit_cast<double>(rng()),
+					ccm::_internal::support::bit_cast<double>(rng()),
+					ccm::_internal::support::bit_cast<double>(rng()),
+					ccm::_internal::support::bit_cast<double>(rng()),
 					"deterministic random bit-pattern campaign",
 				});
 			}
 		}
 	}
 
-	template <typename T> inline std::vector<ternary_case<T>> build_cases(campaign_mode mode, std::uint64_t seed)
+	template <typename T>
+	inline std::vector<ternary_case<T>> build_cases(campaign_mode mode, std::uint64_t seed)
 	{
 		std::vector<ternary_case<T>> cases;
 		append_structured_cases(cases);
@@ -242,17 +254,31 @@ namespace ccm::test::oracle::fma_oracle
 		return cases;
 	}
 
-	template <typename T> inline int run_campaign(int argc, char ** argv, std::string_view function_name, mpfr_prec_t default_precision)
+	template <typename T>
+	inline int run_campaign(int argc, char ** argv, std::string_view function_name, mpfr_prec_t default_precision)
 	{
-		const auto mode		   = parse_mode(option_value(argc, argv, "--mode="));
-		const auto output_path = resolve_event_log_path(argc, argv);
-		const std::uint64_t seed =
-			parse_option_or<std::uint64_t>(option_value(argc, argv, "--seed="), [](const std::string & value) { return std::stoull(value); }, 0xF6A600D5EEDULL);
+		const auto mode			 = parse_mode(option_value(argc, argv, "--mode="));
+		const auto output_path	 = resolve_event_log_path(argc, argv);
+		const std::uint64_t seed = parse_option_or<std::uint64_t>(
+			option_value(argc, argv, "--seed="),
+			[](const std::string & value)
+			{
+				return std::stoull(value);
+			},
+			0xF6A600D5EEDULL);
 		const std::uint64_t max_ulp = parse_option_or<std::uint64_t>(
-			option_value(argc, argv, "--max-ulp="), [](const std::string & value) { return static_cast<std::uint64_t>(std::stoull(value)); }, 0);
+			option_value(argc, argv, "--max-ulp="),
+			[](const std::string & value)
+			{
+				return static_cast<std::uint64_t>(std::stoull(value));
+			},
+			0);
 		const mpfr_prec_t precision = parse_option_or<mpfr_prec_t>(
 			option_value(argc, argv, "--oracle-precision="),
-			[](const std::string & value) { return static_cast<mpfr_prec_t>(std::stoul(value)); },
+			[](const std::string & value)
+			{
+				return static_cast<mpfr_prec_t>(std::stoul(value));
+			},
 			default_precision);
 
 		const auto paths		  = parse_paths(argc, argv);
@@ -281,11 +307,18 @@ namespace ccm::test::oracle::fma_oracle
 							test_case,
 							function_name,
 							path_name(path),
-							[path](T x, T y, T z) { return invoke(path, x, y, z); },
-							[](T x, T y, T z, mpfr_prec_t oracle_precision, mpfr_rnd_t rounding) {
+							[path](T x, T y, T z)
+							{
+								return invoke(path, x, y, z);
+							},
+							[](T x, T y, T z, mpfr_prec_t oracle_precision, mpfr_rnd_t rounding)
+							{
 								return mpfr_fma_reference(x, y, z, oracle_precision, rounding);
 							},
-							[](T x, T y, T z) { return std_fma_reference(x, y, z); },
+							[](T x, T y, T z)
+							{
+								return std_fma_reference(x, y, z);
+							},
 							precision,
 							max_ulp,
 							seed,

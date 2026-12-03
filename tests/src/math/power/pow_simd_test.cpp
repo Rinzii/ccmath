@@ -15,8 +15,8 @@
 // bases, the over/underflow scale region, and huge exponents around the clamp threshold.
 // The errno and floating point exception side effects are pinned against the scalar too.
 
-#include "ccmath/internal/math/generic/func/power/pow_impl/pow_impl.hpp"
 #include "ccmath/internal/math/generic/func/power/pow_impl/pow_simd_impl.hpp"
+#include "ccmath/math/power/__pow/pow_impl.hpp"
 
 #include <gtest/gtest.h>
 
@@ -56,7 +56,8 @@ namespace
 	{
 		std::vector<double> xs;
 		std::vector<double> ys;
-		const auto add = [&](double x, double y) {
+		const auto add = [&](double x, double y)
+		{
 			xs.push_back(x);
 			ys.push_back(y);
 		};
@@ -161,7 +162,8 @@ namespace
 		return {std::move(xs), std::move(ys)};
 	}
 
-	template <typename V> void expect_matches_scalar(const std::vector<double> & xs, const std::vector<double> & ys, const char * tag)
+	template <typename V>
+	void expect_matches_scalar(const std::vector<double> & xs, const std::vector<double> & ys, const char * tag)
 	{
 		constexpr int width = static_cast<int>(V::size());
 		ASSERT_EQ(xs.size(), ys.size());
@@ -180,21 +182,22 @@ namespace
 
 			const V xv(xb, element_aligned);
 			const V yv(yb, element_aligned);
-			const V rv = ccm::gen::impl::pow_simd(xv, yv);
+			const V rv = ccm::_internal::gen::impl::pow_simd(xv, yv);
 
 			for (int i = 0; i < count; ++i)
 			{
 				const double got = rv[i];
-				const double ref = ccm::gen::impl::pow_impl(xb[i], yb[i]);
+				const double ref = ccm::_internal::gen::impl::pow_impl(xb[i], yb[i]);
 				EXPECT_TRUE(bit_equal(got, ref)) << tag << " pow(" << xb[i] << ", " << yb[i] << ") got=0x" << std::hex << double_bits(got) << " ref=0x"
 												 << double_bits(ref);
 			}
 		}
 	}
 
-	template <typename V> double scalar_lane(double x, double y)
+	template <typename V>
+	double scalar_lane(double x, double y)
 	{
-		return ccm::gen::impl::pow_simd(V(x), V(y))[0];
+		return ccm::_internal::gen::impl::pow_simd(V(x), V(y))[0];
 	}
 
 	struct FenvObservation
@@ -206,7 +209,8 @@ namespace
 		int err;
 	};
 
-	template <typename F> FenvObservation observe_fenv(F && run)
+	template <typename F>
+	FenvObservation observe_fenv(F && run)
 	{
 		std::feclearexcept(FE_ALL_EXCEPT);
 		errno = 0;
@@ -243,7 +247,8 @@ TEST(CcmathPowSimd, BitIdenticalToScalarKernelWidth8)
 	{
 		const auto [xs, ys] = build_inputs();
 		expect_matches_scalar<simd<double, 8>>(xs, ys, "w8");
-	} else
+	}
+	else
 	{
 		GTEST_SKIP() << "8-wide double simd not available on this target";
 	}
@@ -312,8 +317,16 @@ TEST(CcmathPowSimd, FenvAndErrnoParityWithScalarKernel)
 	{
 		volatile double simd_out	   = 0.0;
 		volatile double scal_out	   = 0.0;
-		const FenvObservation simd_obs = observe_fenv([&] { simd_out = ccm::gen::impl::pow_simd(V(c[0]), V(c[1]))[0]; });
-		const FenvObservation scal_obs = observe_fenv([&] { scal_out = ccm::gen::impl::pow_impl(c[0], c[1]); });
+		const FenvObservation simd_obs = observe_fenv(
+			[&]
+			{
+				simd_out = ccm::_internal::gen::impl::pow_simd(V(c[0]), V(c[1]))[0];
+			});
+		const FenvObservation scal_obs = observe_fenv(
+			[&]
+			{
+				scal_out = ccm::_internal::gen::impl::pow_impl(c[0], c[1]);
+			});
 
 		EXPECT_EQ(simd_obs.overflow, scal_obs.overflow) << "FE_OVERFLOW differs for pow(" << c[0] << ", " << c[1] << ")";
 		EXPECT_EQ(simd_obs.underflow, scal_obs.underflow) << "FE_UNDERFLOW differs for pow(" << c[0] << ", " << c[1] << ")";

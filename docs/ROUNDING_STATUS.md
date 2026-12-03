@@ -1,6 +1,6 @@
 ## Rounding Status
 
-Status for the four IEEE rounding modes. x = runtime handles that mode. Empty = not applicable or not implemented.
+An x marks an IEEE rounding mode the function handles at runtime. An empty cell means the mode is inapplicable or unimplemented.
 
 | Feature        | FE_TONEAREST? | FE_UPWARD? | FE_DOWNWARD? | FE_TOWARDZERO? | Notes?                                                                                                                                   |
 |----------------|---------------|------------|--------------|----------------|------------------------------------------------------------------------------------------------------------------------------------------|

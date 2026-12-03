@@ -10,34 +10,40 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/trig/cos.hpp"
-#include "ccmath/internal/math/generic/func/trig/cos_gen.hpp"
-#include "ccmath/internal/math/runtime/func/trig/cos_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/trig/__cos/builtin.hpp"
+#include "ccmath/math/trig/__cos/kernel.hpp"
+#include "ccmath/math/trig/__cos/policy.hpp"
 
 #include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Computes the cosine of an angle in radians.
 	 * \tparam T Floating-point type.
 	 * \param num Angle in radians.
 	 * \return Cosine of num.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T cos(T num)
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T cos(T num)
 	{
-		if constexpr (ccm::builtin::has_constexpr_cos<T>)
+		if (!_internal::support::is_constant_evaluated())
 		{
-			return ccm::builtin::cos_ct(num);
-		} else
-		{
-			if (ccm::support::is_constant_evaluated())
-			{
-				return ccm::gen::cos_gen(num);
-			}
-			return ccm::rt::cos_rt(num);
+			return _internal::rt::cos_rt(num);
 		}
+
+		const T reference = _internal::gen::cos_gen(num);
+		if constexpr (_internal::builtin::has_constexpr_cos<T>)
+		{
+			if (_internal::builtin::can_fold(reference, num))
+			{
+				return _internal::builtin::cos_ct(num);
+			}
+		}
+
+		return reference;
 	}
 
 	/**
@@ -46,7 +52,8 @@ namespace ccm
 	 * \param num Angle in radians.
 	 * \return Cosine of num as double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double cos(Integer num)
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double cos(Integer num)
 	{
 		return ccm::cos<double>(static_cast<double>(num));
 	}
@@ -70,6 +77,7 @@ namespace ccm
 	{
 		return ccm::cos<long double>(num);
 	}
+
 } // namespace ccm
 
 /// \ingroup trig

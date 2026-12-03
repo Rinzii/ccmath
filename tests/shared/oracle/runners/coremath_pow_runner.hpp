@@ -15,9 +15,11 @@ namespace ccm::test::oracle::pow_coremath
 	namespace powf_domains = ccm::test::oracle::powf_domains;
 	using ccm::test::pow_path::validation_path;
 
-	template <typename T> struct traits;
+	template <typename T>
+	struct traits;
 
-	template <> struct traits<double>
+	template <>
+	struct traits<double>
 	{
 		static constexpr std::string_view function_name	 = "ccm::pow";
 		static constexpr std::string_view summary_prefix = "coremath-pow-double-";
@@ -31,7 +33,8 @@ namespace ccm::test::oracle::pow_coremath
 		}
 	};
 
-	template <> struct traits<float>
+	template <>
+	struct traits<float>
 	{
 		static constexpr std::string_view function_name	 = "ccm::powf";
 		static constexpr std::string_view summary_prefix = "coremath-powf-";
@@ -54,7 +57,8 @@ namespace ccm::test::oracle::pow_coremath
 			path,
 			summary,
 			traits<T>::summary_prefix,
-			[&](run_summary<T> & path_summary) {
+			[&](run_summary<T> & path_summary)
+			{
 				for (auto const & test_case : cases)
 				{
 					evaluate_case_all_modes(
@@ -62,7 +66,10 @@ namespace ccm::test::oracle::pow_coremath
 						traits<T>::function_name,
 						pow_path::path_name(path),
 						rounding_modes,
-						[path](T base, T exponent) { return pow_path::invoke(path, base, exponent); },
+						[path](T base, T exponent)
+						{
+							return pow_path::invoke(path, base, exponent);
+						},
 						path_summary,
 						events,
 						seed,
@@ -70,24 +77,32 @@ namespace ccm::test::oracle::pow_coremath
 						&events);
 				}
 			},
-			[&](run_summary<T> const & path_summary, std::uint64_t elapsed_ms) {
+			[&](run_summary<T> const & path_summary, std::uint64_t elapsed_ms)
+			{
 				return make_coremath_campaign_report<T>(pow_path::path_name(path), mode, path_summary, seed, elapsed_ms, domains_covered, domains_skipped);
 			},
-			[&](auto const & report, std::string const & summary_path) {
+			[&](auto const & report, std::string const & summary_path)
+			{
 				std::cout << "path=" << report.path << " configuration=" << report.configuration_name << " cases=" << report.case_count
 						  << " skipped=" << report.skipped_count << " max_ulp=" << report.max_observed_ulp << " failures=" << report.failure_count
 						  << " elapsed_ms=" << report.elapsed_ms << " summary=" << summary_path << '\n';
 			});
 	}
 
-	template <typename T> inline int run_campaign(int argc, char ** argv)
+	template <typename T>
+	inline int run_campaign(int argc, char ** argv)
 	{
 		auto const mode			 = parse_mode(option_value(argc, argv, "--mode="));
 		auto const output_path	 = resolve_event_log_path(argc, argv);
 		auto const domain_raw	 = option_value(argc, argv, "--domain=");
 		auto const domain_filter = powf_domains::parse_domain_filter(domain_raw);
 		std::uint64_t const seed = parse_option_or<std::uint64_t>(
-			option_value(argc, argv, "--seed="), [](std::string const & value) { return std::stoull(value); }, traits<T>::default_seed);
+			option_value(argc, argv, "--seed="),
+			[](std::string const & value)
+			{
+				return std::stoull(value);
+			},
+			traits<T>::default_seed);
 
 		auto paths				  = parse_paths(argc, argv);
 		auto const rounding_modes = parse_rounding_modes(argc, argv);

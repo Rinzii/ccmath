@@ -10,78 +10,85 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/expo/log1p.hpp"
-#include "ccmath/internal/math/generic/func/expo/log1p_gen.hpp"
-#include "ccmath/internal/math/runtime/func/expo/log1p_rt.hpp"
-#include "ccmath/internal/predef/unlikely.hpp"
-#include "ccmath/internal/support/fenv/fenv_support.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/compare/isnan.hpp"
-#include "ccmath/math/expo/impl/log1p_impl.hpp"
+#include "ccmath/__internal/predef/unlikely.hpp"
+#include "ccmath/__internal/support/fenv/fenv_support.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/compare/__isnan/kernel.hpp"
+#include "ccmath/math/expo/__log1p/builtin.hpp"
+#include "ccmath/math/expo/__log1p/kernel.hpp"
+#include "ccmath/math/expo/__log1p/log1p_impl.hpp"
+#include "ccmath/math/expo/__log1p/policy.hpp"
 
+#include <cerrno>
 #include <limits>
 #include <type_traits>
 
 #if defined(_MSC_VER) && !defined(__clang__)
-	#include "ccmath/internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
+	#include "ccmath/__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
 CCM_DISABLE_MSVC_WARNING(4702)
 #endif
 
 namespace ccm
 {
+
 	/**
 	 * \brief Computes log(1 + num) with improved accuracy near zero.
 	 * \tparam T Floating-point type.
 	 * \param num Floating-point value.
 	 * \return Natural logarithm of 1 + num. Returns -inf for num == -1 and NaN for num < -1.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T log1p(T num)
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T log1p(T num)
 	{
-		if constexpr (ccm::builtin::has_constexpr_log1p<T>)
+		if (num == static_cast<T>(0))
 		{
-			return ccm::builtin::log1p_ct(num);
-		} else
-		{
-			if (num == static_cast<T>(0))
+			if (!_internal::support::is_constant_evaluated())
 			{
-				if (!ccm::support::is_constant_evaluated())
-				{
-					return ccm::rt::log1p_rt(num);
-				}
-				return internal::log1p_zero_result(num);
+				return _internal::rt::log1p_rt(num);
 			}
 
-			if (CCM_UNLIKELY(ccm::isnan(num)))
-			{
-				return std::numeric_limits<T>::quiet_NaN();
-			}
-
-			if (num == std::numeric_limits<T>::infinity())
-			{
-				return std::numeric_limits<T>::infinity();
-			}
-
-			if (num == static_cast<T>(-1))
-			{
-				ccm::support::fenv::set_errno_if_required(ERANGE);
-				ccm::support::fenv::raise_except_if_required(FE_DIVBYZERO);
-				return -std::numeric_limits<T>::infinity();
-			}
-
-			if (num < static_cast<T>(-1))
-			{
-				ccm::support::fenv::set_errno_if_required(EDOM);
-				ccm::support::fenv::raise_except_if_required(FE_INVALID);
-				return -std::numeric_limits<T>::quiet_NaN();
-			}
-
-			if (ccm::support::is_constant_evaluated())
-			{
-				return gen::log1p_gen(num);
-			}
-
-			return ccm::rt::log1p_rt(num);
+			return _internal::log1p_zero_result(num);
 		}
+
+		if (CCM_UNLIKELY(_internal::gen::isnan_gen(num)))
+		{
+			return std::numeric_limits<T>::quiet_NaN();
+		}
+
+		if (num == std::numeric_limits<T>::infinity())
+		{
+			return std::numeric_limits<T>::infinity();
+		}
+
+		if (num == static_cast<T>(-1))
+		{
+			_internal::support::fenv::set_errno_if_required(ERANGE);
+			_internal::support::fenv::raise_except_if_required(FE_DIVBYZERO);
+			return -std::numeric_limits<T>::infinity();
+		}
+
+		if (num < static_cast<T>(-1))
+		{
+			_internal::support::fenv::set_errno_if_required(EDOM);
+			_internal::support::fenv::raise_except_if_required(FE_INVALID);
+			return -std::numeric_limits<T>::quiet_NaN();
+		}
+
+		if (!_internal::support::is_constant_evaluated())
+		{
+			return _internal::rt::log1p_rt(num);
+		}
+
+		const T reference = _internal::gen::log1p_gen(num);
+		if constexpr (_internal::builtin::has_constexpr_log1p<T>)
+		{
+			if (_internal::builtin::can_fold(reference, num))
+			{
+				return _internal::builtin::log1p_ct(num);
+			}
+		}
+
+		return reference;
 	}
 
 	/**
@@ -90,7 +97,8 @@ namespace ccm
 	 * \param num Integer value.
 	 * \return Natural logarithm of 1 + num as double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double log1p(Integer num)
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double log1p(Integer num)
 	{
 		return ccm::log1p<double>(static_cast<double>(num));
 	}
@@ -114,4 +122,5 @@ namespace ccm
 	{
 		return ccm::log1p<long double>(num);
 	}
+
 } // namespace ccm

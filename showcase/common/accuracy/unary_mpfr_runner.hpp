@@ -122,9 +122,18 @@ namespace ccm::showcase::accuracy
 				test_case,
 				fn_label,
 				std::string(ccm::showcase::ccmath_path::name(path)),
-				[fn, path](double value) { return invoke_ccmath_path(fn, path, value); },
-				[fn](double value, mpfr_prec_t prec, mpfr_rnd_t rounding) { return mpfr_reference(fn, value, prec, rounding); },
-				[fn](double value) { return std_reference(fn, value); },
+				[fn, path](double value)
+				{
+					return invoke_ccmath_path(fn, path, value);
+				},
+				[fn](double value, mpfr_prec_t prec, mpfr_rnd_t rounding)
+				{
+					return mpfr_reference(fn, value, prec, rounding);
+				},
+				[fn](double value)
+				{
+					return std_reference(fn, value);
+				},
 				precision,
 				max_ulp,
 				0,
@@ -172,7 +181,8 @@ namespace ccm::showcase::accuracy
 				test_case,
 				fn_label,
 				"gcem",
-				[fn](double value) {
+				[fn](double value)
+				{
 					volatile double x = value;
 					switch (fn)
 					{
@@ -181,8 +191,14 @@ namespace ccm::showcase::accuracy
 					}
 					return 0.0;
 				},
-				[fn](double value, mpfr_prec_t prec, mpfr_rnd_t rounding) { return mpfr_reference(fn, value, prec, rounding); },
-				[fn](double value) { return std_reference(fn, value); },
+				[fn](double value, mpfr_prec_t prec, mpfr_rnd_t rounding)
+				{
+					return mpfr_reference(fn, value, prec, rounding);
+				},
+				[fn](double value)
+				{
+					return std_reference(fn, value);
+				},
 				precision,
 				max_ulp,
 				0,

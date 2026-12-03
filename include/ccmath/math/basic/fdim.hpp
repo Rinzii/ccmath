@@ -10,13 +10,16 @@
 
 #pragma once
 
-#include "ccmath/internal/math/common/basic/fdim.hpp"
-#include "ccmath/internal/math/generic/builtins/basic/fdim.hpp"
-#include "ccmath/internal/math/runtime/func/basic/fdim_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/basic/__fdim/builtin.hpp"
+#include "ccmath/math/basic/__fdim/kernel.hpp"
+#include "ccmath/math/basic/__fdim/policy.hpp"
+
+#include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Computes the positive difference of two floating point values (max(0,x−y))
 	 * \tparam T A floating-point type.
@@ -24,18 +27,24 @@ namespace ccm
 	 * \param y A floating-point or integer values
 	 * \return If successful, returns the positive difference between x and y.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T fdim(T x, T y)
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T fdim(T x, T y)
 	{
-		if constexpr (ccm::builtin::has_constexpr_fdim<T>)
+		if (!_internal::support::is_constant_evaluated())
 		{
-			return ccm::builtin::fdim_ct(x, y);
-		} else if (ccm::support::is_constant_evaluated())
-		{
-			return func::fdim(x, y);
-		} else
-		{
-			return ccm::rt::fdim_rt(x, y);
+			return _internal::rt::fdim_rt(x, y);
 		}
+
+		const T reference = _internal::gen::fdim(x, y);
+		if constexpr (_internal::builtin::has_constexpr_fdim<T>)
+		{
+			if (_internal::builtin::can_fold(reference, x, y))
+			{
+				return _internal::builtin::fdim_ct(x, y);
+			}
+		}
+
+		return reference;
 	}
 
 	/**
@@ -46,7 +55,8 @@ namespace ccm
 	 * \param y A floating-point value.
 	 * \return If successful, returns the positive difference between x and y.
 	 */
-	template <typename T, typename U, std::enable_if_t<std::is_floating_point_v<T> && std::is_floating_point_v<U>, bool> = true> constexpr auto fdim(T x, U y)
+	template <typename T, typename U, std::enable_if_t<std::is_floating_point_v<T> && std::is_floating_point_v<U>, bool> = true>
+	constexpr auto fdim(T x, U y)
 	{
 		using shared_type = std::common_type_t<T, U>;
 
@@ -60,7 +70,8 @@ namespace ccm
 	 * \param y An integral value.
 	 * \return If successful, returns the positive difference between x and y.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double fdim(Integer x, Integer y)
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double fdim(Integer x, Integer y)
 	{
 		return ccm::fdim<double>(static_cast<double>(x), static_cast<double>(y));
 	}
@@ -86,6 +97,7 @@ namespace ccm
 	{
 		return ccm::fdim<long double>(x, y);
 	}
+
 } // namespace ccm
 
 /// \ingroup basic

@@ -10,15 +10,16 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/fmanip/copysign.hpp"
-#include "ccmath/internal/math/runtime/func/fmanip/copysign_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/basic/fabs.hpp"
-#include "ccmath/math/compare/isnan.hpp"
-#include "ccmath/math/compare/signbit.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/fmanip/__copysign/builtin.hpp"
+#include "ccmath/math/fmanip/__copysign/kernel.hpp"
+#include "ccmath/math/fmanip/__copysign/policy.hpp"
+
+#include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Copies the sign of a floating point or integer value.
 	 * \tparam T Type of the floating-point or integer value.
@@ -26,29 +27,21 @@ namespace ccm
 	 * \param sgn A floating-point or integer value
 	 * \return If no errors occur, the floating point value with the magnitude of mag and the sign of sgn is returned.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T copysign(T mag, T sgn)
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T copysign(T mag, T sgn)
 	{
-		if constexpr (ccm::builtin::has_constexpr_copysign<T>)
+		if constexpr (_internal::builtin::has_constexpr_copysign<T>)
 		{
-			return ccm::builtin::copysign_ct(mag, sgn);
-		} else
+			return _internal::builtin::copysign_ct(mag, sgn);
+		}
+		else
 		{
-			if (ccm::isnan(mag) || ccm::isnan(sgn))
+			if (!_internal::support::is_constant_evaluated())
 			{
-				if (ccm::signbit(sgn))
-				{
-					return -std::numeric_limits<T>::quiet_NaN();
-				}
-				return std::numeric_limits<T>::quiet_NaN();
+				return _internal::rt::copysign_rt(mag, sgn);
 			}
 
-			if (!ccm::support::is_constant_evaluated())
-			{
-				return ccm::rt::copysign_rt(mag, sgn);
-			}
-
-			T sign_bit = ccm::signbit(sgn) ? T(-1) : T(1);
-			return ccm::abs(mag) * sign_bit;
+			return _internal::gen::copysign_gen(mag, sgn);
 		}
 	}
 
@@ -59,7 +52,8 @@ namespace ccm
 	 * \param sgn A integer value
 	 * \return If no errors occur, the floating point value with the magnitude of mag and the sign of sgn is returned.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double copysign(Integer mag, Integer sgn)
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double copysign(Integer mag, Integer sgn)
 	{
 		return ccm::copysign<double>(static_cast<double>(mag), static_cast<double>(sgn));
 	}
@@ -85,4 +79,5 @@ namespace ccm
 	{
 		return ccm::copysign<long double>(mag, sgn);
 	}
+
 } // namespace ccm

@@ -10,11 +10,11 @@
 
 #pragma once
 
-#include "ccmath/internal/math/runtime/func/nearest/nearbyint_rt.hpp"
+#include "ccmath/math/nearest/__nearbyint/policy.hpp"
 
-#include <ccmath/internal/support/fenv/rounding_mode.hpp>
-#include <ccmath/internal/support/fp/directional_rounding_utils.hpp>
-#include <ccmath/internal/support/is_constant_evaluated.hpp>
+#include <ccmath/__internal/support/fenv/rounding_mode.hpp>
+#include <ccmath/__internal/support/fp/directional_rounding_utils.hpp>
+#include <ccmath/__internal/support/is_constant_evaluated.hpp>
 #include <ccmath/math/compare/isinf.hpp>
 #include <ccmath/math/compare/isnan.hpp>
 #include <ccmath/math/compare/signbit.hpp>
@@ -24,21 +24,23 @@
 
 namespace ccm
 {
+
 	/**
 	 * \brief The nearest integer value to num, according to the rounding mode FE_TONEAREST, is returned.
 	 * \tparam T The type of the number.
 	 * \param num A floating-point value.
 	 * \return If no errors occur, the rounded floating point value. Otherwise, returns the input floating point value unmodified.
 	 */
-	template <class T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T nearbyint(T num) noexcept
+	template <class T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T nearbyint(T num) noexcept
 	{
-		if (!ccm::support::is_constant_evaluated())
+		if (!_internal::support::is_constant_evaluated())
 		{
-			return ccm::rt::nearbyint_rt(num);
+			return _internal::rt::nearbyint_rt(num);
 		}
 
-		constexpr auto rounding_mode{ccm::support::fenv::get_rounding_mode()};
-		return ccm::support::fp::directional_round(num, rounding_mode);
+		constexpr auto rounding_mode{_internal::support::fenv::get_rounding_mode()};
+		return _internal::support::fp::directional_round(num, rounding_mode);
 	}
 
 	/**
@@ -47,7 +49,8 @@ namespace ccm
 	 * \param num An integral value.
 	 * \return If no errors occur, the rounded floating point value. Otherwise, returns the input integer value unmodified.
 	 */
-	template <class Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double nearbyint(Integer num) noexcept
+	template <class Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double nearbyint(Integer num) noexcept
 	{
 		return static_cast<double>(num);
 	}

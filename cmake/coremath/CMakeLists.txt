@@ -10,6 +10,9 @@ add_library(coremath_oracle STATIC
         ${CORE_MATH_SOURCE_DIR}/src/binary32/pow/powf.c
 )
 
+# GCC 15 defaults to C23 where glibc math.h defines issignaling. CORE-MATH pow.h redefines it.
+set_target_properties(coremath_oracle PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS ON)
+
 target_include_directories(coremath_oracle
         PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>

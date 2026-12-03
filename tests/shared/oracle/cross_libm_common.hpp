@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ccmath/internal/config/type_support.hpp"
+#include "ccmath/__internal/config/type_support.hpp"
 
 #include <cmath>
 #include <limits>
@@ -61,7 +61,8 @@ namespace ccm::test::oracle::cross_libm
 		return backends;
 	}
 
-	template <typename T> inline disagreement_kind classify(T lhs, T rhs)
+	template <typename T>
+	inline disagreement_kind classify(T lhs, T rhs)
 	{
 		if (lhs == rhs)
 		{

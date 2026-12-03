@@ -22,11 +22,11 @@ from proof_reporting import (
     add_aspirational_ulp_arg,
     add_require_tools_arg,
     aspirational_ulp_results,
-    check_fast_math_disabled,
     emit_aspirational_ulp,
     extract_brace_array,
     finalize_proof_smoke,
     fraction_hex,
+    horner,
     maybe_write_report,
     parse_gappa_bound,
     proof_base_report,
@@ -34,6 +34,7 @@ from proof_reporting import (
     run_command,
     run_gappa,
     skip_if_tools_missing,
+    sollya_exp_bound,
     sollya_upper_bound,
     strip_cpp_comments,
 )
@@ -41,8 +42,8 @@ from proof_reporting import (
 
 ROOT = Path(__file__).resolve().parents[4]
 PROOF_DIR = Path(__file__).resolve().parent
-COMMON_CONSTANTS = ROOT / "include/ccmath/internal/support/common_math_constants.hpp"
-POW_IMPL = ROOT / "include/ccmath/internal/math/generic/func/power/pow_impl/pow_impl.hpp"
+COMMON_CONSTANTS = ROOT / "include/ccmath/__internal/support/common_math_constants.hpp"
+POW_IMPL = ROOT / "include/ccmath/math/power/__pow/pow_impl.hpp"
 LOG_GAPPA = PROOF_DIR / "pow_double_log_eval.g"
 EXP_GAPPA = PROOF_DIR / "pow_double_exp_eval.g"
 
@@ -59,13 +60,6 @@ def _parse_args() -> argparse.Namespace:
 
 def _exact_float(token: str) -> Fraction:
     return Fraction.from_float(float.fromhex(token))
-
-
-def _horner(coeffs: list[str]) -> str:
-    expr = coeffs[-1]
-    for coeff in reversed(coeffs[:-1]):
-        expr = f"({coeff} + x * ({expr}))"
-    return expr
 
 
 def _extract_dd_array(text: str, name_pattern: str) -> list[tuple[str, str]]:
@@ -92,12 +86,14 @@ def _horner_dd(coeffs: list[tuple[str, str]]) -> str:
 def _run_sollya(log_coeffs: list[str], exp_coeffs: list[str]) -> tuple[str, str, dict[str, Any]]:
     program = "\n".join(
         [
+            "dieonerrormode = on!;",
             "prec = 300;",
             "display = hexadecimal;",
-            f"Plog = {_horner(log_coeffs)};",
-            f"Pexp = {_horner(exp_coeffs)};",
-            "print(dirtyinfnorm(log2(1 + x)/x - Plog, [-2^-8; 2^-7]));",
-            "print(dirtyinfnorm(2^(x/64) - Pexp, [-2^-1; 2^-1]));",
+            f"Plog = {horner(log_coeffs)};",
+            f"Pexp = {horner(exp_coeffs)};",
+            "print(sup(1.5 * supnorm(x * Plog, log2(1+x), [-2^-8; 2^-7], relative, 1b-20)));",
+            "print(sup(supnorm(Pexp, 2^(x/64), [-2^-1; 2^-1], absolute, 1b-20)));",
+            "quit;",
         ]
     )
 
@@ -113,12 +109,14 @@ def _run_sollya(log_coeffs: list[str], exp_coeffs: list[str]) -> tuple[str, str,
     if len(outputs) < 2:
         raise RuntimeError(f"Unexpected Sollya output:\n{result['stdout']}\n{result['stderr']}")
 
+    if result["returncode"] != 0:
+        raise RuntimeError(f"Sollya failed: {result['stdout']}\n{result['stderr']}")
+
     result["parsed_outputs"] = {
         "log_supnorm_hex": outputs[-2],
         "exp_supnorm_hex": outputs[-1],
     }
-    if result["returncode"] not in (0, None):
-        result["nonzero_exit_accepted"] = True
+
     return outputs[-2], outputs[-1], result
 
 
@@ -127,12 +125,14 @@ def _run_sollya_dd(log_coeffs: list[tuple[str, str]], exp_coeffs: list[tuple[str
     # The log2 polynomial runs on the twice-reduced range, the exp2 polynomial on [-1/2, 1/2].
     program = "\n".join(
         [
+            "dieonerrormode = on!;",
             "prec = 300;",
             "display = hexadecimal;",
             f"Plog = {_horner_dd(log_coeffs)};",
             f"Pexp = {_horner_dd(exp_coeffs)};",
-            "print(dirtyinfnorm(log2(1 + x)/x - Plog, [-0x1.3ffcp-15; 0x1.3e3dp-15]));",
-            "print(dirtyinfnorm(2^(x/64) - Pexp, [-2^-1; 2^-1]));",
+            "print(sup(1.5 * supnorm(x * Plog, log2(1+x), [-0x1.3ffcp-15; 0x1.3e3dp-15], relative, 1b-20)));",
+            "print(sup(supnorm(Pexp, 2^(x/64), [-2^-1; 2^-1], absolute, 1b-20)));",
+            "quit;",
         ]
     )
 
@@ -148,12 +148,14 @@ def _run_sollya_dd(log_coeffs: list[tuple[str, str]], exp_coeffs: list[tuple[str
     if len(outputs) < 2:
         raise RuntimeError(f"Unexpected Sollya output:\n{result['stdout']}\n{result['stderr']}")
 
+    if result["returncode"] != 0:
+        raise RuntimeError(f"Sollya failed: {result['stdout']}\n{result['stderr']}")
+
     result["parsed_outputs"] = {
         "log_dd_supnorm_hex": outputs[-2],
         "exp_dd_supnorm_hex": outputs[-1],
     }
-    if result["returncode"] not in (0, None):
-        result["nonzero_exit_accepted"] = True
+
     return outputs[-2], outputs[-1], result
 
 
@@ -161,35 +163,8 @@ def _exp_ulp_bound(gappa_exp: Fraction, sollya_exp: Fraction) -> Fraction:
     return (gappa_exp + sollya_exp) * Fraction(2**53)
 
 
-def _run_sollya_exp_only(exp_coeffs: list[str]) -> tuple[str, dict[str, Any]]:
-    program = "\n".join(
-        [
-            "prec = 300;",
-            "display = hexadecimal;",
-            f"Pexp = {_horner(exp_coeffs)};",
-            "print(dirtyinfnorm(2^(x/64) - Pexp, [-2^-1; 2^-1]));",
-        ]
-    )
-    result = run_command(["sollya"], input_text=program)
-    if not result["available"]:
-        raise RuntimeError("Sollya is not installed or not in PATH; cannot check polynomial sup-norms")
-
-    outputs = [
-        line.strip()
-        for line in result["stdout"].splitlines()
-        if line.strip() and "Display mode" not in line and "precision" not in line
-    ]
-    if len(outputs) < 1:
-        raise RuntimeError(f"Unexpected Sollya output:\n{result['stdout']}\n{result['stderr']}")
-
-    result["parsed_outputs"] = {"exp_supnorm_hex": outputs[-1]}
-    if result["returncode"] not in (0, None):
-        result["nonzero_exit_accepted"] = True
-    return outputs[-1], result
-
-
 def _run_aspirational_exp_ulp(exp_coeffs: list[str]) -> tuple[Fraction, dict[str, Any]]:
-    exp_err, sollya_result = _run_sollya_exp_only(exp_coeffs)
+    exp_err, sollya_result = sollya_exp_bound(exp_coeffs)
     run_gappa(EXP_GAPPA)
     gappa_exp_bound = parse_gappa_bound(EXP_GAPPA, "exp_eval - P")
     ulp_bound = _exp_ulp_bound(gappa_exp_bound, sollya_upper_bound(exp_err))
@@ -207,8 +182,6 @@ def main() -> int:
     )
 
     try:
-        check_fast_math_disabled()
-
         pow_text = read_text(POW_IMPL)
         exp_coeffs = extract_brace_array(pow_text, "POW_EXP2_COEFFS")
 
@@ -226,7 +199,7 @@ def main() -> int:
             maybe_write_report(args, report)
             print("pow double aspirational exp ULP")
             print(f"  gappa exp eval cert          : PASS  ({EXP_GAPPA.name})")
-            print(f"  exp phase ULP bound          : {float(ulp_bound):.4f}")
+            print(f"  exp polynomial ULP bound before reconstruction: {float(ulp_bound):.4f}")
             emit_aspirational_ulp(aspiration, phase="pow double")
             return 0
 
@@ -238,8 +211,8 @@ def main() -> int:
         log_coeffs = extract_brace_array(pow_text, "POW_LOG2_COEFFS")
 
         # Accurate double-double reconstruction polynomials (in-range path).
-        log_dd_coeffs = _extract_dd_array(pow_text, r"std::array<DoubleDouble,\s*6>\s*COEFFS")
-        exp_dd_coeffs = _extract_dd_array(pow_text, r"std::array<DoubleDouble,\s*10>\s*EXP2_COEFFS")
+        log_dd_coeffs = _extract_dd_array(pow_text, "POW_DD_LOG2P_COEFFS")
+        exp_dd_coeffs = _extract_dd_array(pow_text, "POW_DD_EXP2_COEFFS")
 
         if len(rd) != 128 or len(cd) != 128:
             raise RuntimeError("Unexpected first-stage table size")
@@ -384,7 +357,7 @@ def main() -> int:
         print(f"  accurate exp2 dd sup-norm    : {exp_dd_err}  (< 2^-95, proved)")
         print(f"  gappa log eval cert          : PASS  ({LOG_GAPPA.name})")
         print(f"  gappa exp eval cert          : PASS  ({EXP_GAPPA.name})")
-        print(f"  exp phase ULP bound          : {float(ulp_bound):.4f}  (<= {BLOCKING_ULP_POLICY_DOUBLE} ULP policy, proved)")
+        print(f"  exp polynomial ULP bound before reconstruction: {float(ulp_bound):.4f}")
         emit_aspirational_ulp(aspiration, phase="pow double")
         if args.report is not None:
             print(f"  json report                  : {args.report}")

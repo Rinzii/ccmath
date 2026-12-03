@@ -8,9 +8,9 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "ccmath/__internal/support/bits.hpp"
 #include "ccmath/ccmath.hpp"
-#include "ccmath/internal/math/generic/func/power/pow_gen.hpp"
-#include "ccmath/internal/support/bits.hpp"
+#include "ccmath/math/power/__pow/kernel.hpp"
 #include "utils/math_samples.hpp"
 #include "utils/ulp_suite.hpp"
 
@@ -62,7 +62,7 @@ TEST(CcmathPowerUlpTests, PowGenDouble)
 			{
 				continue;
 			}
-			ccm::test::ExpectSameFloatingAsStd(ccm::gen::pow_gen(base, exp), std::pow(base, exp), 1);
+			ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(base, exp), std::pow(base, exp), 1);
 		}
 	}
 }
@@ -93,7 +93,7 @@ TEST(CcmathPowerUlpTests, PowGenDoubleRegressionCases)
 	{
 		SCOPED_TRACE(test_case.base);
 		SCOPED_TRACE(test_case.exp);
-		ccm::test::ExpectSameFloatingAsStd(ccm::gen::pow_gen(test_case.base, test_case.exp), std::pow(test_case.base, test_case.exp), 1);
+		ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(test_case.base, test_case.exp), std::pow(test_case.base, test_case.exp), 1);
 	}
 }
 
@@ -120,8 +120,26 @@ TEST(CcmathPowerUlpTests, PowNegativeBaseIntegerExponent)
 	ccm::test::ExpectSameFloatingAsStd(ccm::pow(-4.0, 2.0), std::pow(-4.0, 2.0));
 	ccm::test::ExpectSameFloatingAsStd(ccm::pow(-4.0, 3.0), std::pow(-4.0, 3.0));
 	ccm::test::ExpectSameFloatingAsStd(ccm::pow(-2.0, 4.0), std::pow(-2.0, 4.0));
-	ccm::test::ExpectDomainEdgeMatchesStd(-4.0, [](double b) { return ccm::pow(b, 0.5); }, [](double b) { return std::pow(b, 0.5); });
-	ccm::test::ExpectDomainEdgeMatchesStd(-4.0, [](double b) { return ccm::pow(b, 1.5); }, [](double b) { return std::pow(b, 1.5); });
+	ccm::test::ExpectDomainEdgeMatchesStd(
+		-4.0,
+		[](double b)
+		{
+			return ccm::pow(b, 0.5);
+		},
+		[](double b)
+		{
+			return std::pow(b, 0.5);
+		});
+	ccm::test::ExpectDomainEdgeMatchesStd(
+		-4.0,
+		[](double b)
+		{
+			return ccm::pow(b, 1.5);
+		},
+		[](double b)
+		{
+			return std::pow(b, 1.5);
+		});
 }
 
 // [c.math]/1: checks that standard special-case behavior is preserved for NaNs, zero exponents, and pole cases.
@@ -130,11 +148,25 @@ TEST(CcmathPowerUlpTests, PowSpecialCasesMatchLibm)
 	ccm::test::ExpectSameFloatingAsStd(ccm::pow(1.0, 0.0), std::pow(1.0, 0.0));
 	ccm::test::ExpectSameFloatingAsStd(ccm::pow(2.0, 0.0), std::pow(2.0, 0.0));
 	ccm::test::ExpectDomainEdgeMatchesStd(
-		std::numeric_limits<double>::quiet_NaN(), [](double x) { return ccm::pow(x, 1.0); }, [](double x) { return std::pow(x, 1.0); });
+		std::numeric_limits<double>::quiet_NaN(),
+		[](double x)
+		{
+			return ccm::pow(x, 1.0);
+		},
+		[](double x)
+		{
+			return std::pow(x, 1.0);
+		});
 	ccm::test::ExpectDomainEdgeMatchesStd(
 		2.0,
-		[](double x) { return ccm::pow(x, std::numeric_limits<double>::quiet_NaN()); },
-		[](double x) { return std::pow(x, std::numeric_limits<double>::quiet_NaN()); });
+		[](double x)
+		{
+			return ccm::pow(x, std::numeric_limits<double>::quiet_NaN());
+		},
+		[](double x)
+		{
+			return std::pow(x, std::numeric_limits<double>::quiet_NaN());
+		});
 	ccm::test::ExpectSameFloatingAsStd(ccm::pow(0.0, 2.0), std::pow(0.0, 2.0));
 	ccm::test::ExpectSameFloatingAsStd(ccm::pow(0.0, -1.0), std::pow(0.0, -1.0));
 }
@@ -156,7 +188,7 @@ TEST(CcmathPowerUlpTests, PowGenDoubleAllMantissaBuckets)
 			}
 			SCOPED_TRACE(base);
 			SCOPED_TRACE(exp);
-			ccm::test::ExpectSameFloatingAsStd(ccm::gen::pow_gen(base, exp), std::pow(base, exp), 1);
+			ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(base, exp), std::pow(base, exp), 1);
 		}
 	}
 }
@@ -175,7 +207,7 @@ TEST(CcmathPowerUlpTests, PowGenFloatAllMantissaBuckets)
 			}
 			SCOPED_TRACE(base);
 			SCOPED_TRACE(exp);
-			ccm::test::ExpectSameFloatingAsStd(ccm::gen::pow_gen(base, exp), std::pow(base, exp), 1);
+			ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(base, exp), std::pow(base, exp), 1);
 		}
 	}
 }
@@ -196,7 +228,7 @@ TEST(CcmathPowerUlpTests, DISABLED_PowGenFloatExhaustiveMantissa)
 
 	for (std::uint32_t mant = 0; mant < (1u << 23); ++mant)
 	{
-		const float base = ccm::support::bit_cast<float>(0x3f800000u | mant);
+		const float base = ccm::_internal::support::bit_cast<float>(0x3f800000u | mant);
 		for (float exp : exponents)
 		{
 			const float expected = std::pow(base, exp);
@@ -204,7 +236,7 @@ TEST(CcmathPowerUlpTests, DISABLED_PowGenFloatExhaustiveMantissa)
 			{
 				continue;
 			}
-			const float actual = ccm::gen::pow_gen(base, exp);
+			const float actual = ccm::_internal::gen::pow_gen(base, exp);
 			if (ulp_difference(actual, expected) > ccm::test::kMaxAllowedUlp)
 			{
 				if (fail_count == 0)
@@ -238,7 +270,7 @@ TEST(CcmathPowerUlpTests, PowHalfIntegerExponentAccuracy)
 			SCOPED_TRACE(base);
 			SCOPED_TRACE(exp);
 			ccm::test::ExpectSameFloatingAsStd(ccm::pow(base, exp), std::pow(base, exp), 1);
-			ccm::test::ExpectSameFloatingAsStd(ccm::gen::pow_gen(base, exp), std::pow(base, exp), 1);
+			ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(base, exp), std::pow(base, exp), 1);
 		}
 	}
 }
@@ -254,7 +286,7 @@ TEST(CcmathPowerUlpTests, PowHalfIntegerTinySqrtBranch)
 	{
 		SCOPED_TRACE(base);
 		ccm::test::ExpectSameFloatingAsStd(ccm::pow(base, -0.5), std::pow(base, -0.5), 1);
-		ccm::test::ExpectSameFloatingAsStd(ccm::gen::pow_gen(base, -0.5), std::pow(base, -0.5), 1);
+		ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(base, -0.5), std::pow(base, -0.5), 1);
 	}
 }
 
@@ -263,7 +295,7 @@ TEST(CcmathPowerUlpTests, PowHalfIntegerTinySqrtBranch)
 // saturating to the same infinity or zero the C library produces.
 TEST(CcmathPowerUlpTests, PowHugeExponentClampThreshold)
 {
-	const double threshold			  = ccm::support::bit_cast<double>(0x43d7'4910'd52d'3052ULL);
+	const double threshold			  = ccm::_internal::support::bit_cast<double>(0x43d7'4910'd52d'3052ULL);
 	const std::array<double, 5> kExps = {
 		std::nextafter(threshold, 0.0), threshold, std::nextafter(threshold, std::numeric_limits<double>::infinity()), 1.0e19, 1.0e300};
 	constexpr std::array<double, 4> kBases = {1.0000000000000002, 0.9999999999999999, 2.0, 0.5};
@@ -277,8 +309,8 @@ TEST(CcmathPowerUlpTests, PowHugeExponentClampThreshold)
 			ccm::test::ExpectSameFloatingAsStd(ccm::pow(base, exp), std::pow(base, exp), 1);
 			ccm::test::ExpectSameFloatingAsStd(ccm::pow(base, -exp), std::pow(base, -exp), 1);
 			// The clamp itself lives in the generic kernel, which builtin platforms bypass.
-			ccm::test::ExpectSameFloatingAsStd(ccm::gen::pow_gen(base, exp), std::pow(base, exp), 1);
-			ccm::test::ExpectSameFloatingAsStd(ccm::gen::pow_gen(base, -exp), std::pow(base, -exp), 1);
+			ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(base, exp), std::pow(base, exp), 1);
+			ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(base, -exp), std::pow(base, -exp), 1);
 		}
 	}
 }
@@ -359,12 +391,12 @@ TEST(CcmathPowerUlpTests, PowfZivFallbackRegressionCases)
 
 	for (const ZivCase & test_case : kCases)
 	{
-		const float base	 = ccm::support::bit_cast<float>(test_case.base_bits);
-		const float exp		 = ccm::support::bit_cast<float>(test_case.exp_bits);
-		const float expected = ccm::support::bit_cast<float>(test_case.expected_bits);
+		const float base	 = ccm::_internal::support::bit_cast<float>(test_case.base_bits);
+		const float exp		 = ccm::_internal::support::bit_cast<float>(test_case.exp_bits);
+		const float expected = ccm::_internal::support::bit_cast<float>(test_case.expected_bits);
 		SCOPED_TRACE(base);
 		SCOPED_TRACE(exp);
-		EXPECT_EQ(ccm::support::bit_cast<std::uint32_t>(ccm::gen::pow_gen(base, exp)), test_case.expected_bits)
+		EXPECT_EQ(ccm::_internal::support::bit_cast<std::uint32_t>(ccm::_internal::gen::pow_gen(base, exp)), test_case.expected_bits)
 			<< "powf(" << base << ", " << exp << ") expected " << expected;
 		// The public entry point may route to the platform libm, which only promises faithful
 		// rounding, so it gets the 1 ulp bound rather than the exact MPFR bits.

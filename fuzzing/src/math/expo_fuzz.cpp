@@ -19,7 +19,8 @@
 
 namespace
 {
-	template <typename T> void expo(uint8_t const * data, size_t size)
+	template <typename T>
+	void expo(uint8_t const * data, size_t size)
 	{
 		ccm::fuzz::Inputs<T> in;
 		if (!in.load_x(data, size))
@@ -30,11 +31,36 @@ namespace
 		// fuzz_calls routes to the generic kernels in the generic build and to the public
 		// dispatch otherwise. The exp and log kernels meet the contract for both float and
 		// double, so the same call set covers both build flavors.
-		ccm::fuzz::fuzz_unary_vs_std(in.x, ccm::fuzz::calls::exp<T>, [](T v) { return std::exp(v); });
-		ccm::fuzz::fuzz_unary_vs_std(in.x, ccm::fuzz::calls::exp2<T>, [](T v) { return std::exp2(v); });
-		ccm::fuzz::fuzz_unary_log_family(in.x, ccm::fuzz::calls::log<T>, [](T v) { return std::log(v); });
-		ccm::fuzz::fuzz_unary_log_family(in.x, ccm::fuzz::calls::log2<T>, [](T v) { return std::log2(v); });
-		ccm::fuzz::fuzz_unary_log_family(in.x, ccm::fuzz::calls::log10<T>, [](T v) { return std::log10(v); });
+		ccm::fuzz::fuzz_unary_vs_std(in.x,
+									 ccm::fuzz::calls::exp<T>,
+									 [](T v)
+									 {
+										 return std::exp(v);
+									 });
+		ccm::fuzz::fuzz_unary_vs_std(in.x,
+									 ccm::fuzz::calls::exp2<T>,
+									 [](T v)
+									 {
+										 return std::exp2(v);
+									 });
+		ccm::fuzz::fuzz_unary_log_family(in.x,
+										 ccm::fuzz::calls::log<T>,
+										 [](T v)
+										 {
+											 return std::log(v);
+										 });
+		ccm::fuzz::fuzz_unary_log_family(in.x,
+										 ccm::fuzz::calls::log2<T>,
+										 [](T v)
+										 {
+											 return std::log2(v);
+										 });
+		ccm::fuzz::fuzz_unary_log_family(in.x,
+										 ccm::fuzz::calls::log10<T>,
+										 [](T v)
+										 {
+											 return std::log10(v);
+										 });
 
 #ifdef CCMATH_FUZZ_GENERIC
 		// TODO(IanP): arm the double expm1 and log1p generic kernels once fixed. expm1 returns
@@ -42,12 +68,32 @@ namespace
 		// (chips). Both float kernels are correct.
 		if constexpr (!std::is_same_v<T, double>)
 		{
-			ccm::fuzz::fuzz_unary_vs_std(in.x, ccm::fuzz::calls::expm1<T>, [](T v) { return std::expm1(v); });
-			ccm::fuzz::fuzz_unary_log1p_family(in.x, ccm::fuzz::calls::log1p<T>, [](T v) { return std::log1p(v); });
+			ccm::fuzz::fuzz_unary_vs_std(in.x,
+										 ccm::fuzz::calls::expm1<T>,
+										 [](T v)
+										 {
+											 return std::expm1(v);
+										 });
+			ccm::fuzz::fuzz_unary_log1p_family(in.x,
+											   ccm::fuzz::calls::log1p<T>,
+											   [](T v)
+											   {
+												   return std::log1p(v);
+											   });
 		}
 #else
-		ccm::fuzz::fuzz_unary_vs_std(in.x, ccm::fuzz::calls::expm1<T>, [](T v) { return std::expm1(v); });
-		ccm::fuzz::fuzz_unary_log1p_family(in.x, ccm::fuzz::calls::log1p<T>, [](T v) { return std::log1p(v); });
+		ccm::fuzz::fuzz_unary_vs_std(in.x,
+									 ccm::fuzz::calls::expm1<T>,
+									 [](T v)
+									 {
+										 return std::expm1(v);
+									 });
+		ccm::fuzz::fuzz_unary_log1p_family(in.x,
+										   ccm::fuzz::calls::log1p<T>,
+										   [](T v)
+										   {
+											   return std::log1p(v);
+										   });
 #endif
 	}
 } // namespace

@@ -17,6 +17,7 @@
 
 namespace ccm::ext
 {
+
 	/**
 	 * \brief Compute the shortest signed difference between two angles in radians.
 	 * \tparam T Type of the input and output.
@@ -24,17 +25,19 @@ namespace ccm::ext
 	 * \param target The target angle, in radians.
 	 * \return The shortest signed angular difference in the range [-pi, pi].
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T delta_angle(T current, T target) noexcept
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T delta_angle(T current, T target) noexcept
 	{
-		const T two_pi = T(2) * ccm::numbers::pi_v<T>;
+		const T two_pi = T(2) * numbers::pi_v<T>;
 
 		T delta = ext::repeat(target - current, two_pi);
 
-		if (delta > ccm::numbers::pi_v<T>)
+		if (delta > numbers::pi_v<T>)
 		{
 			delta -= two_pi;
 		}
 
 		return delta;
 	}
+
 } // namespace ccm::ext

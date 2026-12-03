@@ -8,9 +8,9 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "ccmath/__internal/config/type_support.hpp"
 #include "ccmath/ccmath.hpp"
-#include "ccmath/internal/config/type_support.hpp"
-#include "ccmath/internal/math/generic/func/power/pow_gen.hpp"
+#include "ccmath/math/power/__pow/kernel.hpp"
 #include "utils/ulp_suite.hpp"
 
 #include <gtest/gtest.h>
@@ -20,13 +20,15 @@
 
 namespace
 {
-	template <typename T> void ExpectParityResult(T exponent, T expected)
+	template <typename T>
+	void ExpectParityResult(T exponent, T expected)
 	{
 		const T actual = ccm::pow<T>(static_cast<T>(-1.0), exponent);
 		ccm::test::ExpectSameFloatingAsStd(actual, expected, 0);
 	}
 
-	template <typename T> void ExpectNegativeBaseDomainError(T exponent)
+	template <typename T>
+	void ExpectNegativeBaseDomainError(T exponent)
 	{
 		const T actual	 = ccm::pow<T>(static_cast<T>(-2.0), exponent);
 		const T expected = static_cast<T>(std::pow(static_cast<T>(-2.0), exponent));
@@ -34,15 +36,17 @@ namespace
 		ccm::test::ExpectSameFloatingAsStd(actual, expected);
 	}
 
-	template <typename T> void ExpectGenParityResult(T exponent, T expected)
+	template <typename T>
+	void ExpectGenParityResult(T exponent, T expected)
 	{
-		const T actual = ccm::gen::pow_gen(static_cast<T>(-1.0), exponent);
+		const T actual = ccm::_internal::gen::pow_gen(static_cast<T>(-1.0), exponent);
 		ccm::test::ExpectSameFloatingAsStd(actual, expected, 0);
 	}
 
-	template <typename T> void ExpectGenNegativeBaseDomainError(T exponent)
+	template <typename T>
+	void ExpectGenNegativeBaseDomainError(T exponent)
 	{
-		const T actual	 = ccm::gen::pow_gen(static_cast<T>(-2.0), exponent);
+		const T actual	 = ccm::_internal::gen::pow_gen(static_cast<T>(-2.0), exponent);
 		const T expected = static_cast<T>(std::pow(static_cast<T>(-2.0), exponent));
 		EXPECT_TRUE(std::isnan(actual));
 		ccm::test::ExpectSameFloatingAsStd(actual, expected);

@@ -10,11 +10,13 @@
 
 #pragma once
 
-#include "ccmath/math/basic/fma.hpp"
-#include "ccmath/math/compare/isnan.hpp"
+#include "ccmath/math/compare/__isnan/kernel.hpp"
+
+#include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Performs linear interpolation between a and b using t.
 	 * \tparam T Arithmetic type.
@@ -23,9 +25,10 @@ namespace ccm
 	 * \param t Interpolation factor.
 	 * \return Interpolated value equivalent to a + t * (b - a) with stability handling for edge cases.
 	 */
-	template <typename T> constexpr T lerp(T a, T b, T t) noexcept
+	template <typename T>
+	constexpr T lerp(T a, T b, T t) noexcept
 	{
-		if (ccm::isnan(a) || ccm::isnan(b) || ccm::isnan(t))
+		if (_internal::gen::isnan_gen(a) || _internal::gen::isnan_gen(b) || _internal::gen::isnan_gen(t))
 		{
 			return a + b + t;
 		}
@@ -100,4 +103,5 @@ namespace ccm
 
 		return x < b ? x : b;
 	}
+
 } // namespace ccm

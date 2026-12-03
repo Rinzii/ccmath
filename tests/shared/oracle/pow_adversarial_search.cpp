@@ -24,7 +24,12 @@ namespace
 				failures.push_back(*failure);
 			}
 		}
-		std::sort(failures.begin(), failures.end(), [](const auto & lhs, const auto & rhs) { return lhs.ulp_distance > rhs.ulp_distance; });
+		std::sort(failures.begin(),
+				  failures.end(),
+				  [](const auto & lhs, const auto & rhs)
+				  {
+					  return lhs.ulp_distance > rhs.ulp_distance;
+				  });
 		return failures;
 	}
 
@@ -45,14 +50,32 @@ int main(int argc, char ** argv)
 	const std::string mode		  = ccm::test::oracle::option_value(argc, argv, "--mode=").value_or("random-bit-pattern");
 	const std::string output_path = ccm::test::oracle::option_value(argc, argv, "--json-output=").value_or("pow-search-results.json");
 	const std::uint64_t seed	  = ccm::test::oracle::parse_option_or<std::uint64_t>(
-		ccm::test::oracle::option_value(argc, argv, "--seed="), [](const std::string & value) { return std::stoull(value); }, 0xBAD5EEDULL);
+		ccm::test::oracle::option_value(argc, argv, "--seed="),
+		[](const std::string & value)
+		{
+			return std::stoull(value);
+		},
+		0xBAD5EEDULL);
 	const std::size_t count = ccm::test::oracle::parse_option_or<std::size_t>(
-		ccm::test::oracle::option_value(argc, argv, "--count="), [](const std::string & value) { return static_cast<std::size_t>(std::stoull(value)); }, 4096);
+		ccm::test::oracle::option_value(argc, argv, "--count="),
+		[](const std::string & value)
+		{
+			return static_cast<std::size_t>(std::stoull(value));
+		},
+		4096);
 	const std::uint64_t max_ulp = ccm::test::oracle::parse_option_or<std::uint64_t>(
-		ccm::test::oracle::option_value(argc, argv, "--max-ulp="), [](const std::string & value) { return std::stoull(value); }, 4);
+		ccm::test::oracle::option_value(argc, argv, "--max-ulp="),
+		[](const std::string & value)
+		{
+			return std::stoull(value);
+		},
+		4);
 	const mpfr_prec_t precision = ccm::test::oracle::parse_option_or<mpfr_prec_t>(
 		ccm::test::oracle::option_value(argc, argv, "--oracle-precision="),
-		[](const std::string & value) { return static_cast<mpfr_prec_t>(std::stoul(value)); },
+		[](const std::string & value)
+		{
+			return static_cast<mpfr_prec_t>(std::stoul(value));
+		},
 		256);
 
 	const auto path = parse_search_path(argc, argv);
@@ -64,7 +87,8 @@ int main(int argc, char ** argv)
 			std::cout << "SKIP path=" << ccm::test::pow_path::path_name(path) << " reason=" << support.skip_reason << '\n';
 			return 0;
 		}
-	} else
+	}
+	else
 	{
 		const auto support = ccm::test::pow_path::path_is_supported<double>(path);
 		if (!support.supported)
@@ -97,7 +121,10 @@ int main(int argc, char ** argv)
 			ccm::test::pow_path::path_name(path),
 			path,
 			mode,
-			[path](float base, float exponent) { return ccm::test::pow_path::invoke(path, base, exponent); },
+			[path](float base, float exponent)
+			{
+				return ccm::test::pow_path::invoke(path, base, exponent);
+			},
 			cases,
 			precision,
 			max_ulp,
@@ -113,7 +140,10 @@ int main(int argc, char ** argv)
 		ccm::test::pow_path::path_name(path),
 		path,
 		mode,
-		[path](double base, double exponent) { return ccm::test::pow_path::invoke(path, base, exponent); },
+		[path](double base, double exponent)
+		{
+			return ccm::test::pow_path::invoke(path, base, exponent);
+		},
 		cases,
 		precision,
 		max_ulp,

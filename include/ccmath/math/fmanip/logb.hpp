@@ -10,34 +10,40 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/fmanip/logb.hpp"
-#include "ccmath/internal/math/generic/func/fmanip/logb_gen.hpp"
-#include "ccmath/internal/math/runtime/func/fmanip/logb_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/fmanip/__logb/builtin.hpp"
+#include "ccmath/math/fmanip/__logb/kernel.hpp"
+#include "ccmath/math/fmanip/__logb/policy.hpp"
 
 #include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Extracts the unbiased exponent of a floating-point value as a floating-point result.
 	 * \tparam T Floating-point type.
 	 * \param num Floating-point value.
 	 * \return Unbiased exponent of num in the return type T.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T logb(T num) noexcept
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T logb(T num) noexcept
 	{
-		if constexpr (ccm::builtin::has_constexpr_logb<T>)
+		if (!_internal::support::is_constant_evaluated())
 		{
-			return ccm::builtin::logb_ct(num);
-		} else
-		{
-			if (ccm::support::is_constant_evaluated())
-			{
-				return ccm::gen::logb_gen(num);
-			}
-			return ccm::rt::logb_rt(num);
+			return _internal::rt::logb_rt(num);
 		}
+
+		const T reference = _internal::gen::logb_gen(num);
+		if constexpr (_internal::builtin::has_constexpr_logb<T>)
+		{
+			if (_internal::builtin::can_fold(reference, num))
+			{
+				return _internal::builtin::logb_ct(num);
+			}
+		}
+
+		return reference;
 	}
 
 	/**
@@ -47,7 +53,7 @@ namespace ccm
 	 */
 	constexpr float logbf(float num) noexcept
 	{
-		return ccm::logb(num);
+		return logb(num);
 	}
 
 	/**
@@ -57,6 +63,7 @@ namespace ccm
 	 */
 	constexpr long double logbl(long double num) noexcept
 	{
-		return ccm::logb(num);
+		return logb(num);
 	}
+
 } // namespace ccm

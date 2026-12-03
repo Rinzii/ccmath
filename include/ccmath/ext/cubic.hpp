@@ -14,6 +14,7 @@
 
 namespace ccm::ext
 {
+
 	/**
 	 * \brief Cubic interpolation.
 	 * \tparam T Type of the input and output.
@@ -24,7 +25,8 @@ namespace ccm::ext
 	 * \param t The interpolation value.
 	 * \return The interpolated value.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T cubic(T y0, T y1, T y2, T y3, T t)
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T cubic(T y0, T y1, T y2, T y3, T t)
 	{
 		const T a0 = y3 - y2 - y0 + y1;
 		const T a1 = y0 - y1 - a0;
@@ -35,4 +37,5 @@ namespace ccm::ext
 
 		return (a0 * t * t2) + (a1 * t2) + (a2 * t) + a3;
 	}
+
 } // namespace ccm::ext

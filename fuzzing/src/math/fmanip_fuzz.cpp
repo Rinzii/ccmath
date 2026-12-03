@@ -17,7 +17,8 @@
 
 namespace
 {
-	template <typename T> void fmanip(uint8_t const * data, size_t size)
+	template <typename T>
+	void fmanip(uint8_t const * data, size_t size)
 	{
 		ccm::fuzz::Inputs<T> in;
 		if (!in.load_xy_i(data, size))
@@ -25,8 +26,20 @@ namespace
 			return;
 		}
 
-		ccm::fuzz::fuzz_binary_vs_std(in.x, in.y, ccm::copysign<T>, [](T a, T b) { return std::copysign(a, b); });
-		ccm::fuzz::fuzz_binary_vs_std(in.x, in.y, ccm::nextafter<T>, [](T a, T b) { return std::nextafter(a, b); });
+		ccm::fuzz::fuzz_binary_vs_std(in.x,
+									  in.y,
+									  ccm::copysign<T>,
+									  [](T a, T b)
+									  {
+										  return std::copysign(a, b);
+									  });
+		ccm::fuzz::fuzz_binary_vs_std(in.x,
+									  in.y,
+									  ccm::nextafter<T>,
+									  [](T a, T b)
+									  {
+										  return std::nextafter(a, b);
+									  });
 		long double const toward = static_cast<long double>(in.y);
 		ccm::fuzz::check_same_floating(ccm::nexttoward(in.x, toward), std::nexttoward(in.x, toward));
 		ccm::fuzz::check_same_floating(ccm::scalbn(in.x, in.i), std::scalbn(in.x, in.i));

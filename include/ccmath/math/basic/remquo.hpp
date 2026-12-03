@@ -10,11 +10,13 @@
 
 #pragma once
 
-#include "ccmath/math/basic/impl/remquo_double_impl.hpp"
-#include "ccmath/math/basic/impl/remquo_float_impl.hpp"
+#include "ccmath/math/basic/__remquo/kernel.hpp"
+
+#include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Signed remainder as well as the three last bits of the division operation
 	 * \tparam T The type of the arguments
@@ -43,17 +45,10 @@ namespace ccm
 	 *  }
 	 *  \endcode
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T remquo(T x, T y, int * quo)
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T remquo(T x, T y, int * quo)
 	{
-		if constexpr (std::is_same_v<T, float>)
-		{
-			return internal::remquo_float(x, y, quo);
-		} else
-		{
-			// double runs natively. long double delegates to the double kernel, so the narrowing
-			// is made explicit to stay clean under -Wconversion.
-			return static_cast<T>(internal::remquo_double(static_cast<double>(x), static_cast<double>(y), quo));
-		}
+		return _internal::gen::remquo_gen<T>(x, y, quo);
 	}
 
 	/**
@@ -153,10 +148,13 @@ namespace ccm
 	 */
 	constexpr long double remquol(long double x, long double y, int * quo)
 	{
+		// TODO(IanP): Implement remquol.
 		// Currently, due to technical issues, the long double version of remquo is not implemented.
 		// For now, we will cast the long double variables to a double and call the double version of remquo.
+		// ReSharper disable once CppRedundantCastExpression
 		return static_cast<long double>(ccm::remquo<double>(static_cast<double>(x), static_cast<double>(y), quo));
 	}
+
 } // namespace ccm
 
 /// \ingroup basic

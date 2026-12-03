@@ -17,7 +17,8 @@
 
 namespace
 {
-	template <typename T> T reference_lerp(T a, T b, T t)
+	template <typename T>
+	T reference_lerp(T a, T b, T t)
 	{
 		if (std::isnan(a) || std::isnan(b) || std::isnan(t))
 		{
@@ -41,7 +42,8 @@ namespace
 		return x < b ? x : b;
 	}
 
-	template <typename T> void misc(uint8_t const * data, size_t size)
+	template <typename T>
+	void misc(uint8_t const * data, size_t size)
 	{
 		ccm::fuzz::Inputs<T> in;
 		if (!in.load_xyz(data, size))
@@ -55,8 +57,18 @@ namespace
 		{
 			return;
 		}
-		ccm::fuzz::fuzz_unary_vs_std(in.x, ccm::gamma<T>, [](T v) { return std::tgamma(v); });
-		ccm::fuzz::fuzz_unary_vs_std(in.x, ccm::lgamma<T>, [](T v) { return std::lgamma(v); });
+		ccm::fuzz::fuzz_unary_vs_std(in.x,
+									 ccm::gamma<T>,
+									 [](T v)
+									 {
+										 return std::tgamma(v);
+									 });
+		ccm::fuzz::fuzz_unary_vs_std(in.x,
+									 ccm::lgamma<T>,
+									 [](T v)
+									 {
+										 return std::lgamma(v);
+									 });
 	}
 } // namespace
 

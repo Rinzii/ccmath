@@ -1,9 +1,8 @@
 # User Specific Generated Files
 **/.vs/*
 **/.vscode/*
-**/.idea/*
-.idea/*
-!.idea/cmake.xml
+.idea/
+*.run.xml
 .vs/*
 .vscode/*
 build/*

@@ -63,8 +63,7 @@ function(ccmath_showcase_configure_target TARGET)
     target_include_directories(${TARGET} PRIVATE
             ${CMAKE_SOURCE_DIR}/showcase/common
             ${CMAKE_SOURCE_DIR}/benchmarks
-            ${CMAKE_SOURCE_DIR}/tests
-            ${CMAKE_SOURCE_DIR}/tests/shared/utils
+            ${CMAKE_SOURCE_DIR}/tests/shared
     )
     if (CCMATH_SHOWCASE_ENABLE_GCEM)
         target_link_libraries(${TARGET} PRIVATE showcase::gcem)

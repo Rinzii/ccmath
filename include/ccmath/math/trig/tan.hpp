@@ -10,34 +10,40 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/trig/tan.hpp"
-#include "ccmath/internal/math/generic/func/trig/tan_gen.hpp"
-#include "ccmath/internal/math/runtime/func/trig/tan_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/trig/__tan/builtin.hpp"
+#include "ccmath/math/trig/__tan/kernel.hpp"
+#include "ccmath/math/trig/__tan/policy.hpp"
 
 #include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Computes the tangent of an angle in radians.
 	 * \tparam T Floating-point type.
 	 * \param num Angle in radians.
 	 * \return Tangent of num.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T tan(T num)
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T tan(T num)
 	{
-		if constexpr (ccm::builtin::has_constexpr_tan<T>)
+		if (!_internal::support::is_constant_evaluated())
 		{
-			return ccm::builtin::tan_ct(num);
-		} else
-		{
-			if (ccm::support::is_constant_evaluated())
-			{
-				return ccm::gen::tan_gen(num);
-			}
-			return ccm::rt::tan_rt(num);
+			return _internal::rt::tan_rt(num);
 		}
+
+		const T reference = _internal::gen::tan_gen(num);
+		if constexpr (_internal::builtin::has_constexpr_tan<T>)
+		{
+			if (_internal::builtin::can_fold(reference, num))
+			{
+				return _internal::builtin::tan_ct(num);
+			}
+		}
+
+		return reference;
 	}
 
 	/**
@@ -46,7 +52,8 @@ namespace ccm
 	 * \param num Angle in radians.
 	 * \return Tangent of num as double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double tan(Integer num)
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double tan(Integer num)
 	{
 		return ccm::tan<double>(static_cast<double>(num));
 	}
@@ -70,6 +77,7 @@ namespace ccm
 	{
 		return ccm::tan<long double>(num);
 	}
+
 } // namespace ccm
 
 /// \ingroup trig

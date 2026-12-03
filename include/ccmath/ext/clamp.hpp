@@ -17,6 +17,7 @@
 
 namespace ccm::ext
 {
+
 	/**
 	 * \brief Clamps a value between a minimum and maximum value.
 	 * \tparam T Type of the input and output.
@@ -25,7 +26,8 @@ namespace ccm::ext
 	 * \param hi Maximum value.
 	 * \return The clamped value.
 	 */
-	template <typename T> constexpr T clamp(T v, T lo = T{0}, T hi = T{1})
+	template <typename T>
+	constexpr T clamp(T v, T lo = T{0}, T hi = T{1})
 	{
 		return ccm::min(ccm::max(v, lo), hi);
 	}
@@ -45,4 +47,5 @@ namespace ccm::ext
 	{
 		return ccm::min(ccm::max(v, lo), hi);
 	}
+
 } // namespace ccm::ext

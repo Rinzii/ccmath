@@ -1,7 +1,3 @@
 # Extension headers
 
-> [!CAUTION]
-> Experimental. APIs here are outside `<cmath>` and may change without a major bump.
-
-Non-standard helpers that still live in the ccmath namespace layout. Not covered by
-the same stability bar as `include/ccmath/math/`.
+Include each helper directly, for example [ccmath/ext/radians.hpp](radians.hpp) for ccm::ext::radians. These APIs are experimental and may change between major releases.

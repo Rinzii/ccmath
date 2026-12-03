@@ -16,6 +16,7 @@
 
 namespace ccm::ext
 {
+
 	namespace unsafe
 	{
 		/**
@@ -31,7 +32,8 @@ namespace ccm::ext
 		 * \param max The maximum value of the range.
 		 * \return The normalized value.
 		 */
-		template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T normalize(T value, T min = T(0), T max = T(1)) noexcept
+		template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+		constexpr T normalize(T value, T min = T(0), T max = T(1)) noexcept
 		{
 			return ext::clamp((value - min) / (max - min), T(0), T(1));
 		}
@@ -52,7 +54,8 @@ namespace ccm::ext
 	 * \param max The maximum value of the range.
 	 * \return The normalized value.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T normalize(T value, T min = T(0), T max = T(1)) noexcept
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T normalize(T value, T min = T(0), T max = T(1)) noexcept
 	{
 		const T length = max - min;
 
@@ -63,4 +66,5 @@ namespace ccm::ext
 
 		return ext::unsafe::normalize(value, min, max);
 	}
+
 } // namespace ccm::ext

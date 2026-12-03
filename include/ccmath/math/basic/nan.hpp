@@ -10,12 +10,13 @@
 
 #pragma once
 
-#include "ccmath/math/basic/impl/nan_double_impl.hpp"
-#include "ccmath/math/basic/impl/nan_float_impl.hpp"
-#include "ccmath/math/basic/impl/nan_ldouble_impl.hpp"
+#include "ccmath/math/basic/__nan/nan_double_impl.hpp"
+#include "ccmath/math/basic/__nan/nan_float_impl.hpp"
+#include "ccmath/math/basic/__nan/nan_ldouble_impl.hpp"
 
 namespace ccm
 {
+
 	/**
 	 * \brief not-a-number (NaN) function
 	 * \param arg Narrow character string identifying the contents of a NaN
@@ -23,7 +24,7 @@ namespace ccm
 	 */
 	constexpr double nan(const char * arg) noexcept
 	{
-		return internal::impl::nan_double_impl(arg);
+		return _internal::impl::nan_double_impl(arg);
 	}
 
 	/**
@@ -33,7 +34,7 @@ namespace ccm
 	 */
 	constexpr float nanf(const char * arg) noexcept
 	{
-		return internal::impl::nan_float_impl(arg);
+		return _internal::impl::nan_float_impl(arg);
 	}
 
 	/**
@@ -45,9 +46,11 @@ namespace ccm
 	constexpr long double nanl(const char * arg) noexcept
 	{
 #if defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT64)
-		return static_cast<long double>(ccm::nan(arg));
+		// ReSharper disable once CppRedundantCastExpression
+		return static_cast<long double>(nan(arg));
 #else
-		return internal::impl::nan_ldouble_impl(arg);
+		return _internal::impl::nan_ldouble_impl(arg);
 #endif
 	}
+
 } // namespace ccm

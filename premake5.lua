@@ -56,6 +56,13 @@ newoption {
     default = "false",
 }
 
+newoption {
+    trigger = "ccmath-enable-nonstandard-extensions",
+    description = "Accept calls the C++ standard makes ill-formed, such as ccm::abs on unsigned and 128-bit integers (every call the standard accepts keeps its standard meaning)",
+    allowed = { { "true", "Enable" }, { "false", "Disable" } },
+    default = "false",
+}
+
 ccmath = ccmath or {}
 
 -- Resolve paths against ccmath's own location, not the consumer's.
@@ -143,6 +150,10 @@ function ccmath.defines()
 
     if _ccmath_option_enabled("ccmath-deterministic", false) then
         table.insert(defs, "CCM_CONFIG_DETERMINISTIC")
+    end
+
+    if _ccmath_option_enabled("ccmath-enable-nonstandard-extensions", false) then
+        table.insert(defs, "CCM_CONFIG_NONSTANDARD_EXTENSIONS")
     end
 
     return defs

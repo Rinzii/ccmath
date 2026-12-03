@@ -10,15 +10,16 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/fmanip/frexp.hpp"
-#include "ccmath/internal/math/generic/func/fmanip/frexp_gen.hpp"
-#include "ccmath/internal/math/runtime/func/fmanip/frexp_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/fmanip/__frexp/builtin.hpp"
+#include "ccmath/math/fmanip/__frexp/kernel.hpp"
+#include "ccmath/math/fmanip/__frexp/policy.hpp"
 
 #include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Decomposes a floating-point value into a normalized fraction and a base-2 exponent.
 	 * \tparam T Floating-point type.
@@ -26,22 +27,26 @@ namespace ccm
 	 * \param exp Pointer that receives the extracted exponent.
 	 * \return Normalized fraction in the range [-1, -0.5) or [0.5, 1), or zero when x is zero.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T frexp(T x, int * exp)
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T frexp(T x, int * exp)
 	{
-		if constexpr (ccm::builtin::has_constexpr_frexp<T>)
+		if constexpr (_internal::builtin::has_constexpr_frexp<T>)
 		{
-			return ccm::builtin::frexp_ct(x, exp);
-		} else
+			return _internal::builtin::frexp_ct(x, exp);
+		}
+		else
 		{
-			if (ccm::support::is_constant_evaluated())
+			if (_internal::support::is_constant_evaluated())
 			{
-				return ccm::gen::frexp_gen(x, *exp);
+				return _internal::gen::frexp_gen(x, *exp);
 			}
-			return ccm::rt::frexp_rt(x, *exp);
+
+			return _internal::rt::frexp_rt(x, *exp);
 		}
 	}
 
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T frexp(T x, int & exp)
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	constexpr T frexp(T x, int & exp)
 	{
 		return ccm::frexp(x, &exp);
 	}
@@ -54,12 +59,12 @@ namespace ccm
 	 */
 	constexpr float frexpf(float x, int * exp)
 	{
-		return ccm::frexp(x, exp);
+		return frexp(x, exp);
 	}
 
 	constexpr float frexpf(float x, int & exp)
 	{
-		return ccm::frexpf(x, &exp);
+		return frexpf(x, &exp);
 	}
 
 	/**
@@ -70,11 +75,12 @@ namespace ccm
 	 */
 	constexpr long double frexpl(long double x, int * exp)
 	{
-		return ccm::frexp(x, exp);
+		return frexp(x, exp);
 	}
 
 	constexpr long double frexpl(long double x, int & exp)
 	{
-		return ccm::frexpl(x, &exp);
+		return frexpl(x, &exp);
 	}
+
 } // namespace ccm

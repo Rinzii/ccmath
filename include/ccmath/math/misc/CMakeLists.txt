@@ -1,7 +1,9 @@
 ccm_add_headers(
         gamma.hpp
-        lgamma.hpp
         lerp.hpp
+        lgamma.hpp
 )
 
-add_subdirectory(impl)
+add_subdirectory(__gamma)
+add_subdirectory(__lerp)
+add_subdirectory(__lgamma)

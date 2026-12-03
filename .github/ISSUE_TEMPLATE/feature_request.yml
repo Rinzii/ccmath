@@ -5,7 +5,7 @@ labels: ['T: New Feature', 'S: Untriaged']
 body:
   - type: checkboxes
     attributes:
-      label: Due diligence
+      label: Before requesting a feature
       options:
         - label: I searched existing issues and did not find a duplicate
           required: true
@@ -14,7 +14,7 @@ body:
     id: summary
     attributes:
       label: Summary
-      description: What should ccmath do that it does not do today.
+      description: What new behavior would you like ccmath to support?
     validations:
       required: true
 
@@ -31,7 +31,7 @@ body:
     id: standard
     attributes:
       label: Standard reference
-      description: The relevant C++ standard clause or cppreference page, if this maps to a standard function.
+      description: If this is a standard function, give the relevant C++ standard clause or cppreference page.
     validations:
       required: false
 

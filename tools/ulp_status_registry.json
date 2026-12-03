@@ -107,43 +107,43 @@
           "name": "exp",
           "class": "bounded",
           "id": "exp",
-          "symbol": "ccm::gen::exp_gen"
+          "symbol": "ccm::_internal::gen::exp_gen"
         },
         {
           "name": "exp2",
           "class": "bounded",
           "id": "exp2",
-          "symbol": "ccm::gen::exp2_gen"
+          "symbol": "ccm::_internal::gen::exp2_gen"
         },
         {
           "name": "expm1",
           "class": "bounded",
           "id": "expm1",
-          "symbol": "ccm::gen::expm1_gen"
+          "symbol": "ccm::_internal::gen::expm1_gen"
         },
         {
           "name": "log",
           "class": "bounded",
           "id": "log",
-          "symbol": "ccm::gen::log_gen"
+          "symbol": "ccm::_internal::gen::log_gen"
         },
         {
           "name": "log1p",
           "class": "bounded",
           "id": "log1p",
-          "symbol": "ccm::gen::log1p_gen"
+          "symbol": "ccm::_internal::gen::log1p_gen"
         },
         {
           "name": "log2",
           "class": "bounded",
           "id": "log2",
-          "symbol": "ccm::gen::log2_gen"
+          "symbol": "ccm::_internal::gen::log2_gen"
         },
         {
           "name": "log10",
           "class": "bounded",
           "id": "log10",
-          "symbol": "ccm::gen::log10_gen"
+          "symbol": "ccm::_internal::gen::log10_gen"
         }
       ]
     },
@@ -264,7 +264,7 @@
           "name": "cbrt",
           "class": "bounded",
           "id": "cbrt",
-          "symbol": "ccm::gen::cbrt_gen"
+          "symbol": "ccm::_internal::gen::cbrt_gen"
         },
         {
           "name": "hypot",
@@ -275,14 +275,14 @@
           "name": "pow",
           "class": "bounded",
           "id": "pow",
-          "symbol": "ccm::gen::pow_gen",
+          "symbol": "ccm::_internal::gen::pow_gen",
           "note": "Binary, so sampled over the finite-result band and broad bit patterns rather than exhaustive. See the pow campaign appendix below."
         },
         {
           "name": "sqrt",
           "class": "correctly_rounded",
           "id": "sqrt",
-          "symbol": "ccm::gen::sqrt_gen",
+          "symbol": "ccm::_internal::gen::sqrt_gen",
           "note": "Correctly rounded by IEEE 754."
         }
       ]
@@ -384,19 +384,19 @@
           "name": "acos",
           "class": "bounded",
           "id": "acos",
-          "symbol": "ccm::internal::impl::acos_float"
+          "symbol": "ccm::_internal::impl::acos_float"
         },
         {
           "name": "asin",
           "class": "bounded",
           "id": "asin",
-          "symbol": "ccm::internal::impl::asin_float"
+          "symbol": "ccm::_internal::impl::asin_float"
         },
         {
           "name": "atan",
           "class": "bounded",
           "id": "atan",
-          "symbol": "ccm::internal::impl::atan_float"
+          "symbol": "ccm::_internal::impl::atan_float"
         },
         {
           "name": "atan2",
@@ -407,19 +407,19 @@
           "name": "cos",
           "class": "bounded",
           "id": "cos",
-          "symbol": "ccm::gen::cos_gen"
+          "symbol": "ccm::_internal::gen::cos_gen"
         },
         {
           "name": "sin",
           "class": "bounded",
           "id": "sin",
-          "symbol": "ccm::gen::sin_gen"
+          "symbol": "ccm::_internal::gen::sin_gen"
         },
         {
           "name": "tan",
           "class": "bounded",
           "id": "tan",
-          "symbol": "ccm::gen::tan_gen"
+          "symbol": "ccm::_internal::gen::tan_gen"
         }
       ]
     },
@@ -431,7 +431,7 @@
           "name": "tgamma",
           "class": "bounded",
           "id": "tgamma",
-          "symbol": "ccm::internal::gamma_float",
+          "symbol": "ccm::_internal::gamma_float",
           "note": "Listed as gamma in earlier status docs."
         },
         {
@@ -444,7 +444,7 @@
           "name": "lgamma",
           "class": "bounded",
           "id": "lgamma",
-          "symbol": "ccm::internal::lgamma_float"
+          "symbol": "ccm::_internal::lgamma_float"
         }
       ]
     }

@@ -26,30 +26,33 @@ using ccm::test::runtime_value;
 namespace
 {
 	// fmod is an exact operation, so every result must match the host libm bit for bit, not within a
-	// ULP band. ccm::fmod is the public entry (builtin or kernel); ccm::internal::fmod is the kernel
+	// ULP band. ccm::fmod is the public entry (builtin or kernel); ccm::_internal::fmod is the kernel
 	// the constexpr and no-builtin paths actually run.
 	void expect_public_exact(double x, double y)
 	{
 		SCOPED_TRACE(testing::Message() << "fmod(" << x << ", " << y << ")");
 		ccm::test::ExpectFpEq(ccm::fmod(x, y), std::fmod(x, y));
 	}
+
 	void expect_public_exact_f(float x, float y)
 	{
 		SCOPED_TRACE(testing::Message() << "fmodf(" << x << ", " << y << ")");
 		ccm::test::ExpectFpEq(ccm::fmod(x, y), std::fmod(x, y));
 	}
+
 	// Exercises the chunked-modulo kernel directly at runtime (the public path uses __builtin_fmod on
 	// GCC/Clang, so without this the kernel only has compile-time coverage). runtime_value defeats
 	// constant folding so the kernel really executes.
 	void expect_kernel_exact(double x, double y)
 	{
 		SCOPED_TRACE(testing::Message() << "kernel fmod(" << x << ", " << y << ")");
-		ccm::test::ExpectFpEq(ccm::internal::fmod(runtime_value(x), runtime_value(y)), std::fmod(x, y));
+		ccm::test::ExpectFpEq(ccm::_internal::fmod(runtime_value(x), runtime_value(y)), std::fmod(x, y));
 	}
+
 	void expect_kernel_exact_f(float x, float y)
 	{
 		SCOPED_TRACE(testing::Message() << "kernel fmodf(" << x << ", " << y << ")");
-		ccm::test::ExpectFpEq(ccm::internal::fmod(runtime_value(x), runtime_value(y)), std::fmod(x, y));
+		ccm::test::ExpectFpEq(ccm::_internal::fmod(runtime_value(x), runtime_value(y)), std::fmod(x, y));
 	}
 } // namespace
 
@@ -106,7 +109,7 @@ TEST(CcmathBasicTests, FmodKernelRandomBitExactVsStd)
 		{
 			continue;
 		}
-		ccm::test::ExpectFpEq(ccm::internal::fmod(x, y), std::fmod(x, y));
+		ccm::test::ExpectFpEq(ccm::_internal::fmod(x, y), std::fmod(x, y));
 		++checked;
 	}
 
@@ -125,7 +128,7 @@ TEST(CcmathBasicTests, FmodKernelRandomBitExactVsStd)
 		{
 			continue;
 		}
-		ccm::test::ExpectFpEq(ccm::internal::fmod(x, y), std::fmod(x, y));
+		ccm::test::ExpectFpEq(ccm::_internal::fmod(x, y), std::fmod(x, y));
 		++checked;
 	}
 }
@@ -137,8 +140,8 @@ TEST(CcmathBasicTests, FmodSignedZeroResult)
 	ccm::test::ExpectSignedZero(ccm::fmod(-6.0, 3.0), true);
 	ccm::test::ExpectSignedZero(ccm::fmod(3.0, 3.0), false);
 	ccm::test::ExpectSignedZero(ccm::fmod(-3.0, 3.0), true);
-	ccm::test::ExpectSignedZero(ccm::internal::fmod(runtime_value(6.0), runtime_value(3.0)), false);
-	ccm::test::ExpectSignedZero(ccm::internal::fmod(runtime_value(-6.0), runtime_value(3.0)), true);
+	ccm::test::ExpectSignedZero(ccm::_internal::fmod(runtime_value(6.0), runtime_value(3.0)), false);
+	ccm::test::ExpectSignedZero(ccm::_internal::fmod(runtime_value(-6.0), runtime_value(3.0)), true);
 	ccm::test::ExpectSignedZero(ccm::fmod(6.0F, 3.0F), false);
 	ccm::test::ExpectSignedZero(ccm::fmod(-6.0F, 3.0F), true);
 
@@ -163,8 +166,8 @@ TEST(CcmathBasicTests, FmodSpecialCases)
 	EXPECT_TRUE(std::isnan(ccm::fmod(-inf, 3.0)));
 	EXPECT_TRUE(std::isnan(ccm::fmod(nan, 3.0)));
 	EXPECT_TRUE(std::isnan(ccm::fmod(3.0, nan)));
-	EXPECT_TRUE(std::isnan(ccm::internal::fmod(runtime_value(inf), runtime_value(3.0))));
-	EXPECT_TRUE(std::isnan(ccm::internal::fmod(runtime_value(10.0), runtime_value(0.0))));
+	EXPECT_TRUE(std::isnan(ccm::_internal::fmod(runtime_value(inf), runtime_value(3.0))));
+	EXPECT_TRUE(std::isnan(ccm::_internal::fmod(runtime_value(10.0), runtime_value(0.0))));
 }
 
 TEST(CcmathBasicTests, FmodSubnormal)

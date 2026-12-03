@@ -80,7 +80,8 @@ namespace
 			argc,
 			argv,
 			name,
-			[gen_scalar, public_scalar, std_scalar, impl](const std::array<T, 1> & inputs) -> T {
+			[gen_scalar, public_scalar, std_scalar, impl](const std::array<T, 1> & inputs) -> T
+			{
 				switch (impl)
 				{
 				case oracle::impl_kind::libm	  : return std_scalar(inputs[0]);
@@ -90,14 +91,21 @@ namespace
 				return gen_scalar(inputs[0]);
 			},
 			oracle::make_unary_ref<T>(op),
-			[std_scalar](const std::array<T, 1> & inputs) { return std_scalar(inputs[0]); },
-			[dom](std::uint64_t seed, std::size_t count) { return oracle::build_unary_corpus<T>(dom, seed, count); },
+			[std_scalar](const std::array<T, 1> & inputs)
+			{
+				return std_scalar(inputs[0]);
+			},
+			[dom](std::uint64_t seed, std::size_t count)
+			{
+				return oracle::build_unary_corpus<T>(dom, seed, count);
+			},
 			std::array<domain, 1>{dom},
 			oracle::unary_structured_seed<T>(std_scalar, family),
 			oracle::impl_token(impl));
 	}
 
-	template <typename T> int dispatch(std::string_view function, int argc, char ** argv)
+	template <typename T>
+	int dispatch(std::string_view function, int argc, char ** argv)
 	{
 		if (function == "exp")
 		{
@@ -105,10 +113,19 @@ namespace
 				argc,
 				argv,
 				"ccm::exp",
-				[](T x) { return ccm::gen::exp_gen(ccm::test::runtime_value(x)); },
-				[](T x) { return ccm::exp(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::exp_gen(ccm::test::runtime_value(x));
+				},
+				[](T x)
+				{
+					return ccm::exp(ccm::test::runtime_value(x));
+				},
 				mpfr_exp,
-				[](T x) { return std::exp(x); },
+				[](T x)
+				{
+					return std::exp(x);
+				},
 				domain{-745.0, 710.0},
 				oracle::function_family::exp);
 		}
@@ -118,10 +135,19 @@ namespace
 				argc,
 				argv,
 				"ccm::exp2",
-				[](T x) { return ccm::gen::exp2_gen(ccm::test::runtime_value(x)); },
-				[](T x) { return ccm::exp2(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::exp2_gen(ccm::test::runtime_value(x));
+				},
+				[](T x)
+				{
+					return ccm::exp2(ccm::test::runtime_value(x));
+				},
 				mpfr_exp2,
-				[](T x) { return std::exp2(x); },
+				[](T x)
+				{
+					return std::exp2(x);
+				},
 				domain{-1100.0, 1030.0},
 				oracle::function_family::exp);
 		}
@@ -131,10 +157,19 @@ namespace
 				argc,
 				argv,
 				"ccm::expm1",
-				[](T x) { return ccm::gen::expm1_gen(ccm::test::runtime_value(x)); },
-				[](T x) { return ccm::expm1(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::expm1_gen(ccm::test::runtime_value(x));
+				},
+				[](T x)
+				{
+					return ccm::expm1(ccm::test::runtime_value(x));
+				},
 				mpfr_expm1,
-				[](T x) { return std::expm1(x); },
+				[](T x)
+				{
+					return std::expm1(x);
+				},
 				domain{-50.0, 710.0},
 				oracle::function_family::exp);
 		}
@@ -144,10 +179,19 @@ namespace
 				argc,
 				argv,
 				"ccm::log",
-				[](T x) { return ccm::gen::log_gen(ccm::test::runtime_value(x)); },
-				[](T x) { return ccm::log(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::log_gen(ccm::test::runtime_value(x));
+				},
+				[](T x)
+				{
+					return ccm::log(ccm::test::runtime_value(x));
+				},
 				mpfr_log,
-				[](T x) { return std::log(x); },
+				[](T x)
+				{
+					return std::log(x);
+				},
 				domain{0.0, kInf, true},
 				oracle::function_family::logarithm);
 		}
@@ -157,10 +201,19 @@ namespace
 				argc,
 				argv,
 				"ccm::log1p",
-				[](T x) { return ccm::gen::log1p_gen(ccm::test::runtime_value(x)); },
-				[](T x) { return ccm::log1p(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::log1p_gen(ccm::test::runtime_value(x));
+				},
+				[](T x)
+				{
+					return ccm::log1p(ccm::test::runtime_value(x));
+				},
 				mpfr_log1p,
-				[](T x) { return std::log1p(x); },
+				[](T x)
+				{
+					return std::log1p(x);
+				},
 				domain{-1.0, kInf, true},
 				oracle::function_family::logarithm);
 		}
@@ -170,10 +223,19 @@ namespace
 				argc,
 				argv,
 				"ccm::log2",
-				[](T x) { return ccm::gen::log2_gen(ccm::test::runtime_value(x)); },
-				[](T x) { return ccm::log2(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::log2_gen(ccm::test::runtime_value(x));
+				},
+				[](T x)
+				{
+					return ccm::log2(ccm::test::runtime_value(x));
+				},
 				mpfr_log2,
-				[](T x) { return std::log2(x); },
+				[](T x)
+				{
+					return std::log2(x);
+				},
 				domain{0.0, kInf, true},
 				oracle::function_family::logarithm);
 		}
@@ -183,10 +245,19 @@ namespace
 				argc,
 				argv,
 				"ccm::log10",
-				[](T x) { return ccm::gen::log10_gen(ccm::test::runtime_value(x)); },
-				[](T x) { return ccm::log10(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::log10_gen(ccm::test::runtime_value(x));
+				},
+				[](T x)
+				{
+					return ccm::log10(ccm::test::runtime_value(x));
+				},
 				mpfr_log10,
-				[](T x) { return std::log10(x); },
+				[](T x)
+				{
+					return std::log10(x);
+				},
 				domain{0.0, kInf, true},
 				oracle::function_family::logarithm);
 		}
@@ -196,10 +267,19 @@ namespace
 				argc,
 				argv,
 				"ccm::sin",
-				[](T x) { return ccm::gen::sin_gen(ccm::test::runtime_value(x)); },
-				[](T x) { return ccm::sin(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::sin_gen(ccm::test::runtime_value(x));
+				},
+				[](T x)
+				{
+					return ccm::sin(ccm::test::runtime_value(x));
+				},
 				mpfr_sin,
-				[](T x) { return std::sin(x); },
+				[](T x)
+				{
+					return std::sin(x);
+				},
 				domain{-kInf, kInf, true},
 				oracle::function_family::trig);
 		}
@@ -209,10 +289,19 @@ namespace
 				argc,
 				argv,
 				"ccm::cos",
-				[](T x) { return ccm::gen::cos_gen(ccm::test::runtime_value(x)); },
-				[](T x) { return ccm::cos(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::cos_gen(ccm::test::runtime_value(x));
+				},
+				[](T x)
+				{
+					return ccm::cos(ccm::test::runtime_value(x));
+				},
 				mpfr_cos,
-				[](T x) { return std::cos(x); },
+				[](T x)
+				{
+					return std::cos(x);
+				},
 				domain{-kInf, kInf, true},
 				oracle::function_family::trig);
 		}
@@ -222,10 +311,19 @@ namespace
 				argc,
 				argv,
 				"ccm::tan",
-				[](T x) { return ccm::gen::tan_gen(ccm::test::runtime_value(x)); },
-				[](T x) { return ccm::tan(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::tan_gen(ccm::test::runtime_value(x));
+				},
+				[](T x)
+				{
+					return ccm::tan(ccm::test::runtime_value(x));
+				},
 				mpfr_tan,
-				[](T x) { return std::tan(x); },
+				[](T x)
+				{
+					return std::tan(x);
+				},
 				domain{-kInf, kInf, true},
 				oracle::function_family::trig);
 		}
@@ -235,18 +333,26 @@ namespace
 				argc,
 				argv,
 				"ccm::asin",
-				[](T x) -> T {
+				[](T x) -> T
+				{
 					if constexpr (std::is_same_v<T, float>)
 					{
-						return ccm::internal::impl::asin_float(ccm::test::runtime_value(x));
-					} else
+						return ccm::_internal::impl::asin_float(ccm::test::runtime_value(x));
+					}
+					else
 					{
-						return ccm::internal::impl::asin_double(ccm::test::runtime_value(x));
+						return ccm::_internal::impl::asin_double(ccm::test::runtime_value(x));
 					}
 				},
-				[](T x) { return ccm::asin(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::asin(ccm::test::runtime_value(x));
+				},
 				mpfr_asin,
-				[](T x) { return std::asin(x); },
+				[](T x)
+				{
+					return std::asin(x);
+				},
 				domain{-1.0, 1.0},
 				oracle::function_family::inverse_trig);
 		}
@@ -256,18 +362,26 @@ namespace
 				argc,
 				argv,
 				"ccm::acos",
-				[](T x) -> T {
+				[](T x) -> T
+				{
 					if constexpr (std::is_same_v<T, float>)
 					{
-						return ccm::internal::impl::acos_float(ccm::test::runtime_value(x));
-					} else
+						return ccm::_internal::impl::acos_float(ccm::test::runtime_value(x));
+					}
+					else
 					{
-						return ccm::internal::impl::acos_double(ccm::test::runtime_value(x));
+						return ccm::_internal::impl::acos_double(ccm::test::runtime_value(x));
 					}
 				},
-				[](T x) { return ccm::acos(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::acos(ccm::test::runtime_value(x));
+				},
 				mpfr_acos,
-				[](T x) { return std::acos(x); },
+				[](T x)
+				{
+					return std::acos(x);
+				},
 				domain{-1.0, 1.0},
 				oracle::function_family::inverse_trig);
 		}
@@ -277,18 +391,26 @@ namespace
 				argc,
 				argv,
 				"ccm::atan",
-				[](T x) -> T {
+				[](T x) -> T
+				{
 					if constexpr (std::is_same_v<T, float>)
 					{
-						return ccm::internal::impl::atan_float(ccm::test::runtime_value(x));
-					} else
+						return ccm::_internal::impl::atan_float(ccm::test::runtime_value(x));
+					}
+					else
 					{
-						return ccm::internal::impl::atan_double(ccm::test::runtime_value(x));
+						return ccm::_internal::impl::atan_double(ccm::test::runtime_value(x));
 					}
 				},
-				[](T x) { return ccm::atan(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::atan(ccm::test::runtime_value(x));
+				},
 				mpfr_atan,
-				[](T x) { return std::atan(x); },
+				[](T x)
+				{
+					return std::atan(x);
+				},
 				domain{-kInf, kInf, true},
 				oracle::function_family::inverse_trig);
 		}
@@ -298,10 +420,19 @@ namespace
 				argc,
 				argv,
 				"ccm::cbrt",
-				[](T x) { return ccm::gen::cbrt_gen(ccm::test::runtime_value(x)); },
-				[](T x) { return ccm::cbrt(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::cbrt_gen(ccm::test::runtime_value(x));
+				},
+				[](T x)
+				{
+					return ccm::cbrt(ccm::test::runtime_value(x));
+				},
 				mpfr_cbrt,
-				[](T x) { return std::cbrt(x); },
+				[](T x)
+				{
+					return std::cbrt(x);
+				},
 				domain{-kInf, kInf, true},
 				oracle::function_family::power);
 		}
@@ -311,10 +442,19 @@ namespace
 				argc,
 				argv,
 				"ccm::sqrt",
-				[](T x) { return ccm::gen::sqrt_gen(ccm::test::runtime_value(x)); },
-				[](T x) { return ccm::sqrt(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::_internal::gen::sqrt_gen(ccm::test::runtime_value(x));
+				},
+				[](T x)
+				{
+					return ccm::sqrt(ccm::test::runtime_value(x));
+				},
 				mpfr_sqrt,
-				[](T x) { return std::sqrt(x); },
+				[](T x)
+				{
+					return std::sqrt(x);
+				},
 				domain{0.0, kInf, true},
 				oracle::function_family::power);
 		}
@@ -324,18 +464,26 @@ namespace
 				argc,
 				argv,
 				"ccm::tgamma",
-				[](T x) -> T {
+				[](T x) -> T
+				{
 					if constexpr (std::is_same_v<T, float>)
 					{
-						return ccm::internal::gamma_float(ccm::test::runtime_value(x));
-					} else
+						return ccm::_internal::gamma_float(ccm::test::runtime_value(x));
+					}
+					else
 					{
-						return ccm::internal::gamma_double(ccm::test::runtime_value(x));
+						return ccm::_internal::gamma_double(ccm::test::runtime_value(x));
 					}
 				},
-				[](T x) { return ccm::tgamma(ccm::test::runtime_value(x)); },
+				[](T x)
+				{
+					return ccm::tgamma(ccm::test::runtime_value(x));
+				},
 				mpfr_gamma,
-				[](T x) { return std::tgamma(x); },
+				[](T x)
+				{
+					return std::tgamma(x);
+				},
 				domain{-20.0, 171.0},
 				oracle::function_family::gamma);
 		}
@@ -346,7 +494,8 @@ namespace
 				argc,
 				argv,
 				"ccm::lgamma",
-				[impl](const std::array<T, 1> & inputs) -> T {
+				[impl](const std::array<T, 1> & inputs) -> T
+				{
 					switch (impl)
 					{
 					case oracle::impl_kind::libm	  : return std::lgamma(inputs[0]);
@@ -355,17 +504,29 @@ namespace
 					}
 					if constexpr (std::is_same_v<T, float>)
 					{
-						return ccm::internal::lgamma_float(ccm::test::runtime_value(inputs[0]));
-					} else
+						return ccm::_internal::lgamma_float(ccm::test::runtime_value(inputs[0]));
+					}
+					else
 					{
-						return ccm::internal::lgamma_double(ccm::test::runtime_value(inputs[0]));
+						return ccm::_internal::lgamma_double(ccm::test::runtime_value(inputs[0]));
 					}
 				},
 				oracle::make_lgamma_ref<T>(),
-				[](const std::array<T, 1> & inputs) { return std::lgamma(inputs[0]); },
-				[](std::uint64_t seed, std::size_t count) { return oracle::build_unary_corpus<T>(domain{-50.0, kInf, true}, seed, count); },
+				[](const std::array<T, 1> & inputs)
+				{
+					return std::lgamma(inputs[0]);
+				},
+				[](std::uint64_t seed, std::size_t count)
+				{
+					return oracle::build_unary_corpus<T>(domain{-50.0, kInf, true}, seed, count);
+				},
 				std::array<domain, 1>{domain{-50.0, kInf, true}},
-				oracle::unary_structured_seed<T>([](T x) { return std::lgamma(x); }, oracle::function_family::gamma),
+				oracle::unary_structured_seed<T>(
+					[](T x)
+					{
+						return std::lgamma(x);
+					},
+					oracle::function_family::gamma),
 				oracle::impl_token(impl));
 		}
 		if (function == "pow")
@@ -375,18 +536,25 @@ namespace
 				argc,
 				argv,
 				"ccm::pow",
-				[impl](const std::array<T, 2> & inputs) -> T {
+				[impl](const std::array<T, 2> & inputs) -> T
+				{
 					switch (impl)
 					{
 					case oracle::impl_kind::libm	  : return std::pow(inputs[0], inputs[1]);
 					case oracle::impl_kind::public_api: return ccm::pow(ccm::test::runtime_value(inputs[0]), ccm::test::runtime_value(inputs[1]));
 					case oracle::impl_kind::generic	  : break;
 					}
-					return ccm::gen::pow_gen(ccm::test::runtime_value(inputs[0]), ccm::test::runtime_value(inputs[1]));
+					return ccm::_internal::gen::pow_gen(ccm::test::runtime_value(inputs[0]), ccm::test::runtime_value(inputs[1]));
 				},
 				oracle::make_pow_ref<T>(),
-				[](const std::array<T, 2> & inputs) { return std::pow(inputs[0], inputs[1]); },
-				[](std::uint64_t seed, std::size_t count) { return oracle::build_pow_corpus<T>(seed, count); },
+				[](const std::array<T, 2> & inputs)
+				{
+					return std::pow(inputs[0], inputs[1]);
+				},
+				[](std::uint64_t seed, std::size_t count)
+				{
+					return oracle::build_pow_corpus<T>(seed, count);
+				},
 				std::array<domain, 2>{domain{-kInf, kInf, true}, domain{-kInf, kInf, true}},
 				oracle::pow_special_matrix<T>(),
 				oracle::impl_token(impl));
@@ -407,7 +575,8 @@ int main(int argc, char ** argv)
 		if (arg.rfind("--function=", 0) == 0)
 		{
 			function = std::string(arg.substr(std::string_view("--function=").size()));
-		} else if (arg.rfind("--type=", 0) == 0)
+		}
+		else if (arg.rfind("--type=", 0) == 0)
 		{
 			type = std::string(arg.substr(std::string_view("--type=").size()));
 		}

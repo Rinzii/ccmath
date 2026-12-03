@@ -10,47 +10,50 @@
 
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/nearest/round.hpp"
-#include "ccmath/internal/math/runtime/func/nearest/round_rt.hpp"
-#include "ccmath/internal/support/fp/directional_rounding_utils.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/compare/isinf.hpp"
-#include "ccmath/math/compare/isnan.hpp"
+#include "ccmath/__internal/support/fp/directional_rounding_utils.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/math/compare/__isinf/kernel.hpp"
+#include "ccmath/math/compare/__isnan/kernel.hpp"
+#include "ccmath/math/nearest/__round/builtin.hpp"
+#include "ccmath/math/nearest/__round/policy.hpp"
 
 #include <type_traits>
 
 namespace ccm
 {
+
 	/**
 	 * \brief Rounds num to the nearest integer, with halfway cases away from zero.
 	 * \tparam T The type of the number.
 	 * \param num A floating-point or integer value.
 	 * \return The rounded value.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T round(T num) noexcept
+	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	constexpr T round(T num) noexcept
 	{
-		if constexpr (ccm::builtin::has_constexpr_round<T>)
+		if constexpr (_internal::builtin::has_constexpr_round<T>)
 		{
-			if (ccm::support::is_constant_evaluated())
+			if (_internal::support::is_constant_evaluated())
 			{
-				return ccm::builtin::round_ct(num);
+				return _internal::builtin::round_ct(num);
 			}
 		}
+
 		{
 			// If num is NaN, NaN is returned.
 			// If num is ±∞ or ±0, num is returned, unmodified.
-			if (ccm::isinf(num) || num == static_cast<T>(0) || ccm::isnan(num))
+			if (_internal::gen::isinf_gen(num) || num == static_cast<T>(0) || _internal::gen::isnan_gen(num))
 			{
 				return num;
 			}
 
-			if (!ccm::support::is_constant_evaluated())
+			if (!_internal::support::is_constant_evaluated())
 			{
-				return ccm::rt::round_rt(num);
+				return _internal::rt::round_rt(num);
 			}
 
-			constexpr int round_mode = static_cast<int>(ccm::support::fp::rounding_mode::eFE_TONEARESTFROMZERO);
-			return ccm::support::fp::directional_round(num, round_mode);
+			constexpr int round_mode = static_cast<int>(_internal::support::fp::rounding_mode::eToNearestFromZero);
+			return _internal::support::fp::directional_round(num, round_mode);
 		}
 	}
 
@@ -60,7 +63,8 @@ namespace ccm
 	 * \param num Integer value.
 	 * \return num converted to double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double round(Integer num) noexcept
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double round(Integer num) noexcept
 	{
 		return static_cast<double>(num);
 	}
@@ -84,6 +88,7 @@ namespace ccm
 	{
 		return ccm::round<long double>(num);
 	}
+
 } // namespace ccm
 
 /// \ingroup nearest

@@ -47,7 +47,7 @@
 \newcommand{\Pow}{\texttt{ccm::pow}}
 \newcommand{\Powf}{\texttt{ccm::powf}}
 \newcommand{\Powl}{\texttt{ccm::powl}}
-\newcommand{\Gdbl}{145805145804091023 \times 2^{-110}}
+\newcommand{\Gdbl}{577027980704685549 \times 2^{-118}}
 \newcommand{\Gflt}{577595370471038973 \times 2^{-111}}
 
 \title{\textbf{Proof Notes for \texttt{ccm::pow}}}
@@ -64,10 +64,8 @@ the input space has cardinality $2^{128}$, so the argument splits into separate
 obligations on their natural domains, in the same style as CRlibm and
 CORE-MATH~\cite{powr,coremath}: exceptional conformance, range-reduction
 identities in exact rational arithmetic, approximation bounds with Sollya, and
-rounded evaluation circuits with Gappa.  Where an end-to-end theorem needs a
-transfer lemma that is not yet shown, the gap is stated explicitly.  This note
-does not claim a complete binary64 $4$-ULP theorem on the whole non-exceptional
-path.
+rounded evaluation circuits with Gappa.  A $4$-ULP theorem for all
+non-exceptional binary64 inputs still needs two transfer steps.
 
 Section~\ref{sec:powl80} covers the 80-bit \Powl{} kernel: Sollya sup-norm
 bounds on the 64-bit significand, a double-double bound on the integer path,
@@ -101,20 +99,24 @@ $N \times 2^E$.
 
 \subsection{Objects under proof}
 
-This note concerns the production sources listed below:
+The generic dispatch in \path{include/ccmath/math/power/__pow/kernel.hpp}
+selects the implementation by floating-point type.  The function-specific
+headers below are in that directory.
 \begin{enumerate}[label=(O\arabic*)]
   \item \texttt{pow\_impl(double,double)} in \texttt{pow\_impl.hpp};
   \item \texttt{powf\_impl(float,float)} in \texttt{powf\_impl.hpp};
-  \item the associated tables in \texttt{common\_math\_constants.hpp};
+  \item the shared tables in
+    \path{include/ccmath/__internal/support/common_math_constants.hpp}
+    and the function-specific tables in \path{powf_data.hpp};
   \item the \Powl{} dispatch \texttt{powl\_impl} / \texttt{powl\_bounded\_integer}
-    in \texttt{powl\_gen.hpp};
+    in \path{powl.hpp};
   \item the 80-bit kernel \texttt{powl\_ld80\_general\_finite} in
     \texttt{powl\_ld80\_kernel.hpp};
   \item the 80-bit tables and minimax coefficients in
     \texttt{powl\_ld80\_tables.hpp}.
 \end{enumerate}
-The supporting proof scripts read their constants directly from those files;
-they do not rely on hand-copied duplicates.
+The binary32 and binary64 runners read the production coefficients.
+Section~\ref{sec:traceability} gives the separate check for the 80-bit tables.
 
 The note separates exceptional semantics, range-reduction identities,
 approximation on the reals, and rounded circuit evaluation; see~\cite{powr,coremath}.
@@ -142,9 +144,8 @@ standing assumptions:
 \end{enumerate}
 
 \begin{remark}
-Assumption~(A5) is substantive.  The present certificates are for explicit
-non-FMA circuits.  They should not be read as blanket certificates for every
-possible FMA-contracted build.
+Under assumption~(A5), each Gappa certificate applies only to builds that
+evaluate the non-FMA circuit it models.
 \end{remark}
 
 \subsection{Reference value and ULP policy}
@@ -180,8 +181,7 @@ value from Definition~\ref{def:reference}.
 
 \begin{theorem}[Formal scope of this note]
 \label{thm:scope}
-Under the standing assumptions above, the present note establishes the
-following statements, and no others.
+The following statements hold under the standing assumptions.
 \begin{enumerate}[label=(S\arabic*)]
   \item The exceptional branches of the binary64 kernel satisfy the stated
     C17/Annex~F cases.
@@ -193,8 +193,9 @@ following statements, and no others.
   \item The non-FMA floating-point evaluation circuits encoded in the Gappa
     files satisfy the displayed rounding-error bounds.
   \item Conditional on the residual variable $lo_6$ lying in
-    $[-\tfrac12,\tfrac12]$, the exp stage of the binary64 kernel contributes
-    at most $(G+S)2^{53} \le 1.025$ binary64 ULP, with $G=\Gdbl$ and $S$ the
+    $[-\tfrac12,\tfrac12]$, the polynomial contribution before rounded
+    reconstruction is at most $(G+S)2^{53} < 0.029$ binary64 ULP under exact
+    scaling by $2^{hm/64}$, with $G=\Gdbl$ and $S$ the
     Sollya bound of Section~\ref{sec:poly}.
   \item For the binary32 primary path, the analogous exp-stage contribution is
     negligible compared with the final cast to float; the logical correctness
@@ -214,11 +215,9 @@ following statements, and no others.
     the FMA error-free transformation used by the integer and half-integer
     algebraic path is exact in every IEEE rounding mode.
 \end{enumerate}
-No theorem stronger than \ref{thm:scope} is claimed in this document.  In
-particular, no Gappa certificate is yet asserted for the 80-bit reconstruction
-circuit or for the accurate binary64 double-double reconstruction circuit;
-Section~\ref{sec:powl80} and Remark~\ref{rem:pow-accurate-scope} mark those
-boundaries precisely.
+Theorem~\ref{thm:scope} leaves two Gappa certificates open.  One is for the
+80-bit reconstruction circuit (Section~\ref{sec:powl80}) and the other for the
+accurate binary64 double-double reconstruction (Remark~\ref{rem:pow-accurate-scope}).
 \end{theorem}
 
 \begin{remark}
@@ -471,12 +470,15 @@ where $S_{\log}$ is the hexadecimal upper bound emitted by Sollya.
 \end{lemma}
 
 \begin{proof}
-The proof script feeds the source polynomial directly to Sollya and evaluates
+Sollya's \texttt{supnorm} encloses the relative error of $xP_{\!\log}(x)$
+against $\log_2(1+x)$, with the quotient at zero defined by continuity.
+By the mean value theorem, on this interval
 \[
-  \texttt{dirtyinfnorm(log2(1 + x)/x - Plog, [-2\string^-8; 2\string^-7])}.
+  \left|\frac{\log_2(1+x)}{x}\right|
+  \le \frac{1}{(1-2^{-8})\ln 2} < \frac32.
 \]
-Sollya computes a rigorous interval-arithmetic upper bound for the sup norm,
-not a sampled estimate.
+The upper endpoint of the enclosure multiplied by $3/2$ therefore bounds the
+absolute error in the lemma.
 \end{proof}
 
 \begin{lemma}[Exp polynomial bound]
@@ -492,10 +494,9 @@ where $S_{\exp}$ is the hexadecimal upper bound emitted by Sollya.
 \end{lemma}
 
 \begin{proof}
-This is the same argument, applied to
-\[
-  \texttt{dirtyinfnorm(2\string^(x/64) - Pexp, [-2\string^-1; 2\string^-1])}.
-\]
+Sollya's \texttt{supnorm} encloses the absolute error of the source polynomial
+against $2^{z/64}$ over the stated interval.  The script returns the upper
+endpoint.
 \end{proof}
 
 \section{Floating-Point Evaluation Certificates}
@@ -507,9 +508,7 @@ bounds on the encoded non-FMA circuits.
 
 \subsection{Mapping from source code to proof model}
 
-The Gappa files do not certify an abstract polynomial; they certify explicit
-rounded circuits.  The relevant correspondences are listed below.  In every
-row, \texttt{rnd()} denotes one round-to-nearest-even binary64 operation.
+In the table, \texttt{rnd()} denotes one round-to-nearest-even binary64 operation.
 
 \begin{longtable}{@{}p{0.29\linewidth}p{0.41\linewidth}p{0.12\linewidth}p{0.11\linewidth}@{}}
 \toprule
@@ -545,10 +544,7 @@ Source step & Gappa model & Mode & File \\
   & \texttt{m1 = rnd(x * C4);} \texttt{ d1 = rnd(m1 + C3)}
   & RN & same \\[4pt]
 \texttt{pp = polyeval(lo6\_sqr, d0, d1, C5)}
-  & \texttt{h0,h1,h2,h3,h4}
-  & RN & same \\[4pt]
-\texttt{exp polynomial output}
-  & \texttt{exp\_eval = rnd(h4 + 0x1p0)}
+  & \texttt{h0,h1,h2}, then \texttt{exp\_eval = rnd(h2 + d0)}
   & RN & same \\[8pt]
 
 \texttt{powf} primary log circuit
@@ -561,8 +557,7 @@ Source step & Gappa model & Mode & File \\
 \end{longtable}
 
 \begin{remark}
-This table is the precise boundary of the Gappa argument.  If a build changes
-the circuit, the proof file must change with it.
+A build that changes the circuit requires a corresponding change to the proof file.
 \end{remark}
 
 \subsection{Certified rounding-error bounds}
@@ -579,8 +574,9 @@ For the non-FMA binary64 log circuit,
 \label{lem:gappa-dbl-exp}
 For the non-FMA binary64 exp circuit,
 \[
-  |\mathrm{exp\_eval} - \mathrm{exp\_stagee}| \leq \Gdbl.
+  |\mathrm{exp\_eval} - Q| \leq \Gdbl.
 \]
+Here $Q$ is the exact polynomial defined by $P_{\!\exp}(z)=1+zQ(z)$.
 \end{lemma}
 
 \begin{lemma}[Binary32 log evaluation certificate]
@@ -612,38 +608,35 @@ restatements of those certificates.
 \section{Consequences for the Exp Stage}
 \label{sec:exp}
 
-The exp polynomial is certified on the interval $[-\tfrac12,\tfrac12]$, and
-the theorem below says exactly what follows when the implementation reaches the
-polynomial inside that interval.
-
 \begin{theorem}[Conditional binary64 exp-stage bound]
 \label{thm:exp-stage}
 Assume a finite non-exceptional binary64 input pair, and assume further that
 the residual variable supplied to the exp polynomial satisfies
-$|lo_6| \le \tfrac12$.  Then the exp stage contributes at most
+$|lo_6| \le \tfrac12$.  With exact reconstruction and scaling, the polynomial
+approximation and the rounded evaluation of $Q$ contribute at most
 \[
   (G+S)\,2^{53}
 \]
 binary64 ULP, where $G=\Gdbl$ is the Gappa bound of
 Lemma~\ref{lem:gappa-dbl-exp} and $S$ is the Sollya bound of
-Lemma~\ref{lem:supnorm-exp}.  Numerically this is at most $1.025$ binary64
-ULP.
+Lemma~\ref{lem:supnorm-exp}.  This is less than $0.029$ binary64 ULP.
+The rounding of the reconstruction and scale operations is outside this bound.
 \end{theorem}
 
 \begin{proof}
 Lemma~\ref{lem:gappa-dbl-exp} gives
 \[
-  |\mathrm{exp\_eval} - P_{\!\exp}(lo_6)| \le G,
+  |\mathrm{exp\_eval} - Q(lo_6)| \le G,
 \]
 while Lemma~\ref{lem:supnorm-exp} gives
 \[
   |P_{\!\exp}(lo_6) - 2^{lo_6/64}| \le S.
 \]
-The triangle inequality yields
+Since $P_{\!\exp}(z)=1+zQ(z)$, the triangle inequality gives
 \[
-  |\mathrm{exp\_eval} - 2^{lo_6/64}| \le G+S.
+  |1 + lo_6\,\mathrm{exp\_eval} - 2^{lo_6/64}| \le |lo_6|G+S \le G+S.
 \]
-Multiplying by the reconstructed factor $2^{hm/64}$ produces an absolute
+Multiplying by the exact factor $2^{hm/64}$ produces an absolute
 output error bounded by $2^{hm/64}(G+S)$.  When this is measured in ULP at the
 true result, the worst case occurs when $hm$ is a multiple of $64$ and
 $lo_6<0$, which introduces one extra factor of $2$.  Hence the contribution is
@@ -675,12 +668,10 @@ The accurate path repeats the second-stage range reduction of
 Lemma~\ref{lem:stage2} in double-double, evaluates a degree-5 double-double
 minimax for $\log_2(1+\cdot)$ and a degree-9 double-double minimax for
 $2^{\cdot/64}$, and collapses the final pair with one binary64 addition for a
-normal result.  The
-two minimax polynomials are the new numeric artifacts; their approximation
-error is certified below.
+normal result.
 
-Two reconstruction details are required for correct rounding in every mode and
-are worth recording, since neither is captured by the polynomial certificates.
+Correct rounding in every mode also requires two reconstruction steps outside
+the polynomial certificates.
 First, the high term $e_x + \log_2(r_1)$ is formed as an \texttt{exact\_add} so
 that its rounding residual survives in the low limb: for a base far from $1$ the
 integer $e_x$ is large and a bare single-double sum drops up to half an ulp of
@@ -696,7 +687,7 @@ rounding, after which the power-of-two reattachment is exact.
 \begin{lemma}[Accurate log2 double-double polynomial bound]
 \label{lem:supnorm-log-dd}
 Let $P_{\!\log}^{\mathrm{dd}}$ be the degree-5 polynomial whose coefficients are
-the double-double array \texttt{COEFFS} in \texttt{pow\_impl.hpp}, each summed as
+the entries of \texttt{POW\_DD\_LOG2P\_COEFFS} in \texttt{pow\_impl.hpp}, each summed as
 $\mathit{hi}+\mathit{lo}$.  Then
 \[
   \sup_{x \in [-\mathtt{0x1.3ffcp-15},\,\mathtt{0x1.3e3dp-15}]}
@@ -710,7 +701,7 @@ emitted by Sollya.
 \begin{lemma}[Accurate exp2 double-double polynomial bound]
 \label{lem:supnorm-exp-dd}
 Let $P_{\!\exp}^{\mathrm{dd}}$ be the degree-9 polynomial whose coefficients are
-the double-double array \texttt{EXP2\_COEFFS} in \texttt{pow\_impl.hpp}, each
+the entries of \texttt{POW\_DD\_EXP2\_COEFFS} in \texttt{pow\_impl.hpp}, each
 summed as $\mathit{hi}+\mathit{lo}$.  Then
 \[
   \sup_{z \in [-1/2,\,1/2]}
@@ -724,9 +715,9 @@ emitted by Sollya.
 \begin{proof}[Proof of Lemmas \ref{lem:supnorm-log-dd} and \ref{lem:supnorm-exp-dd}]
 The script \texttt{pow\_double\_proof.py} parses the double-double arrays from
 \texttt{pow\_impl.hpp}, reconstructs each coefficient as the exact sum of its two
-limbs, and asks Sollya for \texttt{dirtyinfnorm} of each residual on its declared
-interval.  As in Section~\ref{sec:poly} the returned magnitude is a rigorous
-interval bound, not a sample.  The script fails unless the bounds stay below
+limbs, and applies the two \texttt{supnorm} enclosures of
+Section~\ref{sec:poly} on the intervals stated here.  The script checks that
+the upper endpoints stay below
 $2^{-90}$ and $2^{-95}$ respectively, well under the $2^{-52}$ needed for a
 single binary64 rounding to be faithful.
 \end{proof}
@@ -1018,11 +1009,11 @@ Sollya.
 \end{lemma}
 
 \begin{proof}[Proof of Lemmas \ref{lem:supnorm-log-ld} and \ref{lem:supnorm-exp-ld}]
-The script \texttt{validate\_powl\_ld80\_kernel.sollya} carries the production
-coefficients and asks Sollya for \texttt{dirtyinfnorm} of each residual on its
-interval.  As in Section~\ref{sec:poly}, what comes back is a rigorous interval
-bound on the sup norm rather than a sample; the magnitudes shown are those
-bounds, rounded up.
+The 80-bit validator applies the two \texttt{supnorm} enclosures of
+Section~\ref{sec:poly} to the coefficients identified in
+Section~\ref{sec:traceability}.  It gives upper bounds below
+$2.89\times10^{-20}$ for the logarithm and $4.42\times10^{-22}$ for the
+exponential.
 \end{proof}
 
 \subsection{What is proved, and what is not}
@@ -1045,8 +1036,8 @@ part of the certificates above.
 \section{Source Traceability and Reproducibility}
 \label{sec:traceability}
 
-Proof scripts parse constants from the production headers.  A certificate for
-duplicated constants would certify the copy, not the implementation.
+The proof runners for binary32 and binary64 are in
+\path{tests/proofs/math/power}.
 
 \begin{enumerate}
   \item \texttt{pow\_double\_proof.py} parses the source arrays from
@@ -1062,11 +1053,8 @@ duplicated constants would certify the copy, not the implementation.
     \texttt{tools/proofs/math/power/generate\_powl\_ld80\_tables.py} emits
     \texttt{powl\_ld80\_tables.hpp} from the refit minimax polynomials and the
     binary64 reduction tables, and
-    \texttt{validate\_powl\_ld80\_kernel.sollya} certifies the two sup-norm
-    bounds of \S\ref{sec:powl-poly} against those same coefficients.  A
-    certificate for duplicated constants is a certificate for the duplicate, so
-    the two files must agree by construction; the generator and the validator
-    carry one and the same coefficient list.
+    the validation command below checks the eight logarithm and seven exponential
+    coefficients against that header before invoking Sollya.
 \end{enumerate}
 
 From the repository root, the relevant commands are:
@@ -1091,13 +1079,8 @@ gappa tests/proofs/math/power/pow_float_exp_eval.g
 The 80-bit minimax certificates of \S\ref{sec:powl-poly} are reproduced with:
 
 \begin{lstlisting}[language=bash]
-sollya tools/proofs/math/power/validate_powl_ld80_kernel.sollya
+bash tools/proofs/math/power/run_validate_powl_ld80_kernel.sh
 \end{lstlisting}
-
-\begin{remark}
-Empirical probes may still be useful as engineering diagnostics, but they are
-not part of this proof.  The present note is analytic from beginning to end.
-\end{remark}
 
 \begin{thebibliography}{9}
 

@@ -16,6 +16,7 @@ set(CCMATH_LIBRARY_MANIFEST_OPTION_KEYS
         freestanding
         reduced_precision_powl
         deterministic
+        nonstandard_extensions
 )
 
 set(CCMATH_LIBRARY_MANIFEST_OPTION_runtime_simd_CMAKE_VAR CCMATH_DISABLE_RUNTIME_SIMD)
@@ -65,6 +66,14 @@ set(CCMATH_LIBRARY_MANIFEST_OPTION_deterministic_MESON_OPTION deterministic)
 set(CCMATH_LIBRARY_MANIFEST_OPTION_deterministic_DEFINE CCM_CONFIG_DETERMINISTIC)
 set(CCMATH_LIBRARY_MANIFEST_OPTION_deterministic_DESCRIPTION
         "Select deterministic source routing: use generic transcendental kernels instead of libm, force the correctly-rounded FMA path, disable runtime SIMD, and evaluate long double in double precision (GCC/Clang); this option alone does not guarantee cross-hardware bit identity")
+
+set(CCMATH_LIBRARY_MANIFEST_OPTION_nonstandard_extensions_CMAKE_VAR CCMATH_ENABLE_NONSTANDARD_EXTENSIONS)
+set(CCMATH_LIBRARY_MANIFEST_OPTION_nonstandard_extensions_CMAKE_DEFAULT OFF)
+set(CCMATH_LIBRARY_MANIFEST_OPTION_nonstandard_extensions_CMAKE_INVERT FALSE)
+set(CCMATH_LIBRARY_MANIFEST_OPTION_nonstandard_extensions_MESON_OPTION enable_nonstandard_extensions)
+set(CCMATH_LIBRARY_MANIFEST_OPTION_nonstandard_extensions_DEFINE CCM_CONFIG_NONSTANDARD_EXTENSIONS)
+set(CCMATH_LIBRARY_MANIFEST_OPTION_nonstandard_extensions_DESCRIPTION
+        "Accept calls the C++ standard makes ill-formed, such as ccm::abs on unsigned and 128-bit integers (every call the standard accepts keeps its standard meaning)")
 
 function(ccmath_manifest_declare_library_options)
     foreach (_ccmath_manifest_key IN LISTS CCMATH_LIBRARY_MANIFEST_OPTION_KEYS)

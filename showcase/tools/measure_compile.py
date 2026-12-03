@@ -26,23 +26,23 @@ TEMPLATE = (SHOWCASE / "common" / "compile" / "probe_template.cpp.in").read_text
 
 CCMATH_PATHS = {
     "sqrt": [
-        ("ccmath/public_default", '#include "ccmath/math/power/sqrt.hpp"', "ccm::sqrt({x})"),
-        ("ccmath/generic_gen", '#include "ccmath/internal/math/generic/func/power/sqrt_gen.hpp"', "ccm::gen::sqrt_gen<double>({x})"),
-        ("ccmath/runtime_rt", '#include "ccmath/internal/math/runtime/func/power/sqrt_rt.hpp"', "ccm::rt::sqrt_rt<double>({x})"),
-        ("ccmath/runtime_simd", '#include "ccmath/internal/math/runtime/simd/func/catalog.hpp"\n#include "ccmath/internal/math/runtime/func/rt_dispatch.hpp"', "ccm::rt::simd_impl::sqrt_simd_impl({x})"),
-        ("ccmath/runtime_builtin", '#include <cmath>', "__builtin_sqrt({x})"),
+        ("ccmath/public_default", "constexpr", '#include "ccmath/math/power/sqrt.hpp"', "ccm::sqrt({x})"),
+        ("ccmath/generic_gen", "constexpr", '#include "ccmath/math/power/__sqrt/kernel.hpp"', "ccm::_internal::gen::sqrt_gen<double>({x})"),
+        ("ccmath/runtime_rt", "runtime", '#include "ccmath/math/power/__sqrt/policy.hpp"', "ccm::_internal::rt::sqrt_rt<double>({x})"),
+        # TODO: add the runtime_simd row back once the SSE2 and NEON layer exists.
+        ("ccmath/runtime_builtin", "runtime", '#include <cmath>', "__builtin_sqrt({x})"),
     ],
     "sin": [
-        ("ccmath/public_default", '#include "ccmath/math/trig/sin.hpp"', "ccm::sin({x})"),
-        ("ccmath/generic_gen", '#include "ccmath/internal/math/generic/func/trig/sin_gen.hpp"', "ccm::gen::sin_gen({x})"),
-        ("ccmath/runtime_rt", '#include "ccmath/internal/math/runtime/func/trig/sin_rt.hpp"', "ccm::rt::sin_rt({x})"),
-        ("ccmath/runtime_builtin", '#include <cmath>', "__builtin_sin({x})"),
+        ("ccmath/public_default", "constexpr", '#include "ccmath/math/trig/sin.hpp"', "ccm::sin({x})"),
+        ("ccmath/generic_gen", "constexpr", '#include "ccmath/math/trig/__sin/kernel.hpp"', "ccm::_internal::gen::sin_gen({x})"),
+        ("ccmath/runtime_rt", "runtime", '#include "ccmath/math/trig/__sin/policy.hpp"', "ccm::_internal::rt::sin_rt({x})"),
+        ("ccmath/runtime_builtin", "runtime", '#include <cmath>', "__builtin_sin({x})"),
     ],
 }
 
 GCEM_BACKENDS = {
-    "sqrt": ('gcem', '#include "gcem.hpp"', "gcem::sqrt({x})"),
-    "sin": ('gcem', '#include "gcem.hpp"', "gcem::sin({x})"),
+    "sqrt": ('gcem', 'constexpr', '#include "gcem.hpp"', "gcem::sqrt({x})"),
+    "sin": ('gcem', 'constexpr', '#include "gcem.hpp"', "gcem::sin({x})"),
 }
 
 
@@ -50,42 +50,51 @@ def cxx_compiler() -> str:
     return os.environ.get("CXX", "clang++")
 
 
-def render_probe(function: str, label: str, include_line: str, expr: str, inputs: list[float]) -> str:
-    cases = []
-    for i, value in enumerate(inputs):
-        cases.append(f"  static_assert({expr.format(x=repr(value))} == {expr.format(x=repr(value))});")
-    include_block = include_line
-    return (
-        TEMPLATE.replace("@@INCLUDE_BLOCK@@", include_block)
-        .replace("@@CONSTEXPR_CASES@@", "\n".join(cases))
-    )
+def render_probe(evaluation: str, include_line: str, expr: str, inputs: list[float]) -> str:
+    if evaluation == "runtime":
+        call = expr.format(x="x")
+        body = f"double evaluate(double x) {{ return {call}; }}"
+    else:
+        calls = [expr.format(x=repr(value)) for value in inputs]
+        body = "\n".join(f"static_assert({call} == {call});" for call in calls)
+
+    return TEMPLATE.replace("@@INCLUDE_BLOCK@@", include_line).replace("@@PROBE_BODY@@", body)
 
 
 def object_text_bytes(obj_path: Path) -> int | None:
     size_tool = shutil.which("llvm-size") or shutil.which("size")
     if size_tool is None or not obj_path.exists():
         return None
+
     proc = subprocess.run([size_tool, "-A", str(obj_path)], capture_output=True, text=True, check=False)
+    if proc.returncode != 0 and sys.platform == "darwin":
+        proc = subprocess.run([size_tool, "-m", str(obj_path)], capture_output=True, text=True, check=False)
+
     if proc.returncode != 0:
         return None
+
+    sizes: list[int] = []
     for line in proc.stdout.splitlines():
         parts = line.split()
-        if len(parts) >= 2 and parts[0] == ".text":
-            try:
-                return int(parts[1]) * (16 if "llvm-size" in size_tool else 1)
-            except ValueError:
-                return int(parts[1])
-    return None
+        if len(parts) < 2:
+            continue
+
+        section = parts[0]
+        if section in (".text", "__text") or section.startswith((".text.", ".text$")):
+            sizes.append(int(parts[1]))
+        elif line.strip().startswith("Section (__TEXT, __text):"):
+            sizes.append(int(parts[-1]))
+
+    return sum(sizes) if sizes else None
 
 
-def compile_probe(src: Path, obj: Path, include_dirs: list[Path], extra_flags: list[str]) -> dict:
+def compile_probe(src: Path, obj: Path, include_dirs: list[Path]) -> dict:
     cmd = [
         cxx_compiler(),
         "-std=c++20",
         "-O2",
         "-c",
         *[f"-I{d}" for d in include_dirs],
-        *extra_flags,
         "-o",
         str(obj),
         str(src),
@@ -108,27 +117,20 @@ def compile_probe(src: Path, obj: Path, include_dirs: list[Path], extra_flags: l
 def run(function: str, out_dir: Path, gcem_include: Path | None) -> list[dict]:
     inputs = CONFIG[function]["compile_probe_inputs"]
     include_dirs = [ROOT / "include", ROOT / "showcase" / "common"]
-    extra_flags: list[str] = []
+    backends = CCMATH_PATHS[function]
     if gcem_include is not None:
         include_dirs.append(gcem_include)
+        backends = [*backends, GCEM_BACKENDS[function]]
 
-    rows: list[dict] = []
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    for label, include_line, expr in CCMATH_PATHS[function]:
+    rows: list[dict] = []
+    for label, evaluation, include_line, expr in backends:
         src = out_dir / f"{function}_{label.replace('/', '_')}.cpp"
         obj = out_dir / f"{function}_{label.replace('/', '_')}.o"
-        src.write_text(render_probe(function, label, include_line, expr, inputs))
-        metrics = compile_probe(src, obj, include_dirs, extra_flags)
-        rows.append({"function": function, "backend": label, **metrics})
-
-    if gcem_include is not None:
-        label, include_line, expr = GCEM_BACKENDS[function]
-        src = out_dir / f"{function}_{label}.cpp"
-        obj = out_dir / f"{function}_{label}.o"
-        src.write_text(render_probe(function, label, include_line, expr, inputs))
-        metrics = compile_probe(src, obj, include_dirs, extra_flags)
-        rows.append({"function": function, "backend": label, **metrics})
+        src.write_text(render_probe(evaluation, include_line, expr, inputs))
+        metrics = compile_probe(src, obj, include_dirs)
+        rows.append({"function": function, "backend": label, "evaluation": evaluation, **metrics})
 
     return rows
 

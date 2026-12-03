@@ -12,4 +12,12 @@ ccm_add_headers(
         scalbn.hpp
 )
 
-add_subdirectory(impl)
+add_subdirectory(__copysign)
+add_subdirectory(__frexp)
+add_subdirectory(__ilogb)
+add_subdirectory(__ldexp)
+add_subdirectory(__logb)
+add_subdirectory(__modf)
+add_subdirectory(__nextafter)
+add_subdirectory(__nexttoward)
+add_subdirectory(__scalbn)
