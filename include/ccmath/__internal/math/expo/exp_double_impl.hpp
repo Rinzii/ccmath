@@ -12,6 +12,7 @@
 
 #include "ccmath/__internal/predef/unlikely.hpp"
 #include "ccmath/__internal/support/bits.hpp"
+#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
 #include "ccmath/__internal/support/helpers/exp_helpers.hpp"
 #include "ccmath/__internal/types/fp_types.hpp"
 #include "ccmath/math/compare/__isnan/kernel.hpp"
@@ -171,6 +172,19 @@ namespace ccm::_internal::impl
 		return x + x2 * (0.5 + x * (1.0 / 6.0 + x * (1.0 / 24.0 + x * (1.0 / 120.0 + x * (1.0 / 720.0 + x * (1.0 / 5040.0 + x * (1.0 / 40320.0)))))));
 	}
 
+	// for finite x at or below -512 exp(x) is under 2^-738
+	// so expm1 is -1 or the next double toward zero by rounding mode
+	constexpr double expm1_large_negative()
+	{
+		// switch on the call itself since a const int would be constant evaluated
+		switch (support::fenv::get_rounding_mode())
+		{
+		case FE_UPWARD:
+		case FE_TOWARDZERO: return -0x1.fffffffffffffp-1;
+		default			  : return -1.0;
+		}
+	}
+
 	constexpr double expm1_kernel(double x)
 	{
 		std::uint32_t abs_top{};
@@ -209,10 +223,17 @@ namespace ccm::_internal::impl
 
 				if ((support::double_to_uint64(x) >> 63) != 0U)
 				{
-					return -1.0;
+					return expm1_large_negative();
 				}
 
 				return 0x1p769 * 0x1p769;
+			}
+
+			// x is above -1024 and at most -512 here
+			// the exp path below would return exp(x) without the minus one
+			if ((support::double_to_uint64(x) >> 63) != 0U)
+			{
+				return expm1_large_negative();
 			}
 
 			abs_top = 0;
