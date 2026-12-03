@@ -6,7 +6,7 @@
 # See LICENSE for more information.
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Shared paths for showcase tools and the showcase/run entrypoint."""
+"""Shared paths for showcase tools."""
 
 from __future__ import annotations
 

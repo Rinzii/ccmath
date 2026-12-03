@@ -18,7 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from paths import REPORTS, SHOWCASE, find_build_dir, find_executable, gcem_include_dir
+from paths import NINJA_PRESET, REPORTS, SHOWCASE, find_build_dir, find_executable, gcem_include_dir
 
 
 def run_cmd(cmd: list[str]) -> int:
@@ -36,7 +36,11 @@ def main() -> int:
 
     build_dir = find_build_dir(args.build_dir)
     if build_dir is None:
-        print("showcase: no build directory found. Run ./showcase/run build first.", file=sys.stderr)
+        print(
+            f"showcase: no build directory found. Run cmake --preset {NINJA_PRESET} "
+            f"and cmake --build --preset build-{NINJA_PRESET}.",
+            file=sys.stderr,
+        )
         return 1
 
     print(f"showcase build_dir={build_dir}")
