@@ -736,7 +736,6 @@ namespace ccm::_internal::types
 
 		constexpr BigInt operator+(BigInt && other) const
 		{
-			std::move(other);		   // We ignore the moved value here.
 			other.add_overflow(*this); // We ignore the returned carry value here.
 			return other;
 		}
