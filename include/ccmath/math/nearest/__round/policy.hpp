@@ -39,8 +39,7 @@ namespace ccm::_internal::rt
 				return num;
 			}
 
-			constexpr int round_mode = static_cast<int>(support::fp::rounding_mode::eToNearestFromZero);
-			return support::fp::directional_round(num, round_mode);
+			return support::fp::directional_round(num, support::fp::rounding_mode::eToNearestFromZero);
 		}
 	}
 
