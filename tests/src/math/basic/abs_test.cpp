@@ -74,12 +74,11 @@ namespace
 		// Edge cases
 		{std::numeric_limits<double>::min(), std::abs(std::numeric_limits<double>::min())},
 		{std::numeric_limits<double>::max(), std::abs(std::numeric_limits<double>::max())},
+		{std::numeric_limits<double>::lowest(), std::numeric_limits<double>::max()},
 		{std::numeric_limits<double>::denorm_min(), std::abs(std::numeric_limits<double>::denorm_min())},
 		{-std::numeric_limits<double>::denorm_min(), std::abs(-std::numeric_limits<double>::denorm_min())},
 		{std::numeric_limits<double>::infinity(), std::abs(std::numeric_limits<double>::infinity())},
 		{-std::numeric_limits<double>::infinity(), std::abs(-std::numeric_limits<double>::infinity())},
-		{-std::numeric_limits<double>::max() * 10, std::abs(-std::numeric_limits<double>::max() * 10)},
-		{std::numeric_limits<double>::max() * 10, std::abs(std::numeric_limits<double>::max() * 10)},
 		{std::numeric_limits<double>::quiet_NaN(), std::abs(std::numeric_limits<double>::quiet_NaN())},
 	};
 
@@ -112,12 +111,11 @@ namespace
 		// Edge cases
 		{std::numeric_limits<float>::min(), std::abs(std::numeric_limits<float>::min())},
 		{std::numeric_limits<float>::max(), std::abs(std::numeric_limits<float>::max())},
+		{std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max()},
 		{std::numeric_limits<float>::denorm_min(), std::abs(std::numeric_limits<float>::denorm_min())},
 		{-std::numeric_limits<float>::denorm_min(), std::abs(-std::numeric_limits<float>::denorm_min())},
 		{std::numeric_limits<float>::infinity(), std::abs(std::numeric_limits<float>::infinity())},
 		{-std::numeric_limits<float>::infinity(), std::abs(-std::numeric_limits<float>::infinity())},
-		{-std::numeric_limits<float>::max() * 10, std::abs(-std::numeric_limits<float>::max() * 10)},
-		{std::numeric_limits<float>::max() * 10, std::abs(std::numeric_limits<float>::max() * 10)},
 		{std::numeric_limits<float>::quiet_NaN(), std::abs(std::numeric_limits<float>::quiet_NaN())},
 	};
 
@@ -150,12 +148,11 @@ namespace
 		// Edge cases
 		{std::numeric_limits<long double>::min(), std::abs(std::numeric_limits<long double>::min())},
 		{std::numeric_limits<long double>::max(), std::abs(std::numeric_limits<long double>::max())},
+		{std::numeric_limits<long double>::lowest(), std::numeric_limits<long double>::max()},
 		{std::numeric_limits<long double>::denorm_min(), std::abs(std::numeric_limits<long double>::denorm_min())},
 		{-std::numeric_limits<long double>::denorm_min(), std::abs(-std::numeric_limits<long double>::denorm_min())},
 		{std::numeric_limits<long double>::infinity(), std::abs(std::numeric_limits<long double>::infinity())},
 		{-std::numeric_limits<long double>::infinity(), std::abs(-std::numeric_limits<long double>::infinity())},
-		{-std::numeric_limits<long double>::max() * 10, std::abs(-std::numeric_limits<long double>::max() * 10)},
-		{std::numeric_limits<long double>::max() * 10, std::abs(std::numeric_limits<long double>::max() * 10)},
 		{std::numeric_limits<long double>::quiet_NaN(), std::abs(std::numeric_limits<long double>::quiet_NaN())},
 	};
 
