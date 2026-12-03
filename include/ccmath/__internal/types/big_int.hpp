@@ -376,7 +376,7 @@ namespace ccm::_internal::types
 			const std::size_t index_offset = offset / WORD_BITS;
 			const std::size_t bit_offset   = offset % WORD_BITS;
 #ifdef CCMATH_COMPILER_CLANG
-			CCM_ASSUME(index_offset < N); // CLion Nova may say this is an error. It is not.
+			CCM_ASSUME(index_offset < N);
 #endif
 			std::array<word, N> out = {};
 			for (std::size_t index = 0; index < N; ++index)

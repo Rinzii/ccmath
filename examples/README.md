@@ -1,16 +1,14 @@
 # CCMath examples
 
-Small programs that show constexpr use, numeric behavior, and practical call patterns. The examples stay registry-driven in CMake, but the source files and CLion run configs are kept flat so moving between demos is fast.
+Small programs that show constexpr use, numeric behavior, and practical call patterns.
 
 ## Quick start
 
 ```bash
-cmake --preset clion-clang-debug-examples
-cmake --build --preset build-clion-clang-debug-examples
-out/clang-examples/examples/ccmath-example-unit_circle
+cmake -S . -B out/examples -G Ninja -DCCMATH_BUILD_EXAMPLES=ON -DCCMATH_BUILD_TESTS=OFF
+cmake --build out/examples --target ccmath-example-all
+out/examples/examples/ccmath-example-unit_circle
 ```
-
-CLion run configurations live under examples/item/.
 
 ## Layout
 
@@ -18,7 +16,6 @@ CLion run configurations live under examples/item/.
 examples/
   common/          # shared printing helpers
   src/             # one .cpp per example id
-  item/            # flat CLion *.run.xml entries
 ```
 
 CMake helpers: cmake/helpers/CcmExampleHelpers.cmake. Topic groupings remain in cmake/config/ExampleModuleRegistry.cmake.
@@ -42,13 +39,12 @@ Targets: ccmath-example-<id>. Aggregate: ccmath-example-all.
 1. Add examples/src/my_demo.cpp with a short main and optional common/io.hpp helpers.
 2. Append my_demo to CCMATH_EXAMPLE_MODULE_<module>_EXAMPLES in cmake/config/ExampleModuleRegistry.cmake.
 3. Reconfigure with CCMATH_BUILD_EXAMPLES=ON and build ccmath-example-my_demo.
-4. Optional: add examples/item/my_demo.run.xml for CLion.
 
 ## Build one target
 
 ```bash
-cmake --preset clion-clang-debug-examples
-cmake --build out/clang-examples --target ccmath-example-unit_circle
+cmake -S . -B out/examples -G Ninja -DCCMATH_BUILD_EXAMPLES=ON -DCCMATH_BUILD_TESTS=OFF
+cmake --build out/examples --target ccmath-example-unit_circle
 ```
 
 Compiler notes: examples/docs/compiler_support.md
