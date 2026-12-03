@@ -56,10 +56,12 @@ namespace ccm::_internal::types
 		template <>
 		struct half_width<std::uint32_t> : support::traits::type_identity<std::uint16_t>
 		{};
+
 #ifdef CCM_TYPES_HAS_INT64
 		template <>
 		struct half_width<std::uint64_t> : support::traits::type_identity<std::uint32_t>
 		{};
+
 	#ifdef CCM_TYPES_HAS_INT128
 		template <>
 		struct half_width<__uint128_t> : support::traits::type_identity<std::uint64_t>
@@ -151,6 +153,7 @@ namespace ccm::_internal::types
 				{
 					return value << std::numeric_limits<half_word>::digits;
 				};
+
 				const auto shiftr = [](word value) -> word
 				{
 					return value >> std::numeric_limits<half_word>::digits;
@@ -324,6 +327,7 @@ namespace ccm::_internal::types
 		{
 			static_assert(direction == Direction::eLeft || direction == Direction::eRight);
 			constexpr std::size_t WORD_BITS = std::numeric_limits<word>::digits;
+
 #ifdef CCM_TYPES_HAS_INT128
 			if constexpr (constexpr std::size_t TOTAL_BITS = N * WORD_BITS; TOTAL_BITS == 128)
 			{
@@ -341,6 +345,7 @@ namespace ccm::_internal::types
 				return support::bit_cast<std::array<word, N>>(tmp);
 			}
 #endif
+
 			if (CCM_UNLIKELY(offset == 0))
 			{
 				return array;
@@ -357,6 +362,7 @@ namespace ccm::_internal::types
 
 				return static_cast<int>(index);
 			};
+
 			const auto safe_get_at = [&](std::size_t index) -> word
 			{
 				// Return appropriate value for out-of-bound elements.
@@ -373,11 +379,14 @@ namespace ccm::_internal::types
 
 				return array[static_cast<std::size_t>(i)];
 			};
+
 			const std::size_t index_offset = offset / WORD_BITS;
 			const std::size_t bit_offset   = offset % WORD_BITS;
+
 #ifdef CCMATH_COMPILER_CLANG
 			CCM_ASSUME(index_offset < N);
 #endif
+
 			std::array<word, N> out = {};
 			for (std::size_t index = 0; index < N; ++index)
 			{
@@ -682,8 +691,7 @@ namespace ccm::_internal::types
 				lo += static_cast<T>(val[i]) << (WORD_SIZE * i);
 			}
 
-			// If the BigInt is signed and the target size is greater than the BigInt size,
-			// sign-extend the result if the original value was negative.
+			// If the BigInt is signed and the target size is greater than the BigInt size, sign-extend the result if the original value was negative.
 			if constexpr (Signed && (T_SIZE > Bits))
 			{
 				constexpr T MASK = (~T(0) << Bits);
@@ -1161,6 +1169,7 @@ namespace ccm::_internal::types
 
 				return a == b ? 0 : -1;
 			};
+
 			if constexpr (Signed)
 			{
 				const bool lhs_is_neg = lhs.is_neg();
