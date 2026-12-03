@@ -72,7 +72,7 @@ namespace ccm::_internal::impl
 			}
 		}
 
-		types::uint128_t dbl_bits{0};
+		std::uint64_t dbl_bits{0};
 
 		if (has_hex_been_detected)
 		{
@@ -82,7 +82,7 @@ namespace ccm::_internal::impl
 				dbl_bits += static_cast<std::uint8_t>(support::helpers::digit_to_int(arg[i]));
 				if (i >= 15)
 				{
-					dbl_bits %= static_cast<types::uint128_t>(1e18);
+					dbl_bits %= 1'000'000'000'000'000'000ULL;
 				}
 			}
 		}
@@ -94,16 +94,15 @@ namespace ccm::_internal::impl
 				dbl_bits += static_cast<std::uint8_t>(arg[i] - '0');
 				if (i >= 15)
 				{
-					dbl_bits %= static_cast<types::uint128_t>(1e18);
+					dbl_bits %= 1'000'000'000'000'000'000ULL;
 				}
 			}
 		}
 
 		// NOLINTEND
 
-		dbl_bits |= support::bit_cast<types::uint128_t>(std::numeric_limits<long double>::quiet_NaN());
-
-		return support::bit_cast<long double>(dbl_bits);
+		const auto quiet_nan_bits = support::bit_cast<types::uint128_t>(std::numeric_limits<long double>::quiet_NaN());
+		return support::bit_cast<long double>(quiet_nan_bits | dbl_bits);
 	}
 #endif
 
