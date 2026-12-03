@@ -8,14 +8,13 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
-#include "ccmath/__internal/support/bits.hpp"
+#include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/ccmath.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
 
 #include <gtest/gtest.h>
 
 #include <array>
-#include <cstdint>
 
 // These checks only carry meaning in a deterministic build (CCMATH_ENABLE_DETERMINISTIC=ON).
 // In a default build the body compiles to a trivial pass so the file stays in the normal suite.
@@ -26,8 +25,8 @@ namespace
 	template <typename T>
 	bool same_bits(T a, T b) noexcept
 	{
-		using U = std::conditional_t<sizeof(T) == 4, std::uint32_t, std::uint64_t>;
-		return ccm::_internal::support::bit_cast<U>(a) == ccm::_internal::support::bit_cast<U>(b);
+		using FPBits = ccm::_internal::support::fp::FPBits<T>;
+		return FPBits{a} == FPBits{b};
 	}
 
 	constexpr std::array<double, 6> kBases	   = {2.0, 0.5, 1.25, 3.0, 10.0, 0.1};
