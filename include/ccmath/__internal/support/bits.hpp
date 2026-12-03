@@ -68,13 +68,13 @@ namespace ccm::_internal::support
 				const byte_buffer buffer = __builtin_bit_cast(byte_buffer, from);
 
 				constexpr std::size_t used_bytes = 10; // 1 sign + 15 exponent + 64 significand bits, low end first
-				To to{};
+				byte_buffer storage{};
 				for (std::size_t i = 0; i < used_bytes; ++i)
 				{
-					to |= static_cast<To>(buffer.bytes[i]) << (i * CHAR_BIT);
+					storage.bytes[i] = buffer.bytes[i];
 				}
 
-				return to;
+				return __builtin_bit_cast(To, storage);
 			}
 #else
 			else
