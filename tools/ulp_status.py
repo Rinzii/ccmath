@@ -116,40 +116,43 @@ def build_row(fn, logs_dir, glob_pattern):
             note]
 
 
-def render_by_type_family(family, logs_dir, glob_pattern):
+def build_by_type_rows(family, logs_dir, glob_pattern):
     # Accuracy-bearing families break each function into its float, double, and long double variant
     # rows (expf, exp, expl), each with its own measured numbers and the exact kernel that runs.
-    lines = [f"### {family['name']}", ""]
-    lines.append("| Variant | Class | Max ULP | Avg ULP | Tested kernel | Notes |")
-    lines.append("|---------|-------|---------|---------|---------------|-------|")
+    rows = [["Variant", "Class", "Max ULP", "Avg ULP", "Tested kernel", "Notes"]]
     for fn in family["functions"]:
         name = fn["name"]
         label = CLASS_LABEL.get(fn["class"], fn["class"])
         symbol = fn.get("symbol", "")
         note = fn.get("note", "")
         no_suffix = fn.get("no_suffix", False)
+
         for index, variant in enumerate(TYPES):
             display = name if no_suffix else name + variant["suffix"]
             cell_name = "{} ({})".format(display, variant["label"])
             max_ulp, avg_ulp = measured_cells(fn, variant["summary_type"], logs_dir, glob_pattern)
             kernel = kernel_for_type(symbol, variant["cpp"])
-            row = [cell_name, label, max_ulp, avg_ulp, kernel, note if index == 0 else ""]
-            lines.append("| " + " | ".join(cell if cell else "" for cell in row) + " |")
-    lines.append("")
-    return lines
+            rows.append([cell_name, label, max_ulp, avg_ulp, kernel, note if index == 0 else ""])
+
+    return rows
 
 
 def render_family(family, logs_dir, glob_pattern):
     if family.get("by_type"):
-        return render_by_type_family(family, logs_dir, glob_pattern)
-    lines = [f"### {family['name']}", ""]
-    lines.append("| Function | Class | Max ULP | Avg ULP | Notes |")
-    lines.append("|----------|-------|---------|---------|-------|")
-    for fn in family["functions"]:
-        row = build_row(fn, logs_dir, glob_pattern)
-        lines.append("| " + " | ".join(cell if cell else "" for cell in row) + " |")
-    lines.append("")
-    return lines
+        rows = build_by_type_rows(family, logs_dir, glob_pattern)
+    else:
+        rows = [["Function", "Class", "Max ULP", "Avg ULP", "Notes"]]
+        rows.extend(build_row(fn, logs_dir, glob_pattern) for fn in family["functions"])
+
+    widths = [max(map(len, column)) for column in zip(*rows)]
+    lines = []
+    for row in rows:
+        cells = (cell.ljust(width) for cell, width in zip(row, widths))
+        lines.append("| " + " | ".join(cells) + " |")
+
+    separator = "|" + "|".join("-" * (width + 2) for width in widths) + "|"
+    lines.insert(1, separator)
+    return [f"### {family['name']}", "", *lines, ""]
 
 
 def first_available_summary(registry, logs_dir, glob_pattern):
@@ -169,11 +172,9 @@ def render_provenance(registry, logs_dir, glob_pattern):
     if summary is None:
         return ["> No campaign summaries found yet. Run `tools/measure_ulp.sh` then `tools/ulp_status.py`.", ""]
     return [
-        "> ccmath generic kernels (--impl=gen), round-to-nearest. MPFR correctly-rounded reference. The "
-        "accuracy families break each function into its float, double, and long double variant (expf, exp, "
-        "expl). binary32 is measured by an exhaustive sweep over all bit patterns, so its max is a proven "
-        "worst case. binary64 and long double are pending. The Tested kernel column names the exact symbol "
-        "that runs. Measured on {} with {}. Last refreshed {}.".format(
+        "> Each maximum covers the inputs scored by that MPFR campaign. The recorded corpus for {} ({}) "
+        "was {}. That campaign ran on {} with {} at {}.".format(
+            summary.get("function_name", "?"), summary.get("input_type", "?"), summary.get("corpus", "unspecified"),
             summary.get("platform", "?"), summary.get("compiler", "?"), summary.get("timestamp", "?")),
         "",
     ]

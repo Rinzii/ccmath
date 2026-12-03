@@ -1,6 +1,8 @@
 // Full ld80 pow kernel math validation and table split design.
 // Run: sollya tools/proofs/math/power/validate_powl_ld80_kernel.sollya
 
+dieonerrormode = on!;
+prec = 300!;
 display = decimal;
 
 print("=== powl ld80 kernel sollya validation ===");
@@ -18,7 +20,7 @@ C6 = 0x1.43090c2f8c21d398p-49;
 Pexp = C0 + x*C1 + x^2*C2 + x^3*C3 + x^4*C4 + x^5*C5 + x^6*C6;
 
 print("EXP2 poly max abs error on lo6 in [-0.5,0.5] (expect ~2^-71):");
-print(dirtyinfnorm(2^(x/64) - Pexp, [-0.5, 0.5]));
+print(sup(supnorm(Pexp, 2^(x/64), [-0.5; 0.5], absolute, 1b-20)));
 
 // Production POW_LOG2_COEFFS (powl_ld80_tables.hpp): degree-7, double-extended.
 L0 = 0x1.71547652b82fe178p0;
@@ -31,8 +33,8 @@ L6 = 0x1.a60c087e7df298fap-3;
 L7 = -0x1.6987a26ef5e05516p-3;
 Plog = L0 + x*(L1 + x*(L2 + x*(L3 + x*(L4 + x*(L5 + x*(L6 + x*L7))))));
 
-print("LOG2 poly max rel error on dx in [-2^-8, 2^-7] (expect ~2^-66):");
-print(dirtyinfnorm(log2(1 + x)/x - Plog, [-2^(-8), 2^(-7)]));
+print("LOG2 poly absolute error upper bound on dx in [-2^-8, 2^-7]:");
+print(sup(1.5 * supnorm(x * Plog, log2(1+x), [-2^-8; 2^-7], relative, 1b-20)));
 
 print("EXP2 hi+double-mid max abs error on idx=1..63:");
 procedure max_exp2_split_err() {
@@ -68,3 +70,4 @@ print("pi^e reference:");
 print(exp(2.71828182845904523536 * log(3.14159265358979323846)));
 
 print("=== validation complete ===");
+quit;

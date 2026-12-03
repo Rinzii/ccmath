@@ -144,19 +144,47 @@ def fraction_hex(frac: Fraction) -> str:
     return float(frac).hex()
 
 
+def horner(coeffs: list[str]) -> str:
+    expr = coeffs[-1]
+    for coeff in reversed(coeffs[:-1]):
+        expr = f"({coeff} + x * ({expr}))"
+
+    return expr
+
+
+def sollya_exp_bound(exp_coeffs: list[str]) -> tuple[str, dict[str, Any]]:
+    program = "\n".join(
+        [
+            "dieonerrormode = on!;",
+            "prec = 300;",
+            "display = hexadecimal;",
+            f"Pexp = {horner(exp_coeffs)};",
+            "print(sup(supnorm(Pexp, 2^(x/64), [-2^-1; 2^-1], absolute, 1b-20)));",
+            "quit;",
+        ]
+    )
+    result = run_command(["sollya"], input_text=program)
+    if not result["available"]:
+        raise RuntimeError("Sollya is not installed or not in PATH; cannot check polynomial sup-norms")
+
+    outputs = [
+        line.strip()
+        for line in result["stdout"].splitlines()
+        if line.strip() and "Display mode" not in line and "precision" not in line
+    ]
+    if len(outputs) < 1:
+        raise RuntimeError(f"Unexpected Sollya output:\n{result['stdout']}\n{result['stderr']}")
+
+    if result["returncode"] != 0:
+        raise RuntimeError(f"Sollya failed: {result['stdout']}\n{result['stderr']}")
+
+    result["parsed_outputs"] = {"exp_supnorm_hex": outputs[-1]}
+    return outputs[-1], result
+
+
 def sollya_upper_bound(hex_str: str) -> Fraction:
     value = float.fromhex(hex_str.strip())
     return Fraction.from_float(math.nextafter(value, math.inf))
-
-
-def check_fast_math_disabled() -> None:
-    probe = "#include <iostream>\nint main(){#if defined(__FAST_MATH__)\\nstd::cout<<\\\"on\\\";\\n#else\\nstd::cout<<\\\"off\\\";\\n#endif\\nreturn 0;\\n}"
-    result = run_command(["c++", "-x", "c++", "-", "-o", "/tmp/ccmath-proof-fast-math-probe"], input_text=probe)
-    if not result["available"]:
-        return
-    run_result = run_command(["/tmp/ccmath-proof-fast-math-probe"])
-    if run_result.get("stdout", "").strip() == "on":
-        raise RuntimeError("__FAST_MATH__ is active in proof-mode compile probe")
 
 
 def proof_base_report(
@@ -171,6 +199,7 @@ def proof_base_report(
         "script": str(script_path.relative_to(root)),
         "invocation": [sys.executable, str(script_path), *sys.argv[1:]],
         "proof_scope": "generic_non_fma_kernel",
+        "ulp_bound_scope": "exp_polynomial_before_rounded_reconstruction",
         "path_configuration": "generic_runtime_kernel_not_public_api",
         "environment": {
             "python": sys.version,
@@ -259,7 +288,6 @@ def finalize_proof_smoke(args: argparse.Namespace, report: dict[str, Any], *, ti
             print(f"  {tool} presence            : SKIP")
         else:
             print(f"  {tool} presence            : PASS")
-    print("  fast_math probe            : PASS")
     print("  proof scope                : generic_non_fma_kernel")
     if args.report is not None:
         print(f"  json report                : {args.report}")

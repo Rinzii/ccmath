@@ -1,50 +1,11 @@
-# CCMath examples
+# Examples
 
-Small programs that show constexpr use, numeric behavior, and practical call patterns.
-
-## Quick start
-
-```bash
-cmake -S . -B out/examples -G Ninja -DCCMATH_BUILD_EXAMPLES=ON -DCCMATH_BUILD_TESTS=OFF
-cmake --build out/examples --target ccmath-example-all
-out/examples/examples/ccmath-example-unit_circle
-```
-
-## Layout
-
-```text
-examples/
-  common/          # shared printing helpers
-  src/             # one .cpp per example id
-```
-
-CMake helpers: cmake/helpers/CcmExampleHelpers.cmake. Topic groupings remain in cmake/config/ExampleModuleRegistry.cmake.
-
-## Modules
-
-| Module | Examples | Topic |
-| --- | --- | --- |
-| smoke | constexpr_smoke | minimal compile and runtime check |
-| basic | constexpr_abs, signed_magnitude | constexpr vs runtime, fdim and copysign |
-| trig | unit_circle | sin and cos table, identity spot check |
-| power | hypot_distance | planar and spatial distance |
-| expo | decibel_gain | log10 in dB conversions |
-| nearest | rounding_edge_cases | nearbyint, round, floor, ceil, trunc |
-| compare | fp_classes | fpclassify and signbit tour |
-
-Targets: ccmath-example-<id>. Aggregate: ccmath-example-all.
-
-## Add an example
-
-1. Add examples/src/my_demo.cpp with a short main and optional common/io.hpp helpers.
-2. Append my_demo to CCMATH_EXAMPLE_MODULE_<module>_EXAMPLES in cmake/config/ExampleModuleRegistry.cmake.
-3. Reconfigure with CCMATH_BUILD_EXAMPLES=ON and build ccmath-example-my_demo.
-
-## Build one target
+Build and run the unit circle example from the repository root.
 
 ```bash
 cmake -S . -B out/examples -G Ninja -DCCMATH_BUILD_EXAMPLES=ON -DCCMATH_BUILD_TESTS=OFF
 cmake --build out/examples --target ccmath-example-unit_circle
+out/examples/examples/ccmath-example-unit_circle
 ```
 
-Compiler notes: examples/docs/compiler_support.md
+To add an example, put its source in [src](src/) and add its filename stem to the appropriate family in the [example registry](../cmake/config/ExampleModuleRegistry.cmake). Reconfigure to build the new target.

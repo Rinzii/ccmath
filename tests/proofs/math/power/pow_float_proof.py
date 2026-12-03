@@ -16,12 +16,12 @@ import struct
 import sys
 from fractions import Fraction
 from pathlib import Path
+from typing import Any
 
 from proof_reporting import (
     add_aspirational_ulp_arg,
     add_require_tools_arg,
     aspirational_ulp_results,
-    check_fast_math_disabled,
     emit_aspirational_ulp,
     extract_brace_array,
     extract_regex_array,
@@ -33,6 +33,8 @@ from proof_reporting import (
     read_text,
     run_gappa,
     skip_if_tools_missing,
+    sollya_exp_bound,
+    sollya_upper_bound,
 )
 
 
@@ -69,12 +71,13 @@ def _exp_ulp_bound_float(gappa_exp: Fraction, sollya_exp: Fraction) -> Fraction:
     return (gappa_exp + sollya_exp) * Fraction(2**24)
 
 
-def _run_aspirational_exp_ulp() -> tuple[Fraction, dict[str, float]]:
+def _run_aspirational_exp_ulp(exp_coeffs: list[str]) -> tuple[Fraction, dict[str, Any]]:
     run_gappa(EXP_GAPPA)
     gappa_exp_bound = parse_gappa_bound(EXP_GAPPA, "exp_eval - P")
-    sollya_exp = Fraction.from_float(float.fromhex("0x1.a2b77e618f5c4p-60"))
+    exp_err, sollya_result = sollya_exp_bound(exp_coeffs)
+    sollya_exp = sollya_upper_bound(exp_err)
     ulp_bound = _exp_ulp_bound_float(gappa_exp_bound, sollya_exp)
-    return ulp_bound, {"gappa_exp_bound": float(gappa_exp_bound), "sollya_exp_bound": float(sollya_exp)}
+    return ulp_bound, {"sollya": sollya_result, "gappa_exp_bound": float(gappa_exp_bound), "sollya_exp_bound": float(sollya_exp)}
 
 
 def main() -> int:
@@ -88,14 +91,15 @@ def main() -> int:
     )
 
     try:
-        check_fast_math_disabled()
+        powf_text = read_text(POWF_IMPL)
+        exp_coeffs = extract_regex_array(powf_text, r"std::array<double,\s*6>\s*EXP2_COEFFS")
 
         if args.aspirational_ulp:
             if skip_if_tools_missing(args, report, skip_label="aspirational ULP checks"):
                 maybe_write_report(args, report)
                 return 0
 
-            ulp_bound, aspiration_meta = _run_aspirational_exp_ulp()
+            ulp_bound, aspiration_meta = _run_aspirational_exp_ulp(exp_coeffs)
             aspiration = aspirational_ulp_results(ulp_bound)
             report["status"] = "success"
             report["exit_status"] = 0
@@ -104,12 +108,11 @@ def main() -> int:
             maybe_write_report(args, report)
             print("powf aspirational exp ULP")
             print(f"  gappa exp eval cert          : PASS  ({EXP_GAPPA.name})")
-            print(f"  exp phase ULP bound (float)  : {float(ulp_bound):.2e}")
+            print(f"  exp polynomial ULP bound before reconstruction (float): {float(ulp_bound):.2e}")
             emit_aspirational_ulp(aspiration, phase="powf")
             return 0
 
         common_text = read_text(COMMON_CONSTANTS)
-        powf_text = read_text(POWF_IMPL)
 
         r = [_exact_float32(token) for token in extract_brace_array(common_text, "R")]
         rd = [_exact_float64(token) for token in extract_brace_array(common_text, "RD")]
@@ -123,7 +126,6 @@ def main() -> int:
             raise RuntimeError(f"Expected 128 entries in LOG2_R, got {len(log2_r)}")
 
         log_coeffs = extract_regex_array(powf_text, r"std::array<double,\s*6>\s*COEFFS")
-        exp_coeffs = extract_regex_array(powf_text, r"std::array<double,\s*6>\s*EXP2_COEFFS")
 
         if len(log_coeffs) != 6:
             raise RuntimeError(f"Expected 6 log2 coefficients for powf, got {len(log_coeffs)}")
@@ -194,7 +196,8 @@ def main() -> int:
 
         gappa_log_bound = parse_gappa_bound(LOG_GAPPA, "log_eval - P")
         gappa_exp_bound = parse_gappa_bound(EXP_GAPPA, "exp_eval - P")
-        sollya_exp = Fraction.from_float(float.fromhex("0x1.a2b77e618f5c4p-60"))
+        exp_err, sollya_result = sollya_exp_bound(exp_coeffs)
+        sollya_exp = sollya_upper_bound(exp_err)
         ulp_bound = _exp_ulp_bound_float(gappa_exp_bound, sollya_exp)
         aspiration = aspirational_ulp_results(ulp_bound)
 
@@ -208,6 +211,7 @@ def main() -> int:
         report["commands"] = {
             "gappa_log": gappa_log_result,
             "gappa_exp": gappa_exp_result,
+            "sollya": sollya_result,
         }
         report["results"] = {
             "r_entries": len(r),
@@ -220,7 +224,7 @@ def main() -> int:
             "max_log2_r_error": float(max_log2_err),
             "gappa_log_eval_bound_hex": fraction_hex(gappa_log_bound),
             "gappa_exp_eval_bound_hex": fraction_hex(gappa_exp_bound),
-            "shared_sollya_exp_bound_hex": float(sollya_exp).hex(),
+            "sollya_exp_bound_hex": exp_err,
             "exp_phase_ulp_bound_float": float(ulp_bound),
             "aspirational_ulp": aspiration,
         }
@@ -233,7 +237,7 @@ def main() -> int:
         print(f"  LOG2_R accuracy              : PASS (max error ~ {float(max_log2_err):.2e})")
         print(f"  gappa log eval cert          : PASS  ({LOG_GAPPA.name})")
         print(f"  gappa exp eval cert          : PASS  ({EXP_GAPPA.name})")
-        print(f"  exp phase ULP bound (float)  : {float(ulp_bound):.2e}  (negligible; Ziv test ensures correct rounding)")
+        print(f"  exp polynomial ULP bound before reconstruction (float): {float(ulp_bound):.2e}")
         emit_aspirational_ulp(aspiration, phase="powf")
         if args.report is not None:
             print(f"  json report                  : {args.report}")
