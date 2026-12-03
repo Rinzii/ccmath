@@ -1,0 +1,219 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'release/**']
+  pull_request:
+    branches: [main, 'release/**']
+  merge_group:
+  workflow_dispatch:
+  schedule:
+    - cron: '29 4 * * 2'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      code: ${{ steps.scope.outputs.code }}
+      native: ${{ steps.scope.outputs.native }}
+      examples: ${{ steps.scope.outputs.examples }}
+      benchmarks: ${{ steps.scope.outputs.benchmarks }}
+      showcase: ${{ steps.scope.outputs.showcase }}
+      full: ${{ steps.scope.outputs.full }}
+      math: ${{ steps.scope.outputs.math }}
+      compilers: ${{ steps.scope.outputs.compilers }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: scope
+        run: python3 .github/ci/scope.py "$GITHUB_EVENT_NAME" >> "$GITHUB_OUTPUT"
+
+  lint:
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
+    uses: ./.github/workflows/lint.yml
+
+  actionlint:
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
+    uses: ./.github/workflows/lint-actions.yml
+
+  baseline:
+    needs: scope
+    if: needs.scope.outputs.native == 'true'
+    uses: ./.github/workflows/native.yml
+    with:
+      runner: ubuntu-24.04
+      compiler: g++-14
+      family: GNU
+      arch: x64
+      standard: '17'
+      profile: Release
+      mode: default
+
+  ready:
+    needs: [scope, lint, actionlint, baseline]
+    if: >-
+      !cancelled() && needs.scope.outputs.code == 'true' &&
+      ((github.event_name != 'pull_request' && github.event_name != 'merge_group') ||
+       (needs.lint.result == 'success' && needs.actionlint.result == 'success' &&
+        needs.baseline.result == (needs.scope.outputs.native == 'true' && 'success' || 'skipped')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: 'true'
+
+  linux:
+    needs: [scope, ready]
+    if: ${{ !cancelled() && needs.ready.result == 'success' && needs.scope.outputs.native == 'true' }}
+    uses: ./.github/workflows/ci-linux.yml
+    with:
+      full: ${{ needs.scope.outputs.full == 'true' }}
+      math: ${{ needs.scope.outputs.math == 'true' }}
+
+  macos:
+    needs: [scope, ready]
+    if: ${{ !cancelled() && needs.ready.result == 'success' && needs.scope.outputs.native == 'true' }}
+    uses: ./.github/workflows/ci-macos.yml
+    with:
+      full: ${{ needs.scope.outputs.full == 'true' }}
+
+  windows:
+    needs: [scope, ready]
+    if: ${{ !cancelled() && needs.ready.result == 'success' && needs.scope.outputs.native == 'true' }}
+    uses: ./.github/workflows/ci-windows.yml
+    with:
+      full: ${{ needs.scope.outputs.full == 'true' }}
+
+  deterministic:
+    needs: [scope, ready]
+    if: ${{ !cancelled() && needs.ready.result == 'success' && needs.scope.outputs.native == 'true' }}
+    uses: ./.github/workflows/deterministic.yml
+    with:
+      full: ${{ needs.scope.outputs.full == 'true' }}
+
+  integration:
+    needs: [scope, ready]
+    if: ${{ !cancelled() && needs.ready.result == 'success' && needs.scope.outputs.native == 'true' }}
+    uses: ./.github/workflows/ci-integration.yml
+    with:
+      full: ${{ needs.scope.outputs.full == 'true' }}
+
+  programs:
+    name: Build examples, benchmarks and showcase
+    needs: [scope, ready]
+    if: ${{ !cancelled() && needs.ready.result == 'success' && (needs.scope.outputs.examples == 'true' || needs.scope.outputs.benchmarks == 'true' || needs.scope.outputs.showcase == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+      - if: needs.scope.outputs.showcase == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libmpfr-dev libgmp-dev pkg-config
+      - env:
+          EXAMPLES: ${{ needs.scope.outputs.examples }}
+          BENCHMARKS: ${{ needs.scope.outputs.benchmarks }}
+          SHOWCASE: ${{ needs.scope.outputs.showcase }}
+        run: bash .github/ci/build-programs.sh
+
+  fuzz:
+    needs: [scope, ready]
+    if: ${{ !cancelled() && needs.ready.result == 'success' && needs.scope.outputs.math == 'true' }}
+    uses: ./.github/workflows/fuzz.yml
+    with:
+      full: ${{ needs.scope.outputs.full == 'true' }}
+
+  proofs:
+    needs: [scope, ready]
+    if: ${{ !cancelled() && needs.ready.result == 'success' && needs.scope.outputs.math == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      GAPPA_VERSION: 1.8.0
+      GAPPA_SHA256: 740d603b04645bb944a34e1b3257451d7d0286cf2031b774625e3f1e160ae2aa
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+      - name: Restore Gappa
+        id: gappa
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae
+        with:
+          path: ${{ runner.temp }}/gappa/bin/gappa
+          key: gappa-ubuntu-24.04-x64-${{ env.GAPPA_SHA256 }}
+      - name: Install Sollya
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends sollya
+      - name: Build Gappa
+        if: steps.gappa.outputs.cache-hit != 'true'
+        working-directory: ${{ runner.temp }}
+        run: |
+          sudo apt-get install -y --no-install-recommends bison flex libboost-dev libgmp-dev libmpfr-dev
+          curl --fail --location --retry 2 -o gappa.tar.gz "https://gappa.gitlabpages.inria.fr/releases/gappa-$GAPPA_VERSION.tar.gz"
+          echo "$GAPPA_SHA256  gappa.tar.gz" | sha256sum --check
+          tar -xzf gappa.tar.gz
+          cd "gappa-$GAPPA_VERSION"
+          ./configure
+          ./remake -j"$(nproc)" src/gappa
+          install -Dm755 src/gappa "$RUNNER_TEMP/gappa/bin/gappa"
+      - name: Verify pow and powf certificates
+        timeout-minutes: 2
+        run: |
+          export PATH="$RUNNER_TEMP/gappa/bin:$PATH"
+          gappa --version | grep -Fx "Gappa $GAPPA_VERSION"
+          time python3 tests/proofs/math/power/proof_freshness_check.py --full --require-tools
+
+  compilers:
+    needs: [scope, ready]
+    if: ${{ !cancelled() && needs.ready.result == 'success' && needs.scope.outputs.compilers == 'true' }}
+    uses: ./.github/workflows/compiler-coverage.yml
+    with:
+      full: ${{ needs.scope.outputs.full == 'true' }}
+
+  architectures:
+    needs: [scope, ready]
+    if: ${{ !cancelled() && needs.ready.result == 'success' && needs.scope.outputs.full == 'true' }}
+    uses: ./.github/workflows/architectures.yml
+
+  required:
+    name: CCMath CI
+    permissions:
+      contents: read
+      actions: read
+    if: always()
+    needs: [scope, lint, actionlint, baseline, ready, linux, macos, windows, integration, programs, fuzz, proofs, compilers, architectures]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/ci
+      - env:
+          JOBS: ${{ toJSON(needs) }}
+        run: python3 .github/ci/required.py
+
+      - name: Report observed runner concurrency
+        if: ${{ !cancelled() && needs.scope.outputs.code == 'true' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          timeout 15s gh api --paginate --slurp \
+            "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" |
+            python3 .github/ci/runner-usage.py >> "$GITHUB_STEP_SUMMARY"

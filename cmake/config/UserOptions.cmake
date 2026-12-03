@@ -28,6 +28,13 @@ option(CCMATH_ENABLE_MPFR_TESTS "Enable MPFR-backed rigorous oracle executables"
 # Enable CORE-MATH-backed oracle validation binaries when CORE-MATH is discoverable.
 option(CCMATH_ENABLE_COREMATH_TESTS "Enable CORE-MATH-backed rigorous oracle executables" OFF)
 
+if ((CCMATH_ENABLE_MPFR_TESTS OR CCMATH_ENABLE_COREMATH_TESTS) AND
+        (NOT CCMATH_BUILD_TESTS OR NOT CCMATH_BUILD_RIGOROUS_TESTS))
+    message(FATAL_ERROR "Oracle backends require CCMATH_BUILD_TESTS=ON and CCMATH_BUILD_RIGOROUS_TESTS=ON")
+endif ()
+
+set(CCMATH_ORACLE_LOG_ROOT "" CACHE PATH "Write oracle output in per-test directories under this path")
+
 # CCMATH_COREMATH_ROOT:
 # Optional install prefix for a pre-built CORE-MATH oracle library (include + lib).
 set(CCMATH_COREMATH_ROOT "" CACHE PATH "Install prefix for CORE-MATH oracle library")

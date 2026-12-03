@@ -1,0 +1,48 @@
+name: Deterministic unit suite
+
+on:
+  workflow_call:
+    inputs:
+      full:
+        required: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: 'ubuntu-24.04-arm', compiler: 'clang++-18', family: 'Clang', arch: 'arm64', standard: '20', profile: 'Debug'}
+          - {runner: 'macos-26', compiler: '/usr/bin/clang++', family: 'AppleClang', arch: 'arm64', standard: '17', profile: 'Release'}
+    uses: ./.github/workflows/native.yml
+    with:
+      runner: ${{ matrix.runner }}
+      compiler: ${{ matrix.compiler }}
+      family: ${{ matrix.family }}
+      arch: ${{ matrix.arch }}
+      standard: ${{ matrix.standard }}
+      profile: ${{ matrix.profile }}
+      mode: deterministic
+
+  extended:
+    if: inputs.full
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: 'ubuntu-24.04', compiler: 'g++-14', family: 'GNU', arch: 'x64', standard: '17', profile: 'Release'}
+          - {runner: 'windows-2022', compiler: 'cl', family: 'MSVC', arch: 'x64', standard: '20', profile: 'Debug'}
+          - {runner: 'macos-26-intel', compiler: '/usr/bin/clang++', family: 'AppleClang', arch: 'x64', standard: '17', profile: 'Release'}
+    uses: ./.github/workflows/native.yml
+    with:
+      runner: ${{ matrix.runner }}
+      compiler: ${{ matrix.compiler }}
+      family: ${{ matrix.family }}
+      arch: ${{ matrix.arch }}
+      standard: ${{ matrix.standard }}
+      profile: ${{ matrix.profile }}
+      mode: deterministic

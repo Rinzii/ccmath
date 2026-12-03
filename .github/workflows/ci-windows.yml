@@ -1,273 +1,132 @@
 name: ci-windows
 
 on:
-  push:
-    tags-ignore:
-      - v*.*
-    branches:
-      - '**'
-  pull_request:
-    branches:
-      - '**'
+  workflow_call:
+    inputs:
+      full:
+        required: true
+        type: boolean
 
 permissions:
   contents: read
 
 jobs:
-  build-cxx17:
-    runs-on: windows-2022
-    timeout-minutes: 45
-    strategy:
-      fail-fast: true
-      matrix:
-        include:
-          - name: vs22-debug-cxx17
-            configurePreset: vs22-debug
-            buildPreset: build-vs22-debug
-            testPreset: test-vs22-debug
-            cxx_version: 17
+  msvc:
+    uses: ./.github/workflows/native.yml
+    with:
+      runner: windows-2022
+      compiler: cl
+      family: MSVC
+      arch: x64
+      standard: '20'
+      profile: Release
+      mode: default
 
-          - name: vs22-release-cxx17
-            configurePreset: vs22-release
-            buildPreset: build-vs22-release
-            testPreset: test-vs22-release
-            cxx_version: 17
-
-    steps:
-      - name: Harden Runner
-        uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411 # v2.19.4
-        with:
-          egress-policy: audit
-
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-
-      - name: Cache build
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
-        with:
-          path: |
-            ./**/CMakeFiles
-            ./**/CMakeCache.txt
-            ./**/out
-          key: ${{ runner.os }}-${{ env.ImageVersion }}-${{ matrix.name }}-${{ hashFiles('CMakeLists.txt', 'CMakePresets.json', 'cmake/**', 'include/**', 'tests/**', 'thirdparty/**') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ env.ImageVersion }}-${{ matrix.name }}-
-
-      - name: Configure
-        run: >
-          cmake --preset="${{ matrix.configurePreset }}"
-          -DCCMATH_DESIRED_CXX_STANDARD="cxx_std_${{ matrix.cxx_version }}"
-          -DCCMATH_ENABLE_AGGRESSIVE_WARNINGS=ON
-          -DCCMATH_ENABLE_WARNINGS_AS_ERRORS=ON
-          -DCCMATH_BUILD_SIMPLE_TESTS=ON
-          -DCCMATH_BUILD_RIGOROUS_TESTS=OFF
-          -DCCMATH_ENABLE_MPFR_TESTS=OFF
-          -DCCMATH_ENABLE_SEARCH_TOOLS=OFF
-
-      - name: Build
-        run: cmake --build --preset="${{ matrix.buildPreset }}"
-
-      - name: Test
-        run: ctest --preset="${{ matrix.testPreset }}" --output-on-failure --schedule-random -L simple -F
-
-  build-cxx20:
-    needs: build-cxx17
-    runs-on: windows-2022
-    timeout-minutes: 45
+  extended:
+    if: inputs.full
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: vs22-debug-cxx20
-            configurePreset: vs22-debug
-            buildPreset: build-vs22-debug
-            testPreset: test-vs22-debug
-            cxx_version: 20
-
-          - name: vs22-release-cxx20
-            configurePreset: vs22-release
-            buildPreset: build-vs22-release
-            testPreset: test-vs22-release
-            cxx_version: 20
-
-    steps:
-      - name: Harden Runner
-        uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411 # v2.19.4
-        with:
-          egress-policy: audit
-
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-
-      - name: Cache build
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
-        with:
-          path: |
-            ./**/CMakeFiles
-            ./**/CMakeCache.txt
-            ./**/out
-          key: ${{ runner.os }}-${{ env.ImageVersion }}-${{ matrix.name }}-${{ hashFiles('CMakeLists.txt', 'CMakePresets.json', 'cmake/**', 'include/**', 'tests/**', 'thirdparty/**') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ env.ImageVersion }}-${{ matrix.name }}-
-
-      - name: Configure
-        run: >
-          cmake --preset="${{ matrix.configurePreset }}"
-          -DCCMATH_DESIRED_CXX_STANDARD="cxx_std_${{ matrix.cxx_version }}"
-          -DCCMATH_ENABLE_AGGRESSIVE_WARNINGS=ON
-          -DCCMATH_ENABLE_WARNINGS_AS_ERRORS=ON
-          -DCCMATH_BUILD_SIMPLE_TESTS=ON
-          -DCCMATH_BUILD_RIGOROUS_TESTS=OFF
-          -DCCMATH_ENABLE_MPFR_TESTS=OFF
-          -DCCMATH_ENABLE_SEARCH_TOOLS=OFF
-
-      - name: Build
-        run: cmake --build --preset="${{ matrix.buildPreset }}"
-
-      - name: Test
-        run: ctest --preset="${{ matrix.testPreset }}" --output-on-failure --schedule-random -L simple -F
-
-  build-cxxlatest:
-    needs: build-cxx20
-    runs-on: windows-2022
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        # CMake has no cxx_std_26 mapping for MSVC; its newest is cxx_std_23, which maps
-        # to /std:c++latest. So C++latest on MSVC is requested as cxx_std_23.
-        include:
-          - name: vs22-debug-cxxlatest
-            configurePreset: vs22-debug
-            buildPreset: build-vs22-debug
-            testPreset: test-vs22-debug
-            cxx_version: 23
-
-          - name: vs22-release-cxxlatest
-            configurePreset: vs22-release
-            buildPreset: build-vs22-release
-            testPreset: test-vs22-release
-            cxx_version: 23
-
-    steps:
-      - name: Harden Runner
-        uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411 # v2.19.4
-        with:
-          egress-policy: audit
-
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-
-      - name: Cache build
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
-        with:
-          path: |
-            ./**/CMakeFiles
-            ./**/CMakeCache.txt
-            ./**/out
-          key: ${{ runner.os }}-${{ env.ImageVersion }}-${{ matrix.name }}-${{ hashFiles('CMakeLists.txt', 'CMakePresets.json', 'cmake/**', 'include/**', 'tests/**', 'thirdparty/**') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ env.ImageVersion }}-${{ matrix.name }}-
-
-      - name: Configure
-        run: >
-          cmake --preset="${{ matrix.configurePreset }}"
-          -DCCMATH_DESIRED_CXX_STANDARD="cxx_std_${{ matrix.cxx_version }}"
-          -DCCMATH_ENABLE_AGGRESSIVE_WARNINGS=ON
-          -DCCMATH_ENABLE_WARNINGS_AS_ERRORS=ON
-          -DCCMATH_BUILD_SIMPLE_TESTS=ON
-          -DCCMATH_BUILD_RIGOROUS_TESTS=OFF
-          -DCCMATH_ENABLE_MPFR_TESTS=OFF
-          -DCCMATH_ENABLE_SEARCH_TOOLS=OFF
-
-      - name: Build
-        run: cmake --build --preset="${{ matrix.buildPreset }}"
-
-      - name: Test
-        run: ctest --preset="${{ matrix.testPreset }}" --output-on-failure --schedule-random -L simple -F
+          - {runner: windows-2022, compiler: 'cl', family: MSVC, arch: x64, standard: '17', profile: Debug, mode: default}
+          - {runner: windows-2022, compiler: 'cl', family: MSVC, arch: x64, standard: '20', profile: Release, mode: generic-msvc}
+          - {runner: windows-2022, compiler: 'cl', family: MSVC, arch: x64, standard: '23', profile: Release, mode: default}
+          - {runner: windows-11-vs2026-arm, compiler: 'cl', family: MSVC, arch: arm64, standard: '20', profile: Debug, mode: default}
+          - {runner: windows-2022, compiler: 'clang-cl', family: Clang, arch: x64, standard: '20', profile: Release, mode: default}
+          - {runner: windows-2022, compiler: 'x86_64-w64-mingw32-g++', family: GNU, arch: x64, standard: '17', profile: Release, mode: default}
+          - {runner: windows-2025-vs2026, compiler: 'cl', family: MSVC, arch: x64, standard: '23', profile: Release, mode: zc-cmath}
+    uses: ./.github/workflows/native.yml
+    with:
+      runner: ${{ matrix.runner }}
+      compiler: ${{ matrix.compiler }}
+      family: ${{ matrix.family }}
+      arch: ${{ matrix.arch }}
+      standard: ${{ matrix.standard }}
+      profile: ${{ matrix.profile }}
+      mode: ${{ matrix.mode }}
 
   rigorous:
-    needs: build-cxx20
+    if: inputs.full
     runs-on: windows-2022
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
-      CCMATH_VCPKG_BINARY_CACHE_DIR: ${{ github.workspace }}/.cache/vcpkg/archives
-      CCMATH_VCPKG_DOWNLOADS_DIR: ${{ github.workspace }}/.cache/vcpkg/downloads
-
+      VCPKG_ROOT: ${{ github.workspace }}/vcpkg
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-binaries
+      VCPKG_DOWNLOADS: ${{ github.workspace }}/vcpkg/downloads
     steps:
-      - name: Harden Runner
-        uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411 # v2.19.4
+      - uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
         with:
           egress-policy: audit
 
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-
-      - name: Cache vcpkg downloads
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
-          path: ${{ env.CCMATH_VCPKG_DOWNLOADS_DIR }}
-          key: ${{ runner.os }}-vcpkg-downloads-${{ hashFiles('cmake/vcpkg/vcpkg.json') }}
-          restore-keys: |
-            ${{ runner.os }}-vcpkg-downloads-
+          persist-credentials: false
 
-      - name: Cache vcpkg installed tree
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
-        with:
-          path: ${{ github.workspace }}/cmake/vcpkg/vcpkg_installed
-          key: ${{ runner.os }}-vcpkg-installed-${{ hashFiles('cmake/vcpkg/vcpkg.json') }}
-          restore-keys: |
-            ${{ runner.os }}-vcpkg-installed-
-
-      - name: Cache vcpkg binary archives
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
-        with:
-          path: ${{ env.CCMATH_VCPKG_BINARY_CACHE_DIR }}
-          key: ${{ runner.os }}-vcpkg-binary-${{ hashFiles('cmake/vcpkg/vcpkg.json') }}
-          restore-keys: |
-            ${{ runner.os }}-vcpkg-binary-
-
-      - name: Bootstrap vcpkg
+      - name: Bootstrap the manifest's vcpkg revision
+        id: bootstrap
         shell: pwsh
         run: |
-          if (-not (Test-Path vcpkg)) {
-            git clone --depth 1 https://github.com/microsoft/vcpkg.git vcpkg
-            # Fetch the exact builtin-baseline commit so manifest version resolution can read
-            # versions/baseline.json from it; a depth-1 clone of HEAD alone does not contain it.
-            git -C vcpkg fetch --depth 1 origin 9eec002df1cd109f8f104cd966a763daf9751489
-            git -C vcpkg checkout 9eec002df1cd109f8f104cd966a763daf9751489
-          }
-          if (-not (Test-Path vcpkg/vcpkg.exe)) {
-            .\vcpkg\bootstrap-vcpkg.bat -disableMetrics
-          }
-          New-Item -ItemType Directory -Force -Path "${{ env.CCMATH_VCPKG_DOWNLOADS_DIR }}" | Out-Null
-          New-Item -ItemType Directory -Force -Path "${{ env.CCMATH_VCPKG_BINARY_CACHE_DIR }}" | Out-Null
-          echo "VCPKG_ROOT=$((Get-Location).Path)\vcpkg" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          echo "VCPKG_DOWNLOADS=${{ env.CCMATH_VCPKG_DOWNLOADS_DIR }}" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          echo "VCPKG_DEFAULT_BINARY_CACHE=${{ env.CCMATH_VCPKG_BINARY_CACHE_DIR }}" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          echo "VCPKG_BINARY_SOURCES=clear;files,${{ env.CCMATH_VCPKG_BINARY_CACHE_DIR }},readwrite" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "image=$env:ImageVersion" >> $env:GITHUB_OUTPUT
+          $baseline = (Get-Content cmake/vcpkg/vcpkg.json -Raw | ConvertFrom-Json).'builtin-baseline'
+          New-Item -ItemType Directory -Force $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+          git init $env:VCPKG_ROOT
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C $env:VCPKG_ROOT fetch --depth 1 https://github.com/microsoft/vcpkg.git $baseline
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C $env:VCPKG_ROOT checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "$env:VCPKG_ROOT/bootstrap-vcpkg.bat" -disableMetrics
 
-      - name: Cache rigorous build
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      - name: Restore vcpkg binaries
+        id: cache
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae
         with:
-          path: out/build/vs22/vs22-release-rigorous
-          key: ${{ runner.os }}-${{ env.ImageVersion }}-vs22-release-rigorous-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'tests/**', 'include/**', 'thirdparty/**') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ env.ImageVersion }}-vs22-release-rigorous-
+          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+          key: vcpkg-${{ runner.os }}-${{ runner.arch }}-${{ steps.bootstrap.outputs.image }}-${{ hashFiles('cmake/vcpkg/vcpkg.json') }}
 
-      - name: Configure rigorous validation
+      - name: Fetch the pinned MSYS2 coreutils package
+        if: steps.cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
-          cmake --preset=vs22-release-rigorous `
-            -DCCMATH_DESIRED_CXX_STANDARD=cxx_std_20 `
-            -DCCMATH_ENABLE_AGGRESSIVE_WARNINGS=ON `
-            -DCCMATH_ENABLE_WARNINGS_AS_ERRORS=ON `
-            -DCCMATH_BUILD_SIMPLE_TESTS=OFF `
-            -DCCMATH_BUILD_RIGOROUS_TESTS=ON `
-            -DCCMATH_ENABLE_MPFR_TESTS=ON `
-            -DCCMATH_ENABLE_SEARCH_TOOLS=ON `
-            -DCCMATH_ENABLE_COREMATH_TESTS=OFF `
-            -DVCPKG_MANIFEST_DIR="${{ github.workspace }}/cmake/vcpkg" `
-            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+          $entry = @(Select-String -LiteralPath "$env:VCPKG_ROOT/scripts/cmake/vcpkg_acquire_msys.cmake" -SimpleMatch '/coreutils-' -Context 0,1)
+          if ($entry.Count -ne 1) { throw 'Expected one coreutils package in the pinned vcpkg revision' }
+          $source = [uri]$entry[0].Line.Split('"')[1]
+          $sha512 = $entry[0].Context.PostContext[0].Trim().Split(' ')[-1]
+          New-Item -ItemType Directory -Force $env:VCPKG_DOWNLOADS | Out-Null
+          $archive = Join-Path $env:VCPKG_DOWNLOADS ("msys2-" + $source.Segments[-1])
+          foreach ($mirror in 'https://repo.msys2.org', 'https://mirror.umd.edu/msys2') {
+            curl.exe --fail --location --silent --show-error --connect-timeout 10 --max-time 45 --retry 1 --retry-max-time 50 --output "$archive.partial" "$mirror$($source.AbsolutePath)"
+            if ($LASTEXITCODE -eq 0 -and (Get-FileHash "$archive.partial" -Algorithm SHA512).Hash -eq $sha512) {
+              Move-Item -Force "$archive.partial" $archive
+              exit 0
+            }
+          }
+          throw 'Could not fetch the pinned coreutils package with the expected SHA512'
 
-      - name: Build rigorous validation
-        run: cmake --build --preset=build-vs22-release-rigorous --config Release
+      - name: Install the oracle manifest
+        timeout-minutes: 30
+        shell: pwsh
+        run: |
+          & "$env:VCPKG_ROOT/vcpkg.exe" install --triplet=x64-windows "--x-manifest-root=$env:GITHUB_WORKSPACE/cmake/vcpkg" "--x-install-root=$env:GITHUB_WORKSPACE/build-rigorous/vcpkg_installed"
 
-      - name: Run rigorous MPFR validation
-        run: ctest --preset=test-vs22-release-rigorous -C Release --output-on-failure -L rigorous
+      - name: Save vcpkg binaries
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae
+        with:
+          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      - name: Run MPFR campaigns
+        run: python .github/ci/native-oracles.py default
+
+      - name: Save oracle results
+        if: '!cancelled()'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: oracles-${{ runner.os }}-default
+          path: |
+            build-rigorous/oracle-logs
+            build-rigorous/oracle-runs
+            build-rigorous/Testing/Temporary/LastTest.log
+          if-no-files-found: ignore
+          retention-days: 7
