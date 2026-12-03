@@ -345,7 +345,7 @@ namespace ccm::_internal::gen::impl
 				case CCM_FE_UPWARD	  : round_up_mag = !neg && inexact; break;
 				case CCM_FE_DOWNWARD  : round_up_mag = neg && inexact; break;
 				case CCM_FE_TOWARDZERO:
-				default			  : break;
+				default				  : break;
 				}
 
 				if (round_up_mag)
@@ -655,7 +655,7 @@ namespace ccm::_internal::gen::impl
 					case CCM_FE_UPWARD	  : round_up_mag = !neg && inexact; break;
 					case CCM_FE_DOWNWARD  : round_up_mag = neg && inexact; break;
 					case CCM_FE_TOWARDZERO:
-					default			  : break;
+					default				  : break;
 					}
 
 					if (round_up_mag)

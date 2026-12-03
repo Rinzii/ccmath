@@ -106,7 +106,7 @@ namespace ccm::_internal::support::fp::op
 					switch (fenv::get_rounding_mode())
 					{
 					case CCM_FE_DOWNWARD: return OutFPBits::zero(types::Sign::NEG).get_val();
-					default			: return OutFPBits::zero(types::Sign::POS).get_val();
+					default				: return OutFPBits::zero(types::Sign::POS).get_val();
 					}
 				}
 
@@ -142,7 +142,7 @@ namespace ccm::_internal::support::fp::op
 			switch (fenv::get_rounding_mode())
 			{
 			case CCM_FE_DOWNWARD: return OutFPBits::zero(types::Sign::NEG).get_val();
-			default			: return OutFPBits::zero(types::Sign::POS).get_val();
+			default				: return OutFPBits::zero(types::Sign::POS).get_val();
 			}
 		}
 

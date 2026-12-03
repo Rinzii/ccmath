@@ -65,7 +65,7 @@ namespace ccm
 	template <typename T, typename U, typename V>
 	constexpr auto lerp(T a, U b, V t) noexcept
 		-> std::enable_if_t<std::is_arithmetic_v<T> && std::is_arithmetic_v<U> && std::is_arithmetic_v<V> && !(std::is_same_v<T, U> && std::is_same_v<T, V>),
-			std::common_type_t<T, U, V>>
+							std::common_type_t<T, U, V>>
 	{
 		using result_type = std::common_type_t<T, U, V>;
 		return lerp(static_cast<result_type>(a), static_cast<result_type>(b), static_cast<result_type>(t));

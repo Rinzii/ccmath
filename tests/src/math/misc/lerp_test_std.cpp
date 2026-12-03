@@ -24,7 +24,10 @@ TEST(CcmathBasicTests, LerpStaticAssert)
 
 TEST(CcmathBasicTests, LerpFloat)
 {
-	const auto std_lerp = [](auto a, auto b, auto t) { return std::lerp(a, b, t); };
+	const auto std_lerp = [](auto a, auto b, auto t)
+	{
+		return std::lerp(a, b, t);
+	};
 
 	ccm::test::ExpectTernaryMatchesStd(1.0F, 2.0F, 0.0F, ccm::lerp<float>, std_lerp);
 	ccm::test::ExpectTernaryMatchesStd(1.0F, 2.0F, 1.0F, ccm::lerp<float>, std_lerp);

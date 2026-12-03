@@ -50,7 +50,7 @@ namespace ccm::_internal
 			case CCM_FE_TOWARDZERO: return FloatBits::max_normal().get_val();
 			case CCM_FE_UPWARD	  :
 			case CCM_FE_TONEAREST : [[fallthrough]];
-			default			  : return FloatBits::inf().get_val();
+			default				  : return FloatBits::inf().get_val();
 			}
 		}
 

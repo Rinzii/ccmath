@@ -36,10 +36,10 @@ namespace ccm::_internal::support::helpers
 		static constexpr int eFP_SUBNORMAL = -2;
 		static constexpr int eFP_NORMAL	   = -1;
 #elif defined(__MINGW32__)
-		static constexpr int eFP_NAN = 0x0100;
-		static constexpr int eFP_NORMAL = 0x0400;
-		static constexpr int eFP_INFINITE = eFP_NAN | eFP_NORMAL;
-		static constexpr int eFP_ZERO = 0x4000;
+		static constexpr int eFP_NAN	   = 0x0100;
+		static constexpr int eFP_NORMAL	   = 0x0400;
+		static constexpr int eFP_INFINITE  = eFP_NAN | eFP_NORMAL;
+		static constexpr int eFP_ZERO	   = 0x4000;
 		static constexpr int eFP_SUBNORMAL = eFP_NORMAL | eFP_ZERO;
 #elif defined(__APPLE__) && defined(__MACH__) // Darwin has a different set of defines than generic Clang.
 		static constexpr int eFP_NAN	   = 1;

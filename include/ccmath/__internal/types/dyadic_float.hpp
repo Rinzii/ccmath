@@ -58,7 +58,7 @@ namespace ccm::_internal::types
 		case CCM_FE_TOWARDZERO: return -1;
 		case CCM_FE_DOWNWARD  : return logical_sign.is_neg() && (rshift < Bits && (value << (Bits - rshift)) != 0) ? +1 : -1;
 		case CCM_FE_UPWARD	  : return logical_sign.is_pos() && (rshift < Bits && (value << (Bits - rshift)) != 0) ? +1 : -1;
-		default			  : support::unreachable();
+		default				  : support::unreachable();
 		}
 	}
 

@@ -159,7 +159,7 @@ namespace ccm::_internal::support::fp
 		case CCM_FE_DOWNWARD  : return directional_round(val, rounding_mode::eDownward);
 		case CCM_FE_UPWARD	  : return directional_round(val, rounding_mode::eUpward);
 		case CCM_FE_TOWARDZERO: return directional_round(val, rounding_mode::eTowardZero);
-		default			  : return directional_round(val, rounding_mode::eToNearest);
+		default				  : return directional_round(val, rounding_mode::eToNearest);
 		}
 	}
 

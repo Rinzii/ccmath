@@ -60,7 +60,7 @@ namespace ccm::_internal::support::fp
 					case CCM_FE_UPWARD	 : out_bits += values[i].rnd_upward_offset; break;
 					case CCM_FE_DOWNWARD : out_bits += values[i].rnd_downward_offset; break;
 					case CCM_FE_TONEAREST: out_bits += values[i].rnd_tonearest_offset; break;
-					default			 : break;
+					default				 : break;
 					}
 
 					return FPBits<T>(out_bits).get_val();
@@ -102,7 +102,7 @@ namespace ccm::_internal::support::fp
 
 						break;
 					case CCM_FE_TONEAREST: out_bits += values[i].rnd_tonearest_offset; break;
-					default			 : break;
+					default				 : break;
 					}
 
 					T result = FPBits<T>(out_bits).get_val();
