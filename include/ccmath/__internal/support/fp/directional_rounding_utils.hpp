@@ -25,7 +25,7 @@ namespace ccm::_internal::support::fp
 	template <typename T>
 	constexpr std::enable_if_t<std::is_floating_point_v<T>, T> signed_zero_for_current_mode() noexcept
 	{
-		if (fenv::get_rounding_mode() == FE_DOWNWARD)
+		if (fenv::get_rounding_mode() == CCM_FE_DOWNWARD)
 		{
 			return T(-0.0);
 		}
@@ -36,16 +36,16 @@ namespace ccm::_internal::support::fp
 	// NOLINTNEXTLINE
 	enum class rounding_mode
 	{
-		eToNearest	= FE_TONEAREST,
-		eDownward	= FE_DOWNWARD,
-		eUpward		= FE_UPWARD,
-		eTowardZero = FE_TOWARDZERO,
+		eToNearest,
+		eDownward,
+		eUpward,
+		eTowardZero,
 		eToNearestFromZero,
 	};
 
 	template <typename T>
 	// NOLINTNEXTLINE(readability-function-cognitive-complexity) - Has a natural complexity of around 60+. To avoid fracturing, we allow this.
-	constexpr std::enable_if_t<std::is_floating_point_v<T>, T> directional_round(T val, int desired_rounding_mode) noexcept
+	constexpr std::enable_if_t<std::is_floating_point_v<T>, T> directional_round(T val, rounding_mode provided_round_mode) noexcept
 	{
 		using FPBits_t	= _internal::support::fp::FPBits<T>;
 		using Storage_t = typename FPBits_t::storage_type;
@@ -65,8 +65,6 @@ namespace ccm::_internal::support::fp
 		{
 			return val;
 		}
-
-		auto provided_round_mode = static_cast<rounding_mode>(desired_rounding_mode);
 
 		if (exponent <= -1)
 		{
@@ -150,6 +148,18 @@ namespace ccm::_internal::support::fp
 			{
 				return truncated_value;
 			}
+		}
+	}
+
+	template <typename T>
+	constexpr std::enable_if_t<std::is_floating_point_v<T>, T> directional_round(T val, int host_mode) noexcept
+	{
+		switch (host_mode)
+		{
+		case CCM_FE_DOWNWARD  : return directional_round(val, rounding_mode::eDownward);
+		case CCM_FE_UPWARD	  : return directional_round(val, rounding_mode::eUpward);
+		case CCM_FE_TOWARDZERO: return directional_round(val, rounding_mode::eTowardZero);
+		default				  : return directional_round(val, rounding_mode::eToNearest);
 		}
 	}
 

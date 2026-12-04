@@ -58,6 +58,7 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
           persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && 2 || 1 }}
 
       - name: Install oracle dependencies
         run: |
@@ -65,7 +66,11 @@ jobs:
           bash tools/coremath/build_prefix.sh "$GITHUB_WORKSPACE/coremath-prefix"
 
       - name: Run numerical campaigns
-        run: python3 .github/ci/native-oracles.py default
+        id: validation
+        env:
+          CI_COMPARISON_BUILD_DIR: build-rigorous
+          CI_MAIN_BASE: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.base.sha || '' }}
+        run: python3 .github/ci/compare-main.py native-oracles.py default
 
       - name: Save oracle results
         if: '!cancelled()'
@@ -74,6 +79,7 @@ jobs:
           name: oracles-${{ runner.os }}-default
           path: |
             build-rigorous/oracle-logs
+            ${{ steps.validation.outputs.comparison_dir }}
             build-rigorous/oracle-runs
             build-rigorous/Testing/Temporary/LastTest.log
           if-no-files-found: ignore

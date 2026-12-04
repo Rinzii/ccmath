@@ -49,14 +49,14 @@ namespace ccm::_internal::support::helpers
 			int const rounding_mode = fenv::get_rounding_mode();
 			types::Sign const sign	= bits.sign();
 
-			if ((sign == types::Sign::POS && rounding_mode == FE_DOWNWARD) || (sign == types::Sign::NEG && rounding_mode == FE_UPWARD) ||
-				(rounding_mode == FE_TOWARDZERO))
+			if ((sign == types::Sign::POS && rounding_mode == CCM_FE_DOWNWARD) || (sign == types::Sign::NEG && rounding_mode == CCM_FE_UPWARD) ||
+				(rounding_mode == CCM_FE_TOWARDZERO))
 			{
 				return fp::FPBits<T>::max_normal(sign).get_val();
 			}
 
 			fenv::set_errno_if_required(ERANGE);
-			fenv::raise_except_if_required(FE_OVERFLOW);
+			fenv::raise_except_if_required(CCM_FE_OVERFLOW);
 			return fp::FPBits<T>::inf(sign).get_val();
 		}
 
@@ -66,13 +66,13 @@ namespace ccm::_internal::support::helpers
 			int const rounding_mode = fenv::get_rounding_mode();
 			types::Sign const sign	= bits.sign();
 
-			if ((sign == types::Sign::POS && rounding_mode == FE_UPWARD) || (sign == types::Sign::NEG && rounding_mode == FE_DOWNWARD))
+			if ((sign == types::Sign::POS && rounding_mode == CCM_FE_UPWARD) || (sign == types::Sign::NEG && rounding_mode == CCM_FE_DOWNWARD))
 			{
 				return fp::FPBits<T>::min_subnormal(sign).get_val();
 			}
 
 			fenv::set_errno_if_required(ERANGE);
-			fenv::raise_except_if_required(FE_UNDERFLOW);
+			fenv::raise_except_if_required(CCM_FE_UNDERFLOW);
 			return fp::FPBits<T>::zero(sign).get_val();
 		}
 
@@ -82,7 +82,7 @@ namespace ccm::_internal::support::helpers
 		if (exp < 0 && fp::FPBits<T>(result).is_zero())
 		{
 			fenv::set_errno_if_required(ERANGE);
-			fenv::raise_except_if_required(FE_UNDERFLOW);
+			fenv::raise_except_if_required(CCM_FE_UNDERFLOW);
 		}
 
 		return result;

@@ -37,8 +37,9 @@ namespace ccm::test
 	}
 
 	template <typename T, typename CcmFn, typename StdFn>
-	void ExpectUnaryMatchesStd(T input, CcmFn ccm_fn, StdFn std_fn, int64_t max_ulp = kMaxAllowedUlp)
+	void ExpectUnaryMatchesStd(T input, CcmFn ccm_fn, StdFn std_fn, int64_t max_ulp = kMaxAllowedUlp, CCM_TEST_CALLER)
 	{
+		SCOPED_TRACE(UnaryComparisonTrace(input, caller_file, caller_line));
 		SCOPED_TRACE(input);
 		ExpectSameAsStd(ccm_fn(input), std_fn(input), max_ulp);
 	}

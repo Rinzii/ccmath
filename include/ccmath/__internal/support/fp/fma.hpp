@@ -196,7 +196,7 @@ namespace ccm::_internal::support::fp
 			{
 				if (x_bits.is_signaling_nan() || y_bits.is_signaling_nan() || z_bits.is_signaling_nan())
 				{
-					fenv::raise_except_if_required(FE_INVALID);
+					fenv::raise_except_if_required(CCM_FE_INVALID);
 				}
 
 				// When the addend is a quiet NaN, glibc std::fma does not raise FE_INVALID for an
@@ -212,7 +212,7 @@ namespace ccm::_internal::support::fp
 						fenv::set_errno_if_required(EDOM);
 					}
 
-					fenv::raise_except_if_required(FE_INVALID);
+					fenv::raise_except_if_required(CCM_FE_INVALID);
 				}
 
 				if (x_bits.is_quiet_nan())
@@ -246,7 +246,7 @@ namespace ccm::_internal::support::fp
 						fenv::set_errno_if_required(EDOM);
 					}
 
-					fenv::raise_except_if_required(FE_INVALID);
+					fenv::raise_except_if_required(CCM_FE_INVALID);
 					result = FPBits<T>::quiet_nan().get_val();
 					return true;
 				}
@@ -259,7 +259,7 @@ namespace ccm::_internal::support::fp
 						fenv::set_errno_if_required(EDOM);
 					}
 
-					fenv::raise_except_if_required(FE_INVALID);
+					fenv::raise_except_if_required(CCM_FE_INVALID);
 					result = FPBits<T>::quiet_nan().get_val();
 					return true;
 				}
@@ -282,7 +282,7 @@ namespace ccm::_internal::support::fp
 					Sign zero_sign = product_sign;
 					if (product_sign != z_bits.sign())
 					{
-						zero_sign = (fenv::get_rounding_mode() == FE_DOWNWARD) ? Sign::NEG : Sign::POS;
+						zero_sign = (fenv::get_rounding_mode() == CCM_FE_DOWNWARD) ? Sign::NEG : Sign::POS;
 					}
 
 					result = FPBits<T>::zero(zero_sign).get_val();
@@ -323,22 +323,22 @@ namespace ccm::_internal::support::fp
 					if (!is_constant_evaluated())
 					{
 						fenv::set_errno_if_required(ERANGE);
-						fenv::raise_except_if_required(FE_OVERFLOW | FE_INEXACT);
+						fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
 					}
 				}
 
 				switch (fenv::get_rounding_mode())
 				{
-				case FE_TONEAREST : return OutFPBits::inf(sign).get_val();
-				case FE_TOWARDZERO: return OutFPBits::max_normal(sign).get_val();
-				case FE_DOWNWARD:
+				case CCM_FE_TONEAREST : return OutFPBits::inf(sign).get_val();
+				case CCM_FE_TOWARDZERO: return OutFPBits::max_normal(sign).get_val();
+				case CCM_FE_DOWNWARD:
 					if (sign.is_pos())
 					{
 						return OutFPBits::max_normal(types::Sign::POS).get_val();
 					}
 
 					return OutFPBits::inf(types::Sign::NEG).get_val();
-				case FE_UPWARD:
+				case CCM_FE_UPWARD:
 					if (sign.is_neg())
 					{
 						return OutFPBits::max_normal(types::Sign::NEG).get_val();
@@ -389,21 +389,21 @@ namespace ccm::_internal::support::fp
 
 			switch (fenv::get_rounding_mode())
 			{
-			case FE_TONEAREST:
+			case CCM_FE_TONEAREST:
 				if (round_bit && (lsb || sticky_bit))
 				{
 					++result;
 				}
 
 				break;
-			case FE_DOWNWARD:
+			case CCM_FE_DOWNWARD:
 				if (sign.is_neg() && (round_bit || sticky_bit))
 				{
 					++result;
 				}
 
 				break;
-			case FE_UPWARD:
+			case CCM_FE_UPWARD:
 				if (sign.is_pos() && (round_bit || sticky_bit))
 				{
 					++result;
@@ -417,7 +417,7 @@ namespace ccm::_internal::support::fp
 			{
 				if (round_bit || sticky_bit)
 				{
-					int excepts = FE_INEXACT;
+					int excepts = CCM_FE_INEXACT;
 					if (OutFPBits(result).is_inf())
 					{
 						if (!is_constant_evaluated())
@@ -425,7 +425,7 @@ namespace ccm::_internal::support::fp
 							fenv::set_errno_if_required(ERANGE);
 						}
 
-						excepts |= FE_OVERFLOW;
+						excepts |= CCM_FE_OVERFLOW;
 					}
 					else if (underflow)
 					{
@@ -434,7 +434,7 @@ namespace ccm::_internal::support::fp
 							fenv::set_errno_if_required(ERANGE);
 						}
 
-						excepts |= FE_UNDERFLOW;
+						excepts |= CCM_FE_UNDERFLOW;
 					}
 
 					fenv::raise_except_if_required(excepts);
@@ -532,7 +532,7 @@ namespace ccm::_internal::support::fp
 
 				if (compare == 0)
 				{
-					const Sign zero_sign = fenv::get_rounding_mode() == FE_DOWNWARD ? Sign::NEG : Sign::POS;
+					const Sign zero_sign = fenv::get_rounding_mode() == CCM_FE_DOWNWARD ? Sign::NEG : Sign::POS;
 					return FPBits::zero(zero_sign).get_val();
 				}
 
@@ -569,7 +569,7 @@ namespace ccm::_internal::support::fp
 				{
 					if (!sticky_tail)
 					{
-						const Sign zero_sign = fenv::get_rounding_mode() == FE_DOWNWARD ? Sign::NEG : Sign::POS;
+						const Sign zero_sign = fenv::get_rounding_mode() == CCM_FE_DOWNWARD ? Sign::NEG : Sign::POS;
 						return FPBits::zero(zero_sign).get_val();
 					}
 
@@ -608,7 +608,7 @@ namespace ccm::_internal::support::fp
 			{
 				if (x_bits.is_signaling_nan() || y_bits.is_signaling_nan() || z_bits.is_signaling_nan())
 				{
-					fenv::raise_except_if_required(FE_INVALID);
+					fenv::raise_except_if_required(CCM_FE_INVALID);
 				}
 
 				if (x_bits.is_quiet_nan())
@@ -733,7 +733,7 @@ namespace ccm::_internal::support::fp
 
 			if (prod_mant == TmpResultType(0))
 			{
-				prod_sign = fenv::get_rounding_mode() == FE_DOWNWARD ? Sign::NEG : Sign::POS;
+				prod_sign = fenv::get_rounding_mode() == CCM_FE_DOWNWARD ? Sign::NEG : Sign::POS;
 			}
 
 			WideFloat result(prod_sign, prod_lsb_exp - FPBits::exponent_bias, prod_mant);
@@ -821,7 +821,7 @@ namespace ccm::_internal::support::fp
 			const T reference = public_fma(x, y, z);
 			if constexpr (builtin::has_constexpr_fma<T>)
 			{
-				if (fenv::constant_eval_rounding_mode() == FE_TONEAREST && builtin::can_fold(reference, x, y, z))
+				if (fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST && builtin::can_fold(reference, x, y, z))
 				{
 					return dispatch_fma_constexpr_builtin<T>::tonearest(x, y, z);
 				}
@@ -836,7 +836,7 @@ namespace ccm::_internal::support::fp
 		// yielding wrong directed-mode results. Fall back to the correctly-rounded software path.
 		if constexpr (builtin::runtime_builtin_fma_trusted<T>)
 		{
-			if (fenv::get_rounding_mode() == FE_TONEAREST)
+			if (fenv::get_rounding_mode() == CCM_FE_TONEAREST)
 			{
 				return builtin::fma_rt(x, y, z);
 			}
@@ -851,7 +851,7 @@ namespace ccm::_internal::support::fp
 		// See dispatch_fma: only trust the native FMA instruction under round-to-nearest.
 		if constexpr (builtin::runtime_builtin_fma_trusted<T>)
 		{
-			if (fenv::get_rounding_mode() == FE_TONEAREST)
+			if (fenv::get_rounding_mode() == CCM_FE_TONEAREST)
 			{
 				return builtin::fma_rt(x, y, z);
 			}

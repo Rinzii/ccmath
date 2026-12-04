@@ -46,6 +46,7 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
           persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && 2 || 1 }}
 
       - name: Install upstream libc++
         if: inputs.libcxx
@@ -68,7 +69,10 @@ jobs:
           "C:/msys64/ucrt64/bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
 
       - name: Configure, build and run unit tests
+        id: validation
         env:
+          CI_COMPARISON_BUILD_DIR: build-native
+          CI_MAIN_BASE: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.base.sha || '' }}
           DRIVER: ${{ inputs.compiler }}
           FAMILY: ${{ inputs.family }}
           TARGET_ARCH: ${{ inputs.arch }}
@@ -77,7 +81,7 @@ jobs:
           MODE: ${{ inputs.mode }}
           NATIVE_LIBCXX: ${{ inputs.libcxx }}
         shell: bash
-        run: python .github/ci/native-unit.py "$DRIVER" "$FAMILY" "$TARGET_ARCH" "$STANDARD" "$PROFILE" "$MODE"
+        run: python .github/ci/compare-main.py native-unit.py "$DRIVER" "$FAMILY" "$TARGET_ARCH" "$STANDARD" "$PROFILE" "$MODE"
 
       - name: Report deterministic failure
         if: failure() && inputs.mode == 'deterministic'
@@ -85,12 +89,13 @@ jobs:
         run: echo 'The deterministic build or its tests failed. See the first failure above.' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Save failed unit results
-        if: failure()
+        if: ${{ !cancelled() && (failure() || steps.validation.outputs.inherited == 'true') }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: unit-${{ inputs.runner }}-${{ inputs.family }}-${{ inputs.standard }}-${{ inputs.profile }}-${{ inputs.mode }}-libcxx-${{ inputs.libcxx }}
           path: |
             build-native/test-reports-*
+            ${{ steps.validation.outputs.comparison_dir }}
             build-native/Testing/Temporary/LastTest.log
           if-no-files-found: ignore
           retention-days: 7

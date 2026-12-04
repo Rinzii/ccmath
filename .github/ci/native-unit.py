@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 
+from gtest_failures import assertion_signatures
 from native_cmake import executable_path, reply, request_codemodel, test_executables, test_pattern, unbuilt_tests
 
 
@@ -104,7 +105,65 @@ def verify_simple_suites(report, required):
         raise ValueError(f"Simple CTest suites missing: {sorted(missing)}, skipped: {sorted(skipped)}")
 
 
-def verify_google_test(executable, target, reports):
+def write_assertion_report(destination, ctest_report, targets, reports):
+    signatures = []
+    ctest = ET.parse(ctest_report).getroot()
+    failed_suites = 0
+    for suite in ctest.iter("testcase"):
+        if suite.get("status") == "run" and suite.find("failure") is None and suite.find("error") is None:
+            continue
+
+        name = suite.attrib["name"]
+        failure = suite.find("failure")
+        if (name not in targets or suite.get("status") != "fail" or suite.find("error") is not None
+                or failure is None or failure.get("message") != "Failed"):
+            return
+
+        signatures.extend(assertion_signatures(name, reports / f"{name}.xml"))
+        failed_suites += 1
+
+    if signatures and ctest.get("failures") == str(failed_suites) and ctest.get("errors", "0") == "0":
+        Path(destination).write_text(json.dumps(sorted(signatures)), encoding="utf-8")
+
+
+def allowed_power_skips(digits, mode, msvc):
+    skips = {}
+
+    def allow(suite, reason, *cases):
+        skips.update({(suite, case): reason for case in cases})
+
+    if digits != 64:
+        reason = "x87 80-bit long double required"
+        allow("PowlLd80BoundedInt", reason, "SmallPositiveIntegerExponents", "NegativeIntegerExponents",
+              "LargeRepresentableIntegerExponent", "OverflowAndUnderflowSamples", "SignedZeroResults")
+        allow("PowlLd80GeneralFinite", reason, "NearOneAndPowerOfTwo", "ModerateExponentRange",
+              "LargeAndSmallMagnitude", "RandomFinitePositiveBase")
+        allow("PowlLd80IntegerClass", reason, "ParityThresholdsAroundTwoTo62ThroughTwoTo65", "HalfIntegersAreNonInteger",
+              "NegativeBaseParityMatchesStdPow", "NonIntegerNegativeBaseIsDomainError")
+        allow("PowlLd80SpecialCases", reason, "IdentityAndNaNRules", "ZeroBaseAndPoleBehavior",
+              "InfiniteBaseAndExponent", "NegativeBaseIntegerParity")
+
+    if digits != 53:
+        allow("PowlLd64Alias", "long double is not double-shaped on this platform", "SelectsDoubleShapedPath",
+              "PublicPowlMatchesGenPath")
+        allow("PowlFallbackPolicy", "double-shaped long double required", "Ld64AliasIsNotReducedPrecision")
+
+    if digits != 113:
+        allow("PowlUnsupportedTier", "binary128 or unknown long double required", "DetectsBinary128OrUnknown",
+              "PolicySelectsFallbackOrUnsupported")
+
+    if mode != "deterministic":
+        allow("PowDeterministic", "CCMATH_ENABLE_DETERMINISTIC is OFF; deterministic guarantees are not in effect.",
+              "DisabledWithoutFlag")
+
+    if msvc:
+        allow("CcmathPowerTests", "fenv exception flags are not reliable under MSVC", "PowZeroPoleRaisesDivByZero",
+              "PowNegBaseNonIntExpRaisesInvalid")
+
+    return skips
+
+
+def verify_google_test(executable, target, reports, allowed_skips):
     name = target["name"]
     registered = reports / "registered" / f"{name}.xml"
     subprocess.run([executable, "--gtest_list_tests", "--gtest_filter=*", f"--gtest_output=xml:{registered}"],
@@ -123,16 +182,46 @@ def verify_google_test(executable, target, reports):
     if not report.is_file():
         raise ValueError(f"{name} did not produce a GoogleTest execution report")
 
-    expected = {(suite.attrib["name"], case.attrib["name"])
-                for suite in ET.parse(registered).getroot() for case in suite.findall("testcase")}
-    cases = list(ET.parse(report).iter("testcase"))
-    observed = {(case.attrib["classname"], case.attrib["name"]) for case in cases}
-    if not any(case.get("status") == "run" and case.get("result") == "completed" for case in cases):
-        raise ValueError(f"{name} completed zero GoogleTest cases")
+    verify_google_test_cases(name, ET.parse(registered).getroot(), ET.parse(report).getroot(), allowed_skips)
+
+
+def verify_google_test_cases(name, registered, report, allowed_skips):
+    inventory = [(suite.attrib["name"], case.attrib["name"]) for suite in registered for case in suite.findall("testcase")]
+    expected = set(inventory)
+    if len(expected) != len(inventory):
+        raise ValueError(f"{name} registered duplicate GoogleTest cases")
+
+    observed = set()
+    completed = 0
+    for case in report.iter("testcase"):
+        identity = (case.attrib["classname"], case.attrib["name"])
+        if identity in observed:
+            raise ValueError(f"{name} reported duplicate GoogleTest case {identity}")
+
+        observed.add(identity)
+        state = case.get("status"), case.get("result")
+        skipped = case.findall("skipped")
+        if state == ("run", "completed") and not skipped and case.find("error") is None:
+            completed += 1
+            continue
+
+        if (state == ("notrun", "suppressed") and not len(case) and name == "ccmath-simple-power"
+                and identity == ("CcmathPowerUlpTests", "DISABLED_PowGenFloatExhaustiveMantissa")):
+            continue
+
+        if state == ("run", "skipped") and len(skipped) == 1 and len(case) == 1:
+            reason = skipped[0].get("message", "").splitlines()[1:]
+            if name == "ccmath-simple-power" and identity in allowed_skips and reason == [allowed_skips[identity]]:
+                continue
+
+        raise ValueError(f"{name} did not complete GoogleTest case {'.'.join(identity)}: {state}")
 
     if observed != expected:
         raise ValueError(f"{name} GoogleTest inventory differs: missing {sorted(expected - observed)}, "
                          f"unexpected {sorted(observed - expected)}")
+
+    if not completed:
+        raise ValueError(f"{name} completed zero GoogleTest cases")
 
 
 def verify_cases(directory, suite, expected):
@@ -146,14 +235,17 @@ def verify_cases(directory, suite, expected):
         raise ValueError(f"{suite} did not execute {sorted(expected - executed)}")
 
 
-def verify_long_double(build, system, arch, family):
+def long_double_digits(system, arch, family):
     if system == "Linux" and arch == "arm64":
-        digits = 113
-    elif (system == "Windows" and family != "GNU") or (system == "Darwin" and arch == "arm64"):
-        digits = 53
-    else:
-        digits = 64
+        return 113
 
+    if (system == "Windows" and family != "GNU") or (system == "Darwin" and arch == "arm64"):
+        return 53
+
+    return 64
+
+
+def verify_long_double(build, digits):
     log = (build / "Testing/Temporary/LastTest.log").read_text(errors="replace")
     expected = f"long double format: digits={digits} "
     for line in log.splitlines():
@@ -248,13 +340,17 @@ def main():
     ctest_report = reports / "ctest.xml"
     outcome = execute([*test, "--output-junit", ctest_report], check=False,
                       env={**os.environ, "GTEST_OUTPUT": f"xml:{reports}{os.sep}"})
-    check(outcome.check_returncode)
     check(verify_simple_suites, ctest_report, SIMPLE_SUITES | targets.keys())
+
+    system = platform.system()
+    digits = long_double_digits(system, arch, args.family)
+    skips = allowed_power_skips(digits, args.mode, system == "Windows" and args.family == "MSVC")
     for name, target in targets.items():
         if name not in failed_targets:
-            check(verify_google_test, executable_path(build, target), target, reports)
+            check(verify_google_test, executable_path(build, target), target, reports, skips)
+
     if "ccmath-simple-power" in targets and "ccmath-simple-power" not in failed_targets:
-        check(verify_long_double, build, platform.system(), arch, args.family)
+        check(verify_long_double, build, digits)
     else:
         failures.append("Cannot verify the long double ABI without the power test executable")
 
@@ -264,6 +360,11 @@ def main():
     if args.mode == "strict-powl" or (arch == "arm64" and platform.system() == "Linux" and args.mode == "default"):
         check(verify_cases, reports, "PowlUnsupportedTier", {"DetectsBinary128OrUnknown", "PolicySelectsFallbackOrUnsupported"})
 
+    destination = os.environ.get("CI_FAILURE_REPORT")
+    if destination and Path(destination).is_absolute() and outcome.returncode == 8 and not failures:
+        check(write_assertion_report, destination, ctest_report, targets, reports)
+
+    check(outcome.check_returncode)
     if failures:
         raise SystemExit("\n".join(failures))
 

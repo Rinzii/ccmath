@@ -47,7 +47,7 @@ namespace ccm::_internal::types
 
 		switch (support::fenv::get_rounding_mode())
 		{
-		case FE_TONEAREST:
+		case CCM_FE_TONEAREST:
 			if (rshift > 0 && rshift <= Bits && value.get_bit(rshift - 1))
 			{
 				const bool round_bit = rshift < Bits ? value.get_bit(rshift) : false;
@@ -55,10 +55,10 @@ namespace ccm::_internal::types
 			}
 
 			return -1;
-		case FE_TOWARDZERO: return -1;
-		case FE_DOWNWARD  : return logical_sign.is_neg() && (rshift < Bits && (value << (Bits - rshift)) != 0) ? +1 : -1;
-		case FE_UPWARD	  : return logical_sign.is_pos() && (rshift < Bits && (value << (Bits - rshift)) != 0) ? +1 : -1;
-		default			  : support::unreachable();
+		case CCM_FE_TOWARDZERO: return -1;
+		case CCM_FE_DOWNWARD  : return logical_sign.is_neg() && (rshift < Bits && (value << (Bits - rshift)) != 0) ? +1 : -1;
+		case CCM_FE_UPWARD	  : return logical_sign.is_pos() && (rshift < Bits && (value << (Bits - rshift)) != 0) ? +1 : -1;
+		default				  : support::unreachable();
 		}
 	}
 
@@ -203,21 +203,21 @@ namespace ccm::_internal::types
 				if constexpr (ShouldSignalExceptions)
 				{
 					support::fenv::set_errno_if_required(ERANGE);
-					support::fenv::raise_except_if_required(FE_OVERFLOW | FE_INEXACT);
+					support::fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
 				}
 
 				switch (support::fenv::get_rounding_mode())
 				{
-				case FE_TONEAREST : return FPBits::inf(sign).get_val();
-				case FE_TOWARDZERO: return FPBits::max_normal(sign).get_val();
-				case FE_DOWNWARD:
+				case CCM_FE_TONEAREST : return FPBits::inf(sign).get_val();
+				case CCM_FE_TOWARDZERO: return FPBits::max_normal(sign).get_val();
+				case CCM_FE_DOWNWARD:
 					if (sign.is_pos())
 					{
 						return FPBits::max_normal(Sign::POS).get_val();
 					}
 
 					return FPBits::inf(Sign::NEG).get_val();
-				case FE_UPWARD:
+				case CCM_FE_UPWARD:
 					if (sign.is_neg())
 					{
 						return FPBits::max_normal(Sign::NEG).get_val();
@@ -274,21 +274,21 @@ namespace ccm::_internal::types
 
 			switch (support::fenv::get_rounding_mode())
 			{
-			case FE_TONEAREST:
+			case CCM_FE_TONEAREST:
 				if (round && (lsb || sticky))
 				{
 					++result;
 				}
 
 				break;
-			case FE_DOWNWARD:
+			case CCM_FE_DOWNWARD:
 				if (sign.is_neg() && (round || sticky))
 				{
 					++result;
 				}
 
 				break;
-			case FE_UPWARD:
+			case CCM_FE_UPWARD:
 				if (sign.is_pos() && (round || sticky))
 				{
 					++result;
@@ -302,16 +302,16 @@ namespace ccm::_internal::types
 			{
 				if (round || sticky)
 				{
-					int excepts = FE_INEXACT;
+					int excepts = CCM_FE_INEXACT;
 					if (FPBits(result).is_inf())
 					{
 						support::fenv::set_errno_if_required(ERANGE);
-						excepts |= FE_OVERFLOW;
+						excepts |= CCM_FE_OVERFLOW;
 					}
 					else if (underflow)
 					{
 						support::fenv::set_errno_if_required(ERANGE);
-						excepts |= FE_UNDERFLOW;
+						excepts |= CCM_FE_UNDERFLOW;
 					}
 
 					support::fenv::raise_except_if_required(excepts);
@@ -427,7 +427,7 @@ namespace ccm::_internal::types
 					if constexpr (ShouldSignalExceptions && round_and_sticky)
 					{
 						support::fenv::set_errno_if_required(ERANGE);
-						support::fenv::raise_except_if_required(FE_UNDERFLOW);
+						support::fenv::raise_except_if_required(CCM_FE_UNDERFLOW);
 					}
 				}
 

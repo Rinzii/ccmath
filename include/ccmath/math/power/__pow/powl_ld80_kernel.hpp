@@ -212,7 +212,7 @@ namespace ccm::_internal::gen::internal::impl::bit80
 			if (forced_overflow)
 			{
 				support::fenv::set_errno_if_required(ERANGE);
-				support::fenv::raise_except_if_required(FE_OVERFLOW);
+				support::fenv::raise_except_if_required(CCM_FE_OVERFLOW);
 				if (!support::is_constant_evaluated())
 				{
 					return support::helpers::internal_ldexp(1.0L, kOverflowShift);
@@ -224,7 +224,7 @@ namespace ccm::_internal::gen::internal::impl::bit80
 			if (forced_underflow)
 			{
 				support::fenv::set_errno_if_required(ERANGE);
-				support::fenv::raise_except_if_required(FE_UNDERFLOW);
+				support::fenv::raise_except_if_required(CCM_FE_UNDERFLOW);
 				if (!support::is_constant_evaluated())
 				{
 					return support::helpers::internal_ldexp(1.0L, kUnderflowShift);
@@ -281,13 +281,13 @@ namespace ccm::_internal::gen::internal::impl::bit80
 				if (final_bits.is_inf())
 				{
 					support::fenv::set_errno_if_required(ERANGE);
-					support::fenv::raise_except_if_required(FE_OVERFLOW);
+					support::fenv::raise_except_if_required(CCM_FE_OVERFLOW);
 					final = FPBits_t::inf(types::Sign::POS).get_val();
 				}
 				else if (!final_bits.is_zero() && final_bits.abs().uintval() < FPBits_t::min_subnormal().uintval())
 				{
 					support::fenv::set_errno_if_required(ERANGE);
-					support::fenv::raise_except_if_required(FE_UNDERFLOW);
+					support::fenv::raise_except_if_required(CCM_FE_UNDERFLOW);
 					final = 0.0L;
 				}
 				else
@@ -298,12 +298,12 @@ namespace ccm::_internal::gen::internal::impl::bit80
 			else if (scale_exp512 > 0 && final_bits.is_inf() && final_bits.is_pos())
 			{
 				support::fenv::set_errno_if_required(ERANGE);
-				support::fenv::raise_except_if_required(FE_OVERFLOW);
+				support::fenv::raise_except_if_required(CCM_FE_OVERFLOW);
 			}
 			else if (scaled_down && final_bits.is_finite() && !final_bits.is_zero() && final_bits.abs().uintval() < FPBits_t::min_subnormal().uintval())
 			{
 				support::fenv::set_errno_if_required(ERANGE);
-				support::fenv::raise_except_if_required(FE_UNDERFLOW);
+				support::fenv::raise_except_if_required(CCM_FE_UNDERFLOW);
 				final = 0.0L;
 			}
 

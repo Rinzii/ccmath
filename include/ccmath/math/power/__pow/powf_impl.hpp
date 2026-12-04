@@ -214,7 +214,7 @@ namespace ccm::_internal::gen::impl
 					{
 						// pow(+/-0, -inf) = +inf and raise FE_DIVBYZERO
 						::ccm::_internal::support::fenv::set_errno_if_required(EDOM);
-						::ccm::_internal::support::fenv::raise_except_if_required(FE_DIVBYZERO);
+						::ccm::_internal::support::fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
 						return FloatBits::inf().get_val();
 					}
 
@@ -232,7 +232,7 @@ namespace ccm::_internal::gen::impl
 						if (x < 0.0F)
 						{
 							support::fenv::set_errno_if_required(EDOM);
-							support::fenv::raise_except_if_required(FE_INVALID);
+							support::fenv::raise_except_if_required(CCM_FE_INVALID);
 							return FloatBits::quiet_nan().get_val();
 						}
 
@@ -302,7 +302,7 @@ namespace ccm::_internal::gen::impl
 					if (y_u > 0x8000'0000U) // pow(0, negative number) = inf
 					{
 						support::fenv::set_errno_if_required(EDOM);
-						support::fenv::raise_except_if_required(FE_DIVBYZERO);
+						support::fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
 						return FloatBits::inf(out_is_neg ? types::Sign::NEG : types::Sign::POS).get_val();
 					}
 
@@ -346,7 +346,7 @@ namespace ccm::_internal::gen::impl
 					else
 					{
 						support::fenv::set_errno_if_required(EDOM);
-						support::fenv::raise_except_if_required(FE_INVALID);
+						support::fenv::raise_except_if_required(CCM_FE_INVALID);
 						return FloatBits::quiet_nan().get_val();
 					}
 				}
@@ -376,7 +376,7 @@ namespace ccm::_internal::gen::impl
 			if (x < 0.0F && !is_integer(y))
 			{
 				support::fenv::set_errno_if_required(EDOM);
-				support::fenv::raise_except_if_required(FE_INVALID);
+				support::fenv::raise_except_if_required(CCM_FE_INVALID);
 				return FloatBits::quiet_nan().get_val();
 			}
 
@@ -518,12 +518,12 @@ namespace ccm::_internal::gen::impl
 					if (FloatBits(r_upper).is_inf())
 					{
 						support::fenv::set_errno_if_required(ERANGE);
-						support::fenv::raise_except_if_required(FE_OVERFLOW);
+						support::fenv::raise_except_if_required(CCM_FE_OVERFLOW);
 					}
 					else if (r_upper == 0.0F)
 					{
 						support::fenv::set_errno_if_required(ERANGE);
-						support::fenv::raise_except_if_required(FE_UNDERFLOW);
+						support::fenv::raise_except_if_required(CCM_FE_UNDERFLOW);
 					}
 				}
 

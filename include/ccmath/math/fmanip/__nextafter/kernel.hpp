@@ -63,11 +63,11 @@ namespace ccm::_internal::gen
 
 		if (from_bits.is_subnormal())
 		{
-			support::fenv::raise_except_if_required(FE_UNDERFLOW | FE_INEXACT);
+			support::fenv::raise_except_if_required(CCM_FE_UNDERFLOW | CCM_FE_INEXACT);
 		}
 		else if (from_bits.is_inf())
 		{
-			support::fenv::raise_except_if_required(FE_OVERFLOW | FE_INEXACT);
+			support::fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
 		}
 
 		return from_bits.get_val();
@@ -126,7 +126,7 @@ namespace ccm::_internal::gen
 					from_bits.set_biased_exponent(from_bits.get_biased_exponent() + 1);
 					if (from_bits.is_inf())
 					{
-						support::fenv::raise_except_if_required(FE_OVERFLOW | FE_INEXACT);
+						support::fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
 					}
 
 					return from_bits.get_val();
@@ -191,7 +191,7 @@ namespace ccm::_internal::gen
 					from_bits.set_biased_exponent(from_bits.get_biased_exponent() + 1);
 					if (from_bits.is_inf())
 					{
-						support::fenv::raise_except_if_required(FE_OVERFLOW | FE_INEXACT);
+						support::fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
 					}
 
 					return from_bits.get_val();
@@ -205,7 +205,7 @@ namespace ccm::_internal::gen
 
 		if (!from_bits.get_implicit_bit())
 		{
-			support::fenv::raise_except_if_required(FE_UNDERFLOW | FE_INEXACT);
+			support::fenv::raise_except_if_required(CCM_FE_UNDERFLOW | CCM_FE_INEXACT);
 		}
 
 		return from_bits.get_val();

@@ -259,14 +259,14 @@ namespace ccm::_internal
 		if (num == -1.0F)
 		{
 			support::fenv::set_errno_if_required(ERANGE);
-			support::fenv::raise_except_if_required(FE_DIVBYZERO);
+			support::fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
 			return -std::numeric_limits<float>::infinity();
 		}
 
 		if (num < -1.0F)
 		{
 			support::fenv::set_errno_if_required(EDOM);
-			support::fenv::raise_except_if_required(FE_INVALID);
+			support::fenv::raise_except_if_required(CCM_FE_INVALID);
 			return -std::numeric_limits<float>::quiet_NaN();
 		}
 
@@ -293,14 +293,14 @@ namespace ccm::_internal
 		if (num == -1.0)
 		{
 			support::fenv::set_errno_if_required(ERANGE);
-			support::fenv::raise_except_if_required(FE_DIVBYZERO);
+			support::fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
 			return -std::numeric_limits<double>::infinity();
 		}
 
 		if (num < -1.0)
 		{
 			support::fenv::set_errno_if_required(EDOM);
-			support::fenv::raise_except_if_required(FE_INVALID);
+			support::fenv::raise_except_if_required(CCM_FE_INVALID);
 			return -std::numeric_limits<double>::quiet_NaN();
 		}
 

@@ -6,8 +6,10 @@ import platform
 import shlex
 import subprocess
 import sys
+import tempfile
 
 from native_cmake import request_codemodel, test_executables, test_pattern, unbuilt_tests
+from oracle_failures import completed_cases, report_failures
 
 
 def verify_fma(build, enabled):
@@ -29,9 +31,17 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("mode", choices=["default", "no-builtin", "force-fma", "no-fma"])
     parser.add_argument("--quick", action="store_true")
+    parser.add_argument("--standard", type=int, default=20)
     parser.add_argument("--build-dir", type=Path, default=Path("build-rigorous"))
     parser.add_argument("--coremath-root", type=Path, default=Path("coremath-prefix"))
     args = parser.parse_args()
+    destination = os.environ.get("CI_FAILURE_REPORT")
+    if destination:
+        destination = Path(destination)
+        if not destination.is_absolute():
+            raise ValueError("CI_FAILURE_REPORT must be an absolute path")
+        if destination.exists():
+            raise FileExistsError(destination)
     build = args.build_dir.resolve()
     request_codemodel(build)
     windows = platform.system() == "Windows"
@@ -44,14 +54,16 @@ def main():
             f"-DVCPKG_MANIFEST_DIR={Path('cmake/vcpkg').resolve()}",
             "-DCCMATH_ENABLE_COREMATH_TESTS=OFF",
         ]
+        if installed := os.environ.get("VCPKG_INSTALLED_DIR"):
+            configure.append(f"-DVCPKG_INSTALLED_DIR={Path(installed).resolve()}")
     else:
         configure += ["-G", "Ninja", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
                       "-DCCMATH_ENABLE_COREMATH_TESTS=ON",
                       f"-DCCMATH_COREMATH_ROOT={args.coremath_root.resolve()}"]
 
     configure += [
-        "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_CXX_STANDARD=20", "-DCMAKE_CXX_STANDARD_REQUIRED=ON",
-        "-DCCMATH_DESIRED_CXX_STANDARD=cxx_std_20", "-DCCMATH_BUILD_EXAMPLES=OFF",
+        "-DCMAKE_BUILD_TYPE=Release", f"-DCMAKE_CXX_STANDARD={args.standard}", "-DCMAKE_CXX_STANDARD_REQUIRED=ON",
+        f"-DCCMATH_DESIRED_CXX_STANDARD=cxx_std_{args.standard}", "-DCCMATH_BUILD_EXAMPLES=OFF",
         "-DCCMATH_BUILD_TESTS=ON", "-DCCMATH_BUILD_SIMPLE_TESTS=OFF", "-DCCMATH_BUILD_RIGOROUS_TESTS=ON",
         "-DCCMATH_ENABLE_MPFR_TESTS=ON", "-DCCMATH_ENABLE_SEARCH_TOOLS=ON",
         f"-DCCMATH_ENABLE_CROSS_LIBM_TESTS={'ON' if cross_libm else 'OFF'}",
@@ -84,26 +96,24 @@ def main():
             if rebuilt.returncode:
                 failed.add(target)
 
-    if args.quick or failed:
-        tests = json.loads(subprocess.check_output([*ctest, "--show-only=json-v1"], text=True))["tests"]
+    tests = json.loads(subprocess.check_output([*ctest, "--show-only=json-v1"], text=True))["tests"]
     if failed:
         excluded = unbuilt_tests(tests, executables, failed)
         print("Skipping CTest campaigns for unbuilt targets:", ", ".join(sorted(excluded)), flush=True)
         ctest += ["-E", test_pattern(excluded)]
 
+    reports = Path(tempfile.mkdtemp(prefix="rigorous-report-", dir=build))
+    reporting = destination and not compiled.returncode
+    check = [sys.executable, Path(__file__).with_name("check-oracles.py"), build, "--config", "Release"]
     if args.quick:
-        registered = {test["name"] for test in tests}
-        if missing := set(quick_tests) - registered:
-            raise ValueError(f"Quick campaigns missing from CTest: {sorted(missing)}")
+        check += ["--only", *quick_tests]
+        ctest += ["-R", test_pattern(quick_tests)]
+    else:
+        check.append("--extended")
 
-        suite = subprocess.run([*ctest, "-R", test_pattern(quick_tests)])
-        compiled.check_returncode()
-        suite.check_returncode()
-        return
-
-    check = [sys.executable, ".github/ci/check-oracles.py", build, "--config", "Release", "--extended"]
     if failed:
         check += ["--failed-targets", *sorted(failed)]
+
     if not windows:
         check.append("--coremath")
 
@@ -113,9 +123,25 @@ def main():
     if args.mode != "default":
         check.append("--no-builtin")
 
+    if reporting and not args.quick:
+        check += ["--failure-report", reports / "extended.json"]
+
     inventory = subprocess.run(check)
-    suite = subprocess.run(ctest)
+    expected = {test["name"]: test for test in tests if not args.quick or test["name"] in quick_tests}
+    ctest += ["--output-junit", reports / "ctest.xml"]
+    environment = os.environ.copy()
+    if reporting:
+        trace_filename = reports.name + ".log"
+        environment.update(GTEST_OUTPUT=f"xml:{reports}{os.sep}", CCMATH_ORACLE_FAILURE_FILE=trace_filename)
+        ctest += ["--test-output-size-failed", "8388608"]
+
+    suite = subprocess.run(ctest, env=environment)
     compiled.check_returncode()
+
+    cases = completed_cases(reports / "ctest.xml", expected, suite.returncode)
+    if reporting:
+        report_failures(destination, reports, suite.returncode, inventory.returncode, expected, cases, trace_filename)
+
     inventory.check_returncode()
     suite.check_returncode()
 

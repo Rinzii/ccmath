@@ -34,7 +34,7 @@ namespace ccm::_internal::rt
 		{
 			// The runtime builtin lowers to libm, which is not correctly rounded outside round to
 			// nearest. Outside FE_TONEAREST use the generic kernel instead.
-			if (CCM_UNLIKELY(support::fenv::get_rounding_mode() != FE_TONEAREST))
+			if (CCM_UNLIKELY(support::fenv::get_rounding_mode() != CCM_FE_TONEAREST))
 			{
 				return scalar(num);
 			}

@@ -162,7 +162,7 @@ namespace ccm::_internal::gen
 
 					switch (support::fenv::get_rounding_mode())
 					{
-					case FE_TONEAREST:
+					case CCM_FE_TONEAREST:
 						// Round to nearest, ties to even
 						if (round_bit && (lsb || (r != 0)))
 						{
@@ -170,7 +170,7 @@ namespace ccm::_internal::gen
 						}
 
 						break;
-					case FE_UPWARD:
+					case CCM_FE_UPWARD:
 						if (round_bit || (r != 0))
 						{
 							++y;
@@ -252,7 +252,7 @@ namespace ccm::_internal::gen
 
 				switch (support::fenv::get_rounding_mode())
 				{
-				case FE_TONEAREST:
+				case CCM_FE_TONEAREST:
 					// Round to nearest, ties to even
 					if (round_bit && (lsb || (r != 0)))
 					{
@@ -260,7 +260,7 @@ namespace ccm::_internal::gen
 					}
 
 					break;
-				case FE_UPWARD:
+				case CCM_FE_UPWARD:
 					if (round_bit || (r != 0))
 					{
 						++y;

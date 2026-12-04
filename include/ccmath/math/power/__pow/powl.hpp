@@ -457,7 +457,7 @@ namespace ccm::_internal::gen
 						if (exp < 0.0L)
 						{
 							support::fenv::set_errno_if_required(EDOM);
-							support::fenv::raise_except_if_required(FE_DIVBYZERO);
+							support::fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
 							return PowlFPBits_t::inf(out_is_neg ? Sign::NEG : Sign::POS).get_val();
 						}
 
@@ -512,7 +512,7 @@ namespace ccm::_internal::gen
 					if (base_bits.is_neg() && !powl_bits::is_integer(exp))
 					{
 						support::fenv::set_errno_if_required(EDOM);
-						support::fenv::raise_except_if_required(FE_INVALID);
+						support::fenv::raise_except_if_required(CCM_FE_INVALID);
 						return std::numeric_limits<long double>::quiet_NaN();
 					}
 

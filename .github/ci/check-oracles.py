@@ -6,6 +6,7 @@ import sys
 import tempfile
 
 from native_cmake import executable_path, test_executables
+from oracle_failures import mismatch_signatures, write_report
 
 
 PREFIX = "ccmath-rigorous-"
@@ -59,7 +60,7 @@ def extended_campaigns(expected, no_builtin):
         ]
 
 
-def run_direct(build, executables, name, target, args, failed_targets):
+def run_direct(build, executables, name, target, args, failed_targets, signatures=None):
     if PREFIX + target in failed_targets:
         print(f"{name}: skipping unbuilt target {PREFIX}{target}", file=sys.stderr)
         return False
@@ -77,6 +78,9 @@ def run_direct(build, executables, name, target, args, failed_targets):
             run = subprocess.run([executable, *args], cwd=directory, stdout=stream, stderr=subprocess.STDOUT, timeout=1800)
         if run.returncode:
             print(f"{name}: exit {run.returncode}", file=sys.stderr)
+            if signatures is not None and run.returncode == 1:
+                with output.open(encoding="utf-8") as stream:
+                    signatures.extend(mismatch_signatures(name, stream))
             return False
         with output.open(errors="replace") as stream:
             for line in stream:
@@ -88,6 +92,12 @@ def run_direct(build, executables, name, target, args, failed_targets):
             failures = sum(event["event_kind"] == "mpfr_hard_failure" for event in events)
             if failures:
                 print(f"{name}: {failures} MPFR hard failures", file=sys.stderr)
+                if signatures is not None:
+                    hard = [e for e in events if e["event_kind"] == "mpfr_hard_failure"]
+                    required = ("base_bits", "exponent_bits", "actual_bits", "expected_bits", "rounding_mode")
+                    if all(all(e.get(key) for key in required) for e in hard):
+                        signatures.extend(name + " " + json.dumps({k: v for k, v in e.items() if k != "timestamp"}, sort_keys=True)
+                                          for e in hard)
                 return False
     except (OSError, subprocess.TimeoutExpired, ValueError, KeyError) as error:
         print(f"{name}: {error}", file=sys.stderr)
@@ -103,6 +113,8 @@ def main():
     parser.add_argument("--coremath", action="store_true")
     parser.add_argument("--cross-libm", action="store_true")
     parser.add_argument("--extended", action="store_true")
+    parser.add_argument("--only", nargs="+")
+    parser.add_argument("--failure-report", type=Path)
     parser.add_argument("--failed-targets", nargs="+", default=[])
     args = parser.parse_args()
     build = args.build.resolve()
@@ -111,6 +123,11 @@ def main():
     discovery = subprocess.check_output(["ctest", "--test-dir", build, "-C", args.config, "-L", "rigorous", "--show-only=json-v1"], text=True)
     tests = {test["name"]: test for test in json.loads(discovery)["tests"]}
     expected = campaigns(args.no_builtin, args.coremath, args.cross_libm)
+    if args.only:
+        expected = {name: command for name, command in expected.items() if PREFIX + name in args.only}
+        if len(expected) != len(args.only):
+            raise ValueError("Selected oracle is not a campaign in this configuration")
+
     expected_names = {PREFIX + name for name in expected}
     ok = not args.failed_targets
     for name, (target, command_args) in expected.items():
@@ -120,21 +137,35 @@ def main():
         command = test.get("command", [])
         if (not command or Path(command[0]).resolve() != executables.get(PREFIX + target) or command[1:] != command_args
                 or not Path(command[0]).is_file() or properties.get("DISABLED")
-                or backend not in properties.get("LABELS", [])):
+                or not {"rigorous", backend}.issubset(properties.get("LABELS", []))):
             print(f"{PREFIX + name}: missing or incorrect CTest registration", file=sys.stderr)
             ok = False
             run_direct(build, executables, name, target, command_args, args.failed_targets)
+
     for test in tests.values():
         labels = next((p["value"] for p in test["properties"] if p["name"] == "LABELS"), [])
-        if {"mpfr", "coremath"}.intersection(labels) and test["name"] not in expected_names:
+        if not args.only and {"mpfr", "coremath"}.intersection(labels) and test["name"] not in expected_names:
             print(f"{test['name']}: unexpected oracle registration", file=sys.stderr)
             ok = False
+
     if ok:
         print(f"Verified {len(expected)} registered oracle commands.", flush=True)
+
+    reportable = ok
+    signatures = []
     if args.extended:
         for name, target, command_args in extended_campaigns(expected, args.no_builtin):
-            if not run_direct(build, executables, name, target, command_args, args.failed_targets):
+            observed = [] if args.failure_report and reportable else None
+            if not run_direct(build, executables, name, target, command_args, args.failed_targets, observed):
                 ok = False
+                if observed:
+                    signatures.extend(observed)
+                else:
+                    reportable = False
+
+    if args.failure_report and reportable and signatures:
+        write_report(args.failure_report, signatures)
+
     return 0 if ok else 1
 
 

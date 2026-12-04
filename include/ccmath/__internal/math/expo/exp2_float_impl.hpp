@@ -41,16 +41,16 @@ namespace ccm::_internal
 			if (!support::is_constant_evaluated())
 			{
 				support::fenv::set_errno_if_required(ERANGE);
-				support::fenv::raise_except_if_required(FE_OVERFLOW | FE_INEXACT);
+				support::fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
 			}
 
 			switch (support::fenv::get_rounding_mode())
 			{
-			case FE_DOWNWARD:
-			case FE_TOWARDZERO: return FloatBits::max_normal().get_val();
-			case FE_UPWARD	  :
-			case FE_TONEAREST : [[fallthrough]];
-			default			  : return FloatBits::inf().get_val();
+			case CCM_FE_DOWNWARD:
+			case CCM_FE_TOWARDZERO: return FloatBits::max_normal().get_val();
+			case CCM_FE_UPWARD	  :
+			case CCM_FE_TONEAREST : [[fallthrough]];
+			default				  : return FloatBits::inf().get_val();
 			}
 		}
 
@@ -61,10 +61,10 @@ namespace ccm::_internal
 			if (!support::is_constant_evaluated())
 			{
 				support::fenv::set_errno_if_required(ERANGE);
-				support::fenv::raise_except_if_required(FE_UNDERFLOW | FE_INEXACT);
+				support::fenv::raise_except_if_required(CCM_FE_UNDERFLOW | CCM_FE_INEXACT);
 			}
 
-			return support::fenv::get_rounding_mode() == FE_UPWARD ? FloatBits::min_subnormal().get_val() : 0.0F;
+			return support::fenv::get_rounding_mode() == CCM_FE_UPWARD ? FloatBits::min_subnormal().get_val() : 0.0F;
 		}
 
 		constexpr float exp2_float_impl(float x)

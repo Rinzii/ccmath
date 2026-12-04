@@ -52,7 +52,7 @@ namespace ccm::_internal::support::fp
 			{
 				if (x_bits.is_signaling_nan())
 				{
-					fenv::raise_except_if_required(FE_INVALID);
+					fenv::raise_except_if_required(CCM_FE_INVALID);
 					return OutFPBits::quiet_nan().get_val();
 				}
 

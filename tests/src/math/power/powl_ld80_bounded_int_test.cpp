@@ -16,6 +16,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <ios>
 #include <limits>
 
 namespace
@@ -29,8 +30,9 @@ namespace
 		}                                                                                                                                                      \
 	} while (false)
 
-	void ExpectPowlMatchesStd(long double base, long double exponent)
+	void ExpectPowlMatchesStd(long double base, long double exponent, CCM_TEST_CALLER)
 	{
+		SCOPED_TRACE(::testing::Message() << std::hexfloat << "backend=pow_gen base=" << base << " exponent=" << exponent << CCM_TEST_TRACE_CALLER);
 		const long double actual   = ccm::_internal::gen::pow_gen(base, exponent);
 		const long double expected = std::pow(base, exponent);
 		if (std::isnan(expected))

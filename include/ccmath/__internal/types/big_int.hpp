@@ -736,7 +736,6 @@ namespace ccm::_internal::types
 
 		constexpr BigInt operator+(BigInt && other) const
 		{
-			std::move(other);		   // We ignore the moved value here.
 			other.add_overflow(*this); // We ignore the returned carry value here.
 			return other;
 		}
@@ -772,7 +771,7 @@ namespace ccm::_internal::types
 			{
 				// Attempt to set errno to ERANGE and raise FE_OVERFLOW if we are able to.
 				support::fenv::set_errno_if_required(ERANGE);
-				support::fenv::raise_except_if_required(FE_OVERFLOW);
+				support::fenv::raise_except_if_required(CCM_FE_OVERFLOW);
 			}
 
 			return *this;

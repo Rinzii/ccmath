@@ -18,7 +18,7 @@ jobs:
       compiler: cl
       family: MSVC
       arch: x64
-      standard: '20'
+      standard: ${{ inputs.full && '20' || '17' }}
       profile: Release
       mode: default
 
@@ -51,6 +51,7 @@ jobs:
     timeout-minutes: 120
     env:
       VCPKG_ROOT: ${{ github.workspace }}/vcpkg
+      VCPKG_INSTALLED_DIR: ${{ github.workspace }}/build-rigorous/vcpkg_installed
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-binaries
       VCPKG_DOWNLOADS: ${{ github.workspace }}/vcpkg/downloads
     steps:
@@ -61,6 +62,7 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
           persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && 2 || 1 }}
 
       - name: Bootstrap the manifest's vcpkg revision
         id: bootstrap
@@ -106,8 +108,9 @@ jobs:
       - name: Install the oracle manifest
         timeout-minutes: 30
         shell: pwsh
-        run: |
-          & "$env:VCPKG_ROOT/vcpkg.exe" install --triplet=x64-windows "--x-manifest-root=$env:GITHUB_WORKSPACE/cmake/vcpkg" "--x-install-root=$env:GITHUB_WORKSPACE/build-rigorous/vcpkg_installed"
+        run: >-
+          & "$env:VCPKG_ROOT/vcpkg.exe" install --triplet=x64-windows
+          "--x-manifest-root=$env:GITHUB_WORKSPACE/cmake/vcpkg" "--x-install-root=$env:VCPKG_INSTALLED_DIR"
 
       - name: Save vcpkg binaries
         if: steps.cache.outputs.cache-hit != 'true'
@@ -117,7 +120,11 @@ jobs:
           key: ${{ steps.cache.outputs.cache-primary-key }}
 
       - name: Run MPFR campaigns
-        run: python .github/ci/native-oracles.py default
+        id: validation
+        env:
+          CI_COMPARISON_BUILD_DIR: build-rigorous
+          CI_MAIN_BASE: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.base.sha || '' }}
+        run: python .github/ci/compare-main.py native-oracles.py default
 
       - name: Save oracle results
         if: '!cancelled()'
@@ -126,6 +133,7 @@ jobs:
           name: oracles-${{ runner.os }}-default
           path: |
             build-rigorous/oracle-logs
+            ${{ steps.validation.outputs.comparison_dir }}
             build-rigorous/oracle-runs
             build-rigorous/Testing/Temporary/LastTest.log
           if-no-files-found: ignore
