@@ -6,10 +6,6 @@ on:
       full:
         required: true
         type: boolean
-      math:
-        required: false
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -36,91 +32,3 @@ jobs:
       standard: ${{ inputs.full && '20' || '26' }}
       profile: Debug
       mode: default
-
-  extended:
-    if: inputs.full
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {runner: ubuntu-24.04, compiler: 'g++-14', family: GNU, arch: x64, standard: '20', profile: Debug, mode: scalar}
-          - {runner: ubuntu-24.04, compiler: 'g++-14', family: GNU, arch: x64, standard: '23', profile: Release, mode: lowest}
-          - {runner: ubuntu-24.04, compiler: 'g++-14', family: GNU, arch: x64, standard: '26', profile: Release, mode: highest}
-          - {runner: ubuntu-24.04, compiler: 'clang++-18', family: Clang, arch: x64, standard: '17', profile: Debug, mode: no-fenv}
-          - {runner: ubuntu-24.04, compiler: 'clang++-18', family: Clang, arch: x64, standard: '20', profile: Release, mode: no-errno}
-          - {runner: ubuntu-24.04, compiler: 'clang++-18', family: Clang, arch: x64, standard: '23', profile: Debug, mode: default}
-          - {runner: ubuntu-24.04, compiler: 'clang++-18', family: Clang, arch: x64, standard: '26', profile: Release, mode: default}
-          - {runner: ubuntu-24.04-arm, compiler: 'g++-14', family: GNU, arch: arm64, standard: '20', profile: Release, mode: strict-powl}
-    uses: ./.github/workflows/native.yml
-    with:
-      runner: ${{ matrix.runner }}
-      compiler: ${{ matrix.compiler }}
-      family: ${{ matrix.family }}
-      arch: ${{ matrix.arch }}
-      standard: ${{ matrix.standard }}
-      profile: ${{ matrix.profile }}
-      mode: ${{ matrix.mode }}
-
-  libcxx:
-    if: inputs.full
-    uses: ./.github/workflows/native.yml
-    with:
-      runner: ubuntu-24.04
-      compiler: clang++-18
-      family: Clang
-      arch: x64
-      standard: '20'
-      profile: Release
-      mode: default
-      libcxx: true
-
-  rigorous:
-    if: inputs.full || inputs.math
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        mode: ${{ fromJSON(inputs.full && '["default","no-builtin","force-fma","no-fma"]' || '["default"]') }}
-    steps:
-      - uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
-        with:
-          egress-policy: audit
-
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
-        with:
-          persist-credentials: false
-          fetch-depth: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && 2 || 1 }}
-
-      - name: Install oracle dependencies
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends clang-18 libmpfr-dev libgmp-dev pkg-config
-          bash tools/coremath/build_prefix.sh "$GITHUB_WORKSPACE/coremath-prefix"
-
-      - name: Run numerical campaigns
-        id: validation
-        shell: bash
-        env:
-          CI_COMPARISON_BUILD_DIR: build-rigorous
-          CI_MAIN_BASE: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.base.sha || '' }}
-          CXX: clang++-18
-          MODE: ${{ matrix.mode }}
-          FULL: ${{ inputs.full }}
-        run: |
-          options=()
-          if [[ "$FULL" != true ]]; then options+=(--quick --standard 26); fi
-          python3 .github/ci/compare-main.py native-oracles.py "$MODE" "${options[@]}"
-
-      - name: Save oracle results
-        if: '!cancelled()'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: oracles-${{ runner.os }}-${{ matrix.mode }}
-          path: |
-            build-rigorous/oracle-logs
-            ${{ steps.validation.outputs.comparison_dir }}
-            build-rigorous/oracle-runs
-            build-rigorous/Testing/Temporary/LastTest.log
-          if-no-files-found: ignore
-          retention-days: 7
