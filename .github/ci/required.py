@@ -21,6 +21,13 @@ groups = {
     ("full",): ["architectures"],
     ("examples", "benchmarks", "showcase"): ["programs"],
 }
+if sys.argv[1:] == ["release"]:
+    # A release build requires the tiers that other runs leave free to fail.
+    if jobs["required"]["result"] != "success":
+        sys.exit(f"CCMath CI: {jobs['required']['result']}")
+
+    groups = {("native",): ["extended"], ("math",): ["rigorous"]}
+
 failures = []
 
 for keys, names in groups.items():

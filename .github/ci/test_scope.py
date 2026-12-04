@@ -32,7 +32,8 @@ class ScopeTest(unittest.TestCase):
 
         for path in (
             "CMakeLists.txt", "meson.build", "premake5.lua",
-            ".github/workflows/native.yml", ".github/ci/build-programs.sh",
+            ".github/workflows/native.yml", ".github/workflows/ci-extended.yml", ".github/workflows/ci-rigorous.yml",
+            ".github/ci/build-programs.sh",
         ):
             with self.subTest(path=path):
                 self.assertEqual(set(scope.classify([path]).values()), {True})
@@ -95,15 +96,16 @@ class ScopeTest(unittest.TestCase):
             self.assertIsNone(scope.changed_paths("push"))
             self.assertIsNone(scope.changed_paths("merge_group"))
 
-    def run_required(self, event, outputs, statuses):
+    def run_required(self, event, outputs, statuses, *args):
         jobs = {name: {"result": statuses.get(name, "skipped")} for name in (
             "lint", "actionlint", "ready", "baseline", "linux", "macos", "windows", "deterministic",
             "integration", "fuzz", "proofs", "compilers", "programs", "architectures",
+            "required", "extended", "rigorous",
         )}
         jobs["scope"] = {"result": "success", "outputs": {key: str(value).lower() for key, value in outputs.items()}}
 
         return subprocess.run(
-            [sys.executable, Path(__file__).with_name("required.py")],
+            [sys.executable, Path(__file__).with_name("required.py"), *args],
             env={**os.environ, "GITHUB_EVENT_NAME": event, "GITHUB_BASE_REF": "main", "JOBS": json.dumps(jobs)},
             capture_output=True, text=True,
         )
@@ -162,3 +164,36 @@ class ScopeTest(unittest.TestCase):
                 gate = self.run_required("pull_request", outputs, {**statuses, failed: "failure"})
                 self.assertEqual(gate.returncode, 1)
                 self.assertIn(f"{failed}: expected success, got failure", gate.stderr)
+
+    def test_only_the_release_gate_requires_extended_and_rigorous(self):
+        outputs = scope.classify(["include/ccmath/ccmath.hpp"])
+        statuses = dict.fromkeys((
+            "lint", "actionlint", "ready", "baseline", "linux", "macos", "windows", "deterministic",
+            "integration", "fuzz", "proofs", "compilers", "programs", "required", "extended", "rigorous",
+        ), "success")
+
+        gate = self.run_required("push", outputs, statuses, "release")
+        self.assertEqual(gate.returncode, 0, gate.stderr)
+
+        for failed in ("extended", "rigorous"):
+            with self.subTest(failed=failed):
+                broken = {**statuses, failed: "failure"}
+                for event in ("pull_request", "push", "merge_group"):
+                    gate = self.run_required(event, outputs, broken)
+                    self.assertEqual(gate.returncode, 0, gate.stderr)
+
+                gate = self.run_required("push", outputs, broken, "release")
+                self.assertEqual(gate.returncode, 1)
+                self.assertIn(f"{failed}: expected success, got failure", gate.stderr)
+
+        gate = self.run_required("push", outputs, {**statuses, "required": "failure"}, "release")
+        self.assertEqual(gate.returncode, 1)
+        self.assertIn("CCMath CI: failure", gate.stderr)
+
+        outputs = scope.classify([".github/workflows/labeler-review.yml"])
+        gate = self.run_required("push", outputs, {"required": "success"}, "release")
+        self.assertEqual(gate.returncode, 0, gate.stderr)
+
+        gate = self.run_required("push", outputs, {"required": "success", "rigorous": "failure"}, "release")
+        self.assertEqual(gate.returncode, 1)
+        self.assertIn("rigorous: expected skipped, got failure", gate.stderr)

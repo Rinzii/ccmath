@@ -1,0 +1,193 @@
+name: ci-rigorous
+
+on:
+  workflow_call:
+    inputs:
+      full:
+        required: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: ${{ fromJSON(inputs.full && '["default","no-builtin","force-fma","no-fma"]' || '["default"]') }}
+    steps:
+      - uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && 2 || 1 }}
+
+      - name: Install oracle dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang-18 libmpfr-dev libgmp-dev pkg-config
+          bash tools/coremath/build_prefix.sh "$GITHUB_WORKSPACE/coremath-prefix"
+
+      - name: Run numerical campaigns
+        id: validation
+        shell: bash
+        env:
+          CI_COMPARISON_BUILD_DIR: build-rigorous
+          CI_MAIN_BASE: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.base.sha || '' }}
+          CXX: clang++-18
+          MODE: ${{ matrix.mode }}
+          FULL: ${{ inputs.full }}
+        run: |
+          options=()
+          if [[ "$FULL" != true ]]; then options+=(--quick --standard 26); fi
+          python3 .github/ci/compare-main.py native-oracles.py "$MODE" "${options[@]}"
+
+      - name: Save oracle results
+        if: '!cancelled()'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: oracles-${{ runner.os }}-${{ matrix.mode }}
+          path: |
+            build-rigorous/oracle-logs
+            ${{ steps.validation.outputs.comparison_dir }}
+            build-rigorous/oracle-runs
+            build-rigorous/Testing/Temporary/LastTest.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && 2 || 1 }}
+
+      - name: Install oracle dependencies
+        run: |
+          brew install mpfr gmp
+          bash tools/coremath/build_prefix.sh "$GITHUB_WORKSPACE/coremath-prefix"
+
+      - name: Run numerical campaigns
+        id: validation
+        env:
+          CI_COMPARISON_BUILD_DIR: build-rigorous
+          CI_MAIN_BASE: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.base.sha || '' }}
+        run: python3 .github/ci/compare-main.py native-oracles.py default
+
+      - name: Save oracle results
+        if: '!cancelled()'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: oracles-${{ runner.os }}-default
+          path: |
+            build-rigorous/oracle-logs
+            ${{ steps.validation.outputs.comparison_dir }}
+            build-rigorous/oracle-runs
+            build-rigorous/Testing/Temporary/LastTest.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      VCPKG_ROOT: ${{ github.workspace }}/vcpkg
+      VCPKG_INSTALLED_DIR: ${{ github.workspace }}/build-rigorous/vcpkg_installed
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-binaries
+      VCPKG_DOWNLOADS: ${{ github.workspace }}/vcpkg/downloads
+    steps:
+      - uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && 2 || 1 }}
+
+      - name: Bootstrap the manifest's vcpkg revision
+        id: bootstrap
+        shell: pwsh
+        run: |
+          "image=$env:ImageVersion" >> $env:GITHUB_OUTPUT
+          $baseline = (Get-Content cmake/vcpkg/vcpkg.json -Raw | ConvertFrom-Json).'builtin-baseline'
+          New-Item -ItemType Directory -Force $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+          git init $env:VCPKG_ROOT
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C $env:VCPKG_ROOT fetch --depth 1 https://github.com/microsoft/vcpkg.git $baseline
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C $env:VCPKG_ROOT checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "$env:VCPKG_ROOT/bootstrap-vcpkg.bat" -disableMetrics
+
+      - name: Restore vcpkg binaries
+        id: cache
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae
+        with:
+          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+          key: vcpkg-${{ runner.os }}-${{ runner.arch }}-${{ steps.bootstrap.outputs.image }}-${{ hashFiles('cmake/vcpkg/vcpkg.json') }}
+
+      - name: Fetch the pinned MSYS2 coreutils package
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $entry = @(Select-String -LiteralPath "$env:VCPKG_ROOT/scripts/cmake/vcpkg_acquire_msys.cmake" -SimpleMatch '/coreutils-' -Context 0,1)
+          if ($entry.Count -ne 1) { throw 'Expected one coreutils package in the pinned vcpkg revision' }
+          $source = [uri]$entry[0].Line.Split('"')[1]
+          $sha512 = $entry[0].Context.PostContext[0].Trim().Split(' ')[-1]
+          New-Item -ItemType Directory -Force $env:VCPKG_DOWNLOADS | Out-Null
+          $archive = Join-Path $env:VCPKG_DOWNLOADS ("msys2-" + $source.Segments[-1])
+          foreach ($mirror in 'https://repo.msys2.org', 'https://mirror.umd.edu/msys2') {
+            curl.exe --fail --location --silent --show-error --connect-timeout 10 --max-time 45 --retry 1 --retry-max-time 50 --output "$archive.partial" "$mirror$($source.AbsolutePath)"
+            if ($LASTEXITCODE -eq 0 -and (Get-FileHash "$archive.partial" -Algorithm SHA512).Hash -eq $sha512) {
+              Move-Item -Force "$archive.partial" $archive
+              exit 0
+            }
+          }
+          throw 'Could not fetch the pinned coreutils package with the expected SHA512'
+
+      - name: Install the oracle manifest
+        timeout-minutes: 30
+        shell: pwsh
+        run: >-
+          & "$env:VCPKG_ROOT/vcpkg.exe" install --triplet=x64-windows
+          "--x-manifest-root=$env:GITHUB_WORKSPACE/cmake/vcpkg" "--x-install-root=$env:VCPKG_INSTALLED_DIR"
+
+      - name: Save vcpkg binaries
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae
+        with:
+          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      - name: Run MPFR campaigns
+        id: validation
+        env:
+          CI_COMPARISON_BUILD_DIR: build-rigorous
+          CI_MAIN_BASE: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.base.sha || '' }}
+        run: python .github/ci/compare-main.py native-oracles.py default
+
+      - name: Save oracle results
+        if: '!cancelled()'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: oracles-${{ runner.os }}-default
+          path: |
+            build-rigorous/oracle-logs
+            ${{ steps.validation.outputs.comparison_dir }}
+            build-rigorous/oracle-runs
+            build-rigorous/Testing/Temporary/LastTest.log
+          if-no-files-found: ignore
+          retention-days: 7
