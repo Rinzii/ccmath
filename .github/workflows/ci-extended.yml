@@ -1,0 +1,106 @@
+name: ci-extended
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, compiler: 'g++-14', family: GNU, arch: x64, standard: '20', profile: Debug, mode: scalar}
+          - {runner: ubuntu-24.04, compiler: 'g++-14', family: GNU, arch: x64, standard: '23', profile: Release, mode: lowest}
+          - {runner: ubuntu-24.04, compiler: 'g++-14', family: GNU, arch: x64, standard: '26', profile: Release, mode: highest}
+          - {runner: ubuntu-24.04, compiler: 'clang++-18', family: Clang, arch: x64, standard: '17', profile: Debug, mode: no-fenv}
+          - {runner: ubuntu-24.04, compiler: 'clang++-18', family: Clang, arch: x64, standard: '20', profile: Release, mode: no-errno}
+          - {runner: ubuntu-24.04, compiler: 'clang++-18', family: Clang, arch: x64, standard: '23', profile: Debug, mode: default}
+          - {runner: ubuntu-24.04, compiler: 'clang++-18', family: Clang, arch: x64, standard: '26', profile: Release, mode: default}
+          - {runner: ubuntu-24.04-arm, compiler: 'g++-14', family: GNU, arch: arm64, standard: '20', profile: Release, mode: strict-powl}
+    uses: ./.github/workflows/native.yml
+    with:
+      runner: ${{ matrix.runner }}
+      compiler: ${{ matrix.compiler }}
+      family: ${{ matrix.family }}
+      arch: ${{ matrix.arch }}
+      standard: ${{ matrix.standard }}
+      profile: ${{ matrix.profile }}
+      mode: ${{ matrix.mode }}
+
+  libcxx:
+    uses: ./.github/workflows/native.yml
+    with:
+      runner: ubuntu-24.04
+      compiler: clang++-18
+      family: Clang
+      arch: x64
+      standard: '20'
+      profile: Release
+      mode: default
+      libcxx: true
+
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-26-intel, compiler: '/usr/bin/clang++', family: AppleClang, arch: x64, standard: '17', profile: Debug, mode: default}
+          - {runner: macos-26, compiler: '/usr/bin/clang++', family: AppleClang, arch: arm64, standard: '20', profile: Debug, mode: default}
+          - {runner: macos-26, compiler: '/usr/bin/clang++', family: AppleClang, arch: arm64, standard: '23', profile: Release, mode: default}
+          - {runner: macos-26, compiler: '/usr/bin/clang++', family: AppleClang, arch: arm64, standard: '26', profile: Release, mode: default}
+          - {runner: macos-26, compiler: 'g++-14', family: GNU, arch: arm64, standard: '17', profile: Debug, mode: default}
+          - {runner: macos-26, compiler: 'g++-14', family: GNU, arch: arm64, standard: '20', profile: Release, mode: default}
+          - {runner: macos-26, compiler: 'g++-14', family: GNU, arch: arm64, standard: '23', profile: Debug, mode: default}
+          - {runner: macos-26, compiler: 'g++-14', family: GNU, arch: arm64, standard: '26', profile: Release, mode: default}
+    uses: ./.github/workflows/native.yml
+    with:
+      runner: ${{ matrix.runner }}
+      compiler: ${{ matrix.compiler }}
+      family: ${{ matrix.family }}
+      arch: ${{ matrix.arch }}
+      standard: ${{ matrix.standard }}
+      profile: ${{ matrix.profile }}
+      mode: ${{ matrix.mode }}
+
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: windows-2022, compiler: 'cl', family: MSVC, arch: x64, standard: '17', profile: Debug, mode: default}
+          - {runner: windows-2022, compiler: 'cl', family: MSVC, arch: x64, standard: '20', profile: Release, mode: generic-msvc}
+          - {runner: windows-2022, compiler: 'cl', family: MSVC, arch: x64, standard: '23', profile: Release, mode: default}
+          - {runner: windows-11-vs2026-arm, compiler: 'cl', family: MSVC, arch: arm64, standard: '20', profile: Debug, mode: default}
+          - {runner: windows-2022, compiler: 'clang-cl', family: Clang, arch: x64, standard: '20', profile: Release, mode: default}
+          - {runner: windows-2022, compiler: 'x86_64-w64-mingw32-g++', family: GNU, arch: x64, standard: '17', profile: Release, mode: default}
+          - {runner: windows-2025-vs2026, compiler: 'cl', family: MSVC, arch: x64, standard: '23', profile: Release, mode: zc-cmath}
+    uses: ./.github/workflows/native.yml
+    with:
+      runner: ${{ matrix.runner }}
+      compiler: ${{ matrix.compiler }}
+      family: ${{ matrix.family }}
+      arch: ${{ matrix.arch }}
+      standard: ${{ matrix.standard }}
+      profile: ${{ matrix.profile }}
+      mode: ${{ matrix.mode }}
+
+  deterministic:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: 'ubuntu-24.04', compiler: 'g++-14', family: 'GNU', arch: 'x64', standard: '17', profile: 'Release'}
+          - {runner: 'windows-2022', compiler: 'cl', family: 'MSVC', arch: 'x64', standard: '20', profile: 'Debug'}
+          - {runner: 'macos-26-intel', compiler: '/usr/bin/clang++', family: 'AppleClang', arch: 'x64', standard: '17', profile: 'Release'}
+    uses: ./.github/workflows/native.yml
+    with:
+      runner: ${{ matrix.runner }}
+      compiler: ${{ matrix.compiler }}
+      family: ${{ matrix.family }}
+      arch: ${{ matrix.arch }}
+      standard: ${{ matrix.standard }}
+      profile: ${{ matrix.profile }}
+      mode: deterministic

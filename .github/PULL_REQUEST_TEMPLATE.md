@@ -1,25 +1,23 @@
 ## Summary
 
-<!-- What changed and why. -->
+<!-- Please describe what changed and why. Also link the issue this fixes. -->
 
 ## How tested
 
-<!-- Which presets and platforms you ran. For numeric changes, the oracle used and the ULP or edge-case results. -->
+<!-- List the presets, compilers, and platforms you ran this on. -->
 
-## Checklist
+## Numeric changes
 
-- [ ] Targets `main` (or a `release/N.x` branch for a backport)
-- [ ] Tests added or updated
-- [ ] No `<cmath>` include added under `include/`
-- [ ] Formatting and lint pass locally
+<!-- This section is only for changes that affect results so delete it if yours does not. Your tests should follow https://github.com/Rinzii/ccmath/blob/main/CONTRIBUTING.md#testing-math-changes -->
 
-### For numeric or kernel changes
+- The reference you compared against and how we can rerun it:
+- The ULP bound and the rounding modes this covers:
+- Any accuracy or rounding compromises along with their tracking issue:
 
-<!-- Delete this block if the PR does not change numeric behavior. -->
+## Sollya and Gappa proofs
 
-- [ ] Standard edge cases and boundaries tested (NaN, signed zero, infinities, domain and range, overflow, underflow, subnormals)
-- [ ] Accuracy within the 4 ULP policy, validated against an oracle (MPFR, Sollya, or Gappa) with the source of truth noted
-- [ ] Any accuracy or rounding-mode compromise is documented at the function with a `TODO` and a tracking issue
-- [ ] The test reaches the changed kernel. For a generic kernel, call it directly when the public function can select a builtin during constant evaluation.
-- [ ] Every instantiated type covered (`float` and `double` at a minimum)
-- [ ] Approach agreed on the issue for D0/D1 or a numeric-rigor A: area. See [design review](https://github.com/Rinzii/ccmath/blob/main/CONTRIBUTING.md#agree-on-the-approach-first).
+<!-- Delete this section if you do not have any. Otherwise link each script or proof, say what it certifies, and give the command to rerun it. -->
+
+## Citations
+
+<!-- Delete this section if you do not have any. Otherwise list the papers, derivations, or reference implementations the algorithm is based on. Also give the source of any code you adapted. -->

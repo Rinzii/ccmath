@@ -16,8 +16,9 @@ BUILD_FILES = {
     "premake5.lua", "vcpkg.json", "vcpkg-configuration.json",
 }
 NATIVE_WORKFLOWS = {
-    "architectures.yml", "ci-integration.yml", "ci-linux.yml", "ci-macos.yml", "ci-windows.yml",
-    "compiler-coverage.yml", "deterministic.yml", "fuzz.yml", "native.yml",
+    "architectures.yml", "ci-extended.yml", "ci-integration.yml", "ci-linux.yml", "ci-macos.yml",
+    "ci-rigorous.yml", "ci-windows.yml", "compiler-coverage.yml", "deterministic.yml", "fuzz.yml",
+    "native.yml",
 }
 BUILD_SCRIPTS = {
     ".github/ci/arch-linux.sh", ".github/ci/build-programs.sh", ".github/ci/check-oracles.py",

@@ -98,14 +98,11 @@ jobs:
     uses: ./.github/workflows/ci-linux.yml
     with:
       full: ${{ needs.scope.outputs.full == 'true' }}
-      math: ${{ needs.scope.outputs.math == 'true' }}
 
   macos:
     needs: [scope, ready]
     if: ${{ !cancelled() && needs.ready.result == 'success' && needs.scope.outputs.native == 'true' }}
     uses: ./.github/workflows/ci-macos.yml
-    with:
-      full: ${{ needs.scope.outputs.full == 'true' }}
 
   windows:
     needs: [scope, ready]
@@ -209,6 +206,19 @@ jobs:
     if: ${{ !cancelled() && needs.ready.result == 'success' && needs.scope.outputs.full == 'true' }}
     uses: ./.github/workflows/architectures.yml
 
+  # Extended and rigorous start once the blocking jobs have finished. Only a release build requires them.
+  extended:
+    needs: [scope, ready, linux, macos, windows, deterministic, integration, programs, fuzz, proofs, compilers, architectures]
+    if: ${{ !cancelled() && needs.ready.result == 'success' && needs.scope.outputs.native == 'true' }}
+    uses: ./.github/workflows/ci-extended.yml
+
+  rigorous:
+    needs: [scope, ready, linux, macos, windows, deterministic, integration, programs, fuzz, proofs, compilers, architectures]
+    if: ${{ !cancelled() && needs.ready.result == 'success' && needs.scope.outputs.math == 'true' }}
+    uses: ./.github/workflows/ci-rigorous.yml
+    with:
+      full: ${{ needs.scope.outputs.full == 'true' }}
+
   required:
     name: CCMath CI
     permissions:
@@ -237,3 +247,18 @@ jobs:
           timeout 15s gh api --paginate --slurp \
             "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" |
             python3 .github/ci/runner-usage.py >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: CCMath release CI
+    if: ${{ always() && (startsWith(github.base_ref, 'release/') || startsWith(github.ref_name, 'release/') || startsWith(github.event.merge_group.base_ref, 'refs/heads/release/')) }}
+    needs: [scope, required, extended, rigorous]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/ci
+      - env:
+          JOBS: ${{ toJSON(needs) }}
+        run: python3 .github/ci/required.py release
