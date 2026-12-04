@@ -19,8 +19,24 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      codeql: ${{ steps.scope.outputs.codeql }}
+      cpp: ${{ steps.scope.outputs.cpp }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          fetch-depth: ${{ (github.event_name == 'push' || github.event_name == 'merge_group') && '0' || '2' }}
+          persist-credentials: false
+      - id: scope
+        run: python3 .github/ci/scope.py "$GITHUB_EVENT_NAME" >> "$GITHUB_OUTPUT"
+
   analyze:
     name: Analyze
+    needs: scope
+    if: needs.scope.outputs.codeql == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
@@ -51,27 +67,69 @@ jobs:
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.language == 'cpp' && needs.scope.outputs.cpp != 'false' && 'autobuild' || 'none' }}
           # If you wish to specify custom queries, you can do so here or in a config file.
           # By default, queries listed here will override any specified in a config file.
           # Prefix the list here with "+" to use these queries and those in the config file.
-
-      # Autobuild attempts to build any compiled languages  (C/C++, C#, or Java).
-      # If this step fails, then you should remove it and run the build manually (see below)
-      - name: Autobuild
-        if: matrix.language == 'cpp'
-        uses: github/codeql-action/autobuild@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-
-      # ℹ️ Command-line programs to run using the OS shell.
-      # 📚 See https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions#jobsjob_idstepsrun
-
-      #   If the Autobuild fails above, remove it and uncomment the following three lines.
-      #   modify them (or add more) to build your code if your project, please refer to the EXAMPLE below for guidance.
-
-      # - run: |
-      #   echo "Run, Build Application using script"
-      #   ./location_of_script_within_repo/buildscript.sh
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: "/language:${{matrix.language}}"
+
+  required:
+    name: CCMath CodeQL
+    if: always()
+    needs: [scope, analyze]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      checks: read
+    steps:
+      - name: Require analysis when in scope
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          SCAN_REQUIRED: ${{ needs.scope.outputs.codeql }}
+          ANALYZE_RESULT: ${{ needs.analyze.result }}
+        run: |
+          if [[ "$SCOPE_RESULT" != success ]]; then
+            echo "CodeQL scope failed: $SCOPE_RESULT" >&2
+            exit 1
+          fi
+
+          case "$SCAN_REQUIRED:$ANALYZE_RESULT" in
+            true:success) ;;
+            false:skipped) echo "CodeQL skipped because no analyzed inputs changed" ;;
+            *)
+              echo "Expected CodeQL to run when in scope, got $SCAN_REQUIRED:$ANALYZE_RESULT" >&2
+              exit 1
+              ;;
+          esac
+
+      - name: Require the CodeQL app result
+        if: github.event_name == 'pull_request' && needs.scope.outputs.codeql == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          for attempt in {1..12}; do
+            conclusion="$(gh api --method GET "repos/$GITHUB_REPOSITORY/commits/$PR_HEAD_SHA/check-runs" \
+              -F app_id=57789 -f check_name=CodeQL \
+              --jq '.check_runs[0] | if .status == "completed" then .conclusion else "pending" end')"
+
+            case "$conclusion" in
+              success) exit 0 ;;
+              pending)
+                if [[ "$attempt" -lt 12 ]]; then
+                  sleep 5
+                fi
+                ;;
+              *)
+                echo "CodeQL app check concluded $conclusion" >&2
+                exit 1
+                ;;
+            esac
+          done
+
+          echo "CodeQL app check is still pending" >&2
+          exit 1

@@ -2,6 +2,9 @@ import json
 import os
 import sys
 
+from scope import DIFF_EVENTS
+
+
 jobs = json.loads(os.environ["JOBS"])
 scope = jobs["scope"]
 if scope["result"] != "success":
@@ -9,9 +12,11 @@ if scope["result"] != "success":
 
 outputs = scope["outputs"]
 groups = {
-    ("code",): ["lint", "actionlint", "ready"],
+    ("code",): ["actionlint", "ready"],
+    ("lint",): ["lint"],
     ("native",): ["baseline", "linux", "macos", "windows", "deterministic", "integration"],
-    ("math",): ["fuzz", "proofs"],
+    ("math",): ["fuzz"],
+    ("proofs",): ["proofs"],
     ("compilers",): ["compilers"],
     ("full",): ["architectures"],
     ("examples", "benchmarks", "showcase"): ["programs"],
@@ -24,7 +29,7 @@ for keys, names in groups.items():
         if enabled not in {"true", "false"}:
             sys.exit(f"Missing CI scope: {key}")
 
-        if os.environ["GITHUB_EVENT_NAME"] != "pull_request" and enabled != "true":
+        if os.environ["GITHUB_EVENT_NAME"] not in DIFF_EVENTS and enabled != "true":
             sys.exit(f"Full CI required: {key}")
 
     expected = "success" if any(outputs[key] == "true" for key in keys) else "skipped"

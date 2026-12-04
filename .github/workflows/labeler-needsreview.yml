@@ -1,45 +1,119 @@
-name: "Labels: Needs Review"
+name: "Labels: Review status"
 
 on:
     pull_request_target:
         types:
             - opened
+            - reopened
+            - ready_for_review
             - review_requested
+    workflow_run:
+        workflows:
+            - PR review event
+        types:
+            - completed
+    schedule:
+        - cron: "7,22,37,52 * * * *"
 
 permissions:
-    contents: read
     pull-requests: write
-    issues: write
+
+concurrency:
+    group: labeler-review-status
+    cancel-in-progress: false
 
 jobs:
     update-review-labels:
-        if: github.event.pull_request.draft == false
+        if: >-
+            github.event_name != 'workflow_run' ||
+            (github.event.workflow_run.event == 'pull_request_review' && github.event.workflow_run.conclusion == 'success')
         runs-on: ubuntu-latest
 
         steps:
-            - name: Add Needs Review and remove Awaiting Changes
-              uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+            - name: Reconcile review labels from GitHub review state
+              uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
               with:
-                  github-token: ${{ secrets.GITHUB_TOKEN }}
                   script: |
-                      const issue_number = context.payload.pull_request.number;
+                      const repo = context.repo;
+                      const reviewRun = context.payload.workflow_run;
+                      const changedPull = context.payload.pull_request;
+                      const pulls = changedPull
+                        ? [(await github.rest.pulls.get({ ...repo, pull_number: changedPull.number })).data]
+                        : await github.paginate(github.rest.pulls.list, { ...repo, state: 'open', per_page: 100 });
 
-                      await github.rest.issues.addLabels({
-                        owner: context.repo.owner,
-                        repo: context.repo.repo,
-                        issue_number,
-                        labels: ['S: Needs Review']
-                      });
+                      const needsReview = 'S: Needs Review';
+                      const approved = 'S: Approved';
+                      const awaitingChanges = 'S: Awaiting Changes';
+                      const reviewLabels = [needsReview, approved, awaitingChanges];
 
-                      try {
-                        await github.rest.issues.removeLabel({
-                          owner: context.repo.owner,
-                          repo: context.repo.repo,
-                          issue_number,
-                          name: 'S: Awaiting Changes'
-                        });
-                      } catch (error) {
-                        if (error.status !== 404) {
-                          throw error;
+                      const reviewStates = new Set(['approved', 'changes_requested', 'dismissed']);
+                      const trustedPermissions = new Set(['admin', 'maintain', 'write']);
+                      const reviewerPermissions = new Map();
+
+                      for (const pull of pulls) {
+                        if (pull.state !== 'open' || pull.draft) {
+                          continue;
+                        }
+
+                        if (reviewRun && (pull.head.ref !== reviewRun.head_branch || pull.head.sha !== reviewRun.head_sha)) {
+                          continue;
+                        }
+
+                        const issue = { ...repo, issue_number: pull.number };
+                        const timeline = await github.paginate(github.rest.issues.listEventsForTimeline, { ...issue, per_page: 100 });
+                        const reviewEvents = timeline
+                          .filter(event => event.event === 'review_requested' ||
+                            (event.event === 'reviewed' && event.user && event.submitted_at && reviewStates.has(event.state)))
+                          .sort((left, right) => (left.submitted_at ?? left.created_at).localeCompare(right.submitted_at ?? right.created_at));
+
+                        const latestReviews = new Map();
+                        for (const event of reviewEvents) {
+                          if (event.event === 'review_requested') {
+                            latestReviews.delete(event.requested_reviewer?.login);
+                          } else {
+                            latestReviews.set(event.user.login, event.state);
+                          }
+                        }
+
+                        let desiredLabel = needsReview;
+                        for (const [username, state] of latestReviews) {
+                          if (state === 'dismissed') {
+                            continue;
+                          }
+
+                          if (!reviewerPermissions.has(username)) {
+                            const permission = await github.rest.repos.getCollaboratorPermissionLevel({ ...repo, username });
+                            reviewerPermissions.set(username, permission.data.permission);
+                          }
+
+                          if (!trustedPermissions.has(reviewerPermissions.get(username))) {
+                            continue;
+                          }
+
+                          if (state === 'changes_requested') {
+                            desiredLabel = awaitingChanges;
+                            break;
+                          }
+
+                          desiredLabel = approved;
+                        }
+
+                        const currentLabels = new Set(pull.labels.map(label => label.name));
+                        if (!currentLabels.has(desiredLabel)) {
+                          await github.rest.issues.addLabels({ ...issue, labels: [desiredLabel] });
+                        }
+
+                        for (const name of reviewLabels) {
+                          if (name === desiredLabel || !currentLabels.has(name)) {
+                            continue;
+                          }
+
+                          try {
+                            await github.rest.issues.removeLabel({ ...issue, name });
+                          } catch (error) {
+                            if (error.status !== 404) {
+                              throw error;
+                            }
+                          }
                         }
                       }

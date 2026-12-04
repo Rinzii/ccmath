@@ -23,24 +23,26 @@ jobs:
     timeout-minutes: 3
     outputs:
       code: ${{ steps.scope.outputs.code }}
+      lint: ${{ steps.scope.outputs.lint }}
       native: ${{ steps.scope.outputs.native }}
       examples: ${{ steps.scope.outputs.examples }}
       benchmarks: ${{ steps.scope.outputs.benchmarks }}
       showcase: ${{ steps.scope.outputs.showcase }}
       full: ${{ steps.scope.outputs.full }}
       math: ${{ steps.scope.outputs.math }}
+      proofs: ${{ steps.scope.outputs.proofs }}
       compilers: ${{ steps.scope.outputs.compilers }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
-          fetch-depth: 2
+          fetch-depth: ${{ (github.event_name == 'push' || github.event_name == 'merge_group') && '0' || '2' }}
           persist-credentials: false
       - id: scope
         run: python3 .github/ci/scope.py "$GITHUB_EVENT_NAME" >> "$GITHUB_OUTPUT"
 
   lint:
     needs: scope
-    if: needs.scope.outputs.code == 'true'
+    if: needs.scope.outputs.lint == 'true'
     uses: ./.github/workflows/lint.yml
 
   actionlint:
@@ -82,7 +84,8 @@ jobs:
     if: >-
       !cancelled() && needs.scope.outputs.code == 'true' &&
       ((github.event_name != 'pull_request' && github.event_name != 'merge_group') ||
-       (needs.lint.result == 'success' && needs.actionlint.result == 'success' &&
+       (needs.lint.result == (needs.scope.outputs.lint == 'true' && 'success' || 'skipped') &&
+        needs.actionlint.result == 'success' &&
         needs.baseline.result == (needs.scope.outputs.native == 'true' && 'success' || 'skipped')))
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -155,7 +158,7 @@ jobs:
 
   proofs:
     needs: [scope, ready]
-    if: ${{ !cancelled() && needs.ready.result == 'success' && needs.scope.outputs.math == 'true' }}
+    if: ${{ !cancelled() && needs.ready.result == 'success' && needs.scope.outputs.proofs == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     env:
