@@ -19,6 +19,8 @@
 
 namespace ccm
 {
+	/// \addtogroup power
+	/// \{
 
 	/**
 	 * \brief Computes the cube root of a floating-point value.
@@ -66,6 +68,6 @@ namespace ccm
 		return ccm::cbrt(num);
 	}
 
-} // namespace ccm
+	/// \}
 
-/// \ingroup power
+} // namespace ccm

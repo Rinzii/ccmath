@@ -43,6 +43,8 @@ namespace ccm::_internal::detail
 
 namespace ccm
 {
+	/// \addtogroup power
+	/// \{
 
 	/**
 	 * \brief Raises a floating-point base to a floating-point exponent.
@@ -129,5 +131,7 @@ namespace ccm
 	{
 		return ccm::pow<long double>(base, exp);
 	}
+
+	/// \}
 
 } // namespace ccm

@@ -13,42 +13,29 @@
 // NOLINTNEXTLINE
 
 #include "ccmath/ccmath.hpp"
+#include "utils/fp_matcher.hpp"
 
 #include <gtest/gtest.h>
 
 #include <cmath>
 #include <limits>
 
-TEST(CcmathPowerTests, Sqrt_StaticAssert)
+TEST(CcmathPowerTests, SqrtEvaluatesInConstantExpressions)
 {
-	static_assert(ccm::sqrt(2.0) == ccm::sqrt(2.0), "ccm::sqrt is not a compile time constant!");
+	static_assert(ccm::sqrt(0.0) == 0.0);
+	static_assert(ccm::sqrt(2.25) == 1.5);
+	constexpr double sqrt_two = ccm::sqrt(2.0);
+	EXPECT_DOUBLE_EQ(sqrt_two, std::sqrt(2.0));
 }
 
-TEST(CcmathPowerTests, Sqrt_Double_CheckCCM)
+TEST(CcmathPowerTests, SqrtPreservesSignedZero)
 {
-	EXPECT_EQ(ccm::sqrt(0.0), ccm::sqrt(0.0));
+	ccm::test::ExpectFpEq(ccm::sqrt(0.0), 0.0);
+	ccm::test::ExpectFpEq(ccm::sqrt(-0.0), -0.0);
 }
 
-TEST(CcmathPowerTests, Sqrt_Double_CheckCCM_static)
+TEST(CcmathPowerTests, SqrtMatchesStdForPositiveDoubles)
 {
-	constexpr double sqrt_0 = ccm::sqrt(0.0);
-	EXPECT_EQ(sqrt_0, sqrt_0);
-}
-
-TEST(CcmathPowerTests, Sqrt_Double_CheckSTD)
-{
-	EXPECT_EQ(std::sqrt(0.0), std::sqrt(0.0));
-}
-
-TEST(CcmathPowerTests, Sqrt_Double)
-{
-	// Test values that are 2^x
-
-	// simd::sqrt<T, simd::abi::native>(num);
-	// rt::internal_sqrt_rt
-
-	EXPECT_EQ(ccm::sqrt(0.0), ccm::sqrt(0.0));
-
 	EXPECT_EQ(ccm::sqrt(1.0), std::sqrt(1.0));
 	EXPECT_EQ(ccm::sqrt(2.0), std::sqrt(2.0));
 	EXPECT_EQ(ccm::sqrt(4.0), std::sqrt(4.0));

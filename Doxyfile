@@ -1,14 +1,17 @@
 PROJECT_NAME           = CCMath
 OUTPUT_DIRECTORY       = out
-HTML_OUTPUT            = doxygen-html
-INPUT                  = tools/doxygen/mainpage.dox include/ccmath
-FILE_PATTERNS          = *.hpp *.dox
+GENERATE_HTML          = NO
+GENERATE_XML           = YES
+XML_OUTPUT             = doxygen-xml
+XML_PROGRAMLISTING     = NO
+INPUT                  = include/ccmath
+FILE_PATTERNS          = *.hpp
 RECURSIVE              = YES
 EXCLUDE_PATTERNS       = */__*/*
 EXCLUDE_SYMBOLS        = ccm::_internal*
 STRIP_FROM_PATH        = include/
 EXTRACT_ALL            = YES
-USE_MATHJAX            = YES
+
 GENERATE_LATEX         = NO
 HAVE_DOT               = NO
 QUIET                  = YES

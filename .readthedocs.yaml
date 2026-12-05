@@ -7,8 +7,14 @@ build:
   apt_packages:
     - doxygen
   jobs:
-    build:
-      html:
-        - doxygen Doxyfile
-        - mkdir -p "$READTHEDOCS_OUTPUT/html"
-        - cp -R out/doxygen-html/. "$READTHEDOCS_OUTPUT/html/"
+    pre_build:
+      - doxygen Doxyfile
+      - doxygen tools/sphinx/Doxyfile.internal
+
+python:
+  install:
+    - requirements: tools/sphinx/requirements.txt
+
+sphinx:
+  configuration: tools/sphinx/conf.py
+  fail_on_warning: true
