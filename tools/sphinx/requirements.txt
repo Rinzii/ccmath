@@ -1,0 +1,4 @@
+Sphinx==8.2.3
+breathe==5.1.0
+pydata-sphinx-theme==0.16.1
+sphinx-design==0.8.0

@@ -10,6 +10,13 @@
 
 #pragma once
 
+/**
+ * \defgroup power Powers and roots
+ * \brief Square roots, cube roots, powers, and Euclidean norms.
+ *
+ * Include \c ccmath/math/power.hpp for the whole family.
+ */
+
 #include "power/cbrt.hpp"
 #include "power/hypot.hpp"
 #include "power/pow.hpp"

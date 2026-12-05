@@ -1,0 +1,36 @@
+.bd-header, .bd-container { --pst-header-height: 4.5rem; }
+
+html[data-theme="light"] {
+	--pst-color-primary: #11557c;
+	--pst-color-link: #0f4b70;
+	--pst-color-text-base: #333;
+}
+
+html[data-theme="dark"] {
+	--pst-color-primary: #4698c6;
+	--pst-color-link: #b1d3e7;
+	--pst-color-text-base: #fafafa;
+}
+
+.navbar-brand .logo__image {
+	width: auto;
+	height: 2.25rem;
+	object-fit: contain;
+}
+
+.gallery-preview h2 { margin-top: 0; }
+.gallery-preview img { display: block; width: 100%; max-width: 13rem; }
+article .sd-card ul { padding-inline-start: 0; list-style: none; }
+article .sd-card li + li { margin-top: .3rem; }
+article dl.cpp > dt { overflow-wrap: anywhere; }
+
+.example-card { text-align: center; }
+.example-card .sd-card-img-top {
+	object-fit: contain;
+	height: 7rem;
+	background: white;
+	padding: .4rem;
+}
+.example-card .sd-card-body { padding: .6rem; }
+.example-card .sd-card-title { font-size: 1rem; font-weight: 400 !important; line-height: 1.4; }
+.example-card:focus-within { outline: 2px solid var(--pst-color-primary); }
