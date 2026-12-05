@@ -41,6 +41,23 @@ target_link_libraries(main PRIVATE ccmath::ccmath)
 
 For [Meson](meson.build) or [Premake](premake5.lua), see the consumer examples in the build files. Use CMake to build CCMath’s own tests and tools.
 
+## Minimum compiler versions
+
+CCMath requires C++17 or later and `__builtin_bit_cast` in constant expressions.
+
+| Compiler       | Minimum version                |
+|----------------|--------------------------------|
+| GCC            | 11.1.0                         |
+| Clang          | 9.0.0                          |
+| Apple Clang    | 21.0.0\*                       |
+| MSVC           | 19.27 (x64)                    |
+| AMD AOCC       | 3.2.0                          |
+| Intel DPC++    | 2021.1.2                       |
+| NVIDIA HPC SDK | 22.7                           |
+| EDG            | 6.5 (GNU compatibility mode)   |
+
+\* Lowest compiler tested
+
 ## Accuracy and conformance
 
 CCMath aims for correct rounding in all four IEEE 754 rounding modes and follows the C and C++ rules for special values, domain errors, and range errors.
