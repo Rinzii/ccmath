@@ -12,6 +12,8 @@ if (NOT DEFINED CCMATH_ROOT_DIR)
     message(FATAL_ERROR "CCMATH_ROOT_DIR is not defined. Did you forget to include the main CMakeLists.txt?")
 endif ()
 
-# Common Support Builtins
 include(${CCMATH_ROOT_DIR}/cmake/features/builtin/support/CheckBuiltinBitCastSupport.cmake)
-include(${CCMATH_ROOT_DIR}/cmake/features/builtin/support/CheckBuiltinFmaSupport.cmake)
+
+if (NOT CCMATH_DISABLE_CMAKE_BUILTIN_CHECKS)
+    include(${CCMATH_ROOT_DIR}/cmake/features/builtin/support/CheckBuiltinFmaSupport.cmake)
+endif ()
