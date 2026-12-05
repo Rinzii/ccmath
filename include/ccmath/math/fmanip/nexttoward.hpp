@@ -35,7 +35,7 @@ namespace ccm
 			return _internal::rt::nexttoward_rt(from, to);
 		}
 
-		const T reference = _internal::gen::nextafter_gen(from, to);
+		const T reference = _internal::gen::nextafter_with_errno(from, to);
 		if constexpr (_internal::builtin::has_constexpr_nexttoward<T>)
 		{
 			if (_internal::builtin::can_fold(reference, from, to))
@@ -57,7 +57,7 @@ namespace ccm
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double nexttoward(Integer from, long double to) noexcept
 	{
-		return _internal::gen::nextafter_gen(from, to);
+		return _internal::gen::nextafter_with_errno(from, to);
 	}
 
 	/**
@@ -68,7 +68,7 @@ namespace ccm
 	 */
 	constexpr float nexttowardf(float from, long double to) noexcept
 	{
-		return _internal::gen::nextafter_gen(from, to);
+		return _internal::gen::nextafter_with_errno(from, to);
 	}
 
 	/**
@@ -79,7 +79,7 @@ namespace ccm
 	 */
 	constexpr long double nexttowardl(long double from, long double to) noexcept
 	{
-		return _internal::gen::nextafter_gen(from, to);
+		return _internal::gen::nextafter_with_errno(from, to);
 	}
 
 } // namespace ccm

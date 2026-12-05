@@ -79,6 +79,12 @@ namespace ccm::_internal::impl
 
 	constexpr double exp_double_impl(double x)
 	{
+		double special{};
+		if (support::is_constant_evaluated() && support::helpers::constant_exp_special<false>(x, special))
+		{
+			return special;
+		}
+
 		std::uint32_t abs_top{};
 		std::uint64_t expo_int64{};
 		std::uint64_t index{};
@@ -247,6 +253,12 @@ namespace ccm::_internal::impl
 
 	constexpr double expm1_double_impl(double x)
 	{
+		double special{};
+		if (support::is_constant_evaluated() && support::helpers::constant_exp_special<true>(x, special))
+		{
+			return special;
+		}
+
 		if (x == 0.0)
 		{
 			return x;

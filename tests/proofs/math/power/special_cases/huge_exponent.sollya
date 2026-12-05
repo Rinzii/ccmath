@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+dieonerrormode = on!;
+prec = 192!;
+limit = parse(__argv[0]);
+if limit != round(limit, D, RN) || limit < 2^53 then quit;
+
+// Monotonicity of log2 reduces the magnitude bound to the two neighbors of one.
+above = evaluate(log2(x), [1+2^-52;1+2^-52]);
+below = evaluate(-log2(x), [1-2^-53;1-2^-53]);
+if inf(above)*limit > 1075 && inf(below)*limit > 1075 then print("PASS huge exponent range");
+quit;

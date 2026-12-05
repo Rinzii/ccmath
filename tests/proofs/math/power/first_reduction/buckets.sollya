@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+dieonerrormode = on!;
+prec = 200!;
+rd = parse("[|" @ __argv[0] @ "|]"); cd = parse("[|" @ __argv[1] @ "|]");
+for i from 0 to 127 do {
+    r = round(rd[i], D, RN); c = 1+i/128;
+    last = c+2^-7-2^-52;
+    if !(1/2 <= r && r <= 1 && r*256 == floor(r*256)) then { print("FAIL reciprocal grid at", i); quit; };
+    if !(round(cd[i], D, RN) == r*c-1) then { print("FAIL compensation at", i); quit; };
+    if !(r*c-1 >= -2^-8 && r*last-1 <= 2^-7-2^-60) then { print("FAIL residual range at", i); quit; };
+};
+print("PASS binary64 reduction grids");
+quit;

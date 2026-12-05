@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ccmath-proofs"
+version = "0.1.0"
+description = "Lean and Gappa proof template tools for CCMath"
+requires-python = ">=3.9"
+
+[tool.setuptools]
+packages = ["ccmath_proofs"]

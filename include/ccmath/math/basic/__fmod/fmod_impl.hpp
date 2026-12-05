@@ -12,6 +12,7 @@
 
 #include "ccmath/__internal/predef/unlikely.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
+#include "ccmath/__internal/support/helpers/internal_ldexp.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/fmanip/__copysign/kernel.hpp"
 #include "ccmath/math/fmanip/__copysign/policy.hpp"
@@ -28,6 +29,52 @@ namespace ccm::_internal
 
 	namespace impl
 	{
+		// Reduce modulo eight times the divisor to retain the quotient bits required by remquo.
+		template <typename T>
+		constexpr T wide_remainder(T x, T y, int * quotient)
+		{
+			using Bits	  = support::fp::FPBits<T>;
+			using Storage = typename Bits::storage_type;
+			const Bits x_bits(x);
+			const Bits y_bits(y);
+			const T ax = x_bits.abs().get_val();
+			const T ay = y_bits.abs().get_val();
+			int q	   = 0;
+			T rem	   = ax;
+			if (!x_bits.is_zero() && !y_bits.is_inf() && ax >= ay)
+			{
+				const types::NormalizedFloat<T> nx(ax), ny(ay);
+				const Storage modulus = ny.mantissa << 3;
+				Storage r			  = nx.mantissa;
+				for (int gap = nx.exponent - ny.exponent; gap > 0;)
+				{
+					constexpr int chunk = Bits::storage_length - Bits::fraction_length - 4;
+					static_assert(chunk > 0);
+					const int step = gap < chunk ? gap : chunk;
+					r			   = (r << step) % modulus;
+					gap -= step;
+				}
+
+				q = static_cast<int>(r / ny.mantissa);
+				r %= ny.mantissa;
+				rem = support::helpers::constexpr_ldexp(static_cast<T>(r), ny.exponent - static_cast<int>(Bits::fraction_length));
+			}
+
+			if (quotient != nullptr)
+			{
+				const T distance = ay - rem;
+				if (rem > distance || (rem == distance && (q & 1) != 0))
+				{
+					rem = -distance;
+					q	= (q + 1) & 7;
+				}
+
+				*quotient = x_bits.sign() == y_bits.sign() ? q : -q;
+			}
+
+			return x_bits.is_neg() ? -rem : rem;
+		}
+
 		// Exact floating-point remainder for any IEEE type, read straight off FPBits. Each magnitude is
 		// an integer significand scaled by a power of two, abs(v) == get_explicit_mantissa(v) *
 		// 2^(get_explicit_exponent(v) - mant_bits), an identity FPBits gives for normals and subnormals

@@ -11,6 +11,7 @@
 #pragma once
 
 #include "ccmath/__internal/predef/unlikely.hpp"
+#include "ccmath/__internal/support/fenv/fenv_support.hpp"
 #include "ccmath/__internal/support/fenv/rounding_mode.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/math/power/__pow/builtin.hpp"
@@ -26,10 +27,8 @@ namespace ccm::_internal::rt
 	T pow_rt(T base, T exp)
 	{
 #ifndef CCM_CONFIG_TEST_DISABLE_RUNTIME_BUILTIN_POW
-		if constexpr (builtin::has_runtime_pow<T>)
+		if constexpr (builtin::has_runtime_pow<T> && (!std::is_same_v<T, double> || support::fenv::is_errno_enabled()))
 		{
-			// The runtime builtin lowers to libm, which is not correctly rounded outside round to
-			// nearest. Outside FE_TONEAREST use the correctly-rounded generic kernel instead.
 			if (CCM_UNLIKELY(support::fenv::get_rounding_mode() != CCM_FE_TONEAREST))
 			{
 				return gen::pow_gen<T>(base, exp);
@@ -38,6 +37,7 @@ namespace ccm::_internal::rt
 			return builtin::pow_rt(base, exp);
 		}
 #endif
+
 		return gen::pow_gen<T>(base, exp);
 	}
 

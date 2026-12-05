@@ -6,6 +6,7 @@ ccm_add_headers(
         fma.hpp
         fp_bits.hpp
         nearest_integer.hpp
+        range_result.hpp
 )
 
 add_subdirectory(ops)

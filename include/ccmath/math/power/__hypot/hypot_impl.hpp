@@ -12,7 +12,9 @@
 
 #include "ccmath/__internal/predef/unlikely.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
+#include "ccmath/__internal/support/fp/range_result.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/__internal/types/big_int.hpp"
 #include "ccmath/math/basic/__fabs/kernel.hpp"
 #include "ccmath/math/basic/__fabs/policy.hpp"
 #include "ccmath/math/compare/__isinf/kernel.hpp"
@@ -25,6 +27,163 @@
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::impl
 {
+
+	// Compare the sum of up to three squared significands with a squared rounding boundary.
+	// The exponents are descending. Stop before a left shift if the remaining terms cannot close the gap.
+	template <typename Wide>
+	constexpr int compare_hypot_squares(const Wide (&squares)[3], const int (&exponents)[3], Wide cutoff, int exp, int precision)
+	{
+		Wide remaining = cutoff * cutoff;
+		for (int i = 0; i < 3; ++i)
+		{
+			if (squares[i].is_zero())
+			{
+				continue;
+			}
+
+			if (remaining.is_zero())
+			{
+				return 1;
+			}
+
+			Wide term = squares[i];
+			if (exp > exponents[i])
+			{
+				const int shift = exp - exponents[i];
+				if (support::bit_width(remaining) + shift > 2 * precision + 2)
+				{
+					return -1;
+				}
+
+				remaining <<= static_cast<std::size_t>(shift);
+				exp = exponents[i];
+			}
+			else
+			{
+				term <<= static_cast<std::size_t>(exponents[i] - exp);
+			}
+
+			if (term > remaining)
+			{
+				return 1;
+			}
+
+			remaining -= term;
+		}
+
+		return remaining.is_zero() ? 0 : -1;
+	}
+
+	template <typename T>
+	constexpr bool hypot_range(T x, T y, T z, T & result)
+	{
+		using Bits				= support::fp::FPBits<T>;
+		using Storage			= typename Bits::storage_type;
+		constexpr int fraction	= Bits::fraction_length;
+		constexpr int precision = fraction + 1;
+		using Wide				= types::UInt<support::bit_ceil(static_cast<std::size_t>(2 * precision + 4))>;
+		Bits inputs[]			= {Bits(x).abs(), Bits(y).abs(), Bits(z).abs()};
+		for (auto bits : inputs)
+		{
+			if (bits.is_inf())
+			{
+				result = Bits::inf().get_val();
+				return true;
+			}
+		}
+
+		for (auto bits : inputs)
+		{
+			if (bits.is_nan())
+			{
+				result = Bits::quiet_nan(bits.sign(), bits.get_mantissa()).get_val();
+				return true;
+			}
+		}
+
+		for (int i = 1; i < 3; ++i)
+		{
+			for (int j = i; j > 0 && inputs[j].get_val() > inputs[j - 1].get_val(); --j)
+			{
+				const Bits tmp = inputs[j];
+				inputs[j]	   = inputs[j - 1];
+				inputs[j - 1]  = tmp;
+			}
+		}
+
+		if (inputs[1].is_zero())
+		{
+			result = inputs[0].get_val();
+			return true;
+		}
+
+		int exponent = inputs[0].get_explicit_exponent();
+		if (!inputs[0].is_subnormal() && exponent < Bits::exponent_bias - 1)
+		{
+			return false;
+		}
+
+		Wide squares[3]{};
+		int exponents[3]{};
+		for (int i = 0; i < 3; ++i)
+		{
+			const Wide m(inputs[i].get_explicit_mantissa());
+			squares[i]	 = m * m;
+			exponents[i] = 2 * (inputs[i].get_explicit_exponent() - fraction);
+		}
+
+		// In half-ulp units the midpoint is an integer, even for the least subnormals.
+		const auto compare = [&](Storage twice_units)
+		{
+			return compare_hypot_squares(squares, exponents, Wide(twice_units), 2 * (exponent - fraction - 1), precision);
+		};
+		constexpr Storage one = Storage(1) << fraction;
+		if (compare(4 * one) >= 0)
+		{
+			++exponent;
+		}
+
+		if (exponent > Bits::exponent_bias)
+		{
+			result = support::fp::constant_overflow<T>();
+			return true;
+		}
+
+		Storage units = 0;
+		for (Storage bit = one; bit != 0; bit >>= 1)
+		{
+			if (compare(2 * (units | bit)) >= 0)
+			{
+				units |= bit;
+			}
+		}
+
+		if (compare(2 * units) != 0)
+		{
+			constexpr int mode = support::fenv::constant_eval_rounding_mode();
+			const int midpoint = compare(2 * units + 1);
+			if (mode == CCM_FE_UPWARD || (mode == CCM_FE_TONEAREST && (midpoint > 0 || (midpoint == 0 && (units & 1) != 0))))
+			{
+				++units;
+			}
+
+			if (units < one)
+			{
+				support::fenv::set_errno_if_required(ERANGE);
+			}
+		}
+
+		if (units == 2 * one)
+		{
+			units = one;
+			++exponent;
+		}
+
+		result = exponent > Bits::exponent_bias
+					 ? support::fp::constant_overflow<T>()
+					 : Bits::create_value(types::Sign::POS, static_cast<Storage>(units < one ? 0 : exponent + Bits::exponent_bias), units).get_val();
+		return true;
+	}
 
 	template <typename T>
 	constexpr T hypot_impl(T x, T y) noexcept

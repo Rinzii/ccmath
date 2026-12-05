@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+@rnd = float<ieee_64,@mode@>;
+dx2 = rnd(dx*dx); b = rnd(k*dx);
+# Each of the three coefficient pairs and both Horner steps may contract independently.
+pair = rnd(@inner@(dx*k)+j);
+step1 = rnd(@inner@(dx2*u)+v);
+step2 = rnd(@inner@(dx2*w)+v);
+c = rnd(@inner@(dx2*p)+rnd(bl+mid));
+{ dx in [-1b-8,1b-7] /\ k in [-2,2] /\ j in [-2,2] /\ u in [-3,3] /\ v in [-3,3] /\
+  w in [-4,4] /\ p in [-4,4] /\ mid in [-1b-21,1b-21] /\ ex in [-1074,1023] /\ hi in [0,1] ->
+  rnd(ex+hi) in [-1075,1025] /\ b in [-1b-5,1b-5] /\ rnd(k*dx-b) in [-1b-35,1b-35] /\
+  pair in [-3,3] /\ step1 in [-4,4] /\ step2 in [-4,4] /\ (bl in [-1b-35,1b-35] -> c in [-1b-6,1b-6]) }

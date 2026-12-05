@@ -1,0 +1,18 @@
+// Copyright (c) Ian Pike
+// Copyright (c) CCMath contributors
+//
+// CCMath is provided under the Apache-2.0 License WITH LLVM-exception.
+// See LICENSE for more information.
+//
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+dieonerrormode = on!;
+prec = 256!;
+display = hexadecimal!;
+
+// ExactDyadic.lean identifies the unique nonnegative fourth root of 81^3 inside this enclosure.
+r = evaluate(x^(3/4), [81;81]);
+if 27 - 2^-48 < inf(r) && inf(r) <= 27 && 27 <= sup(r) && sup(r) < 27 + 2^-48 then
+    print("81^(3/4) in", r)
+else print("Unexpected enclosure", r);
+quit;

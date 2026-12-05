@@ -51,13 +51,13 @@ namespace ccm::_internal::types
 			if (rshift > 0 && rshift <= Bits && value.get_bit(rshift - 1))
 			{
 				const bool round_bit = rshift < Bits ? value.get_bit(rshift) : false;
-				return round_bit || (value << (Bits - rshift + 1)) != 0 ? +1 : -1;
+				return round_bit || (rshift > 1 && (value << (Bits - rshift + 1)) != 0) ? +1 : -1;
 			}
 
 			return -1;
 		case CCM_FE_TOWARDZERO: return -1;
-		case CCM_FE_DOWNWARD  : return logical_sign.is_neg() && (rshift < Bits && (value << (Bits - rshift)) != 0) ? +1 : -1;
-		case CCM_FE_UPWARD	  : return logical_sign.is_pos() && (rshift < Bits && (value << (Bits - rshift)) != 0) ? +1 : -1;
+		case CCM_FE_DOWNWARD  : return logical_sign.is_neg() ? +1 : -1;
+		case CCM_FE_UPWARD	  : return logical_sign.is_pos() ? +1 : -1;
 		default				  : support::unreachable();
 		}
 	}
@@ -170,7 +170,7 @@ namespace ccm::_internal::types
 		template <size_t InputBits>
 		static constexpr DyadicFloat round(Sign result_sign, int result_exponent, const UInt<InputBits> & input_mantissa, size_t rshift)
 		{
-			mantissa_type result_mantissa(input_mantissa >> rshift);
+			mantissa_type result_mantissa = rshift < InputBits ? mantissa_type(input_mantissa >> rshift) : mantissa_type(0);
 			if (rounding_direction(input_mantissa, rshift, result_sign) > 0)
 			{
 				++result_mantissa;
@@ -460,12 +460,13 @@ namespace ccm::_internal::types
 			mantissa_type new_mant = mantissa;
 			if (exponent > 0)
 			{
-				new_mant <<= exponent;
+				const auto shift = static_cast<std::size_t>(exponent);
+				new_mant		 = shift < Bits ? mantissa << shift : mantissa_type(0);
 			}
 			else
 			{
 				const std::size_t shift = static_cast<std::size_t>(-static_cast<std::int64_t>(exponent));
-				new_mant >>= shift;
+				new_mant				= shift < Bits ? mantissa >> shift : mantissa_type(0);
 			}
 
 			if (sign.is_neg())
@@ -489,7 +490,8 @@ namespace ccm::_internal::types
 				new_mant = mantissa;
 				if (exponent > 0)
 				{
-					new_mant <<= exponent;
+					const auto shift = static_cast<std::size_t>(exponent);
+					new_mant		 = shift < Bits ? mantissa << shift : mantissa_type(0);
 				}
 				else if (exponent < 0)
 				{

@@ -41,6 +41,11 @@ namespace ccm
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double fmod(Integer x, Integer y)
 	{
+		if (_internal::support::is_constant_evaluated())
+		{
+			return ccm::fmod(static_cast<double>(x), static_cast<double>(y));
+		}
+
 		return _internal::impl::fmod_impl_type_check(x, y);
 	}
 

@@ -12,6 +12,7 @@ set(CCMATH_LIBRARY_MANIFEST_VERSION_TEMPLATE cmake/in/version.hpp.in)
 set(CCMATH_LIBRARY_MANIFEST_OPTION_KEYS
         runtime_simd
         disable_errno
+        disable_permissive_errno_constants
         disable_fenv
         freestanding
         reduced_precision_powl
@@ -34,6 +35,14 @@ set(CCMATH_LIBRARY_MANIFEST_OPTION_disable_errno_MESON_OPTION disable_errno)
 set(CCMATH_LIBRARY_MANIFEST_OPTION_disable_errno_DEFINE CCM_CONFIG_DISABLE_ERRNO)
 set(CCMATH_LIBRARY_MANIFEST_OPTION_disable_errno_DESCRIPTION
         "Disable the use of errno in ccmath during runtime (may lead to faster evaluations but is non-standard)")
+
+set(CCMATH_LIBRARY_MANIFEST_OPTION_disable_permissive_errno_constants_CMAKE_VAR CCMATH_DISABLE_PERMISSIVE_ERRNO_CONSTANTS)
+set(CCMATH_LIBRARY_MANIFEST_OPTION_disable_permissive_errno_constants_CMAKE_DEFAULT OFF)
+set(CCMATH_LIBRARY_MANIFEST_OPTION_disable_permissive_errno_constants_CMAKE_INVERT FALSE)
+set(CCMATH_LIBRARY_MANIFEST_OPTION_disable_permissive_errno_constants_MESON_OPTION disable_permissive_errno_constants)
+set(CCMATH_LIBRARY_MANIFEST_OPTION_disable_permissive_errno_constants_DEFINE CCM_CONFIG_DISABLE_PERMISSIVE_ERRNO_CONSTANTS)
+set(CCMATH_LIBRARY_MANIFEST_OPTION_disable_permissive_errno_constants_DESCRIPTION
+        "Reject constant expressions that signal an error through errno (runtime errno handling is unchanged)")
 
 set(CCMATH_LIBRARY_MANIFEST_OPTION_disable_fenv_CMAKE_VAR CCMATH_DISABLE_FENV)
 set(CCMATH_LIBRARY_MANIFEST_OPTION_disable_fenv_CMAKE_DEFAULT OFF)

@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "ccmath/__internal/support/helpers/internal_ldexp.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/fmanip/__scalbn/builtin.hpp"
 #include "ccmath/math/fmanip/__scalbn/kernel.hpp"
@@ -41,7 +42,7 @@ namespace ccm
 			return _internal::rt::scalbn_rt(num, exp);
 		}
 
-		const T reference = _internal::gen::scalbn_gen(num, exp);
+		const T reference = _internal::support::helpers::constexpr_ldexp(num, exp);
 		if constexpr (_internal::builtin::has_constexpr_scalbn<T>)
 		{
 			if (_internal::builtin::can_fold(reference, num))
@@ -68,7 +69,7 @@ namespace ccm
 			return _internal::rt::scalbn_rt(num, static_cast<int>(exp));
 		}
 
-		const T reference = _internal::gen::scalbn_gen(num, exp);
+		const T reference = _internal::support::helpers::constexpr_ldexp(num, exp);
 		if constexpr (_internal::builtin::has_constexpr_scalbn<T>)
 		{
 			if (_internal::builtin::can_fold(reference, num))

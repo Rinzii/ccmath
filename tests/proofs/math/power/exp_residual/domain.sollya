@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+dieonerrormode = on!;
+prec = 320!;
+display = hexadecimal!;
+procedure require(ok, why) { if ok != true then { print(why); quit; }; };
+procedure column(i) { return parse("[|" @ __argv[i] @ "|]"); };
+ks = column(0); logrows = column(1); ddrows = column(2);
+ylimit = parse(__argv[3]); zmax = parse(__argv[4]);
+require(0 < ylimit && ylimit <= 2^15, "FAIL fast exponent gate");
+for k in ks do require(abs(round(k,D,RN)) <= 2, "FAIL fast log coefficient");
+for i from 0 to 127 do {
+    pos = 3*i;
+    require(abs(round(logrows[pos],D,RN)) <= 2^-74 && abs(round(logrows[pos+1],D,RN)) <= 2^-21 &&
+            round(logrows[pos+2],D,RN) >= 0 && round(logrows[pos+2],D,RN) <= 1, "FAIL log table");
+};
+
+// This is the exact DD coefficient polynomial, not its rounded evaluation circuit.
+p = 0;
+for i from 9 to 0 by -1 do p = (round(ddrows[2*i],D,RN)+round(ddrows[2*i+1],D,RN)) + x*p;
+b = sup(supnorm(p, 2^(x/64), [-zmax;zmax], absolute, 1b-20));
+require(0 <= b && b < 2^-95, "FAIL widened DD exp approximation");
+print("Widened DD exp supnorm upper bound:", b);
+print("PASS residual domains");
+quit;

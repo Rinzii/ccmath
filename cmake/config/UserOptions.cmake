@@ -20,6 +20,8 @@ option(CCMATH_BUILD_SIMPLE_TESTS "Build the lightweight ccmath test project" ${C
 # Build the heavier validation/oracle suite intended for post-merge, nightly, or release validation.
 option(CCMATH_BUILD_RIGOROUS_TESTS "Build the rigorous ccmath validation project" OFF)
 
+option(CCMATH_ENABLE_POW_PROOFS "Provide the manual ccmath-pow-proofs target" OFF)
+
 # CCMATH_ENABLE_MPFR_TESTS:
 # Enable MPFR-backed oracle validation binaries when MPFR and GMP are available.
 option(CCMATH_ENABLE_MPFR_TESTS "Enable MPFR-backed rigorous oracle executables" OFF)

@@ -20,6 +20,7 @@
 #include "ccmath/__internal/support/fenv/fenv_support.hpp"
 #include "ccmath/__internal/support/fenv/host_fenv.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
+#include "ccmath/__internal/support/fp/range_result.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/nearest/__floor/kernel.hpp"
 #include "ccmath/math/nearest/__floor/policy.hpp"
@@ -59,6 +60,29 @@ namespace ccm::_internal::impl
 			support::fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
 			support::fenv::set_errno_if_required(ERANGE);
 			return fp_bits::inf(xbits.sign()).get_val();
+		}
+
+		if (support::is_constant_evaluated())
+		{
+			if (xbits.abs().get_val() <= 0x1p-128F || x >= 0x1.18522p5F)
+			{
+				return support::fp::constant_overflow<float>(xbits.sign());
+			}
+
+			const double wide	   = gamma_double_impl(static_cast<double>(x));
+			const double magnitude = support::fp::FPBits<double>(wide).abs().get_val();
+			if (magnitude <= 0x1p-150)
+			{
+				return support::fp::constant_underflow<float>(support::fp::FPBits<double>(wide).sign());
+			}
+
+			const auto result = static_cast<float>(wide);
+			if (fp_bits(result).is_subnormal())
+			{
+				support::fenv::set_errno_if_required(ERANGE);
+			}
+
+			return result;
 		}
 
 		if (CCM_UNLIKELY(!xbits.is_neg() && x >= 34.8F))

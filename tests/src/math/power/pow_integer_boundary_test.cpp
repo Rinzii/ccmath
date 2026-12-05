@@ -11,6 +11,9 @@
 #include "ccmath/__internal/config/type_support.hpp"
 #include "ccmath/ccmath.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
+#include "pow_rounding.hpp"
+#include "utils/fenv_fixture.hpp"
+#include "utils/test_runtime.hpp"
 #include "utils/ulp_suite.hpp"
 
 #include <gtest/gtest.h>
@@ -91,6 +94,92 @@ TEST(CcmathPowerIntegerBoundaryTests, DoubleParityThresholdsAroundTwoTo52AndTwoT
 	ExpectParityResult(-0x1.ffffffffffffep51, -1.0);
 	ExpectParityResult(-0x1.0p52, 1.0);
 	ExpectParityResult(std::numeric_limits<double>::max(), std::pow(-1.0, std::numeric_limits<double>::max()));
+}
+
+TEST(CcmathPowerIntegerBoundaryTests, HugeDoubleExponentRoundsAtBothEnds)
+{
+	constexpr double above = 0x1.0000000000001p0;
+	constexpr double below = 0x1.fffffffffffffp-1;
+	constexpr double first = 0x1.74910d52d3053p62;
+	using Limits		   = std::numeric_limits<double>;
+#if CCMATH_TEST_CONSTEXPR_MULTIWORD_MUL && defined(CCMATH_HAS_PERMISSIVE_ERRNO_CONSTANTS)
+	static_assert(ccm::pow(above, first) == Limits::infinity());
+	static_assert(ccm::pow(below, first) == 0.0);
+#endif
+	ccm::test::ForEachRoundingModeOrSkip(
+		[&](int mode)
+		{
+#ifdef CCM_CONFIG_DISABLE_FENV
+			if (mode != FE_TONEAREST)
+			{
+				return;
+			}
+#endif
+			const double large = mode == FE_DOWNWARD || mode == FE_TOWARDZERO ? Limits::max() : Limits::infinity();
+			const double small = mode == FE_UPWARD ? Limits::denorm_min() : 0.0;
+			for (double y : {first, Limits::max()})
+			{
+				for (double sign : {-1.0, 1.0})
+				{
+					EXPECT_EQ(ccm::pow(ccm::test::runtime_value(sign * above), ccm::test::runtime_value(y)), large);
+					EXPECT_EQ(ccm::pow(ccm::test::runtime_value(sign * below), ccm::test::runtime_value(-y)), large);
+					EXPECT_EQ(ccm::pow(ccm::test::runtime_value(sign * below), ccm::test::runtime_value(y)), small);
+					EXPECT_EQ(ccm::pow(ccm::test::runtime_value(sign * above), ccm::test::runtime_value(-y)), small);
+				}
+				EXPECT_EQ(ccm::pow(ccm::test::runtime_value(-1.0), ccm::test::runtime_value(y)), 1.0);
+			}
+		});
+}
+
+TEST(CcmathPowerIntegerBoundaryTests, PowersAtMinimumNormalRoundOnTheSubnormalGrid)
+{
+	struct BoundaryCase
+	{
+		double base;
+		double exponent;
+		bool nearest_is_normal;
+	};
+
+	// MPFR binary64 with subnormalization places each magnitude strictly between the largest subnormal and the smallest normal.
+	constexpr BoundaryCase cases[] = {
+		{0x1.fc32b9ec8ff0bp+10, -93.0, false},
+		{0x1.5cc676a043326p+31, -32.5, false},
+		{0x1.6c19f9608f652p+33, -30.5, true},
+		{0x1.d0896ca46967bp+35, -28.5, false},
+		{0x1.2f03b9525cc9cp+55, -18.5, true},
+		{0x1.7e66fcc069b61p+107, -9.5, false},
+		{0x1.c35fedd14b862p+185, -5.5, true},
+		{0x1.428a2f98d728bp+681, -1.5, true},
+		{-0x1.10a688680a753p-93, 11.0, true},
+		{-0x1.d2cd4a3ec542dp-69, 15.0, true},
+		{-0x1.0cc2994a84f3dp-18, 57.0, true},
+		{-0x1.fc32b9ec8ff0bp+10, -93.0, false},
+	};
+	constexpr double normal	   = 0x1p-1022;
+	constexpr double subnormal = 0x0.fffffffffffffp-1022;
+#if CCMATH_TEST_CONSTEXPR_MULTIWORD_MUL && defined(CCMATH_HAS_PERMISSIVE_ERRNO_CONSTANTS)
+	constexpr int constexpr_mode = ccm::_internal::support::fenv::constant_eval_rounding_mode();
+	static_assert(ccm::pow(cases[0].base, cases[0].exponent) == (constexpr_mode == CCM_FE_UPWARD ? normal : subnormal));
+#endif
+	ccm::test::ForEachRoundingModeOrSkip(
+		[&](int mode)
+		{
+#ifdef CCM_CONFIG_DISABLE_FENV
+			if (mode != FE_TONEAREST)
+			{
+				return;
+			}
+#endif
+			for (const auto & c : cases)
+			{
+				SCOPED_TRACE(::testing::Message() << std::hexfloat << c.base << " ^ " << c.exponent);
+				const bool negative			= c.base < 0.0;
+				const bool normal_magnitude = mode == FE_TONEAREST ? c.nearest_is_normal : mode == (negative ? FE_DOWNWARD : FE_UPWARD);
+				const double magnitude		= normal_magnitude ? normal : subnormal;
+				ccm::test::ExpectPowRounding(
+					c.base, c.exponent, mode, negative ? -magnitude : magnitude, negative ? -normal : subnormal, negative ? -subnormal : normal);
+			}
+		});
 }
 
 TEST(CcmathPowerIntegerBoundaryTests, DoubleNonIntegerExponentsRemainDomainErrors)

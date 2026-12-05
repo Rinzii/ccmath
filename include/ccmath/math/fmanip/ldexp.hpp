@@ -59,7 +59,9 @@ namespace ccm
 	 * \param num Value to scale.
 	 * \param exp Power of two to scale by.
 	 * \return \f$\text{num} \times 2^\text{exp}\f$.
-	 * \attention At compile time errno may or may not be set, depending on the compiler. Assume it is not.
+	 *
+	 * \note Constant evaluation never writes errno. Defining CCM_CONFIG_DISABLE_PERMISSIVE_ERRNO_CONSTANTS rejects calls that would report an error through
+	 * errno.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T ldexp(T num, int exp)
@@ -69,7 +71,7 @@ namespace ccm
 			return _internal::rt::ldexp_rt(num, exp);
 		}
 
-		const T reference = _internal::support::helpers::internal_ldexp(num, exp);
+		const T reference = _internal::support::helpers::constexpr_ldexp(num, exp);
 		if constexpr (_internal::builtin::has_constexpr_ldexp<T>)
 		{
 			if (_internal::builtin::can_fold(reference, num))
@@ -91,7 +93,6 @@ namespace ccm
 	 * \param num Value to scale, converted to \c double.
 	 * \param exp Power of two to scale by.
 	 * \return \f$\text{num} \times 2^\text{exp}\f$ as a \c double.
-	 * \attention At compile time errno may or may not be set, depending on the compiler. Assume it is not.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double ldexp(Integer num, int exp)
@@ -107,7 +108,6 @@ namespace ccm
 	 * \param num Value to scale.
 	 * \param exp Power of two to scale by.
 	 * \return \f$\text{num} \times 2^\text{exp}\f$ as a \c float.
-	 * \attention At compile time errno may or may not be set, depending on the compiler. Assume it is not.
 	 */
 	constexpr float ldexpf(float num, int exp) noexcept
 	{
@@ -125,7 +125,6 @@ namespace ccm
 	 * \param num Value to scale.
 	 * \param exp Power of two to scale by.
 	 * \return \f$\text{num} \times 2^\text{exp}\f$ as a \c long double.
-	 * \attention At compile time errno may or may not be set, depending on the compiler. Assume it is not.
 	 */
 	constexpr long double ldexpl(long double num, int exp) noexcept
 	{

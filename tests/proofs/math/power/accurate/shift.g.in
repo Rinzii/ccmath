@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+@rnd = float<ieee_64,@mode@>;
+f=rnd(y*g); ah=rnd(h); s=rnd(f-32768); t=rnd(f+32768);
+{ y in [-1b69,1b69] /\ g in [-1077,1077] /\ ah-y*g in [-100,100] ->
+  (f in [-32768,32768] -> ah in [-33000,33000]) /\
+  (f >= 32768 /\ s <= 32832 -> rnd(ah-32768) in [-37000,37000]) /\
+  (f <= -32768 /\ t >= -36096 -> rnd(ah+32768) in [-37000,37000]) }

@@ -32,6 +32,7 @@
 #include "ccmath/__internal/types/sign.hpp"
 #include "ccmath/__internal/types/triple_double.hpp"
 #include "ccmath/math/basic/__fma/builtin.hpp"
+#include "ccmath/math/power/__pow/pow_impl.hpp"
 #include "ccmath/math/power/__pow/powf_data.hpp"
 #include "ccmath/math/power/__sqrt/builtin.hpp"
 #include "ccmath/math/power/__sqrt/kernel.hpp"
@@ -240,6 +241,11 @@ namespace ccm::_internal::gen::impl
 					case 0x3f80'0000: // y = 1.0f
 						return x;
 					case 0x4000'0000: // y = 2.0f
+						if (support::is_constant_evaluated() && x_abs >= FloatBits(0x1p64F).uintval() && xbits.is_finite())
+						{
+							return pow_kernel_detail::constexpr_range_result<float>(true, types::Sign::POS);
+						}
+
 						return x * x;
 					default:
 						if (is_integer(y) && y_u > 0x4000'0000 && y_u <= 0x41c0'0000)
@@ -257,6 +263,11 @@ namespace ccm::_internal::gen::impl
 								for (int i = 1; i < iter; ++i)
 								{
 									result *= x_d;
+									if (support::is_constant_evaluated() && xbits.is_finite() && support::fp::FPBits<double>(result).abs().get_val() >= 0x1p128)
+									{
+										const auto s = xbits.is_neg() && (iter & 1) != 0 ? types::Sign::NEG : types::Sign::POS;
+										return pow_kernel_detail::constexpr_range_result<float>(true, s);
+									}
 								}
 
 								return static_cast<float>(result);
@@ -542,12 +553,36 @@ namespace ccm::_internal::gen::impl
 
 			return static_cast<float>(r_dd);
 		}
+
 	} // namespace internal::impl
 
 	constexpr float powf_impl(float base, float exp) noexcept // NOLINT(bugprone-exception-escape)
 	{
-		return internal::impl::powf_impl(base, exp);
-		// return internal::impl::powf_impl(base, exp);
+		using Bits	 = support::fp::FPBits<float>;
+		float result = internal::impl::powf_impl(base, exp);
+		if (support::is_constant_evaluated())
+		{
+			if (Bits(result).get_biased_exponent() == 0 && Bits(base).is_finite() && (exp == -1.0F || exp == 2.0F) &&
+				support::fenv::constant_eval_rounding_mode() != CCM_FE_TONEAREST)
+			{
+				// Both products are exact in binary64, so they distinguish which side of the binary32 result to use.
+				const double a	 = Bits(base).abs().get_val();
+				const double mag = Bits(result).abs().get_val();
+				const double lhs = exp == 2.0F ? mag : mag * a;
+				const double rhs = exp == 2.0F ? a * a : 1.0;
+				const int mode	 = support::fenv::constant_eval_rounding_mode();
+				const bool away	 = Bits(result).is_neg() ? mode == CCM_FE_DOWNWARD : mode == CCM_FE_UPWARD;
+				if ((away && lhs < rhs) || (!away && lhs > rhs))
+				{
+					const auto bits = Bits(result).uintval();
+					result			= Bits(away ? bits + 1 : bits - 1).get_val();
+				}
+			}
+
+			internal::impl::pow_int_detail::check_range(base, exp, result);
+		}
+
+		return result;
 	}
 
 } // namespace ccm::_internal::gen::impl
