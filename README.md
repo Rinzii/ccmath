@@ -23,8 +23,6 @@ double distance_from_origin(double x, double y)
 }
 ```
 
-Include the [umbrella header](include/ccmath/ccmath.hpp), a [math family](include/ccmath/math/expo.hpp), or a [single function](include/ccmath/math/expo/log.hpp). [Experimental extensions](include/ccmath/ext) have separate headers.
-
 ## Installation
 
 Add CCMath’s [include directory](include) to your header search path, or use CMake to fetch the library. Set CCMATH_REVISION to the release tag or commit you want to build.
@@ -53,7 +51,7 @@ CCMath aims for correct rounding in all four IEEE 754 rounding modes and follows
 | Correctly rounded, nearest   | Bit-exact under round-to-nearest ties-to-even, other modes not yet covered         |
 | Bounded error                | Within a documented bound of no more than 4 ULP until correct rounding is finished |
 
-See [implementation progress](docs/STATUS.md), [rounding-mode coverage](docs/ROUNDING_STATUS.md), and [ULP bounds and measurements](docs/ULP_STATUS.md) by function. Report undocumented gaps as bugs.
+See [implementation progress](docs/STATUS.md), [rounding-mode coverage](docs/ROUNDING_STATUS.md), and [ULP bounds and measurements](docs/ULP_STATUS.md) by function.
 
 ## Validation
 
