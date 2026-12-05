@@ -467,19 +467,18 @@ namespace ccm::_internal::gen
 					if (exp_bits.is_inf())
 					{
 						const long double base_abs = base_bits.abs().get_val();
-						const long double one	   = 1.0L;
 
-						if (base_abs == one)
+						if (base_abs == 1.0L)
 						{
 							return 1.0L;
 						}
 
 						if (exp_bits.is_neg())
 						{
-							return base_abs < one ? std::numeric_limits<long double>::infinity() : 0.0L;
+							return base_abs < 1.0L ? std::numeric_limits<long double>::infinity() : 0.0L;
 						}
 
-						return base_abs < one ? 0.0L : std::numeric_limits<long double>::infinity();
+						return base_abs < 1.0L ? 0.0L : std::numeric_limits<long double>::infinity();
 					}
 
 					if (base_bits.is_inf())
