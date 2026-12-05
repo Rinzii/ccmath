@@ -6,6 +6,7 @@ include(FetchContent)
 # Versions
 #
 set(CCMATH_BENCHMARK_VERSION v1.9.1)
+set(CCMATH_CODSPEED_CPP_VERSION v3.0.1)
 set(CCMATH_GTEST_VERSION v1.15.2)
 
 
@@ -16,12 +17,24 @@ if (CCMATH_BUILD_BENCHMARKS OR CCMATH_BUILD_SHOWCASE)
     # Disable benchmark’s own tests
     set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
 
-    FetchContent_Declare(
-            benchmark
-            GIT_REPOSITORY https://github.com/google/benchmark.git
-            GIT_TAG ${CCMATH_BENCHMARK_VERSION}
-            GIT_SHALLOW TRUE
-    )
+    # -DCODSPEED_MODE=simulation|walltime|memory swaps in CodSpeed's Google Benchmark
+    # fork, which keeps the same API and reports results to CodSpeed.
+    if (CODSPEED_MODE AND NOT CODSPEED_MODE STREQUAL "off")
+        FetchContent_Declare(
+                benchmark
+                GIT_REPOSITORY https://github.com/CodSpeedHQ/codspeed-cpp.git
+                GIT_TAG ${CCMATH_CODSPEED_CPP_VERSION}
+                GIT_SHALLOW TRUE
+                SOURCE_SUBDIR google_benchmark
+        )
+    else ()
+        FetchContent_Declare(
+                benchmark
+                GIT_REPOSITORY https://github.com/google/benchmark.git
+                GIT_TAG ${CCMATH_BENCHMARK_VERSION}
+                GIT_SHALLOW TRUE
+        )
+    endif ()
     FetchContent_MakeAvailable(benchmark)
 endif ()
 

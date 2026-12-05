@@ -7,7 +7,15 @@
 
 #include <cstdint>
 
-#define CCMATH_BENCH_APPLY_RANGE ->RangeMultiplier(2)->Range(ccm::bench::kRangeMin, ccm::bench::kRangeMax)->Complexity()
+// CodSpeed measures each size once and deterministically in simulation, so a coarser sweep
+// (8, 64, 512, 4096, 8192) keeps its reports readable without losing the size trend.
+#if defined(CODSPEED_ENABLED)
+	#define CCMATH_BENCH_RANGE_MULTIPLIER 8
+#else
+	#define CCMATH_BENCH_RANGE_MULTIPLIER 2
+#endif
+
+#define CCMATH_BENCH_APPLY_RANGE ->RangeMultiplier(CCMATH_BENCH_RANGE_MULTIPLIER)->Range(ccm::bench::kRangeMin, ccm::bench::kRangeMax)->Complexity()
 
 #define CCMATH_BENCH_DECLARE_UNARY_SUITE(Module, Name, Suffix, StdBody, CcmBody)                                                                               \
 	static void BM_##Module##_##Name##_std##Suffix##_scalar(benchmark::State & state)                                                                          \

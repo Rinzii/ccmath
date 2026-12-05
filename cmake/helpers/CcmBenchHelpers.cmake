@@ -65,7 +65,8 @@ function(ccmath_apply_bench_registry)
 
         set(_functions_var CCMATH_BENCH_MODULE_${_module}_FUNCTIONS)
         foreach (_function IN LISTS ${_functions_var})
-            ccmath_add_bench_target(${_function} MODULE ${_module})
+            ccmath_add_bench_target(${_function} MODULE ${_module}
+                    COMPILE_DEFINITIONS ${CCMATH_BENCH_FUNCTION_${_function}_DEFINITIONS})
             list(APPEND _all_targets ccm_benchmark_${_function})
         endforeach ()
 

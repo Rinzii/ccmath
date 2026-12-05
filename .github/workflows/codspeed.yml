@@ -1,0 +1,42 @@
+name: CodSpeed
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # Lets CodSpeed trigger runs on older commits to build an initial history.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codspeed-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  benchmarks:
+    name: Run benchmarks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # OIDC authentication with CodSpeed
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+
+      - name: Build the benchmarks
+        run: |
+          cmake -S . -B build-codspeed -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCODSPEED_MODE=simulation \
+            -DCCMATH_BUILD_BENCHMARKS=ON -DCCM_BENCH_ALL=ON \
+            -DCCMATH_BUILD_TESTS=OFF -DCCMATH_BUILD_EXAMPLES=OFF
+          cmake --build build-codspeed --parallel 4 --target ccm_benchmark_all
+
+      - name: Run the benchmarks
+        uses: CodSpeedHQ/action@ca909ca8b60401c041f627a1d9117aa90dce9524 # v5.8.1
+        with:
+          mode: simulation
+          run: sh benchmarks/run-all.sh build-codspeed

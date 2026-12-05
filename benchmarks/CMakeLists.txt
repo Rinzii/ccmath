@@ -6,6 +6,7 @@ option(CCM_BENCH_BASIC "Enable basic benchmarks" OFF)
 option(CCM_BENCH_COMPARE "Enable comparison benchmarks" OFF)
 option(CCM_BENCH_POWER "Enable power benchmarks" OFF)
 option(CCM_BENCH_NEAREST "Enable nearest benchmarks" ON)
+option(CCM_BENCH_GENERIC "Enable generic kernel benchmarks" OFF)
 option(CCM_BENCH_ALL "Enable all benchmarks" OFF)
 
 if (CMAKE_BUILD_TYPE STREQUAL "Debug")
