@@ -125,10 +125,10 @@ option(CCMATH_DISABLE_CMAKE_FEATURE_CHECKS
         OFF)
 
 # CCMATH_DISABLE_CMAKE_BUILTIN_CHECKS:
-# Disable cmakes ability to check for certain builtin functions at the CMake level.
+# Skip optional builtin checks. The bit cast check is not affected.
 option(CCMATH_DISABLE_CMAKE_BUILTIN_CHECKS
-        "Disable the ability for CCMath to check for builtin functions at the CMake level"
-        OFF)
+        "Skip optional builtin checks at configure time"
+        ON)
 
 option(CCMATH_ENABLE_AGGRESSIVE_WARNINGS
         "Enforce extremely aggressive warnings."

@@ -19,6 +19,8 @@
 
 namespace ccm
 {
+	/// \addtogroup power
+	/// \{
 
 	/**
 	 * \brief Computes the length of the hypotenuse from two coordinates.
@@ -78,7 +80,6 @@ namespace ccm
 
 	/**
 	 * \brief Computes the length of the three-dimensional hypotenuse.
-	 * \tparam T Floating-point type.
 	 * \param x First value.
 	 * \param y Second value.
 	 * \param z Third value.
@@ -129,6 +130,6 @@ namespace ccm
 		return ccm::hypot(x, y);
 	}
 
-} // namespace ccm
+	/// \}
 
-/// \ingroup power
+} // namespace ccm

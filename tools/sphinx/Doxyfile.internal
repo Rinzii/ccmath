@@ -1,0 +1,8 @@
+@INCLUDE               = Doxyfile
+PROJECT_NAME           = "CCMath internals"
+XML_OUTPUT             = doxygen-internal-xml
+INPUT                  = include/ccmath/__internal/support/is_constant_evaluated.hpp \
+                         include/ccmath/math/power/__sqrt/policy.hpp
+EXCLUDE_PATTERNS       =
+EXCLUDE_SYMBOLS        =
+ENABLED_SECTIONS       = CCMATH_INTERNAL

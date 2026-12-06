@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 144">
+  <rect width="240" height="144" fill="white"/>
+  <g fill="none" stroke="#777" stroke-width="1.5">
+    <path d="M42 111h150V34" stroke-dasharray="4 4"/>
+    <path d="M183 111v-9h9"/>
+  </g>
+  <path d="M42 111 192 34" stroke="#1f77b4" stroke-width="3"/>
+  <g fill="#1f77b4"><circle cx="42" cy="111" r="4"/><circle cx="192" cy="34" r="4"/></g>
+  <g fill="#333" font-family="sans-serif" font-size="13"><text x="27" y="131">sensor</text><text x="164" y="23">target</text></g>
+</svg>
