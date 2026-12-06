@@ -3,354 +3,119 @@
 #include "harness.hpp"
 #include "paths.hpp"
 
+#ifdef CCM_BENCHMARK_COMPARISONS
+	#include "external_libm.hpp"
+#endif
+
 #include <benchmark/benchmark.h>
 
 #include <cstdint>
+#include <iostream>
+#include <string>
+#include <type_traits>
+#include <utility>
 
-#define CCMATH_BENCH_APPLY_RANGE ->RangeMultiplier(2)->Range(ccm::bench::kRangeMin, ccm::bench::kRangeMax)->Complexity()
+#ifdef CODSPEED_ENABLED
+	#define CCMATH_BENCH_NAME(name) (CUR_FILE + name)
+#else
+	#define CCMATH_BENCH_NAME(name)                                                                                                                            \
+		std::string                                                                                                                                            \
+		{                                                                                                                                                      \
+			name                                                                                                                                               \
+		}
+#endif
 
-#define CCMATH_BENCH_DECLARE_UNARY_SUITE(Module, Name, Suffix, StdBody, CcmBody)                                                                               \
-	static void BM_##Module##_##Name##_std##Suffix##_scalar(benchmark::State & state)                                                                          \
-	{                                                                                                                                                          \
-		ccm::bench::unary_scalar<std::int64_t>(state,                                                                                                          \
-											   [&](std::int64_t x)                                                                                             \
-											   {                                                                                                               \
-												   StdBody;                                                                                                    \
-											   });                                                                                                             \
-	}                                                                                                                                                          \
-	static void BM_##Module##_##Name##_ccm##Suffix##_scalar(benchmark::State & state)                                                                          \
-	{                                                                                                                                                          \
-		ccm::bench::unary_scalar<std::int64_t>(state,                                                                                                          \
-											   [&](std::int64_t x)                                                                                             \
-											   {                                                                                                               \
-												   CcmBody;                                                                                                    \
-											   });                                                                                                             \
-	}                                                                                                                                                          \
-	static void BM_##Module##_##Name##_std##Suffix##_rand_int(benchmark::State & state)                                                                        \
-	{                                                                                                                                                          \
-		auto inputs = ccm::bench::random_integers(state.range(0));                                                                                             \
-		ccm::bench::unary_vector(                                                                                                                              \
-			state,                                                                                                                                             \
-			[&](int x)                                                                                                                                         \
-			{                                                                                                                                                  \
-				StdBody;                                                                                                                                       \
-			},                                                                                                                                                 \
-			inputs);                                                                                                                                           \
-	}                                                                                                                                                          \
-	static void BM_##Module##_##Name##_ccm##Suffix##_rand_int(benchmark::State & state)                                                                        \
-	{                                                                                                                                                          \
-		auto inputs = ccm::bench::random_integers(state.range(0));                                                                                             \
-		ccm::bench::unary_vector(                                                                                                                              \
-			state,                                                                                                                                             \
-			[&](int x)                                                                                                                                         \
-			{                                                                                                                                                  \
-				CcmBody;                                                                                                                                       \
-			},                                                                                                                                                 \
-			inputs);                                                                                                                                           \
-	}                                                                                                                                                          \
-	static void BM_##Module##_##Name##_std##Suffix##_rand_double(benchmark::State & state)                                                                     \
-	{                                                                                                                                                          \
-		auto inputs = ccm::bench::random_doubles(state.range(0));                                                                                              \
-		ccm::bench::unary_vector(                                                                                                                              \
-			state,                                                                                                                                             \
-			[&](double x)                                                                                                                                      \
-			{                                                                                                                                                  \
-				StdBody;                                                                                                                                       \
-			},                                                                                                                                                 \
-			inputs);                                                                                                                                           \
-	}                                                                                                                                                          \
-	static void BM_##Module##_##Name##_ccm##Suffix##_rand_double(benchmark::State & state)                                                                     \
-	{                                                                                                                                                          \
-		auto inputs = ccm::bench::random_doubles(state.range(0));                                                                                              \
-		ccm::bench::unary_vector(                                                                                                                              \
-			state,                                                                                                                                             \
-			[&](double x)                                                                                                                                      \
-			{                                                                                                                                                  \
-				CcmBody;                                                                                                                                       \
-			},                                                                                                                                                 \
-			inputs);                                                                                                                                           \
+namespace ccm::bench
+{
+#ifdef CCM_BENCHMARK_COMPARISONS
+	template <typename Signature>
+	void register_libms(const std::string & prefix, const char * symbol, void (*register_cases)(const std::string &, Signature))
+	{
+		for (auto provider : {external::Provider::openlibm, external::Provider::aocl})
+		{
+			const auto resolved = external::library(provider).resolve<Signature>(symbol);
+			const auto name		= prefix + "_" + external::name(provider);
+			if (resolved.function)
+			{
+				register_cases(name, resolved.function);
+			}
+			else
+			{
+				std::cerr << name << " (" << symbol << "): " << resolved.unavailable << '\n';
+			}
+		}
+	}
+#endif
+
+	template <typename Fn>
+	void register_range(const std::string & name, Fn fn)
+	{
+		benchmark::RegisterBenchmark(name.c_str(), fn)->RangeMultiplier(2)->Range(kRangeMin, kRangeMax)->Complexity()->UseRealTime();
 	}
 
-#define CCMATH_BENCH_REGISTER_UNARY_SUITE(Module, Name, Suffix)                                                                                                \
-	BENCHMARK(BM_##Module##_##Name##_std##Suffix##_scalar) CCMATH_BENCH_APPLY_RANGE;                                                                           \
-	BENCHMARK(BM_##Module##_##Name##_ccm##Suffix##_scalar) CCMATH_BENCH_APPLY_RANGE;                                                                           \
-	BENCHMARK(BM_##Module##_##Name##_std##Suffix##_rand_int) CCMATH_BENCH_APPLY_RANGE;                                                                         \
-	BENCHMARK(BM_##Module##_##Name##_ccm##Suffix##_rand_int) CCMATH_BENCH_APPLY_RANGE;                                                                         \
-	BENCHMARK(BM_##Module##_##Name##_std##Suffix##_rand_double) CCMATH_BENCH_APPLY_RANGE;                                                                      \
-	BENCHMARK(BM_##Module##_##Name##_ccm##Suffix##_rand_double) CCMATH_BENCH_APPLY_RANGE;
-
-#define CCMATH_BENCH_DECLARE_BINARY_SUITE(Module, Name, Suffix, StdBody, CcmBody)                                                                              \
-	static void BM_##Module##_##Name##_std##Suffix##_scalar(benchmark::State & state)                                                                          \
-	{                                                                                                                                                          \
-		ccm::bench::binary_scalar<double>(state,                                                                                                               \
-										  [&](double x, double y)                                                                                              \
-										  {                                                                                                                    \
-											  StdBody;                                                                                                         \
-										  });                                                                                                                  \
-	}                                                                                                                                                          \
-	static void BM_##Module##_##Name##_ccm##Suffix##_scalar(benchmark::State & state)                                                                          \
-	{                                                                                                                                                          \
-		ccm::bench::binary_scalar<double>(state,                                                                                                               \
-										  [&](double x, double y)                                                                                              \
-										  {                                                                                                                    \
-											  CcmBody;                                                                                                         \
-										  });                                                                                                                  \
-	}                                                                                                                                                          \
-	static void BM_##Module##_##Name##_std##Suffix##_rand_int(benchmark::State & state)                                                                        \
-	{                                                                                                                                                          \
-		auto xs = ccm::bench::random_integers(state.range(0));                                                                                                 \
-		auto ys = ccm::bench::random_integers(state.range(0));                                                                                                 \
-		ccm::bench::binary_vector(                                                                                                                             \
-			state,                                                                                                                                             \
-			[&](int x, int y)                                                                                                                                  \
-			{                                                                                                                                                  \
-				StdBody;                                                                                                                                       \
-			},                                                                                                                                                 \
-			xs,                                                                                                                                                \
-			ys);                                                                                                                                               \
-	}                                                                                                                                                          \
-	static void BM_##Module##_##Name##_ccm##Suffix##_rand_int(benchmark::State & state)                                                                        \
-	{                                                                                                                                                          \
-		auto xs = ccm::bench::random_integers(state.range(0));                                                                                                 \
-		auto ys = ccm::bench::random_integers(state.range(0));                                                                                                 \
-		ccm::bench::binary_vector(                                                                                                                             \
-			state,                                                                                                                                             \
-			[&](int x, int y)                                                                                                                                  \
-			{                                                                                                                                                  \
-				CcmBody;                                                                                                                                       \
-			},                                                                                                                                                 \
-			xs,                                                                                                                                                \
-			ys);                                                                                                                                               \
-	}                                                                                                                                                          \
-	static void BM_##Module##_##Name##_std##Suffix##_rand_double(benchmark::State & state)                                                                     \
-	{                                                                                                                                                          \
-		auto xs = ccm::bench::random_doubles(state.range(0));                                                                                                  \
-		auto ys = ccm::bench::random_doubles(state.range(0));                                                                                                  \
-		ccm::bench::binary_vector(                                                                                                                             \
-			state,                                                                                                                                             \
-			[&](double x, double y)                                                                                                                            \
-			{                                                                                                                                                  \
-				StdBody;                                                                                                                                       \
-			},                                                                                                                                                 \
-			xs,                                                                                                                                                \
-			ys);                                                                                                                                               \
-	}                                                                                                                                                          \
-	static void BM_##Module##_##Name##_ccm##Suffix##_rand_double(benchmark::State & state)                                                                     \
-	{                                                                                                                                                          \
-		auto xs = ccm::bench::random_doubles(state.range(0));                                                                                                  \
-		auto ys = ccm::bench::random_doubles(state.range(0));                                                                                                  \
-		ccm::bench::binary_vector(                                                                                                                             \
-			state,                                                                                                                                             \
-			[&](double x, double y)                                                                                                                            \
-			{                                                                                                                                                  \
-				CcmBody;                                                                                                                                       \
-			},                                                                                                                                                 \
-			xs,                                                                                                                                                \
-			ys);                                                                                                                                               \
+	template <std::size_t Arity, typename T, typename Fn>
+	void register_scalar(const std::string & name, Fn fn)
+	{
+		static_assert(Arity >= 1 && Arity <= 3);
+		const auto workload = [fn](benchmark::State & state)
+		{
+			if constexpr (Arity == 1)
+			{
+				unary_scalar<T>(state, fn);
+			}
+			else if constexpr (Arity == 2)
+			{
+				binary_scalar<T>(state, fn);
+			}
+			else
+			{
+				ternary_scalar<T>(state, fn);
+			}
+		};
+		register_range(name + "_scalar", workload);
 	}
 
-#define CCMATH_BENCH_REGISTER_BINARY_SUITE(Module, Name, Suffix)                                                                                               \
-	BENCHMARK(BM_##Module##_##Name##_std##Suffix##_scalar) CCMATH_BENCH_APPLY_RANGE;                                                                           \
-	BENCHMARK(BM_##Module##_##Name##_ccm##Suffix##_scalar) CCMATH_BENCH_APPLY_RANGE;                                                                           \
-	BENCHMARK(BM_##Module##_##Name##_std##Suffix##_rand_int) CCMATH_BENCH_APPLY_RANGE;                                                                         \
-	BENCHMARK(BM_##Module##_##Name##_ccm##Suffix##_rand_int) CCMATH_BENCH_APPLY_RANGE;                                                                         \
-	BENCHMARK(BM_##Module##_##Name##_std##Suffix##_rand_double) CCMATH_BENCH_APPLY_RANGE;                                                                      \
-	BENCHMARK(BM_##Module##_##Name##_ccm##Suffix##_rand_double) CCMATH_BENCH_APPLY_RANGE;
-
-#define CCMATH_BENCH_DECLARE_TERNARY_SUITE(Module, Name, Suffix, StdBody, CcmBody)                                                                             \
-	static void BM_##Module##_##Name##_std##Suffix##_scalar(benchmark::State & state)                                                                          \
-	{                                                                                                                                                          \
-		ccm::bench::ternary_scalar<double>(state,                                                                                                              \
-										   [&](double x, double y, double z)                                                                                   \
-										   {                                                                                                                   \
-											   StdBody;                                                                                                        \
-										   });                                                                                                                 \
-	}                                                                                                                                                          \
-	static void BM_##Module##_##Name##_ccm##Suffix##_scalar(benchmark::State & state)                                                                          \
-	{                                                                                                                                                          \
-		ccm::bench::ternary_scalar<double>(state,                                                                                                              \
-										   [&](double x, double y, double z)                                                                                   \
-										   {                                                                                                                   \
-											   CcmBody;                                                                                                        \
-										   });                                                                                                                 \
-	}                                                                                                                                                          \
-	static void BM_##Module##_##Name##_std##Suffix##_rand_int(benchmark::State & state)                                                                        \
-	{                                                                                                                                                          \
-		auto xs = ccm::bench::random_integers(state.range(0));                                                                                                 \
-		auto ys = ccm::bench::random_integers(state.range(0));                                                                                                 \
-		auto zs = ccm::bench::random_integers(state.range(0));                                                                                                 \
-		ccm::bench::ternary_vector(                                                                                                                            \
-			state,                                                                                                                                             \
-			[&](int x, int y, int z)                                                                                                                           \
-			{                                                                                                                                                  \
-				StdBody;                                                                                                                                       \
-			},                                                                                                                                                 \
-			xs,                                                                                                                                                \
-			ys,                                                                                                                                                \
-			zs);                                                                                                                                               \
-	}                                                                                                                                                          \
-	static void BM_##Module##_##Name##_ccm##Suffix##_rand_int(benchmark::State & state)                                                                        \
-	{                                                                                                                                                          \
-		auto xs = ccm::bench::random_integers(state.range(0));                                                                                                 \
-		auto ys = ccm::bench::random_integers(state.range(0));                                                                                                 \
-		auto zs = ccm::bench::random_integers(state.range(0));                                                                                                 \
-		ccm::bench::ternary_vector(                                                                                                                            \
-			state,                                                                                                                                             \
-			[&](int x, int y, int z)                                                                                                                           \
-			{                                                                                                                                                  \
-				CcmBody;                                                                                                                                       \
-			},                                                                                                                                                 \
-			xs,                                                                                                                                                \
-			ys,                                                                                                                                                \
-			zs);                                                                                                                                               \
-	}                                                                                                                                                          \
-	static void BM_##Module##_##Name##_std##Suffix##_rand_double(benchmark::State & state)                                                                     \
-	{                                                                                                                                                          \
-		auto xs = ccm::bench::random_doubles(state.range(0));                                                                                                  \
-		auto ys = ccm::bench::random_doubles(state.range(0));                                                                                                  \
-		auto zs = ccm::bench::random_doubles(state.range(0));                                                                                                  \
-		ccm::bench::ternary_vector(                                                                                                                            \
-			state,                                                                                                                                             \
-			[&](double x, double y, double z)                                                                                                                  \
-			{                                                                                                                                                  \
-				StdBody;                                                                                                                                       \
-			},                                                                                                                                                 \
-			xs,                                                                                                                                                \
-			ys,                                                                                                                                                \
-			zs);                                                                                                                                               \
-	}                                                                                                                                                          \
-	static void BM_##Module##_##Name##_ccm##Suffix##_rand_double(benchmark::State & state)                                                                     \
-	{                                                                                                                                                          \
-		auto xs = ccm::bench::random_doubles(state.range(0));                                                                                                  \
-		auto ys = ccm::bench::random_doubles(state.range(0));                                                                                                  \
-		auto zs = ccm::bench::random_doubles(state.range(0));                                                                                                  \
-		ccm::bench::ternary_vector(                                                                                                                            \
-			state,                                                                                                                                             \
-			[&](double x, double y, double z)                                                                                                                  \
-			{                                                                                                                                                  \
-				CcmBody;                                                                                                                                       \
-			},                                                                                                                                                 \
-			xs,                                                                                                                                                \
-			ys,                                                                                                                                                \
-			zs);                                                                                                                                               \
+	template <typename T>
+	auto random_plane(std::int64_t count, std::size_t operand)
+	{
+		if constexpr (std::is_integral_v<T>)
+		{
+			return random_integers(count, operand);
+		}
+		else
+		{
+			return random_doubles(count, operand);
+		}
 	}
 
-#define CCMATH_BENCH_REGISTER_TERNARY_SUITE(Module, Name, Suffix)                                                                                              \
-	BENCHMARK(BM_##Module##_##Name##_std##Suffix##_scalar) CCMATH_BENCH_APPLY_RANGE;                                                                           \
-	BENCHMARK(BM_##Module##_##Name##_ccm##Suffix##_scalar) CCMATH_BENCH_APPLY_RANGE;                                                                           \
-	BENCHMARK(BM_##Module##_##Name##_std##Suffix##_rand_int) CCMATH_BENCH_APPLY_RANGE;                                                                         \
-	BENCHMARK(BM_##Module##_##Name##_ccm##Suffix##_rand_int) CCMATH_BENCH_APPLY_RANGE;                                                                         \
-	BENCHMARK(BM_##Module##_##Name##_std##Suffix##_rand_double) CCMATH_BENCH_APPLY_RANGE;                                                                      \
-	BENCHMARK(BM_##Module##_##Name##_ccm##Suffix##_rand_double) CCMATH_BENCH_APPLY_RANGE;
-
-#define CCMATH_BENCH_DECLARE_UNARY_PROFILE_SUITE(Module, Name, Suffix, Profile, Value, StdBody, CcmBody)                                                       \
-	static void BM_##Module##_##Name##_std##Suffix##_##Profile(benchmark::State & state)                                                                       \
-	{                                                                                                                                                          \
-		ccm::bench::unary_fixed<double>(state,                                                                                                                 \
-										Value,                                                                                                                 \
-										[&](double x)                                                                                                          \
-										{                                                                                                                      \
-											StdBody;                                                                                                           \
-										});                                                                                                                    \
-	}                                                                                                                                                          \
-	static void BM_##Module##_##Name##_ccm##Suffix##_##Profile(benchmark::State & state)                                                                       \
-	{                                                                                                                                                          \
-		ccm::bench::unary_fixed<double>(state,                                                                                                                 \
-										Value,                                                                                                                 \
-										[&](double x)                                                                                                          \
-										{                                                                                                                      \
-											CcmBody;                                                                                                           \
-										});                                                                                                                    \
+	template <typename T, typename Fn, std::size_t... Index>
+	void register_random(const std::string & name, Fn fn, std::index_sequence<Index...>)
+	{
+		const auto workload = [fn](benchmark::State & state)
+		{
+			measure_vector(state, fn, random_plane<T>(state.range(0), Index)...);
+		};
+		register_range(name + (std::is_integral_v<T> ? "_rand_int" : "_rand_double"), workload);
 	}
 
-#define CCMATH_BENCH_REGISTER_UNARY_PROFILE_SUITE(Module, Name, Suffix, Profile)                                                                               \
-	BENCHMARK(BM_##Module##_##Name##_std##Suffix##_##Profile);                                                                                                 \
-	BENCHMARK(BM_##Module##_##Name##_ccm##Suffix##_##Profile);
-
-#define CCMATH_BENCH_DECLARE_BINARY_PROFILE_SUITE(Module, Name, Suffix, Profile, X, Y, StdBody, CcmBody)                                                       \
-	static void BM_##Module##_##Name##_std##Suffix##_##Profile(benchmark::State & state)                                                                       \
-	{                                                                                                                                                          \
-		ccm::bench::binary_fixed<double>(state,                                                                                                                \
-										 X,                                                                                                                    \
-										 Y,                                                                                                                    \
-										 [&](double x, double y)                                                                                               \
-										 {                                                                                                                     \
-											 StdBody;                                                                                                          \
-										 });                                                                                                                   \
-	}                                                                                                                                                          \
-	static void BM_##Module##_##Name##_ccm##Suffix##_##Profile(benchmark::State & state)                                                                       \
-	{                                                                                                                                                          \
-		ccm::bench::binary_fixed<double>(state,                                                                                                                \
-										 X,                                                                                                                    \
-										 Y,                                                                                                                    \
-										 [&](double x, double y)                                                                                               \
-										 {                                                                                                                     \
-											 CcmBody;                                                                                                          \
-										 });                                                                                                                   \
+	template <std::size_t Arity, typename Fn>
+	void register_suite(const std::string & name, Fn fn)
+	{
+		using Scalar = std::conditional_t<Arity == 1, std::int64_t, double>;
+		register_scalar<Arity, Scalar>(name, fn);
+		register_random<int>(name, fn, std::make_index_sequence<Arity>{});
+		register_random<double>(name, fn, std::make_index_sequence<Arity>{});
 	}
 
-#define CCMATH_BENCH_REGISTER_BINARY_PROFILE_SUITE(Module, Name, Suffix, Profile)                                                                              \
-	BENCHMARK(BM_##Module##_##Name##_std##Suffix##_##Profile);                                                                                                 \
-	BENCHMARK(BM_##Module##_##Name##_ccm##Suffix##_##Profile);
-
-#define CCMATH_BENCH_UNARY_COMPARE(Module, Name, StdBody, CcmBody)                                                                                             \
-	CCMATH_BENCH_IF_CT(CCMATH_BENCH_DECLARE_UNARY_SUITE(Module, Name, , StdBody, CcmBody))                                                                     \
-	CCMATH_BENCH_IF_CT(CCMATH_BENCH_REGISTER_UNARY_SUITE(Module, Name, ))
-
-#define CCMATH_BENCH_UNARY_COMPARE_PATHS(Module, Name, StdBody, CcmCtBody, CcmRtBody)                                                                          \
-	CCMATH_BENCH_IF_CT(CCMATH_BENCH_DECLARE_UNARY_SUITE(Module, Name, , StdBody, CcmCtBody))                                                                   \
-	CCMATH_BENCH_IF_CT(CCMATH_BENCH_REGISTER_UNARY_SUITE(Module, Name, ))                                                                                      \
-	CCMATH_BENCH_IF_RT(CCMATH_BENCH_DECLARE_UNARY_SUITE(Module, Name, _rt, StdBody, CcmRtBody))                                                                \
-	CCMATH_BENCH_IF_RT(CCMATH_BENCH_REGISTER_UNARY_SUITE(Module, Name, _rt))
-
-#define CCMATH_BENCH_BINARY_COMPARE(Module, Name, StdBody, CcmBody)                                                                                            \
-	CCMATH_BENCH_IF_CT(CCMATH_BENCH_DECLARE_BINARY_SUITE(Module, Name, , StdBody, CcmBody))                                                                    \
-	CCMATH_BENCH_IF_CT(CCMATH_BENCH_REGISTER_BINARY_SUITE(Module, Name, ))
-
-#define CCMATH_BENCH_BINARY_COMPARE_PATHS(Module, Name, StdBody, CcmCtBody, CcmRtBody)                                                                         \
-	CCMATH_BENCH_IF_CT(CCMATH_BENCH_DECLARE_BINARY_SUITE(Module, Name, , StdBody, CcmCtBody))                                                                  \
-	CCMATH_BENCH_IF_CT(CCMATH_BENCH_REGISTER_BINARY_SUITE(Module, Name, ))                                                                                     \
-	CCMATH_BENCH_IF_RT(CCMATH_BENCH_DECLARE_BINARY_SUITE(Module, Name, _rt, StdBody, CcmRtBody))                                                               \
-	CCMATH_BENCH_IF_RT(CCMATH_BENCH_REGISTER_BINARY_SUITE(Module, Name, _rt))
-
-#define CCMATH_BENCH_TERNARY_COMPARE(Module, Name, StdBody, CcmBody)                                                                                           \
-	CCMATH_BENCH_IF_CT(CCMATH_BENCH_DECLARE_TERNARY_SUITE(Module, Name, , StdBody, CcmBody))                                                                   \
-	CCMATH_BENCH_IF_CT(CCMATH_BENCH_REGISTER_TERNARY_SUITE(Module, Name, ))
-
-#define CCMATH_BENCH_TERNARY_COMPARE_PATHS(Module, Name, StdBody, CcmCtBody, CcmRtBody)                                                                        \
-	CCMATH_BENCH_IF_CT(CCMATH_BENCH_DECLARE_TERNARY_SUITE(Module, Name, , StdBody, CcmCtBody))                                                                 \
-	CCMATH_BENCH_IF_CT(CCMATH_BENCH_REGISTER_TERNARY_SUITE(Module, Name, ))                                                                                    \
-	CCMATH_BENCH_IF_RT(CCMATH_BENCH_DECLARE_TERNARY_SUITE(Module, Name, _rt, StdBody, CcmRtBody))                                                              \
-	CCMATH_BENCH_IF_RT(CCMATH_BENCH_REGISTER_TERNARY_SUITE(Module, Name, _rt))
-
-#define CCMATH_BENCH_UNARY_PROFILE(Module, Name, Profile, Value, StdBody, CcmBody)                                                                             \
-	CCMATH_BENCH_IF_CT(CCMATH_BENCH_DECLARE_UNARY_PROFILE_SUITE(Module, Name, , Profile, Value, StdBody, CcmBody))                                             \
-	CCMATH_BENCH_IF_CT(CCMATH_BENCH_REGISTER_UNARY_PROFILE_SUITE(Module, Name, , Profile))
-
-#define CCMATH_BENCH_UNARY_PROFILE_PATHS(Module, Name, Profile, Value, StdBody, CcmCtBody, CcmRtBody)                                                          \
-	CCMATH_BENCH_IF_CT(CCMATH_BENCH_DECLARE_UNARY_PROFILE_SUITE(Module, Name, , Profile, Value, StdBody, CcmCtBody))                                           \
-	CCMATH_BENCH_IF_CT(CCMATH_BENCH_REGISTER_UNARY_PROFILE_SUITE(Module, Name, , Profile))                                                                     \
-	CCMATH_BENCH_IF_RT(CCMATH_BENCH_DECLARE_UNARY_PROFILE_SUITE(Module, Name, _rt, Profile, Value, StdBody, CcmRtBody))                                        \
-	CCMATH_BENCH_IF_RT(CCMATH_BENCH_REGISTER_UNARY_PROFILE_SUITE(Module, Name, _rt, Profile))
-
-#define CCMATH_BENCH_BINARY_PROFILE(Module, Name, Profile, X, Y, StdBody, CcmBody)                                                                             \
-	CCMATH_BENCH_IF_CT(CCMATH_BENCH_DECLARE_BINARY_PROFILE_SUITE(Module, Name, , Profile, X, Y, StdBody, CcmBody))                                             \
-	CCMATH_BENCH_IF_CT(CCMATH_BENCH_REGISTER_BINARY_PROFILE_SUITE(Module, Name, , Profile))
-
-#define CCMATH_BENCH_BINARY_PROFILE_PATHS(Module, Name, Profile, X, Y, StdBody, CcmCtBody, CcmRtBody)                                                          \
-	CCMATH_BENCH_IF_CT(CCMATH_BENCH_DECLARE_BINARY_PROFILE_SUITE(Module, Name, , Profile, X, Y, StdBody, CcmCtBody))                                           \
-	CCMATH_BENCH_IF_CT(CCMATH_BENCH_REGISTER_BINARY_PROFILE_SUITE(Module, Name, , Profile))                                                                    \
-	CCMATH_BENCH_IF_RT(CCMATH_BENCH_DECLARE_BINARY_PROFILE_SUITE(Module, Name, _rt, Profile, X, Y, StdBody, CcmRtBody))                                        \
-	CCMATH_BENCH_IF_RT(CCMATH_BENCH_REGISTER_BINARY_PROFILE_SUITE(Module, Name, _rt, Profile))
-
-#define CCMATH_BENCH_DECLARE_UNARY_COMPARE(Module, Name, StdBody, CcmBody) CCMATH_BENCH_DECLARE_UNARY_SUITE(Module, Name, , StdBody, CcmBody)
-
-#define CCMATH_BENCH_REGISTER_UNARY_COMPARE(Module, Name) CCMATH_BENCH_REGISTER_UNARY_SUITE(Module, Name, )
-
-#define CCMATH_BENCH_DECLARE_BINARY_COMPARE(Module, Name, StdBody, CcmBody) CCMATH_BENCH_DECLARE_BINARY_SUITE(Module, Name, , StdBody, CcmBody)
-
-#define CCMATH_BENCH_REGISTER_BINARY_COMPARE(Module, Name) CCMATH_BENCH_REGISTER_BINARY_SUITE(Module, Name, )
-
-#define CCMATH_BENCH_DECLARE_TERNARY_COMPARE(Module, Name, StdBody, CcmBody) CCMATH_BENCH_DECLARE_TERNARY_SUITE(Module, Name, , StdBody, CcmBody)
-
-#define CCMATH_BENCH_REGISTER_TERNARY_COMPARE(Module, Name) CCMATH_BENCH_REGISTER_TERNARY_SUITE(Module, Name, )
+	inline int run_benchmarks(int argc, char ** argv)
+	{
+		benchmark::Initialize(&argc, argv);
+		if (benchmark::ReportUnrecognizedArguments(argc, argv))
+		{
+			return 1;
+		}
+		benchmark::RunSpecifiedBenchmarks();
+		benchmark::Shutdown();
+		return 0;
+	}
+} // namespace ccm::bench

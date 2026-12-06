@@ -1,0 +1,155 @@
+[
+  {
+    "name": "tgamma",
+    "symbol": "ccm::tgamma",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::tgamma(x);",
+    "oracle": "gamma"
+  },
+  {
+    "name": "tgammaf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::tgammaf(x);",
+    "oracle": "gamma"
+  },
+  {
+    "name": "tgammal",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::tgammal(x);",
+    "oracle": "gamma"
+  },
+  {
+    "name": "tgamma_i32",
+    "symbol": "ccm::tgamma",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": [[1,10]],
+    "ccm": "r0 = ccm::tgamma(x);",
+    "oracle": "gamma"
+  },
+  {
+    "name": "lgamma",
+    "symbol": "ccm::lgamma",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::lgamma(x);",
+    "oracle": "lgamma"
+  },
+  {
+    "name": "lgammaf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::lgammaf(x);",
+    "oracle": "lgamma"
+  },
+  {
+    "name": "lgammal",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::lgammal(x);",
+    "oracle": "lgamma"
+  },
+  {
+    "name": "lgamma_i32",
+    "symbol": "ccm::lgamma",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": [[1,10]],
+    "ccm": "r0 = ccm::lgamma(x);",
+    "oracle": "lgamma"
+  },
+  {
+    "name": "gamma",
+    "symbol": "ccm::gamma",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::gamma(x);",
+    "oracle": "gamma"
+  },
+  {
+    "name": "gamma_i32",
+    "symbol": "ccm::gamma",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": [[1,10]],
+    "ccm": "r0 = ccm::gamma(x);",
+    "oracle": "gamma"
+  },
+  {
+    "name": "lerp",
+    "symbol": "ccm::lerp",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T","T","T"],
+    "outputs": ["T"],
+    "domains": ["signed","signed","unit_positive"],
+    "ccm": "r0 = ccm::lerp(x, y, z);",
+    "oracle": "lerp",
+    "edge_rows": [[-1,1,0],[-1,1,0.5],[-1,1,1],[1,-1,0.75],[1,8,-0.5],[-2,4,1.5],[0,0,0.5],["-0",8,0],[2,2,0.5],[-1,0,1]],
+    "unavailable_overloads": [
+      {
+        "signature": "ccm::lerp(int,int,int)",
+        "reason": "The same-type overload instantiates isnan_gen with int, which fails its floating-point constraint."
+      },
+      {
+        "signature": "ccm::lerp(float,int,float)",
+        "reason": "Returns float, while std::lerp promotes these arguments to double."
+      }
+    ]
+  },
+  {
+    "name": "old_lerp",
+    "symbol": "ccm::old_lerp",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T","T","T"],
+    "outputs": ["T"],
+    "domains": ["signed","signed","unit_positive"],
+    "ccm": "r0 = ccm::old_lerp(x, y, z);",
+    "oracle": "lerp",
+    "edge_rows": [[-1,1,0],[-1,1,0.5],[-1,1,1],[1,-1,0.75],[1,8,-0.5],[-2,4,1.5],[0,0,0.5],["-0",8,0],[2,2,0.5],[-1,0,1]],
+    "deprecated": true
+  },
+  {
+    "name": "lerp_i32_i32_f64",
+    "symbol": "ccm::lerp",
+    "inputs": ["i32","i32","f64"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int","bounded_int","unit_positive"],
+    "ccm": "r0 = ccm::lerp(x, y, z);",
+    "oracle": "lerp",
+    "edge_rows": [[-1,1,0],[-1,1,0.5],[-1,1,1],[1,-1,0.75],[1,8,-0.5],[-2,4,1.5],[0,0,0.5],[2,2,0.5],[-1,0,1]]
+  },
+  {
+    "name": "lerp_f32_f64_ld",
+    "symbol": "ccm::lerp",
+    "inputs": ["f32","f64","ld"],
+    "outputs": ["ld"],
+    "domains": ["signed","signed","unit_positive"],
+    "ccm": "r0 = ccm::lerp(x, y, z);",
+    "oracle": "lerp",
+    "edge_rows": [[-1,1,0],[-1,1,0.5],[-1,1,1],[1,-1,0.75],[1,8,-0.5],[-2,4,1.5],[0,0,0.5],["-0",8,0],[2,2,0.5],[-1,0,1]]
+  },
+  {
+    "name": "old_lerp_i32",
+    "symbol": "ccm::old_lerp",
+    "inputs": ["i32","i32","i32"],
+    "outputs": ["i32"],
+    "domains": [[-8,8],[-8,8],[-2,3]],
+    "ccm": "r0 = ccm::old_lerp(x, y, z);",
+    "oracle": "lerp",
+    "edge_rows": [[-8,8,0],[-8,8,1],[0,4,-1],[1,2,2],[2,2,2]],
+    "deprecated": true
+  }
+]

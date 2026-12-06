@@ -1,0 +1,269 @@
+[
+  {
+    "name": "fpclassify",
+    "symbol": "ccm::fpclassify",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["i32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::fpclassify(x);",
+    "oracle": "fpclassify",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"]]
+  },
+  {
+    "name": "isfinite",
+    "symbol": "ccm::isfinite",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["bool"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::isfinite(x);",
+    "oracle": "isfinite",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"]]
+  },
+  {
+    "name": "isfinite_integer",
+    "symbol": "ccm::isfinite",
+    "inputs": ["i32"],
+    "outputs": ["bool"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::isfinite(x);",
+    "oracle": "isfinite",
+    "edge_rows": [[-16],[-1],[0],[1],[16]]
+  },
+  {
+    "name": "isinf",
+    "symbol": "ccm::isinf",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["bool"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::isinf(x);",
+    "oracle": "isinf",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"]]
+  },
+  {
+    "name": "isinf_integer",
+    "symbol": "ccm::isinf",
+    "inputs": ["i32"],
+    "outputs": ["bool"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::isinf(x);",
+    "oracle": "isinf",
+    "edge_rows": [[-16],[-1],[0],[1],[16]]
+  },
+  {
+    "name": "isnan",
+    "symbol": "ccm::isnan",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["bool"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::isnan(x);",
+    "oracle": "isnan",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"]]
+  },
+  {
+    "name": "isnan_integer",
+    "symbol": "ccm::isnan",
+    "inputs": ["i32"],
+    "outputs": ["bool"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::isnan(x);",
+    "oracle": "isnan",
+    "edge_rows": [[-16],[-1],[0],[1],[16]]
+  },
+  {
+    "name": "isnormal",
+    "symbol": "ccm::isnormal",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["bool"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::isnormal(x);",
+    "oracle": "isnormal",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"]]
+  },
+  {
+    "name": "isnormal_integer",
+    "symbol": "ccm::isnormal",
+    "inputs": ["i32"],
+    "outputs": ["bool"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::isnormal(x);",
+    "oracle": "isnormal",
+    "edge_rows": [[-16],[-1],[0],[1],[16]]
+  },
+  {
+    "name": "signbit",
+    "symbol": "ccm::signbit",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["bool"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::signbit(x);",
+    "oracle": "signbit",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"]]
+  },
+  {
+    "name": "signbit_integer",
+    "symbol": "ccm::signbit",
+    "inputs": ["i32"],
+    "outputs": ["bool"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::signbit(x);",
+    "oracle": "signbit",
+    "edge_rows": [[-16],[-1],[0],[1],[16]]
+  },
+  {
+    "name": "signbit_unsigned",
+    "symbol": "ccm::signbit",
+    "inputs": ["u32"],
+    "outputs": ["bool"],
+    "domains": ["degree_uint"],
+    "ccm": "r0 = ccm::signbit(x);",
+    "oracle": "signbit",
+    "edge_rows": [[0],[1],[8]]
+  },
+  {
+    "name": "isgreater",
+    "symbol": "ccm::isgreater",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T","T"],
+    "outputs": ["bool"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::isgreater(x, y);",
+    "oracle": "isgreater",
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]],
+    "unavailable_overloads": [{"signature": "isgreater(int, int)","reason": "The arithmetic overload calls itself with the same integral argument type and never reaches the floating-point overload."}]
+  },
+  {
+    "name": "isgreater_mixed",
+    "symbol": "ccm::isgreater",
+    "inputs": ["i32","f64"],
+    "outputs": ["bool"],
+    "domains": ["bounded_int","signed"],
+    "ccm": "r0 = ccm::isgreater(x, y);",
+    "oracle": "isgreater",
+    "edge_rows": [[-1,-1],[0,"-0"],[3,4],[4,3],[0,"inf"],[2,"nan"]]
+  },
+  {
+    "name": "isgreaterequal",
+    "symbol": "ccm::isgreaterequal",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T","T"],
+    "outputs": ["bool"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::isgreaterequal(x, y);",
+    "oracle": "isgreaterequal",
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]],
+    "unavailable_overloads": [{"signature": "isgreaterequal(int, int)","reason": "The arithmetic overload calls itself with the same integral argument type and never reaches the floating-point overload."}]
+  },
+  {
+    "name": "isgreaterequal_mixed",
+    "symbol": "ccm::isgreaterequal",
+    "inputs": ["i32","f64"],
+    "outputs": ["bool"],
+    "domains": ["bounded_int","signed"],
+    "ccm": "r0 = ccm::isgreaterequal(x, y);",
+    "oracle": "isgreaterequal",
+    "edge_rows": [[-1,-1],[0,"-0"],[3,4],[4,3],[0,"inf"],[2,"nan"]]
+  },
+  {
+    "name": "isless",
+    "symbol": "ccm::isless",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T","T"],
+    "outputs": ["bool"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::isless(x, y);",
+    "oracle": "isless",
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]],
+    "unavailable_overloads": [{"signature": "isless(int, int)","reason": "The arithmetic overload calls itself with the same integral argument type and never reaches the floating-point overload."}]
+  },
+  {
+    "name": "isless_mixed",
+    "symbol": "ccm::isless",
+    "inputs": ["i32","f64"],
+    "outputs": ["bool"],
+    "domains": ["bounded_int","signed"],
+    "ccm": "r0 = ccm::isless(x, y);",
+    "oracle": "isless",
+    "edge_rows": [[-1,-1],[0,"-0"],[3,4],[4,3],[0,"inf"],[2,"nan"]]
+  },
+  {
+    "name": "islessequal",
+    "symbol": "ccm::islessequal",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T","T"],
+    "outputs": ["bool"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::islessequal(x, y);",
+    "oracle": "islessequal",
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]],
+    "unavailable_overloads": [{"signature": "islessequal(int, int)","reason": "The arithmetic overload calls itself with the same integral argument type and never reaches the floating-point overload."}]
+  },
+  {
+    "name": "islessequal_mixed",
+    "symbol": "ccm::islessequal",
+    "inputs": ["i32","f64"],
+    "outputs": ["bool"],
+    "domains": ["bounded_int","signed"],
+    "ccm": "r0 = ccm::islessequal(x, y);",
+    "oracle": "islessequal",
+    "edge_rows": [[-1,-1],[0,"-0"],[3,4],[4,3],[0,"inf"],[2,"nan"]]
+  },
+  {
+    "name": "islessgreater",
+    "symbol": "ccm::islessgreater",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T","T"],
+    "outputs": ["bool"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::islessgreater(x, y);",
+    "oracle": "islessgreater",
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]],
+    "unavailable_overloads": [{"signature": "islessgreater(int, int)","reason": "The arithmetic overload calls itself with the same integral argument type and never reaches the floating-point overload."}]
+  },
+  {
+    "name": "islessgreater_mixed",
+    "symbol": "ccm::islessgreater",
+    "inputs": ["i32","f64"],
+    "outputs": ["bool"],
+    "domains": ["bounded_int","signed"],
+    "ccm": "r0 = ccm::islessgreater(x, y);",
+    "oracle": "islessgreater",
+    "edge_rows": [[-1,-1],[0,"-0"],[3,4],[4,3],[0,"inf"],[2,"nan"]]
+  },
+  {
+    "name": "isunordered",
+    "symbol": "ccm::isunordered",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T","T"],
+    "outputs": ["bool"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::isunordered(x, y);",
+    "oracle": "isunordered",
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
+  },
+  {
+    "name": "isunordered_mixed",
+    "symbol": "ccm::isunordered",
+    "inputs": ["i32","f64"],
+    "outputs": ["bool"],
+    "domains": ["bounded_int","signed"],
+    "ccm": "r0 = ccm::isunordered(x, y);",
+    "oracle": "isunordered",
+    "edge_rows": [[-1,-1],[0,"-0"],[3,4],[4,3],[0,"inf"],[2,"nan"]]
+  },
+  {
+    "name": "isunordered_integer",
+    "symbol": "ccm::isunordered",
+    "inputs": ["i32","i32"],
+    "outputs": ["bool"],
+    "domains": ["bounded_int","bounded_int"],
+    "ccm": "r0 = ccm::isunordered(x, y);",
+    "oracle": "isunordered",
+    "edge_rows": [[-2,3],[0,0],[5,-6]]
+  }
+]

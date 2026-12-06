@@ -74,7 +74,7 @@ namespace ccm::_internal::gen
 		{
 			if (support::is_constant_evaluated())
 			{
-				return impl::wide_remainder(x, y, nullptr);
+				return _internal::impl::wide_remainder(x, y, nullptr);
 			}
 		}
 

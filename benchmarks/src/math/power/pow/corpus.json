@@ -1,0 +1,226 @@
+{
+  "source_archive": "ccmath-pow-runtime-with-methodology.zip",
+  "source_archive_sha256": "2a1e0f9f90d79b77e733d76b8f4906608dd0d52cfdeabb7bb982488f06ae3cc7",
+  "source_manifest": "runtime-pow-benchmark/data/manifest.json",
+  "source_manifest_sha256": "2d99af28cfe7d28d1c0f8a39d31e2d213aeab74d97929daa6ad84cc40458def3",
+  "prng": "SplitMix64; top 53 bits for [0,1), rejection sampling for bounded integers",
+  "timed_n": 4096,
+  "layout": "little-endian IEEE 754 x[n] followed by y[n]; no header or padding",
+  "input_rounding": "nearest, ties to even; integer exclusions checked after precision conversion",
+  "selection": "fixed before runtime outputs or timings; no implementation-dependent filtering",
+  "profiles": {
+    "ordinary": "x uniform [0.25,4), y uniform [-4,4) conditioned on noninteger y",
+    "large_exponents": "x uniform [1,1.001), y uniform [700,5000) conditioned on noninteger y",
+    "wide_range": "x=m*2^e; m uniform [1,2); integer e uniform [-100,100] for f64, [-10,10] for f32; y uniform [-8,8) conditioned on noninteger y",
+    "integer_exponents": "x uniform [0.25,4); y balanced exactly over -16..-1 and 1..16, represented in target floating type",
+    "fixed_3": "x uniform [0.25,4); y=3, known at compile time for every implementation",
+    "fixed_7": "x uniform [0.25,4); y=7, known at compile time for every implementation"
+  },
+  "datasets": [
+    {
+      "precision": "f64",
+      "profile": "ordinary",
+      "seed": 2026120507,
+      "n": 4096,
+      "bytes_per_value": 8,
+      "known_exponent": null,
+      "binary_file": "f64_ordinary.bin",
+      "binary_sha256": "262f269f26dd64bcf46578c564d49cebef1dbf1ee2a8eb1d5fc100318944e748",
+      "category_counts": {
+        "ordinary": 4096
+      }
+    },
+    {
+      "precision": "f64",
+      "profile": "large_exponents",
+      "seed": 2026120544,
+      "n": 4096,
+      "bytes_per_value": 8,
+      "known_exponent": null,
+      "binary_file": "f64_large_exponents.bin",
+      "binary_sha256": "0de06471811ba49d6eecb2f80e9acd5c5b4d64f4c995a4acde08e9ba15fc09f2",
+      "category_counts": {
+        "large_exponents": 4096
+      }
+    },
+    {
+      "precision": "f64",
+      "profile": "wide_range",
+      "seed": 2026120581,
+      "n": 4096,
+      "bytes_per_value": 8,
+      "known_exponent": null,
+      "binary_file": "f64_wide_range.bin",
+      "binary_sha256": "ec530e2ee6e6d87cec18b0e9f7a5dce6ff96e8357775df1e0a7e71a4502478af",
+      "category_counts": {
+        "wide_range": 4096
+      }
+    },
+    {
+      "precision": "f64",
+      "profile": "integer_exponents",
+      "seed": 2026120618,
+      "n": 4096,
+      "bytes_per_value": 8,
+      "known_exponent": null,
+      "binary_file": "f64_integer_exponents.bin",
+      "binary_sha256": "50adb02758709a88320121020d64c1b83a60e4740e90a693c100ac5683cbb811",
+      "category_counts": {
+        "integer_exponents": 4096
+      }
+    },
+    {
+      "precision": "f64",
+      "profile": "fixed_3",
+      "seed": 2026120655,
+      "n": 4096,
+      "bytes_per_value": 8,
+      "known_exponent": 3,
+      "binary_file": "f64_fixed_3.bin",
+      "binary_sha256": "55c5d7d038957afb7a1ba04bea811d1683c0d2f48f571ef17a0eb4db9faf6c5f",
+      "category_counts": {
+        "fixed_3": 4096
+      }
+    },
+    {
+      "precision": "f64",
+      "profile": "fixed_7",
+      "seed": 2026120692,
+      "n": 4096,
+      "bytes_per_value": 8,
+      "known_exponent": 7,
+      "binary_file": "f64_fixed_7.bin",
+      "binary_sha256": "e7b81d9b36fddb1979f2dbe5c4984b9fb36c136ecf02d68a5a4d0b9fcde6bf2c",
+      "category_counts": {
+        "fixed_7": 4096
+      }
+    },
+    {
+      "precision": "f64",
+      "profile": "accuracy_edges",
+      "seed": 2026121506,
+      "n": 2949,
+      "bytes_per_value": 8,
+      "known_exponent": null,
+      "binary_file": "f64_accuracy_edges.bin",
+      "binary_sha256": "299c002b1cecbb8d5086d5314bb5ccd91128ccff569c36e866ab3c354d57bb99",
+      "category_counts": {
+        "curated_regression": 66,
+        "near_one_large_exponents": 88,
+        "negative_base_parity": 108,
+        "power_of_two_range_boundary": 40,
+        "random_full_normal_range": 512,
+        "random_near_one": 512,
+        "random_negative_domain": 512,
+        "random_negative_integer": 512,
+        "range_boundary": 24,
+        "special_cross_product": 575
+      },
+      "categories_file": "f64_accuracy_edges.categories.txt",
+      "categories_sha256": "fb00096cb816ad6416163168262586ff206b02ff700f5c69ebc5d8c4c373d964",
+      "source_bits_sha256": "65b32cfaba98339347163f9d92ae3184d7c8860aac996a0373dadbbbfcf9d2e6"
+    },
+    {
+      "precision": "f32",
+      "profile": "ordinary",
+      "seed": 2026121507,
+      "n": 4096,
+      "bytes_per_value": 4,
+      "known_exponent": null,
+      "binary_file": "f32_ordinary.bin",
+      "binary_sha256": "90ae1caf322721196c5623c0f083463cccdaf8e66310b6f213db18bc54a5ace5",
+      "category_counts": {
+        "ordinary": 4096
+      }
+    },
+    {
+      "precision": "f32",
+      "profile": "large_exponents",
+      "seed": 2026121544,
+      "n": 4096,
+      "bytes_per_value": 4,
+      "known_exponent": null,
+      "binary_file": "f32_large_exponents.bin",
+      "binary_sha256": "9b1ef1b8151ff00a09a6ec68c4406a09b3988a48b73622a60432afd826196e98",
+      "category_counts": {
+        "large_exponents": 4096
+      }
+    },
+    {
+      "precision": "f32",
+      "profile": "wide_range",
+      "seed": 2026121581,
+      "n": 4096,
+      "bytes_per_value": 4,
+      "known_exponent": null,
+      "binary_file": "f32_wide_range.bin",
+      "binary_sha256": "b71caa3d26a765ae370ac279f576f059df0d4be58ac335a9a8119cc2d63abff3",
+      "category_counts": {
+        "wide_range": 4096
+      }
+    },
+    {
+      "precision": "f32",
+      "profile": "integer_exponents",
+      "seed": 2026121618,
+      "n": 4096,
+      "bytes_per_value": 4,
+      "known_exponent": null,
+      "binary_file": "f32_integer_exponents.bin",
+      "binary_sha256": "ef5e19e9d6fda7268398419b0292813494ebc444ac959c248e40c579ec660172",
+      "category_counts": {
+        "integer_exponents": 4096
+      }
+    },
+    {
+      "precision": "f32",
+      "profile": "fixed_3",
+      "seed": 2026121655,
+      "n": 4096,
+      "bytes_per_value": 4,
+      "known_exponent": 3,
+      "binary_file": "f32_fixed_3.bin",
+      "binary_sha256": "4b0c302178ffeb125025b24c28c4159c3e5a27fe7c0e2b6616cfb5417a93f082",
+      "category_counts": {
+        "fixed_3": 4096
+      }
+    },
+    {
+      "precision": "f32",
+      "profile": "fixed_7",
+      "seed": 2026121692,
+      "n": 4096,
+      "bytes_per_value": 4,
+      "known_exponent": 7,
+      "binary_file": "f32_fixed_7.bin",
+      "binary_sha256": "6830bbada690a6f3f305d42b49ea9919db14a03dce5935619f17ff7e0cb60599",
+      "category_counts": {
+        "fixed_7": 4096
+      }
+    },
+    {
+      "precision": "f32",
+      "profile": "accuracy_edges",
+      "seed": 2026122506,
+      "n": 2883,
+      "bytes_per_value": 4,
+      "known_exponent": null,
+      "binary_file": "f32_accuracy_edges.bin",
+      "binary_sha256": "4815f6e2b93a30ce7abf864d73325802ffb2c374efde8b27ce941e76d84299ea",
+      "category_counts": {
+        "near_one_large_exponents": 88,
+        "negative_base_parity": 108,
+        "power_of_two_range_boundary": 40,
+        "random_full_normal_range": 512,
+        "random_near_one": 512,
+        "random_negative_domain": 512,
+        "random_negative_integer": 512,
+        "range_boundary": 24,
+        "special_cross_product": 575
+      },
+      "categories_file": "f32_accuracy_edges.categories.txt",
+      "categories_sha256": "b494e8e658d41d4becdf334f2e57f1e22cea7526d783111988725d7f12816299",
+      "source_bits_sha256": "45d4e5bc5fdba1769e32b5a229cb53b7abeea2e548563e2ae6b2fb574a85d741"
+    }
+  ]
+}
