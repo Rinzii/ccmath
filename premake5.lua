@@ -29,6 +29,13 @@ newoption {
 }
 
 newoption {
+    trigger = "ccmath-disable-permissive-errno-constants",
+    description = "Reject constant expressions that signal an error through errno (runtime errno handling is unchanged)",
+    allowed = { { "true", "Enable" }, { "false", "Disable" } },
+    default = "false",
+}
+
+newoption {
     trigger = "ccmath-disable-fenv",
     description = "Disable explicit ccmath host-fenv access: drop every <cfenv> and <fenv.h> include, assume round-to-nearest for ccmath routing, and perform no explicit ccmath fp-exception signaling (ordinary arithmetic may still set hardware flags)",
     allowed = { { "true", "Enable" }, { "false", "Disable" } },
@@ -134,6 +141,10 @@ function ccmath.defines()
 
     if _ccmath_option_enabled("ccmath-disable-errno", false) then
         table.insert(defs, "CCM_CONFIG_DISABLE_ERRNO")
+    end
+
+    if _ccmath_option_enabled("ccmath-disable-permissive-errno-constants", false) then
+        table.insert(defs, "CCM_CONFIG_DISABLE_PERMISSIVE_ERRNO_CONSTANTS")
     end
 
     if _ccmath_option_enabled("ccmath-disable-fenv", false) then

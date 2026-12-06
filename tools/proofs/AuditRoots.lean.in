@@ -1,0 +1,27 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Lean
+import @module@
+
+open Lean Elab Command
+
+run_cmd do
+  let env ← getEnv
+  let some idx := env.getModuleIdx? `@module@ | throwError "module not loaded"
+  let requested := (← IO.FS.lines "requested").toList
+  let mut roots := #[]
+  for decl in env.header.moduleData[idx.toNat]!.constants do
+    if decl.isTheorem && env.getModuleIdxFor? decl.name == some idx &&
+        !isPrivateName decl.name && !decl.name.isInternalDetail then
+      let name := decl.name.toString
+      if requested.isEmpty || requested.contains name then
+        let axioms ← collectAxioms decl.name
+        let forbidden := axioms.filter fun a => ![``propext, ``Classical.choice, ``Quot.sound].contains a
+        unless forbidden.isEmpty do
+          throwError "{name} depends on unapproved axioms: {forbidden}"
+        roots := roots.push name
+
+  for name in requested do
+    unless roots.contains name do
+      throwError "{name} is not a public theorem of @module@"
+
+  IO.FS.writeFile "roots" (String.intercalate "\n" roots.qsortOrd.toList)

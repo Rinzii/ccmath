@@ -11,13 +11,16 @@
 #include "ccmath/__internal/support/bits.hpp"
 #include "ccmath/ccmath.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
+#include "pow_rounding.hpp"
 #include "utils/conformance_suite.hpp"
+#include "utils/fenv_fixture.hpp"
 #include "utils/test_runtime.hpp"
 #include "utils/ulp_suite.hpp"
 #include "utils/worst_case_samples.hpp"
 
 #include <gtest/gtest.h>
 
+#include <cerrno>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -44,7 +47,7 @@ namespace
 
 TEST(CcmathPowerTests, PowFloatingOverloadsAreConstexpr)
 {
-#if CCMATH_SUPPORTS_DEEP_CONSTEXPR
+#if CCMATH_TEST_CONSTEXPR_MULTIWORD_MUL
 	static_assert(ccm::pow(2.0, 3.0) == 8.0, "ccm::pow must be usable in constant evaluation");
 
 	#if defined(CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL) && !defined(CCM_CONFIG_DETERMINISTIC) && !defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT64) &&              \
@@ -59,10 +62,47 @@ TEST(CcmathPowerTests, PowFloatingOverloadsAreConstexpr)
 	#endif
 #endif
 	static_assert(ccm::powf(2.0F, 3.0F) == 8.0F, "ccm::powf must be usable in constant evaluation");
-#if !CCMATH_SUPPORTS_DEEP_CONSTEXPR
+
+#if !CCMATH_TEST_CONSTEXPR_MULTIWORD_MUL
 	EXPECT_EQ(ccm::pow(2.0, 3.0), 8.0);
 	EXPECT_EQ(ccm::powl(2.0L, 3.0L), 8.0L);
 #endif
+}
+
+#ifdef CCM_CONFIG_DISABLE_ERRNO
+TEST(CcmathPowerTests, PowPolePreservesErrnoWhenDisabled)
+{
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+	ASSERT_EQ(std::fesetround(FE_TONEAREST), 0);
+	const int saved_errno	 = errno;
+	errno					 = EDOM;
+	const double result		 = ccm::pow(runtime_value(0.0), runtime_value(-3.0));
+	const int observed_errno = errno;
+	errno					 = saved_errno;
+
+	EXPECT_EQ(result, std::numeric_limits<double>::infinity());
+	EXPECT_EQ(observed_errno, EDOM);
+}
+#endif
+
+TEST(CcmathPowerTests, PowFourthRootBelowBinadeBoundary)
+{
+	const ccm::test::ScopedRoundingMode nearest(FE_TONEAREST);
+	if (!nearest.active())
+	{
+		GTEST_SKIP() << "nearest-even rounding is unavailable";
+	}
+
+	constexpr double base  = 0x1.ffffffffffffep-1005;
+	constexpr double lower = 0x1.fffffffffffffp-252;
+	constexpr double upper = 0x1p-251;
+
+	// The fourth root is below the midpoint. On arm64 macOS, libm has returned upper instead of lower in round-to-nearest.
+#if CCMATH_TEST_CONSTEXPR_MULTIWORD_MUL
+	static_assert(ccm::pow(base, 0.25) == (ccm::_internal::support::fenv::constant_eval_rounding_mode() == CCM_FE_UPWARD ? upper : lower));
+#endif
+	ccm::test::ExpectPowRounding(base, 0.25, FE_TONEAREST, lower, lower, upper);
 }
 
 // [cmath.syn]: Named C compatibility entry points have standard signatures.
@@ -353,6 +393,7 @@ TEST(CcmathPowerTests, PowNaNPropagation)
 	// pow(NaN, 0) = 1 (already covered above, but verify NaN doesn't propagate)
 	EXPECT_EQ(ccm::pow(nan, 0.0), 1.0);
 	EXPECT_EQ(ccm::pow(nan, -0.0), 1.0);
+
 	// pow(1, NaN) = 1 (already covered above)
 	EXPECT_EQ(ccm::pow(1.0, nan), 1.0);
 }
@@ -549,7 +590,7 @@ TEST(CcmathPowerTests, PowNegativeOneExponentMatchesDivision)
 TEST(CcmathPowerTests, PowSpecialCasesConstexpr)
 {
 	// pow(x, 0) = 1
-#if CCMATH_SUPPORTS_DEEP_CONSTEXPR
+#if CCMATH_TEST_CONSTEXPR_MULTIWORD_MUL
 	static_assert(ccm::pow(2.0, 0.0) == 1.0);
 	static_assert(ccm::pow(-2.0, 0.0) == 1.0);
 	static_assert(ccm::pow(0.0, 0.0) == 1.0);
@@ -571,7 +612,7 @@ TEST(CcmathPowerTests, PowSpecialCasesConstexpr)
 	static_assert(ccm::powf(2.0F, 1.0F) == 2.0F);
 	static_assert(ccm::powf(2.0F, 10.0F) == 1024.0F);
 
-#if !CCMATH_SUPPORTS_DEEP_CONSTEXPR
+#if !CCMATH_TEST_CONSTEXPR_MULTIWORD_MUL
 	EXPECT_EQ(ccm::pow(2.0, 0.0), 1.0);
 	EXPECT_EQ(ccm::pow(2.0, 10.0), 1024.0);
 	EXPECT_EQ(ccm::powl(2.0L, 0.0L), 1.0L);

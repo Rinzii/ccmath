@@ -15,6 +15,7 @@
 #include "ccmath/math/misc/__gamma/gamma_impl.hpp"
 #include "ccmath/math/misc/__gamma/policy.hpp"
 
+#include <limits>
 #include <type_traits>
 
 namespace ccm
@@ -43,9 +44,9 @@ namespace ccm
 		{
 			reference = _internal::gamma_double(num);
 		}
-		else if constexpr (std::is_same_v<T, long double>)
+		else if constexpr (std::numeric_limits<T>::max_exponent > std::numeric_limits<double>::max_exponent)
 		{
-			reference = static_cast<long double>(_internal::gamma_double(static_cast<double>(num)));
+			reference = _internal::gamma_wide(num);
 		}
 		else
 		{

@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+dieonerrormode = on!;
+prec = 320!;
+display = hexadecimal!;
+procedure column(i) { return parse("[|" @ __argv[i] @ "|]"); };
+procedure require(ok, why) { if ok != true then { print(why); quit; }; };
+r2 = column(0); lr2 = column(1); ks = column(2);
+zmax = parse(__argv[9]);
+width = 0x1.00000000004p-1;
+lo = 0; hi = 0; terr = 0;
+for j from 0 to 192 do {
+    r = round(r2[j], D, RN); h = round(lr2[2*j+1], D, RN); l = round(lr2[2*j], D, RN);
+    require(0.99 <= r && r <= 1.01 && floor(r*2^16) == r*2^16, "FAIL R2 grid");
+    require(abs(h) <= 2^-6 && abs(l) <= 2^-60, "FAIL LOG2_R2_DD limbs");
+    d = [(j-64-width)*2^-14;(j-64+width)*2^-14];
+    v = r*(1+d)-1; lo = min(lo,inf(v)); hi = max(hi,sup(v));
+    terr = max(terr,sup(abs(h+l+log2([r;r]))));
+};
+require(-2^-14 <= lo && hi <= 2^-14 && terr <= 2^-110, "FAIL second reduction");
+p = 0;
+for i from 5 to 0 by -1 do {
+    h = round(ks[2*i],D,RN); l = round(ks[2*i+1],D,RN);
+    require(abs(h) >= 0.125 && abs(h) <= 1.5 && abs(l) <= 2^-53, "FAIL log polynomial limb");
+    p = (h+l) + x*p;
+};
+// The directed index can select either neighbor near a tie. Use the actual hull.
+b = sup(supnorm(x*p, log2(1+x), [lo;hi], relative, 1b-20));
+require(b >= 0 && b < 2^-90, "FAIL accurate log approximation");
+
+rd = column(3); lr1 = column(4); fast = column(5);
+require(fast[0] >= 1.44 && fast[0] <= 1.45, "FAIL log linear term");
+fp = 0;
+for i from 6 to 0 by -1 do {
+    c = round(fast[i],D,RN); require(abs(c) <= 2, "FAIL fast coefficient"); fp = c + x*fp;
+};
+fr = sup(supnorm(x*fp, log2(1+x), [-2^-8;2^-7], relative, 1b-20));
+require(fr >= 0 && fr*sup(abs(log2(1+[-2^-8;2^-7]))) <= 2^-56, "FAIL fast log polynomial");
+ft = 0;
+for i from 0 to 127 do {
+    r = round(rd[i],D,RN); h = round(lr1[3*i+2],D,RN);
+    m = round(lr1[3*i+1],D,RN); l = round(lr1[3*i],D,RN);
+    ft = max(ft,sup(abs(h+m+l+log2([r;r]))));
+    require(0 <= h && h <= 1 && floor(h*2^20) == h*2^20 && abs(m) <= 2^-21 && abs(l) <= 2^-74, "FAIL first row limbs");
+};
+require(ft <= 2^-92 && 2^-56+ft <= 2^-55, "FAIL fast logarithm budget");
+// If |log2(base)| <= 2^-26, normalization is in one of the two buckets adjacent to one.
+small = 2^([-2^-26;2^-26]);
+require(inf(small)>1-2^-25 && sup(small)<1+2^-25, "FAIL near-one normalization");
+require(rd[0]==1 && rd[127]==1/2 && lr1[0]==0 && lr1[1]==0 && lr1[2]==0 &&
+        lr1[381]==0 && lr1[382]==0 && lr1[383]==1, "FAIL near-one first bucket");
+require(r2[64]==1 && lr2[128]==0 && lr2[129]==0 && 2^-25*2^14 + width < 1, "FAIL near-one second bucket");
+// Both log expansions represent ex-log2(RD)-log2(R2)+log2(1+v), v=R2*(1+dx)-1.
+require(2^-96 + 2^-14*2^-95 <= 2^-95, "FAIL Horner step");
+require(2^-108+2^-14*2^-95+b*sup(abs(log2(1+[lo;hi]))) + ft+terr + 2^-69+2^-55+2^-41 <= 2^-40,
+        "FAIL general accurate logarithm budget");
+require(2^-121+2^-25*2^-95+b*sup(abs(log2(1+[-2^-25;2^-25])))+2*2^-119 <= 2^-74 &&
+        fr*sup(abs(log2(1+[-2^-25;2^-25]))) <= 2^-75, "FAIL near-one log budget");
+require(2^-49*(1+2^-14+2^-28+1+2^-14) <= 2^-46, "FAIL fast Horner accumulation");
+
+// On a normal table limb, adjusting its biased exponent by k is exact scaling by 2^k.
+et = column(6); ec = column(7); eb = column(8);
+for c in ec do require(c==round(c,D,RN), "FAIL nonrepresentable exp literal");
+require(zmax <= 0.501 && length(eb)==10, "FAIL exp Horner domain");
+require(abs(round(ec[18],D,RN)) <= 2^(eb[9]) && abs(round(ec[19],D,RN)) <= 2^(eb[9]-50), "FAIL exp Horner seed");
+ee = 0;
+for i from 8 to 0 by -1 do ee = 2^(eb[i]-99)+zmax*ee;
+require(ee < 2^-96, "FAIL exp Horner roundoff");
+rt = 0;
+for i from 0 to 63 do {
+    h = round(et[3*i+2],D,RN); l = round(et[3*i+1],D,RN);
+    require(1 <= h && h < 2 && abs(l) <= 2^-53 &&
+            ((i==0 && l==0) || (i!=0 && abs(l)>=2^-80)), "FAIL exp table scale");
+    for limb in [|h,l|] do if limb!=0 then {
+        mag = abs(limb); e = exponent(mag)+precision(mag)-1;
+        fraction = (mag/2^e-1)*2^52;
+        require(floor(fraction)==fraction && fraction>=0 && fraction<2^52, "FAIL limb encoding");
+        bits = (1023+e)*2^52+fraction;
+        if limb<0 then bits = bits-2^63;
+        require(bits-579*2^52 >= -2^63 && bits+578*2^52 < 2^63 && e-579>=-1022 && e+578<=1023,
+                "FAIL signed exponent-field addition");
+    };
+    rt = max(rt,sup(abs((h+l)/2^([i;i]/64)-1)));
+};
+require(rt <= 2^-99 && inf(2^([0;0]/64))==1 && sup(2^([63;63]/64))*(1+rt)<2 &&
+        sup(2^([-zmax;zmax]/64))<1.05, "FAIL exp table magnitude");
+
+// A band spans sixteen integer exponents. The tail is included in the signed value.
+// Allow for the DD polynomial, table and arithmetic errors relative to 2^k.
+require(2^(-96+16) + 2*(ee+2^-95) + 2.1*rt < 2^-79, "FAIL reconstruction before collapse");
+print("Exp DD evaluation:",ee,"table relative error:",rt);
+
+print("Second residual:",lo,hi,"relative log approximation:",b,"table error:",terr);
+print("PASS accurate tables");
+quit;

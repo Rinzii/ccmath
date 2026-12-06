@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "ccmath/__internal/support/fp/range_result.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/trig/__sin/builtin.hpp"
 #include "ccmath/math/trig/__sin/kernel.hpp"
@@ -32,6 +33,11 @@ namespace ccm
 		if (!_internal::support::is_constant_evaluated())
 		{
 			return _internal::rt::sin_rt(num);
+		}
+
+		if (_internal::support::fp::constant_inexact_subnormal(num))
+		{
+			return num;
 		}
 
 		const T reference = _internal::gen::sin_gen(num);

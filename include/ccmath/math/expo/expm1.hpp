@@ -40,6 +40,11 @@ namespace ccm
 		}
 
 		const T reference = _internal::gen::expm1_gen(num);
+		if (num < T(-64))
+		{
+			return reference;
+		}
+
 		if constexpr (_internal::builtin::has_constexpr_expm1<T>)
 		{
 			if (_internal::builtin::can_fold(reference, num))

@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# Each Fast2Sum is modeled as three rounded operations. No operand-order assumption is needed.
+@rnd = float<ieee_64,@mode@>;
+a = rnd(aa); b = rnd(bb); c = rnd(cc); y = rnd(yy);
+h = rnd(a+b); t = rnd(h-a); l = rnd(b-t);
+g = rnd(h+c); v = rnd(g-h); w = rnd(c-v);
+lx = rnd(w+rnd(l+tail));
+f = rnd(y*g);
+lo = rnd(@inner@(y*lx)+e);
+
+# On the fast branch the *rounded product* f is guarded, not y times the true logarithm.
+{ a in [-1075,1025] /\ b in [-1b-5,1b-5] /\ c in [-1b-6,1b-6] /\ tail in [-1b-74,1b-74] /\
+  y in [-32768,32768] /\ f in [-32768,32768] ->
+  g in [-1076,1076] /\ rnd(y*g-f) in [-1b-35,1b-35] /\
+  (e in [-1b-35,1b-35] -> lo in [-1b-30,1b-30]) }
+
+b-t -> -((t-(h-a))+(h-(a+b)));
+h-a -> b+(h-(a+b));
+c-v -> -((v-(g-h))+(g-(h+c)));
+g-h -> c+(g-(h+c));
+$ y in (-1024,1024);

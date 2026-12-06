@@ -11,6 +11,7 @@
 #pragma once
 
 #include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
+#include "ccmath/__internal/support/fp/range_result.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/trig/__atan/builtin.hpp"
 #include "ccmath/math/trig/__atan/policy.hpp"
@@ -32,6 +33,11 @@ namespace ccm
 		if (!_internal::support::is_constant_evaluated())
 		{
 			return _internal::rt::atan_rt(num);
+		}
+
+		if (_internal::support::fp::constant_inexact_subnormal(num))
+		{
+			return num;
 		}
 
 		T reference{};

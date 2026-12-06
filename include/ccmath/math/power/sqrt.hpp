@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "ccmath/__internal/support/fenv/fenv_support.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/power/__sqrt/builtin.hpp"
 #include "ccmath/math/power/__sqrt/kernel.hpp"
@@ -34,6 +35,11 @@ namespace ccm
 		if (!_internal::support::is_constant_evaluated())
 		{
 			return _internal::rt::sqrt_rt<T>(num);
+		}
+
+		if (num < T(0))
+		{
+			_internal::support::fenv::set_errno_if_required(EDOM);
 		}
 
 		const T reference = _internal::gen::sqrt_gen<T>(num);

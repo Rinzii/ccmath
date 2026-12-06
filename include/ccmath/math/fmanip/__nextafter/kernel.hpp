@@ -212,6 +212,28 @@ namespace ccm::_internal::gen
 	}
 #endif
 
+	template <typename T, typename U>
+	constexpr T nextafter_with_errno(T from, U to)
+	{
+		if (!support::is_constant_evaluated())
+		{
+			return nextafter_gen(from, to);
+		}
+
+#ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT80
+		const T result = std::is_same_v<T, long double> ? static_cast<T>(nextafter(static_cast<long double>(from), to)) : nextafter_gen(from, to);
+#else
+		const T result = nextafter_gen(from, to);
+#endif
+		const support::fp::FPBits<T> bits(result);
+		if ((bits.is_inf() || bits.is_subnormal()) && static_cast<U>(from) != to)
+		{
+			support::fenv::set_errno_if_required(ERANGE);
+		}
+
+		return result;
+	}
+
 } // namespace ccm::_internal::gen
 
 /// \endcond

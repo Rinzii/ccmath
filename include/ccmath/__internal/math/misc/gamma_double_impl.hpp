@@ -22,6 +22,7 @@
 #include "ccmath/__internal/support/fenv/host_fenv.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/__internal/support/fp/nearest_integer.hpp"
+#include "ccmath/__internal/support/fp/range_result.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/__internal/support/multiply_add.hpp"
 #include "ccmath/math/nearest/__floor/kernel.hpp"
@@ -139,6 +140,11 @@ namespace ccm::_internal::impl
 
 		if (CCM_UNLIKELY(x <= 0x1p-53 && x >= -0x1p-53))
 		{
+			if (support::is_constant_evaluated() && xbits.abs().get_val() <= 0x1p-1024)
+			{
+				return support::fp::constant_overflow<double>(xbits.sign());
+			}
+
 			const double d = ((data::k_tiny_a - data::k_tiny_b * x) * x) - data::k_tiny_c;
 			const double f = (1.0 / x) + d;
 			if (CCM_UNLIKELY(fp_bits(f).is_inf()))
@@ -154,16 +160,22 @@ namespace ccm::_internal::impl
 			return f;
 		}
 
-		if (CCM_UNLIKELY(!xbits.is_neg() && x >= 171.6263688021478))
+		if (CCM_UNLIKELY(!xbits.is_neg() && (support::is_constant_evaluated() ? x >= 0x1.573fae561f648p7 : x >= 171.6263688021478)))
 		{
 			support::fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
+			if (support::is_constant_evaluated())
+			{
+				return support::fp::constant_overflow<double>();
+			}
+
 			support::fenv::set_errno_if_required(ERANGE);
 			return fp_bits::inf().get_val();
 		}
 
 		if (CCM_UNLIKELY(detail::is_integer(x)))
 		{
-			const auto k = static_cast<std::int32_t>(support::is_constant_evaluated() ? gen::floor_gen(x) : rt::floor_rt(x));
+			// Negative integers are domain errors even when their magnitude does not fit in int32_t.
+			const auto k = support::is_constant_evaluated() ? (xbits.is_neg() ? 0 : static_cast<std::int32_t>(x)) : static_cast<std::int32_t>(rt::floor_rt(x));
 			if (xbits.is_neg())
 			{
 				support::fenv::raise_except_if_required(CCM_FE_INVALID);
@@ -177,8 +189,45 @@ namespace ccm::_internal::impl
 			}
 		}
 
+		if (support::is_constant_evaluated() && x < -168.0)
+		{
+			// Beyond 256, the factorial dominates even the reciprocal of the smallest binary64 distance to a pole.
+			if (x < -256.0)
+			{
+				const auto magnitude = static_cast<std::int64_t>(-x);
+				return support::fp::constant_underflow<double>((magnitude & 1) == 0 ? types::Sign::NEG : types::Sign::POS);
+			}
+
+			// Split the existing recurrence so the denominator stays below 256^128 and only the final quotient can be tiny.
+			double denominator = x;
+			for (int j = 1; j < 128; ++j)
+			{
+				denominator *= x + j;
+			}
+
+			const double result = gamma_double_impl(x + 128.0) / denominator;
+			if (fp_bits(result).is_zero())
+			{
+				return support::fp::constant_underflow<double>(fp_bits(result).sign());
+			}
+
+			if (fp_bits(result).is_subnormal())
+			{
+				support::fenv::set_errno_if_required(ERANGE);
+			}
+
+			return result;
+		}
+
 		double w{};
-		const double f		= detail::gamma_reduce(x, w);
+		const double f = detail::gamma_reduce(x, w);
+
+		// The polynomial can overshoot at the last finite arguments. The input cutoff above already excluded genuine overflow.
+		if (support::is_constant_evaluated() && x > 171.0 && (f * 0.5) * w >= 0x1p1023)
+		{
+			return fp_bits::max_normal().get_val();
+		}
+
 		const double result = f * w;
 		if (CCM_UNLIKELY(fp_bits(result).is_inf()))
 		{

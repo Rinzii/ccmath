@@ -1,0 +1,43 @@
+# Copyright (c) CCMath contributors
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+cmake_minimum_required(VERSION 3.18)
+
+file(READ "${CMAKE_CURRENT_LIST_DIR}/../../../../../include/ccmath/__internal/types/double_double.hpp" source)
+string(REGEX REPLACE "/\\*([^*]|\\*+[^*/])*\\*+/|//[^\n]*" " " source "${source}")
+string(REGEX REPLACE "[ \t\r\n]+" " " source "${source}")
+string(FIND "${source}" "constexpr DoubleDouble split(" start)
+string(FIND "${source}" "constexpr DoubleDouble exact_add(" end)
+if(start LESS 0 OR end LESS_EQUAL start)
+    message(FATAL_ERROR "Cannot locate the constexpr FMA implementation in double_double.hpp")
+endif()
+math(EXPR length "${end} - ${start}")
+string(SUBSTRING "${source}" ${start} ${length} circuit)
+
+# Keep the code pin independent of the four numeric inputs checked by Sollya.
+foreach(name IN ITEMS MIN_OPERAND_EXPONENT MIN_TERM_EXPONENT MAX_EXPONENT SPLIT_SHIFT)
+    if(name STREQUAL "SPLIT_SHIFT")
+        set(pattern "constexpr double C = 0x1\\.0p([0-9]+) \\+ 1\\.0;")
+    else()
+        set(pattern "inline constexpr int EXACT_FMA_CT_${name} = (-?[0-9]+);")
+    endif()
+    if(NOT circuit MATCHES "${pattern}")
+        message(FATAL_ERROR "Cannot read ${name} from double_double.hpp")
+    endif()
+    list(APPEND bounds "${CMAKE_MATCH_1}")
+    string(REPLACE "${CMAKE_MATCH_0}" "@${name}@" circuit "${circuit}")
+endforeach()
+string(SHA256 digest "${circuit}")
+if(NOT digest STREQUAL "3b6ede5ba02a33a13d54bd584af50b05abc743eb076bb38b631818cd57cc35dd")
+    message(FATAL_ERROR "The constexpr FMA circuit changed (${digest}). Review the exponent proof against double_double.hpp.")
+endif()
+if(SMOKE)
+    return()
+endif()
+
+find_program(sollya sollya REQUIRED)
+execute_process(COMMAND "${sollya}" --noprompt --warnonstderr "${CMAKE_CURRENT_LIST_DIR}/range.sollya" --args ${bounds}
+    RESULT_VARIABLE rc OUTPUT_VARIABLE verdict ERROR_VARIABLE diagnostics OUTPUT_STRIP_TRAILING_WHITESPACE)
+if(NOT rc STREQUAL "0" OR NOT diagnostics STREQUAL "" OR NOT verdict STREQUAL "exact_fma binary64 exponent bounds verified")
+    message(FATAL_ERROR "Sollya: ${verdict}\n${diagnostics}")
+endif()
+message(STATUS "${verdict}")

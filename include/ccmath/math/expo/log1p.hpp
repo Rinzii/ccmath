@@ -12,6 +12,7 @@
 
 #include "ccmath/__internal/predef/unlikely.hpp"
 #include "ccmath/__internal/support/fenv/fenv_support.hpp"
+#include "ccmath/__internal/support/fp/range_result.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/compare/__isnan/kernel.hpp"
 #include "ccmath/math/expo/__log1p/builtin.hpp"
@@ -77,6 +78,11 @@ namespace ccm
 		if (!_internal::support::is_constant_evaluated())
 		{
 			return _internal::rt::log1p_rt(num);
+		}
+
+		if (_internal::support::fp::constant_inexact_subnormal(num))
+		{
+			return num;
 		}
 
 		const T reference = _internal::gen::log1p_gen(num);

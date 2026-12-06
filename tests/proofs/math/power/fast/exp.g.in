@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# pow_fast_reconstruct uses binary64 with gradual underflow and the operation order shown here.
+# rq rounds operations on z. re rounds operations on the magnitude of the signed exp2 table entry.
+@rq = float<ieee_64, @mode@>;
+@re = float<ieee_64, @mode_e@>;
+K1h = @K1h@; K1l = @K1l@;
+K2 = @K2@; K3 = @K3@; K4 = @K4@; K5 = @K5@; K6 = @K6@;
+wh = rq(K1h * z); wl0 = -(wh - K1h * z);
+wl1 = rq(@I0@(K1l * z) + wl0); wl1M = K1l * z + wl0;
+wl = rq(@I1@(K1h * zl) + wl1); wlM = K1h * zl + wl1M;
+z2 = rq(z * z); z2M = z * z;
+a = rq(@I2@(z * K3) + K2); aM = z * K3 + K2;
+b = rq(@I3@(z * K5) + K4); bM = z * K5 + K4;
+c = rq(@I4@(z2 * K6) + b); cM = z2M * K6 + bM;
+pv = rq(@I5@(z2 * c) + a); pvM = z2M * cM + aM;
+s = rq(@I6@(z2 * pv) + wl); sM = z2M * pvM + wlM;
+ph = re(Eh * wh); pl = -(ph - Eh * wh);
+# The first Fast2Sum subtraction is exact. Only its residual rounds.
+sh = re(Eh + ph); sl = re(-(sh - (Eh + ph)));
+m1 = @I7@(Eh * s); t1 = re(m1 + pl);
+m2 = @I8@(El * wh); t2 = re(m2 + El);
+tail = re(t1 + t2); rl = re(sl + tail);
+D = (rl - (sl + tail)) + (tail - (t1 + t2))
+    + ((t1 - (m1 + pl)) + (m1 - Eh * s)) + ((t2 - (m2 + El)) + (m2 - El * wh))
+    + (sl - (-(sh - (Eh + ph)))) + Eh * (s - sM)
+    + El * ((wh - K1h * z) - K1l * z - (K1h + K1l) * zl - z2M * pvM) - Eh * K1l * zl;
+{ z in [-@zmax@, @zmax@] /\ zl in [-1b-52, 1b-52] /\ Eh in [@elo@, @ehi@] /\ El in [-1b-53, 1b-53]
+  -> D in ? /\ rl in ? /\ wh in ? }

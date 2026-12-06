@@ -408,9 +408,8 @@ Then $i \in \{0,\dots,127\}$, and the following two facts hold.
 \end{lemma}
 
 \begin{proof}
-The proof script \texttt{pow\_double\_proof.py} parses the arrays
-\texttt{RD} and \texttt{CD} directly from the production header and checks
-every bucket in exact rational arithmetic using Python's \texttt{Fraction}.
+The polynomial runner reads \texttt{RD} and \texttt{CD} from the production
+header. The Sollya script \path{polynomial/reduction.sollya} checks each bucket.
 
 Part~(i) is a direct equality test.  For part~(ii), the script evaluates the
 two bucket endpoints
@@ -426,9 +425,8 @@ $[1,2)$, the result follows for every finite positive binary64 input.
 \end{proof}
 
 \begin{remark}
-The analogous binary32 statement is verified by
-\texttt{pow\_float\_proof.py}; in addition, that script checks the exact
-identity \texttt{R[k] == RD[k]} after promotion from float to double.
+The same Sollya script checks the binary32 bounds and the exact identity
+\texttt{R[k] == RD[k]} after promotion from float to double.
 \end{remark}
 
 \begin{lemma}[Second-stage range reduction]
@@ -599,10 +597,8 @@ For the corresponding exp circuit,
 \begin{proof}[Proof of Lemmas \ref{lem:gappa-dbl-log}--\ref{lem:gappa-flt-exp}]
 Each \texttt{.g} file introduces the rounded circuit and its exact real
 counterpart side by side, then asks Gappa to prove a symmetric interval bound
-for the difference.  The proof scripts treat failure as fatal and can archive
-the command line, source hashes, and tool output in a JSON report.  Since the
-reported intervals are the very intervals used by Gappa, the lemmas are simply
-restatements of those certificates.
+for the difference. The polynomial runner checks the coefficients against the
+headers and requires a Gappa certificate for each stated interval.
 \end{proof}
 
 \section{Consequences for the Exp Stage}
@@ -713,9 +709,9 @@ emitted by Sollya.
 \end{lemma}
 
 \begin{proof}[Proof of Lemmas \ref{lem:supnorm-log-dd} and \ref{lem:supnorm-exp-dd}]
-The script \texttt{pow\_double\_proof.py} parses the double-double arrays from
-\texttt{pow\_impl.hpp}, reconstructs each coefficient as the exact sum of its two
-limbs, and applies the two \texttt{supnorm} enclosures of
+The polynomial runner reads the double-double arrays from \texttt{pow\_impl.hpp}.
+The Sollya script \path{pow_polynomial_bounds.sollya} reconstructs each
+coefficient as the exact sum of its two limbs and applies the two \texttt{supnorm} enclosures of
 Section~\ref{sec:poly} on the intervals stated here.  The script checks that
 the upper endpoints stay below
 $2^{-90}$ and $2^{-95}$ respectively, well under the $2^{-52}$ needed for a
@@ -1040,15 +1036,10 @@ The proof runners for binary32 and binary64 are in
 \path{tests/proofs/math/power}.
 
 \begin{enumerate}
-  \item \texttt{pow\_double\_proof.py} parses the source arrays from
-    \texttt{common\_math\_constants.hpp} and
-    \texttt{pow\_impl.hpp}.
-  \item \texttt{pow\_float\_proof.py} parses the corresponding arrays from
-    \texttt{common\_math\_constants.hpp} and
-    \texttt{powf\_impl.hpp}.
-  \item Both scripts accept an optional \texttt{--report} flag, which writes a
-    JSON record containing tool versions, command lines, source hashes, proof
-    inputs, and the certified bounds that were obtained.
+  \item \path{polynomial/check.cmake} reads the shared tables from
+    \texttt{common\_math\_constants.hpp} and the coefficients from
+    \texttt{pow\_impl.hpp} and \texttt{powf\_impl.hpp}. It checks the Gappa
+    circuits against the headers and prints the bounds from Gappa and Sollya.
   \item For the 80-bit kernel,
     \texttt{tools/proofs/math/power/generate\_powl\_ld80\_tables.py} emits
     \texttt{powl\_ld80\_tables.hpp} from the refit minimax polynomials and the
@@ -1057,14 +1048,10 @@ The proof runners for binary32 and binary64 are in
     coefficients against that header before invoking Sollya.
 \end{enumerate}
 
-From the repository root, the relevant commands are:
+From the repository root, replay the binary32 and binary64 polynomial checks with:
 
 \begin{lstlisting}[language=bash]
-python3 tests/proofs/math/power/pow_double_proof.py \
-    --report /tmp/pow-double-proof-report.json
-
-python3 tests/proofs/math/power/pow_float_proof.py \
-    --report /tmp/pow-float-proof-report.json
+cmake -P tests/proofs/math/power/polynomial/check.cmake
 \end{lstlisting}
 
 Gappa certificates:
@@ -1079,7 +1066,7 @@ gappa tests/proofs/math/power/pow_float_exp_eval.g
 The 80-bit minimax certificates of \S\ref{sec:powl-poly} are reproduced with:
 
 \begin{lstlisting}[language=bash]
-bash tools/proofs/math/power/run_validate_powl_ld80_kernel.sh
+cmake -P tests/proofs/math/power/ld80/check.cmake
 \end{lstlisting}
 
 \begin{thebibliography}{9}

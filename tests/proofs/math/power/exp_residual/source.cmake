@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+include("${here}/../fast/source.cmake")
+set(include_dir "${root}/include/ccmath")
+include("${here}/../polynomial/source.cmake")
+read_header(pow math/power/__pow/pow_impl.hpp)
+source_array(pow DoubleDouble POW_DD_EXP2_COEFFS 10)
+
+# The fast checker already pins the complete kernel prefix and the fast circuit.
+# Also pin the accurate reduction, the clamp-only fallthrough and the helpers used by the certificates.
+function(pin path first last expected)
+    compact_header(code "${include_dir}/${path}")
+    string(FIND "${code}" "${first}" start)
+    if(start LESS 0)
+        message(FATAL_ERROR "Missing residual circuit: ${first}")
+    endif()
+
+    string(SUBSTRING "${code}" ${start} -1 body)
+    string(FIND "${body}" "${last}" end)
+    if(end LESS 0)
+        message(FATAL_ERROR "Missing end of residual circuit: ${last}")
+    endif()
+
+    string(LENGTH "${last}" n)
+    math(EXPR length "${end}+${n}")
+    string(SUBSTRING "${body}" 0 ${length} body)
+    string(SHA256 actual "${body}")
+    if(NOT actual STREQUAL expected)
+        message(FATAL_ERROR "Review ${path} at ${first}: ${actual}")
+    endif()
+endfunction()
+
+set(dd __internal/types/double_double.hpp)
+set(impl math/power/__pow/pow_impl.hpp)
+pin(${dd} "constexprDoubleDoublesplit(" "r.lo=(as.lo*bs.lo)+t3;returnr;}" cea70d1c262f5af84c9ec378e8c87b418b05e7f64be66f7ea7ccbf36c1eaf039)
+pin(${dd} "constexprDoubleDoubleexact_add(" "r.lo=b-t;returnr;}" d003cd938d4796b48be4608a68f9d443ff583c8710aa4a0c086bdf8d15b69878)
+pin(${dd} "constexprDoubleDoubleexact_mult(" "returndekker_mult(a,b);}" 5c80790f53ddd9829cae8898e8d55f15f0934a53dfa8e7d760d14fd209f8e81f)
+pin(__internal/support/fp/nearest_integer.hpp "constexprdoublenearest_integer(" "returnx;}" 302f38170530ccc10b07099dc000c66b2346c9f344c3fda89acb266619675858)
+pin(__internal/support/poly_eval.hpp "constexprstd::enable_if_t<(sizeof(T)>sizeof(void*)),T>polyeval(" "structfp_helpers" b85f9c796f500fc5aa3f40efeb4455ca685531ee98c4e5d10af5b469eb2020d0)
+pin(${impl} "DoubleDoubley6_log2_x=quick_mult(y6,log2_x);" "constDoubleDoublepp=::ccm::_internal::support::polyeval(lo6," bbb8c5b0a81f177c9b661c7760ebc5d6e3caf9531c30906e48a808e4778fb093)
+pin(${impl} "}returndd;}constdoublehm=" "constdoublelo6_sqr=lo6*lo6;" 30ef7ade9f513c1c0f7b9d15c9d041d031bc9c5e6d92406c29e1a0d44979b764)

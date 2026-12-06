@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+@rnd = float<ieee_64,@mode@>;
+a = ex+rh; b = rnd(dx*k); dx2 = rnd(dx*dx);
+# p approximates the remaining Horner polynomial P. Each pair and each Horner step is certified separately.
+c = rnd(@inner@(dx2*p) + rnd(e+rm)); h = rnd(a+b); g = rnd(h+c);
+target = a + (rm+rt) + dx*k + (dx*dx)*P;
+{ @FIX(ex,0) /\ @FIX(rh,-20) /\ ex in [-1074,1023] /\ rh in [0,1] /\ rm in [-1b-21,1b-21] /\ rt in [-1b-74,1b-74] /\
+  dx in [-1b-8,1b-7] /\ k in [1.44,1.45] /\ p in [-4,4] /\ p-P in [-1b-46,1b-46] /\ e in [-1b-53,1b-53] ->
+  rnd(dx*k-b) in [-1b-53,1b-53] /\ g in [-1077,1077] /\ rnd(a)-a in [0,0] /\ g-target in [-1b-40,1b-40] /\ c in [-1b-11,1b-11] }
+g-target -> (g-(h+c))+(h-(a+b))+(b-dx*k)+(c-(@inner@(dx2*p)+rnd(e+rm)))+(@inner@(dx2*p)-dx2*p)
+          +(rnd(e+rm)-(e+rm))+e-rt+(dx2-dx*dx)*p+(dx*dx)*(p-P);

@@ -21,6 +21,7 @@
 #include "ccmath/__internal/support/fenv/fenv_support.hpp"
 #include "ccmath/__internal/support/fenv/host_fenv.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
+#include "ccmath/__internal/support/fp/range_result.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/basic/__fabs/kernel.hpp"
 #include "ccmath/math/basic/__fabs/policy.hpp"
@@ -97,7 +98,7 @@ namespace ccm::_internal::impl
 
 		if (CCM_UNLIKELY(xbits.is_inf()))
 		{
-			if (xbits.is_neg())
+			if (xbits.is_neg() && !support::is_constant_evaluated())
 			{
 				support::fenv::raise_except_if_required(CCM_FE_INVALID);
 				support::fenv::set_errno_if_required(EDOM);
@@ -113,6 +114,18 @@ namespace ccm::_internal::impl
 			return fp_bits::inf().get_val();
 		}
 
+		if (support::is_constant_evaluated() && x >= 0x1p1000)
+		{
+			// The first binary64 argument whose log-gamma exceeds the finite range.
+			if (x >= 0x1.754d9278b51a8p1014)
+			{
+				return support::fp::constant_overflow<double>();
+			}
+
+			// Subtract before scaling so x * log(x) does not overflow prematurely.
+			return x * (gen::log_gen(x) - 1.0);
+		}
+
 		if (CCM_UNLIKELY(detail::is_integer(x)))
 		{
 			if (x <= 0.0)
@@ -122,7 +135,17 @@ namespace ccm::_internal::impl
 				return fp_bits::inf().get_val();
 			}
 
-			const auto k = static_cast<std::int32_t>(support::is_constant_evaluated() ? gen::floor_gen(x) : rt::floor_rt(x));
+			if (support::is_constant_evaluated())
+			{
+				if (x <= 170.0)
+				{
+					return lgamma_detail::positive_lfactorial(static_cast<std::int32_t>(x));
+				}
+
+				return lgamma_detail::stirling(x);
+			}
+
+			const auto k = static_cast<std::int32_t>(rt::floor_rt(x));
 			if (k <= 170)
 			{
 				return lgamma_detail::positive_lfactorial(k);
@@ -150,6 +173,11 @@ namespace ccm::_internal::impl
 
 	constexpr float lgamma_float_impl(float x) noexcept
 	{
+		if (support::is_constant_evaluated() && x >= 0x1.895f1cp121F && support::fp::FPBits<float>(x).is_finite())
+		{
+			return support::fp::constant_overflow<float>();
+		}
+
 		return static_cast<float>(lgamma_double_impl(static_cast<double>(x)));
 	}
 

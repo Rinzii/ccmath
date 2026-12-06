@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// The budget adds analytical allowances for log assembly and exponent splitting as well as rounding in the endpoint test.
+dieonerrormode = on!;
+rationalmode = on!;
+prec = 400!;
+procedure require(ok, why) { if ok != true then { print(why); quit; }; };
+pos = 0;
+procedure number() { var v; v = parse(__argv[pos]); pos = pos+1; return v; };
+
+zmax = number(); sourcebase = number(); sourceper = number();
+logrel = number(); logabs = number(); expsup = number(); logtable = number(); exptable = number();
+u = 2^-52; derivative = 0;
+for i from 2 to 6 do derivative = derivative + i*abs(number())*(zmax+u)^(i-1);
+loge = number(); wh = number(); expe = 0; rl = 0;
+for i from 0 to 3 do {
+    // Divide by the lower endpoint of the corresponding Eh interval.
+    emin = 1+i/4; expe = max(expe,number()/emin); rl = max(rl,number()/emin);
+};
+require(pos == length(__argv), "Trailing Gappa data");
+require(loge > 0 && expe > 0 && rl > 0 && wh > 0, "Missing nonzero Gappa extrema");
+require(logrel > 0 && logabs > 0 && expsup > 0 && logtable >= 0 && exptable >= 0, "Invalid Sollya bounds");
+
+ln2up = 6931471805599453095/10^19; rhifactor = 1006/1000; expfactor = 10061/10000;
+require(sup(log([2;2])) <= ln2up, "ln(2) upper bound");
+require(1-wh-2^-50 > 0 && 1 <= rhifactor*(1-wh-2^-50), "w_hi outside reconstruction bound");
+fastsumslack = 2^-90; productslack = 2^-85;
+require(logtable <= fastsumslack/2 && exptable <= 2^-100, "Table accuracy outside analytical slack");
+// exp(v) <= 1+v+v^2 for 0 <= v <= 1.
+v = (1/2 + 2^-28)*ln2up/64;
+require(zmax+u <= 1/2+2^-28 && v <= 1 && (1+2^-50)*(1+v+v^2) <= expfactor, "exp2 domain factor");
+secondorder = 1 + 2^-30; testrounding = 2^-50;
+logerror = logrel*logabs + loge + fastsumslack;
+per = rhifactor*expfactor*(ln2up/64)*secondorder*logerror;
+base = rhifactor*(expe + (1+u)*(u*derivative+expsup) + expfactor*(exptable+productslack*(ln2up/64)*secondorder));
+neededbase = (base + u*rl*rhifactor)/(1-testrounding);
+neededper = per/(1-testrounding);
+
+procedure report(label, v) {
+    var q; q = simplify(v);
+    print(label, numerator(q), "/", denominator(q));
+};
+for v in [|logrel, logabs, expsup, logtable, exptable, loge, expe, rl, wh, neededbase, neededper, logerror|] do report("bound",v);
+require(sourcebase >= neededbase, "POW_FAST_ERR_BASE is too small");
+require(sourceper >= neededper, "POW_FAST_ERR_PER_Y6 is too small");
+print("Source error constants dominate");
+quit;

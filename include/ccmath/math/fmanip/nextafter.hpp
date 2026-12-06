@@ -35,7 +35,7 @@ namespace ccm
 			return _internal::rt::nextafter_rt(from, to);
 		}
 
-		const T reference = _internal::gen::nextafter_gen(from, to);
+		const T reference = _internal::gen::nextafter_with_errno(from, to);
 		if constexpr (_internal::builtin::has_constexpr_nextafter<T>)
 		{
 			if (_internal::builtin::can_fold(reference, from, to))
@@ -58,7 +58,7 @@ namespace ccm
 	template <typename Arithmetic1, typename Arithmetic2, std::enable_if_t<std::is_arithmetic_v<Arithmetic1> && std::is_arithmetic_v<Arithmetic2>, bool> = true>
 	constexpr auto nextafter(Arithmetic1 from, Arithmetic2 to) noexcept
 	{
-		return _internal::gen::nextafter_gen(from, to);
+		return _internal::gen::nextafter_with_errno(from, to);
 	}
 
 	/**

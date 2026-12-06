@@ -3,6 +3,7 @@
 
 option('enable_runtime_simd', type: 'boolean', value: true, description: 'Enable SIMD optimization for runtime evaluation (does not affect compile-time)')
 option('disable_errno', type: 'boolean', value: false, description: 'Disable the use of errno in ccmath during runtime (may lead to faster evaluations but is non-standard)')
+option('disable_permissive_errno_constants', type: 'boolean', value: false, description: 'Reject constant expressions that signal an error through errno (runtime errno handling is unchanged)')
 option('disable_fenv', type: 'boolean', value: false, description: 'Disable explicit ccmath host-fenv access: drop every <cfenv> and <fenv.h> include, assume round-to-nearest for ccmath routing, and perform no explicit ccmath fp-exception signaling (ordinary arithmetic may still set hardware flags)')
 option('freestanding', type: 'boolean', value: false, description: 'Build for a freestanding C++ environment: restrict to freestanding-conformant headers, dropping the test-only <bitset> path in the runtime SIMD layer and the MSVC <math.h> system-math path (auto-enabled when __STDC_HOSTED__ is 0)')
 option('disable_reduced_precision_powl', type: 'boolean', value: false, description: 'Return quiet NaN from powl on non-binary80 long double instead of the default reduced-precision double fallback')

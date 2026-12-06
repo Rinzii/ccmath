@@ -11,10 +11,13 @@
 #pragma once
 
 #include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
+#include "ccmath/__internal/support/fenv/fenv_support.hpp"
+#include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/trig/__atan2/builtin.hpp"
 #include "ccmath/math/trig/__atan2/policy.hpp"
 
+#include <cerrno>
 #include <type_traits>
 
 namespace ccm
@@ -35,18 +38,12 @@ namespace ccm
 			return _internal::rt::atan2_rt(y, x);
 		}
 
-		T reference{};
-		if constexpr (std::is_same_v<T, float>)
+		const T reference = _internal::impl::atan2_impl(y, x);
+
+		// A zero from a finite nonzero ratio is underflow, unlike atan2(0, x) or atan2(y, +inf).
+		if (x > T(0) && y != T(0) && _internal::support::fp::FPBits<T>(x).is_finite() && _internal::support::fp::FPBits<T>(reference).is_subnormal())
 		{
-			reference = _internal::impl::atan2_float(y, x);
-		}
-		else if constexpr (std::is_same_v<T, double>)
-		{
-			reference = _internal::impl::atan2_double(y, x);
-		}
-		else
-		{
-			reference = static_cast<long double>(_internal::impl::atan2_double(static_cast<double>(y), static_cast<double>(x)));
+			_internal::support::fenv::set_errno_if_required(ERANGE);
 		}
 
 		if constexpr (_internal::builtin::has_constexpr_atan2<T>)

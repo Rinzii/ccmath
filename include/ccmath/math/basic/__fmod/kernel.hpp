@@ -11,6 +11,7 @@
 #pragma once
 
 #include "ccmath/__internal/predef/unlikely.hpp"
+#include "ccmath/__internal/support/fenv/fenv_support.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/math/basic/__fmod/fmod_impl.hpp"
 
@@ -31,6 +32,12 @@ namespace ccm::_internal::gen
 			const FPBits_t x_bits(x);
 			const FPBits_t y_bits(y);
 
+			// A quiet NaN takes precedence over a zero dividend in constant evaluation.
+			if (support::is_constant_evaluated() && y_bits.is_nan())
+			{
+				return FPBits_t::quiet_nan().get_val();
+			}
+
 			// If x is ±0 and y is not zero, ±0 is returned.
 			if (CCM_UNLIKELY(x_bits.is_zero() && !y_bits.is_zero()))
 			{
@@ -41,11 +48,11 @@ namespace ccm::_internal::gen
 			// If x is ±∞ and y is not NaN OR if y is ±0 and x is not NaN, -NaN is returned
 			if (CCM_UNLIKELY((x_bits.is_inf() && !y_bits.is_nan()) || (y_bits.is_zero() && !x_bits.is_nan())))
 			{
-				// For some reason, all the major compilers return a negative NaN
-				// even though I can't find anywhere in the standard that specifies this.
-				// I'm going to follow suit and return a negative NaN for now.
-				// Overall, this has little effect on checking for NaN.
-				// We only really care for conformance with the standard.
+				if (support::is_constant_evaluated())
+				{
+					support::fenv::set_errno_if_required(EDOM);
+				}
+
 				return -std::numeric_limits<T>::quiet_NaN();
 			}
 
@@ -60,6 +67,14 @@ namespace ccm::_internal::gen
 			{
 				// Same problem as before, but this time all major compilers return a positive NaN.
 				return std::numeric_limits<T>::quiet_NaN();
+			}
+		}
+
+		if constexpr (std::numeric_limits<T>::digits > std::numeric_limits<double>::digits)
+		{
+			if (support::is_constant_evaluated())
+			{
+				return impl::wide_remainder(x, y, nullptr);
 			}
 		}
 

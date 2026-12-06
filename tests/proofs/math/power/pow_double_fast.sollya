@@ -1,0 +1,78 @@
+// Copyright (c) Ian Pike
+// Copyright (c) CCMath contributors
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+dieonerrormode = on!;
+prec = 400!;
+rationalmode = on!;
+display = hexadecimal!;
+
+procedure require(ok, why) { if ok != true then { print(why); quit; }; };
+procedure number(i) {
+    var v;
+    v = parse(__argv[i]);
+    require(v == round(v, D, RN), "Source literal is not exact in binary64");
+    return v;
+};
+// The C++ triples are stored low word first. RD and CD precede both tables.
+require(length(__argv) == 2+7+2+5+2*128+3*128+3*64, "Unexpected source data size");
+zmax = number(0); ylimit = number(1);
+require(ylimit > 0 && ylimit <= 2^15, "POW_FAST_Y6_LIMIT outside modeled domain");
+plog = 0; pmax = 0; c0 = number(2);
+for i from 0 to 6 do {
+    c = number(2+i); plog = plog + c*x^(i+1);
+    if i > 0 then pmax = pmax + abs(c)*2^(-7*(i-1));
+};
+u = 2^-52; allowance = 1 + 2^-48; pmax = pmax * allowance;
+c1hi = number(9); c1lo = number(10);
+pexp = 1 + (c1hi+c1lo)*x;
+for i from 2 to 6 do pexp = pexp + number(9+i)*x^i;
+
+// Fast2Sum requires the larger operand first (Theorem 3.1 of doi:10.1145/3054947 by Boldo et al.). The factor of two leaves at least half the high word after cancellation.
+midmax = 0; bmax = 0; lmax = 0; logerror = 0;
+for i from 0 to 127 do {
+    rd = number(16+i); cd = number(144+i);
+    pos = 272+3*i; lo = number(pos); middle = number(pos+1); hi = number(pos+2);
+    left = 1+i/128; right = left + 1/128 - u;
+    require(cd == rd*left-1, "CD does not compensate RD at " @ i);
+    require(rd > 0 && floor(rd*2^8) == rd*2^8, "RD precision at " @ i);
+    require(hi >= 0 && hi <= 1 && floor(hi*2^20) == hi*2^20, "log table high word at " @ i);
+    require(abs(middle) <= 2^-21 && abs(lo) <= 2^-74, "log table low words at " @ i);
+    midmax = max(midmax,abs(middle));
+    dl = rd*left-1; dh = rd*right-1;
+    require(dl >= -2^-8 && dh < 2^-7, "dx outside Gappa domain at " @ i);
+    d = max(abs(dl),abs(dh)); b = c0*d*(1+u); l = (d^2*pmax + u*b + abs(middle))*allowance;
+    bmax = max(b,bmax); lmax = max(l,lmax);
+    for ex from -1 to 0 do {
+        a = ex+hi;
+        if a == 0 then {
+            require(middle == 0 && lo == 0 && c0*(1-u) >= 2*(d*pmax + u*c0)*allowance,
+                    "Fast2Sum at zero high word, index " @ i);
+        } else {
+            vl = a+c0*dl; vh = a+c0*dh;
+            require(abs(a) >= b && vl*vh > 0, "First Fast2Sum or log sign at " @ i);
+            hmin = (min(abs(vl),abs(vh))-u*b)*(1-u);
+            require(hmin >= 2^-8 && hmin >= 2*l, "Second Fast2Sum at " @ i);
+        };
+    };
+    residual = hi + middle + lo + log2([rd;rd]);
+    logerror = max(logerror,sup(abs(residual)));
+};
+require(bmax <= 1 && (1-bmax-u)*(1-u) >= 2*lmax, "Fast2Sum for remaining exponents");
+
+experror = 0;
+for i from 0 to 63 do {
+    pos = 656+3*i; lo = number(pos); middle = number(pos+1); hi = number(pos+2);
+    require(hi >= 1 && hi < 2 && abs(middle) <= 2^-53, "exp table range at " @ i);
+    // The fast reconstruction uses only the high and middle words.
+    residual = (hi + middle) / 2^([i;i]/64) - 1;
+    experror = max(experror,sup(abs(residual)));
+};
+
+// Certified supnorm from Chevillard et al. (doi:10.1016/j.tcs.2010.11.052).
+dx = [-2^-8; 2^-7];
+print(sup(supnorm(plog, log2(1+x), dx, relative, 1b-20)));
+print(sup(abs(log2(1+dx))));
+print(sup(supnorm(pexp, 2^(x/64), [-zmax;zmax], absolute, 1b-20)));
+print(logerror); print(experror); print(midmax);
+quit;

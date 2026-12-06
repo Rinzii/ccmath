@@ -434,19 +434,6 @@ namespace ccm::_internal::gen
 						return std::numeric_limits<long double>::quiet_NaN();
 					}
 
-					if (support::is_constant_evaluated() && base > 0.0L && !gen::isinf_gen(base))
-					{
-						const long double rounded_exp = static_cast<long double>(static_cast<std::int64_t>(exp));
-						if (exp == rounded_exp)
-						{
-							const std::int64_t int_exp = static_cast<std::int64_t>(exp);
-							if (int_exp >= -powl_bits::kBoundedExponentMax && int_exp <= powl_bits::kBoundedExponentMax)
-							{
-								return powl_bounded_integer(base, int_exp);
-							}
-						}
-					}
-
 					const PowlFPBits_t base_bits(base);
 					const PowlFPBits_t exp_bits(exp);
 
@@ -467,19 +454,18 @@ namespace ccm::_internal::gen
 					if (exp_bits.is_inf())
 					{
 						const long double base_abs = base_bits.abs().get_val();
-						const long double one	   = 1.0L;
 
-						if (base_abs == one)
+						if (base_abs == 1.0L)
 						{
 							return 1.0L;
 						}
 
 						if (exp_bits.is_neg())
 						{
-							return base_abs < one ? std::numeric_limits<long double>::infinity() : 0.0L;
+							return base_abs < 1.0L ? std::numeric_limits<long double>::infinity() : 0.0L;
 						}
 
-						return base_abs < one ? 0.0L : std::numeric_limits<long double>::infinity();
+						return base_abs < 1.0L ? 0.0L : std::numeric_limits<long double>::infinity();
 					}
 
 					if (base_bits.is_inf())
@@ -533,6 +519,39 @@ namespace ccm::_internal::gen
 					std::int64_t int_exp = 0;
 					if (powl_bits::try_extract_int64(exp, int_exp))
 					{
+						if (support::is_constant_evaluated())
+						{
+							const auto sign			= result_is_neg ? Sign::NEG : Sign::POS;
+							const auto mant			= base_bits.get_explicit_mantissa();
+							const int zeros			= powl_bits::storage_countr_zero(mant);
+							const int e				= base_bits.get_explicit_exponent() - static_cast<int>(PowlFPBits_t::fraction_length) + zeros;
+							const long double scale = static_cast<long double>(e) * exp;
+
+							// A power of two can have an exact tiny reciprocal even when the positive power overflows.
+							if ((mant >> zeros) == 1)
+							{
+								if (scale >= LDBL_MAX_EXP || scale < LDBL_MIN_EXP - LDBL_MANT_DIG)
+								{
+									return gen::impl::internal::impl::pow_kernel_detail::constexpr_range_result<long double>(scale > 0, sign);
+								}
+
+								return support::helpers::internal_ldexp(result_is_neg ? -1.0L : 1.0L, static_cast<int>(scale));
+							}
+
+							if (int_exp == -1 && working_base <= 0x1p-16384L)
+							{
+								return gen::impl::internal::impl::pow_kernel_detail::constexpr_range_result<long double>(true, sign);
+							}
+
+							// Forming the positive denominator first can lose a representable reciprocal at either end of the exponent range.
+							const int binade		 = base_bits.get_explicit_exponent();
+							const bool scale_inverse = int_exp < -1 && (static_cast<long double>(binade) * -exp <= LDBL_MIN_EXP ||
+																		static_cast<long double>(binade + 1) * -exp >= LDBL_MAX_EXP);
+							const long double magnitude =
+								scale_inverse ? powl_ld80_general_finite(working_base, exp) : powl_bounded_integer(working_base, int_exp);
+							return result_is_neg ? -magnitude : magnitude;
+						}
+
 						long double result = powl_bounded_integer(working_base, int_exp);
 						// Only trust the exact integer round trip when it lands on a normal value.
 						// An overflowing or underflowing intermediate (e.g. max^-3 squares max first)
@@ -583,7 +602,13 @@ namespace ccm::_internal::gen
 				// long double is a double alias. Same kernel as pow, not extended precision.
 				return static_cast<long double>(::ccm::_internal::gen::impl::pow_impl(static_cast<double>(base), static_cast<double>(exp)));
 #elif defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80)
-				return bit80::powl_calc_80bits(base, exp);
+				const long double result = bit80::powl_calc_80bits(base, exp);
+				if (support::is_constant_evaluated())
+				{
+					gen::impl::internal::impl::pow_int_detail::check_range(base, exp, result);
+				}
+
+				return result;
 #elif defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
 				return powl_impl_non_native(base, exp);
 #else

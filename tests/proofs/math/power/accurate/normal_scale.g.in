@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+@rnd = float<ieee_64,@mode@>;
+h=rnd(v); r=rnd(h*@scale@);
+{ |h| in [@lower@,@upper@] -> r-h*@scale@ in [0,0] /\ |r| in [1b-1022,1b1023] }

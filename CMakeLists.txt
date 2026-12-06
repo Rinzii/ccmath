@@ -203,6 +203,12 @@ if (CCMATH_BUILD_EXAMPLES OR CCMATH_BUILD_BENCHMARKS OR CCMATH_BUILD_TESTS OR CC
     endif ()
 endif ()
 
+if (CCMATH_ENABLE_POW_PROOFS)
+    add_custom_target(ccmath-pow-proofs
+            COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/proofs/math/power/check.cmake
+            USES_TERMINAL VERBATIM)
+endif ()
+
 if (CCMATH_BUILD_FUZZING)
     include(CTest)
     enable_testing()

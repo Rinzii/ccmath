@@ -1,0 +1,2 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+{ |y| in [@ymin@,@ymax@] /\ y*fast in [-69001,69001] -> |fast| in [0,@F@] }

@@ -1,8 +1,11 @@
 ccm_add_headers(
         always_inline.hpp
+        cold.hpp
         gpu_device.hpp
         gpu_host_device.hpp
         gsl_suppress.hpp
+        hot.hpp
+        must_tail.hpp
         never_inline.hpp
         no_debug.hpp
         optnone.hpp

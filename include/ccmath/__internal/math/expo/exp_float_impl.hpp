@@ -38,6 +38,12 @@ namespace ccm::_internal::impl
 
 	constexpr float exp_float_impl(float x)
 	{
+		float special{};
+		if (support::is_constant_evaluated() && support::helpers::constant_exp_special<false>(x, special))
+		{
+			return special;
+		}
+
 		std::uint64_t expo_int64{};
 		std::uint64_t tmp{};
 
@@ -166,6 +172,12 @@ namespace ccm::_internal::impl
 
 	constexpr float expm1_float_impl(float x)
 	{
+		float special{};
+		if (support::is_constant_evaluated() && support::helpers::constant_exp_special<true>(x, special))
+		{
+			return special;
+		}
+
 		if (x == 0.0F)
 		{
 			return x;

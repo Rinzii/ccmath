@@ -207,11 +207,7 @@ namespace ccm::_internal::support::fp
 				if (CCM_UNLIKELY(!z_bits.is_quiet_nan() && ((x_bits.is_zero() && y_bits.is_inf()) || (x_bits.is_inf() && y_bits.is_zero()))))
 #endif
 				{
-					if (!is_constant_evaluated())
-					{
-						fenv::set_errno_if_required(EDOM);
-					}
-
+					fenv::set_errno_if_required(EDOM);
 					fenv::raise_except_if_required(CCM_FE_INVALID);
 				}
 
@@ -241,11 +237,7 @@ namespace ccm::_internal::support::fp
 			{
 				if (x_bits.is_zero() || y_bits.is_zero())
 				{
-					if (!is_constant_evaluated())
-					{
-						fenv::set_errno_if_required(EDOM);
-					}
-
+					fenv::set_errno_if_required(EDOM);
 					fenv::raise_except_if_required(CCM_FE_INVALID);
 					result = FPBits<T>::quiet_nan().get_val();
 					return true;
@@ -254,11 +246,7 @@ namespace ccm::_internal::support::fp
 				const Sign product_sign = (x_bits.sign() == y_bits.sign()) ? Sign::POS : Sign::NEG;
 				if (z_bits.is_inf() && z_bits.sign() != product_sign)
 				{
-					if (!is_constant_evaluated())
-					{
-						fenv::set_errno_if_required(EDOM);
-					}
-
+					fenv::set_errno_if_required(EDOM);
 					fenv::raise_except_if_required(CCM_FE_INVALID);
 					result = FPBits<T>::quiet_nan().get_val();
 					return true;
@@ -320,11 +308,8 @@ namespace ccm::_internal::support::fp
 			{
 				if constexpr (ShouldSignalExceptions)
 				{
-					if (!is_constant_evaluated())
-					{
-						fenv::set_errno_if_required(ERANGE);
-						fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
-					}
+					fenv::set_errno_if_required(ERANGE);
+					fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
 				}
 
 				switch (fenv::get_rounding_mode())
@@ -420,20 +405,12 @@ namespace ccm::_internal::support::fp
 					int excepts = CCM_FE_INEXACT;
 					if (OutFPBits(result).is_inf())
 					{
-						if (!is_constant_evaluated())
-						{
-							fenv::set_errno_if_required(ERANGE);
-						}
-
+						fenv::set_errno_if_required(ERANGE);
 						excepts |= CCM_FE_OVERFLOW;
 					}
 					else if (underflow)
 					{
-						if (!is_constant_evaluated())
-						{
-							fenv::set_errno_if_required(ERANGE);
-						}
-
+						fenv::set_errno_if_required(ERANGE);
 						excepts |= CCM_FE_UNDERFLOW;
 					}
 
@@ -603,6 +580,27 @@ namespace ccm::_internal::support::fp
 			FPBits x_bits(x);
 			FPBits y_bits(y);
 			FPBits z_bits(z);
+
+			if constexpr (ShouldSignalExceptions)
+			{
+				if (is_constant_evaluated())
+				{
+					T result{};
+					if (special_case_fma<T, ShouldSignalExceptions>(x_bits, y_bits, z_bits, result))
+					{
+						return result;
+					}
+
+					if (z_bits.is_zero())
+					{
+						// Round the exact product here so an inexact underflow still reports ERANGE.
+						const auto product = TmpResultType(x_bits.get_explicit_mantissa()) * TmpResultType(y_bits.get_explicit_mantissa());
+						const int exponent = x_bits.get_explicit_exponent() + y_bits.get_explicit_exponent() - 2 * static_cast<int>(FPBits::fraction_length);
+						return WideFloat(x_bits.sign() == y_bits.sign() ? Sign::POS : Sign::NEG, exponent, product)
+							.template generic_as<T, ShouldSignalExceptions>();
+					}
+				}
+			}
 
 			if (CCM_UNLIKELY(x_bits.is_nan() || y_bits.is_nan() || z_bits.is_nan()))
 			{
