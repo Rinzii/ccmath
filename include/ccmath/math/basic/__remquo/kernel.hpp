@@ -42,7 +42,7 @@ namespace ccm::_internal::gen
 
 			if constexpr (std::numeric_limits<T>::digits > std::numeric_limits<double>::digits)
 			{
-				return impl::wide_remainder(x, y, quo);
+				return _internal::impl::wide_remainder(x, y, quo);
 			}
 		}
 

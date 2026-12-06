@@ -79,7 +79,7 @@ namespace ccm::_internal
 					return sp::fp::FPBits<float>::quiet_nan().get_val();
 				}
 
-				if (x > -150.0F && x < -126.0F && x != static_cast<int>(x))
+				if (x > -150.0F && x < -126.0F && x != static_cast<float>(static_cast<int>(x)))
 				{
 					sp::fenv::set_errno_if_required(ERANGE);
 				}

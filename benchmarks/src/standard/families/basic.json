@@ -1,0 +1,500 @@
+[
+  {
+    "name": "abs",
+    "symbol": "ccm::abs",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::abs(x);",
+    "oracle": "abs",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"]],
+    "unavailable_overloads": [{"signature": "abs(unsigned int), abs(__int128)","reason": "These nonstandard overloads require CCMATH_ENABLE_NONSTANDARD_EXTENSIONS. The campaign uses the default configuration."}]
+  },
+  {
+    "name": "abs_i32",
+    "symbol": "ccm::abs",
+    "inputs": ["i32"],
+    "outputs": ["i32"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::abs(x);",
+    "oracle": "abs",
+    "edge_rows": [[-16],[-1],[0],[1],[16]]
+  },
+  {
+    "name": "abs_long",
+    "symbol": "ccm::abs",
+    "inputs": ["long"],
+    "outputs": ["long"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::abs(x);",
+    "oracle": "abs",
+    "edge_rows": [[-16],[-1],[0],[1],[16]]
+  },
+  {
+    "name": "abs_llong",
+    "symbol": "ccm::abs",
+    "inputs": ["llong"],
+    "outputs": ["llong"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::abs(x);",
+    "oracle": "abs",
+    "edge_rows": [[-16],[-1],[0],[1],[16]]
+  },
+  {
+    "name": "fabs",
+    "symbol": "ccm::fabs",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::fabs(x);",
+    "oracle": "abs",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"]]
+  },
+  {
+    "name": "fabsf",
+    "symbol": "ccm::fabsf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::fabsf(x);",
+    "oracle": "abs",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"]]
+  },
+  {
+    "name": "fabsl",
+    "symbol": "ccm::fabsl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::fabsl(x);",
+    "oracle": "abs",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"]]
+  },
+  {
+    "name": "fabs_integer",
+    "symbol": "ccm::fabs",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::fabs(x);",
+    "oracle": "abs"
+  },
+  {
+    "name": "labs",
+    "symbol": "ccm::labs",
+    "inputs": ["long"],
+    "outputs": ["long"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::labs(x);",
+    "oracle": "abs",
+    "edge_rows": [[-16],[-1],[0],[1],[16]]
+  },
+  {
+    "name": "llabs",
+    "symbol": "ccm::llabs",
+    "inputs": ["llong"],
+    "outputs": ["llong"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::llabs(x);",
+    "oracle": "abs",
+    "edge_rows": [[-16],[-1],[0],[1],[16]]
+  },
+  {
+    "name": "fdim",
+    "symbol": "ccm::fdim",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T","T"],
+    "outputs": ["T"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::fdim(x, y);",
+    "oracle": "fdim",
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
+  },
+  {
+    "name": "fdimf",
+    "symbol": "ccm::fdimf",
+    "inputs": ["f32","f32"],
+    "outputs": ["f32"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::fdimf(x, y);",
+    "oracle": "fdim",
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
+  },
+  {
+    "name": "fdiml",
+    "symbol": "ccm::fdiml",
+    "inputs": ["ld","ld"],
+    "outputs": ["ld"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::fdiml(x, y);",
+    "oracle": "fdim",
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
+  },
+  {
+    "name": "fdim_mixed",
+    "symbol": "ccm::fdim",
+    "inputs": ["f32","f64"],
+    "outputs": ["f64"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::fdim(x, y);",
+    "oracle": "fdim",
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
+  },
+  {
+    "name": "fdim_integer",
+    "symbol": "ccm::fdim",
+    "inputs": ["i32","i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int","bounded_int"],
+    "ccm": "r0 = ccm::fdim(x, y);",
+    "oracle": "fdim"
+  },
+  {
+    "name": "fma",
+    "symbol": "ccm::fma",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T","T","T"],
+    "outputs": ["T"],
+    "domains": ["signed","signed","signed"],
+    "ccm": "r0 = ccm::fma(x, y, z);",
+    "oracle": "fma",
+    "edge_rows": [[0,1,"-0"],["-0",2,"-0"],[1,0,"-0"],["inf",0,1],["inf",2,"-inf"],["max",2,"-inf"],[1.0000001192092896,0.9999998807907104,-1],["denorm_min",2,0]]
+  },
+  {
+    "name": "fmaf",
+    "symbol": "ccm::fmaf",
+    "inputs": ["f32","f32","f32"],
+    "outputs": ["f32"],
+    "domains": ["signed","signed","signed"],
+    "ccm": "r0 = ccm::fmaf(x, y, z);",
+    "oracle": "fma",
+    "edge_rows": [[0,1,"-0"],["-0",2,"-0"],[1,0,"-0"],["inf",0,1],["inf",2,"-inf"],["max",2,"-inf"],[1.0000001192092896,0.9999998807907104,-1],["denorm_min",2,0]]
+  },
+  {
+    "name": "fmal",
+    "symbol": "ccm::fmal",
+    "inputs": ["ld","ld","ld"],
+    "outputs": ["ld"],
+    "domains": ["signed","signed","signed"],
+    "ccm": "r0 = ccm::fmal(x, y, z);",
+    "oracle": "fma",
+    "edge_rows": [[0,1,"-0"],["-0",2,"-0"],[1,0,"-0"],["inf",0,1],["inf",2,"-inf"],["max",2,"-inf"],[1.0000001192092896,0.9999998807907104,-1],["denorm_min",2,0]]
+  },
+  {
+    "name": "fma_integer",
+    "symbol": "ccm::fma",
+    "inputs": ["i32","i32","i32"],
+    "outputs": ["i32"],
+    "domains": ["bounded_int","bounded_int","bounded_int"],
+    "ccm": "r0 = ccm::fma(x, y, z);",
+    "oracle": "fma",
+    "edge_rows": [[-16,16,-16],[0,1,0],[16,16,16]]
+  },
+  {
+    "name": "fma_mixed",
+    "symbol": "ccm::fma",
+    "inputs": ["f32","i32","f64"],
+    "outputs": ["f64"],
+    "domains": ["signed","bounded_int","signed"],
+    "ccm": "r0 = ccm::fma(x, y, z);",
+    "oracle": "fma",
+    "edge_rows": [[1,2,3],[1.5,-2,3]]
+  },
+  {
+    "name": "fmod",
+    "symbol": "ccm::fmod",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T","T"],
+    "outputs": ["T"],
+    "domains": ["signed","positive"],
+    "ccm": "r0 = ccm::fmod(x, y);",
+    "oracle": "fmod",
+    "edge_rows": [[0,-2],["-0",2],[1,2],[3,2],[5,2],[-3,2],[3,-2],[-16,2],[17,2],[19,2],["denorm_min",2],["max","inf"],["inf",2],[1,0],["nan",1],[1,"nan"]],
+    "unavailable_overloads": [{"signature": "fmod(float, double)","reason": "The two-parameter template declares both function parameters as T, so a mixed call cannot deduce U."}]
+  },
+  {
+    "name": "fmodf",
+    "symbol": "ccm::fmodf",
+    "inputs": ["f32","f32"],
+    "outputs": ["f32"],
+    "domains": ["signed","positive"],
+    "ccm": "r0 = ccm::fmodf(x, y);",
+    "oracle": "fmod",
+    "edge_rows": [[0,-2],["-0",2],[1,2],[3,2],[5,2],[-3,2],[3,-2],[-16,2],[17,2],[19,2],["denorm_min",2],["max","inf"],["inf",2],[1,0],["nan",1],[1,"nan"]]
+  },
+  {
+    "name": "fmodl",
+    "symbol": "ccm::fmodl",
+    "inputs": ["ld","ld"],
+    "outputs": ["ld"],
+    "domains": ["signed","positive"],
+    "ccm": "r0 = ccm::fmodl(x, y);",
+    "oracle": "fmod",
+    "edge_rows": [[0,-2],["-0",2],[1,2],[3,2],[5,2],[-3,2],[3,-2],[-16,2],[17,2],[19,2],["denorm_min",2],["max","inf"],["inf",2],[1,0],["nan",1],[1,"nan"]]
+  },
+  {
+    "name": "fmod_integer",
+    "symbol": "ccm::fmod",
+    "inputs": ["i32","i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int",[1,16]],
+    "ccm": "r0 = ccm::fmod(x, y);",
+    "oracle": "fmod",
+    "edge_rows": [[-16,3],[5,2],[0,3],[3,-2],[-3,3]]
+  },
+  {
+    "name": "max",
+    "symbol": "ccm::max",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T","T"],
+    "outputs": ["T"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::max(x, y);",
+    "oracle": "fmax",
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
+  },
+  {
+    "name": "max_mixed",
+    "symbol": "ccm::max",
+    "inputs": ["f64","f32"],
+    "outputs": ["f64"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::max(x, y);",
+    "oracle": "fmax",
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
+  },
+  {
+    "name": "max_integer",
+    "symbol": "ccm::max",
+    "inputs": ["i32","i32"],
+    "outputs": ["i32"],
+    "domains": ["bounded_int","bounded_int"],
+    "ccm": "r0 = ccm::max(x, y);",
+    "oracle": "fmax",
+    "edge_rows": [[0,0],[-1,1],[2,-1]]
+  },
+  {
+    "name": "min",
+    "symbol": "ccm::min",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T","T"],
+    "outputs": ["T"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::min(x, y);",
+    "oracle": "fmin",
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
+  },
+  {
+    "name": "min_mixed",
+    "symbol": "ccm::min",
+    "unavailable_overloads": [{"signature": "double min(int, double)","reason": "The mixed overload returns its first operand's type. min(2, 1.5) returns the integer 1."}],
+    "inputs": ["f64","f32"],
+    "outputs": ["f64"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::min(x, y);",
+    "oracle": "fmin",
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
+  },
+  {
+    "name": "min_integer",
+    "symbol": "ccm::min",
+    "inputs": ["i32","i32"],
+    "outputs": ["i32"],
+    "domains": ["bounded_int","bounded_int"],
+    "ccm": "r0 = ccm::min(x, y);",
+    "oracle": "fmin",
+    "edge_rows": [[0,0],[-1,1],[2,-1]]
+  },
+  {
+    "name": "fmax",
+    "symbol": "ccm::fmax",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T","T"],
+    "outputs": ["T"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::fmax(x, y);",
+    "oracle": "fmax",
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]],
+    "unavailable_overloads": [{"signature": "fmax(int, int)","reason": "Both the same-type and the integer template match this call equally well."}]
+  },
+  {
+    "name": "fmaxf",
+    "symbol": "ccm::fmaxf",
+    "inputs": ["f32","f32"],
+    "outputs": ["f32"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::fmaxf(x, y);",
+    "oracle": "fmax",
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
+  },
+  {
+    "name": "fmaxl",
+    "symbol": "ccm::fmaxl",
+    "inputs": ["ld","ld"],
+    "outputs": ["ld"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::fmaxl(x, y);",
+    "oracle": "fmax",
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
+  },
+  {
+    "name": "fmax_mixed",
+    "symbol": "ccm::fmax",
+    "inputs": ["f64","f32"],
+    "outputs": ["f64"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::fmax(x, y);",
+    "oracle": "fmax",
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
+  },
+  {
+    "name": "fmin",
+    "symbol": "ccm::fmin",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T","T"],
+    "outputs": ["T"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::fmin(x, y);",
+    "oracle": "fmin",
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
+  },
+  {
+    "name": "fmin_mixed",
+    "symbol": "ccm::fmin",
+    "inputs": ["f64","f32"],
+    "outputs": ["f64"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::fmin(x, y);",
+    "oracle": "fmin",
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
+  },
+  {
+    "name": "fmin_integer",
+    "symbol": "ccm::fmin",
+    "inputs": ["i32","i32"],
+    "outputs": ["i32"],
+    "domains": ["bounded_int","bounded_int"],
+    "ccm": "r0 = ccm::fmin(x, y);",
+    "oracle": "fmin",
+    "edge_rows": [[0,0],[-1,1],[2,-1]]
+  },
+  {
+    "name": "nan",
+    "symbol": "ccm::nan",
+    "inputs": ["u8"],
+    "outputs": ["f64"],
+    "domains": ["token"],
+    "ccm": "r0 = ccm::nan(tokens[x]);",
+    "oracle": "nan",
+    "edge_rows": [[0],[1],[2],[3]]
+  },
+  {
+    "name": "nanf",
+    "symbol": "ccm::nanf",
+    "inputs": ["u8"],
+    "outputs": ["f32"],
+    "domains": ["token"],
+    "ccm": "r0 = ccm::nanf(tokens[x]);",
+    "oracle": "nan",
+    "edge_rows": [[0],[1],[2],[3]]
+  },
+  {
+    "name": "nanl",
+    "symbol": "ccm::nanl",
+    "inputs": ["u8"],
+    "outputs": ["ld"],
+    "domains": ["token"],
+    "ccm": "r0 = ccm::nanl(tokens[x]);",
+    "oracle": "nan",
+    "edge_rows": [[0],[1],[2],[3]]
+  },
+  {
+    "name": "remainder",
+    "symbol": "ccm::remainder",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T","T"],
+    "outputs": ["T"],
+    "domains": ["signed","positive"],
+    "ccm": "r0 = ccm::remainder(x, y);",
+    "oracle": "remainder",
+    "edge_rows": [[0,-2],["-0",2],[1,2],[3,2],[5,2],[-3,2],[3,-2],[-16,2],[17,2],[19,2],["denorm_min",2],["max","inf"],["inf",2],[1,0],["nan",1],[1,"nan"]]
+  },
+  {
+    "name": "remainderf",
+    "symbol": "ccm::remainderf",
+    "inputs": ["f32","f32"],
+    "outputs": ["f32"],
+    "domains": ["signed","positive"],
+    "ccm": "r0 = ccm::remainderf(x, y);",
+    "oracle": "remainder",
+    "edge_rows": [[0,-2],["-0",2],[1,2],[3,2],[5,2],[-3,2],[3,-2],[-16,2],[17,2],[19,2],["denorm_min",2],["max","inf"],["inf",2],[1,0],["nan",1],[1,"nan"]]
+  },
+  {
+    "name": "remainderl",
+    "symbol": "ccm::remainderl",
+    "inputs": ["ld","ld"],
+    "outputs": ["ld"],
+    "domains": ["signed","positive"],
+    "ccm": "r0 = ccm::remainderl(x, y);",
+    "oracle": "remainder",
+    "edge_rows": [[0,-2],["-0",2],[1,2],[3,2],[5,2],[-3,2],[3,-2],[-16,2],[17,2],[19,2],["denorm_min",2],["max","inf"],["inf",2],[1,0],["nan",1],[1,"nan"]]
+  },
+  {
+    "name": "remainder_integer",
+    "symbol": "ccm::remainder",
+    "inputs": ["i32","i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int",[1,16]],
+    "ccm": "r0 = ccm::remainder(x, y);",
+    "oracle": "remainder",
+    "edge_rows": [[-9,2],[-3,2],[3,2],[5,2]]
+  },
+  {
+    "name": "remquo",
+    "symbol": "ccm::remquo",
+    "unavailable_overloads": [{"signature": "remquo(int, int, int*)", "reason": "The arithmetic overload recurses with the same integral arguments because its common type is int."}],
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T","T"],
+    "outputs": ["T","i32"],
+    "domains": ["signed","positive"],
+    "ccm": "r0 = ccm::remquo(x, y, &r1);",
+    "oracle": "remquo",
+    "channels": ["remainder","quotient"],
+    "edge_rows": [[0,-2],["-0",2],[1,2],[3,2],[5,2],[-3,2],[3,-2],[-16,2],[17,2],[19,2],["denorm_min",2],["max","inf"],["inf",2],[1,0],["nan",1],[1,"nan"]]
+  },
+  {
+    "name": "remquof",
+    "symbol": "ccm::remquof",
+    "inputs": ["f32","f32"],
+    "outputs": ["f32","i32"],
+    "domains": ["signed","positive"],
+    "ccm": "r0 = ccm::remquof(x, y, &r1);",
+    "oracle": "remquo",
+    "channels": ["remainder","quotient"],
+    "edge_rows": [[0,-2],["-0",2],[1,2],[3,2],[5,2],[-3,2],[3,-2],[-16,2],[17,2],[19,2],["denorm_min",2],["max","inf"],["inf",2],[1,0],["nan",1],[1,"nan"]]
+  },
+  {
+    "name": "remquol",
+    "symbol": "ccm::remquol",
+    "inputs": ["ld","ld"],
+    "outputs": ["ld","i32"],
+    "domains": ["signed","positive"],
+    "ccm": "r0 = ccm::remquol(x, y, &r1);",
+    "oracle": "remquo",
+    "channels": ["remainder","quotient"],
+    "edge_rows": [[0,-2],["-0",2],[1,2],[3,2],[5,2],[-3,2],[3,-2],[-16,2],[17,2],[19,2],["denorm_min",2],["max","inf"],["inf",2],[1,0],["nan",1],[1,"nan"]]
+  },
+  {
+    "name": "remquo_mixed",
+    "symbol": "ccm::remquo",
+    "inputs": ["f32","f64"],
+    "outputs": ["f64","i32"],
+    "domains": ["signed","positive"],
+    "ccm": "r0 = ccm::remquo(x, y, &r1);",
+    "oracle": "remquo",
+    "channels": ["remainder","quotient"],
+    "edge_rows": [[0,-2],["-0",2],[1,2],[3,2],[5,2],[-3,2],[3,-2],[-16,2],[17,2],[19,2],["denorm_min",2],["max","inf"],["inf",2],[1,0],["nan",1],[1,"nan"]]
+  }
+]

@@ -2,6 +2,10 @@
 
 #include <ccmath/ccmath.hpp>
 
+#if defined(CCM_BENCHMARK_COMPARISONS) && defined(CCM_BENCH_HAS_GCEM)
+	#include <gcem.hpp>
+#endif
+
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -14,11 +18,6 @@ namespace
 	constexpr std::uint64_t kSeed = 0x9E3779B97F4A7C15ULL;
 
 	using PowFn = double (*)(double, double);
-
-	double pow_std(double x, double y)
-	{
-		return std::pow(x, y);
-	}
 
 	// The public overload can call a builtin.
 	double pow_ccm(double x, double y)
@@ -110,7 +109,32 @@ namespace
 		y			   = (rng.gen() & 1U) != 0U ? h : -h;
 	}
 
-	void run(benchmark::State & state, void (*draw)(Rng &, double &, double &), PowFn fn)
+	using Draw = void (*)(Rng &, double &, double &);
+
+	void measure(benchmark::State & state, PowFn fn, const std::vector<double> & xs, const std::vector<double> & ys)
+	{
+		// An indirect call keeps inlining from favoring one implementation.
+		PowFn volatile selected = fn;
+		const auto function		= selected;
+		for (auto _ : state)
+		{
+			for (std::size_t i = 0; i < kPairs; ++i)
+			{
+				benchmark::DoNotOptimize(function(xs[i], ys[i]));
+			}
+		}
+		state.SetItemsProcessed(state.iterations() * static_cast<std::int64_t>(kPairs));
+	}
+
+#ifdef CCM_BENCHMARK_COMPARISONS
+	void measure(benchmark::State & state, ccm::bench::MpfrOperation<mpfr_pow> fn, const std::vector<double> & xs, const std::vector<double> & ys)
+	{
+		ccm::bench::measure_mpfr(state, fn, xs, ys);
+	}
+#endif
+
+	template <typename Fn>
+	void run(benchmark::State & state, Draw draw, Fn fn)
 	{
 		Rng rng;
 		std::vector<double> xs(kPairs);
@@ -120,49 +144,43 @@ namespace
 			draw(rng, xs[i], ys[i]);
 		}
 
-		// An indirect call keeps inlining from favoring one implementation.
-		benchmark::DoNotOptimize(fn);
-		for (auto _ : state)
-		{
-			for (std::size_t i = 0; i < kPairs; ++i)
-			{
-				benchmark::DoNotOptimize(fn(xs[i], ys[i]));
-			}
-		}
-
-		state.SetItemsProcessed(static_cast<std::int64_t>(state.iterations()) * static_cast<std::int64_t>(kPairs));
-
+		measure(state, fn, xs, ys);
 		// The inverse rate gives time per call rather than per batch. See https://github.com/google/benchmark/blob/main/docs/user_guide.md
 		state.counters["per_call"] =
 			benchmark::Counter(static_cast<double>(kPairs), benchmark::Counter::kIsIterationInvariantRate | benchmark::Counter::kInvert);
 	}
+
+	template <typename Fn>
+	void register_pow(const std::string & variant, Fn fn)
+	{
+		constexpr std::pair<const char *, Draw> workloads[] = {{"general", draw_general},
+															   {"unit", draw_unit},
+															   {"gamma", draw_gamma},
+															   {"wide_base", draw_wide_base},
+															   {"compound", draw_compound},
+															   {"compound_long", draw_compound_long},
+															   {"integer", draw_integer},
+															   {"sqrt", draw_sqrt},
+															   {"half_integer", draw_half_integer}};
+		for (const auto & workload : workloads)
+		{
+			benchmark::RegisterBenchmark((variant + "_" + workload.first).c_str(), run<Fn>, workload.second, fn);
+		}
+	}
 } // namespace
 
-#define CCMATH_BENCH_POW_WORKLOAD(Workload)                                                                                                                    \
-	static void BM_power_pow_std_##Workload(benchmark::State & state)                                                                                          \
-	{                                                                                                                                                          \
-		run(state, draw_##Workload, pow_std);                                                                                                                  \
-	}                                                                                                                                                          \
-	static void BM_power_pow_ccm_##Workload(benchmark::State & state)                                                                                          \
-	{                                                                                                                                                          \
-		run(state, draw_##Workload, pow_ccm);                                                                                                                  \
-	}                                                                                                                                                          \
-	static void BM_power_pow_gen_##Workload(benchmark::State & state)                                                                                          \
-	{                                                                                                                                                          \
-		run(state, draw_##Workload, pow_gen);                                                                                                                  \
-	}                                                                                                                                                          \
-	BENCHMARK(BM_power_pow_std_##Workload);                                                                                                                    \
-	BENCHMARK(BM_power_pow_ccm_##Workload);                                                                                                                    \
-	BENCHMARK(BM_power_pow_gen_##Workload);
-
-CCMATH_BENCH_POW_WORKLOAD(general)
-CCMATH_BENCH_POW_WORKLOAD(unit)
-CCMATH_BENCH_POW_WORKLOAD(gamma)
-CCMATH_BENCH_POW_WORKLOAD(wide_base)
-CCMATH_BENCH_POW_WORKLOAD(compound)
-CCMATH_BENCH_POW_WORKLOAD(compound_long)
-CCMATH_BENCH_POW_WORKLOAD(integer)
-CCMATH_BENCH_POW_WORKLOAD(sqrt)
-CCMATH_BENCH_POW_WORKLOAD(half_integer)
-
-BENCHMARK_MAIN();
+int main(int argc, char ** argv)
+{
+	using namespace ccm::bench;
+	const auto name = CCMATH_BENCH_NAME("BM_power_pow");
+	register_pow(name + "_ccm", pow_ccm);
+	register_pow(name + "_gen", pow_gen);
+#ifdef CCM_BENCHMARK_COMPARISONS
+	#ifdef CCM_BENCH_HAS_GCEM
+	register_pow(name + "_gcem", static_cast<PowFn>(gcem::pow<double, double>));
+	#endif
+	register_pow(name + "_mpfr", MpfrOperation<mpfr_pow>{});
+	register_libms(name, "pow", register_pow<PowFn>);
+#endif
+	return run_benchmarks(argc, argv);
+}

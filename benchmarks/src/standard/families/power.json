@@ -1,0 +1,214 @@
+[
+  {
+    "name": "sqrt",
+    "symbol": "ccm::sqrt",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::sqrt(x);",
+    "oracle": "sqrt"
+  },
+  {
+    "name": "sqrtf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::sqrtf(x);",
+    "oracle": "sqrt"
+  },
+  {
+    "name": "sqrtl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::sqrtl(x);",
+    "oracle": "sqrt"
+  },
+  {
+    "name": "sqrt_i32",
+    "symbol": "ccm::sqrt",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": [[0,32]],
+    "ccm": "r0 = ccm::sqrt(x);",
+    "oracle": "sqrt"
+  },
+  {
+    "name": "cbrt",
+    "symbol": "ccm::cbrt",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::cbrt(x);",
+    "oracle": "cbrt",
+    "unavailable_overloads": [
+      {
+        "signature": "ccm::cbrt(int)",
+        "reason": "The unsuffixed overload requires a floating-point input."
+      }
+    ]
+  },
+  {
+    "name": "cbrtf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::cbrtf(x);",
+    "oracle": "cbrt"
+  },
+  {
+    "name": "cbrtl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::cbrtl(x);",
+    "oracle": "cbrt"
+  },
+  {
+    "name": "hypot",
+    "symbol": "ccm::hypot",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T","T"],
+    "outputs": ["T"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::hypot(x, y);",
+    "oracle": "hypot",
+    "unavailable_overloads": [
+      {
+        "signature": "ccm::hypot(int,int)",
+        "reason": "The two-argument overload requires same-type floating-point inputs."
+      },
+      {
+        "signature": "ccm::hypot(float,double)",
+        "reason": "The two-argument overload cannot deduce one input type."
+      }
+    ]
+  },
+  {
+    "name": "hypotf",
+    "inputs": ["f32","f32"],
+    "outputs": ["f32"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::hypotf(x, y);",
+    "oracle": "hypot"
+  },
+  {
+    "name": "hypotl",
+    "inputs": ["ld","ld"],
+    "outputs": ["ld"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::hypotl(x, y);",
+    "oracle": "hypot"
+  },
+  {
+    "name": "hypot3",
+    "symbol": "ccm::hypot",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T","T","T"],
+    "outputs": ["T"],
+    "domains": ["signed","signed","signed"],
+    "ccm": "r0 = ccm::hypot(x, y, z);",
+    "oracle": "hypot3",
+    "unavailable_overloads": [
+      {
+        "signature": "ccm::hypot(int,int,int)",
+        "reason": "The arithmetic overload recursively calls itself before its return type can be deduced."
+      },
+      {
+        "signature": "ccm::hypot(float,int,float)",
+        "reason": "Returns float, while std::hypot promotes these arguments to double."
+      }
+    ]
+  },
+  {
+    "name": "hypot3_f64_i32_f32",
+    "symbol": "ccm::hypot",
+    "inputs": ["f64","i32","f32"],
+    "outputs": ["f64"],
+    "domains": ["signed","bounded_int","signed"],
+    "ccm": "r0 = ccm::hypot(x, y, z);",
+    "oracle": "hypot3"
+  },
+  {
+    "name": "hypot3_f32_f64_ld",
+    "symbol": "ccm::hypot",
+    "inputs": ["f32","f64","ld"],
+    "outputs": ["ld"],
+    "domains": ["signed","signed","signed"],
+    "ccm": "r0 = ccm::hypot(x, y, z);",
+    "oracle": "hypot3"
+  },
+  {
+    "name": "pow",
+    "symbol": "ccm::pow",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T","T"],
+    "outputs": ["T"],
+    "domains": ["positive","signed"],
+    "ccm": "r0 = ccm::pow(x, y);",
+    "oracle": "pow"
+  },
+  {
+    "name": "powf",
+    "inputs": ["f32","f32"],
+    "outputs": ["f32"],
+    "domains": ["positive","signed"],
+    "ccm": "r0 = ccm::powf(x, y);",
+    "oracle": "pow"
+  },
+  {
+    "name": "powl",
+    "inputs": ["ld","ld"],
+    "outputs": ["ld"],
+    "domains": ["positive","signed"],
+    "ccm": "r0 = ccm::powl(x, y);",
+    "oracle": "pow"
+  },
+  {
+    "name": "pow_i32",
+    "symbol": "ccm::pow",
+    "inputs": ["i32","i32"],
+    "outputs": ["f64"],
+    "domains": [[1,8],"exponent_int"],
+    "ccm": "r0 = ccm::pow(x, y);",
+    "oracle": "pow"
+  },
+  {
+    "name": "pow_f32_i32",
+    "symbol": "ccm::pow",
+    "inputs": ["f32","i32"],
+    "outputs": ["f64"],
+    "domains": ["positive","exponent_int"],
+    "ccm": "r0 = ccm::pow(x, y);",
+    "oracle": "pow"
+  },
+  {
+    "name": "pow_i32_f32",
+    "symbol": "ccm::pow",
+    "inputs": ["i32","f32"],
+    "outputs": ["f64"],
+    "domains": [[1,8],"signed"],
+    "ccm": "r0 = ccm::pow(x, y);",
+    "oracle": "pow"
+  },
+  {
+    "name": "pow_f64_f32",
+    "symbol": "ccm::pow",
+    "inputs": ["f64","f32"],
+    "outputs": ["f64"],
+    "domains": ["positive","signed"],
+    "ccm": "r0 = ccm::pow(x, y);",
+    "oracle": "pow"
+  },
+  {
+    "name": "pow_ld_i32",
+    "symbol": "ccm::pow",
+    "inputs": ["ld","i32"],
+    "outputs": ["ld"],
+    "domains": ["positive","exponent_int"],
+    "ccm": "r0 = ccm::pow(x, y);",
+    "oracle": "pow"
+  }
+]

@@ -1,0 +1,247 @@
+[
+  {
+    "name": "exp",
+    "symbol": "ccm::exp",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::exp(x);",
+    "oracle": "exp"
+  },
+  {
+    "name": "expf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::expf(x);",
+    "oracle": "exp"
+  },
+  {
+    "name": "expl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::expl(x);",
+    "oracle": "exp"
+  },
+  {
+    "name": "exp_i32",
+    "symbol": "ccm::exp",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::exp(x);",
+    "oracle": "exp"
+  },
+  {
+    "name": "exp2",
+    "symbol": "ccm::exp2",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::exp2(x);",
+    "oracle": "exp2"
+  },
+  {
+    "name": "exp2f",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::exp2f(x);",
+    "oracle": "exp2"
+  },
+  {
+    "name": "exp2l",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::exp2l(x);",
+    "oracle": "exp2"
+  },
+  {
+    "name": "exp2_i32",
+    "symbol": "ccm::exp2",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::exp2(x);",
+    "oracle": "exp2"
+  },
+  {
+    "name": "expm1",
+    "symbol": "ccm::expm1",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::expm1(x);",
+    "oracle": "expm1"
+  },
+  {
+    "name": "expm1f",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::expm1f(x);",
+    "oracle": "expm1"
+  },
+  {
+    "name": "expm1l",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::expm1l(x);",
+    "oracle": "expm1"
+  },
+  {
+    "name": "expm1_i32",
+    "symbol": "ccm::expm1",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::expm1(x);",
+    "oracle": "expm1"
+  },
+  {
+    "name": "log",
+    "symbol": "ccm::log",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::log(x);",
+    "oracle": "log"
+  },
+  {
+    "name": "logf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::logf(x);",
+    "oracle": "log"
+  },
+  {
+    "name": "logl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::logl(x);",
+    "oracle": "log"
+  },
+  {
+    "name": "log_i32",
+    "symbol": "ccm::log",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": [[1,16]],
+    "ccm": "r0 = ccm::log(x);",
+    "oracle": "log"
+  },
+  {
+    "name": "log10",
+    "symbol": "ccm::log10",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::log10(x);",
+    "oracle": "log10"
+  },
+  {
+    "name": "log10f",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::log10f(x);",
+    "oracle": "log10"
+  },
+  {
+    "name": "log10l",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::log10l(x);",
+    "oracle": "log10"
+  },
+  {
+    "name": "log10_i32",
+    "symbol": "ccm::log10",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": [[1,16]],
+    "ccm": "r0 = ccm::log10(x);",
+    "oracle": "log10"
+  },
+  {
+    "name": "log2",
+    "symbol": "ccm::log2",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::log2(x);",
+    "oracle": "log2"
+  },
+  {
+    "name": "log2f",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::log2f(x);",
+    "oracle": "log2"
+  },
+  {
+    "name": "log2l",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::log2l(x);",
+    "oracle": "log2"
+  },
+  {
+    "name": "log2_i32",
+    "symbol": "ccm::log2",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": [[1,16]],
+    "ccm": "r0 = ccm::log2(x);",
+    "oracle": "log2"
+  },
+  {
+    "name": "log1p",
+    "symbol": "ccm::log1p",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": [[-0.875,8]],
+    "ccm": "r0 = ccm::log1p(x);",
+    "oracle": "log1p"
+  },
+  {
+    "name": "log1pf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": [[-0.875,8]],
+    "ccm": "r0 = ccm::log1pf(x);",
+    "oracle": "log1p"
+  },
+  {
+    "name": "log1pl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": [[-0.875,8]],
+    "ccm": "r0 = ccm::log1pl(x);",
+    "oracle": "log1p"
+  },
+  {
+    "name": "log1p_i32",
+    "symbol": "ccm::log1p",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": [[0,16]],
+    "ccm": "r0 = ccm::log1p(x);",
+    "oracle": "log1p"
+  }
+]
