@@ -15,6 +15,8 @@
 #include "ccmath/math/trig/__acos/builtin.hpp"
 #include "ccmath/math/trig/__acos/policy.hpp"
 
+#include <cerrno>
+#include <limits>
 #include <type_traits>
 
 namespace ccm
@@ -45,6 +47,13 @@ namespace ccm
 		}
 		else
 		{
+			// Check the original argument before narrowing can round it to an endpoint.
+			if (num < T(-1) || num > T(1))
+			{
+				_internal::support::fenv::set_errno_if_required(EDOM);
+				return std::numeric_limits<T>::quiet_NaN();
+			}
+
 			reference = static_cast<long double>(_internal::impl::acos_double(static_cast<double>(num)));
 		}
 

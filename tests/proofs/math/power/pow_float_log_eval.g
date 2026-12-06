@@ -1,35 +1,31 @@
 @rnd = float<ieee_64, ne>;
 
-# powf primary log2 polynomial evaluation (non-FMA path — conservative bound).
-# Corresponds to powf_impl.hpp lines 360-368:
-#   COEFFS = {C0, C1, C2, C3, C4, C5}
-#   c0 = fma(dx, C1, C0)
-#   c1 = fma(dx, C3, C2)
-#   c2 = fma(dx, C5, C4)
-#   p  = polyeval(dx2, c0, c1, c2) = c0 + dx2*(c1 + dx2*c2)
-# Domain: dx in [-2^-8, 2^-7] (1-ULP float range-reduction output).
-#
-# Each assertion is the tight interval computed by Gappa on first run.
+# The float kernel evaluates this polynomial in binary64.
+a0 = rnd(0x1.71547652b82fep0);
+a1 = rnd(-0x1.71547652b7a07p-1);
+a2 = rnd(0x1.ec709dc458db1p-2);
+a3 = rnd(-0x1.715479c2266c9p-2);
+a4 = rnd(0x1.2776ae1ddf8fp-2);
+a5 = rnd(-0x1.e7b2178870157p-3);
 
 x2 = rnd(x * x);
 x2e = x * x;
 
-m0 = rnd(x * (-0x1.71547652b7a07p-1));
-m0e = x * (-0x1.71547652b7a07p-1);
-c0 = rnd(m0 + 0x1.71547652b82fep0);
-c0e = m0e + 0x1.71547652b82fep0;
+m0 = rnd(x * a1);
+m0e = x * a1;
+c0 = rnd(m0 + a0);
+c0e = m0e + a0;
 
-m1 = rnd(x * (-0x1.715479c2266c9p-2));
-m1e = x * (-0x1.715479c2266c9p-2);
-c1 = rnd(m1 + 0x1.ec709dc458db1p-2);
-c1e = m1e + 0x1.ec709dc458db1p-2;
+m1 = rnd(x * a3);
+m1e = x * a3;
+c1 = rnd(m1 + a2);
+c1e = m1e + a2;
 
-m2 = rnd(x * (-0x1.e7b2178870157p-3));
-m2e = x * (-0x1.e7b2178870157p-3);
-c2 = rnd(m2 + 0x1.2776ae1ddf8fp-2);
-c2e = m2e + 0x1.2776ae1ddf8fp-2;
+m2 = rnd(x * a5);
+m2e = x * a5;
+c2 = rnd(m2 + a4);
+c2e = m2e + a4;
 
-# Horner: polyeval(x2, c0, c1, c2) = c0 + x2*(c1 + x2*c2)
 h0 = rnd(x2 * c2);
 h0e = x2e * c2e;
 h1 = rnd(h0 + c1);

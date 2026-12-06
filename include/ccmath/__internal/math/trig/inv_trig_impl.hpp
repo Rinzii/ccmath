@@ -168,7 +168,13 @@ namespace ccm::_internal::impl
 			return inv_trig_detail::asin_small_impl(x);
 		}
 
-		return static_cast<T>(numbers::pi_v<T>) / static_cast<T>(2) - acos_impl(x);
+		const T complement = acos_impl(x);
+		if (support::is_constant_evaluated() && gen::isnan_gen(complement))
+		{
+			return complement;
+		}
+
+		return static_cast<T>(numbers::pi_v<T>) / static_cast<T>(2) - complement;
 	}
 
 	template <typename T>
@@ -244,6 +250,11 @@ namespace ccm::_internal::impl
 
 		if (CCM_UNLIKELY(gen::isnan_gen(y) || gen::isnan_gen(x)))
 		{
+			if (support::is_constant_evaluated())
+			{
+				return fp_bits_t::quiet_nan().get_val();
+			}
+
 			return y + x;
 		}
 

@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+@r = float<ieee_64,@mode@>;
+z = r(dx*dx); pair = r(@inner@(dx*c)+d); step = r(@inner@(z*b)+v);
+{ dx in [-1b-8,1b-7] /\ c in [-2,2] /\ d in [-2,2] /\ b in [-4,4] /\ v in [-3,3] ->
+  pair-(dx*c+d) in [-1b-49,1b-49] /\ pair in [-3,3] /\ step in [-4,4] /\ step-(dx*dx*b+v) in [-1b-49,1b-49] }
+step-(dx*dx*b+v) -> (step-(@inner@(z*b)+v))+(@inner@(z*b)-z*b)+(z-dx*dx)*b;

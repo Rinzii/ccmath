@@ -1,5 +1,6 @@
 ccm_add_headers(
         builtin.hpp
+        dyadic_rounding.hpp
         kernel.hpp
         policy.hpp
         pow_impl.hpp

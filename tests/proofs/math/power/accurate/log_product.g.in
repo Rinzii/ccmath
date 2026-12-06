@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+@rnd = float<ieee_64,@mode@>;
+m=rnd(x*b); e=rnd(x*b-m); t=rnd(x*q+e); lout=rnd(l*b+t);
+{ x in [-@V@,@V@] /\ l in [-@Q@,@Q@] /\ b in [-2,2] /\ q in [-1b-51,1b-51] ->
+  m in [-@H@,@H@] /\ lout in [-@L@,@L@] /\ m+lout-(x+l)*(b+q) in [-@E@,@E@] }
+m+lout-(x+l)*(b+q) -> (lout-(l*b+t))+(t-(x*q+e))+(e-(x*b-m))-l*q;

@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+@rnd = float<ieee_64,@mode@>;
+o = @offset@;
+x = rnd(xx); t = rnd(x+o); r = rnd(t-o); d = rnd(x-r);
+plus = rnd(x-rnd(r+1)); minus = rnd(x-rnd(r-1));
+
+# The offset has the sign of the input. At runtime the strict comparisons select
+# plus or minus; a tie is left alone, including ties in a directed mode.
+{ x in [@lower@,@upper@] -> r in [@lower@,@upper@] /\ @FIX(rnd(r+1),0) /\ @FIX(rnd(r-1),0) /\ @FIX(r,0) /\ d in [@dmin@,@dmax@] /\
+  (not d <= 0.5 -> plus in [-0.5,0.5]) /\ (not d >= -0.5 -> minus in [-0.5,0.5]) }
+
+x-r -> -((r-(t-o))+(t-(x+o)));
+x-rnd(r+1) -> ((x-r)-1) - (rnd(r+1)-(r+1));
+x-rnd(r-1) -> ((x-r)+1) - (rnd(r-1)-(r-1));
+$ x-r in (-0.5,0.5);

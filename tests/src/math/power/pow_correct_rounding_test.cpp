@@ -8,19 +8,9 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
-// Correctly-rounded regression coverage for the binary64 pow kernel. Each case pins the
-// exact result bit pattern produced by MPFR (correctly rounded, with subnormalize) under all
-// four IEEE rounding modes. The cases exercise the kernel paths that previously rounded
-// faithfully rather than correctly:
-//   - subnormal results reached through the 2^-512 scale (double rounding into the subnormal
-//     grid),
-//   - over/underflow-adjacent results whose far-from-one base needs the e_x + log2(r) residual
-//     carried into the accurate double-double,
-//   - large integer-exponent results whose double-double exponentiation-by-squaring underflowed
-//     its low limb, and
-//   - negative-base integer exponents whose sign must be folded in before the directed rounding.
-
 #include "ccmath/math/power/__pow/kernel.hpp"
+#include "ccmath/math/power/pow.hpp"
+#include "pow_rounding.hpp"
 
 #include <gtest/gtest.h>
 
@@ -49,11 +39,15 @@ namespace
 	{
 		std::uint64_t base_bits;
 		std::uint64_t exp_bits;
-		std::array<std::uint64_t, 4> expected; // FE_TONEAREST, FE_TOWARDZERO, FE_UPWARD, FE_DOWNWARD
+		std::array<std::uint64_t, 4> expected; // Mode order: nearest / toward zero / upward / downward
 	};
 
 	// Goldens generated with MPFR mpfr_pow at 53-bit target precision plus mpfr_subnormalize.
 	constexpr CrCase kCases[] = {
+		// Adjacent bases on opposite sides of the midpoint between zero and the least subnormal.
+		{0x02dc8e4882d12352ULL, 0x3ff19a199999999aULL, {0, 0, 1, 0}},
+		{0x02dc8e4882d12353ULL, 0x3ff19a199999999aULL, {1, 0, 1, 0}},
+		{0x02dc8e4882d12354ULL, 0x3ff19a199999999aULL, {1, 0, 1, 0}},
 		{0x405162815b601161ULL, 0xc064e4c1f2807ec5ULL, {0x000885d3ea823897ULL, 0x000885d3ea823897ULL, 0x000885d3ea823898ULL, 0x000885d3ea823897ULL}},
 		{0x3f2e4ddb428b4ea2ULL, 0x4055200000000000ULL, {0x00248fc4d15a992fULL, 0x00248fc4d15a992fULL, 0x00248fc4d15a9930ULL, 0x00248fc4d15a992fULL}},
 		{0x3ed92a0fe61fea87ULL, 0xc04d800000000000ULL, {0x7fe5ee51f641fc88ULL, 0x7fe5ee51f641fc88ULL, 0x7fe5ee51f641fc89ULL, 0x7fe5ee51f641fc88ULL}},
@@ -61,24 +55,107 @@ namespace
 		{0xbff8652519a8b58aULL, 0xc06de00000000000ULL, {0xb6d7a6dd226e1be5ULL, 0xb6d7a6dd226e1be4ULL, 0xb6d7a6dd226e1be4ULL, 0xb6d7a6dd226e1be5ULL}},
 		{0xbffc8a7c01dee76eULL, 0x4074700000000000ULL, {0xd1005d3d0c963798ULL, 0xd1005d3d0c963798ULL, 0xd1005d3d0c963798ULL, 0xd1005d3d0c963799ULL}},
 		{0x4173b2e892108fcaULL, 0x4037000000000000ULL, {0x62dde05268d268ebULL, 0x62dde05268d268ebULL, 0x62dde05268d268ecULL, 0x62dde05268d268ebULL}},
-		// nextafter(2^k) bases raised to integer powers: results sit just below a power of two with
-		// a sub-ulp tail the double-double cannot place, so the exponent-tracked ipow must resolve
-		// the directed rounding. Tiny power, reciprocal of a tiny power, and a near-overflow power.
+		// 6561^(17/4) = 9^17 is a binary64 midpoint. Its adjacent inputs are inexact.
+		{0x40b9a0ffffffffffULL, 0x4011000000000000ULL, {0x434d9fe779881940ULL, 0x434d9fe77988193fULL, 0x434d9fe779881940ULL, 0x434d9fe77988193fULL}},
+		{0x40b9a10000000000ULL, 0x4010ffffffffffffULL, {0x434d9fe779881903ULL, 0x434d9fe779881903ULL, 0x434d9fe779881904ULL, 0x434d9fe779881903ULL}},
+		{0x40b9a10000000000ULL, 0x4011000000000000ULL, {0x434d9fe779881944ULL, 0x434d9fe779881944ULL, 0x434d9fe779881945ULL, 0x434d9fe779881944ULL}},
+		{0x40b9a10000000000ULL, 0x4011000000000001ULL, {0x434d9fe779881986ULL, 0x434d9fe779881985ULL, 0x434d9fe779881986ULL, 0x434d9fe779881985ULL}},
+		{0x40b9a10000000001ULL, 0x4011000000000000ULL, {0x434d9fe779881949ULL, 0x434d9fe779881949ULL, 0x434d9fe77988194aULL, 0x434d9fe779881949ULL}},
+		// Thirty-second powers near a power of two can lie on either side of a directed boundary.
+		{0x09efffffffffff7fULL, 0x3ff0800000000000ULL, {0x083fffffffffff7bULL, 0x083fffffffffff7aULL, 0x083fffffffffff7bULL, 0x083fffffffffff7aULL}},
+		{0x09efffffffffff80ULL, 0x3ff07fffffffffffULL, {0x0840000000000215ULL, 0x0840000000000214ULL, 0x0840000000000215ULL, 0x0840000000000214ULL}},
+		{0x09efffffffffff80ULL, 0x3ff0800000000000ULL, {0x083fffffffffff7cULL, 0x083fffffffffff7cULL, 0x083fffffffffff7dULL, 0x083fffffffffff7cULL}},
+		{0x09efffffffffff80ULL, 0x3ff0800000000001ULL, {0x083ffffffffffaceULL, 0x083ffffffffffaceULL, 0x083ffffffffffacfULL, 0x083ffffffffffaceULL}},
+		{0x09efffffffffff81ULL, 0x3ff0800000000000ULL, {0x083fffffffffff7dULL, 0x083fffffffffff7dULL, 0x083fffffffffff7eULL, 0x083fffffffffff7dULL}},
+		{0x09f0000000000010ULL, 0xbff0800000000000ULL, {0x779fffffffffffdfULL, 0x779fffffffffffdfULL, 0x779fffffffffffe0ULL, 0x779fffffffffffdfULL}},
+		{0x09efffffffffffe0ULL, 0x3fef000000000000ULL, {0x0b9fffffffffffe1ULL, 0x0b9fffffffffffe0ULL, 0x0b9fffffffffffe1ULL, 0x0b9fffffffffffe0ULL}},
+		// The same odd midpoint at a different scale and root degree.
+		{0x0d1a553f8878fa04ULL, 0x3ff1000000000000ULL, {0x09ed9fe779881944ULL, 0x09ed9fe779881944ULL, 0x09ed9fe779881945ULL, 0x09ed9fe779881944ULL}},
+		// The linear term at a power of two lands on a midpoint or a directed endpoint.
+		{0x51efffffffffffe0ULL, 0x4000400000000000ULL, {0x647fffffffffffbfULL, 0x647fffffffffffbfULL, 0x647fffffffffffc0ULL, 0x647fffffffffffbfULL}},
+		{0x03efffffffffffc0ULL, 0x3fef800000000000ULL, {0x04dfffffffffffc1ULL, 0x04dfffffffffffc0ULL, 0x04dfffffffffffc1ULL, 0x04dfffffffffffc0ULL}},
+		{0x03f0000000000040ULL, 0x3fef800000000000ULL, {0x04e000000000003fULL, 0x04e000000000003eULL, 0x04e000000000003fULL, 0x04e000000000003eULL}},
+		{0x1ff0000000000040ULL, 0xbff0400000000000ULL, {0x606fffffffffff7eULL, 0x606fffffffffff7eULL, 0x606fffffffffff7fULL, 0x606fffffffffff7eULL}},
+		{0x3ff0000000000040ULL, 0x3fef800000000000ULL, {0x3ff000000000003fULL, 0x3ff000000000003eULL, 0x3ff000000000003fULL, 0x3ff000000000003eULL}},
+		// Identity and reciprocal at both ends of the normal range.
+		{0x0003fffffffffffcULL, 0x3ff0000000000000ULL, {0x0003fffffffffffcULL, 0x0003fffffffffffcULL, 0x0003fffffffffffcULL, 0x0003fffffffffffcULL}},
+		{0x8003fffffffffffcULL, 0x3ff0000000000000ULL, {0x8003fffffffffffcULL, 0x8003fffffffffffcULL, 0x8003fffffffffffcULL, 0x8003fffffffffffcULL}},
+		{0x0004000000000001ULL, 0xbff0000000000000ULL, {0x7feffffffffffff8ULL, 0x7feffffffffffff8ULL, 0x7feffffffffffff9ULL, 0x7feffffffffffff8ULL}},
+		{0x8004000000000001ULL, 0xbff0000000000000ULL, {0xffeffffffffffff8ULL, 0xffeffffffffffff8ULL, 0xffeffffffffffff8ULL, 0xffeffffffffffff9ULL}},
+		{0x7fd0000000000002ULL, 0xbff0000000000000ULL, {0x000ffffffffffffeULL, 0x000ffffffffffffeULL, 0x000fffffffffffffULL, 0x000ffffffffffffeULL}},
+		{0x0004000000000000ULL, 0xbff0000000000000ULL, {0x7ff0000000000000ULL, 0x7fefffffffffffffULL, 0x7ff0000000000000ULL, 0x7fefffffffffffffULL}},
+		{0x8004000000000000ULL, 0xbff0000000000000ULL, {0xfff0000000000000ULL, 0xffefffffffffffffULL, 0xffefffffffffffffULL, 0xfff0000000000000ULL}},
+		// Exponents too small to reach the nearest midpoint still distinguish the two directed endpoints.
+		{0x3fe0000000000000ULL, 0x0000000000000001ULL, {0x3ff0000000000000ULL, 0x3fefffffffffffffULL, 0x3ff0000000000000ULL, 0x3fefffffffffffffULL}},
+		{0x3fe0000000000000ULL, 0x8000000000000001ULL, {0x3ff0000000000000ULL, 0x3ff0000000000000ULL, 0x3ff0000000000001ULL, 0x3ff0000000000000ULL}},
+		{0x4000000000000000ULL, 0x0000000000000001ULL, {0x3ff0000000000000ULL, 0x3ff0000000000000ULL, 0x3ff0000000000001ULL, 0x3ff0000000000000ULL}},
+		{0x4000000000000000ULL, 0x8000000000000001ULL, {0x3ff0000000000000ULL, 0x3fefffffffffffffULL, 0x3ff0000000000000ULL, 0x3fefffffffffffffULL}},
+		{0x3fefffffffffffffULL, 0x0000000000000001ULL, {0x3ff0000000000000ULL, 0x3fefffffffffffffULL, 0x3ff0000000000000ULL, 0x3fefffffffffffffULL}},
+		{0x3ff0000000000001ULL, 0x8000000000000001ULL, {0x3ff0000000000000ULL, 0x3fefffffffffffffULL, 0x3ff0000000000000ULL, 0x3fefffffffffffffULL}},
+		{0x7fefffffffffffffULL, 0x3bd0000000000000ULL, {0x3ff0000000000000ULL, 0x3ff0000000000000ULL, 0x3ff0000000000001ULL, 0x3ff0000000000000ULL}},
+		{0x0000000000000001ULL, 0xbbd0000000000000ULL, {0x3ff0000000000000ULL, 0x3ff0000000000000ULL, 0x3ff0000000000001ULL, 0x3ff0000000000000ULL}},
+		// Squaring or reciprocating a square then scaling to subnormal can round twice.
+		{0x1ff0000000000001ULL, 0x4000000000000000ULL, {0x0004000000000001ULL, 0x0004000000000000ULL, 0x0004000000000001ULL, 0x0004000000000000ULL}},
+		{0x9ff0000000000001ULL, 0x4000000000000000ULL, {0x0004000000000001ULL, 0x0004000000000000ULL, 0x0004000000000001ULL, 0x0004000000000000ULL}},
+		{0x5fe0000000000001ULL, 0xc000000000000000ULL, {0x000ffffffffffffeULL, 0x000ffffffffffffeULL, 0x000fffffffffffffULL, 0x000ffffffffffffeULL}},
+		{0xdfe0000000000001ULL, 0xc000000000000000ULL, {0x000ffffffffffffeULL, 0x000ffffffffffffeULL, 0x000fffffffffffffULL, 0x000ffffffffffffeULL}},
+		{0x1e60000000000000ULL, 0x4000000000000000ULL, {0x0000000000000001ULL, 0x0000000000000001ULL, 0x0000000000000001ULL, 0x0000000000000001ULL}},
+		{0x6180000000000000ULL, 0xc000000000000000ULL, {0x0000000000000001ULL, 0x0000000000000001ULL, 0x0000000000000001ULL, 0x0000000000000001ULL}},
+		{0x5fefffffffffffffULL, 0x4000000000000000ULL, {0x7feffffffffffffeULL, 0x7feffffffffffffeULL, 0x7fefffffffffffffULL, 0x7feffffffffffffeULL}},
+		{0x5ff0000000000000ULL, 0x4000000000000000ULL, {0x7ff0000000000000ULL, 0x7fefffffffffffffULL, 0x7ff0000000000000ULL, 0x7fefffffffffffffULL}},
+		{0x1ff0000000000000ULL, 0xc000000000000000ULL, {0x7ff0000000000000ULL, 0x7fefffffffffffffULL, 0x7ff0000000000000ULL, 0x7fefffffffffffffULL}},
+		// Neighbors of perfect eighth powers round close to a binary64 endpoint.
+		{0x0003ffffffffffffULL, 0x3fec000000000000ULL, {0x07effffffffffff9ULL, 0x07effffffffffff8ULL, 0x07effffffffffff9ULL, 0x07effffffffffff8ULL}},
+		{0x4055fdb03fffffffULL, 0x3fec000000000000ULL, {0x404921edffffffffULL, 0x404921edfffffffeULL, 0x404921edffffffffULL, 0x404921edfffffffeULL}},
+		{0x4055fdb040000001ULL, 0x3fec000000000000ULL, {0x404921ee00000001ULL, 0x404921ee00000000ULL, 0x404921ee00000001ULL, 0x404921ee00000000ULL}},
+		// A subnormal base just above a power of two gives reciprocal powers just below powers of two.
+		{0x0004000000000001ULL, 0xbfc0000000000000ULL, {0x47efffffffffffffULL, 0x47efffffffffffffULL, 0x47f0000000000000ULL, 0x47efffffffffffffULL}},
+		{0x0004000000000001ULL, 0xbfe8000000000000ULL, {0x6feffffffffffffaULL, 0x6feffffffffffffaULL, 0x6feffffffffffffbULL, 0x6feffffffffffffaULL}},
+		// Sixteenth roots near a power of two can also cross the directed boundary.
+		{0x02f0000000000008ULL, 0xbfee000000000000ULL, {0x791ffffffffffff1ULL, 0x791ffffffffffff1ULL, 0x791ffffffffffff2ULL, 0x791ffffffffffff1ULL}},
+		{0x02f0000000000008ULL, 0xbfd4000000000000ULL, {0x52fffffffffffffbULL, 0x52fffffffffffffbULL, 0x52fffffffffffffcULL, 0x52fffffffffffffbULL}},
+		// Bases immediately below powers of two give results with a sub-ulp tail.
 		{0x3c4fffffffffffffULL, 0x4031000000000000ULL, {0x024fffffffffffefULL, 0x024fffffffffffefULL, 0x024ffffffffffff0ULL, 0x024fffffffffffefULL}},
 		{0x3ca0000000000001ULL, 0xc033000000000000ULL, {0x7edfffffffffffdaULL, 0x7edfffffffffffdaULL, 0x7edfffffffffffdbULL, 0x7edfffffffffffdaULL}},
 		{0x429fffffffffffffULL, 0x4037000000000000ULL, {0x7dbfffffffffffe9ULL, 0x7dbfffffffffffe9ULL, 0x7dbfffffffffffeaULL, 0x7dbfffffffffffe9ULL}},
-		// Negative base with integer exponent overflowing: directed rounding must keep the sign
-		// (positive even-power overflow vs negative odd-power overflow).
+		// Negative bases with even and odd exponents at overflow.
 		{0xc4b2b5154aedb961ULL, 0x406dc00000000000ULL, {0x7ff0000000000000ULL, 0x7fefffffffffffffULL, 0x7ff0000000000000ULL, 0x7fefffffffffffffULL}},
 		{0xc2886f7925646c38ULL, 0x4044800000000000ULL, {0xfff0000000000000ULL, 0xffefffffffffffffULL, 0xffefffffffffffffULL, 0xfff0000000000000ULL}},
-		// x^(-1/2) = 1/sqrt(x) just past a power of two: a double-double 1/sqrt is a directed-mode
-		// ULP short, so an exact residual test pins the rounding (cr_rsqrt).
+		// Reciprocal square roots just past powers of two.
 		{0x3370000000000001ULL, 0xbfe0000000000000ULL, {0x462fffffffffffffULL, 0x462fffffffffffffULL, 0x4630000000000000ULL, 0x462fffffffffffffULL}},
 		{0x336fffffffffffffULL, 0xbfe0000000000000ULL, {0x4630000000000000ULL, 0x4630000000000000ULL, 0x4630000000000001ULL, 0x4630000000000000ULL}},
 		{0x3ff0000000000001ULL, 0xbfe0000000000000ULL, {0x3fefffffffffffffULL, 0x3fefffffffffffffULL, 0x3ff0000000000000ULL, 0x3fefffffffffffffULL}},
-		// Integer power whose result is subnormal: the accurate squaring rounds straight onto the
-		// subnormal grid rather than double-rounding through the kernel.
+		// Integer powers at the subnormal boundary.
 		{0x3b5fffffffffffffULL, 0x402c000000000000ULL, {0x000ffffffffffff9ULL, 0x000ffffffffffff9ULL, 0x000ffffffffffffaULL, 0x000ffffffffffff9ULL}},
+		// The neighbors of 81 have inexact fourth roots. The reciprocal fourth root of 81 is 1/3.
+		{0x40543fffffffffffULL, 0x3fe8000000000000ULL, {0x403affffffffffffULL, 0x403afffffffffffeULL, 0x403affffffffffffULL, 0x403afffffffffffeULL}},
+		{0x4054400000000001ULL, 0x3fe8000000000000ULL, {0x403b000000000001ULL, 0x403b000000000000ULL, 0x403b000000000001ULL, 0x403b000000000000ULL}},
+		{0x4054400000000000ULL, 0xbfd0000000000000ULL, {0x3fd5555555555555ULL, 0x3fd5555555555555ULL, 0x3fd5555555555556ULL, 0x3fd5555555555555ULL}},
+	};
+
+	// mpfr_pow at 53 bits gives the expected values. The boundary distances use 400 bits (https://doi.org/10.1145/1236463.1236468).
+	constexpr CrCase kFastPathCases[] = {
+		// Away from rounding boundaries.
+		{0x4082fa5bbc314beaULL, 0xbfcff35ee21c8094ULL, {0x3fc9d92d90f0fb6aULL, 0x3fc9d92d90f0fb6aULL, 0x3fc9d92d90f0fb6bULL, 0x3fc9d92d90f0fb6aULL}},
+		{0x3fd11a6c74aa4464ULL, 0xbfc08f88281301aeULL, {0x3ff2fa90b87b003eULL, 0x3ff2fa90b87b003eULL, 0x3ff2fa90b87b003fULL, 0x3ff2fa90b87b003eULL}},
+		{0x406cb960aa89bc8eULL, 0xc002b53f8d931880ULL, {0x3ec937b2e170877fULL, 0x3ec937b2e170877eULL, 0x3ec937b2e170877fULL, 0x3ec937b2e170877eULL}},
+		{0x401dffdacfd96348ULL, 0x3fec7c22fc6a7cacULL, {0x40180b0c24c55b08ULL, 0x40180b0c24c55b07ULL, 0x40180b0c24c55b08ULL, 0x40180b0c24c55b07ULL}},
+		{0x3f58fd84a2a73a62ULL, 0xbfee006e7f6cabb6ULL, {0x407b546d10c0eeedULL, 0x407b546d10c0eeecULL, 0x407b546d10c0eeedULL, 0x407b546d10c0eeecULL}},
+		{0x4019e1486f6d38a8ULL, 0x3fc75fa1c0c65104ULL, {0x3ff6802da96ba3b5ULL, 0x3ff6802da96ba3b5ULL, 0x3ff6802da96ba3b6ULL, 0x3ff6802da96ba3b5ULL}},
+		// Within 3e-6 ulp of a round-to-nearest midpoint.
+		{0x404311e58df94e6eULL, 0xc0049b34d041de2eULL, {0x3f1624c7c7f2c342ULL, 0x3f1624c7c7f2c342ULL, 0x3f1624c7c7f2c343ULL, 0x3f1624c7c7f2c342ULL}},
+		{0x406d17f79bd80bf3ULL, 0xc0136919a0304290ULL, {0x3d8cc016840c2e73ULL, 0x3d8cc016840c2e72ULL, 0x3d8cc016840c2e73ULL, 0x3d8cc016840c2e72ULL}},
+		{0x3f35b4afc59fbe14ULL, 0x3fce41914fafd0a4ULL, {0x3fc3426c8ca0b033ULL, 0x3fc3426c8ca0b032ULL, 0x3fc3426c8ca0b033ULL, 0x3fc3426c8ca0b032ULL}},
+		{0x40bcc73d4cddb4ecULL, 0xbfea05f86253e76fULL, {0x3f4777658a63aab7ULL, 0x3f4777658a63aab7ULL, 0x3f4777658a63aab8ULL, 0x3f4777658a63aab7ULL}},
+		{0x40236707fbf8c81eULL, 0xc00f04c788415fe0ULL, {0x3f238e05281a430dULL, 0x3f238e05281a430cULL, 0x3f238e05281a430dULL, 0x3f238e05281a430cULL}},
+		{0x3f48dd515ef9302eULL, 0xbfecd5aed14ceadaULL, {0x40843c4f82bb9748ULL, 0x40843c4f82bb9747ULL, 0x40843c4f82bb9748ULL, 0x40843c4f82bb9747ULL}},
+		// Within 1e-6 ulp of a directed-rounding boundary.
+		{0x401c7eeb239949a9ULL, 0x400e1ed4c603f581ULL, {0x40995f4b9fc88981ULL, 0x40995f4b9fc88981ULL, 0x40995f4b9fc88982ULL, 0x40995f4b9fc88981ULL}},
+		{0x3fe2c5c77cd2ee3aULL, 0xbfffa5e626355466ULL, {0x4006f97c5d0ee259ULL, 0x4006f97c5d0ee258ULL, 0x4006f97c5d0ee259ULL, 0x4006f97c5d0ee258ULL}},
+		{0x3ff9ac30d86bc22dULL, 0x40063db56950ee4fULL, {0x400dc8d5ece927bdULL, 0x400dc8d5ece927bcULL, 0x400dc8d5ece927bdULL, 0x400dc8d5ece927bcULL}},
+		{0x4017bf3b76173fa4ULL, 0xbff9d535dc9d10dfULL, {0x3facdccdf31464d2ULL, 0x3facdccdf31464d1ULL, 0x3facdccdf31464d2ULL, 0x3facdccdf31464d1ULL}},
+		{0x3ff39656469c5af2ULL, 0xbffe41767cee41acULL, {0x3fe5d40d3674caf4ULL, 0x3fe5d40d3674caf4ULL, 0x3fe5d40d3674caf5ULL, 0x3fe5d40d3674caf4ULL}},
+		{0x3fc2f5c27a8d9204ULL, 0xc01da291d256150eULL, {0x413549bb64dee5ceULL, 0x413549bb64dee5cdULL, 0x413549bb64dee5ceULL, 0x413549bb64dee5cdULL}},
 	};
 
 	constexpr std::array<int, 4> kModes			 = {FE_TONEAREST, FE_TOWARDZERO, FE_UPWARD, FE_DOWNWARD};
@@ -89,6 +166,75 @@ TEST(CcmathPowCorrectRounding, BinaryDoubleAllModes)
 {
 	const int saved = std::fegetround();
 	for (const auto & c : kCases)
+	{
+		for (std::size_t m = 0; m < kModes.size(); ++m)
+		{
+			SCOPED_TRACE(kNames[m]);
+			SCOPED_TRACE(c.base_bits);
+			SCOPED_TRACE(c.exp_bits);
+			std::fesetround(kModes[m]);
+			ccm::test::ExpectPowRounding(
+				from_bits(c.base_bits), from_bits(c.exp_bits), kModes[m], from_bits(c.expected[m]), from_bits(c.expected[3]), from_bits(c.expected[2]));
+		}
+	}
+	std::fesetround(saved);
+}
+
+TEST(CcmathPowCorrectRounding, ScaledMantissaAtSubnormalMidpoints)
+{
+	using ccm::_internal::gen::impl::internal::impl::pow_int_detail::reconstruct_scaled;
+	constexpr double tiny = 0x1p-60;
+	for (const double sign : {1.0, -1.0})
+	{
+		EXPECT_EQ(to_bits(reconstruct_scaled({sign, sign * tiny}, -1075, FE_TONEAREST)), to_bits(sign * 0x1p-1074));
+		EXPECT_EQ(to_bits(reconstruct_scaled({sign, 0.0}, -1075, FE_TONEAREST)), to_bits(sign * 0.0));
+		EXPECT_EQ(to_bits(reconstruct_scaled({1.5 * sign, -sign * tiny}, -1074, FE_TONEAREST)), to_bits(sign * 0x1p-1074));
+		EXPECT_EQ(to_bits(reconstruct_scaled({1.5 * sign, 0.0}, -1074, FE_TONEAREST)), to_bits(sign * 0x1p-1073));
+	}
+}
+
+TEST(CcmathPowCorrectRounding, ExactFractionalPowersAllModes)
+{
+	struct Case
+	{
+		double base;
+		double exponent;
+		double expected;
+	};
+
+	constexpr Case cases[] = {
+		{81.0, 0.75, 27.0},
+		{625.0, 0.75, 125.0},
+		{6561.0, 0.375, 27.0},
+		{2401.0, 1.25, 16807.0},
+		{1853020188851841.0, 33.0 / 32.0, 5559060566555523.0}, // (3^32)^(33/32) = 3^33
+		{81.0 / 16.0, 0.75, 27.0 / 8.0},
+		{0x1.44p-1066, 0.25, 0x1.8p-267},
+		{0x1p-8, 134.25, 0x1p-1074},
+		{0x1p-1024, -0x1p-10, 2.0},
+	};
+	const int saved = std::fegetround();
+	for (const auto & c : cases)
+	{
+		for (std::size_t m = 0; m < kModes.size(); ++m)
+		{
+			volatile double base	 = c.base;
+			volatile double exponent = c.exponent;
+			std::fesetround(kModes[m]);
+			const double got = ccm::_internal::gen::pow_gen<double>(base, exponent);
+			std::fesetround(saved);
+			SCOPED_TRACE(kNames[m]);
+			SCOPED_TRACE(c.base);
+			SCOPED_TRACE(c.exponent);
+			EXPECT_EQ(to_bits(got), to_bits(c.expected));
+		}
+	}
+}
+
+TEST(CcmathPowCorrectRounding, FastPathAllModes)
+{
+	const int saved = std::fegetround();
+	for (const auto & c : kFastPathCases)
 	{
 		const double base = from_bits(c.base_bits);
 		const double exp  = from_bits(c.exp_bits);
@@ -106,3 +252,55 @@ TEST(CcmathPowCorrectRounding, BinaryDoubleAllModes)
 	}
 	std::fesetround(saved);
 }
+
+// Squaring the reduced argument can underflow even though the result rounds to 1 or an adjacent double.
+TEST(CcmathPowCorrectRounding, FastPathTinyReducedArgumentDoesNotRaiseUnderflow)
+{
+	struct TinyCase
+	{
+		double base;
+		double exp;
+		std::array<double, 4> expected; // Mode order: nearest / toward zero / upward / downward
+	};
+
+	const TinyCase cases[] = {
+		{1.5, 0x1.0p-600, {1.0, 1.0, 0x1.0000000000001p+0, 1.0}},
+		{1.5, -0x1.0p-700, {1.0, 0x1.fffffffffffffp-1, 1.0, 0x1.fffffffffffffp-1}},
+	};
+
+	const int saved = std::fegetround();
+	for (const auto & c : cases)
+	{
+		for (std::size_t m = 0; m < kModes.size(); ++m)
+		{
+			volatile double base = c.base;
+			volatile double exp	 = c.exp;
+			std::fesetround(kModes[m]);
+			std::feclearexcept(FE_ALL_EXCEPT);
+			const double got	= ccm::_internal::gen::pow_gen<double>(base, exp);
+			const int underflow = std::fetestexcept(FE_UNDERFLOW);
+			std::fesetround(saved);
+
+			SCOPED_TRACE(kNames[m]);
+			SCOPED_TRACE(c.exp);
+			EXPECT_EQ(to_bits(got), to_bits(c.expected[m]));
+			EXPECT_EQ(underflow, 0);
+		}
+	}
+	std::fesetround(saved);
+}
+
+static_assert(ccm::_internal::gen::pow_gen<double>(6561.0, 4.25) == 0x1.d9fe779881944p+53);
+static_assert(ccm::_internal::gen::pow_gen<double>(0x1.fffffffffff8p-865, 0x1.08p+0) == 0x1.fffffffffff7cp-892);
+static_assert(ccm::_internal::gen::pow_gen<double>(81.0, 0.75) == 27.0);
+static_assert(ccm::_internal::gen::pow_gen<double>(0x1.ffffffffffff8p-1025, 0.875) == 0x1.ffffffffffff9p-897);
+static_assert(ccm::_internal::gen::pow_gen<double>(0x1.dffdacfd96348p+2, 0x1.c7c22fc6a7cacp-1) == 0x1.80b0c24c55b08p+2);
+static_assert(ccm::_internal::gen::pow_gen<double>(0x1.2fa5bbc314beap+9, -0x1.ff35ee21c8094p-3) == 0x1.9d92d90f0fb6ap-3);
+// This result is within 2.4e-7 ulp of a midpoint and needs the double-double fallback.
+static_assert(ccm::_internal::gen::pow_gen<double>(0x1.311e58df94e6ep+5, -0x1.49b34d041de2ep+1) == 0x1.624c7c7f2c342p-14);
+
+// Doubling these even exponents overflows binary64.
+static_assert(ccm::_internal::gen::pow_gen<double>(-1.0, 0x1p1023) == 1.0);
+static_assert(ccm::_internal::gen::pow_gen<double>(-1.0, -0x1p1023) == 1.0);
+static_assert(ccm::_internal::gen::pow_gen<double>(-1.0, 0x1.fffffffffffffp1023) == 1.0);
+static_assert(ccm::_internal::gen::pow_gen<double>(-1.0, -0x1.fffffffffffffp1023) == 1.0);

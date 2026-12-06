@@ -9,6 +9,7 @@
  */
 
 #include "ccmath/__internal/types/dyadic_float.hpp"
+#include "utils/fenv_fixture.hpp"
 
 #include <gtest/gtest.h>
 
@@ -53,4 +54,38 @@ TEST(CcmathInternalTypesTests, DyadicFloatGenericAsMatchesDouble)
 	const double generic = value.template generic_as<double, kNoFpExceptions>();
 	const double fast	 = to_double(value);
 	EXPECT_DOUBLE_EQ(generic, fast);
+}
+
+TEST(CcmathInternalTypesTests, DyadicIntegerTruncatesTowardZero)
+{
+	for (double input : {-1.5, -1.0, -0.75, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75, 1.0, 1.5})
+	{
+		EXPECT_EQ(Float128(input).as_mantissa_type(), Float128::mantissa_type(static_cast<int>(input))) << input;
+	}
+}
+
+TEST(CcmathInternalTypesTests, DyadicRoundDiscardsWholeMantissa)
+{
+	using ccm::_internal::types::Sign;
+	using Mantissa = Float128::mantissa_type;
+	for (int mode : ccm::test::kStdRoundingModes)
+	{
+		ccm::test::ScopedRoundingMode rounding(mode);
+		if (!rounding.active() || ccm::_internal::support::fenv::get_rounding_mode() != mode)
+		{
+			continue;
+		}
+
+		for (const Sign sign : {Sign::POS, Sign::NEG})
+		{
+			const bool away		= sign.is_neg() ? mode == FE_DOWNWARD : mode == FE_UPWARD;
+			const Mantissa half = Mantissa(1) << 127U;
+			for (const unsigned shift : {128U, 129U})
+			{
+				EXPECT_EQ(rounding_direction(Mantissa(0), shift, sign), 0);
+				EXPECT_EQ(rounding_direction(half, shift, sign), away ? 1 : -1);
+				EXPECT_EQ(rounding_direction(half + Mantissa(1), shift, sign), away || (mode == FE_TONEAREST && shift == 128) ? 1 : -1);
+			}
+		}
+	}
 }

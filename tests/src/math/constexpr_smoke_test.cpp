@@ -127,11 +127,10 @@ TEST(CcmathMathConstexprSmokeTest, AllImplementedFunctions)
 
 TEST(CcmathMathConstexprSmokeTest, DomainAndSpecialInputs)
 {
-	// Regression for issue 135. Domain and special inputs must be usable in a constant
-	// expression and return the correct special value, raising no errno at compile time.
-	// GCC-proper evaluates these through the __builtin_ family, which refuses domain
-	// inputs at compile time (a separate limitation), so guard that path out here.
-#if !(defined(__GNUC__) && !defined(__clang__))
+	constexpr double inf = std::numeric_limits<double>::infinity();
+	static_assert(ccm::pow(inf, -3.0) == 0.0);
+	static_assert(ccm::pow(std::numeric_limits<double>::quiet_NaN(), 0.0) == 1.0);
+#ifdef CCMATH_HAS_PERMISSIVE_ERRNO_CONSTANTS
 	static_assert(ccm::log(0.0) == -std::numeric_limits<double>::infinity());
 	static_assert(ccm::isnan(ccm::log(-1.0)));
 	static_assert(ccm::isnan(ccm::acos(2.0)));

@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/power/pow.hpp
+ * \ingroup power
+ * \brief Real powers for floating-point and integer arguments.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
@@ -17,7 +23,9 @@
 
 #include <type_traits>
 
-/// \cond CCMATH_INTERNAL
+/**
+ * \cond CCMATH_INTERNAL
+ */
 namespace ccm::_internal::detail
 {
 
@@ -39,17 +47,23 @@ namespace ccm::_internal::detail
 
 } // namespace ccm::_internal::detail
 
-/// \endcond
+/**
+ * \endcond
+ */
 
 namespace ccm
 {
+	/**
+	 * \addtogroup power
+	 * \{
+	 */
 
 	/**
-	 * \brief Raises a floating-point base to a floating-point exponent.
-	 * \tparam T Floating-point type.
-	 * \param base Base value.
-	 * \param exp Exponent value.
-	 * \return base raised to exp.
+	 * \brief Raises a floating-point base to a real exponent.
+	 * \tparam T Floating-point type of the arguments and result.
+	 * \param base Base of the power.
+	 * \param exp Exponent of the power.
+	 * \return The value of base raised to exp, or NaN if base is finite and negative and exp is finite and nonintegral.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T pow(T base, T exp)
@@ -66,16 +80,13 @@ namespace ccm
 		else
 #endif
 		{
-			// Constant evaluation always rounds to nearest, so the constexpr builtin is correct there.
-			// At runtime the builtin lowers to libm, so defer to the runtime dispatcher which only
-			// trusts the builtin under round to nearest.
 			if (!_internal::support::is_constant_evaluated())
 			{
 				return _internal::rt::pow_rt(base, exp);
 			}
 
 			const T reference = _internal::gen::pow_gen(base, exp);
-			if constexpr (_internal::builtin::has_constexpr_pow<T>)
+			if constexpr (!std::is_same_v<T, double> && _internal::builtin::has_constexpr_pow<T>)
 			{
 				if (_internal::builtin::can_fold(reference, base, exp))
 				{
@@ -88,12 +99,12 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Raises arithmetic inputs to a power after applying the [c.math]/3 promotion rule.
+	 * \brief Computes a power after converting both arguments to a common floating-point type.
 	 * \tparam Arithmetic1 Arithmetic type of the base.
 	 * \tparam Arithmetic2 Arithmetic type of the exponent.
-	 * \param base Base value.
-	 * \param exp Exponent value.
-	 * \return base raised to exp in the promoted floating-point type.
+	 * \param base Integer or floating-point base.
+	 * \param exp Integer or floating-point exponent.
+	 * \return The power as long double if either argument is long double, or as double otherwise.
 	 */
 	template <typename Arithmetic1, typename Arithmetic2,
 			  std::enable_if_t<std::is_arithmetic_v<Arithmetic1> && std::is_arithmetic_v<Arithmetic2> &&
@@ -106,10 +117,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Raises float inputs to a power.
-	 * \param base Base value.
-	 * \param exp Exponent value.
-	 * \return base raised to exp as float.
+	 * \brief Single-precision form of ccm::pow.
+	 * \param base Base of the power.
+	 * \param exp Exponent of the power.
+	 * \return The value of base raised to exp as a float.
 	 */
 	constexpr float powf(float base, float exp)
 	{
@@ -117,17 +128,20 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Raises long double inputs to a power.
-	 * \param base Base value.
-	 * \param exp Exponent value.
-	 * \return base raised to exp as long double.
-	 * \note Native long-double precision is available only when long double is x87 binary80.
-	 *       On other platforms the default path evaluates pow in double precision and casts
-	 *       the result to long double. That fallback is not native long-double accuracy yet.
+	 * \brief Long double form of ccm::pow.
+	 * \param base Base of the power.
+	 * \param exp Exponent of the power.
+	 * \return The value of base raised to exp as a long double.
+	 *
+	 * \note When \c CCM_CONFIG_DETERMINISTIC is defined, both arguments are converted to double before evaluation.
 	 */
 	constexpr long double powl(long double base, long double exp)
 	{
 		return ccm::pow<long double>(base, exp);
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm

@@ -148,6 +148,11 @@ namespace ccm
 	 */
 	constexpr long double remquol(long double x, long double y, int * quo)
 	{
+		if (_internal::support::is_constant_evaluated())
+		{
+			return ccm::remquo<long double>(x, y, quo);
+		}
+
 		// TODO(IanP): Implement remquol.
 		// Currently, due to technical issues, the long double version of remquo is not implemented.
 		// For now, we will cast the long double variables to a double and call the double version of remquo.

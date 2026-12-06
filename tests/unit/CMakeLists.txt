@@ -43,9 +43,20 @@ ccmath_add_command_gtest(ccmath-simple-abs-nonstandard-extensions
         LABELS simple
         COMPILE_DEFINITIONS CCM_CONFIG_NONSTANDARD_EXTENSIONS)
 
+set(_constexpr_math_sources
+        ../src/math/constexpr_smoke_test.cpp
+        ../src/math/constexpr_errno_test.cpp
+        ../src/math/errno_arithmetic_test.cpp
+        ../src/math/errno_transcendentals_test.cpp)
+
 ccmath_add_gtest_suite(ccmath-simple-math-constexpr
-        SOURCES ../src/math/constexpr_smoke_test.cpp
+        SOURCES ${_constexpr_math_sources}
         LABELS simple)
+
+ccmath_add_gtest_suite(ccmath-simple-strict-constexpr-errno
+        SOURCES ${_constexpr_math_sources}
+        LABELS simple
+        COMPILE_DEFINITIONS CCM_CONFIG_DISABLE_PERMISSIVE_ERRNO_CONSTANTS)
 
 ccmath_add_gtest_suite(ccmath-simple-ext-constexpr
         SOURCES ../src/ext/constexpr_smoke_test.cpp

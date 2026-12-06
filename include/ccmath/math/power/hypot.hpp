@@ -19,6 +19,8 @@
 
 namespace ccm
 {
+	/// \addtogroup power
+	/// \{
 
 	/**
 	 * \brief Computes the length of the hypotenuse from two coordinates.
@@ -35,7 +37,13 @@ namespace ccm
 			return _internal::rt::hypot_rt<T>(x, y);
 		}
 
-		const T reference = _internal::gen::hypot_gen<T>(x, y);
+		T result{};
+		if (_internal::impl::hypot_range(x, y, T(0), result))
+		{
+			return result;
+		}
+
+		const T reference = _internal::impl::hypot_impl(x, y);
 		if constexpr (_internal::builtin::has_constexpr_hypot<T>)
 		{
 			if (_internal::builtin::can_fold(reference, x, y))
@@ -47,9 +55,31 @@ namespace ccm
 		return reference;
 	}
 
+	namespace _internal::impl
+	{
+		template <typename T>
+		constexpr T hypot3(T x, T y, T z) noexcept
+		{
+			if (_internal::support::is_constant_evaluated())
+			{
+				T result{};
+				if (_internal::impl::hypot_range(x, y, z, result))
+				{
+					return result;
+				}
+
+				if (_internal::support::fp::FPBits<T>(x).is_subnormal() && _internal::support::fp::FPBits<T>(y).is_subnormal())
+				{
+					return ccm::hypot(ccm::hypot(z, x), y);
+				}
+			}
+
+			return ccm::hypot(ccm::hypot(x, y), z);
+		}
+	} // namespace _internal::impl
+
 	/**
 	 * \brief Computes the length of the three-dimensional hypotenuse.
-	 * \tparam T Floating-point type.
 	 * \param x First value.
 	 * \param y Second value.
 	 * \param z Third value.
@@ -57,17 +87,17 @@ namespace ccm
 	 */
 	constexpr float hypot(float x, float y, float z) noexcept
 	{
-		return ccm::hypot(ccm::hypot(x, y), z);
+		return _internal::impl::hypot3(x, y, z);
 	}
 
 	constexpr double hypot(double x, double y, double z) noexcept
 	{
-		return ccm::hypot(ccm::hypot(x, y), z);
+		return _internal::impl::hypot3(x, y, z);
 	}
 
 	constexpr long double hypot(long double x, long double y, long double z) noexcept
 	{
-		return ccm::hypot(ccm::hypot(x, y), z);
+		return _internal::impl::hypot3(x, y, z);
 	}
 
 	template <typename Arithmetic1, typename Arithmetic2, typename Arithmetic3,
@@ -100,6 +130,6 @@ namespace ccm
 		return ccm::hypot(x, y);
 	}
 
-} // namespace ccm
+	/// \}
 
-/// \ingroup power
+} // namespace ccm

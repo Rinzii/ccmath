@@ -23,8 +23,6 @@ double distance_from_origin(double x, double y)
 }
 ```
 
-Include the [umbrella header](include/ccmath/ccmath.hpp), a [math family](include/ccmath/math/expo.hpp), or a [single function](include/ccmath/math/expo/log.hpp). [Experimental extensions](include/ccmath/ext) have separate headers.
-
 ## Installation
 
 Add CCMath’s [include directory](include) to your header search path, or use CMake to fetch the library. Set CCMATH_REVISION to the release tag or commit you want to build.
@@ -43,6 +41,23 @@ target_link_libraries(main PRIVATE ccmath::ccmath)
 
 For [Meson](meson.build) or [Premake](premake5.lua), see the consumer examples in the build files. Use CMake to build CCMath’s own tests and tools.
 
+## Minimum compiler versions
+
+CCMath requires C++17 or later and `__builtin_bit_cast` in constant expressions.
+
+| Compiler       | Minimum version                |
+|----------------|--------------------------------|
+| GCC            | 11.1.0                         |
+| Clang          | 9.0.0                          |
+| Apple Clang    | 21.0.0\*                       |
+| MSVC           | 19.27 (x64)                    |
+| AMD AOCC       | 3.2.0                          |
+| Intel DPC++    | 2021.1.2                       |
+| NVIDIA HPC SDK | 22.7                           |
+| EDG            | 6.5 (GNU compatibility mode)   |
+
+\* Lowest compiler tested
+
 ## Accuracy and conformance
 
 CCMath aims for correct rounding in all four IEEE 754 rounding modes and follows the C and C++ rules for special values, domain errors, and range errors.
@@ -53,7 +68,7 @@ CCMath aims for correct rounding in all four IEEE 754 rounding modes and follows
 | Correctly rounded, nearest   | Bit-exact under round-to-nearest ties-to-even, other modes not yet covered         |
 | Bounded error                | Within a documented bound of no more than 4 ULP until correct rounding is finished |
 
-See [implementation progress](docs/STATUS.md), [rounding-mode coverage](docs/ROUNDING_STATUS.md), and [ULP bounds and measurements](docs/ULP_STATUS.md) by function. Report undocumented gaps as bugs.
+See [implementation progress](docs/STATUS.md), [rounding-mode coverage](docs/ROUNDING_STATUS.md), and [ULP bounds and measurements](docs/ULP_STATUS.md) by function.
 
 ## Validation
 

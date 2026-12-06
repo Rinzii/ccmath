@@ -24,6 +24,11 @@ namespace ccm::_internal::gen
 	constexpr T tan_gen(T num) noexcept
 	{
 		const T s = sin_gen(num);
+		if (support::is_constant_evaluated() && support::fp::FPBits<T>(s).is_nan())
+		{
+			return s;
+		}
+
 		const T c = cos_gen(num);
 
 		if (c == static_cast<T>(0))

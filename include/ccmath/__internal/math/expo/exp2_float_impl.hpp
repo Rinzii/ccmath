@@ -18,7 +18,6 @@
 #include "ccmath/__internal/support/fenv/host_fenv.hpp"
 #include "ccmath/__internal/support/fenv/rounding_mode.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/__internal/types/fp_types.hpp"
 
 #include <cerrno>
@@ -38,12 +37,6 @@ namespace ccm::_internal
 		{
 			using FloatBits = support::fp::FPBits<float>;
 
-			if (!support::is_constant_evaluated())
-			{
-				support::fenv::set_errno_if_required(ERANGE);
-				support::fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
-			}
-
 			switch (support::fenv::get_rounding_mode())
 			{
 			case CCM_FE_DOWNWARD:
@@ -57,12 +50,6 @@ namespace ccm::_internal
 		constexpr float exp2_float_underflow_result()
 		{
 			using FloatBits = support::fp::FPBits<float>;
-
-			if (!support::is_constant_evaluated())
-			{
-				support::fenv::set_errno_if_required(ERANGE);
-				support::fenv::raise_except_if_required(CCM_FE_UNDERFLOW | CCM_FE_INEXACT);
-			}
 
 			return support::fenv::get_rounding_mode() == CCM_FE_UPWARD ? FloatBits::min_subnormal().get_val() : 0.0F;
 		}
@@ -85,6 +72,19 @@ namespace ccm::_internal
 			const auto input_as_double = static_cast<ccm::double_t>(x);
 			const auto x_bits		   = support::fp::FPBits<float>(x);
 
+			if (sp::is_constant_evaluated())
+			{
+				if (x_bits.is_nan())
+				{
+					return sp::fp::FPBits<float>::quiet_nan().get_val();
+				}
+
+				if (x > -150.0F && x < -126.0F && x != static_cast<int>(x))
+				{
+					sp::fenv::set_errno_if_required(ERANGE);
+				}
+			}
+
 			// If |x| >= 128 or x is NaN, then we need to handle the special case.
 			if (const std::uint32_t abs_top = sp::top12_bits_of_float(x) & 0x7ff; CCM_UNLIKELY(abs_top >= sp::top12_bits_of_float(128.0F)))
 			{
@@ -103,18 +103,16 @@ namespace ccm::_internal
 				// Handle overflow
 				if (x > 0.0F)
 				{
+					support::fenv::set_errno_if_required(ERANGE);
+					support::fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
 					return exp2_float_overflow_result();
 				}
 
 				// Handle underflow
-				if (x <= -150.0F)
+				if (sp::is_constant_evaluated() ? x <= -150.0F : x < -149.0F)
 				{
-					return exp2_float_underflow_result();
-				}
-
-				// Handle errno underflow. We assume we want errno behavior for underflow.
-				if (x < -149.0F)
-				{
+					support::fenv::set_errno_if_required(ERANGE);
+					support::fenv::raise_except_if_required(CCM_FE_UNDERFLOW | CCM_FE_INEXACT);
 					return exp2_float_underflow_result();
 				}
 			}

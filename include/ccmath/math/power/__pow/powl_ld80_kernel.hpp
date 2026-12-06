@@ -124,7 +124,7 @@ namespace ccm::_internal::gen::internal::impl::bit80
 			long double dx = 0.0L;
 			LongDoublePair dx_c0{0.0L, 0.0L};
 
-			const typename FPBits_t::storage_type frac_mask_high =
+			constexpr typename FPBits_t::storage_type frac_mask_high =
 				FPBits_t::fraction_mask & ~((static_cast<typename FPBits_t::storage_type>(1) << (FPBits_t::fraction_length - 7)) - 1);
 			const typename FPBits_t::storage_type c_sig = (FPBits_t(m_x).get_mantissa() & frac_mask_high) | FPBits_t::EXPLICIT_BIT_MASK;
 			const long double c							= FPBits_t::create_value(types::Sign::POS, FPBits_t::exponent_bias, c_sig).get_val();

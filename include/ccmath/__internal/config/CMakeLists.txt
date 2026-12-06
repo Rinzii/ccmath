@@ -1,5 +1,6 @@
 ccm_add_headers(
         compiler.hpp
+        errno_constants.hpp
         freestanding.hpp
         long_double_format.hpp
         powl_policy.hpp

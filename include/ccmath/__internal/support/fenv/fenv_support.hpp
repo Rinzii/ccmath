@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include "ccmath/__internal/config/errno_constants.hpp"
 #include "ccmath/__internal/predef/attributes/never_inline.hpp"
 #include "ccmath/__internal/support/fenv/host_fenv.hpp"
 #include "ccmath/__internal/support/fenv/rounding_mode.hpp"
@@ -144,6 +145,13 @@ namespace ccm::_internal::support::fenv
 	{
 		if (is_constant_evaluated())
 		{
+#ifndef CCMATH_HAS_PERMISSIVE_ERRNO_CONSTANTS
+			// A nonzero error needs a runtime call even on hosts that disable math errno by default.
+			if (err != 0)
+			{
+				detail::write_errno(err);
+			}
+#endif
 			return;
 		}
 

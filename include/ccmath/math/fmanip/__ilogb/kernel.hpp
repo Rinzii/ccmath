@@ -21,18 +21,7 @@ namespace ccm::_internal::gen
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr int ilogb_gen(T num) noexcept
 	{
-		if constexpr (std::is_same_v<T, float>)
-		{
-			return _internal::impl::ilogb_impl(num);
-		} // NOLINT(bugprone-branch-clone)
-		else if constexpr (std::is_same_v<T, double>)
-		{
-			return _internal::impl::ilogb_impl(num);
-		}
-		else
-		{
-			return _internal::impl::ilogb_impl(static_cast<double>(num));
-		}
+		return _internal::impl::ilogb_impl(num);
 	}
 
 } // namespace ccm::_internal::gen

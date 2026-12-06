@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+@rnd = float<ieee_64,@mode@>;
+d = rnd(dd); l = rnd(ll);
+z = rnd(d+l);
+zl = rnd(rnd(d-z)+l);
+low = rnd(l-rnd(z-d));
+
+# Fast uses (d-z)+l; accurate uses l-(z-d). Do not identify the two in directed modes.
+# The accurate conclusion is conditional on its own recomputed high and low words.
+{ d in [-0.5,0.5] /\ l in [-1b-30,1b-30] ->
+  z in [-@zmax@,@zmax@] /\ zl in [-1b-52,1b-52] /\
+  low in [-1b-52,1b-52] /\ z+low-(d+l) in [-1b-79,1b-79] /\ z+low in [-@zmax@,@zmax@] }
+
+z+low-(d+l) -> (low-(l-rnd(z-d))) - (rnd(z-d)-(z-d));
+d-z -> -(l+(z-(d+l)));
+z-d -> l+(z-(d+l));
+rnd(d-z)+l -> (rnd(d-z)-(d-z)) - (z-(d+l));
+l-rnd(z-d) -> -((rnd(z-d)-(z-d)) + (z-(d+l)));

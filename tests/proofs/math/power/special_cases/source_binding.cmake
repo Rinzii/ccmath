@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+set(power "${headers}/ccmath/math/power/__pow")
+compact_header(public "${power}/../pow.hpp")
+compact_header(policy "${power}/policy.hpp")
+compact_header(kernel "${power}/kernel.hpp")
+compact_header(impl "${power}/pow_impl.hpp")
+compact_header(fp "${headers}/ccmath/__internal/support/fp/fp_bits.hpp")
+compact_header(bits "${headers}/ccmath/__internal/support/bits.hpp")
+compact_header(sign "${headers}/ccmath/__internal/types/sign.hpp")
+
+function(check_region source first last expected)
+    string(FIND "${${source}}" "${first}" start)
+    if(NOT start EQUAL -1)
+        string(SUBSTRING "${${source}}" ${start} -1 tail)
+        string(FIND "${tail}" "${last}" end)
+        if(NOT end EQUAL -1)
+            string(LENGTH "${last}" length)
+            math(EXPR length "${end} + ${length}")
+            string(SUBSTRING "${tail}" 0 ${length} region)
+            string(SHA256 digest "${region}")
+            if(digest STREQUAL expected)
+                return()
+            endif()
+        endif()
+    endif()
+    message(FATAL_ERROR "${source}: changed source at ${first}")
+endfunction()
+
+check_region(kernel "constexprTpow_gen(" "returnimpl::pow_impl(base,exp);}"
+    400293b3fae2bab140b94cf105ea5f253ac83e46366c5478bc93c35b1eabb43f)
+check_region(impl "constexprboolis_odd_integer(" "return(x_e+lsb==unit_exponent);}"
+    b16cfc1959c8ff45c95e107b9436b510159a0485a10217791e872b70e4c72b59)
+check_region(impl "constexprboolis_integer(" "return(x_e+lsb>=unit_exponent);}"
+    8a15ef29cde05b5f92df5b13e497fa3b9c185754227e0bcffca52644156c0cb7)
+# Stop at sign selection; changes to the subsequent arithmetic must not invalidate this proof.
+check_region(impl "constexprdoublepow_impl(doublebase,doubleexp)noexcept{using" "base=base_bits.abs().get_val();}"
+    72f5c2be8e3774831974a0e839540b98d677817a82217a5d1b641937b8a6f8bc)
+check_region(bits "#defineINTERNAL_CCM_ADD_CTZ_SPECIALIZATION" "#ifCCM_HAS_BUILTIN(__builtin_clzg)"
+    e86d46a95b10659faa3619c9dacf19421f39c7cdf879b671264c378de21f2096)
+check_region(fp "[[nodiscard]]constexprboolis_zero()const" "[[nodiscard]]constexprboolis_finite()const"
+    5acf4ab9466f3cdbca0ab45d698b5d2451b92838ba8968842fa6829721e8e61f)
+
+function(check_fragment source fragment)
+    string(FIND "${${source}}" "${fragment}" start)
+    if(start EQUAL -1)
+        message(FATAL_ERROR "${source}: changed source at ${fragment}")
+    endif()
+endfunction()
+check_fragment(public "#endif{if(!_internal::support::is_constant_evaluated()){return_internal::rt::pow_rt(base,exp);}constTreference=_internal::gen::pow_gen(base,exp);")
+check_fragment(policy "#ifndefCCM_CONFIG_TEST_DISABLE_RUNTIME_BUILTIN_POWifconstexpr(builtin::has_runtime_pow<T>&&(!std::is_same_v<T,double>||support::fenv::is_errno_enabled())){if(CCM_UNLIKELY(support::fenv::get_rounding_mode()!=CCM_FE_TONEAREST)){returngen::pow_gen<T>(base,exp);}returnbuiltin::pow_rt(base,exp);}#endifreturngen::pow_gen<T>(base,exp);")
+check_fragment(impl "constexprdoublepow_impl(doublebase,doubleexp)noexcept{returninternal::impl::pow_impl(base,exp);}")
+check_fragment(fp "exp_sig_bits()const{returnbits&exponent_significand_mask;}")
+check_fragment(fp "sign()const{return(bits&sign_mask)?types::Sign::NEG:types::Sign::POS;}")
+check_fragment(fp "uintval()const{returnbits&fp_bits_mask;}")
+check_fragment(fp "abs()const{returnRetT(bits&BASE::exponent_significand_mask);}")
+check_fragment(fp "ifconstexpr(std::is_same_v<UnQual,T>){BASE::bits=bit_cast<storage_type>(x);}")
+check_fragment(fp "get_val()const{returnbit_cast<T>(BASE::bits);}")
+check_fragment(fp "staticconstexprRetTinf(types::Signsign=types::Sign::POS){returnRetT(encode(sign,Exponent::inf(),Significand::zero()));}")
+check_fragment(sign "is_neg()const{returnm_is_negative_val;}")
+check_fragment(sign "Sign(boolis_negative):m_is_negative_val(is_negative){}")
+check_fragment(sign "Sign::NEG=Sign(true);inlineconstexprSignSign::POS=Sign(false);")

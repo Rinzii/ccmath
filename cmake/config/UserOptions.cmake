@@ -20,6 +20,8 @@ option(CCMATH_BUILD_SIMPLE_TESTS "Build the lightweight ccmath test project" ${C
 # Build the heavier validation/oracle suite intended for post-merge, nightly, or release validation.
 option(CCMATH_BUILD_RIGOROUS_TESTS "Build the rigorous ccmath validation project" OFF)
 
+option(CCMATH_ENABLE_POW_PROOFS "Provide the manual ccmath-pow-proofs target" OFF)
+
 # CCMATH_ENABLE_MPFR_TESTS:
 # Enable MPFR-backed oracle validation binaries when MPFR and GMP are available.
 option(CCMATH_ENABLE_MPFR_TESTS "Enable MPFR-backed rigorous oracle executables" OFF)
@@ -123,10 +125,10 @@ option(CCMATH_DISABLE_CMAKE_FEATURE_CHECKS
         OFF)
 
 # CCMATH_DISABLE_CMAKE_BUILTIN_CHECKS:
-# Disable cmakes ability to check for certain builtin functions at the CMake level.
+# Skip optional builtin checks. The bit cast check is not affected.
 option(CCMATH_DISABLE_CMAKE_BUILTIN_CHECKS
-        "Disable the ability for CCMath to check for builtin functions at the CMake level"
-        OFF)
+        "Skip optional builtin checks at configure time"
+        ON)
 
 option(CCMATH_ENABLE_AGGRESSIVE_WARNINGS
         "Enforce extremely aggressive warnings."

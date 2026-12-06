@@ -1,0 +1,27 @@
+/* Copyright (c) CCMath contributors
+   SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+
+/* Binary64 exponent bounds for the round-to-nearest algorithm in Theorem 4 of Boldo and Melquiond (https://doi.org/10.1109/TC.2007.70819). */
+operandMin = parse(__argv[0]);
+termMin = parse(__argv[1]);
+expMax = parse(__argv[2]);
+splitShift = parse(__argv[3]);
+p = 53;
+
+/* Low split words may be subnormal. The finer of the product and addend grids sets the smallest possible nonzero residual. */
+splitGrid = operandMin - (p - 1);
+productGrid = termMin - 2 * (p - 1);
+addendGrid = termMin - (p - 1);
+
+/* Splitting multiplies by 2^splitShift + 1. The next three sums can each double its bound. The additions in Dekker's product and 2Sum allow a factor of 32 above 2^(expMax + 2). */
+splitTop = expMax + splitShift + 5;
+sumTop = expMax + 2 + 5;
+
+if p >= 5 && splitShift == ceil(p / 2) &&
+   -1022 <= operandMin && operandMin <= expMax && termMin <= expMax && expMax <= 1023 &&
+   splitGrid >= -1074 && productGrid >= -1022 && addendGrid >= -1022 &&
+   splitTop <= 1023 && sumTop <= 1023 then
+    print("exact_fma binary64 exponent bounds verified")
+else
+    print("exact_fma exponent bounds failed", splitGrid, productGrid, addendGrid, splitTop, sumTop);
+quit;

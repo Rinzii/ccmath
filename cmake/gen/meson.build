@@ -24,6 +24,9 @@ endif
 if get_option('disable_errno')
   _ccmath_defines += '-DCCM_CONFIG_DISABLE_ERRNO'
 endif
+if get_option('disable_permissive_errno_constants')
+  _ccmath_defines += '-DCCM_CONFIG_DISABLE_PERMISSIVE_ERRNO_CONSTANTS'
+endif
 if get_option('disable_fenv')
   _ccmath_defines += '-DCCM_CONFIG_DISABLE_FENV'
 endif

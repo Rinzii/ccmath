@@ -14,6 +14,7 @@
 #include "ccmath/__internal/predef/unlikely.hpp"
 #include "ccmath/__internal/support/bits.hpp"
 #include "ccmath/__internal/support/fp/bit_mask_traits.hpp"
+#include "ccmath/__internal/support/fp/range_result.hpp"
 #include "ccmath/__internal/support/helpers/exp_helpers.hpp"
 #include "ccmath/__internal/types/fp_types.hpp"
 
@@ -91,6 +92,31 @@ namespace ccm::_internal
 
 			std::uint32_t abs_top{};
 			ccm::double_t expo{};
+
+			if (sp::is_constant_evaluated())
+			{
+				const sp::fp::FPBits<double> bits(x);
+				if (bits.is_nan())
+				{
+					return sp::fp::FPBits<double>::quiet_nan().get_val();
+				}
+
+				if (bits.is_finite() && x >= 1024.0)
+				{
+					return sp::fp::constant_overflow<double>();
+				}
+
+				if (bits.is_finite() && x <= -1075.0)
+				{
+					return sp::fp::constant_underflow<double>();
+				}
+
+				// Integral powers of two down to the least subnormal are exact.
+				if (bits.is_finite() && x < -1022.0 && x != static_cast<int>(x))
+				{
+					sp::fenv::set_errno_if_required(ERANGE);
+				}
+			}
 
 			abs_top = sp::top12_bits_of_double(x) & 0x7FF;
 			if (CCM_UNLIKELY(abs_top - sp::top12_bits_of_double(0x1p-54) >= sp::top12_bits_of_double(512.0) - sp::top12_bits_of_double(0x1p-54)))

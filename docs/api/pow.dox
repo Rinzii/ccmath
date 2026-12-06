@@ -1,0 +1,108 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::pow(T base, T exp)
+ * \par Real powers
+ * For finite \f$x > 0\f$ and finite \f$y\f$, the mathematical result is
+ * \f[ x^y = \exp(y\ln x). \f]
+ * For finite \f$x < 0\f$ and integer \f$n\f$, the sign depends on whether the exponent is odd:
+ * \f[ x^n = (-1)^n |x|^n. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::pow(T base, T exp)
+ * \anchor ccm_pow_special_values
+ * \par Special values
+ * If the exponent is either signed zero or the base is +1, the result is 1, even if the other argument is a quiet NaN. Otherwise, a quiet NaN argument gives NaN.
+ *
+ * | Base            | Finite positive exponent | Finite negative exponent |
+ * |-----------------|--------------------------|--------------------------|
+ * | Signed zero     | Zero                     | Infinity                 |
+ * | Signed infinity | Infinity                 | Zero                     |
+ *
+ * In both rows the result is negative only if the base has a negative sign and the exponent is an odd integer. For example, cubing -0 gives -0, while squaring it gives +0.
+ *
+ * | Base magnitude | Exponent is positive infinity | Exponent is negative infinity |
+ * |----------------|-------------------------------|-------------------------------|
+ * | Less than 1    | +0                            | Positive infinity             |
+ * | Equal to 1     | 1                             | 1                             |
+ * | Greater than 1 | Positive infinity             | +0                            |
+ *
+ * \par Error handling
+ * A finite negative base and a finite noninteger exponent give NaN. Use ccm::cbrt for the real cube root of a negative number. At runtime, a domain error can set errno to EDOM and raise FE_INVALID.
+ *
+ * A zero base with a finite negative exponent is a pole and can raise FE_DIVBYZERO. The generic double implementation sets errno to EDOM for this pole when errno reporting is enabled. Runtime builtins follow the platform's error handling. A zero base with a negative infinite exponent gives positive infinity and may also raise FE_DIVBYZERO.
+ *
+ * On overflow the result can be signed infinity or the largest finite value of the same sign, depending on rounding. Underflow can produce a subnormal or signed zero. Range errors may set errno to ERANGE and raise FE_OVERFLOW or FE_UNDERFLOW. Error reporting depends on the platform and build settings. Constant evaluation does not set runtime errno or exception flags.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/power/pow.hpp>
+ * #include <type_traits>
+ *
+ * static_assert(ccm::pow(-2.0, 3.0) == -8.0);
+ * static_assert(ccm::pow(4, -2) == 0.0625);
+ * static_assert(std::is_same_v<decltype(ccm::pow(2.0f, 3)), double>);
+ * \endcode
+ *
+ * This example uses inputs from [cppreference's pow example](https://cppreference.com/cpp/numeric/math/pow#Example). It checks a power at compile time, then reports errno and floating-point exceptions for the runtime calls.
+ * \code{.cpp}
+ * #include <ccmath/math/power/pow.hpp>
+ * #include <cerrno>
+ * #include <cfenv>
+ * #include <iostream>
+ * #include <limits>
+ *
+ * int main()
+ * {
+ *     constexpr double two_to_ten = ccm::pow(2.0, 10.0);
+ *     static_assert(two_to_ten == 1024.0);
+ *
+ *     const auto show = [](double base, double exp) {
+ *         std::feclearexcept(FE_ALL_EXCEPT);
+ *         errno = 0;
+ *         const double result = ccm::pow(base, exp);
+ *         const int error = errno;
+ *         const int flags = std::fetestexcept(FE_INVALID | FE_DIVBYZERO);
+ *
+ *         std::cout << base << " raised to " << exp << ": " << result;
+ *         if (error == EDOM) std::cout << " (EDOM)";
+ *         if (flags & FE_INVALID) std::cout << " (FE_INVALID)";
+ *         if (flags & FE_DIVBYZERO) std::cout << " (FE_DIVBYZERO)";
+ *         std::cout << std::endl;
+ *     };
+ *
+ *     show(2, 10);
+ *     show(2, 0.5);
+ *     show(-2, -3);
+ *
+ *     const double nan = std::numeric_limits<double>::quiet_NaN();
+ *     const double inf = std::numeric_limits<double>::infinity();
+ *     show(-1, nan);
+ *     show(1, nan);
+ *     show(inf, 2);
+ *     show(inf, -1);
+ *
+ *     show(-1, 1.0 / 3.0);
+ *     show(-0.0, -3);
+ * }
+ * \endcode
+ * \see ccm::sqrt, ccm::cbrt, [std::pow on cppreference](https://cppreference.com/cpp/numeric/math/pow).
+ */
+
+/**
+ * \fn auto ccm::pow(Arithmetic1 base, Arithmetic2 exp)
+ * Both arguments are converted to the result type before evaluation. An integer exponent too large to represent exactly can lose its parity in that conversion.
+ * \see \ref ccm_pow_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::powf(float base, float exp)
+ * \see \ref ccm_pow_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::powl(long double base, long double exp)
+ * When \c CCM_CONFIG_DETERMINISTIC is not defined, CCMath supports native x87 binary80 evaluation. On wider formats without a native implementation, the default fallback evaluates in double precision. Disabling that fallback gives a quiet NaN when no native or runtime implementation is used.
+ * \see \ref ccm_pow_special_values "Special values and errors".
+ */
