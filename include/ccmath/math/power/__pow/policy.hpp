@@ -26,7 +26,7 @@ namespace ccm::_internal::rt
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	T pow_rt(T base, T exp)
 	{
-#ifndef CCM_CONFIG_TEST_DISABLE_RUNTIME_BUILTIN_POW
+#ifndef CCM_CONFIG_ENFORCE_COMPILE_TIME_MATH
 		if constexpr (builtin::has_runtime_pow<T> && (!std::is_same_v<T, double> || support::fenv::is_errno_enabled()))
 		{
 			if (CCM_UNLIKELY(support::fenv::get_rounding_mode() != CCM_FE_TONEAREST))

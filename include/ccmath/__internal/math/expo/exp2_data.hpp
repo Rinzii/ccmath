@@ -28,12 +28,19 @@ namespace ccm::_internal
 	struct exp2_data<float> // NOLINT
 	{
 		static constexpr std::size_t table_bits			  = 5;
-		static constexpr std::size_t poly_order			  = 3;
-		static constexpr std::uint64_t shifted_table_bits = (1 << table_bits);
+		static constexpr std::size_t poly_order			  = 6;
+		static constexpr std::uint64_t shifted_table_bits = (1u << table_bits);
 
 		double shift_scaled{0x1.8p+52 / shifted_table_bits};
 
-		std::array<double, poly_order> poly = {0x1.c6af84b912394p-5, 0x1.ebfce50fac4f3p-3, 0x1.62e42ff0c52d6p-1};
+		std::array<double, poly_order> poly = {
+			0x1.62e42fefa39efp-1,
+			0x1.ebfbdff82c58fp-3,
+			0x1.c6b08d704a0c0p-5,
+			0x1.3b2ab6fba4e77p-7,
+			0x1.5d87fe78a6731p-10,
+			0x1.430912f86c787p-13,
+		};
 
 		// tab[i] = uint(2^(i/N)) - (i << 52-BITS) // N = (1 << BITS)
 		// used for computing 2^(k/N) for an int |k| < 150 N as

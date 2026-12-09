@@ -27,12 +27,6 @@
 CCM_DISABLE_MSVC_WARNING(4702) // 4702: unreachable code
 #endif
 
-#if !defined(__FAST_MATH__) && !defined(CCM_CONFIG_DISABLE_ERRNO)
-	#if defined(_GNU_SOURCE) || defined(__GLIBC__) || defined(__ANDROID__)
-extern "C" int * __errno_location(void) __attribute__((__nothrow__, __const__));
-	#endif
-#endif
-
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::support::fenv::detail
 {
@@ -40,13 +34,8 @@ namespace ccm::_internal::support::fenv::detail
 	CCM_NEVER_INLINE inline void write_errno([[maybe_unused]] int err) noexcept
 	{
 #if !defined(__FAST_MATH__) && !defined(CCM_CONFIG_DISABLE_ERRNO)
-	#if defined(_GNU_SOURCE) || defined(__GLIBC__) || defined(__ANDROID__)
-		volatile int * const loc = __errno_location();
-		*loc					 = err;
-	#else
 		volatile int * const loc = &errno;
 		*loc					 = err;
-	#endif
 	#if defined(__GNUC__) || defined(__clang__)
 		__asm__ __volatile__("" : : "r"(loc) : "memory"); // NOLINT(hicpp-no-assembler)
 	#endif
@@ -84,7 +73,7 @@ namespace ccm::_internal::support::fenv
 
 	constexpr int ccm_math_err_handling()
 	{
-#if defined(__FAST_MATH__) || defined(CCM_CONFIG_DISABLE_ERRNO)
+#if defined(__FAST_MATH__)
 		return 0;
 #else
 	#if defined(__NO_MATH_ERRNO__)
@@ -93,6 +82,9 @@ namespace ccm::_internal::support::fenv
 		int mode = get_mode(ccm_math_err_mode::eErrno);
 	#else
 		int mode = get_mode(ccm_math_err_mode::eErrno) | get_mode(ccm_math_err_mode::eErrnoExcept);
+	#endif
+	#if defined(CCM_CONFIG_DISABLE_ERRNO)
+		mode &= ~get_mode(ccm_math_err_mode::eErrno);
 	#endif
 	#if !defined(CCM_CONFIG_HAS_FENV)
 		// No host floating-point environment, so fp-exception signaling is not available. errno
@@ -111,15 +103,12 @@ namespace ccm::_internal::support::fenv
 			return 0;
 		} // We cannot raise fenv exceptions in a constexpr context. So we return.
 
-		if constexpr (is_errno_enabled())
+		if constexpr ((ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0)
 		{
-			if constexpr ((ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0)
-			{
-				return host::set_except(excepts);
-			}
+			return host::set_except(excepts);
 		}
 
-		// ReSharper disable once CppDFAUnreachableCode // This is unreachable code if the above constexpr if statement is true which is desired.
+		// ReSharper disable once CppUnreachableCode // This is unreachable code if the above constexpr if statement is true which is desired.
 		return 0;
 	}
 
@@ -127,17 +116,16 @@ namespace ccm::_internal::support::fenv
 	{
 		if (is_constant_evaluated())
 		{
+			// We cannot raise fenv exceptions in a constexpr context. So we return.
 			return 0;
-		} // We cannot raise fenv exceptions in a constexpr context. So we return.
-		if constexpr (is_errno_enabled())
-		{
-			if constexpr ((ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0)
-			{
-				return host::raise_except(excepts);
-			}
 		}
 
-		// ReSharper disable once CppDFAUnreachableCode // This is unreachable code if the above constexpr if statement is true which is desired.
+		if constexpr ((ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0)
+		{
+			return host::raise_except(excepts);
+		}
+
+		// ReSharper disable once CppUnreachableCode // This is unreachable code if the above constexpr if statement is true which is desired.
 		return 0;
 	}
 
@@ -161,6 +149,7 @@ namespace ccm::_internal::support::fenv
 		}
 
 		if ((ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrno)) != 0)
+		// ReSharper disable once CppUnreachableCode
 		{
 			detail::write_errno(err);
 		}

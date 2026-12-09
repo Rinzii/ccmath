@@ -40,6 +40,23 @@ namespace ccm::_internal::sincos_double_data
 		-0x1.87de2a6aea963p-2,
 	};
 
+	constexpr std::array<double, 16> SIN_K_PI_OVER_8_LO = {0.0,
+														   -0x1.72cedd3d5a610p-57,
+														   -0x1.bdd3413b26456p-55,
+														   0x1.457e610231ac2p-56,
+														   0.0,
+														   0x1.457e610231ac2p-56,
+														   -0x1.bdd3413b26456p-55,
+														   -0x1.72cedd3d5a610p-57,
+														   0.0,
+														   0x1.72cedd3d5a610p-57,
+														   0x1.bdd3413b26456p-55,
+														   -0x1.457e610231ac2p-56,
+														   0.0,
+														   -0x1.457e610231ac2p-56,
+														   0x1.bdd3413b26456p-55,
+														   0x1.72cedd3d5a610p-57};
+
 	// Cody-Waite three-part -pi/8 for the small-range reduction. The high part has 31 significant
 	// bits so k * MPI[0] is exact for |k| < 2^22, which covers the small-range threshold (|x| < 2^20,
 	// |k| < 2^21.4). The lower parts carry pi/8 to ~115 bits total.

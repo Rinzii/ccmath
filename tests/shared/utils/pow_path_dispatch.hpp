@@ -85,7 +85,7 @@ namespace ccm::test::pow_path
 		case validation_path::generic_runtime:
 		case validation_path::generic_modeled_domain: return {true, {}};
 		case validation_path::runtime_no_builtin:
-#if defined(CCM_CONFIG_TEST_DISABLE_RUNTIME_BUILTIN_POW)
+#if defined(CCM_CONFIG_ENFORCE_COMPILE_TIME_MATH)
 			return {true, {}};
 #else
 			return {false, "runtime_no_builtin requires CCMATH_TEST_DISABLE_RUNTIME_BUILTIN=ON at configure time"};

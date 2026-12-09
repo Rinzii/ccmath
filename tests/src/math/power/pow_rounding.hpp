@@ -20,7 +20,7 @@ namespace ccm::test
 		EXPECT_EQ(Bits(_internal::gen::pow_gen(x, y)).uintval(), Bits(expected).uintval());
 
 		const auto result = Bits(ccm::pow(x, y)).uintval();
-#if defined(CCM_CONFIG_DETERMINISTIC) || defined(CCM_CONFIG_TEST_DISABLE_RUNTIME_BUILTIN_POW)
+#if defined(CCM_CONFIG_DETERMINISTIC) || defined(CCM_CONFIG_ENFORCE_COMPILE_TIME_MATH)
 		constexpr bool use_builtin = false;
 #else
 		constexpr bool use_builtin = _internal::builtin::has_runtime_pow<double> && _internal::support::fenv::is_errno_enabled();

@@ -13,6 +13,7 @@
 #include "ccmath/__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
 #include "ccmath/__internal/predef/unlikely.hpp"
 #include "ccmath/__internal/support/bits.hpp"
+#include "ccmath/__internal/support/fp/range_result.hpp"
 #include "ccmath/__internal/support/helpers/exp_helpers.hpp"
 #include "ccmath/__internal/types/fp_types.hpp"
 #include "ccmath/math/compare/__isnan/kernel.hpp"
@@ -73,13 +74,13 @@ namespace ccm::_internal::impl
 			// Handle overflow
 			if (x > 0x1.62e42ep6F) // x > log(0x1p128) ~= 88.72
 			{
-				return 0x1p97F * 0x1p97F;
+				return support::fp::overflow_result<float>();
 			}
 
 			// Handle underflow
 			if (x < -0x1.9fe368p6F) // x < log(0x1p-150) ~= -103.97
 			{
-				return 0x1.4p-75F * 0x1.4p-75F;
+				return support::fp::underflow_result<float>();
 			}
 		}
 
@@ -144,7 +145,7 @@ namespace ccm::_internal::impl
 
 			if (x > 0x1.62e42ep6F)
 			{
-				return 0x1p97F * 0x1p97F;
+				return support::fp::overflow_result<float>();
 			}
 
 			if (x < -0x1.9fe368p6F)
@@ -181,6 +182,11 @@ namespace ccm::_internal::impl
 		if (x == 0.0F)
 		{
 			return x;
+		}
+
+		if (support::fp::FPBits<float>(x).abs().uintval() <= support::fp::FPBits<float>(0x1p-25F).uintval())
+		{
+			return support::fp::round_with_small_correction(x, types::Sign::POS);
 		}
 
 		if (CCM_UNLIKELY(gen::isnan_gen(x)))

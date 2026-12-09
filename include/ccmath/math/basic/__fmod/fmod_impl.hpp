@@ -12,8 +12,8 @@
 
 #include "ccmath/__internal/predef/unlikely.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/support/helpers/internal_ldexp.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/__internal/types/normalized_float.hpp"
 #include "ccmath/math/fmanip/__copysign/kernel.hpp"
 #include "ccmath/math/fmanip/__copysign/policy.hpp"
 #include "ccmath/math/fmanip/__scalbn/kernel.hpp"
@@ -57,7 +57,7 @@ namespace ccm::_internal
 
 				q = static_cast<int>(r / ny.mantissa);
 				r %= ny.mantissa;
-				rem = support::helpers::constexpr_ldexp(static_cast<T>(r), ny.exponent - static_cast<int>(Bits::fraction_length));
+				rem = r == 0 ? static_cast<T>(0) : static_cast<T>(types::NormalizedFloat<T>(types::Sign::POS, ny.exponent, r));
 			}
 
 			if (quotient != nullptr)

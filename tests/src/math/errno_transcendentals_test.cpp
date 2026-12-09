@@ -59,22 +59,23 @@ namespace
 	constexpr double nan_result	  = std::numeric_limits<double>::quiet_NaN();
 	constexpr double max_double	  = std::numeric_limits<double>::max();
 	constexpr float tiny		  = std::numeric_limits<float>::denorm_min();
-	constexpr int mode			  = ccm::_internal::support::fenv::constant_eval_rounding_mode();
-	constexpr double overflow	  = mode == CCM_FE_DOWNWARD || mode == CCM_FE_TOWARDZERO ? max_double : infinity;
-	constexpr double underflow	  = mode == CCM_FE_UPWARD ? std::numeric_limits<double>::denorm_min() : 0.0;
 
-	constexpr double large = 1024.0, small = -2048.0, neg_zero = -0.0, minus_two = -2.0, large_neg_int = -0x1p40;
+	constexpr int constant_rounding = ccm::_internal::support::fenv::constant_eval_rounding_mode();
+	constexpr double overflow		= constant_rounding == CCM_FE_DOWNWARD || constant_rounding == CCM_FE_TOWARDZERO ? max_double : infinity;
+	constexpr double underflow		= constant_rounding == CCM_FE_UPWARD ? std::numeric_limits<double>::denorm_min() : 0.0;
+
+	constexpr double large = 1024.0, underflow_input = -2048.0, neg_zero = -0.0, minus_two = -2.0, large_neg_int = -0x1p40;
 	constexpr float tiny_exponent = -148.5F, minus_one = -1.0F, zero = 0.0F;
 	constexpr int negative_integer	   = -2;
 	constexpr float gamma_tiny		   = -100.5F;
-	constexpr float negative_underflow = mode == CCM_FE_DOWNWARD ? -tiny : -0.0F;
+	constexpr float negative_underflow = constant_rounding == CCM_FE_DOWNWARD ? -tiny : -0.0F;
 	constexpr long double outside	   = 1.0L + std::numeric_limits<long double>::epsilon();
 } // namespace
 
 TEST(CcmathConstexprErrno, TranscendentalDomainPolesAndRange)
 {
 	static_assert(constant_result<ccm::exp<double>, large, overflow>(0) == permissive);
-	static_assert(constant_result<ccm::exp<double>, small, underflow>(0) == permissive);
+	static_assert(constant_result<ccm::exp<double>, underflow_input, underflow>(0) == permissive);
 	static_assert(constant_result<ccm::exp2<double>, large, overflow>(0) == permissive);
 	static_assert(constant_result<ccm::exp2f, tiny_exponent, tiny>(0) == permissive);
 	static_assert(constant_result<ccm::expm1<double>, large, overflow>(0) == permissive);
@@ -95,7 +96,7 @@ TEST(CcmathConstexprErrno, TranscendentalDomainPolesAndRange)
 	constexpr int min_power = std::numeric_limits<long double>::min_exponent - std::numeric_limits<long double>::digits;
 	static_assert(ccm::exp2l(min_power) == std::numeric_limits<long double>::denorm_min());
 	static_assert(ccm::exp(-infinity) == 0.0);
-	static_assert(ccm::expm1(-740.0) == (mode == CCM_FE_UPWARD || mode == CCM_FE_TOWARDZERO ? -0x1.fffffffffffffp-1 : -1.0));
+	static_assert(ccm::expm1(-740.0) == (constant_rounding == CCM_FE_UPWARD || constant_rounding == CCM_FE_TOWARDZERO ? -0x1.fffffffffffffp-1 : -1.0));
 	static_assert(ccm::log(1) == 0.0);
 	static_assert(ccm::acos(1) == 0.0);
 	static_assert(ccm::tgamma(3) == 2.0);
@@ -114,9 +115,10 @@ namespace
 	#elif LDBL_MANT_DIG == 113
 	constexpr long double last_gamma = 0x6.db8c603359a971081bc4a2e9dfdp+8L, first_gamma_overflow = 0x6.db8c603359a971081bc4a2e9dfd4p+8L;
 	#endif
-	constexpr long double wide_underflow		  = mode == CCM_FE_UPWARD ? min_subnormal : 0.0L;
-	constexpr long double wide_negative_underflow = mode == CCM_FE_DOWNWARD ? -min_subnormal : -0.0L;
-	constexpr long double wide_overflow = mode == CCM_FE_DOWNWARD || mode == CCM_FE_TOWARDZERO ? LDBL_MAX : std::numeric_limits<long double>::infinity();
+	constexpr long double wide_underflow		  = constant_rounding == CCM_FE_UPWARD ? min_subnormal : 0.0L;
+	constexpr long double wide_negative_underflow = constant_rounding == CCM_FE_DOWNWARD ? -min_subnormal : -0.0L;
+	constexpr long double wide_overflow =
+		constant_rounding == CCM_FE_DOWNWARD || constant_rounding == CCM_FE_TOWARDZERO ? LDBL_MAX : std::numeric_limits<long double>::infinity();
 
 	constexpr long double angle_with_unit_x(long double y)
 	{

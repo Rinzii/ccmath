@@ -13,6 +13,7 @@
 #include "ccmath/__internal/math/expo/log_data.hpp"
 #include "ccmath/__internal/predef/unlikely.hpp"
 #include "ccmath/__internal/support/bits.hpp"
+#include "ccmath/__internal/support/fp/range_result.hpp"
 #include "ccmath/__internal/types/fp_types.hpp"
 
 #include <array>
@@ -80,6 +81,11 @@ namespace ccm::_internal
 			// Handle special cases for very small or very large inputs
 			if (CCM_UNLIKELY(top - 0x0010 >= 0x7ff0 - 0x0010))
 			{
+				if (intX == 0 || intX >= support::fp::FPBits<double>::exponent_mask)
+				{
+					return support::fp::log_exceptional_result(x);
+				}
+
 				// x is subnormal, normalize it.
 				intX = support::double_to_uint64(x * 0x1p52);
 				intX -= 52ULL << 52;
@@ -97,7 +103,7 @@ namespace ccm::_internal
 			const std::int64_t expo = static_cast<std::int64_t>(tmp) >> 52;
 			// NOLINTEND
 
-			const std::uint64_t intNorm		   = intX - (tmp & 0xfffULL << 52); // Arithmetic shift
+			const std::uint64_t intNorm		   = intX - (tmp & 0xfffULL << 52u); // Arithmetic shift
 			const ccm::double_t inverseCoeff   = log_tab_values_dbl.at(static_cast<unsigned long>(i)).invc;
 			const ccm::double_t logarithmCoeff = log_tab_values_dbl.at(static_cast<unsigned long>(i)).logc;
 			const ccm::double_t normVal		   = support::uint64_to_double(intNorm);

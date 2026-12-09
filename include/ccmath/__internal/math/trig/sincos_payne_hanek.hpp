@@ -20,6 +20,7 @@
 
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/__internal/support/multiply_add.hpp"
+#include "ccmath/__internal/types/double_double.hpp"
 
 #include <array>
 #include <cstddef>
@@ -166,7 +167,7 @@ namespace ccm::_internal::impl::sincos_ph
 		}
 
 		// y = (r_hi + r_lo) * pi/8 with pi/8 as a double-double, rounded once into y.
-		const double y_val = support::multiply_add(r_hi, PI_OVER_8_HI, support::multiply_add(r_hi, PI_OVER_8_LO, r_lo * PI_OVER_8_HI));
+		const double y_val = types::exact_fma(r_hi, PI_OVER_8_HI, support::multiply_add(r_hi, PI_OVER_8_LO, r_lo * PI_OVER_8_HI));
 		y				   = neg ? -y_val : y_val;
 
 		const unsigned k_signed = neg ? (0U - k) : k;

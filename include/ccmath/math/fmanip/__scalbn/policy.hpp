@@ -11,6 +11,7 @@
 #pragma once
 
 #include "ccmath/__internal/math/policy/type_split.hpp"
+#include "ccmath/__internal/support/helpers/internal_ldexp.hpp"
 #include "ccmath/math/fmanip/__scalbn/builtin.hpp"
 #include "ccmath/math/fmanip/__scalbn/scalbn_double_impl.hpp"
 #include "ccmath/math/fmanip/__scalbn/scalbn_float_impl.hpp"
@@ -27,6 +28,10 @@ namespace ccm::_internal::rt
 		if constexpr (builtin::has_runtime_scalbn<T>)
 		{
 			return builtin::scalbn_rt(num, exp);
+		}
+		else if constexpr (std::is_same_v<T, long double>)
+		{
+			return support::helpers::internal_ldexp(num, exp);
 		}
 		else
 		{

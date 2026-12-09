@@ -6,9 +6,12 @@
 """CI smoke: golden fixture wiring and quick analysis validation."""
 
 import json
+import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import _asmlab_common as C
 
@@ -17,6 +20,17 @@ SCRIPTS = ASMLAB / "scripts"
 
 
 class GoldenWiringTest(unittest.TestCase):
+    def test_versioned_clang_on_path(self):
+        suffix = ".exe" if os.name == "nt" else ""
+        with tempfile.TemporaryDirectory() as directory, mock.patch.dict(os.environ, PATH=directory):
+            for name in ("clang++-9", "clang++-18"):
+                binary = Path(directory) / (name + suffix)
+                binary.touch(mode=0o755)
+            self.assertEqual(C.cxx_compiler("clang"), str(binary))
+            clang = Path(directory) / ("clang++" + suffix)
+            clang.touch(mode=0o755)
+            self.assertEqual(C.cxx_compiler("clang"), str(clang))
+
     def test_fixture_files_exist(self):
         for name in ("poly_horner", "poly_estrin"):
             d = ASMLAB / "golden" / name
@@ -41,7 +55,7 @@ class GoldenWiringTest(unittest.TestCase):
 
 class GoldenQuickRunTest(unittest.TestCase):
     @unittest.skipUnless(
-        Path("/usr/bin/clang").exists() or Path("/opt/homebrew/bin/clang").exists(),
+        C.llvm_bin("clang++", prefer_homebrew=False),
         "clang required for golden quick run")
     def test_quick_runner(self):
         import subprocess

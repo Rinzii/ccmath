@@ -85,26 +85,16 @@ namespace ccm::_internal::impl
 			return result;
 		}
 
-		if (CCM_UNLIKELY(!xbits.is_neg() && x >= 34.8F))
+		if (CCM_UNLIKELY(x >= 0x1.18522p5F || xbits.abs().get_val() <= 0x1p-128F))
 		{
-			support::fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
-			support::fenv::set_errno_if_required(ERANGE);
-			return fp_bits::inf().get_val();
+			return support::fp::overflow_result<float>(xbits.sign());
 		}
 
-		const double result = gamma_double_impl(static_cast<double>(x));
+		const double result = gamma_double_impl<data::k_gamma_coeffs>(static_cast<double>(x));
 
-		if (CCM_UNLIKELY(!xbits.is_neg() && support::fp::FPBits<double>(result).is_inf()))
+		if (CCM_UNLIKELY(xbits.is_neg() && support::fp::FPBits<double>(result).abs().get_val() <= 0x1p-150))
 		{
-			return fp_bits::max_normal().get_val();
-		}
-
-		if (CCM_UNLIKELY(xbits.is_neg() && result != 0.0 && fp_bits(static_cast<float>(result)).is_zero()))
-		{
-			support::fenv::set_errno_if_required(ERANGE);
-			const double xd = static_cast<double>(x);
-			const bool odd	= static_cast<std::int32_t>(support::is_constant_evaluated() ? gen::floor_gen(xd) : rt::floor_rt(xd)) & 1;
-			return odd ? -0.0F : 0.0F;
+			return support::fp::underflow_result<float>(support::fp::FPBits<double>(result).sign());
 		}
 
 		return static_cast<float>(result);

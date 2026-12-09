@@ -54,7 +54,10 @@ namespace ccm::_internal::gen
 				const T excess	= small - (max - large);
 				constexpr T ulp = max - FPBits_t::create_value(types::Sign::POS, FPBits_t::max_biased_exponent - 1, FPBits_t::significand_mask - 1).get_val();
 				constexpr int mode = support::fenv::constant_eval_rounding_mode();
-				if (mode == CCM_FE_UPWARD || excess >= (mode == CCM_FE_TONEAREST ? ulp / 2 : ulp))
+
+				// ReSharper disable once CppUnreachableCode
+				constexpr T threshold = mode == CCM_FE_UPWARD ? 0 : (mode == CCM_FE_TONEAREST ? ulp / 2 : ulp);
+				if (excess >= threshold)
 				{
 					return support::fp::constant_overflow<T>();
 				}
