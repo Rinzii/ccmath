@@ -1355,9 +1355,9 @@ namespace ccm::_internal::gen::impl
 			// For negative y the base must be a power of two. Both leave at least 18 trailing zeros in the normal base.
 			if (CCM_UNLIKELY((base_bits.uintval() & 0x3ffffU) == 0))
 			{
-				if (const double exact = pow_int_detail::exact_subnormal_power(base_bits, exp_bits); !FPBits_t(exact).is_zero())
+				if (const FPBits_t exact(pow_int_detail::exact_subnormal_power(base_bits, exp_bits)); exact.uintval() != 0)
 				{
-					return sign != 0 ? -exact : exact;
+					return FPBits_t{sign | exact.uintval()}.get_val();
 				}
 			}
 
@@ -1443,9 +1443,9 @@ namespace ccm::_internal::gen::impl
 				}
 			}
 
-			if (const double exact = pow_int_detail::exact_fractional_power(base_bits, exp_bits); !FPBits_t(exact).is_zero())
+			if (const FPBits_t exact(pow_int_detail::exact_fractional_power(base_bits, exp_bits)); exact.uintval() != 0)
 			{
-				return exact;
+				return exact.get_val();
 			}
 
 			// Even the nearest binary64 neighbors of one give |y log2(x)| > 1075 here. Every such y is an even integer.

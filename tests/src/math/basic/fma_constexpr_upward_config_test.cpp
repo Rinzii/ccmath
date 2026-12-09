@@ -13,6 +13,7 @@
 #include <ccmath/ccmath.hpp>
 
 #include <cstdint>
+#include <limits>
 
 namespace
 {
@@ -26,6 +27,22 @@ namespace
 
 	static_assert(ccm::_internal::support::bit_cast<std::uint64_t>(kExactFmaUpwardSensitive) == ccm::_internal::support::bit_cast<std::uint64_t>(1.0),
 				  "CCM_CONSTEXPR_ROUNDING_MODE=FE_UPWARD must keep constexpr exact_fma on the software FMA");
+
+	constexpr long double kSmallAngle	 = 0x1p-80L;
+	constexpr long double kPreviousAngle = kSmallAngle - kSmallAngle * std::numeric_limits<long double>::epsilon() / 2;
+	static_assert(ccm::atanl(-kSmallAngle) == -kPreviousAngle);
+	static_assert(ccm::atan2l(-kSmallAngle, 1.0L) == -kPreviousAngle);
+	static_assert(ccm::nextdownl(kSmallAngle) == kPreviousAngle);
+	static_assert(ccm::nextupl(kPreviousAngle) == kSmallAngle);
+
+	static_assert(ccm::atanl(std::numeric_limits<long double>::min()) == std::numeric_limits<long double>::min());
+
+#ifdef CCMATH_HAS_PERMISSIVE_ERRNO_CONSTANTS
+	static_assert(ccm::_internal::support::bit_cast<std::uint32_t>(ccm::atanf(-std::numeric_limits<float>::denorm_min())) == 0x80000000U);
+	static_assert(ccm::_internal::support::bit_cast<std::uint64_t>(ccm::atan(-std::numeric_limits<double>::denorm_min())) == 0x8000000000000000ULL);
+	static_assert(ccm::atanl(-std::numeric_limits<long double>::min()) ==
+				  std::numeric_limits<long double>::denorm_min() - std::numeric_limits<long double>::min());
+#endif
 } // namespace
 
 int main()

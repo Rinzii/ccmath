@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "ccmath/__internal/support/fp/fma.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/basic/__fma/builtin.hpp"
 
@@ -28,15 +29,13 @@ namespace ccm::_internal::support
 		{
 			if constexpr (builtin::has_runtime_fma<T>)
 			{
-				if (is_constant_evaluated())
+				if (!is_constant_evaluated())
 				{
-					return (x * y) + z; // We can only hope the compiler optimizes this.
+					return builtin::fma_rt(x, y, z);
 				}
-
-				return builtin::fma_rt(x, y, z);
 			}
 
-			return (x * y) + z;
+			return fp::generic_fma(x, y, z);
 		}
 	};
 
@@ -58,7 +57,7 @@ namespace ccm::_internal::support
 	template <typename T>
 	constexpr std::enable_if_t<(sizeof(T) <= sizeof(void *)), T> multiply_add(T x, T y, T z)
 	{
-		return (x * y) + z;
+		return (x * y) + z; // We can only hope the compiler optimizes this.
 	}
 
 #ifdef CCMATH_TARGET_CPU_HAS_FMA

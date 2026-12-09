@@ -30,7 +30,7 @@ namespace ccm::_internal::support::fp
 		const bool away_from_zero = bits.sign() == correction;
 		if (fenv::get_rounding_mode() == (correction.is_neg() ? CCM_FE_DOWNWARD : CCM_FE_UPWARD) || (!away_from_zero && fenv::rounding_mode_is_round_to_zero()))
 		{
-			bits = FPBits<T>(away_from_zero ? bits.uintval() + 1U : bits.uintval() - 1U);
+			bits = bits.step_magnitude(away_from_zero);
 		}
 
 		if (bits.get_biased_exponent() == 0)

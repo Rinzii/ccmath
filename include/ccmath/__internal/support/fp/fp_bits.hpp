@@ -459,16 +459,6 @@ namespace ccm::_internal::support::fp
 				return is_finite() && !is_subnormal();
 			}
 
-			constexpr RetT next_toward_inf() const
-			{
-				if (is_finite())
-				{
-					return RetT(bits + storage_type(1));
-				}
-
-				return RetT(bits);
-			}
-
 			constexpr storage_type get_explicit_mantissa() const
 			{
 				if (is_subnormal())
@@ -606,31 +596,6 @@ namespace ccm::_internal::support::fp
 				return get_implicit_bit();
 			}
 
-			constexpr RetT next_toward_inf() const
-			{
-				if (is_finite())
-				{
-					if (exp_sig_bits() == max_normal().uintval())
-					{
-						return inf(sign());
-					}
-
-					if (exp_sig_bits() == max_subnormal().uintval())
-					{
-						return min_normal(sign());
-					}
-
-					if (sig_bits() == significand_mask)
-					{
-						return RetT(encode(sign(), ++biased_exponent(), Significand::zero()));
-					}
-
-					return RetT(bits + static_cast<storage_type>(1));
-				}
-
-				return RetT(bits);
-			}
-
 			[[nodiscard]] constexpr storage_type get_explicit_mantissa() const
 			{
 				return sig_bits();
@@ -738,8 +703,34 @@ namespace ccm::_internal::support::fp
 			using BASE::is_signaling_nan;
 			using BASE::is_subnormal;
 			using BASE::is_zero;
-			using BASE::next_toward_inf;
 			using BASE::sign;
+
+			constexpr RetT step_magnitude(bool away_from_zero) const
+			{
+				if constexpr (fp_type == FPType::eBinary80)
+				{
+					storage_type exponent = get_biased_exponent();
+					if (exponent == 0 && BASE::get_implicit_bit())
+					{
+						exponent = 1;
+					}
+
+					const storage_type magnitude	 = (exponent << BASE::fraction_length) | get_mantissa();
+					const storage_type next			 = away_from_zero ? magnitude + 1U : magnitude - 1U;
+					const storage_type next_exponent = next >> BASE::fraction_length;
+					const storage_type integer_bit	 = next_exponent == 0 ? 0 : BASE::EXPLICIT_BIT_MASK;
+					return create_value(sign(), next_exponent, integer_bit | (next & fraction_mask));
+				}
+				else
+				{
+					return RetT(away_from_zero ? bits + 1U : bits - 1U);
+				}
+			}
+
+			constexpr RetT next_toward_inf() const
+			{
+				return is_finite() ? step_magnitude(true) : RetT(bits);
+			}
 
 			[[nodiscard]] constexpr bool is_inf_or_nan() const
 			{

@@ -20,7 +20,6 @@
 #include "ccmath/__internal/support/fenv/host_fenv.hpp"
 #include "ccmath/__internal/support/fenv/rounding_mode.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/support/multiply_add.hpp"
 #include "ccmath/__internal/support/type_traits.hpp"
 #include "ccmath/__internal/support/unreachable.hpp"
 #include "ccmath/__internal/types/big_int.hpp"
@@ -400,13 +399,13 @@ namespace ccm::_internal::types
 
 				d_lo = support::fp::FPBits<T>::create_value(sign, static_cast<output_bits_t>(exp_lo + scale_up_exponent), implicit_mask).get_val();
 
-				return support::multiply_add(d_lo, T(round_and_sticky), d_hi * scale_up_factor) * scale_down_factor;
+				return (d_lo * static_cast<T>(round_and_sticky) + d_hi * scale_up_factor) * scale_down_factor;
 			}
 
 			d_lo = support::fp::FPBits<T>::create_value(sign, static_cast<output_bits_t>(exp_lo), implicit_mask).get_val();
 
 			// Still correct without FMA instructions if d_lo is not underflow.
-			T r = support::multiply_add(d_lo, T(round_and_sticky), d_hi);
+			T r = d_lo * static_cast<T>(round_and_sticky) + d_hi;
 
 			if (CCM_UNLIKELY(denorm))
 			{

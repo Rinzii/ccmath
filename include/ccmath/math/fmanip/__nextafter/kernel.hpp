@@ -44,17 +44,9 @@ namespace ccm::_internal::gen
 			return static_cast<TFrom>(to);
 		}
 
-		using Storage_t = typename support::fp::FPBits<TFrom>::storage_type;
 		if (from != TFrom(0))
 		{
-			if ((static_cast<TTo>(from) < to) == (from > TFrom(0)))
-			{
-				from_bits = support::fp::FPBits<TFrom>(Storage_t(from_bits.uintval() + 1));
-			}
-			else
-			{
-				from_bits = support::fp::FPBits<TFrom>(Storage_t(from_bits.uintval() - 1));
-			}
+			from_bits = from_bits.step_magnitude((static_cast<TTo>(from) < to) == from_bits.is_pos());
 		}
 		else
 		{

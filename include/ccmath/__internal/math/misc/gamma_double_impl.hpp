@@ -102,7 +102,7 @@ namespace ccm::_internal::impl
 
 	} // namespace detail
 
-	template <const auto & Coefficients = data::k_gamma_double_coeffs>
+	template <const auto & Coefficients>
 	constexpr double gamma_double_impl(double x) noexcept
 	{
 		using detail::fp_bits;
@@ -225,6 +225,11 @@ namespace ccm::_internal::impl
 		}
 
 		return result;
+	}
+
+	constexpr double gamma_double_impl(double x) noexcept
+	{
+		return gamma_double_impl<data::k_gamma_double_coeffs>(x);
 	}
 
 } // namespace ccm::_internal::impl

@@ -40,6 +40,7 @@ TEST(CcmathPowExactSubnormal, PreservesCallerStateOnlyForExactResults)
 		{0x1.965e2fda4p-682, 1.5, 0x0.fffe5de39c1cbp-1022, 0x0.fffe5de39c1cbp-1022, 0x0.fffe5de39c1cbp-1022, true},
 		{-0x1.8p-357, 3.0, -27 * unit, -27 * unit, -27 * unit, true},
 		{0x1p716, -1.5, unit, unit, unit, true},
+		{0x1p-816, 1.3125, 8 * unit, 8 * unit, 8 * unit, true},
 		{-2.0, -1073.0, -2 * unit, -2 * unit, -2 * unit, true},
 		{-0.5, 1074.0, unit, unit, unit, true},
 		{0x1.fffffffffffffp-717, 1.5, unit, 0.0, unit, false},

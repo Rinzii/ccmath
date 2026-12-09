@@ -26,10 +26,12 @@ class GoldenWiringTest(unittest.TestCase):
             for name in ("clang++-9", "clang++-18"):
                 binary = Path(directory) / (name + suffix)
                 binary.touch(mode=0o755)
-            self.assertEqual(C.cxx_compiler("clang"), str(binary))
+
+            self.assertEqual(Path(C.cxx_compiler("clang")), binary)
+
             clang = Path(directory) / ("clang++" + suffix)
             clang.touch(mode=0o755)
-            self.assertEqual(C.cxx_compiler("clang"), str(clang))
+            self.assertEqual(Path(C.cxx_compiler("clang")), clang)
 
     def test_fixture_files_exist(self):
         for name in ("poly_horner", "poly_estrin"):

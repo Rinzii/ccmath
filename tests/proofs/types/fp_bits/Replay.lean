@@ -41,6 +41,11 @@ private def rows (f : Format) (tag : Nat) : IO Nat := do
             ("min_norm", (minNormal f s).toNat), ("max_norm", (maxNormal f s).toNat), ("inf", (inf f s).toNat)]
           for (op, v) in fixed do emit op 0 v
           count := count + fixed.length
+
+          if (c.finite && !c.zero) || c.inf then
+            emit "inward" 0 (uintval f (stepMagnitude f x false)).toNat
+            count := count + 1
+
           for b in [false, true] do emit "set_sign" b.toNat (uintval f (setSign f x b)).toNat
           count := count + 2
           -- Mix retained and discarded bits, including nonzero payloads outside the fraction.

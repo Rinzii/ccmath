@@ -10,7 +10,6 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/policy/type_split.hpp"
 #include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
 #include "ccmath/math/trig/__atan/builtin.hpp"
 
@@ -29,11 +28,7 @@ namespace ccm::_internal::rt
 		}
 		else
 		{
-			const auto scalar = [](T value)
-			{
-				return detail::dispatch_float_double(value, impl::atan_float, impl::atan_double);
-			};
-			return scalar(num);
+			return impl::atan_impl<T, double>(num);
 		}
 	}
 
