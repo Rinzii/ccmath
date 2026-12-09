@@ -25,6 +25,7 @@ namespace ccm::test::oracle
 		case ccm::_internal::config::LongDoubleFormat::eIEEEBinary128: return 256;
 		case ccm::_internal::config::LongDoubleFormat::eUnknown		 : return 256;
 		}
+
 		return 256;
 	}
 
@@ -34,26 +35,32 @@ namespace ccm::test::oracle
 		{
 			return true;
 		}
+
 		if (!std::isfinite(base) || !std::isfinite(exponent))
 		{
 			return true;
 		}
+
 		if (base == 0.0L)
 		{
 			return true;
 		}
-		if (base < 0.0L)
+
+		if (base < 0.0L && std::trunc(exponent) != exponent)
 		{
 			return true;
 		}
+
 		if (exponent == 0.0L)
 		{
 			return true;
 		}
+
 		if (base == 1.0L)
 		{
 			return true;
 		}
+
 		return false;
 	}
 

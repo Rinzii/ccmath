@@ -147,7 +147,7 @@ namespace ccm::_internal::support::fenv::host
 	// toolchains (MSVC included) return zero from these instead.
 	inline int set_except([[maybe_unused]] int err_code)
 	{
-	#ifdef __USE_GNU
+	#if (defined(__GLIBC_USE_IEC_60559_BFP_EXT) && __GLIBC_USE_IEC_60559_BFP_EXT) || (defined(__STDC_VERSION_FENV_H__) && __STDC_VERSION_FENV_H__ >= 202311L)
 		return ::fesetexcept(err_code);
 	#else
 		return 0;

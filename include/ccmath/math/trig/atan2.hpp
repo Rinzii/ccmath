@@ -12,6 +12,7 @@
 
 #include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
 #include "ccmath/__internal/support/fenv/fenv_support.hpp"
+#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/trig/__atan2/builtin.hpp"
@@ -48,7 +49,7 @@ namespace ccm
 
 		if constexpr (_internal::builtin::has_constexpr_atan2<T>)
 		{
-			if (_internal::builtin::can_fold(reference, y, x))
+			if (_internal::support::fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST && _internal::builtin::can_fold(reference, y, x))
 			{
 				return _internal::builtin::atan2_ct(y, x);
 			}

@@ -182,6 +182,22 @@ namespace ccm::_internal::gen::impl
 		{
 			using types::DoubleDouble;
 
+			[[nodiscard]] constexpr std::uint64_t exact_square_root(std::uint64_t value) noexcept
+			{
+				if (value < 2)
+				{
+					return value;
+				}
+
+				auto root = std::uint64_t{1} << ((support::bit_width(value) + 1) / 2);
+				for (auto next = (root + value / root) / 2; next < root; next = (root + value / root) / 2)
+				{
+					root = next;
+				}
+
+				return root * root == value ? root : 0;
+			}
+
 			// For x = odd * 2^e, an exact subnormal requires e*y on the integer grid of the result format.
 			template <typename T>
 			[[nodiscard]] constexpr bool exact_tiny_power(support::fp::FPBits<T> x, T y) noexcept
@@ -221,8 +237,8 @@ namespace ccm::_internal::gen::impl
 				// Each factor of two in the denominator requires an exact square root of the odd part.
 				for (int i = 0; i < k; ++i)
 				{
-					const auto root = static_cast<std::uint64_t>(_internal::gen::sqrt_gen(static_cast<double>(odd)) + 0.5);
-					if ((root & 1U) == 0 || root * root != odd)
+					const auto root = exact_square_root(odd);
+					if (root == 0)
 					{
 						return false;
 					}
@@ -282,21 +298,12 @@ namespace ccm::_internal::gen::impl
 
 					for (int i = 0; i < k; ++i)
 					{
-						const double r = _internal::gen::sqrt_gen(static_cast<double>(root));
-
 						// Truncating a noninteger root would raise inexact before the shortcut declines.
-						if (SubnormalOnly && !is_integer(r))
+						root = exact_square_root(root);
+						if (root == 0)
 						{
 							return 0.0;
 						}
-
-						const auto s = static_cast<std::uint64_t>(r);
-						if (s * s != root)
-						{
-							return 0.0;
-						}
-
-						root = s;
 					}
 
 					constexpr auto max_significand = (std::uint64_t{1} << (fraction_bits + 2)) - 1;
@@ -316,28 +323,30 @@ namespace ccm::_internal::gen::impl
 				{
 					return scale + support::bit_width(significand) <= -1022 ? Bits(significand << (scale + 1074)).get_val() : 0.0;
 				}
-
-				if (scale < -1074 || scale + support::bit_width(significand) > 1024)
+				else
 				{
-					return 0.0;
-				}
-
-				if (significand >= (std::uint64_t{1} << (fraction_bits + 1)))
-				{
-					// The odd 54-bit significand is exactly halfway. Round before converting it to double.
-					auto rounded = significand >> 1;
-					switch (support::fenv::get_rounding_mode())
+					if (scale < -1074 || scale + support::bit_width(significand) > 1024)
 					{
-					case CCM_FE_UPWARD	 : ++rounded; break;
-					case CCM_FE_TONEAREST: rounded += rounded & 1U; break;
-					default				 : break;
+						return 0.0;
 					}
 
-					support::fenv::raise_except_if_required(CCM_FE_INEXACT);
-					return support::helpers::internal_ldexp(static_cast<double>(rounded), scale + 1);
-				}
+					if (significand >= (std::uint64_t{1} << (fraction_bits + 1)))
+					{
+						// The odd 54-bit significand is exactly halfway. Round before converting it to double.
+						auto rounded = significand >> 1;
+						switch (support::fenv::get_rounding_mode())
+						{
+						case CCM_FE_UPWARD	 : ++rounded; break;
+						case CCM_FE_TONEAREST: rounded += rounded & 1U; break;
+						default				 : break;
+						}
 
-				return support::helpers::internal_ldexp(static_cast<double>(significand), scale);
+						support::fenv::raise_except_if_required(CCM_FE_INEXACT);
+						return support::helpers::internal_ldexp(static_cast<double>(rounded), scale + 1);
+					}
+
+					return support::helpers::internal_ldexp(static_cast<double>(significand), scale);
+				}
 			}
 
 			constexpr double exact_fractional_power(support::fp::FPBits<double> x, support::fp::FPBits<double> y) noexcept
@@ -374,17 +383,20 @@ namespace ccm::_internal::gen::impl
 			constexpr DoubleDouble two_prod(double a, double b) noexcept
 			{
 				const double hi = a * b;
+				// ReSharper disable once CppRedundantQualifier
 				const double lo = types::exact_fma(a, b, -hi);
 				return DoubleDouble{hi, lo};
 			}
 
 			constexpr DoubleDouble mul(const DoubleDouble & a, const DoubleDouble & b) noexcept
 			{
-				DoubleDouble p	= two_prod(a.hi, b.hi);
+				const DoubleDouble p = two_prod(a.hi, b.hi);
+				// ReSharper disable CppRedundantQualifier
 				const double t1 = types::exact_fma(a.hi, b.lo, p.lo);
 				const double t2 = types::exact_fma(a.lo, b.hi, t1);
 
 				return types::exact_add(p.hi, t2);
+				// ReSharper enable CppRedundantQualifier
 			}
 
 			constexpr DoubleDouble ipow(DoubleDouble factor, std::uint64_t e) noexcept
@@ -556,6 +568,7 @@ namespace ccm::_internal::gen::impl
 			[[nodiscard]] constexpr double scale_power(double x, long exp2) noexcept
 			{
 				using Bits = support::fp::FPBits<double>;
+				// ReSharper disable once CppRedundantBooleanExpressionArgument
 				if (support::is_constant_evaluated() && exp2 + Bits(x).get_exponent() >= 1024)
 				{
 					return pow_kernel_detail::constexpr_range_result<double>(true, Bits(x).sign());
@@ -618,6 +631,7 @@ namespace ccm::_internal::gen::impl
 						continue;
 					}
 
+					// ReSharper disable once CppRedundantCastExpression
 					const std::uint64_t significand = static_cast<std::uint64_t>(b.get_explicit_mantissa());
 					const int shift					= (b.get_explicit_exponent() - static_cast<int>(FPBits_t::fraction_length)) + kSumScale;
 
@@ -1341,9 +1355,9 @@ namespace ccm::_internal::gen::impl
 			// For negative y the base must be a power of two. Both leave at least 18 trailing zeros in the normal base.
 			if (CCM_UNLIKELY((base_bits.uintval() & 0x3ffffU) == 0))
 			{
-				if (const double exact = pow_int_detail::exact_subnormal_power(base_bits, exp_bits); exact != 0.0)
+				if (const FPBits_t exact(pow_int_detail::exact_subnormal_power(base_bits, exp_bits)); exact.uintval() != 0)
 				{
-					return sign != 0 ? -exact : exact;
+					return FPBits_t{sign | exact.uintval()}.get_val();
 				}
 			}
 
@@ -1429,9 +1443,9 @@ namespace ccm::_internal::gen::impl
 				}
 			}
 
-			if (const double exact = pow_int_detail::exact_fractional_power(base_bits, exp_bits); exact != 0.0)
+			if (const FPBits_t exact(pow_int_detail::exact_fractional_power(base_bits, exp_bits)); exact.uintval() != 0)
 			{
-				return exact;
+				return exact.get_val();
 			}
 
 			// Even the nearest binary64 neighbors of one give |y log2(x)| > 1075 here. Every such y is an even integer.

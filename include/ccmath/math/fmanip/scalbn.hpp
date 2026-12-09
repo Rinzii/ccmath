@@ -16,6 +16,8 @@
 #include "ccmath/math/fmanip/__scalbn/kernel.hpp"
 #include "ccmath/math/fmanip/__scalbn/policy.hpp"
 
+#include <algorithm>
+#include <climits>
 #include <type_traits>
 
 #if defined(_MSC_VER) && !defined(__clang__)
@@ -66,7 +68,8 @@ namespace ccm
 	{
 		if (!_internal::support::is_constant_evaluated())
 		{
-			return _internal::rt::scalbn_rt(num, static_cast<int>(exp));
+			const long bounded_exp = std::clamp(exp, static_cast<long>(INT_MIN), static_cast<long>(INT_MAX));
+			return _internal::rt::scalbn_rt(num, static_cast<int>(bounded_exp));
 		}
 
 		const T reference = _internal::support::helpers::constexpr_ldexp(num, exp);

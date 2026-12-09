@@ -318,7 +318,7 @@ namespace ccm::_internal::types
 		enum class Direction : std::uint8_t
 		{
 			eLeft,
-			eRight
+			eRight,
 		};
 
 		// 'offset' must be less than TOTAL_BITS (sizeof(word) * CHAR_BIT * N).
@@ -567,7 +567,7 @@ namespace ccm::_internal::types
 		}
 
 		template <std::size_t N>
-		// NOLINTNEXTLINE(google-explicit-function Object() { [native code] }) - Cannot be marked explicit.
+		// NOLINTNEXTLINE(*-explicit-function, *-explicit-constructor) - Cannot be marked explicit.
 		constexpr BigInt(const WordType (&nums)[N]) // NOLINT(modernize-avoid-c-arrays, cppcoreguidelines-avoid-c-arrays, hicpp-avoid-c-arrays) - We are
 													// intentionally using C-style arrays here.
 		{
@@ -581,11 +581,16 @@ namespace ccm::_internal::types
 		constexpr explicit BigInt(const std::array<WordType, WORD_COUNT> & words) : val(words) {}
 
 		template <typename T, typename = std::enable_if_t<support::traits::ccm_is_integral_v<T>>>
-		// NOLINTNEXTLINE(google-explicit-function Object() { [native code] }) - Cannot be marked explicit.
+		// NOLINTNEXTLINE(*-explicit-function, *-explicit-constructor) - Cannot be marked explicit.
 		constexpr BigInt(T v)
 		{
 			constexpr std::size_t T_SIZE = sizeof(T) * CHAR_BIT;
-			const bool is_neg			 = v < 0;
+			bool is_neg					 = false;
+			if constexpr (support::traits::ccm_is_signed_v<T>)
+			{
+				is_neg = v < 0;
+			}
+
 			for (std::size_t i = 0; i < WORD_COUNT; ++i)
 			{
 				if (v == 0)
@@ -927,8 +932,9 @@ namespace ccm::_internal::types
 				}
 				else
 				{
+					// Use the upper half-word of the current chunk only.
 					d >>= HALF_WORD_SIZE;
-				} // Use the upper half-word of the current chunk only.
+				}
 
 				if (last_shift > 0)
 				{
@@ -992,38 +998,42 @@ namespace ccm::_internal::types
 			return *result.div(other);
 		}
 
+		constexpr BigInt & operator%=(const BigInt & other)
+		{
+			*this = *this % other;
+			return *this;
+		}
+
 		constexpr BigInt & operator*=(const BigInt & other)
 		{
 			*this = *this * other;
 			return *this;
 		}
 
-		constexpr BigInt & operator<<=(std::size_t s)
+		template <typename T>
+		constexpr BigInt & operator<<=(T s)
 		{
-			val = multiword::shift<multiword::Direction::eLeft, SIGNED>(val, s);
+			val = multiword::shift<multiword::Direction::eLeft, SIGNED>(val, static_cast<std::size_t>(s));
 			return *this;
-		}
-
-		constexpr BigInt operator<<(std::size_t s) const
-		{
-			return BigInt(multiword::shift<multiword::Direction::eLeft, SIGNED>(val, s));
 		}
 
 		template <typename T>
 		constexpr BigInt operator<<(T s) const
 		{
-			return BigInt(multiword::shift<multiword::Direction::eLeft, SIGNED>(val, s));
+			return BigInt(multiword::shift<multiword::Direction::eLeft, SIGNED>(val, static_cast<std::size_t>(s)));
 		}
 
-		constexpr BigInt & operator>>=(std::size_t s)
+		template <typename T>
+		constexpr BigInt & operator>>=(T s)
 		{
-			val = multiword::shift<multiword::Direction::eRight, SIGNED>(val, s);
+			val = multiword::shift<multiword::Direction::eRight, SIGNED>(val, static_cast<std::size_t>(s));
 			return *this;
 		}
 
-		constexpr BigInt operator>>(std::size_t s) const
+		template <typename T>
+		constexpr BigInt operator>>(T s) const
 		{
-			return BigInt(multiword::shift<multiword::Direction::eRight, SIGNED>(val, s));
+			return BigInt(multiword::shift<multiword::Direction::eRight, SIGNED>(val, static_cast<std::size_t>(s)));
 		}
 
 #define DEFINE_BINOP(OP)                                                                                                                                       \

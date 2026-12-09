@@ -20,7 +20,9 @@
 #include "ccmath/__internal/support/fenv/host_fenv.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/__internal/support/fp/nearest_integer.hpp"
+#include "ccmath/__internal/support/fp/range_result.hpp"
 #include "ccmath/__internal/support/multiply_add.hpp"
+#include "ccmath/__internal/types/double_double.hpp"
 
 #include <cerrno>
 #include <cstdint>
@@ -40,8 +42,8 @@ namespace ccm::_internal::impl
 			const double k		 = support::fp::nearest_integer(prod_hi);
 
 			const double y_hi = support::multiply_add(k, data::MPI[0], x);
-			u				  = support::multiply_add(k, data::MPI[1], y_hi);
-			u				  = support::multiply_add(k, data::MPI[2], u);
+			const auto sum	  = types::two_sum(k * data::MPI[1], y_hi);
+			u				  = sum.hi + types::exact_fma(k, data::MPI[2], sum.lo);
 			return static_cast<unsigned>(static_cast<int>(k));
 		}
 
@@ -56,6 +58,12 @@ namespace ccm::_internal::impl
 			if (x_abs == 0)
 			{
 				return IsSin ? x : 1.0;
+			}
+
+			if (x_abs <= FPBits(0x1p-27).uintval())
+			{
+				return IsSin ? support::fp::round_with_small_correction(x, xbits.is_neg() ? types::Sign::POS : types::Sign::NEG)
+							 : support::fp::round_with_small_correction(1.0, types::Sign::NEG);
 			}
 
 			double y{};
@@ -110,19 +118,26 @@ namespace ccm::_internal::impl
 			cp		  = support::multiply_add(y_sq, cp, data::COS_POLY[2]);
 			cp		  = support::multiply_add(y_sq, cp, data::COS_POLY[1]);
 
-			const double y3 = y_sq * y;
-			const double c1 = support::multiply_add(y_sq, cp, 1.0);
-			const double s1 = support::multiply_add(y3, sp, y);
+			const double cos_tail = y_sq * cp;
+			const double sin_tail = (y_sq * y) * sp;
+
+			const auto reconstruct = [&](double a, double b, double a_lo, double b_lo)
+			{
+				const double by	  = b * y;
+				const auto sum	  = types::two_sum(a, by);
+				const double tail = types::exact_fma(b, y, -by) + sum.lo + a_lo + b_lo * y;
+				return sum.hi + (tail + (a * cos_tail + b * sin_tail));
+			};
 
 			// The cos tail is in the else so it is discarded for the sin instantiation rather than
 			// left as unreachable code, which MSVC rejects under /W4 (C4702).
 			if constexpr (IsSin)
 			{
-				return support::multiply_add(cos_k, s1, sin_k * c1);
+				return reconstruct(sin_k, cos_k, data::SIN_K_PI_OVER_8_LO[k & 15], data::SIN_K_PI_OVER_8_LO[(k + 4) & 15]);
 			}
 			else
 			{
-				return support::multiply_add(cos_k, c1, -sin_k * s1);
+				return reconstruct(cos_k, -sin_k, data::SIN_K_PI_OVER_8_LO[(k + 4) & 15], -data::SIN_K_PI_OVER_8_LO[k & 15]);
 			}
 		}
 

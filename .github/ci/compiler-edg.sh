@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 
 gcc_version=13
-if [[ $version == 6.3 ]]; then
-    gcc_version=11
-fi
 host_cc="/usr/bin/gcc-$gcc_version"
 host_cxx="/usr/bin/g++-$gcc_version"
 if [[ ! -x "$host_cxx" ]]; then
@@ -23,17 +20,10 @@ edg_install="$stage/edg-7.0/$mode"
 export EDG_BASE="$edg_install/base"
 export CPFE="$edg_install/bin/cpfe"
 if [[ $version != 7.0 ]]; then
-    case "$version" in
-        6.5)
-            revision=3ec2bc568142a0c5eb2119b8cef62cc7544db575
-            digest=4a98144813f6b61d9f4dcab2ef5e9cb7ca91c33ba789a1e87f53cb7eb15b52a1
-            ;;
-        6.3)
-            revision=4f7340bfb4d6d8a13a5ed4c9f881ea735ba98192
-            digest=d85c110b3373b45267352c96b2a65ef55b3aa174ff5387f179925ac9c6fd8e57
-            ;;
-        *) exit 1 ;;
-    esac
+    [[ $version == 6.5 ]] || exit 1
+    revision=3ec2bc568142a0c5eb2119b8cef62cc7544db575
+    digest=4a98144813f6b61d9f4dcab2ef5e9cb7ca91c33ba789a1e87f53cb7eb15b52a1
+
     if [[ ! -x "$cache/cpfe" ]]; then
         download "https://codeload.github.com/edgcpp/compiler/tar.gz/$revision" "$digest" "$stage/edg.tar.gz"
         mkdir "$stage/edg-src"

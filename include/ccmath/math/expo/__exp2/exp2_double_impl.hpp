@@ -143,13 +143,13 @@ namespace ccm::_internal
 					// Handle overflow
 					if ((sp::double_to_uint64(x) >> 63) == 0U)
 					{
-						return 0x1p769 * 0x1p769;
+						return sp::fp::overflow_result<double>();
 					}
 
 					// Handle underflow
 					if (sp::double_to_uint64(x) >= sp::double_to_uint64(-1075.0))
 					{
-						return 0x1p-767 * 0x1p-767;
+						return sp::fp::underflow_result<double>();
 					}
 				}
 

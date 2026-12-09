@@ -200,21 +200,31 @@ def parse_arch_list(arg):
     return [a.strip() for a in arg.split(",") if a.strip()]
 
 
-def llvm_bin(tool):
+def llvm_bin(tool, prefer_homebrew=True):
     """Locate an LLVM tool, preferring a Homebrew install over whatever is on PATH."""
     brew = Path("/opt/homebrew/opt/llvm/bin") / tool
-    if brew.exists():
+    if prefer_homebrew and brew.exists():
         return str(brew)
     found = shutil.which(tool)
     if found:
         return found
+    prefix = tool + "-"
+    for directory in os.get_exec_path():
+        versions = {}
+        for binary in Path(directory).glob(prefix + "[0-9]*"):
+            name = binary.stem if sys.platform == "win32" else binary.name
+            version = name[len(prefix):]
+            if version.isdecimal() and is_program_file(binary):
+                versions[int(version)] = binary
+        if versions:
+            return str(versions[max(versions)])
     return None
 
 
 def cxx_compiler(compiler):
     """Map a logical compiler name to an executable. gcc routes through Docker."""
     if compiler == "clang":
-        return shutil.which("clang++") or "/usr/bin/clang++"
+        return llvm_bin("clang++", prefer_homebrew=False) or "/usr/bin/clang++"
     if compiler == "gcc":
         return shutil.which("g++-14") or shutil.which("g++") or "g++"
     fail("unknown compiler '%s'" % compiler)

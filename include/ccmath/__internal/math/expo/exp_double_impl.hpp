@@ -15,6 +15,7 @@
 #include "ccmath/__internal/support/fenv/fenv_support.hpp"
 #include "ccmath/__internal/support/fenv/host_fenv.hpp"
 #include "ccmath/__internal/support/fenv/rounding_mode.hpp"
+#include "ccmath/__internal/support/fp/range_result.hpp"
 #include "ccmath/__internal/support/helpers/exp_helpers.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/__internal/types/fp_types.hpp"
@@ -127,11 +128,11 @@ namespace ccm::_internal::impl
 				// Handle underflow
 				if ((support::double_to_uint64(x) >> 63) != 0U)
 				{
-					return 0x1p-767 * 0x1p-767;
+					return support::fp::underflow_result<double>();
 				}
 
 				// Handle Overflow
-				return 0x1p769 * 0x1p769;
+				return support::fp::overflow_result<double>();
 			}
 
 			// A large x is handled below.
@@ -177,8 +178,8 @@ namespace ccm::_internal::impl
 
 	constexpr double expm1_series(double x)
 	{
-		const double x2 = x * x;
-		return x + x2 * (0.5 + x * (1.0 / 6.0 + x * (1.0 / 24.0 + x * (1.0 / 120.0 + x * (1.0 / 720.0 + x * (1.0 / 5040.0 + x * (1.0 / 40320.0)))))));
+		const double tail = 1.0 / 40320.0 + x * (1.0 / 362880.0 + x * (1.0 / 3628800.0 + x / 39916800.0));
+		return x + x * x * (0.5 + x * (1.0 / 6.0 + x * (1.0 / 24.0 + x * (1.0 / 120.0 + x * (1.0 / 720.0 + x * (1.0 / 5040.0 + x * tail))))));
 	}
 
 	// for finite x at or below -512 exp(x) is under 2^-738
@@ -238,7 +239,7 @@ namespace ccm::_internal::impl
 
 				if ((support::double_to_uint64(x) >> 63) == 0U)
 				{
-					return 0x1p769 * 0x1p769;
+					return support::fp::overflow_result<double>();
 				}
 			}
 
@@ -288,6 +289,11 @@ namespace ccm::_internal::impl
 		if (x == 0.0)
 		{
 			return x;
+		}
+
+		if (support::fp::FPBits<double>(x).abs().uintval() <= support::fp::FPBits<double>(0x1p-54).uintval())
+		{
+			return support::fp::round_with_small_correction(x, types::Sign::POS);
 		}
 
 		if (CCM_UNLIKELY(gen::isnan_gen(x)))

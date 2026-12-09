@@ -211,11 +211,29 @@ TEST(CcmathPowerIntegerBoundaryTests, LongDoubleParityThresholdsRespectPlatformS
 						  std::pow(-1.0L, std::nextafter(0x1.0p65L, std::numeric_limits<long double>::infinity())));
 	ExpectGenNegativeBaseDomainError(1.5L);
 #elif defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
-	const long double kLargeEven = std::nextafter(static_cast<long double>(0x1.0p64L), std::numeric_limits<long double>::infinity());
-	ExpectParityResult(static_cast<long double>(3.0L), static_cast<long double>(-1.0L));
-	ExpectParityResult(static_cast<long double>(4.0L), static_cast<long double>(1.0L));
-	ExpectParityResult(kLargeEven, std::pow(-1.0L, kLargeEven));
-	ExpectNegativeBaseDomainError(static_cast<long double>(1.5L));
+	constexpr long double large_odd = 0x1p64L + 1.0L;
+	constexpr long double infinity	= std::numeric_limits<long double>::infinity();
+	const long double fractional	= std::nextafter(0x1p64L, infinity);
+	ExpectParityResult(3.0L, -1.0L);
+	ExpectParityResult(4.0L, 1.0L);
+	#ifdef CCM_CONFIG_DETERMINISTIC
+	ExpectParityResult(fractional, 1.0L);
+	ExpectParityResult(large_odd, 1.0L);
+	#else
+	ExpectNegativeBaseDomainError(fractional);
+	ExpectParityResult(large_odd, -1.0L);
+	#endif
+	ExpectNegativeBaseDomainError(1.5L);
+	if constexpr (ccm::_internal::config::reduced_precision_powl_fallback_enabled())
+	{
+		ExpectGenNegativeBaseDomainError(fractional);
+		ExpectGenParityResult(large_odd, -1.0L);
+		ExpectGenParityResult(-large_odd, -1.0L);
+		ExpectGenParityResult(0x1p64L, 1.0L);
+		ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(-0.0L, -large_odd), -infinity, 0);
+		ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(-infinity, -large_odd), -0.0L, 0);
+		ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(std::nextafter(1.0L, 0.0L), infinity), 0.0L, 0);
+	}
 #else
 	GTEST_SKIP() << "unknown long double representation";
 #endif

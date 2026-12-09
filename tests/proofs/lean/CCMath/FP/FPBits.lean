@@ -134,13 +134,23 @@ def getExplicitMantissa (x : Word f) :=
 
 /-- This models the storage increment, not the mathematical successor toward positive infinity.
 On x87 a carry out of an all-ones significand can produce an unnormal. -/
+def rawIncrement (x : Word f) := x + 1
+
+def stepMagnitude (x : Word f) (away : Bool) : Word f :=
+  if !f.explicitBit then
+    if away then rawIncrement f x else x - 1
+  else
+    let r := 2 ^ f.layout.fractionLength
+    let t := (getMantissa f x).toNat
+    let e := if getImplicitBit f x then max 1 (getBiasedExponent f x) else getBiasedExponent f x
+    let (ex, frac) := if away then
+      if t + 1 = r then (e + 1, 0) else (e, t + 1)
+    else
+      if t = 0 then ((e + maxBiasedExponent f) % (maxBiasedExponent f + 1), r - 1) else (e, t - 1)
+    createValue f (sign f x) ex (BitVec.ofNat _ (frac + if ex = 0 then 0 else r))
+
 def nextTowardInf (x : Word f) :=
-  if !isFinite f x then x
-  else if !f.explicitBit then x + 1
-  else if expSigBits f x == uintval f (maxNormal f) then inf f (sign f x)
-  else if expSigBits f x == uintval f (maxSubnormal f) then minNormal f (sign f x)
-  else if sigBits f x == f.layout.significandMask then createValue f (sign f x) (getBiasedExponent f x + 1) 0
-  else x + 1
+  if isFinite f x then stepMagnitude f x true else x
 
 abbrev E (x : Word f) := (fields f.layout x).biasedExponent.toNat
 abbrev T (x : Word f) := (fields f.layout x).significand.toNat
@@ -559,9 +569,20 @@ theorem x87_pseudo_denormal :
     datum .x87 0x8000000000000000#128 = datum .x87 (minNormal .x87) ∧
     isSubnormal .x87 0x8000000000000000#128 = true ∧ isNormal .x87 0x8000000000000000#128 = false := by decide +kernel
 
-theorem x87_carry_unnormal :
-    nextTowardInf .x87 0x3FFFFFFFFFFFFFFFFFFF#128 = 0x40000000000000000000#128 ∧
+theorem x87_raw_carry_unnormal :
+    rawIncrement .x87 0x3FFFFFFFFFFFFFFFFFFF#128 = 0x40000000000000000000#128 ∧
     (datum .x87 0x40000000000000000000#128).magnitude = .unsupported := by constructor <;> rfl
+
+theorem x87_binade_steps (s : Bool) :
+    let below := createValue .x87 s 0x3fff 0xffffffffffffffff
+    let two := createValue .x87 s 0x4000 0x8000000000000000
+    nextTowardInf .x87 below = two ∧ stepMagnitude .x87 two false = below ∧
+    datum .x87 two = ⟨s, .finite (2^63) (-62)⟩ := by cases s <;> decide +kernel
+
+theorem x87_pseudo_denormal_steps (s : Bool) :
+    let pseudo := createValue .x87 s 0 0x8000000000000000
+    nextTowardInf .x87 pseudo = createValue .x87 s 1 0x8000000000000001 ∧
+    stepMagnitude .x87 pseudo false = maxSubnormal .x87 s := by cases s <;> decide +kernel
 
 theorem signalingNaN_payload_can_encode_inf : signalingNaN .binary32 false 0x800000#32 = inf .binary32 := by decide +kernel
 

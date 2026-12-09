@@ -18,6 +18,7 @@
 // and the overflow and underflow boundaries where directed rounding diverges from round-to-nearest.
 
 #include "ccmath/ccmath.hpp"
+#include "utils/fenv_fixture.hpp"
 
 #include <gtest/gtest.h>
 
@@ -116,7 +117,7 @@ namespace
 		 {0x4000000000000001ULL, 0x4000000000000000ULL, 0x4000000000000001ULL, 0x4000000000000000ULL}},
 	};
 
-	constexpr std::array<int, 4> kModes			= {FE_TONEAREST, FE_TOWARDZERO, FE_UPWARD, FE_DOWNWARD};
+	constexpr auto & kModes						= ccm::test::kCcmathRoundingModes;
 	constexpr std::array<const char *, 4> kName = {"FE_TONEAREST", "FE_TOWARDZERO", "FE_UPWARD", "FE_DOWNWARD"};
 } // namespace
 

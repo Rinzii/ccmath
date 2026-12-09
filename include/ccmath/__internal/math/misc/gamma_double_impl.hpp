@@ -25,6 +25,7 @@
 #include "ccmath/__internal/support/fp/range_result.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/__internal/support/multiply_add.hpp"
+#include "ccmath/__internal/types/double_double.hpp"
 #include "ccmath/math/nearest/__floor/kernel.hpp"
 #include "ccmath/math/nearest/__floor/policy.hpp"
 
@@ -49,64 +50,59 @@ namespace ccm::_internal::impl
 			return x_e + lsb >= unit_exponent;
 		}
 
+		template <const auto & Coefficients>
 		constexpr double gamma_polynomial(double d) noexcept
 		{
-			const double d2	 = d * d;
-			const double d4	 = d2 * d2;
-			const double p01 = support::multiply_add(d, data::k_gamma_coeffs[1], data::k_gamma_coeffs[0]);
-			const double p23 = support::multiply_add(d, data::k_gamma_coeffs[3], data::k_gamma_coeffs[2]);
-			const double p45 = support::multiply_add(d, data::k_gamma_coeffs[5], data::k_gamma_coeffs[4]);
-			const double p67 = support::multiply_add(d, data::k_gamma_coeffs[7], data::k_gamma_coeffs[6]);
-			const double p03 = support::multiply_add(d2, p23, p01);
-			const double p47 = support::multiply_add(d2, p67, p45);
+			double value = Coefficients.back();
+			for (auto i = Coefficients.size() - 1; i > 0; --i)
+			{
+				value = support::multiply_add(d, value, Coefficients[i - 1]);
+			}
 
-			return support::multiply_add(d4, p47, p03);
+			return value;
 		}
 
-		constexpr double gamma_reduce(double xd, double & w_out) noexcept
+		constexpr types::DoubleDouble gamma_product(types::DoubleDouble a, types::DoubleDouble b) noexcept
 		{
-			const double m	  = xd - data::k_gamma_base;
-			const double i	  = support::fp::nearest_integer(m);
-			const double step = fp_bits(i).is_neg() ? -1.0 : 1.0;
-			const auto jm	  = static_cast<std::int32_t>(i < 0.0 ? -i : i);
-			const double d	  = m - i;
-			const double f	  = gamma_polynomial(d);
+			const double hi = a.hi * b.hi;
+			const double lo = types::exact_fma(a.hi, b.hi, -hi) + (a.lo * b.hi + a.hi * b.lo);
+			return types::exact_add(hi, lo);
+		}
 
-			double z = xd;
-			double w = 1.0;
-			if (jm != 0)
+		struct GammaReduction
+		{
+			double offset;
+			types::DoubleDouble product;
+			bool divide;
+		};
+
+		constexpr GammaReduction gamma_reduce(double x) noexcept
+		{
+			const auto steps	= static_cast<int>(support::fp::nearest_integer(x - data::k_gamma_base));
+			const double offset = x - (data::k_gamma_base + steps);
+			types::DoubleDouble product{1.0, 0.0};
+			for (int j = 0; j < (steps < 0 ? -steps : steps); ++j)
 			{
-				z -= 0.5 + (step * 0.5);
-				w = z;
-				for (std::int32_t j = jm - 1; j != 0; --j)
-				{
-					z -= step;
-					w *= z;
-				}
+				product = gamma_product(product, types::two_sum(x, static_cast<double>(steps < 0 ? j : -j - 1)));
 			}
 
-			if (i <= -0.5)
-			{
-				w = 1.0 / w;
-			}
-
-			w_out = w;
-			return f;
+			return {offset, product, steps < 0};
 		}
 
 		constexpr double positive_factorial(std::int32_t k) noexcept
 		{
-			double result = 1.0;
+			types::DoubleDouble result{1.0, 0.0};
 			for (std::int32_t i = 2; i < k; ++i)
 			{
-				result *= static_cast<double>(i);
+				result = gamma_product(result, {static_cast<double>(i), 0.0});
 			}
 
-			return result;
+			return result.hi;
 		}
 
 	} // namespace detail
 
+	template <const auto & Coefficients>
 	constexpr double gamma_double_impl(double x) noexcept
 	{
 		using detail::fp_bits;
@@ -160,22 +156,14 @@ namespace ccm::_internal::impl
 			return f;
 		}
 
-		if (CCM_UNLIKELY(!xbits.is_neg() && (support::is_constant_evaluated() ? x >= 0x1.573fae561f648p7 : x >= 171.6263688021478)))
+		if (CCM_UNLIKELY(x >= 0x1.573fae561f648p7))
 		{
-			support::fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
-			if (support::is_constant_evaluated())
-			{
-				return support::fp::constant_overflow<double>();
-			}
-
-			support::fenv::set_errno_if_required(ERANGE);
-			return fp_bits::inf().get_val();
+			return support::fp::overflow_result<double>();
 		}
 
 		if (CCM_UNLIKELY(detail::is_integer(x)))
 		{
 			// Negative integers are domain errors even when their magnitude does not fit in int32_t.
-			const auto k = support::is_constant_evaluated() ? (xbits.is_neg() ? 0 : static_cast<std::int32_t>(x)) : static_cast<std::int32_t>(rt::floor_rt(x));
 			if (xbits.is_neg())
 			{
 				support::fenv::raise_except_if_required(CCM_FE_INVALID);
@@ -183,32 +171,29 @@ namespace ccm::_internal::impl
 				return fp_bits::quiet_nan().get_val();
 			}
 
-			if (k >= 1 && k <= 170)
-			{
-				return detail::positive_factorial(k);
-			}
+			return detail::positive_factorial(static_cast<std::int32_t>(x));
 		}
 
-		if (support::is_constant_evaluated() && x < -168.0)
+		if (x < -168.0)
 		{
 			// Beyond 256, the factorial dominates even the reciprocal of the smallest binary64 distance to a pole.
 			if (x < -256.0)
 			{
 				const auto magnitude = static_cast<std::int64_t>(-x);
-				return support::fp::constant_underflow<double>((magnitude & 1) == 0 ? types::Sign::NEG : types::Sign::POS);
+				return support::fp::underflow_result<double>((magnitude & 1) == 0 ? types::Sign::NEG : types::Sign::POS);
 			}
 
 			// Split the existing recurrence so the denominator stays below 256^128 and only the final quotient can be tiny.
-			double denominator = x;
+			types::DoubleDouble denominator{x, 0.0};
 			for (int j = 1; j < 128; ++j)
 			{
-				denominator *= x + j;
+				denominator = detail::gamma_product(denominator, {x + j, 0.0});
 			}
 
-			const double result = gamma_double_impl(x + 128.0) / denominator;
+			const double result = gamma_double_impl<Coefficients>(x + 128.0) / denominator.hi;
 			if (fp_bits(result).is_zero())
 			{
-				return support::fp::constant_underflow<double>(fp_bits(result).sign());
+				return support::fp::underflow_result<double>(fp_bits(result).sign());
 			}
 
 			if (fp_bits(result).is_subnormal())
@@ -219,16 +204,16 @@ namespace ccm::_internal::impl
 			return result;
 		}
 
-		double w{};
-		const double f = detail::gamma_reduce(x, w);
+		const auto reduced = detail::gamma_reduce(x);
+		const double f	   = detail::gamma_polynomial<Coefficients>(reduced.offset);
 
 		// The polynomial can overshoot at the last finite arguments. The input cutoff above already excluded genuine overflow.
-		if (support::is_constant_evaluated() && x > 171.0 && (f * 0.5) * w >= 0x1p1023)
+		if (support::is_constant_evaluated() && x > 171.0 && (f * 0.5) * reduced.product.hi >= 0x1p1023)
 		{
 			return fp_bits::max_normal().get_val();
 		}
 
-		const double result = f * w;
+		const double result = reduced.divide ? f / reduced.product.hi : f * reduced.product.hi;
 		if (CCM_UNLIKELY(fp_bits(result).is_inf()))
 		{
 			support::fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
@@ -240,6 +225,11 @@ namespace ccm::_internal::impl
 		}
 
 		return result;
+	}
+
+	constexpr double gamma_double_impl(double x) noexcept
+	{
+		return gamma_double_impl<data::k_gamma_double_coeffs>(x);
 	}
 
 } // namespace ccm::_internal::impl

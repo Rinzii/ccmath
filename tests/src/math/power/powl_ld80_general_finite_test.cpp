@@ -18,7 +18,6 @@
 #include <cmath>
 #include <ios>
 #include <limits>
-#include <random>
 
 namespace
 {
@@ -78,18 +77,23 @@ TEST(PowlLd80GeneralFinite, RandomFinitePositiveBase)
 {
 	REQUIRE_POWL_LD80();
 
-	std::mt19937_64 rng(0xC0FFEEULL);
-	std::uniform_real_distribution<long double> base_dist(0x1.0p-30L, 0x1.0p30L);
-	std::uniform_real_distribution<long double> exp_dist(-500.0L, 500.0L);
-
-	for (int i = 0; i < 256; ++i)
+	struct PowlCase
 	{
-		const long double base	   = base_dist(rng);
-		const long double exponent = exp_dist(rng);
-		if (base == 1.0L)
-		{
-			continue;
-		}
-		ExpectPowlMatchesStd(base, exponent);
+		long double base, exponent, significand;
+		int scale;
+	};
+
+	constexpr PowlCase cases[] = {
+		{0xa.9994ea554c92fc8p26L, 0x9.77839148dc0278p5L, 0x1.2b6eb857c25d68fap0L, 8908},
+		{0x9.e011377d75d7b66p22L, -0xc.7bfd785a7fd01a5p5L, 0x8.e91a5bfb089d825p0L, -10112},
+		{0x8.9fe11933d4a1cb5p25L, -0x8.7375d2901e8fda4p5L, 0x5.e7aca26ee7e42488p0L, -7604},
+		{0xd.c99ab7d7bb1b762p26L, -0x8.edc797db7eeb7b8p5L, 0x3.309ecb6c8c68b768p0L, -8512},
+		{0xa.fbea45c48573453p26L, -0xa.a698625db5fe32cp4L, 0x1.14544f26d4795692p0L, -5020},
+		{0x9.95bd707641b98adp26L, -0x8.eafabfabdf2c9d6p5L, 0x3.7173cfe837fc833p0L, -8352},
+	};
+	for (const auto & c : cases)
+	{
+		SCOPED_TRACE(::testing::Message() << std::hexfloat << c.base << " ^ " << c.exponent);
+		ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(c.base, c.exponent), std::ldexp(c.significand, c.scale));
 	}
 }

@@ -9,6 +9,7 @@
  */
 
 #include "ccmath/ccmath.hpp"
+#include "utils/fenv_fixture.hpp"
 #include "utils/std_compare.hpp"
 
 #include <gtest/gtest.h>
@@ -83,6 +84,29 @@ TYPED_TEST(CcmathFmanipTests, LdexpSpecialValues)
 	auto ccm_nan = ccm::ldexp(std::numeric_limits<TypeParam>::quiet_NaN(), 10);
 	auto std_nan = std::ldexp(std::numeric_limits<TypeParam>::quiet_NaN(), 10);
 	ccm::test::ExpectSameAsStd(ccm_nan, std_nan);
+}
+
+TYPED_TEST(CcmathFmanipTests, LdexpRangeRounding)
+{
+	using Limits = std::numeric_limits<TypeParam>;
+	using ccm::_internal::support::helpers::internal_ldexp;
+
+	for (const int mode : ccm::test::kCcmathRoundingModes)
+	{
+		const ccm::test::ScopedRoundingMode rounding(mode);
+		ASSERT_TRUE(rounding.active());
+		for (const bool negative : {false, true})
+		{
+			const TypeParam unit = negative ? -static_cast<TypeParam>(1) : static_cast<TypeParam>(1);
+			const bool away		 = mode == (negative ? FE_DOWNWARD : FE_UPWARD);
+			const TypeParam tiny = internal_ldexp(unit, Limits::min_exponent - Limits::digits - 1);
+			EXPECT_EQ(tiny, away ? std::copysign(Limits::denorm_min(), unit) : static_cast<TypeParam>(0));
+			EXPECT_EQ(std::signbit(tiny), negative);
+
+			const TypeParam large = mode == FE_TONEAREST || away ? Limits::infinity() : Limits::max();
+			EXPECT_EQ(internal_ldexp(unit, Limits::max_exponent), std::copysign(large, unit));
+		}
+	}
 }
 
 // NOLINTEND

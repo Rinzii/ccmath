@@ -39,6 +39,8 @@ namespace ccm::_internal::impl
 	{
 #if defined(FP_ILOGBNAN)
 		return FP_ILOGBNAN;
+#elif defined(__MINGW32__)
+		return INT_MAX;
 #elif defined(__GLIBC__) && !(defined(__x86_64__) || defined(__i386__))
 		// glibc uses INT_MAX outside x86 (bits/fp-logb.h).
 		return INT_MAX;

@@ -18,6 +18,7 @@
 #include "ccmath/__internal/support/fenv/fenv_support.hpp"
 #include "ccmath/__internal/support/fp/directional_rounding_utils.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
+#include "ccmath/__internal/support/fp/range_result.hpp"
 #include "ccmath/__internal/types/fp_types.hpp"
 #include "ccmath/math/compare/__isnan/kernel.hpp"
 
@@ -36,13 +37,13 @@ namespace ccm::_internal::impl
 	constexpr float log1p_lg3_f	   = 0x1.24924ap-2f;
 	constexpr float log1p_lg4_f	   = 0x1.f0a3d8p-3f;
 
-	constexpr double log1p_lg1_d = 0x1.5555555555555p-1;
-	constexpr double log1p_lg2_d = 0x1.9999999999999p-2;
-	constexpr double log1p_lg3_d = 0x1.2492492492492p-2;
-	constexpr double log1p_lg4_d = 0x1.c71c71c71c6d6p-3;
-	constexpr double log1p_lg5_d = 0x1.745d1745d0a63p-3;
-	constexpr double log1p_lg6_d = 0x1.3b13b13b0ff6ep-3;
-	constexpr double log1p_lg7_d = 0x1.111111111126ep-3;
+	constexpr double log1p_lg1_d = 0x1.5555555555558p-1;
+	constexpr double log1p_lg2_d = 0x1.9999999994a3bp-2;
+	constexpr double log1p_lg3_d = 0x1.2492492ee4327p-2;
+	constexpr double log1p_lg4_d = 0x1.c71c61b2ab36ep-3;
+	constexpr double log1p_lg5_d = 0x1.74630b29b3a19p-3;
+	constexpr double log1p_lg6_d = 0x1.39f340a262ac4p-3;
+	constexpr double log1p_lg7_d = 0x1.2be07d1576947p-3;
 
 	constexpr auto log1p_log_data_flt = _internal::log_data<double>();
 	constexpr auto log1p_ln2_hi_d	  = log1p_log_data_flt.ln2hi;
@@ -52,7 +53,7 @@ namespace ccm::_internal::impl
 	{
 		if (x > 0.414284F || x < -0.292893F)
 		{
-			const float u = 1.0F + x;
+			const float u = x >= 0x1p24F ? x : 1.0F + x;
 			if (u == 1.0F)
 			{
 				return x;
@@ -88,7 +89,7 @@ namespace ccm::_internal::impl
 
 			if ((ix << 1U) < (0x33800000U << 1U))
 			{
-				return x;
+				return support::fp::round_with_small_correction(x, types::Sign::NEG);
 			}
 
 			if (ix <= 0xbe95f619U)
@@ -139,7 +140,7 @@ namespace ccm::_internal::impl
 	{
 		if (x > 0.414284 || x < -0.292893)
 		{
-			const double u = 1.0 + x;
+			const double u = x >= 0x1p53 ? x : 1.0 + x;
 			if (u == 1.0)
 			{
 				return x;
@@ -176,7 +177,7 @@ namespace ccm::_internal::impl
 
 			if ((hx << 1U) < (0x3ca00000U << 1U))
 			{
-				return x;
+				return support::fp::round_with_small_correction(x, types::Sign::NEG);
 			}
 
 			if (hx <= 0xbfd2bec4U)

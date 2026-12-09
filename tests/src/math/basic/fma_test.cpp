@@ -122,7 +122,7 @@ TEST(CcmathBasicTests, FmaInternalSoftwarePathsAvoidDoubleRoundingAllModes)
 		SCOPED_TRACE(input.x);
 		SCOPED_TRACE(input.y);
 		SCOPED_TRACE(input.z);
-		for (const int mode : ccm::test::kStdRoundingModes)
+		for (const int mode : ccm::test::kCcmathRoundingModes)
 		{
 			SCOPED_TRACE(ccm::test::RoundingModeName(mode));
 			ccm::test::ForceRoundingMode force(mode);
@@ -143,7 +143,7 @@ TEST(CcmathBasicTests, FmaInternalSoftwarePathsAvoidDoubleRoundingAllModes)
 		SCOPED_TRACE(input.x);
 		SCOPED_TRACE(input.y);
 		SCOPED_TRACE(input.z);
-		for (const int mode : ccm::test::kStdRoundingModes)
+		for (const int mode : ccm::test::kCcmathRoundingModes)
 		{
 			SCOPED_TRACE(ccm::test::RoundingModeName(mode));
 			ccm::test::ForceRoundingMode force(mode);

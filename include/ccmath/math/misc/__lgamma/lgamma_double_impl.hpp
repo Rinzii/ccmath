@@ -26,6 +26,7 @@
 #include "ccmath/math/basic/__fabs/kernel.hpp"
 #include "ccmath/math/basic/__fabs/policy.hpp"
 #include "ccmath/math/expo/__log/kernel.hpp"
+#include "ccmath/math/expo/__log1p/kernel.hpp"
 #include "ccmath/math/nearest/__floor/kernel.hpp"
 #include "ccmath/math/nearest/__floor/policy.hpp"
 #include "ccmath/math/numbers.hpp"
@@ -51,31 +52,39 @@ namespace ccm::_internal::impl
 		{
 			const double inv_x	= 1.0 / x;
 			const double inv_x2 = inv_x * inv_x;
-			const double corr	= inv_x * (0x1.5555555555555p-3 + inv_x2 * (-0x1.6c16c16c16c17p-7 + inv_x2 * 0x1.00a01a01a01a1p-7));
-			return (x - 0.5) * gen::log_gen(x) - x + 0.5 * gen::log_gen(2.0 * numbers::pi_v<double>) + corr;
+			const double tail	= 1.0 / 1188.0 + inv_x2 * (-691.0 / 360360.0 + inv_x2 / 156.0);
+			const double corr	= inv_x * (1.0 / 12.0 + inv_x2 * (-1.0 / 360.0 + inv_x2 * (1.0 / 1260.0 + inv_x2 * (-1.0 / 1680.0 + inv_x2 * tail))));
+
+			const double log_x	  = gen::log_gen(x);
+			const double tail_log = 0.5 * (gen::log_gen(2.0 * numbers::pi_v<double>) - log_x) + corr;
+			return types::exact_fma(x, log_x - 1.0, tail_log);
 		}
 
-		constexpr double log_gamma_reduce(double xd) noexcept
+		constexpr double log_gamma_reduce(double x) noexcept
 		{
-			double w{};
-			const double f = detail::gamma_reduce(xd, w);
-			return gen::log_gen(f) + log_abs(w);
-		}
-
-		constexpr double positive_lfactorial(std::int32_t k) noexcept
-		{
-			if (k <= 2)
+			const auto reduced	   = detail::gamma_reduce(x);
+			const auto product	   = reduced.product.hi < 0.0 ? types::DoubleDouble{-reduced.product.hi, -reduced.product.lo} : reduced.product;
+			const double numerator = detail::gamma_polynomial<data::k_gamma_double_coeffs>(reduced.offset);
+			if (!reduced.divide)
 			{
-				return 0.0;
+				return gen::log_gen(numerator * product.hi);
 			}
 
-			double sum = 0.0;
-			for (std::int32_t i = 2; i < k; ++i)
+			if (numerator < 0.5 * product.hi || numerator > 1.5 * product.hi)
 			{
-				sum += gen::log_gen(static_cast<double>(i));
+				return gen::log_gen(numerator / product.hi);
 			}
 
-			return sum;
+			types::DoubleDouble f{data::k_gamma_double_coeffs.back(), data::k_gamma_double_coeffs_lo.back()};
+			for (auto i = data::k_gamma_double_coeffs.size() - 1; i > 0; --i)
+			{
+				const auto term = detail::gamma_product(f, {reduced.offset, 0.0});
+				const auto sum	= types::two_sum(data::k_gamma_double_coeffs[i - 1], term.hi);
+				f				= types::exact_add(sum.hi, sum.lo + (data::k_gamma_double_coeffs_lo[i - 1] + term.lo));
+			}
+
+			const double difference = (f.hi - product.hi) + (f.lo - product.lo);
+			return gen::log1p_gen(difference / product.hi);
 		}
 
 	} // namespace lgamma_detail
@@ -114,12 +123,12 @@ namespace ccm::_internal::impl
 			return fp_bits::inf().get_val();
 		}
 
-		if (support::is_constant_evaluated() && x >= 0x1p1000)
+		if (x >= 0x1p1000)
 		{
 			// The first binary64 argument whose log-gamma exceeds the finite range.
 			if (x >= 0x1.754d9278b51a8p1014)
 			{
-				return support::fp::constant_overflow<double>();
+				return support::fp::overflow_result<double>();
 			}
 
 			// Subtract before scaling so x * log(x) does not overflow prematurely.
@@ -135,20 +144,9 @@ namespace ccm::_internal::impl
 				return fp_bits::inf().get_val();
 			}
 
-			if (support::is_constant_evaluated())
+			if (x <= 2.0)
 			{
-				if (x <= 170.0)
-				{
-					return lgamma_detail::positive_lfactorial(static_cast<std::int32_t>(x));
-				}
-
-				return lgamma_detail::stirling(x);
-			}
-
-			const auto k = static_cast<std::int32_t>(rt::floor_rt(x));
-			if (k <= 170)
-			{
-				return lgamma_detail::positive_lfactorial(k);
+				return 0.0;
 			}
 		}
 
@@ -162,9 +160,10 @@ namespace ccm::_internal::impl
 			return lgamma_detail::stirling(x);
 		}
 
-		if (CCM_UNLIKELY(x < 0.0))
+		if (CCM_UNLIKELY(x < -32.0))
 		{
-			return gen::log_gen(numbers::pi_v<double>) - lgamma_detail::log_abs(x) - lgamma_detail::log_abs(gen::sin_gen(numbers::pi_v<double> * x)) -
+			const double fraction = x - support::fp::nearest_integer(x);
+			return gen::log_gen(numbers::pi_v<double>) - lgamma_detail::log_abs(x) - lgamma_detail::log_abs(gen::sin_gen(numbers::pi_v<double> * fraction)) -
 				   lgamma_double_impl(-x);
 		}
 

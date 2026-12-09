@@ -74,26 +74,29 @@ TEST(CcmathPowerUlpTests, PowGenDoubleRegressionCases)
 	{
 		double base;
 		double exp;
+		double expected;
 	};
 
 	constexpr std::array<PowCase, 6> kCases = {{
-		{10.0, 4.0},
-		{30.637028068178267, -7.702539522452998},
-		{945971881662.053466796875, 15.38309228199631562},
+		{10.0, 4.0, 10000.0},
+		{30.637028068178267, -7.702539522452998, 0x1.f5ce7c36a7c0ep-39},
+		{945971881662.053466796875, 15.38309228199631562, 0x1.faef70c15b04ap611},
+
 		// Base just above 1 with a huge exponent lands the result deep in the over/underflow
 		// scaled band (here ~2^-735). That region used to drop to the fast single-double path
 		// and lost ~38 ULP. It must now ride the accurate double-double reconstruction.
-		{0x1.00000000000ffp+0, -0x1.0p53},
-		{0x1.000000000010p+0, -0x1.0p53},
+		{0x1.00000000000ffp+0, -0x1.0p53, 0x1.2b5115bb5026dp-736},
+		{0x1.000000000010p+0, -0x1.0p53, 0x1.44109edb34d42p-739},
+
 		// Symmetric overflow-adjacent band (~2^+735).
-		{0x1.00000000000ffp+0, 0x1.0p53},
+		{0x1.00000000000ffp+0, 0x1.0p53, 0x1.b5e76d403efa4p735},
 	}};
 
 	for (const PowCase & test_case : kCases)
 	{
 		SCOPED_TRACE(test_case.base);
 		SCOPED_TRACE(test_case.exp);
-		ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(test_case.base, test_case.exp), std::pow(test_case.base, test_case.exp), 1);
+		EXPECT_LE(ccm::test::ulp::distance_or_max(ccm::_internal::gen::pow_gen(test_case.base, test_case.exp), test_case.expected), 1U);
 	}
 }
 
@@ -186,6 +189,7 @@ TEST(CcmathPowerUlpTests, PowGenDoubleAllMantissaBuckets)
 			{
 				continue;
 			}
+
 			SCOPED_TRACE(base);
 			SCOPED_TRACE(exp);
 			ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(base, exp), std::pow(base, exp), 1);
@@ -205,6 +209,7 @@ TEST(CcmathPowerUlpTests, PowGenFloatAllMantissaBuckets)
 			{
 				continue;
 			}
+
 			SCOPED_TRACE(base);
 			SCOPED_TRACE(exp);
 			ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(base, exp), std::pow(base, exp), 1);
@@ -236,6 +241,7 @@ TEST(CcmathPowerUlpTests, DISABLED_PowGenFloatExhaustiveMantissa)
 			{
 				continue;
 			}
+
 			const float actual = ccm::_internal::gen::pow_gen(base, exp);
 			if (ulp_difference(actual, expected) > ccm::test::kMaxAllowedUlp)
 			{
@@ -246,6 +252,7 @@ TEST(CcmathPowerUlpTests, DISABLED_PowGenFloatExhaustiveMantissa)
 					first_fail_actual = actual;
 					first_fail_expect = expected;
 				}
+
 				++fail_count;
 			}
 		}
@@ -308,6 +315,7 @@ TEST(CcmathPowerUlpTests, PowHugeExponentClampThreshold)
 			SCOPED_TRACE(exp);
 			ccm::test::ExpectSameFloatingAsStd(ccm::pow(base, exp), std::pow(base, exp), 1);
 			ccm::test::ExpectSameFloatingAsStd(ccm::pow(base, -exp), std::pow(base, -exp), 1);
+
 			// The clamp itself lives in the generic kernel, which builtin platforms bypass.
 			ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(base, exp), std::pow(base, exp), 1);
 			ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(base, -exp), std::pow(base, -exp), 1);

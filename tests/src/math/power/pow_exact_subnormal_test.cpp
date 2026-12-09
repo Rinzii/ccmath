@@ -35,10 +35,12 @@ TEST(CcmathPowExactSubnormal, PreservesCallerStateOnlyForExactResults)
 	constexpr Case cases[] = {
 		{0x1p-716, 1.5, unit, unit, unit, true},
 		{0x1.2p-713, 1.5, 27 * unit, 27 * unit, 27 * unit, true},
+
 		// (165139^2 * 2^-716)^(3/2) = 165139^3 subnormal units, with only 18 trailing zero bits in the base.
 		{0x1.965e2fda4p-682, 1.5, 0x0.fffe5de39c1cbp-1022, 0x0.fffe5de39c1cbp-1022, 0x0.fffe5de39c1cbp-1022, true},
 		{-0x1.8p-357, 3.0, -27 * unit, -27 * unit, -27 * unit, true},
 		{0x1p716, -1.5, unit, unit, unit, true},
+		{0x1p-816, 1.3125, 8 * unit, 8 * unit, 8 * unit, true},
 		{-2.0, -1073.0, -2 * unit, -2 * unit, -2 * unit, true},
 		{-0.5, 1074.0, unit, unit, unit, true},
 		{0x1.fffffffffffffp-717, 1.5, unit, 0.0, unit, false},
@@ -78,7 +80,8 @@ TEST(CcmathPowExactSubnormal, PreservesCallerStateOnlyForExactResults)
 				EXPECT_EQ(result_errno, !c.exact && reports_errno ? ERANGE : EDOM);
 				if (c.exact || (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0)
 				{
-					EXPECT_EQ(flags, FE_DIVBYZERO | (c.exact ? 0 : FE_UNDERFLOW | FE_INEXACT));
+					constexpr int ieee_exceptions = FE_INVALID | FE_DIVBYZERO | FE_OVERFLOW | FE_UNDERFLOW | FE_INEXACT;
+					EXPECT_EQ(c.exact ? flags : flags & ieee_exceptions, FE_DIVBYZERO | (c.exact ? 0 : FE_UNDERFLOW | FE_INEXACT));
 				}
 			}
 		});

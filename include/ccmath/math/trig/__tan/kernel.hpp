@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "ccmath/__internal/support/fp/range_result.hpp"
 #include "ccmath/math/trig/__cos/kernel.hpp"
 #include "ccmath/math/trig/__sin/kernel.hpp"
 
@@ -23,6 +24,17 @@ namespace ccm::_internal::gen
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T tan_gen(T num) noexcept
 	{
+		if constexpr (std::is_same_v<T, float> || std::is_same_v<T, double>)
+		{
+			using Bits = support::fp::FPBits<T>;
+			const Bits bits(num);
+			constexpr T tiny = std::is_same_v<T, float> ? static_cast<T>(0x1p-13) : static_cast<T>(0x1p-27);
+			if (bits.abs().uintval() <= Bits(tiny).uintval())
+			{
+				return support::fp::round_with_small_correction(num, bits.sign());
+			}
+		}
+
 		const T s = sin_gen(num);
 		if (support::is_constant_evaluated() && support::fp::FPBits<T>(s).is_nan())
 		{

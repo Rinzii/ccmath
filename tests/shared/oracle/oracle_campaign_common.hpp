@@ -155,7 +155,7 @@ namespace ccm::test::oracle
 
 	inline bool uses_public_mpfr_oracle([[maybe_unused]] ccm::test::pow_path::validation_path path)
 	{
-#if defined(CCM_CONFIG_TEST_DISABLE_RUNTIME_BUILTIN_POW)
+#if defined(CCM_CONFIG_ENFORCE_COMPILE_TIME_MATH)
 		return false;
 #else
 		return path == ccm::test::pow_path::validation_path::public_default;

@@ -137,8 +137,9 @@ namespace ccm::_internal::impl
 		{
 			return compare_hypot_squares(squares, exponents, Wide(twice_units), 2 * (exponent - fraction - 1), precision);
 		};
+
 		constexpr Storage one = Storage(1) << fraction;
-		if (compare(4 * one) >= 0)
+		if (compare(one << 2) >= 0)
 		{
 			++exponent;
 		}
@@ -152,17 +153,24 @@ namespace ccm::_internal::impl
 		Storage units = 0;
 		for (Storage bit = one; bit != 0; bit >>= 1)
 		{
-			if (compare(2 * (units | bit)) >= 0)
+			if (compare((units | bit) << 1) >= 0)
 			{
 				units |= bit;
 			}
 		}
 
-		if (compare(2 * units) != 0)
+		if (compare(units << 1) != 0)
 		{
 			constexpr int mode = support::fenv::constant_eval_rounding_mode();
-			const int midpoint = compare(2 * units + 1);
-			if (mode == CCM_FE_UPWARD || (mode == CCM_FE_TONEAREST && (midpoint > 0 || (midpoint == 0 && (units & 1) != 0))))
+			if constexpr (mode == CCM_FE_TONEAREST)
+			{
+				const int midpoint = compare((units << 1) + 1);
+				if (midpoint > 0 || (midpoint == 0 && (units & 1) != 0))
+				{
+					++units;
+				}
+			}
+			else if constexpr (mode == CCM_FE_UPWARD)
 			{
 				++units;
 			}
@@ -173,7 +181,7 @@ namespace ccm::_internal::impl
 			}
 		}
 
-		if (units == 2 * one)
+		if (units == (one << 1))
 		{
 			units = one;
 			++exponent;
