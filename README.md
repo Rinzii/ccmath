@@ -120,6 +120,29 @@ CCMath uses unit tests, oracle comparisons, and differential fuzzing to validate
 - [Security policy](SECURITY.md)
 - [Code of conduct](CODE_OF_CONDUCT.md)
 
+## Cite this work
+
+If CCMath contributes to a project that leads to a scientific publication, please acknowledge this fact by citing
+[Ian Pike and CCMath contributors, "CCMath", version 0.3.0, 2026](https://github.com/Rinzii/ccmath/releases/tag/v0.3.0).
+
+<details>
+<summary>BibTeX</summary>
+
+```bibtex
+@software{Pike_CCMath_0_3_0,
+  author  = {Pike, Ian and {CCMath contributors}},
+  title   = {{CCMath}},
+  version = {0.3.0},
+  year    = {2026},
+  url     = {https://github.com/Rinzii/ccmath/releases/tag/v0.3.0}
+}
+```
+
+</details>
+
+The Zenodo concept DOI represents all versions of CCMath. Please cite the DOI for the version used in your publication.
+For versions without a DOI, cite the GitHub release URL. [Citation metadata](CITATION.cff).
+
 ## License
 
 [Apache License 2.0 with LLVM exceptions](LICENSE) (`Apache-2.0 WITH LLVM-exception`).
