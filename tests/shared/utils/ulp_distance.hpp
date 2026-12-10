@@ -49,13 +49,8 @@ namespace ccm::test::ulp
 		using fp_bits	   = ccm::_internal::support::fp::FPBits<T>;
 		using storage_type = typename fp_bits::storage_type;
 
-		const storage_type raw = bits.uintval();
-		if ((raw & fp_bits::sign_mask) != 0)
-		{
-			const storage_type magnitude = raw & ~fp_bits::sign_mask;
-			return fp_bits::sign_mask - magnitude;
-		}
-		return fp_bits::sign_mask + raw;
+		const storage_type magnitude = bits.magnitude_rank();
+		return bits.is_neg() ? fp_bits::sign_mask - magnitude : fp_bits::sign_mask + magnitude;
 	}
 
 	template <typename T>

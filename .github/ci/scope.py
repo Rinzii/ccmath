@@ -22,7 +22,8 @@ NATIVE_WORKFLOWS = {
 }
 BUILD_SCRIPTS = {
     ".github/ci/arch-linux.sh", ".github/ci/build-programs.sh", ".github/ci/check-oracles.py",
-    ".github/ci/compare-main.py", ".github/ci/quality-fuzz.py", "fuzzing/scripts/generate_seeds.py",
+    ".github/ci/compare-main.py", ".github/ci/quality-fuzz.py", ".github/ci/vm-consumer.sh",
+    "fuzzing/scripts/generate_seeds.py",
 }
 BUILD_PATH_PREFIXES = (
     "include/", "cmake/", "thirdparty/", "tools/coremath/",

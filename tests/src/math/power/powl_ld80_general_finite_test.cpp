@@ -11,6 +11,8 @@
 #include "ccmath/__internal/config/long_double_format.hpp"
 #include "ccmath/ccmath.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
+#include "utils/fenv_fixture.hpp"
+#include "utils/test_runtime.hpp"
 #include "utils/ulp_suite.hpp"
 
 #include <gtest/gtest.h>
@@ -53,6 +55,53 @@ TEST(PowlLd80GeneralFinite, NearOneAndPowerOfTwo)
 	ExpectPowlMatchesStd(2.0L, 0.5L);
 	ExpectPowlMatchesStd(2.0L, -0.25L);
 	ExpectPowlMatchesStd(8.0L, 1.0L / 3.0L);
+}
+
+TEST(PowlLd80GeneralFinite, AdjacentToOne)
+{
+	REQUIRE_POWL_LD80();
+
+	const ccm::test::ScopedRoundingMode nearest(FE_TONEAREST);
+	if (!nearest.active())
+	{
+		GTEST_SKIP() << "nearest-even rounding is unavailable";
+	}
+
+	const long double below = ccm::test::runtime_value(std::nextafter(1.0L, 0.0L));
+	EXPECT_EQ(ccm::_internal::gen::pow_gen(below, 0.5L), below);
+	EXPECT_EQ(ccm::_internal::gen::pow_gen(below, 1.5L), below);
+
+	const long double above = ccm::test::runtime_value(std::nextafter(1.0L, 2.0L));
+	EXPECT_EQ(ccm::_internal::gen::pow_gen(above, 0.5L), 1.0L);
+
+	const long double expected = std::ldexp(0x2.b7a74a79effa96cp0L, -11820);
+	EXPECT_EQ(ccm::_internal::gen::pow_gen(below, 0x1p77L), expected);
+
+#ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT80
+	constexpr long double predecessor = 0xf.fffffffffffffffp-4L;
+	static_assert(ccm::_internal::gen::pow_gen(predecessor, 0.5L) == predecessor);
+	static_assert(ccm::_internal::gen::pow_gen(predecessor, 0x1p77L) == 0x2.b7a74a79effa96cp-11820L);
+#endif
+}
+
+TEST(PowlLd80GeneralFinite, NearOneRoundsToMinSubnormal)
+{
+	REQUIRE_POWL_LD80();
+
+	const ccm::test::ScopedRoundingMode nearest(FE_TONEAREST);
+	if (!nearest.active())
+	{
+		GTEST_SKIP() << "nearest-even rounding is unavailable";
+	}
+
+	const long double base = ccm::test::runtime_value(0xf.ep-4L);
+	EXPECT_EQ(ccm::_internal::gen::pow_gen(base, 0xb.168e1e3e1157e1ap+17L), std::numeric_limits<long double>::denorm_min());
+
+	const long double above = ccm::test::runtime_value(0x8.000000000000006p-3L);
+	EXPECT_EQ(ccm::_internal::gen::pow_gen(above, -0xe.d7d53540d2e4e3dp+70L), std::numeric_limits<long double>::denorm_min());
+
+	const long double above_midpoint_base = ccm::test::runtime_value(0x8.5ffffffffffffffp-3L);
+	EXPECT_EQ(ccm::_internal::gen::pow_gen(above_midpoint_base, -0xf.30362480e19a791p+14L), std::numeric_limits<long double>::denorm_min());
 }
 
 TEST(PowlLd80GeneralFinite, ModerateExponentRange)

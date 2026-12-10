@@ -136,8 +136,8 @@ def allowed_power_skips(digits, mode, msvc):
         reason = "x87 80-bit long double required"
         allow("PowlLd80BoundedInt", reason, "SmallPositiveIntegerExponents", "NegativeIntegerExponents",
               "LargeRepresentableIntegerExponent", "OverflowAndUnderflowSamples", "SignedZeroResults")
-        allow("PowlLd80GeneralFinite", reason, "NearOneAndPowerOfTwo", "ModerateExponentRange",
-              "LargeAndSmallMagnitude", "RandomFinitePositiveBase")
+        allow("PowlLd80GeneralFinite", reason, "NearOneAndPowerOfTwo", "AdjacentToOne", "NearOneRoundsToMinSubnormal",
+              "ModerateExponentRange", "LargeAndSmallMagnitude", "RandomFinitePositiveBase")
         allow("PowlLd80IntegerClass", reason, "ParityThresholdsAroundTwoTo62ThroughTwoTo65", "HalfIntegersAreNonInteger",
               "NegativeBaseParityMatchesStdPow", "NonIntegerNegativeBaseIsDomainError")
         allow("PowlLd80SpecialCases", reason, "IdentityAndNaNRules", "ZeroBaseAndPoleBehavior",

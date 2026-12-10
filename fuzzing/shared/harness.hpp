@@ -75,17 +75,11 @@ namespace ccm::fuzz
 			return std::numeric_limits<int64_t>::max();
 		}
 
-		using uint_type				  = typename fp_bits_t::storage_type;
-		constexpr uint_type sign_mask = uint_type{1} << (sizeof(uint_type) * 8 - 1);
-
-		auto ordered_bits = [=](fp_bits_t bits)
+		using uint_type			= typename fp_bits_t::storage_type;
+		const auto ordered_bits = [](fp_bits_t bits)
 		{
-			uint_type const raw = bits.uintval();
-			if ((raw & sign_mask) != 0)
-			{
-				return sign_mask - (raw & ~sign_mask);
-			}
-			return sign_mask + raw;
+			const uint_type magnitude = bits.magnitude_rank();
+			return bits.is_neg() ? fp_bits_t::sign_mask - magnitude : fp_bits_t::sign_mask + magnitude;
 		};
 
 		uint_type const a_bits = ordered_bits(fp_a);
