@@ -64,30 +64,35 @@ See [Meson](meson.build) and [Premake](premake5.lua) for consumer integration. C
 
 ## Supported platforms
 
-| Operating system | Architecture                                  | Compilers tested                                | CI coverage |
-|------------------|-----------------------------------------------|-------------------------------------------------|-------------|
-| Linux (Ubuntu)   | x86-64                                        | GCC, Clang, AMD AOCC, Intel ICX, NVIDIA HPC SDK | Native      |
-| Linux (Ubuntu)   | ARM64                                         | GCC, Clang                                      | Native      |
-| Linux            | 32-bit Arm (hard-float), 64-bit RISC-V, s390x | GCC                                             | QEMU        |
-| Debian 13        | x86-64, PowerPC64 (little-endian)             | GCC                                             | QEMU        |
-| FreeBSD 14.4     | x86-64, PowerPC64 (big-endian)                | Clang                                           | QEMU        |
-| OpenBSD 8.0      | x86-64                                        | Clang                                           | QEMU        |
-| NetBSD 11.1      | x86-64                                        | GCC                                             | QEMU        |
-| macOS            | x86-64 (Intel)                                | Apple Clang                                     | Native      |
-| macOS            | ARM64 (Apple silicon)                         | Apple Clang, GCC                                | Native      |
-| iOS Simulator    | ARM64                                         | Apple Clang                                     | Native      |
-| Android (API 24) | x86-64                                        | Android NDK Clang                               | QEMU        |
-| Windows          | x86-64                                        | MSVC, clang-cl, MinGW-w64 GCC                   | Native      |
-| Windows          | ARM64                                         | MSVC                                            | Native      |
+### Native
 
-On Debian PowerPC64LE, CI uses GCC's -mabi=ieeelongdouble option. The default IBM double-double ABI is unsupported.
+|               | x86-64 | ARM64 |
+|---------------|:------:|:-----:|
+| Windows       |   ✓   |  ✓   |
+| Ubuntu Linux  |   ✓   |  ✓   |
+| macOS         |   ✓   |  ✓   |
+| iOS Simulator |        |  ✓   |
 
-| Build-only CI target                 | Architecture | Compiler                     |
-|--------------------------------------|--------------|------------------------------|
-| Android (API 24)                     | ARM64        | Android NDK Clang            |
-| iOS device                           | ARM64        | Apple Clang                  |
-| Linux (Ubuntu)                       | x86-64       | EDG (GNU compatibility mode) |
-| Freestanding C++17 on Linux (Ubuntu) | x86-64       | GCC                          |
+### QEMU
+
+|                  | x86-64 | Arm32 (hard-float) | RISC-V 64 | s390x | PowerPC64 (BE) | PowerPC64 (LE) |
+|------------------|:------:|:------------------:|:---------:|:-----:|:--------------:|:--------------:|
+| Linux            |        |         ✓         |    ✓     |  ✓   |                |                |
+| Debian 13        |   ✓   |                    |           |       |                |       ✓       |
+| FreeBSD 14.4     |   ✓   |                    |           |       |       ✓       |                |
+| OpenBSD 8.0      |   ✓   |                    |           |       |                |                |
+| NetBSD 11.1      |   ✓   |                    |           |       |                |                |
+| Android (API 24) |   ✓   |                    |           |       |                |                |
+
+On Debian PowerPC64LE, CI uses GCC's -mabi=ieeelongdouble option. The default IBM double-double ABI is unsupported at this time.
+
+### Build only
+
+|                                   | x86-64 | ARM64 |
+|-----------------------------------|:------:|:-----:|
+| Android (API 24)                  |        |  ✓   |
+| iOS device                        |        |  ✓   |
+| Ubuntu Linux (freestanding C++17) |   ✓   |       |
 
 ## Compiler support
 
