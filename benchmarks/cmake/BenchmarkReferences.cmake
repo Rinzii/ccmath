@@ -2,8 +2,7 @@ include(FetchContent)
 if (POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)
 endif ()
-option(CCM_BENCH_POW_FETCH_REFERENCES "Fetch the pinned GCEM and Boost.Math benchmark headers" ON)
-set(CCM_BENCH_GCEM_INCLUDE "" CACHE PATH "GCEM benchmark include directory")
+option(CCM_BENCH_POW_FETCH_REFERENCES "Fetch the pinned Boost.Math benchmark headers" ON)
 set(CCM_BENCH_BOOST_INCLUDE "" CACHE PATH "Boost.Math benchmark include directory")
 
 function(ccm_bench_headers key project repository revision digest header)
@@ -43,7 +42,5 @@ function(ccm_bench_headers key project repository revision digest header)
     set(${key}_include "${root}" PARENT_SCOPE)
 endfunction()
 
-ccm_bench_headers(GCEM GCEM kthohr/gcem 012ae73c6d0a2cb09ffe86475f5c6fba3926e200
-    34ab0ee87a9eb26d3087fa9b49c2572ea8ee03db0c9705b83648301a3a3fc172 gcem.hpp)
 ccm_bench_headers(BOOST Boost.Math boostorg/math fc7881cffec58231af1d11b2b21938053380af75
     821ab33789de89150f859b69f3ee1fba32a8196bd916b28e41747cc49b6f6bcb boost/math/special_functions/pow.hpp)

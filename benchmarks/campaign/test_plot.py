@@ -102,7 +102,7 @@ class PlotTest(unittest.TestCase):
         label = plot.signature(campaign, group)
         self.assertIn("ccm::asin(", label)
         self.assertIn("32", label)
-        self.assertTrue(label.endswith(" → double"))
+        self.assertTrue(label.endswith(" returns double"))
         self.assertEqual(plot.signature({"cases": {}}, group), "ccm::asin")
         legacy = group | {"workload": "ordinary", "timings": [{}]}
         self.assertEqual(plot.signature({"cases": {}}, legacy), "Ordinary powers (binary64)")

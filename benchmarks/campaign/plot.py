@@ -27,6 +27,8 @@ VARIANTS = {
     "ccmath_improved": "Comparison reference (generic)", "ccmath_improved_public": "Comparison reference (public)",
     "ccmath_public": "CCMath public API", "gcem": "GCEM", "boost_math": "Boost.Math",
     "mpfr": "MPFR", "amd_libm": "AMD LibM", "openlibm": "OpenLibm",
+    "ccmath_builtin": "CCMath compiler builtin", "intel_libm": "Intel DPC++ LibM", "musl": "musl",
+    "llvm_libc": "LLVM libc", "glibc_libm": "GNU libm", "core_math": "CORE-MATH",
     "std": "Standard library", "builtin": "Compiler builtin",
     "libmvec_sse2": "libmvec SSE2", "libmvec_avx2": "libmvec AVX2",
     "libmvec_avx512": "libmvec AVX-512", "auto_noerrno": "Auto, no math errno",
@@ -334,9 +336,9 @@ def estimates(campaign, campaigns, group):
         changes.xaxis.set_major_formatter(FuncFormatter(format_tick))
         changes.axvline(0, color=MUTED, linewidth=1, zorder=1)
         changes.invert_yaxis()
-        value_column(changes, [">−100%" if -100 < c["change_pct"] < -99.95 else f"{c['change_pct']:+,.1f}%" for c in contrasts])
+        value_column(changes, [">-100%" if -100 < c["change_pct"] < -99.95 else f"{c['change_pct']:+,.1f}%" for c in contrasts])
         clean_axis(changes)
-        changes.set_xlabel("Change in time (%)" + (", linear within ±10%, log beyond" if wide else ""))
+        changes.set_xlabel("Change in time (%)" + (", linear within +/-10%, log beyond" if wide else ""))
         changes.set_title("Change versus reference", loc="left", weight="bold")
         fig.text(0.038, 0.07, "Negative is faster. Filled points mark planned tests, open points mark descriptive comparisons.",
                  fontsize=8, color=MUTED)
@@ -404,7 +406,7 @@ def sensitivity(campaign, comparisons):
 
             adjusted = contrast["p_holm"]
             table.text(0.2, y, "n/a" if adjusted is None else f"{adjusted:.3g}", ha="center", va="center")
-            table.text(0.72, y, contrast["direction"] or "—", ha="center", va="center")
+            table.text(0.72, y, contrast["direction"] or "n/a", ha="center", va="center")
 
         ax.set_yticks(range(len(cases)), cases, fontsize=8.5)
         ax.set_ylim(len(cases) - 0.5, -0.5)
@@ -459,7 +461,7 @@ def heatmap(campaign, title, subtitle, row_names, column_names, values, labels, 
 def timing_matrix(campaign, precision, groups, scale):
     variants = list(dict.fromkeys(t["implementation"] for g in groups for t in g["timings"]))
     values = np.full((len(variants), len(groups)), np.nan)
-    labels = np.full(values.shape, "—", dtype=object)
+    labels = np.full(values.shape, "n/a", dtype=object)
     for j, group in enumerate(groups):
         for timing in group["timings"]:
             i = variants.index(timing["implementation"])
@@ -484,7 +486,7 @@ def accuracy_matrices(campaign, precision, rows, limits):
 
     for metric in ("max_ulp", "exact", "classification"):
         values = np.full((len(variants), len(workloads)), np.nan)
-        labels = np.full(values.shape, "—", dtype=object)
+        labels = np.full(values.shape, "n/a", dtype=object)
         for row in rows:
             i, j = variants.index(row["variant"]), workloads.index(row["workload"])
             if metric == "max_ulp":
@@ -560,7 +562,7 @@ def public_time_ratio(entry):
 def api_overview(campaign, inventory, reference, unavailable):
     families = sorted({family for family, _, _, _ in inventory})
     comparisons = sum(contrast is not None for _, _, _, contrast in inventory)
-    title = "Runtime across CCMath’s public math functions"
+    title = "Runtime across CCMath's public math functions"
     subtitle = f"Each dot represents one of {len(inventory):,} typed workloads"
     if reference:
         peer = "the declared reference" if reference == "std" else display(reference, VARIANTS)
@@ -579,7 +581,7 @@ def api_overview(campaign, inventory, reference, unavailable):
         times = [row[2]["mean_ns"] for row in subset]
         ratios = [public_time_ratio(row) for row in subset if row[3] is not None]
         elapsed_labels.append(f"{np.median(times):.3g}")
-        ratio_labels.append(f"{np.median(ratios):.3g}×" if ratios else "n/a")
+        ratio_labels.append(f"{np.median(ratios):.3g}x" if ratios else "n/a")
         panels = [(elapsed, times, BLUE)]
         if reference:
             panels.append((axes[0, 1], ratios, [change_color(v - 1) for v in ratios]))
@@ -605,7 +607,7 @@ def api_overview(campaign, inventory, reference, unavailable):
     elapsed.xaxis.set_major_formatter(FuncFormatter(format_tick))
     elapsed.set_xlabel("Mean elapsed time per CCMath result (ns, log scale)")
     value_column(elapsed, elapsed_labels, "Median (ns/result)")
-    extremes = [f"{signature(campaign, group).split(' → ')[0]}  {public['mean_ns']:.3g} ns"
+    extremes = [f"{signature(campaign, group).split(' returns ')[0]}  {public['mean_ns']:.3g} ns"
                 for _, group, public, _ in slowest]
     fig.text(0.038, 0.084, "Slowest calls (circled)    " + "     /     ".join(extremes),
              fontsize=8.5, color=INK)
@@ -649,7 +651,7 @@ def largest_changes(campaign, ranked, peer):
     ax.set_xscale("log")
     ax.xaxis.set_major_formatter(FuncFormatter(format_tick))
     ax.axvline(1, linewidth=1, color=MUTED, zorder=1)
-    value_column(ax, [f"{public_time_ratio(entry):.3g}×" for entry in ranked], "Time ratio")
+    value_column(ax, [f"{public_time_ratio(entry):.3g}x" for entry in ranked], "Time ratio")
     ax.set_xlabel(f"CCMath time / {peer_label} time (log scale, below 1 is faster)")
     clean_axis(ax)
     return fig
@@ -758,7 +760,7 @@ def api_accuracy(campaign, inventory, scope):
     table.set_xlim(-0.55, 5.5)
     table.set_ylim(plot.get_ylim())
     table.set_axis_off()
-    for x, header in enumerate(("Compared", "Class", "±Zero", "Integer", "Max ULP", "No oracle")):
+    for x, header in enumerate(("Compared", "Class", "Signed zero", "Integer", "Max ULP", "No oracle")):
         table.text(x + 0.32, 1.015, header, ha="right", va="bottom", transform=table.get_xaxis_transform(), weight="bold", fontsize=9.5)
 
     fig.text(0.038, 0.07, "Maximum ULP covers finite outputs of matching class.", fontsize=8, color=MUTED)

@@ -14,10 +14,16 @@ on:
         type: string
         default: ''
       measurements:
-        description: Measurements to collect (native generates graphs)
+        description: Execution backend (native generates graphs, compile selects compiler benchmarks only)
         type: choice
-        options: [bencher, native, both]
+        options: [bencher, native, both, compile]
         default: bencher
+        required: true
+      compile_measurements:
+        description: Compiler timing on Bencher (compile-only defaults to both)
+        type: choice
+        options: ['off', runtime, constant-init, both]
+        default: 'off'
         required: true
       study:
         description: Native timing study
@@ -46,13 +52,15 @@ permissions:
 jobs:
   bencher:
     name: Bencher bare metal (${{ inputs.suite }})
-    if: inputs.measurements != 'native'
+    if: inputs.measurements != 'native' || inputs.compile_measurements != 'off'
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     concurrency: ccmath-bencher-bare-metal
     env:
       BENCHER_PROJECT: ${{ vars.BENCHER_PROJECT }}
       BUILD_DIR: /opt/ccmath-bencher-build
+      RUN_RUNTIME: ${{ inputs.measurements == 'bencher' || inputs.measurements == 'both' }}
+      RUN_COMPILE: ${{ inputs.measurements == 'compile' || inputs.compile_measurements != 'off' }}
     steps:
       - &validate-scope
         name: Validate benchmark scope
@@ -84,19 +92,31 @@ jobs:
           : "${BENCHER_PROJECT:?Set the BENCHER_PROJECT repository variable to the public project slug.}"
           : "${BENCHER_API_KEY:?Set the BENCHER_API_KEY repository secret to a project API key.}"
 
+      - name: Validate compiler benchmark scope
+        if: env.RUN_COMPILE == 'true'
+        run: |
+          case "$FUNCTION" in
+            ''|ccm::pow|ccm::sqrt|ccm::sin|ccm::cos) ;;
+            *) echo 'Compiler benchmarks cover ccm::pow, ccm::sqrt, ccm::sin and ccm::cos.' >&2; exit 1 ;;
+          esac
+
       - name: Install packaging tools and comparison libraries
         env:
           COMPARISONS: ${{ inputs.comparisons }}
         run: |
-          packages=(umoci pax-utils skopeo)
-          if [[ $COMPARISONS == true ]]; then
-            packages+=(libmpfr-dev libgmp-dev pkg-config)
+          packages=(umoci skopeo)
+          if [[ $RUN_RUNTIME == true ]]; then
+            packages+=(pax-utils)
+            if [[ $COMPARISONS == true ]]; then
+              packages+=(lld)
+            fi
           fi
 
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends "${packages[@]}"
 
       - name: Build the benchmarks
+        if: env.RUN_RUNTIME == 'true'
         env:
           COMPARISONS: ${{ inputs.comparisons && 'ON' || 'OFF' }}
         run: |
@@ -131,7 +151,7 @@ jobs:
           cmake --build "$BUILD_DIR" --target "$target" --parallel
 
       - name: Check public function coverage
-        if: inputs.suite != 'pow'
+        if: env.RUN_RUNTIME == 'true' && inputs.suite != 'pow'
         run: |
           selection=()
           if [[ -n $FUNCTION ]]; then
@@ -142,21 +162,64 @@ jobs:
             --output "$BUILD_DIR/coverage.json" "${selection[@]}"
 
       - name: Prepare benchmark batches and image
+        if: env.RUN_RUNTIME == 'true'
+        env:
+          COMPARISONS: ${{ inputs.comparisons }}
         run: |
-          python3 benchmarks/campaign/bencher.py "$BUILD_DIR/benchmarks" --suite "$SUITE" > "$RUNNER_TEMP/batches.json"
+          selection=()
+          if [[ $COMPARISONS == true ]]; then
+            selection+=(--require-peer)
+          fi
+
+          python3 benchmarks/campaign/bencher.py "$BUILD_DIR/benchmarks" --suite "$SUITE" "${selection[@]}" > "$RUNNER_TEMP/batches.json"
           bash benchmarks/campaign/bencher_image.sh "$BUILD_DIR/benchmarks" "$RUNNER_TEMP/bencher-image"
+
+      - name: Prepare compiler benchmark image
+        if: env.RUN_COMPILE == 'true'
+        env:
+          COMPILE_MEASUREMENTS: ${{ inputs.compile_measurements }}
+        run: |
+          base=docker://docker.io/library/python@sha256:ca81d035cacccd636ec15c9b31e027828f4f0ffa41b3fd360dd673c556b3d2b9
+          layout="$RUNNER_TEMP/compiler-image"
+          staging="$RUNNER_TEMP/compiler-layer"
+          source="$staging/opt/ccmath"
+          mkdir -p "$source/benchmarks/campaign" "$source/benchmarks/src"
+          cp -R include "$source/"
+          cp -R benchmarks/src/standard "$source/benchmarks/src/"
+          cp benchmarks/campaign/{compile_bench.py,bencher_hardware.sh} "$source/benchmarks/campaign/"
+          if [[ $COMPILE_MEASUREMENTS != runtime ]]; then
+            gcem="$RUNNER_TEMP/gcem"
+            mkdir -p "$gcem" "$source/third-party/gcem"
+            archive="$RUNNER_TEMP/gcem.tar.gz"
+            curl --fail --silent --show-error --location --retry 3 \
+              https://codeload.github.com/kthohr/gcem/tar.gz/012ae73c6d0a2cb09ffe86475f5c6fba3926e200 \
+              --output "$archive"
+            printf '%s  %s\n' 34ab0ee87a9eb26d3087fa9b49c2572ea8ee03db0c9705b83648301a3a3fc172 "$archive" | sha256sum --check
+            tar --extract --gzip --file "$archive" --strip-components=1 --directory "$gcem"
+            cp -R "$gcem/include" "$gcem/LICENSE" "$gcem/NOTICE.txt" "$source/third-party/gcem/"
+          fi
+
+          skopeo copy --format oci "$base" "oci:$layout:benchmarks"
+          tar -C "$staging" --create --file=- --owner=0 --group=0 opt/ccmath |
+            umoci raw add-layer --image "$layout:benchmarks" /dev/stdin
 
       - name: Install Bencher CLI
         uses: bencherdev/bencher@c1af422ce465c0caec8070ec00e1966ba24c0ef1
 
+      - name: Log in to the Bencher image registry
+        env:
+          BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
+        run: printf '%s' "$BENCHER_API_KEY" | skopeo login --username "$BENCHER_PROJECT" --password-stdin registry.bencher.dev
+
       - name: Run benchmark batches on Bencher
+        if: env.RUN_RUNTIME == 'true'
         env:
           BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
         run: |
           image="$BENCHER_PROJECT:run-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          printf '%s' "$BENCHER_API_KEY" | skopeo login --username "$BENCHER_PROJECT" --password-stdin registry.bencher.dev
           skopeo copy "oci:$RUNNER_TEMP/bencher-image:benchmarks" "docker://registry.bencher.dev/$image"
 
+          hardware_report=$(realpath "$GITHUB_WORKSPACE/benchmarks/campaign/bencher_hardware.sh")
           jq -c '.[]' "$RUNNER_TEMP/batches.json" > "$RUNNER_TEMP/batches.jsonl"
           while IFS= read -r batch; do
             binary=$(jq -r '.binary' <<< "$batch")
@@ -165,14 +228,48 @@ jobs:
               --spec intel-v1 --adapter cpp_google --image "$image" --job-timeout 300 \
               --threshold-measure latency --threshold-metric mean --threshold-test t_test \
               --threshold-max-sample-size 30 --threshold-upper-boundary 0.99 \
-              --entrypoint "$BUILD_DIR/benchmarks/$binary" --file /tmp/benchmark.json -- \
+              --entrypoint /bin/sh --file /tmp/benchmark.json -- \
+              "$hardware_report" "$BUILD_DIR/benchmarks/$binary" \
               "--benchmark_filter=$filter" --benchmark_min_time=0.05s \
               --benchmark_out=/tmp/benchmark.json --benchmark_out_format=json
           done < "$RUNNER_TEMP/batches.jsonl"
 
+      - name: Measure compiler wall time on Bencher
+        if: env.RUN_COMPILE == 'true'
+        env:
+          BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
+          COMPILE_MEASUREMENTS: ${{ inputs.compile_measurements }}
+        run: |
+          mode="$COMPILE_MEASUREMENTS"
+          if [[ $mode == off || $mode == both ]]; then
+            mode=all
+          fi
+
+          selection=()
+          if [[ -n $FUNCTION ]]; then
+            selection+=(--function "$FUNCTION")
+          fi
+
+          if [[ $mode != runtime ]]; then
+            selection+=(--gcem-include /opt/ccmath/third-party/gcem/include)
+          fi
+
+          image="$BENCHER_PROJECT:compile-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          skopeo copy "oci:$RUNNER_TEMP/compiler-image:benchmarks" "docker://registry.bencher.dev/$image"
+
+          source=/opt/ccmath/benchmarks/campaign
+          results=/tmp/compile-benchmark.json
+          bencher run --project "$BENCHER_PROJECT" --branch "$GITHUB_REF_NAME" --hash "$GITHUB_SHA" \
+            --spec intel-v1 --adapter json --image "$image" --job-timeout 300 \
+            --threshold-measure latency --threshold-metric mean --threshold-test t_test \
+            --threshold-max-sample-size 30 --threshold-upper-boundary 0.99 \
+            --entrypoint /bin/sh --file "$results" -- \
+            "$source/bencher_hardware.sh" /usr/local/bin/python3 "$source/compile_bench.py" \
+            --compiler /usr/bin/g++ --output "$results" --mode "$mode" "${selection[@]}"
+
   native:
     name: Native benchmarks (${{ inputs.suite }})
-    if: inputs.measurements != 'bencher'
+    if: inputs.measurements == 'native' || inputs.measurements == 'both'
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
@@ -197,7 +294,7 @@ jobs:
 
           requirements=benchmarks/campaign/requirements-timing.txt
           if [[ $COMPARISONS == true ]]; then
-            packages+=(libmpfr-dev libgmp-dev pkg-config)
+            packages+=(libmpfr-dev libgmp-dev lld pkg-config)
             requirements=benchmarks/campaign/requirements.txt
           fi
 

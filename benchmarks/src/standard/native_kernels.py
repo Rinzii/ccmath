@@ -1,6 +1,11 @@
 from dataclasses import dataclass
 
 
+FOCUSED_PROVIDERS = ("intel_libm", "musl", "llvm_libc", "glibc_libm", "core_math")
+PROVIDERS = ("amd_libm", "openlibm", *FOCUSED_PROVIDERS)
+SYMBOL_PREFIXES = {"llvm_libc": "ccm_llvm_", "core_math": "cr_"}
+
+
 @dataclass
 class NativeCall:
     symbol: str
@@ -9,7 +14,27 @@ class NativeCall:
     arguments: list
 
 
+def runtime_comparison_operation(row):
+    op = row["oracle"]
+    if op not in ("pow", "sqrt", "sin", "cos") or row["symbol"] != f"ccm::{op}":
+        return None
+
+    inputs = row["inputs"]
+    outputs = row["outputs"]
+    if op == "pow" and inputs == ["f64", "f32"] and outputs == ["f64"]:
+        return op
+
+    arity = 2 if op == "pow" else 1
+    if outputs in (["f32"], ["f64"]) and inputs == outputs * arity:
+        return op
+
+    return None
+
+
 def native_call(row, cpp_types, provider, long_double_bytes):
+    if provider in FOCUSED_PROVIDERS and not runtime_comparison_operation(row):
+        return None
+
     op = row["oracle"]
     inputs = row["inputs"]
     outputs = row["outputs"]
@@ -54,12 +79,16 @@ def native_call(row, cpp_types, provider, long_double_bytes):
             return None
     elif any(t != first for t in inputs):
         return None
-    name = {"gamma": "tgamma", "abs": "fabs"}.get(op, op) + suffix
+    name = SYMBOL_PREFIXES.get(provider, "") + {"gamma": "tgamma", "abs": "fabs"}.get(op, op) + suffix
+
     if len(outputs) == 2:
         types.append(cpp_types[outputs[1]] + " *")
         args.append("&r1")
     return NativeCall(name, ret, types, args)
 
 
-def unavailable(row):
+def unavailable(row, provider):
+    if provider in FOCUSED_PROVIDERS and not runtime_comparison_operation(row):
+        return "Outside the scalar runtime comparison scope."
+
     return f"No direct scalar C function matches {row['symbol']} with these operand and result types."

@@ -142,7 +142,7 @@ def edges(row, specs):
 
 
 def prepare(directory, output, platform, comparisons=True, function="", *, families_dir=FAMILIES_DIR, cases=None):
-    families = load_families(comparisons, function, families_dir=families_dir, cases=cases)
+    families = load_families(function, families_dir=families_dir, cases=cases)
     if not families:
         raise ValueError("No public benchmark descriptors")
 

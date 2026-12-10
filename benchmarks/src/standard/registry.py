@@ -1,7 +1,6 @@
 import json
 from pathlib import Path
 
-import mpfr_kernels
 import native_kernels
 
 CPP_TYPES = {
@@ -32,7 +31,7 @@ def extension_workload(row):
     return row.get("symbol", "").startswith("ccm::ext::") or "ccm::ext::" in "".join(row["ccm"].split())
 
 
-def load_families(comparisons=True, function="", *, families_dir=FAMILIES_DIR, cases=None):
+def load_families(function="", *, families_dir=FAMILIES_DIR, cases=None):
     families = {}
     names = set()
     selected = set(cases) if cases is not None else None
@@ -78,8 +77,6 @@ def load_families(comparisons=True, function="", *, families_dir=FAMILIES_DIR, c
                 row.setdefault("precision", next((t for t in row["inputs"] + row["outputs"] if t in FLOATS), row["inputs"][0]))
                 row.setdefault("oracle", name)
                 row["family"] = path.stem
-                if comparisons:
-                    row["mpfr_function"], row["mpfr_unavailable"] = mpfr_kernels.comparator(row)
                 rows.append(row)
 
         if rows:
@@ -102,26 +99,15 @@ def metadata(row):
     for key in ("unavailable_overloads", "known_limitations", "deprecated"):
         if key in row:
             info[key] = row[key]
-    if "mpfr_function" in row:
-        if row["mpfr_function"]:
-            info["mpfr_function"] = row["mpfr_function"]
-        else:
-            info["comparison_unavailable"] = row["mpfr_unavailable"]
     return info
 
 
 def write_kernel(row, variant, body, prelude=()):
     native_kernel = variant.startswith("native_")
-    batch = "NativeBatch" if native_kernel else "MpfrBatch" if variant == "mpfr" else "Planes"
+    batch = "NativeBatch" if native_kernel else "Planes"
     native = "input->planes" if native_kernel else "(*input)"
-    input_vars = []
-    for i, (var, typ) in enumerate(zip(OPERANDS, row["inputs"])):
-        if variant == "mpfr":
-            if row["oracle"] in ("scalbn", "scalbln", "ldexp") and i == 1:
-                continue
-            input_vars.append(f"const auto {var} = input->operands[{i}][index].get();")
-        else:
-            input_vars.append(f"const auto {var} = static_cast<const {CPP_TYPES[typ]} *>({native}[{i}])[index];")
+    input_vars = [f"const auto {var} = static_cast<const {CPP_TYPES[typ]} *>({native}[{i}])[index];"
+                  for i, (var, typ) in enumerate(zip(OPERANDS, row["inputs"]))]
     result_vars = [f"{CPP_TYPES[typ]} r{i}{{}};" for i, typ in enumerate(row["outputs"])]
     stores = [f"static_cast<{CPP_TYPES[typ]} *>((*output)[{i}])[index] = r{i};" for i, typ in enumerate(row["outputs"])]
 
@@ -137,6 +123,7 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True):
         from header_kernels import header_call
     entries = []
     declarations = []
+    builtin_guards = {}
     for family, rows in families.items():
         if any(extension_workload(row) for row in rows):
             raise ValueError(f"Extension workloads are outside the public math benchmark catalog: {family}")
@@ -145,7 +132,7 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True):
                     "limits", "numeric", "type_traits", "utility"}
         for row in rows:
             includes.update(row.get("headers", []))
-        header_libraries = (("boost_math", "CCM_BENCH_HAS_BOOST"), ("gcem", "CCM_BENCH_HAS_GCEM"))
+        header_libraries = (("boost_math", "CCM_BENCH_HAS_BOOST"),)
         header_calls = {}
         header_includes = []
         if comparisons:
@@ -156,13 +143,17 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True):
                     header_calls[row["name"], variant] = entry
                     headers.update(entry[2])
                 header_includes.extend([f"#ifdef {macro}", *[f"#include <{h}>" for h in sorted(headers)], "#endif"])
-        text = ['#include "mpfr_batch.hpp"' if comparisons else '#include "kernels.hpp"', *header_includes,
+        text = ['#include "kernels.hpp"', *header_includes,
                 *[f"#include <{h}>" for h in sorted(includes)],
                 "namespace ccm::bench::standard {",
                 '[[maybe_unused]] static constexpr const char *tokens[] = {"", "0", "1", "42"};']
         for row in rows:
-            def emit(variant, body, prelude=()):
+            def emit(variant, body, prelude=(), condition=None):
                 declaration, implementation = write_kernel(row, variant, body, prelude)
+                if condition:
+                    declaration = f"#if {condition}\n{declaration}\n#endif"
+                    implementation = f"#if {condition}\n{implementation}\n#endif"
+
                 declarations.append(declaration)
                 text.append(implementation)
                 return f"measure_{row['name']}_{variant}"
@@ -176,17 +167,10 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True):
             if not comparisons:
                 entries.append("{" + ",".join(fields + kernels) + "}")
                 continue
-            kernels.extend([json.dumps(row["mpfr_function"] or ""), json.dumps(row["mpfr_unavailable"])])
-            if row["mpfr_function"]:
-                target = next((t for t in row["outputs"] + row["inputs"] if t in FLOATS), row["inputs"][0])
-                type_args = ", ".join(CPP_TYPES[t] for t in [target, *row["inputs"]])
-                kernels.extend([f"prepare_mpfr<{type_args}>", emit("mpfr", mpfr_kernels.body(row, CPP_TYPES),
-                                ["[[maybe_unused]] const auto value = input->value.get();"])])
-            else:
-                kernels.extend(["nullptr", "nullptr"])
+
             native_peers = []
             adapters = {}
-            for provider in ("amd_libm", "openlibm"):
+            for provider in native_kernels.PROVIDERS:
                 api = native_kernels.native_call(row, CPP_TYPES, provider, wire_sizes["ld"])
                 if api:
                     pointer = f"{api.result} (*)({', '.join(api.parameters)})"
@@ -196,7 +180,7 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True):
                                 [f"const auto call = reinterpret_cast<{pointer}>(input->address);"])
                     spec = [json.dumps(api.symbol), '""', f"resolve_native<{pointer}>", adapters[pointer, operands]]
                 else:
-                    spec = ['""', json.dumps(native_kernels.unavailable(row)), "nullptr", "nullptr"]
+                    spec = ['""', json.dumps(native_kernels.unavailable(row, provider)), "nullptr", "nullptr"]
                 native_peers.append("{" + ",".join(spec) + "}")
             kernels.append("{{" + ",".join(native_peers) + "}}")
 
@@ -210,6 +194,27 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True):
                     text.append("#endif")
                     fn = f"{macro}_KERNEL({fn})"
                 header_peers.append("{" + ",".join([json.dumps(symbol), json.dumps(reason), fn]) + "}")
+
+            op = native_kernels.runtime_comparison_operation(row)
+            if op:
+                result = row["outputs"][0]
+                arguments = ", ".join(var if typ == result else f"static_cast<{CPP_TYPES[result]}>({var})"
+                                      for var, typ in zip(OPERANDS, row["inputs"]))
+                builtin = f"__builtin_{op}" + ("f" if result == "f32" else "")
+                condition = f"__has_builtin({builtin})"
+                guard = f"CCM_BENCH_BUILTIN_{op.upper()}_{result.upper()}"
+                builtin_guards[guard] = condition
+                symbol = f"ccm::_internal::builtin::{op}_rt"
+                measured = emit("ccmath_builtin", [f"r0 = {symbol}({arguments});"], condition=condition)
+                header_peers.append("{" + ", ".join([json.dumps(symbol),
+                                    '"Compiler builtin unavailable in this build."', f"{guard}({measured})"]) + "}")
+
+                symbol = f"ccm::_internal::gen::{op}_gen"
+                measured = emit("ccmath_generic", [f"r0 = {symbol}({arguments});"])
+                header_peers.append("{" + ", ".join([json.dumps(symbol), '""', measured]) + "}")
+            else:
+                header_peers += ['{"", "Outside the scalar runtime comparison scope.", nullptr}'] * 2
+
             kernels.append("{{" + ",".join(header_peers) + "}}")
             entries.append("{" + ",".join(fields + kernels) + "}")
         (directory / f"{family}.cpp").write_text("\n".join(text + ["}"]) + "\n")
@@ -218,6 +223,10 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True):
         for _, macro in header_libraries:
             guards.extend([f"#ifdef {macro}", f"#define {macro}_KERNEL(fn) fn", "#else",
                            f"#define {macro}_KERNEL(fn) nullptr", "#endif"])
+    for macro, condition in builtin_guards.items():
+        guards.extend([f"#if {condition}", f"#define {macro}(fn) fn", "#else",
+                       f"#define {macro}(fn) nullptr", "#endif"])
+
     (directory / "kernel_table.inc").write_text("\n".join(guards + declarations + [
         "const Function functions[] = {", ",\n".join(entries), "};",
         "const std::size_t function_count = sizeof(functions) / sizeof(functions[0]);"

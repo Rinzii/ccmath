@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src" / "standard"))
-from native_kernels import native_call
+from native_kernels import native_call, runtime_comparison_operation
 from prepare_corpus import prepare
 from registry import CPP_TYPES, generate_kernels, load_families
 
@@ -22,6 +22,25 @@ class StandardRegistryTest(unittest.TestCase):
                 call = native_call(row, CPP_TYPES, "openlibm", width)
                 self.assertEqual((call.symbol, call.result, call.parameters), (symbol, "int", [parameter]))
         self.assertEqual(native_call(self.rows["isfinite_f32"], CPP_TYPES, "amd_libm", 8).symbol, "finitef")
+
+    def test_runtime_comparison_symbols_match_the_native_exports(self):
+        prefixes = {"amd_libm": "", "openlibm": "", "intel_libm": "", "musl": "",
+                    "llvm_libc": "ccm_llvm_", "glibc_libm": "", "core_math": "cr_"}
+        for provider, prefix in prefixes.items():
+            for operation in ("pow", "sqrt", "sin", "cos"):
+                for workload, scalar, suffix in ((operation, "double", ""), (operation + "_f32", "float", "f")):
+                    with self.subTest(provider=provider, workload=workload):
+                        call = native_call(self.rows[workload], CPP_TYPES, provider, 10)
+                        arity = 2 if operation == "pow" else 1
+                        self.assertEqual(call.symbol, prefix + operation + suffix)
+                        self.assertEqual(call.result, scalar)
+                        self.assertEqual(call.parameters, [scalar] * arity)
+
+        mixed = self.rows["pow_f64_f32"]
+        self.assertEqual(runtime_comparison_operation(mixed), "pow")
+        for provider in prefixes:
+            with self.subTest(provider=provider, workload=mixed["name"]):
+                self.assertIsNone(native_call(mixed, CPP_TYPES, provider, 10))
 
     def test_exact_symbol_keeps_all_matching_overloads_and_peers(self):
         for symbol in ("ccm::sin", "ccm::sinf", "ccm::remquo"):
@@ -68,7 +87,7 @@ class StandardRegistryTest(unittest.TestCase):
                 catalog.mkdir()
                 (catalog / f"{family}.json").write_text(json.dumps([dict(row, name=family)]))
                 selection = [family + "_f32"]
-                self.assertEqual([r["name"] for r in load_families(False, families_dir=catalog)[family]], [family, *selection])
+                self.assertEqual([r["name"] for r in load_families(families_dir=catalog)[family]], [family, *selection])
                 prepare(corpus, generated, platform, False, families_dir=catalog, cases=selection)
                 datasets = json.loads((corpus / "corpus.json").read_text())["datasets"]
                 self.assertEqual([r["profile"] for r in datasets], [selection[0] + "_ordinary", selection[0] + "_edges"])
@@ -76,22 +95,27 @@ class StandardRegistryTest(unittest.TestCase):
                 self.assertEqual([p.stem for p in generated.glob("*.cpp")], [family])
                 for invalid in ([], [""], [family, family], [family, "missing"], ["ccm::sin"]):
                     with self.subTest(cases=invalid), self.assertRaisesRegex(ValueError, "[Ww]orkload"):
-                        load_families(False, families_dir=catalog, cases=invalid)
+                        load_families(families_dir=catalog, cases=invalid)
 
     def test_direct_operation_and_output_planes(self):
         row = self.rows["remquo"]
-        self.assertEqual(row["mpfr_function"], "mpfr_remquo")
         call = native_call(row, CPP_TYPES, "openlibm", 8)
         self.assertEqual(call.parameters, ["double", "double", "std::int32_t *"])
         self.assertEqual(call.arguments, ["x", "y", "&r1"])
-        self.assertFalse(self.rows["hypot3"]["mpfr_function"])
-        self.assertTrue(self.rows["hypot3"]["mpfr_unavailable"])
         self.assertIsNone(native_call(self.rows["hypot3"], CPP_TYPES, "openlibm", 8))
 
+    def test_comparison_generation_excludes_mpfr_and_gcem(self):
+        with TemporaryDirectory() as directory:
+            output = Path(directory)
+            generate_kernels({"trig": [self.rows["sin"]]}, output, {"f64": 8, "ld": 8})
+            source = (output / "trig.cpp").read_text() + (output / "kernel_table.inc").read_text()
+            self.assertIn("ccmath_builtin", source)
+            self.assertIn("ccmath_generic", source)
+            self.assertNotIn("mpfr", source)
+            self.assertNotIn("gcem", source)
+
     def test_checkout_only_generation_has_no_reference_dependencies(self):
-        rows = load_families(False)
-        self.assertEqual(sum(map(len, rows.values())), len(self.rows))
-        self.assertTrue(all("mpfr_function" not in row for family in rows.values() for row in family))
+        rows = load_families()
         with TemporaryDirectory() as directory:
             output = Path(directory)
             generate_kernels({"basic": [rows["basic"][0]]}, output, {"f64": 8}, comparisons=False)
@@ -112,13 +136,14 @@ class StandardRegistryTest(unittest.TestCase):
             nested = dict(standard, name="reciprocal_sine", ccm="r0 = ccm::sin(ccm :: ext :: rcp(x));")
             (catalog / "trig.json").write_text(json.dumps([standard, nested]))
             (catalog / "historical.json").write_text(json.dumps([retired]))
+            families = load_families(families_dir=catalog)
+            self.assertEqual({key: [r["name"] for r in rows] for key, rows in families.items()}, {"trig": ["sin"]})
+            with self.assertRaisesRegex(ValueError, "Unknown benchmark workload IDs"):
+                load_families(families_dir=catalog, cases=["reciprocal"])
+            with self.assertRaisesRegex(ValueError, "Unknown public benchmark function"):
+                load_families("ccm::ext::rcp", families_dir=catalog)
+
             for comparisons in (False, True):
-                families = load_families(comparisons, families_dir=catalog)
-                self.assertEqual({key: [r["name"] for r in rows] for key, rows in families.items()}, {"trig": ["sin"]})
-                with self.assertRaisesRegex(ValueError, "Unknown benchmark workload IDs"):
-                    load_families(comparisons, families_dir=catalog, cases=["reciprocal"])
-                with self.assertRaisesRegex(ValueError, "Unknown public benchmark function"):
-                    load_families(comparisons, "ccm::ext::rcp", families_dir=catalog)
                 with self.assertRaisesRegex(ValueError, "Extension workloads"):
                     generate_kernels({"historical": [retired]}, generated, {"f64": 8}, comparisons)
 

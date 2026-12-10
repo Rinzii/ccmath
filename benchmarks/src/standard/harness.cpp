@@ -1,7 +1,4 @@
 #include "kernels.hpp"
-#ifdef CCM_BENCHMARK_COMPARISONS
-	#include "mpfr_batch.hpp"
-#endif
 #include "shared/batch.hpp"
 #include "shared/benchmark_environment.hpp"
 #include "shared/campaign_order.hpp"
@@ -85,23 +82,12 @@ namespace
 			rows.push_back({prefix + "ccmath_public", &function, "ccmath_public", "public API"});
 #ifdef CCM_BENCHMARK_COMPARISONS
 			std::ostringstream references;
-			references << "{\"mpfr\":{";
-			if (function.reference)
+			for (std::size_t i = 0; i < native_providers.size(); ++i)
 			{
-				NativeBinding source{nullptr, function.mpfr_function, std::string("GNU MPFR ") + mpfr_get_version(), {}};
-				references << "\"function\":" << std::quoted(source.symbol) << ",\"library\":" << std::quoted(source.owner);
-				rows.push_back({prefix + "mpfr", &function, "mpfr", "GNU MPFR", source});
-			}
-			else
-			{
-				references << "\"unavailable\":" << std::quoted(function.mpfr_unavailable);
-			}
-			references << '}';
-			for (const auto provider : {external::Provider::aocl, external::Provider::openlibm})
-			{
+				const auto provider = native_providers[i];
 				const std::string variant{external::name(provider)};
-				references << ',' << std::quoted(variant) << ":{";
-				const auto & peer = function.native[provider == external::Provider::aocl ? 0 : 1];
+				references << (i == 0 ? '{' : ',') << std::quoted(variant) << ":{";
+				const auto & peer = function.native[i];
 				const auto source = peer.resolve ? peer.resolve(provider, peer.symbol) : NativeBinding{nullptr, {}, {}, peer.unavailable};
 				if (source.address)
 				{
@@ -127,28 +113,27 @@ namespace
 				}
 				references << '}';
 			}
-			constexpr std::array variants{"boost_math", "gcem"};
+
 			constexpr std::array labels{
 	#ifdef CCM_BENCH_BOOST_SOURCE
 				CCM_BENCH_BOOST_SOURCE,
 	#else
 				"Boost.Math",
 	#endif
-	#ifdef CCM_BENCH_GCEM_SOURCE
-				CCM_BENCH_GCEM_SOURCE
-	#else
-				"GCEM"
-	#endif
+				"CCMath compiler builtin",
+				"CCMath generic",
 			};
-			for (std::size_t i = 0; i < variants.size(); ++i)
+
+			for (std::size_t i = 0; i < header_variants.size(); ++i)
 			{
 				const auto & peer = function.headers[i];
-				references << ',' << std::quoted(variants[i]) << ":{";
+				references << ',' << std::quoted(header_variants[i]) << ":{";
 				if (peer.kernel)
 				{
 					NativeBinding source{nullptr, peer.symbol, labels[i], {}};
 					references << "\"function\":" << std::quoted(source.symbol) << ",\"library\":" << std::quoted(source.owner);
-					rows.push_back({prefix + variants[i], &function, variants[i], "header library", source, nullptr, {}, peer.kernel});
+					const auto * category = std::string_view(header_variants[i]).starts_with("ccmath_") ? "CCMath implementation" : "header library";
+					rows.push_back({prefix + header_variants[i], &function, header_variants[i], category, source, nullptr, {}, peer.kernel});
 				}
 				else
 				{
@@ -224,20 +209,15 @@ namespace
 	void run_kernel(const Row & row, Dataset & dataset, Run run)
 	{
 #ifdef CCM_BENCHMARK_COMPARISONS
-		if (std::string_view(row.variant) == "mpfr")
-		{
-			auto mpfr = row.function->prepare(dataset.inputs.views, dataset.count);
-			ccm::bench::MpfrRange range{mpfr.minimum, mpfr.maximum};
-			run(row.function->reference, &mpfr);
-		}
-		else if (row.binding.address)
+		if (row.binding.address)
 		{
 			NativeBatch native{dataset.inputs.views, row.binding.address};
 			run(row.native, &native);
+			return;
 		}
-		else
+
 #endif
-			run(row.header ? row.header : row.function->ccmath_public, &dataset.inputs.views);
+		run(row.header ? row.header : row.function->ccmath_public, &dataset.inputs.views);
 	}
 
 	void write_platform(std::ostream & stream)
@@ -253,8 +233,18 @@ namespace
 
 		ccm::bench::write_environment(stream);
 #ifdef CCM_BENCHMARK_COMPARISONS
-		stream << ",\"timing_reference\":\"mpfr\",\"mpfr_version\":" << std::quoted(mpfr_get_version());
-		stream << ",\"comparisons_enabled\":true,\"timing_references\":[\"mpfr\",\"amd_libm\",\"openlibm\",\"boost_math\",\"gcem\"]";
+		stream << ",\"comparisons_enabled\":true,\"timing_references\":[";
+		for (std::size_t i = 0; i < native_providers.size(); ++i)
+		{
+			stream << (i == 0 ? "" : ",") << std::quoted(external::name(native_providers[i]));
+		}
+
+		for (const auto * variant : header_variants)
+		{
+			stream << ',' << std::quoted(variant);
+		}
+
+		stream << ']';
 #else
 		stream << ",\"comparisons_enabled\":false,\"timing_references\":[]";
 #endif

@@ -5,10 +5,7 @@
 
 #include <benchmark/benchmark.h>
 #ifdef CCM_BENCHMARK_COMPARISONS
-	#include "kernels/mpfr.hpp"
 	#include "shared/external_libm.hpp"
-
-	#include <mpfr.h>
 #endif
 
 #include <functional>
@@ -95,17 +92,6 @@ namespace ccm::bench::power
 		template <typename Visitor>
 		void visit_batches(const Corpus<T> & corpus, Visitor visit) const
 		{
-#ifdef CCM_BENCHMARK_COMPARISONS
-			static const std::string mpfr_source = std::string{"MPFR "} + mpfr_get_version();
-			visit("mpfr",
-				  "MPFR at native precision, round-to-nearest",
-				  mpfr_source,
-				  corpus.select("mpfr_pow", "mpfr_pow_ui", "mpfr_pow_ui"),
-				  [&corpus](benchmark::State * state)
-				  {
-					  mpfr_batch::evaluate(corpus, state);
-				  });
-#endif
 			for (const auto & method : methods)
 			{
 				if (const auto kernel = corpus.select(method.runtime, method.cube, method.seventh))
@@ -116,13 +102,6 @@ namespace ccm::bench::power
 					{
 						source = CCM_BENCH_BOOST_SOURCE;
 						symbol = corpus.select("", "boost::math::pow<3>", "boost::math::pow<7>");
-					}
-#endif
-#ifdef CCM_BENCH_GCEM_SOURCE
-					if (std::string_view{method.name} == "gcem" || std::string_view{method.name} == "gcem_integer")
-					{
-						source = CCM_BENCH_GCEM_SOURCE;
-						symbol = "gcem::pow";
 					}
 #endif
 					visit(method.name,
@@ -255,8 +234,7 @@ namespace ccm::bench::power
 		std::cout << "{\"batch_size\":" << batch_size << ",\"corpus_directory\":" << std::quoted(corpus_directory.string()) << ",";
 		write_environment(std::cout);
 #ifdef CCM_BENCHMARK_COMPARISONS
-		std::cout << ",\"comparisons_enabled\":true,\"timing_references\":[\"mpfr\",\"amd_libm\",\"openlibm\",\"boost_math\",\"gcem\"]"
-				  << ",\"mpfr_version\":" << std::quoted(mpfr_get_version());
+		std::cout << ",\"comparisons_enabled\":true,\"timing_references\":[\"amd_libm\",\"openlibm\",\"boost_math\"]";
 #else
 		std::cout << ",\"comparisons_enabled\":false,\"timing_references\":[]";
 #endif

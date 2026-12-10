@@ -7,7 +7,8 @@ if (DEFINED CCM_PR_FAMILIES_DIR)
     set(families_dir "${CCM_PR_FAMILIES_DIR}")
 endif ()
 file(GLOB descriptors "${families_dir}/*.json")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS prepare_corpus.py registry.py mpfr_kernels.py native_kernels.py header_kernels.py corpus.json platform.cpp "${families_dir}" ${descriptors})
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        prepare_corpus.py registry.py native_kernels.py header_kernels.py corpus.json platform.cpp "${families_dir}" ${descriptors})
 
 set(compilers AppleClang Clang GNU)
 if (MSVC OR NOT CMAKE_CXX_COMPILER_ID IN_LIST compilers OR CMAKE_CROSSCOMPILING)

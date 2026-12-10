@@ -18,13 +18,6 @@ if (NOT TARGET ccmath)
 endif ()
 
 set(CCMATH_BENCH_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
-if (CCM_BENCHMARK_COMPARISONS)
-    include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/config/FindMpfrGmp.cmake)
-    if (NOT TARGET ccmath::mpfr_oracle)
-        message(FATAL_ERROR "Benchmark comparisons require MPFR and GMP development libraries discoverable by pkg-config.")
-    endif ()
-endif ()
-
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/BenchmarkLibms.cmake)
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/kernel-references.json" CONTENT "${references}\n")
 include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/config/BenchmarkModuleRegistry.cmake)

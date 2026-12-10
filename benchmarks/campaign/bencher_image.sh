@@ -4,6 +4,8 @@ shopt -s nullglob
 
 directory=$(realpath "$1")
 layout=$2
+hardware_report=$(realpath "$(dirname "$0")/bencher_hardware.sh")
+uname_binary=$(command -v uname)
 binaries=("$directory"/ccm_benchmark_*)
 if (( ${#binaries[@]} == 0 )); then
   echo "No benchmark executables in $directory" >&2
@@ -11,12 +13,16 @@ if (( ${#binaries[@]} == 0 )); then
 fi
 
 libraries=("$directory"/libms/*/lib/*.so*)
+notices=("$directory"/libms/*/lib/{COPYRIGHT,LICENSE,LICENSE.md,NOTICE,NOTICES})
 corpora=("$directory"/*/corpus)
 runtime_files() {
-  /usr/bin/python3 /usr/bin/lddtree --list /bin/sh "${binaries[@]}" "${libraries[@]}" || return 1
+  local intel_libdir="$directory/libms/intel_libm/lib"
+  LD_LIBRARY_PATH="$intel_libdir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+    /usr/bin/python3 /usr/bin/lddtree --list /bin/sh "$uname_binary" "${binaries[@]}" "${libraries[@]}" || return 1
+  printf '%s\n' "$hardware_report"
 
-  for corpus in "${corpora[@]}"; do
-    printf '%s\n' "$corpus"
+  for path in "${corpora[@]}" "${notices[@]}"; do
+    printf '%s\n' "$path"
   done
 }
 

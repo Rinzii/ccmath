@@ -1,11 +1,11 @@
 add_library(ccm_bench_libms INTERFACE)
 add_library(ccmath::bench_libms ALIAS ccm_bench_libms)
-set(references "{\"BOOST\":{\"mode\":\"unavailable\"},\"GCEM\":{\"mode\":\"unavailable\"}}")
+set(references "{\"BOOST\":{\"mode\":\"unavailable\"}}")
 if (NOT CCM_BENCHMARK_COMPARISONS)
     return()
 endif ()
 target_compile_definitions(ccm_bench_libms INTERFACE CCM_BENCHMARK_COMPARISONS=1)
-target_link_libraries(ccm_bench_libms INTERFACE ccmath::mpfr_oracle ${CMAKE_DL_LIBS})
+target_link_libraries(ccm_bench_libms INTERFACE ${CMAKE_DL_LIBS})
 include(${CMAKE_CURRENT_LIST_DIR}/BenchmarkReferences.cmake)
 
 if (CMAKE_CROSSCOMPILING OR NOT CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin)$"
@@ -15,13 +15,40 @@ if (CMAKE_CROSSCOMPILING OR NOT CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin)$"
 endif ()
 
 include(ExternalProject)
-function(ccm_bench_add_libm provider repository revision hash source_epoch upstream_target library)
+
+function(ccm_bench_stage_libm provider filename library)
+    string(TOUPPER "${provider}" upper)
+    set(directory "${CMAKE_CURRENT_BINARY_DIR}/libms/${provider}/lib")
+    foreach(input IN ITEMS "${library}" ${ARGN})
+        if (NOT IS_ABSOLUTE "${input}" OR NOT EXISTS "${input}" OR IS_DIRECTORY "${input}")
+            message(FATAL_ERROR "Expected an absolute shared library path for ${provider}: ${input}")
+        endif ()
+
+        file(READ "${input}" identification LIMIT 7 HEX)
+        file(READ "${input}" elf_type OFFSET 16 LIMIT 4 HEX)
+        if (NOT identification STREQUAL "7f454c46020101" OR NOT elf_type STREQUAL "03003e00")
+            message(FATAL_ERROR "Expected an x86-64 Linux ELF shared library: ${input}")
+        endif ()
+
+        if (input STREQUAL library)
+            set(staged "${filename}")
+        else ()
+            get_filename_component(staged "${input}" NAME)
+        endif ()
+        configure_file("${input}" "${directory}/${staged}" COPYONLY)
+    endforeach ()
+
+    target_compile_definitions(ccm_bench_libms INTERFACE "CCM_BENCH_${upper}_PATH=\"${directory}/${filename}\"")
+endfunction()
+
+function(ccm_bench_add_libm provider repository revision hash source_epoch upstream_target library notices)
     string(TOUPPER "${provider}" upper)
     set(CCMATH_BENCH_${upper}_REVISION "${revision}" CACHE INTERNAL "Benchmark library source revision")
     set(CCMATH_BENCH_${upper}_ARCHIVE_SHA256 "${hash}" CACHE INTERNAL "Benchmark library source archive digest")
     set(prefix "${CMAKE_CURRENT_BINARY_DIR}/libms/${provider}")
     set(directory "${prefix}/lib")
     set(path "${directory}/${CMAKE_SHARED_LIBRARY_PREFIX}${library}${CMAKE_SHARED_LIBRARY_SUFFIX}")
+    list(TRANSFORM notices PREPEND "<SOURCE_DIR>/")
     set(options -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON
         "-DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}" "-DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}"
         "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${directory}" "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY_RELEASE=${directory}"
@@ -43,7 +70,7 @@ function(ccm_bench_add_libm provider repository revision hash source_epoch upstr
         BUILD_COMMAND "${CMAKE_COMMAND}" -E env "SOURCE_DATE_EPOCH=${source_epoch}"
             "${CMAKE_COMMAND}" --build <BINARY_DIR> --config Release --parallel --target "${upstream_target}"
         BUILD_BYPRODUCTS "${path}"
-        INSTALL_COMMAND ""
+        INSTALL_COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${notices} "${directory}/"
         EXCLUDE_FROM_ALL TRUE)
     add_dependencies(ccm_bench_libms ccm_bench_${provider})
     target_compile_definitions(ccm_bench_libms INTERFACE "CCM_BENCH_${upper}_PATH=\"${path}\"")
@@ -55,9 +82,60 @@ set(CCMATH_BENCH_LIBM_C_COMPILER_VERSION "${CMAKE_C_COMPILER_ID} ${CMAKE_C_COMPI
 ccm_bench_add_libm(openlibm JuliaMath/openlibm
     5fe399749f9276eaa0b8403e507470da05cbbb3f
     91a8e0b21c3f2188d01a1dd57454673a1a6f2230be7e5d235e5d4878dee9424f
-    1788337120 openlibm openlibm)
+    1788337120 openlibm openlibm "LICENSE.md")
 
 if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
+    set(CCM_BENCH_INTEL_LIBM "" CACHE FILEPATH "Intel compiler runtime libimf.so, with libintlc.so.5 alongside it")
+    set(CCM_BENCH_LLVM_LIBC "" CACHE FILEPATH "LLVM libc benchmark math shared library override")
+    set(CCM_BENCH_CORE_MATH "" CACHE FILEPATH "CORE-MATH benchmark shared library override")
+    if (CCM_BENCH_INTEL_LIBM)
+        get_filename_component(intel_directory "${CCM_BENCH_INTEL_LIBM}" DIRECTORY)
+        ccm_bench_stage_libm(intel_libm libimf.so "${CCM_BENCH_INTEL_LIBM}" "${intel_directory}/libintlc.so.5")
+        target_compile_definitions(ccm_bench_libms INTERFACE
+            "CCM_BENCH_INTEL_RUNTIME_PATH=\"${CMAKE_CURRENT_BINARY_DIR}/libms/intel_libm/lib/libintlc.so.5\"")
+    endif ()
+
+    if (CCM_BENCH_LLVM_LIBC)
+        ccm_bench_stage_libm(llvm_libc libccm_bench_llvm_libc.so "${CCM_BENCH_LLVM_LIBC}")
+    else ()
+        include(${CMAKE_CURRENT_LIST_DIR}/BenchmarkLLVMLibc.cmake)
+        if (TARGET ccm_bench_llvm_libc)
+            add_dependencies(ccm_bench_libms ccm_bench_llvm_libc)
+            target_compile_definitions(ccm_bench_libms INTERFACE "CCM_BENCH_LLVM_LIBC_PATH=\"${CCM_BENCH_LLVM_LIBC_BUILT_PATH}\"")
+        endif ()
+    endif ()
+
+    if (CCM_BENCH_CORE_MATH)
+        ccm_bench_stage_libm(core_math libccm_bench_core_math.so "${CCM_BENCH_CORE_MATH}")
+    else ()
+        include(${CMAKE_CURRENT_LIST_DIR}/BenchmarkCoreMath.cmake)
+        if (TARGET ccm_bench_core_math)
+            add_dependencies(ccm_bench_libms ccm_bench_core_math)
+            target_compile_definitions(ccm_bench_libms INTERFACE "CCM_BENCH_CORE_MATH_PATH=\"${CCM_BENCH_CORE_MATH_BUILT_PATH}\"")
+        endif ()
+    endif ()
+
+    find_program(CCM_BENCH_MAKE NAMES gmake make REQUIRED)
+    set(musl_prefix "${CMAKE_CURRENT_BINARY_DIR}/libms/musl")
+    set(musl_library "${musl_prefix}/lib/libccm_bench_musl.so")
+    ExternalProject_Add(ccm_bench_musl
+        PREFIX "${musl_prefix}"
+        URL
+            "https://distfiles.alpinelinux.org/distfiles/v3.21/musl-1.2.5.tar.gz"
+            "https://musl.libc.org/releases/musl-1.2.5.tar.gz"
+        URL_HASH SHA256=a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4
+        DOWNLOAD_EXTRACT_TIMESTAMP FALSE
+        BUILD_IN_SOURCE TRUE
+        CONFIGURE_COMMAND ""
+        BUILD_COMMAND "${CMAKE_COMMAND}" "-Dmake=${CCM_BENCH_MAKE}" "-Dcompiler=${CMAKE_C_COMPILER}"
+            "-Dlibrary=${musl_library}" -P "${CMAKE_CURRENT_LIST_DIR}/BuildMuslMath.cmake"
+        BUILD_BYPRODUCTS "${musl_library}" "${musl_prefix}/lib/COPYRIGHT"
+        INSTALL_COMMAND ""
+        EXCLUDE_FROM_ALL TRUE)
+    ExternalProject_Add_StepDependencies(ccm_bench_musl build "${CMAKE_CURRENT_LIST_DIR}/BuildMuslMath.cmake")
+    add_dependencies(ccm_bench_libms ccm_bench_musl)
+    target_compile_definitions(ccm_bench_libms INTERFACE "CCM_BENCH_MUSL_PATH=\"${musl_library}\"")
+
     include(CheckCXXSourceCompiles)
     check_cxx_source_compiles("#include <features.h>
         #ifndef __GLIBC__
@@ -69,7 +147,7 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86
         ccm_bench_add_libm(aocl amd/aocl-libm-ose
             155b5ab00879dd0d4fcf89aa602415ced5546218
             fb1b7fdd24998f64a363840e564faae92298eafca1266f08a73a296f600da0dc
-            1794372075 libm_shared alm -DALM_STATIC_DISPATCH=AVX2 -DLIBM_ENABLE_AVX512=OFF -DCMAKE_C_STANDARD_LIBRARIES=-lm)
+            1794372075 libm_shared alm "LICENSE;NOTICES" -DALM_STATIC_DISPATCH=AVX2 -DLIBM_ENABLE_AVX512=OFF -DCMAKE_C_STANDARD_LIBRARIES=-lm)
         return()
     endif ()
 endif ()

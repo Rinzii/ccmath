@@ -23,6 +23,6 @@ def function_label(symbol, workload, input_types, output_types):
     elif leaf in {"modf", "modff", "modfl"} and len(outputs) == 2:
         args.append(outputs[1] + "*")
     elif len(outputs) > 1:
-        return f"{symbol} [inputs: {', '.join(args)}] → {', '.join(outputs)}"
+        return f"{symbol} [inputs: {', '.join(args)}] returns {', '.join(outputs)}"
 
-    return f"{symbol}({', '.join(args)}) → {outputs[0]}"
+    return f"{symbol}({', '.join(args)}) returns {outputs[0]}"

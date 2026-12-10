@@ -2,10 +2,6 @@
 
 #include <ccmath/ccmath.hpp>
 
-#if defined(CCM_BENCHMARK_COMPARISONS) && defined(CCM_BENCH_HAS_GCEM)
-	#include <gcem.hpp>
-#endif
-
 namespace
 {
 	template <typename Fn>
@@ -38,14 +34,6 @@ int main(int argc, char ** argv)
 				  });
 	#endif
 	#ifdef CCM_BENCHMARK_COMPARISONS
-		#ifdef CCM_BENCH_HAS_GCEM
-	register_sqrt(name + "_gcem",
-				  [](auto x)
-				  {
-					  return gcem::sqrt(static_cast<double>(x));
-				  });
-		#endif
-	register_sqrt(name + "_mpfr", MpfrOperation<mpfr_sqrt>{});
 	register_libms(name, "sqrt", register_sqrt<double (*)(double)>);
 	#endif
 #endif
