@@ -70,14 +70,14 @@ CCMath requires C++17 or later and compiler support for `__builtin_bit_cast` in 
 |--------------------|------------------------------------------|
 | GCC                | 11.1.0                                   |
 | Clang              | 9.0.0<sup>‡</sup>                        |
-| Apple Clang        | 21.0.0<sup>*</sup>                       |
+| Apple Clang        | 12.0.0<sup>*</sup>                       |
 | MSVC               | 19.27                                    |
 | AMD AOCC           | 3.2.0<sup>†</sup>                        |
 | Intel oneAPI (ICX) | 2021.1.2<sup>†</sup>                     |
 | NVIDIA HPC SDK     | 22.7<sup>†</sup>                         |
 | EDG                | 6.5<sup>†</sup> (GNU compatibility mode) |
 
-<sup>*</sup> Oldest confirmed tested compiler version.
+<sup>*</sup> Tested on x86-64 with the Command Line Tools for Xcode 12.4.
 
 <sup>†</sup> Oldest available version verified on Compiler Explorer. Earlier versions may work.
 

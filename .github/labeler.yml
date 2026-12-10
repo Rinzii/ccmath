@@ -115,5 +115,7 @@
     - changed-files:
           - any-glob-to-any-file:
                 - "include/ccmath/*.hpp"
-                - "include/ccmath/math/**"
-                - "include/ccmath/ext/**"
+                - "include/ccmath/math/*.hpp"
+                - "include/ccmath/math/*/*.hpp"
+                - "include/ccmath/ext/*.hpp"
+                - "cmake/in/version.hpp.in"

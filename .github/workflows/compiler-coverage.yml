@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       full:
-        description: Include current releases and legacy qualification
+        description: Include current compiler releases
         type: boolean
         default: true
 
@@ -98,21 +98,14 @@ jobs:
           python3 .github/ci/compiler-check.py apple 21.0.0 "$(xcrun --find clang++)" --run-consumer
 
   legacy-apple:
-    name: Apple Clang 12.0 qualification
-    if: >-
-      inputs.full && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
-      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    name: Apple Clang 12.0.0 (Xcode 12.4 floor)
     runs-on: macos-15-intel
-    environment: legacy-xcode12
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
           persist-credentials: false
-      - env:
-          ARCHIVE_URL: ${{ secrets.CCMATH_XCODE12_ARCHIVE_URL }}
-          ARCHIVE_SHA256: ${{ vars.CCMATH_XCODE12_ARCHIVE_SHA256 }}
-        run: bash .github/ci/compiler-legacy-apple.sh
+      - run: bash .github/ci/compiler-legacy-apple.sh
 
   release-pins:
     name: Check compiler release pins
