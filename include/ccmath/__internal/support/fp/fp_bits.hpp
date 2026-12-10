@@ -705,7 +705,7 @@ namespace ccm::_internal::support::fp
 			using BASE::is_zero;
 			using BASE::sign;
 
-			constexpr RetT step_magnitude(bool away_from_zero) const
+			[[nodiscard]] constexpr storage_type magnitude_rank() const
 			{
 				if constexpr (fp_type == FPType::eBinary80)
 				{
@@ -715,7 +715,19 @@ namespace ccm::_internal::support::fp
 						exponent = 1;
 					}
 
-					const storage_type magnitude	 = (exponent << BASE::fraction_length) | get_mantissa();
+					return (exponent << BASE::fraction_length) | get_mantissa();
+				}
+				else
+				{
+					return exp_sig_bits();
+				}
+			}
+
+			constexpr RetT step_magnitude(bool away_from_zero) const
+			{
+				if constexpr (fp_type == FPType::eBinary80)
+				{
+					const storage_type magnitude	 = magnitude_rank();
 					const storage_type next			 = away_from_zero ? magnitude + 1U : magnitude - 1U;
 					const storage_type next_exponent = next >> BASE::fraction_length;
 					const storage_type integer_bit	 = next_exponent == 0 ? 0 : BASE::EXPLICIT_BIT_MASK;
