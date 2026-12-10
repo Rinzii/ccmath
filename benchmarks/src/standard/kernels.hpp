@@ -77,6 +77,7 @@ namespace ccm::bench::standard
 		std::size_t results;
 		std::array<Type, 6> inputs;
 		std::array<Type, 6> outputs;
+		bool hard_inputs;
 		Kernel ccmath_public;
 #ifdef CCM_BENCHMARK_COMPARISONS
 		std::array<NativePeer, native_providers.size()> native;

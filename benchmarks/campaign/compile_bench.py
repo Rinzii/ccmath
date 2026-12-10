@@ -1,8 +1,9 @@
 import argparse
 import json
+from math import ldexp
 import os
 from pathlib import Path
-from statistics import mean
+from statistics import mean, median, stdev
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -18,6 +19,7 @@ from registry import CPP_TYPES, OPERANDS, load_families
 
 FUNCTIONS = ("ccm::pow", "ccm::sqrt", "ccm::sin", "ccm::cos")
 MODES = ("runtime", "constant-init")
+PROFILES = ("common", "hard")
 PRECISIONS = {"f32": "f", "f64": ""}
 FLAGS = ("-std=c++20", "-O3", "-fno-fast-math", "-ffp-contract=off", "-c")
 GCEM_COMPILE_LIMIT = 1.25
@@ -30,17 +32,50 @@ def workloads(function):
                 yield row
 
 
-def literal_row(row, index, count):
-    literals = []
-    for axis, (typ, domain) in enumerate(zip(row["inputs"], row["domains"])):
+def probe_modes(mode, input_profile):
+    modes = MODES if mode == "all" else (mode,)
+    profiles = PROFILES if input_profile == "all" else (input_profile,)
+    return [(mode, profile) for mode in modes for profile in profiles
+            if mode == "constant-init" or profile == "common"]
+
+
+def common_inputs(row, index, count):
+    values = []
+    for axis, domain in enumerate(row["domains"]):
         lo, hi = interval(domain)
         position = ((index + axis * (count // 3)) % count + 0.5) / count
-        literals.append((lo + (hi - lo) * position).hex() + PRECISIONS[typ])
+        values.append(lo + (hi - lo) * position)
 
+    return values
+
+
+def hard_inputs(row, index, count):
+    binary32 = row["inputs"][0] == "f32"
+    count_bits = (count - 1).bit_length()
+    fraction = ldexp(index + 1, -1 - count_bits)
+    if row["symbol"] == "ccm::pow":
+        fraction_bits = 23 if binary32 else 52
+        direction = -1 if index % 2 else 1
+        base = 1.0 + direction * ldexp(index + 1, -fraction_bits - (direction < 0))
+        exponent = ldexp(1.0 + fraction, (28 if binary32 else 58) - count_bits)
+        return base, -exponent if index & 2 else exponent
+
+    if row["symbol"] == "ccm::sqrt":
+        exponent = (126 if binary32 else 1022) - index % 3
+        return (ldexp(1.0 + fraction, exponent),)
+
+    exponent = (18 if binary32 else 20) + index % 3
+    magnitude = ldexp(1.0 + fraction, exponent)
+    return (-magnitude if index % 2 else magnitude,)
+
+
+def literal_row(row, index, count, profile):
+    values = hard_inputs(row, index, count) if profile == "hard" else common_inputs(row, index, count)
+    literals = [value.hex() + PRECISIONS[typ] for value, typ in zip(values, row["inputs"])]
     return "Input{" + ", ".join(literals) + "}"
 
 
-def render_source(row, mode, count, implementation="ccmath"):
+def render_source(row, mode, count, implementation="ccmath", profile="common"):
     names = OPERANDS[:len(row["inputs"])]
     fields = "\n".join(f"    {CPP_TYPES[typ]} {name};" for name, typ in zip(names, row["inputs"]))
     result = CPP_TYPES[row["outputs"][0]]
@@ -86,7 +121,7 @@ Outputs ccm_bench_runtime(const Inputs & inputs)
 }
 """
 
-    initializers = "\n".join(f"constexpr auto result_{index} = evaluate({literal_row(row, index, count)});"
+    initializers = "\n".join(f"constexpr auto result_{index} = evaluate({literal_row(row, index, count, profile)});"
                              for index in range(count))
     elements = "\n".join(f"    result_{index}," for index in range(count))
     return common + f"""
@@ -120,10 +155,15 @@ def report(samples, compiler_id, inputs):
             if not retained:
                 continue
 
+        times = samples[name, implementation]
+        latency = {"mean": elapsed, "median": median(times)}
+        if len(times) > 1:
+            latency["std_dev"] = stdev(times)
+
         parameters = {"compiler": compiler_id, "inputs": inputs, "implementation": implementation}
         benchmarks.setdefault(name, []).append({
             "parameters": parameters,
-            "measures": {"latency": {"mean": elapsed}},
+            "measures": {"latency": latency},
         })
 
     return benchmarks
@@ -138,22 +178,32 @@ def measure(rows, modes, compiler, compiler_id, inputs, repetitions, gcem_includ
         directory = Path(temp)
         commands = {}
         for row in rows:
-            for mode in modes:
-                name = f"compile/{mode}/{row['name']}"
+            for mode, profile in modes:
+                workload = row["name"] + ("_hard" if profile == "hard" else "")
+                name = f"compile/{mode}/{workload}"
                 implementations = ("ccmath", "gcem") if mode == "constant-init" and gcem_include else ("ccmath",)
                 for implementation in implementations:
-                    source = directory / f"{row['name']}-{mode}-{implementation}.cpp"
-                    source.write_text(render_source(row, mode, inputs, implementation), encoding="utf-8")
+                    source = directory / f"{workload}-{mode}-{implementation}.cpp"
+                    source.write_text(render_source(row, mode, inputs, implementation, profile), encoding="utf-8")
                     commands[name, implementation] = [*command_prefix, str(source), "-o", str(source.with_suffix(".o"))]
 
         samples = {case: [] for case in commands}
-        for command in commands.values():
-            compile_once(command)
-
-        for index in range(repetitions):
-            cases = commands if index % 2 == 0 else reversed(commands)
+        for index in range(repetitions + 1):
+            cases = list(samples if index % 2 == 0 else reversed(samples))
             for case in cases:
-                samples[case].append(compile_once(commands[case]))
+                try:
+                    elapsed = compile_once(commands[case])
+                except subprocess.CalledProcessError:
+                    name, implementation = case
+                    if implementation != "gcem":
+                        raise
+
+                    print(f"{name} GCEM omitted: the compiler could not build the constant initializer")
+                    del samples[case]
+                    continue
+
+                if index > 0:
+                    samples[case].append(elapsed)
 
     return report(samples, compiler_id, inputs)
 
@@ -171,6 +221,7 @@ def main():
     parser.add_argument("--compiler", default=os.environ.get("CXX", "c++"))
     parser.add_argument("--function", choices=FUNCTIONS)
     parser.add_argument("--mode", choices=("all", *MODES), default="all")
+    parser.add_argument("--input-profile", choices=("all", *PROFILES), default="all")
     parser.add_argument("--inputs", type=positive_int, default=64)
     parser.add_argument("--repetitions", type=positive_int, default=3)
     parser.add_argument("--gcem-include", type=Path, help="Screen GCEM against CCMath for constant initialization.")
@@ -180,10 +231,13 @@ def main():
     if args.gcem_include is not None and not (args.gcem_include / "gcem.hpp").is_file():
         parser.error("--gcem-include must point at a directory containing gcem.hpp")
 
+    modes = probe_modes(args.mode, args.input_profile)
+    if not modes:
+        parser.error("the hard input profile is only available for constant initialization")
+
     compiler = args.compiler
     version = subprocess.check_output([compiler, "-dumpfullversion", "-dumpversion"], text=True).strip()
     compiler_id = f"{Path(compiler).name} {version}"
-    modes = MODES if args.mode == "all" else (args.mode,)
     benchmarks = measure(workloads(args.function), modes, compiler, compiler_id,
                          args.inputs, args.repetitions, args.gcem_include)
 

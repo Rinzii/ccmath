@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+from hard_inputs import hard_profile
 import native_kernels
 
 CPP_TYPES = {
@@ -77,6 +78,7 @@ def load_families(function="", *, families_dir=FAMILIES_DIR, cases=None):
                 row.setdefault("precision", next((t for t in row["inputs"] + row["outputs"] if t in FLOATS), row["inputs"][0]))
                 row.setdefault("oracle", name)
                 row["family"] = path.stem
+                row["hard_profile"] = hard_profile(row)
                 rows.append(row)
 
         if rows:
@@ -163,7 +165,8 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True):
                 return "{{" + ",".join(f"{{sizeof({CPP_TYPES[t]}), {wire_sizes[t]}}}" for t in types) + "}}"
             fields = [json.dumps(row["name"]), json.dumps(row["precision"]),
                       json.dumps(json.dumps(metadata(row), ensure_ascii=True, separators=(",", ":"))[1:-1]),
-                      str(len(row["inputs"])), str(len(row["outputs"])), specs(row["inputs"]), specs(row["outputs"])]
+                      str(len(row["inputs"])), str(len(row["outputs"])), specs(row["inputs"]), specs(row["outputs"]),
+                      "true" if row.get("hard_profile") else "false"]
             if not comparisons:
                 entries.append("{" + ",".join(fields + kernels) + "}")
                 continue

@@ -1,5 +1,7 @@
 from pathlib import Path
 import json
+import math
+import struct
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -74,6 +76,48 @@ class StandardRegistryTest(unittest.TestCase):
             first = generate("ccm::sin")
             generate("ccm::trunc")
             self.assertEqual(generate("ccm::sin"), first)
+
+    def test_deterministic_hard_profiles_have_distinct_in_domain_batches(self):
+        platform = {"ld_digits": 53, "ld_width": 8, "long_width": 8, "fp_constants": {}}
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            cases = ["sin", "sqrt_f32", "log", "exp", "pow", "fma", "hypot", "abs"]
+
+            def build(name):
+                corpus = root / name
+                prepare(corpus, root / "generated", platform, False, cases=cases)
+                manifest = json.loads((corpus / "corpus.json").read_text())
+                return {row["profile"]: (row, (corpus / row["binary_file"]).read_bytes())
+                        for row in manifest["datasets"]}
+
+            profiles = build("first")
+            self.assertEqual(profiles, build("second"))
+            self.assertNotIn("abs_hard", profiles)
+            for case in cases[:-1]:
+                ordinary, hard = (profiles[case + suffix] for suffix in ("_ordinary", "_hard"))
+                self.assertEqual(hard[0]["n"], 4096)
+                self.assertNotEqual(ordinary[0]["binary_sha256"], hard[0]["binary_sha256"])
+                self.assertNotEqual(ordinary[0]["seed"], hard[0]["seed"])
+                scalar = "f" if case == "sqrt_f32" else "d"
+                axes = struct.unpack("<" + scalar * (hard[0]["n"] * hard[0]["arity"]), hard[1])
+                self.assertTrue(all(map(math.isfinite, axes)))
+                self.assertGreater(len(set(axes[:4096])), 256)
+
+            angles = struct.unpack("<4096d", profiles["sin_hard"][1])
+            self.assertTrue(min(angles) < -2**40 and max(angles) > 2**40)
+            roots = struct.unpack("<4096f", profiles["sqrt_f32_hard"][1])
+            self.assertTrue(all(0 < value < 2**-126 for value in roots))
+            log_inputs = struct.unpack("<4096d", profiles["log_hard"][1])
+            self.assertTrue(all(value > 0 for value in log_inputs))
+            self.assertTrue(any(value < 2**-1022 for value in log_inputs))
+            self.assertTrue(any(abs(value - 1) < 1e-12 for value in log_inputs))
+            exp_inputs = struct.unpack("<4096d", profiles["exp_hard"][1])
+            self.assertTrue(all(0 < math.exp(value) < math.inf for value in exp_inputs))
+            self.assertTrue(any(math.exp(value) < 2**-1022 for value in exp_inputs))
+            self.assertTrue(any(math.exp(value) > 2**1022 for value in exp_inputs))
+            power = struct.unpack("<8192d", profiles["pow_hard"][1])
+            self.assertTrue(all(base > 0 and 0 < math.pow(base, exponent) < math.inf
+                                for base, exponent in zip(power[:4096], power[4096:], strict=True)))
 
     def test_expanded_workload_ids_from_separate_catalogs(self):
         with TemporaryDirectory() as directory:

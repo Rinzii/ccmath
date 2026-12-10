@@ -14,7 +14,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.backends.backend_pdf import PdfPages
-from matplotlib.colors import LogNorm, Normalize, SymLogNorm
+from matplotlib.colors import Normalize, SymLogNorm
 from matplotlib.text import Text
 from matplotlib.ticker import FuncFormatter, MaxNLocator
 
@@ -216,6 +216,9 @@ def frame(campaign, title, subtitle, rows=1, columns=1, **options):
     blocks = "1 block" if plan["blocks"] == 1 else f"{plan['blocks']} blocks"
     fig, axes = plt.subplots(rows, columns, figsize=(13.4, 8), layout="constrained", squeeze=False, **options)
     fig.get_layout_engine().set(rect=(0.029, 0.11, 0.942, 0.75), h_pad=0.10, w_pad=0.14)
+    if profile := campaign.get("input_profile"):
+        title = f"{profile}: {title}"
+
     fig.text(0.038, 0.935, title, fontsize=18.5, weight="bold", color=INK)
     fig.text(0.038, 0.894, subtitle, fontsize=8.5, color=MUTED)
 
@@ -265,17 +268,13 @@ def variant_name(group, key):
     return display(key, VARIANTS)
 
 
-def bounds(values, log=False):
-    low, high = min(values), max(values)
-    if log:
-        return low / 1.25, high * 1.25
-
-    low, high = min(0.0, low), max(0.0, high)
+def bounds(values):
+    low, high = min(0.0, min(values)), max(0.0, max(values))
     width = max(high - low, 1e-9)
     return (low - width * 0.06 if low < 0 else 0), high + width * 0.06
 
 
-def shared_limits(campaigns, workload, field, ci, log=False):
+def shared_limits(campaigns, workload, field, ci):
     values = []
     for campaign in campaigns:
         for group in campaign["summary"]["groups"]:
@@ -287,7 +286,7 @@ def shared_limits(campaigns, workload, field, ci, log=False):
                 if item[ci] is not None:
                     values.extend(item[ci])
 
-    return bounds(values, log) if values else None
+    return bounds(values) if values else None
 
 
 def estimates(campaign, campaigns, group):
@@ -303,17 +302,17 @@ def estimates(campaign, campaigns, group):
     timings = group["timings"]
     ax.set_yticks(range(len(timings)), [variant_name(group, t["implementation"]) for t in timings])
     for y, item in enumerate(timings):
+        ax.barh(y, item["mean_ns"], color=BLUE, height=0.64)
         interval(ax, item["ci_ns"], y, INK)
-        ax.plot(item["mean_ns"], y, "o", color=BLUE, markersize=5)
 
-    ax.set_xscale("log")
-    ax.set_xlim(*shared_limits(campaigns, workload, "mean_ns", "ci_ns", log=True))
+    _, high = shared_limits(campaigns, workload, "mean_ns", "ci_ns")
+    ax.set_xlim(0, high)
     ax.xaxis.set_major_formatter(FuncFormatter(format_tick))
     ax.invert_yaxis()
     value_column(ax, [f"{t['mean_ns']:.3g}" for t in timings])
     clean_axis(ax)
     ax.set_title("Mean time per result", loc="left", weight="bold")
-    ax.set_xlabel("Nanoseconds (log scale)")
+    ax.set_xlabel("Nanoseconds")
 
     if contrasts:
         changes = axes[0, 1]
@@ -326,19 +325,14 @@ def estimates(campaign, campaigns, group):
                          markerfacecolor=color if item["test"] else "white", markersize=5)
 
         low, high = shared_limits(campaigns, workload, "change_pct", "ci_pct")
-        wide = high > 200
-        if wide:
-            changes.set_xscale("symlog", linthresh=10)
-        else:
-            changes.xaxis.set_major_locator(MaxNLocator(nbins=5))
-
+        changes.xaxis.set_major_locator(MaxNLocator(nbins=5))
         changes.set_xlim(max(low, -100), high)
         changes.xaxis.set_major_formatter(FuncFormatter(format_tick))
         changes.axvline(0, color=MUTED, linewidth=1, zorder=1)
         changes.invert_yaxis()
         value_column(changes, [">-100%" if -100 < c["change_pct"] < -99.95 else f"{c['change_pct']:+,.1f}%" for c in contrasts])
         clean_axis(changes)
-        changes.set_xlabel("Change in time (%)" + (", linear within +/-10%, log beyond" if wide else ""))
+        changes.set_xlabel("Change in time (%)")
         changes.set_title("Change versus reference", loc="left", weight="bold")
         fig.text(0.038, 0.07, "Negative is faster. Filled points mark planned tests, open points mark descriptive comparisons.",
                  fontsize=8, color=MUTED)
@@ -471,7 +465,7 @@ def timing_matrix(campaign, precision, groups, scale):
     columns = [textwrap.fill(signature(campaign, g), 22, break_long_words=False) if any(t.get("symbol") for t in g["timings"])
                else textwrap.fill(display(g["workload"], WORKLOADS), 14) for g in groups]
     return heatmap(campaign, f"Elapsed time by workload ({display(precision, PRECISIONS)})",
-                   "Dash = unmeasured.", variants, columns, values, labels, scale, "Blues", "Mean ns / result (log scale)")
+                   "Dash = unmeasured.", variants, columns, values, labels, scale, "Blues", "Mean ns / result")
 
 
 def accuracy_matrices(campaign, precision, rows, limits):
@@ -603,9 +597,9 @@ def api_overview(campaign, inventory, reference, unavailable):
         ax.set_ylim(len(families) - 0.5, -0.5)
         clean_axis(ax)
 
-    elapsed.set_xscale("log")
+    elapsed.set_xlim(left=0)
     elapsed.xaxis.set_major_formatter(FuncFormatter(format_tick))
-    elapsed.set_xlabel("Mean elapsed time per CCMath result (ns, log scale)")
+    elapsed.set_xlabel("Mean elapsed time per CCMath result (ns)")
     value_column(elapsed, elapsed_labels, "Median (ns/result)")
     extremes = [f"{signature(campaign, group).split(' returns ')[0]}  {public['mean_ns']:.3g} ns"
                 for _, group, public, _ in slowest]
@@ -616,10 +610,10 @@ def api_overview(campaign, inventory, reference, unavailable):
     if reference:
         change = axes[0, 1]
         change.axvline(1, color=MUTED, linewidth=1, zorder=1)
-        change.set_xscale("log")
+        change.set_xlim(left=0)
         change.xaxis.set_major_formatter(FuncFormatter(format_tick))
         change.set_yticklabels([])
-        change.set_xlabel(f"CCMath time / {peer} time (log scale)")
+        change.set_xlabel(f"CCMath time / {peer} time")
         value_column(change, ratio_labels, "Median ratio")
         note = "Below 1, CCMath is faster."
 
@@ -648,11 +642,11 @@ def largest_changes(campaign, ranked, peer):
 
     ax.set_yticks(range(len(ranked)), [signature(campaign, group) for _, group, _, _ in ranked], fontsize=9)
     ax.invert_yaxis()
-    ax.set_xscale("log")
+    ax.set_xlim(left=0)
     ax.xaxis.set_major_formatter(FuncFormatter(format_tick))
     ax.axvline(1, linewidth=1, color=MUTED, zorder=1)
     value_column(ax, [f"{public_time_ratio(entry):.3g}x" for entry in ranked], "Time ratio")
-    ax.set_xlabel(f"CCMath time / {peer_label} time (log scale, below 1 is faster)")
+    ax.set_xlabel(f"CCMath time / {peer_label} time (below 1 is faster)")
     clean_axis(ax)
     return fig
 
@@ -775,6 +769,20 @@ def pages(campaign, campaigns, workloads=(), symbols=()):
                   (not symbols or any(t.get("symbol") in symbols for t in g["timings"]))]
         require(groups, "No measured groups match the requested selection")
 
+    hard = [g for g in groups if g["workload"].endswith("_hard")]
+    if not hard:
+        yield from workload_pages(campaign, campaigns, groups, detailed)
+        return
+
+    common = [g for g in groups if not g["workload"].endswith("_hard")]
+    if common:
+        yield from workload_pages(campaign | {"input_profile": "Common inputs"}, campaigns, common, detailed)
+
+    for kind, figure in workload_pages(campaign | {"input_profile": "Hard inputs"}, campaigns, hard, detailed, hard=True):
+        yield f"hard-{kind}", figure
+
+
+def workload_pages(campaign, campaigns, groups, detailed, hard=False):
     if not detailed and len(groups) > 20 and all(any(t.get("symbol") for t in g["timings"]) for g in groups):
         references = campaign["model"].get("timing_references", ["std"])
         available = {c["reference"] for g in groups for c in g["contrasts"] if c["candidate"] == "ccmath_public"}
@@ -796,13 +804,13 @@ def pages(campaign, campaigns, workloads=(), symbols=()):
             yield "block-order", fig
 
         if campaign["accuracy"] is not None:
-            for scope in ("timed", "edge"):
-                yield f"accuracy-{scope}", api_accuracy(campaign, inventory, scope)
+            yield "accuracy-timed", api_accuracy(campaign, inventory, "timed")
+            if not hard:
+                yield "accuracy-edge", api_accuracy(campaign, inventory, "edge")
 
         return
 
-    times = [t["mean_ns"] for c in campaigns for g in c["summary"]["groups"] for t in g["timings"]]
-    scale = LogNorm(min(times) / 1.01, max(times) * 1.01)
+    scale = Normalize(0, max(t["mean_ns"] for g in groups for t in g["timings"]))
     accuracy = [r for c in campaigns if c["accuracy"] is not None for r in c["accuracy"]["rows"]]
     limits = {
         "max_ulp": max(1, max((r["max_ulp"] or 0 for r in accuracy), default=0)),
@@ -828,9 +836,9 @@ def pages(campaign, campaigns, workloads=(), symbols=()):
             continue
 
         rows = [r for r in campaign["accuracy"]["rows"] if r["precision"] == precision]
-        if detailed:
+        if detailed or campaign.get("input_profile"):
             chosen = {g["workload"] for g in matching}
-            edges = {w.removesuffix("_ordinary") + "_edges" for w in chosen}
+            edges = {w.removesuffix("_ordinary") + "_edges" for w in chosen} if not hard else set()
             if chosen & {"ordinary", "large_exponents", "wide_range", "integer_exponents"}:
                 edges.add("accuracy_edges")
 

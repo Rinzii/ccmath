@@ -107,6 +107,32 @@ class PlotTest(unittest.TestCase):
         legacy = group | {"workload": "ordinary", "timings": [{}]}
         self.assertEqual(plot.signature({"cases": {}}, legacy), "Ordinary powers (binary64)")
 
+    def test_common_and_hard_runtime_pages_have_distinct_linear_charts(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            directory = Path(scratch)
+            fixture(directory)
+            campaign = plot.load_campaign(directory)
+            common = campaign["summary"]["groups"][0]
+            hard = common | {"workload": "ordinary_hard"}
+            campaign["summary"]["groups"].append(hard)
+            campaign["accuracy"] = None
+
+            profiles = []
+            for kind, figure in plot.pages(campaign, [campaign]):
+                try:
+                    if kind.endswith("timing-overview"):
+                        profiles.append(figure.texts[0].get_text().split(":", 1)[0])
+                        self.assertEqual(figure.axes[0].images[0].norm.vmin, 0)
+                    elif kind.endswith("estimates"):
+                        elapsed = figure.axes[0]
+                        self.assertEqual(elapsed.get_xscale(), "linear")
+                        self.assertEqual(elapsed.get_xlim()[0], 0)
+                        self.assertEqual(len(elapsed.patches), 2)
+                finally:
+                    plot.plt.close(figure)
+
+            self.assertEqual(profiles, ["Common inputs", "Hard inputs"])
+
     def test_archived_extension_only_campaign_has_no_math_figures(self):
         with tempfile.TemporaryDirectory() as scratch:
             directory = Path(scratch)

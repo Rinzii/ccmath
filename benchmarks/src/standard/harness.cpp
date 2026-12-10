@@ -20,6 +20,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace
@@ -70,14 +71,28 @@ namespace
 		NativeKernel native{};
 		std::string references{"{}"};
 		Kernel header{};
+		std::string_view profile{"ordinary"};
 	};
+
+	std::string workload_name(const Function & function, std::string_view profile)
+	{
+		std::string name{function.name};
+		name += '_';
+		name += profile;
+		return name;
+	}
+
+	std::string timing_prefix(const Function & function, std::string_view profile)
+	{
+		return std::string("standard/") + function.precision + '/' + workload_name(function, profile) + '/';
+	}
 
 	std::vector<Row> timing_rows()
 	{
 		std::vector<Row> rows;
 		for (const auto & function : std::span(functions, function_count))
 		{
-			const auto prefix = std::string("standard/") + function.precision + '/' + function.name + "_ordinary/";
+			const auto prefix = timing_prefix(function, "ordinary");
 			const auto begin  = rows.size();
 			rows.push_back({prefix + "ccmath_public", &function, "ccmath_public", "public API"});
 #ifdef CCM_BENCHMARK_COMPARISONS
@@ -149,6 +164,19 @@ namespace
 				rows[i].references = references.str();
 			}
 #endif
+
+			if (function.hard_inputs)
+			{
+				const auto hard_prefix = timing_prefix(function, "hard");
+				const auto end{rows.size()};
+				for (auto i = begin; i < end; ++i)
+				{
+					Row row{rows[i]};
+					row.name.assign(hard_prefix).append(row.variant);
+					row.profile = "hard";
+					rows.push_back(std::move(row));
+				}
+			}
 		}
 
 		return rows;
@@ -259,7 +287,7 @@ namespace
 		const char * separator = "";
 		for (const auto & row : rows)
 		{
-			const auto workload = std::string(row.function->name) + "_ordinary";
+			const auto workload = workload_name(*row.function, row.profile);
 			const auto path		= corpus_directory / (prefix(*row.function, workload) + ".bin");
 			std::cout << separator << "{\"name\":" << std::quoted(ccm::bench::reported_name(row)) << ",\"precision\":" << std::quoted(row.function->precision)
 					  << ",\"workload\":" << std::quoted(workload) << ",\"variant\":" << std::quoted(row.variant)
@@ -313,9 +341,15 @@ namespace
 											{
 												return row.function == &function;
 											});
-			for (bool timed : {true, false})
+			for (const std::string_view profile : {"ordinary", "edges", "hard"})
 			{
-				const auto workload	  = std::string(function.name) + (timed ? "_ordinary" : "_edges");
+				if (profile == "hard" && !function.hard_inputs)
+				{
+					continue;
+				}
+
+				const bool timed{profile != "edges"};
+				const auto workload	  = workload_name(function, profile);
 				const auto stem		  = prefix(function, workload);
 				auto dataset		  = load(function, workload, timed);
 				const auto input_name = stem + ".inputs.bin";
@@ -334,7 +368,7 @@ namespace
 				const char * variant_separator = "";
 				for (const auto & row : rows)
 				{
-					if (row.function != &function)
+					if (row.function != &function || row.profile != (timed ? profile : "ordinary"))
 					{
 						continue;
 					}
@@ -380,7 +414,7 @@ namespace
 
 	void measure(benchmark::State & state, const Row & row)
 	{
-		auto dataset = load(*row.function, std::string(row.function->name) + "_ordinary", true);
+		auto dataset = load(*row.function, workload_name(*row.function, row.profile), true);
 		ccm::bench::check_environment();
 		run_kernel(row,
 				   dataset,

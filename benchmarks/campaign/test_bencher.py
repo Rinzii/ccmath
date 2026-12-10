@@ -3,7 +3,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from bencher import plan
+from bencher import benchmark_filter, plan
 
 
 class BencherJobs(unittest.TestCase):
@@ -70,6 +70,53 @@ class BencherJobs(unittest.TestCase):
             selected = [name for binary, prefix in jobs for name in list_cases(directory / binary, prefix)]
             self.assertCountEqual(selected, names[standard][2:] + names[power][2:] + names[legacy])
 
+    def test_input_profiles_keep_common_and_hard_batches_separate(self):
+        with TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            standard = directory / "ccm_benchmark_standard"
+            power = directory / "ccm_benchmark_pow_study"
+            legacy = directory / "ccm_benchmark_sqrt"
+            for binary in (standard, power, legacy):
+                binary.touch(mode=0o755)
+
+            common = {standard: ["standard/f32/cos_ordinary", "standard/f32/sin_ordinary"],
+                      power: ["pow/f32/ordinary", "pow/f32/integer_exponents", "pow/f32/fixed_3"]}
+            hard = {standard: ["standard/f32/cos_hard", "standard/f32/sin_hard"],
+                    power: ["pow/f32/wide_range", "pow/f32/large_exponents"]}
+            names = {binary: [f"{workload}/{provider}/real_time" for workload in common[binary] + hard[binary]
+                              for provider in ("ccmath_public", "openlibm")] for binary in common}
+            names[standard].append("standard/f32/exp_hard/ccmath_public/real_time")
+            names[legacy] = ["BM_sqrt_ccm/8/real_time"]
+
+            def list_cases(binary, prefix=""):
+                return [name for name in names[binary] if name.startswith(prefix)]
+
+            with patch("bencher.list_cases", side_effect=list_cases):
+                common_jobs = plan(directory, "all", require_peer=True, input_profile="common")
+                hard_jobs = plan(directory, "all", require_peer=True, input_profile="hard")
+                all_jobs = plan(directory, "all", require_peer=True)
+                unpaired_jobs = plan(directory, "standard", input_profile="hard")
+
+            self.assertCountEqual(all_jobs, common_jobs + hard_jobs)
+            for jobs, workloads in ((common_jobs, common), (hard_jobs, hard)):
+                prefix, = (prefix for binary, prefix in jobs if binary == standard.name)
+                self.assertEqual(prefix, tuple(workload + "/" for workload in workloads[standard]))
+                self.assertEqual(benchmark_filter(prefix), "^(" + "|".join(prefix) + ")")
+
+            self.assertCountEqual([name for binary, prefix in unpaired_jobs
+                                   for name in list_cases(directory / binary, prefix)],
+                                  [name for name in names[standard] if "_hard/" in name])
+            self.assertIn((legacy.name, ""), common_jobs)
+            for jobs, workloads in ((common_jobs, common), (hard_jobs, hard)):
+                selected = [name.rsplit("/", 2)[0] for binary, prefix in jobs if binary != legacy.name
+                            for name in list_cases(directory / binary, prefix)]
+                self.assertCountEqual(selected, [workload for cases in workloads.values()
+                                                 for workload in cases for _ in range(2)])
+
+    def test_packed_filters_escape_and_anchor_workload_prefixes(self):
+        self.assertEqual(benchmark_filter(("standard/f64/sin+1/", "standard/f64/cos.1/")),
+                         r"^(standard/f64/sin\+1/|standard/f64/cos\.1/)")
+
     def test_comparison_plan_can_be_empty(self):
         with TemporaryDirectory() as tmp:
             directory = Path(tmp)
@@ -100,7 +147,7 @@ class BencherJobs(unittest.TestCase):
             for suffix in ("pow_study", "standard"):
                 (directory / f"ccm_benchmark_{suffix}").touch(mode=0o755)
 
-            for names in ([], ["same"]):
+            for names in ([], ["standard/f32/sin_ordinary/ccmath_public/real_time"]):
                 with self.subTest(names=names), patch("bencher.list_cases", return_value=names):
                     with self.assertRaises(ValueError):
                         plan(directory, "all")

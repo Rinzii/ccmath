@@ -25,6 +25,12 @@ on:
         options: ['off', runtime, constant-init, both]
         default: 'off'
         required: true
+      input_profile:
+        description: Input profile for Bencher measurements
+        type: choice
+        options: [all, common, hard]
+        default: all
+        required: true
       study:
         description: Native timing study
         type: choice
@@ -59,6 +65,7 @@ jobs:
     env:
       BENCHER_PROJECT: ${{ vars.BENCHER_PROJECT }}
       BUILD_DIR: /opt/ccmath-bencher-build
+      INPUT_PROFILE: ${{ inputs.input_profile }}
       RUN_RUNTIME: ${{ inputs.measurements == 'bencher' || inputs.measurements == 'both' }}
       RUN_COMPILE: ${{ inputs.measurements == 'compile' || inputs.compile_measurements != 'off' }}
     steps:
@@ -94,11 +101,18 @@ jobs:
 
       - name: Validate compiler benchmark scope
         if: env.RUN_COMPILE == 'true'
+        env:
+          COMPILE_MEASUREMENTS: ${{ inputs.compile_measurements }}
         run: |
           case "$FUNCTION" in
             ''|ccm::pow|ccm::sqrt|ccm::sin|ccm::cos) ;;
             *) echo 'Compiler benchmarks cover ccm::pow, ccm::sqrt, ccm::sin and ccm::cos.' >&2; exit 1 ;;
           esac
+
+          if [[ $INPUT_PROFILE == hard && $COMPILE_MEASUREMENTS == runtime ]]; then
+            echo 'Runtime compilation does not evaluate benchmark inputs. Select common or all.' >&2
+            exit 1
+          fi
 
       - name: Install packaging tools and comparison libraries
         env:
@@ -171,8 +185,29 @@ jobs:
             selection+=(--require-peer)
           fi
 
-          python3 benchmarks/campaign/bencher.py "$BUILD_DIR/benchmarks" --suite "$SUITE" "${selection[@]}" > "$RUNNER_TEMP/batches.json"
+          python3 benchmarks/campaign/bencher.py "$BUILD_DIR/benchmarks" \
+            --suite "$SUITE" --input-profile "$INPUT_PROFILE" "${selection[@]}" > "$RUNNER_TEMP/batches.json"
           bash benchmarks/campaign/bencher_image.sh "$BUILD_DIR/benchmarks" "$RUNNER_TEMP/bencher-image"
+
+      - name: Capture math library output values on the build host
+        if: env.RUN_RUNTIME == 'true' && inputs.comparisons && inputs.suite != 'pow'
+        run: |
+          binary="$BUILD_DIR/benchmarks/ccm_benchmark_standard"
+          evidence="$RUNNER_TEMP/libm-outputs"
+          mkdir -p "$evidence"
+          "$binary" --dump "$evidence/values"
+          "$binary" --describe > "$evidence/registration.json"
+          sha256sum "$binary" > "$evidence/binary.sha256"
+          bash benchmarks/campaign/bencher_hardware.sh true > "$evidence/build-host.txt"
+
+      - name: Save math library output values and registry
+        if: env.RUN_RUNTIME == 'true' && inputs.comparisons && inputs.suite != 'pow'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: libm-outputs-${{ inputs.suite }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/libm-outputs
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Prepare compiler benchmark image
         if: env.RUN_COMPILE == 'true'
@@ -226,11 +261,13 @@ jobs:
             filter=$(jq -r '.filter' <<< "$batch")
             bencher run --project "$BENCHER_PROJECT" --branch "$GITHUB_REF_NAME" --hash "$GITHUB_SHA" \
               --spec intel-v1 --adapter cpp_google --image "$image" --job-timeout 300 \
-              --threshold-measure latency --threshold-metric mean --threshold-test t_test \
+              --threshold-measure latency --threshold-metric median --threshold-test t_test \
               --threshold-max-sample-size 30 --threshold-upper-boundary 0.99 \
               --entrypoint /bin/sh --file /tmp/benchmark.json -- \
               "$hardware_report" "$BUILD_DIR/benchmarks/$binary" \
-              "--benchmark_filter=$filter" --benchmark_min_time=0.05s \
+              "--benchmark_filter=$filter" --benchmark_min_time=0.05s --benchmark_min_warmup_time=0.01 \
+              --benchmark_repetitions=9 --benchmark_enable_random_interleaving=true \
+              --benchmark_display_aggregates_only=true \
               --benchmark_out=/tmp/benchmark.json --benchmark_out_format=json
           done < "$RUNNER_TEMP/batches.jsonl"
 
@@ -261,11 +298,12 @@ jobs:
           results=/tmp/compile-benchmark.json
           bencher run --project "$BENCHER_PROJECT" --branch "$GITHUB_REF_NAME" --hash "$GITHUB_SHA" \
             --spec intel-v1 --adapter json --image "$image" --job-timeout 300 \
-            --threshold-measure latency --threshold-metric mean --threshold-test t_test \
+            --threshold-measure latency --threshold-metric median --threshold-test t_test \
             --threshold-max-sample-size 30 --threshold-upper-boundary 0.99 \
             --entrypoint /bin/sh --file "$results" -- \
             "$source/bencher_hardware.sh" /usr/local/bin/python3 "$source/compile_bench.py" \
-            --compiler /usr/bin/g++ --output "$results" --mode "$mode" "${selection[@]}"
+            --compiler /usr/bin/g++ --output "$results" --mode "$mode" --repetitions 7 \
+            --input-profile "$INPUT_PROFILE" "${selection[@]}"
 
   native:
     name: Native benchmarks (${{ inputs.suite }})
