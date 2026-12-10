@@ -8,6 +8,7 @@ option(CCM_BENCH_POWER "Enable power benchmarks" OFF)
 option(CCM_BENCH_NEAREST "Enable nearest benchmarks" ON)
 option(CCM_BENCH_ALL "Enable all benchmarks" OFF)
 option(CCM_BENCHMARK_COMPARISONS "Benchmark comparisons with external math libraries" ON)
+option(CCM_BENCHMARK_GCEM "Benchmark GCEM runtime comparisons" OFF)
 
 if (CMAKE_BUILD_TYPE STREQUAL "Debug")
     set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Build type" FORCE)

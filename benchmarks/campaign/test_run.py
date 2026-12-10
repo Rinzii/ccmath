@@ -48,11 +48,15 @@ class BlockTests(unittest.TestCase):
                 self.assertEqual({(p["candidate"], p["reference"]) for p in contrasts(names) if p["test"]},
                                  {("ccmath_public", other) for other in names[1:]})
 
-    def test_old_runtime_oracles_are_not_scheduled(self):
-        obsolete = [{**self.cases[0], "variant": name, "name": f"pow/f64/ordinary/{name}/real_time"}
-                    for name in ("mpfr", "gcem", "gcem_integer")]
-        group, = group_cases({**self.model, "cases": self.cases + obsolete}, self.inputs, None, None)
-        self.assertEqual([case["implementation"] for case in group["cases"]], ["ccmath_generic", "openlibm"])
+    def test_enabled_gcem_is_scheduled_without_formal_contrasts(self):
+        peers = [{**self.cases[0], "variant": name, "name": f"pow/f64/ordinary/{name}/real_time"}
+                 for name in ("mpfr", "gcem", "gcem_integer")]
+        group, = group_cases({**self.model, "cases": self.cases + peers}, self.inputs, None, None)
+        self.assertEqual([case["implementation"] for case in group["cases"]],
+                         ["ccmath_generic", "openlibm", "gcem", "gcem_integer"])
+        self.assertEqual({pair["reference"] for pair in group["contrasts"] if pair["test"]}, {"openlibm"})
+        public_pairs = contrasts(["ccmath_public", "ccmath_generic", "gcem"])
+        self.assertIn({"candidate": "ccmath_public", "reference": "gcem", "test": False}, public_pairs)
 
     def test_disabled_comparisons_preserve_both_checkout_rows(self):
         cases = [{**case, "variant": name, "name": name + "/real_time"}

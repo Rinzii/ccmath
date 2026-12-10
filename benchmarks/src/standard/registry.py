@@ -120,12 +120,16 @@ def write_kernel(row, variant, body, prelude=()):
     return declaration + ";", implementation
 
 
-def generate_kernels(families, directory, wire_sizes, comparisons=True):
+def generate_kernels(families, directory, wire_sizes, comparisons=True, *, gcem=False):
     if comparisons:
         from header_kernels import header_call
     entries = []
     declarations = []
     builtin_guards = {}
+    header_libraries = (("boost_math", "CCM_BENCH_HAS_BOOST"),)
+    if gcem:
+        header_libraries += (("gcem", "CCM_BENCH_HAS_GCEM"),)
+
     for family, rows in families.items():
         if any(extension_workload(row) for row in rows):
             raise ValueError(f"Extension workloads are outside the public math benchmark catalog: {family}")
@@ -134,7 +138,6 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True):
                     "limits", "numeric", "type_traits", "utility"}
         for row in rows:
             includes.update(row.get("headers", []))
-        header_libraries = (("boost_math", "CCM_BENCH_HAS_BOOST"),)
         header_calls = {}
         header_includes = []
         if comparisons:

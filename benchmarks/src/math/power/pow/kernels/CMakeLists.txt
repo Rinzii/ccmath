@@ -78,6 +78,12 @@ if (CCM_BENCHMARK_COMPARISONS)
   pow_kernel(add_control "addition control" ADD RUNTIME)
   pow_kernel(multiply "fixed multiplication chain" MULTIPLY FIXED)
   pow_kernel(boost_math "integer exponent template" BOOST FIXED DEPENDENCY BOOST)
+
+  if (CCM_BENCHMARK_GCEM)
+    pow_kernel(gcem "strict generic" GCEM RUNTIME FIXED DEPENDENCY GCEM)
+    pow_kernel(gcem_integer "integer exponent overload" GCEM_INTEGER FIXED DEPENDENCY GCEM)
+  endif ()
+
   pow_kernel(libmvec_sse2 "explicit SIMD 128-bit" VECTOR RUNTIME ISA sse2 BYTES 16 FLOAT_SYMBOL _ZGVbN4vv_powf DOUBLE_SYMBOL _ZGVbN2vv_pow)
   pow_kernel(libmvec_avx2 "explicit SIMD 256-bit" VECTOR RUNTIME FIXED ISA avx2 BYTES 32 FLOAT_SYMBOL _ZGVdN8vv_powf DOUBLE_SYMBOL _ZGVdN4vv_pow)
   pow_kernel(libmvec_avx512 "explicit SIMD 512-bit" VECTOR RUNTIME FIXED ISA avx512f BYTES 64 FLOAT_SYMBOL _ZGVeN16vv_powf DOUBLE_SYMBOL _ZGVeN8vv_pow)

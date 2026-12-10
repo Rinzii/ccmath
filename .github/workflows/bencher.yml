@@ -31,6 +31,12 @@ on:
         options: [all, common, hard]
         default: all
         required: true
+      runtime_providers:
+        description: Runtime comparison groups on Bencher
+        type: choice
+        options: [all, peers, gcem]
+        default: all
+        required: true
       study:
         description: Native timing study
         type: choice
@@ -66,6 +72,7 @@ jobs:
       BENCHER_PROJECT: ${{ vars.BENCHER_PROJECT }}
       BUILD_DIR: /opt/ccmath-bencher-build
       INPUT_PROFILE: ${{ inputs.input_profile }}
+      RUNTIME_PROVIDERS: ${{ inputs.runtime_providers }}
       RUN_RUNTIME: ${{ inputs.measurements == 'bencher' || inputs.measurements == 'both' }}
       RUN_COMPILE: ${{ inputs.measurements == 'compile' || inputs.compile_measurements != 'off' }}
     steps:
@@ -134,6 +141,16 @@ jobs:
         env:
           COMPARISONS: ${{ inputs.comparisons && 'ON' || 'OFF' }}
         run: |
+          gcem=OFF
+          if [[ $COMPARISONS == ON && $RUNTIME_PROVIDERS != peers ]]; then
+            gcem=ON
+          fi
+
+          if [[ $RUNTIME_PROVIDERS == gcem && $gcem == OFF ]]; then
+            echo 'GCEM-only runtime benchmarks require comparisons to be enabled.' >&2
+            exit 1
+          fi
+
           case "$SUITE" in
             standard)
               target=ccm_benchmark_standard
@@ -161,7 +178,7 @@ jobs:
             -DCCMATH_BUILD_TESTS=OFF \
             -DCCMATH_BUILD_BENCHMARKS=ON \
             -DCCM_BENCH_NEAREST=OFF \
-            -DCCM_BENCHMARK_COMPARISONS="$COMPARISONS" "${modules[@]}"
+            -DCCM_BENCHMARK_COMPARISONS="$COMPARISONS" -DCCM_BENCHMARK_GCEM="$gcem" "${modules[@]}"
           cmake --build "$BUILD_DIR" --target "$target" --parallel
 
       - name: Check public function coverage
@@ -185,8 +202,18 @@ jobs:
             selection+=(--require-peer)
           fi
 
-          python3 benchmarks/campaign/bencher.py "$BUILD_DIR/benchmarks" \
-            --suite "$SUITE" --input-profile "$INPUT_PROFILE" "${selection[@]}" > "$RUNNER_TEMP/batches.json"
+          scopes=(peers)
+          if [[ $RUNTIME_PROVIDERS == gcem ]]; then
+            scopes=(gcem)
+          elif [[ $RUNTIME_PROVIDERS == all && $COMPARISONS == true ]]; then
+            scopes+=(gcem)
+          fi
+
+          for scope in "${scopes[@]}"; do
+            python3 benchmarks/campaign/bencher.py "$BUILD_DIR/benchmarks" \
+              --suite "$SUITE" --input-profile "$INPUT_PROFILE" --provider-scope "$scope" \
+              "${selection[@]}"
+          done | jq -cs 'add[]' > "$RUNNER_TEMP/batches.jsonl"
           bash benchmarks/campaign/bencher_image.sh "$BUILD_DIR/benchmarks" "$RUNNER_TEMP/bencher-image"
 
       - name: Capture math library output values on the build host
@@ -211,8 +238,6 @@ jobs:
 
       - name: Prepare compiler benchmark image
         if: env.RUN_COMPILE == 'true'
-        env:
-          COMPILE_MEASUREMENTS: ${{ inputs.compile_measurements }}
         run: |
           base=docker://docker.io/library/python@sha256:ca81d035cacccd636ec15c9b31e027828f4f0ffa41b3fd360dd673c556b3d2b9
           layout="$RUNNER_TEMP/compiler-image"
@@ -222,17 +247,15 @@ jobs:
           cp -R include "$source/"
           cp -R benchmarks/src/standard "$source/benchmarks/src/"
           cp benchmarks/campaign/{compile_bench.py,bencher_hardware.sh} "$source/benchmarks/campaign/"
-          if [[ $COMPILE_MEASUREMENTS != runtime ]]; then
-            gcem="$RUNNER_TEMP/gcem"
-            mkdir -p "$gcem" "$source/third-party/gcem"
-            archive="$RUNNER_TEMP/gcem.tar.gz"
-            curl --fail --silent --show-error --location --retry 3 \
-              https://codeload.github.com/kthohr/gcem/tar.gz/012ae73c6d0a2cb09ffe86475f5c6fba3926e200 \
-              --output "$archive"
-            printf '%s  %s\n' 34ab0ee87a9eb26d3087fa9b49c2572ea8ee03db0c9705b83648301a3a3fc172 "$archive" | sha256sum --check
-            tar --extract --gzip --file "$archive" --strip-components=1 --directory "$gcem"
-            cp -R "$gcem/include" "$gcem/LICENSE" "$gcem/NOTICE.txt" "$source/third-party/gcem/"
-          fi
+          gcem="$RUNNER_TEMP/gcem"
+          mkdir -p "$gcem" "$source/third-party/gcem"
+          archive="$RUNNER_TEMP/gcem.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://codeload.github.com/kthohr/gcem/tar.gz/012ae73c6d0a2cb09ffe86475f5c6fba3926e200 \
+            --output "$archive"
+          printf '%s  %s\n' 34ab0ee87a9eb26d3087fa9b49c2572ea8ee03db0c9705b83648301a3a3fc172 "$archive" | sha256sum --check
+          tar --extract --gzip --file "$archive" --strip-components=1 --directory "$gcem"
+          cp -R "$gcem/include" "$gcem/LICENSE" "$gcem/NOTICE.txt" "$source/third-party/gcem/"
 
           skopeo copy --format oci "$base" "oci:$layout:benchmarks"
           tar -C "$staging" --create --file=- --owner=0 --group=0 opt/ccmath |
@@ -255,11 +278,17 @@ jobs:
           skopeo copy "oci:$RUNNER_TEMP/bencher-image:benchmarks" "docker://registry.bencher.dev/$image"
 
           hardware_report=$(realpath "$GITHUB_WORKSPACE/benchmarks/campaign/bencher_hardware.sh")
-          jq -c '.[]' "$RUNNER_TEMP/batches.json" > "$RUNNER_TEMP/batches.jsonl"
           while IFS= read -r batch; do
             binary=$(jq -r '.binary' <<< "$batch")
             filter=$(jq -r '.filter' <<< "$batch")
+            scope=$(jq -r '.scope' <<< "$batch")
+            testbed=intel-v1
+            if [[ $scope == gcem ]]; then
+              testbed=intel-v1-gcem
+            fi
+
             bencher run --project "$BENCHER_PROJECT" --branch "$GITHUB_REF_NAME" --hash "$GITHUB_SHA" \
+              --testbed "$testbed" \
               --spec intel-v1 --adapter cpp_google --image "$image" --job-timeout 300 \
               --threshold-measure latency --threshold-metric median --threshold-test t_test \
               --threshold-max-sample-size 30 --threshold-upper-boundary 0.99 \
@@ -277,18 +306,9 @@ jobs:
           BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
           COMPILE_MEASUREMENTS: ${{ inputs.compile_measurements }}
         run: |
-          mode="$COMPILE_MEASUREMENTS"
-          if [[ $mode == off || $mode == both ]]; then
-            mode=all
-          fi
-
           selection=()
           if [[ -n $FUNCTION ]]; then
             selection+=(--function "$FUNCTION")
-          fi
-
-          if [[ $mode != runtime ]]; then
-            selection+=(--gcem-include /opt/ccmath/third-party/gcem/include)
           fi
 
           image="$BENCHER_PROJECT:compile-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
@@ -296,14 +316,31 @@ jobs:
 
           source=/opt/ccmath/benchmarks/campaign
           results=/tmp/compile-benchmark.json
-          bencher run --project "$BENCHER_PROJECT" --branch "$GITHUB_REF_NAME" --hash "$GITHUB_SHA" \
-            --spec intel-v1 --adapter json --image "$image" --job-timeout 300 \
-            --threshold-measure latency --threshold-metric median --threshold-test t_test \
-            --threshold-max-sample-size 30 --threshold-upper-boundary 0.99 \
-            --entrypoint /bin/sh --file "$results" -- \
-            "$source/bencher_hardware.sh" /usr/local/bin/python3 "$source/compile_bench.py" \
-            --compiler /usr/bin/g++ --output "$results" --mode "$mode" --repetitions 7 \
-            --input-profile "$INPUT_PROFILE" "${selection[@]}"
+          compile_benchmark() {
+            local mode=$1 profile=$2
+            bencher run --project "$BENCHER_PROJECT" --branch "$GITHUB_REF_NAME" --hash "$GITHUB_SHA" \
+              --spec intel-v1 --adapter json --image "$image" --job-timeout 300 \
+              --threshold-measure latency --threshold-metric median --threshold-test t_test \
+              --threshold-max-sample-size 30 --threshold-upper-boundary 0.99 \
+              --entrypoint /bin/sh --file "$results" -- \
+              "$source/bencher_hardware.sh" /usr/local/bin/python3 "$source/compile_bench.py" \
+              --compiler /usr/bin/g++ --output "$results" --mode "$mode" --repetitions 7 \
+              --input-profile "$profile" --gcem-include /opt/ccmath/third-party/gcem/include "${selection[@]}"
+          }
+
+          if [[ $COMPILE_MEASUREMENTS != constant-init && $INPUT_PROFILE != hard ]]; then
+            compile_benchmark runtime common
+          fi
+
+          if [[ $COMPILE_MEASUREMENTS != runtime ]]; then
+            if [[ $INPUT_PROFILE != hard ]]; then
+              compile_benchmark constant-init common
+            fi
+
+            if [[ $INPUT_PROFILE != common ]]; then
+              compile_benchmark constant-init hard
+            fi
+          fi
 
   native:
     name: Native benchmarks (${{ inputs.suite }})
@@ -312,6 +349,7 @@ jobs:
     timeout-minutes: 360
     env:
       INCLUDE_GCC: ${{ inputs.include_gcc }}
+      GCEM: ${{ inputs.comparisons && inputs.runtime_providers != 'peers' }}
     steps:
       - *validate-scope
       - *checkout-ccmath
@@ -373,6 +411,10 @@ jobs:
 
           if [[ $COMPARISONS != true ]]; then
             options+=(--no-comparisons)
+          fi
+
+          if [[ $GCEM == true ]]; then
+            options+=(--cmake-arg=-DCCM_BENCHMARK_GCEM=ON)
           fi
 
           if /lib64/ld-linux-x86-64.so.2 --help | grep -F 'x86-64-v3 (supported, searched)' > /dev/null; then

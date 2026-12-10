@@ -113,6 +113,59 @@ class BencherJobs(unittest.TestCase):
                 self.assertCountEqual(selected, [workload for cases in workloads.values()
                                                  for workload in cases for _ in range(2)])
 
+    def test_gcem_jobs_select_only_paired_ccmath_and_gcem_cases(self):
+        with TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            standard = directory / "ccm_benchmark_standard"
+            power = directory / "ccm_benchmark_pow_study"
+            legacy = directory / "ccm_benchmark_sqrt"
+            for binary in (standard, power, legacy):
+                binary.touch(mode=0o755)
+
+            standard_workloads = {
+                "sin_ordinary": ("ccmath_public", "ccmath_builtin", "gcem", "openlibm"),
+                "cos_ordinary": ("ccmath_public", "gcem"),
+                "sin_hard": ("ccmath_public", "gcem", "gcem_extension", "openlibm"),
+                "cos_hard": ("ccmath_public", "gcem_extension", "openlibm"),
+                "abs_ordinary": ("gcem",),
+            }
+            names = {standard: [f"standard/f32/{workload}/{provider}/real_time"
+                                for workload, providers in standard_workloads.items() for provider in providers],
+                     power: [f"pow/f32/fixed_3/{provider}/real_time"
+                             for provider in ("ccmath_public", "gcem", "gcem_integer", "openlibm")],
+                     legacy: ["BM_sqrt_ccm/8/real_time"]}
+
+            def list_cases(binary, prefix=""):
+                return [name for name in names[binary] if name.startswith(prefix)]
+
+            with patch("bencher.list_cases", side_effect=list_cases):
+                peers = plan(directory, "all", require_peer=True)
+                everything = plan(directory, "all")
+
+            with patch("bencher.list_cases", side_effect=list_cases) as registered, patch("bencher.GCEM_CASES_PER_JOB", 4):
+                special = plan(directory, "all", require_peer=True, provider_scope="gcem")
+                self.assertEqual(special, plan(directory, "all", provider_scope="gcem"))
+                hard = plan(directory, "all", input_profile="hard", provider_scope="gcem")
+
+            self.assertTrue(all(call.args[0] != legacy for call in registered.call_args_list))
+
+            def selected(jobs):
+                return [list_cases(directory / binary, prefix) for binary, prefix in jobs]
+
+            self.assertTrue(all("/gcem/" not in name and "/gcem_integer/" not in name
+                                for jobs in (peers, everything) for group in selected(jobs) for name in group))
+            self.assertFalse(any("/cos_ordinary/" in name or "/abs_ordinary/" in name
+                                 for group in selected(peers) for name in group))
+            self.assertTrue(all(0 < len(group) <= 4 for group in selected(special)))
+            self.assertCountEqual([name for group in selected(special) for name in group], [
+                *(f"standard/f32/{workload}/{provider}/real_time"
+                  for workload in ("sin_ordinary", "cos_ordinary", "sin_hard")
+                  for provider in ("ccmath_public", "gcem")),
+                *(f"pow/f32/fixed_3/{provider}/real_time" for provider in ("ccmath_public", "gcem", "gcem_integer")),
+            ])
+            self.assertEqual(hard, [(standard.name, ("standard/f32/sin_hard/ccmath_public/", "standard/f32/sin_hard/gcem/"))])
+            self.assertEqual(benchmark_filter(hard[0][1]), "^(standard/f32/sin_hard/ccmath_public/|standard/f32/sin_hard/gcem/)")
+
     def test_packed_filters_escape_and_anchor_workload_prefixes(self):
         self.assertEqual(benchmark_filter(("standard/f64/sin+1/", "standard/f64/cos.1/")),
                          r"^(standard/f64/sin\+1/|standard/f64/cos\.1/)")

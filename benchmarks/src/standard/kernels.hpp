@@ -59,7 +59,14 @@ namespace ccm::bench::standard
 												 external::Provider::llvm_libc,
 												 external::Provider::glibc_libm,
 												 external::Provider::core_math};
-	inline constexpr std::array header_variants{"boost_math", "ccmath_builtin", "ccmath_generic"};
+	inline constexpr std::array header_variants{
+		"boost_math",
+	#ifdef CCM_BENCH_HAS_GCEM
+		"gcem",
+	#endif
+		"ccmath_builtin",
+		"ccmath_generic",
+	};
 #endif
 
 	struct Type

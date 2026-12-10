@@ -104,6 +104,15 @@ namespace ccm::bench::power
 						symbol = corpus.select("", "boost::math::pow<3>", "boost::math::pow<7>");
 					}
 #endif
+
+#ifdef CCM_BENCH_GCEM_SOURCE
+					if (std::string_view{method.name} == "gcem" || std::string_view{method.name} == "gcem_integer")
+					{
+						source = CCM_BENCH_GCEM_SOURCE;
+						symbol = "gcem::pow";
+					}
+#endif
+
 					visit(method.name,
 						  method.category,
 						  source,
@@ -234,7 +243,11 @@ namespace ccm::bench::power
 		std::cout << "{\"batch_size\":" << batch_size << ",\"corpus_directory\":" << std::quoted(corpus_directory.string()) << ",";
 		write_environment(std::cout);
 #ifdef CCM_BENCHMARK_COMPARISONS
-		std::cout << ",\"comparisons_enabled\":true,\"timing_references\":[\"amd_libm\",\"openlibm\",\"boost_math\"]";
+		std::cout << ",\"comparisons_enabled\":true,\"timing_references\":[\"amd_libm\",\"openlibm\",\"boost_math\"";
+	#ifdef CCM_BENCH_GCEM_SOURCE
+		std::cout << ",\"gcem\"";
+	#endif
+		std::cout << ']';
 #else
 		std::cout << ",\"comparisons_enabled\":false,\"timing_references\":[]";
 #endif

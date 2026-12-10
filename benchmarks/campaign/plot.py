@@ -274,14 +274,25 @@ def bounds(values):
     return (low - width * 0.06 if low < 0 else 0), high + width * 0.06
 
 
-def shared_limits(campaigns, workload, field, ci):
+def timing_panel(group, slow=False):
+    timings = group["timings"]
+    times = {item["implementation"]: item["mean_ns"] for item in timings}
+    baseline = next((times[name] for name in ("ccmath_public", "ccmath_generic", "ccmath_builtin") if name in times), None)
+    if baseline is None:
+        return [] if slow else timings
+
+    return [item for item in timings if (item["mean_ns"] >= 10 * baseline) == slow]
+
+
+def shared_limits(campaigns, workload, field, ci, *, slow=False):
     values = []
     for campaign in campaigns:
         for group in campaign["summary"]["groups"]:
             if group["workload"] != workload:
                 continue
 
-            for item in group["timings" if field == "mean_ns" else "contrasts"]:
+            items = timing_panel(group, slow) if field == "mean_ns" else group["contrasts"]
+            for item in items:
                 values.append(item[field])
                 if item[ci] is not None:
                     values.extend(item[ci])
@@ -289,29 +300,35 @@ def shared_limits(campaigns, workload, field, ci):
     return bounds(values) if values else None
 
 
-def estimates(campaign, campaigns, group):
+def estimates(campaign, campaigns, group, *, slow=False):
     workload = group["workload"]
     subtitle = "Whiskers show pointwise 95% bootstrap intervals."
     if campaign["summary"]["blocks"] == 1:
         subtitle = "One block gives no interval estimate."
 
     subtitle += f" {group['timings'][0]['items_per_iteration']:,} results per batch."
-    contrasts = group["contrasts"]
+    if slow:
+        subtitle += " Times at least 10x the matching CCMath time, on a separate scale."
+    elif timing_panel(group, slow=True):
+        subtitle += " Peers at 10x the CCMath time or higher appear on the next page."
+
+    contrasts = [] if slow else group["contrasts"]
     fig, axes = frame(campaign, signature(campaign, group), subtitle, columns=2 if contrasts else 1)
     ax = axes[0, 0]
-    timings = group["timings"]
+    timings = timing_panel(group, slow)
     ax.set_yticks(range(len(timings)), [variant_name(group, t["implementation"]) for t in timings])
     for y, item in enumerate(timings):
         ax.barh(y, item["mean_ns"], color=BLUE, height=0.64)
         interval(ax, item["ci_ns"], y, INK)
 
-    _, high = shared_limits(campaigns, workload, "mean_ns", "ci_ns")
+    _, high = shared_limits(campaigns, workload, "mean_ns", "ci_ns", slow=slow)
     ax.set_xlim(0, high)
     ax.xaxis.set_major_formatter(FuncFormatter(format_tick))
     ax.invert_yaxis()
     value_column(ax, [f"{t['mean_ns']:.3g}" for t in timings])
     clean_axis(ax)
-    ax.set_title("Mean time per result", loc="left", weight="bold")
+    ax.set_title("Mean time per result (slower implementations)" if slow else "Mean time per result",
+                 loc="left", weight="bold")
     ax.set_xlabel("Nanoseconds")
 
     if contrasts:
@@ -828,6 +845,9 @@ def workload_pages(campaign, campaigns, groups, detailed, hard=False):
                 continue
 
             yield "estimates", estimates(campaign, campaigns, group)
+            if timing_panel(group, slow=True):
+                yield "slow-estimates", estimates(campaign, campaigns, group, slow=True)
+
             if not pow_overview:
                 for fig in chronological(campaign, group):
                     yield "block-order", fig

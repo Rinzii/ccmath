@@ -4,6 +4,8 @@
 	#include <ccmath/math/power/pow.hpp>
 #elif defined(CCM_POW_BOOST)
 	#include <boost/math/special_functions/pow.hpp>
+#elif defined(CCM_POW_GCEM) || defined(CCM_POW_GCEM_INTEGER)
+	#include <gcem.hpp>
 #endif
 
 #include <type_traits>
@@ -24,6 +26,11 @@ namespace ccm::bench::power::CCM_POW_NAMESPACE
 #elif defined(CCM_POW_BOOST)
 			static_assert(std::is_same_v<decltype(boost::math::pow<Power>(x)), T>);
 			output[i] = boost::math::pow<Power>(x);
+#elif defined(CCM_POW_GCEM)
+			output[i] = gcem::pow(x, y);
+#elif defined(CCM_POW_GCEM_INTEGER)
+			static_assert(std::is_same_v<decltype(gcem::pow(x, Power)), T>);
+			output[i] = gcem::pow(x, Power);
 #elif defined(CCM_POW_MULTIPLY)
 			const T x2 = x * x;
 			if constexpr (Power == 3)

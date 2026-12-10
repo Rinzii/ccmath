@@ -237,6 +237,35 @@ class PlotTest(unittest.TestCase):
             for _, figure in pages:
                 plot.plt.close(figure)
 
+    def test_detailed_timing_separates_slow_peers_with_linear_axes(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            directory = Path(scratch)
+            fixture(directory)
+            campaign = plot.load_campaign(directory)
+            group = campaign["summary"]["groups"][0]
+            peer = group["timings"][1]
+            for implementation, mean in (("core_math", 39), ("gcem", 40), ("openlibm", 80)):
+                group["timings"].append(peer | {"implementation": implementation, "mean_ns": mean, "ci_ns": None})
+                campaign["series"][group["id"], implementation] = [(1, mean), (2, mean)]
+
+            figures = {}
+            for name, figure in plot.pages(campaign, [campaign], workloads=["ordinary"]):
+                if name in ("estimates", "slow-estimates"):
+                    self.addCleanup(plot.plt.close, figure)
+                    figures[name] = figure
+                else:
+                    plot.plt.close(figure)
+
+            main = figures["estimates"].axes[0]
+            slow = figures["slow-estimates"].axes[0]
+            self.assertEqual([bar.get_width() for bar in main.patches], [4, 5, 39])
+            self.assertEqual([bar.get_width() for bar in slow.patches], [40, 80])
+            self.assertEqual([label.get_text() for label in slow.get_yticklabels()], ["GCEM", "OpenLibm"])
+            self.assertLess(main.get_xlim()[1], slow.get_xlim()[1])
+            for axis in (main, slow):
+                self.assertEqual(axis.get_xlim()[0], 0)
+                self.assertEqual(axis.get_xscale(), "linear")
+
     def test_stale_or_incomplete_sources(self):
         for field in ("missing", "corpus", "binary", "raw", "observations", "host", "complete"):
             with self.subTest(field=field), tempfile.TemporaryDirectory() as scratch:

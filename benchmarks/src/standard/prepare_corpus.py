@@ -149,7 +149,7 @@ def edges(row, specs):
     return b"".join(encode(x, typ, specs) for plane, typ in zip(zip(*rows), row["inputs"]) for x in plane), len(rows)
 
 
-def prepare(directory, output, platform, comparisons=True, function="", *, families_dir=FAMILIES_DIR, cases=None):
+def prepare(directory, output, platform, comparisons=True, function="", *, families_dir=FAMILIES_DIR, cases=None, gcem=False):
     families = load_families(function, families_dir=families_dir, cases=cases)
     if not families:
         raise ValueError("No public benchmark descriptors")
@@ -164,7 +164,7 @@ def prepare(directory, output, platform, comparisons=True, function="", *, famil
              "wire_bytes": wire, "tokens": TOKENS, "fp_constants": platform["fp_constants"]}
     directory.mkdir(parents=True, exist_ok=True)
     output.mkdir(parents=True, exist_ok=True)
-    generate_kernels(families, output, wire, comparisons)
+    generate_kernels(families, output, wire, comparisons, gcem=gcem)
     unavailable = {}
     for rows in families.values():
         for row in rows:
@@ -230,5 +230,6 @@ if __name__ == "__main__":
                        len(sys.argv) == 4 or sys.argv[4].upper() in ("ON", "TRUE", "1", "YES"),
                        sys.argv[5] if len(sys.argv) > 5 else "",
                        families_dir=Path(sys.argv[6]) if len(sys.argv) > 6 else FAMILIES_DIR,
-                       cases=sys.argv[7].split(";") if len(sys.argv) > 7 and sys.argv[7] else None)
+                       cases=sys.argv[7].split(";") if len(sys.argv) > 7 and sys.argv[7] else None,
+                       gcem=len(sys.argv) > 8 and sys.argv[8].upper() in ("ON", "TRUE", "1", "YES"))
     print(";".join(families))

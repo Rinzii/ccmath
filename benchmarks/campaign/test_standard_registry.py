@@ -168,6 +168,18 @@ class StandardRegistryTest(unittest.TestCase):
             for name in ("mpfr", "boost", "gcem", "libm", "resolve_native"):
                 self.assertNotIn(name, source)
 
+    def test_gcem_runtime_registration_is_opt_in(self):
+        families = {"trig": [self.rows["sin"]]}
+        with TemporaryDirectory() as directory:
+            output = Path(directory)
+            for comparisons, enabled in ((True, False), (False, True), (True, True)):
+                with self.subTest(comparisons=comparisons, enabled=enabled):
+                    generate_kernels(families, output, {"f64": 8, "ld": 8}, comparisons, gcem=enabled)
+                    source = (output / "trig.cpp").read_text() + (output / "kernel_table.inc").read_text()
+                    self.assertEqual("gcem::sin(x)" in source, comparisons and enabled)
+                    self.assertEqual("CCM_BENCH_HAS_GCEM_KERNEL" in source, comparisons and enabled)
+                    self.assertNotIn("mpfr", source)
+
     def test_historical_extensions_cannot_register_or_leave_stale_inputs(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)

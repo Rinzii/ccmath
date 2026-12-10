@@ -34,23 +34,28 @@ class CompileBenchmarks(unittest.TestCase):
         self.assertTrue(any(line.endswith("ccm_bench_constant_init") and (" R " in line or " S " in line)
                             for line in symbols["constant-init"]))
 
-    def test_gcem_compile_screen_checks_the_paired_mean_for_each_workload(self):
-        included = "compile/constant-init/pow"
-        excluded = "compile/constant-init/sin"
+    def test_compile_report_keeps_gcem_metrics_at_or_above_the_paired_mean_reference(self):
+        at_reference = "compile/constant-init/pow"
+        above_reference = "compile/constant-init/sin"
         samples = {
-            (included, "ccmath"): [80, 120],
-            (included, "gcem"): [100, 150],
-            (excluded, "ccmath"): [100, 100],
-            (excluded, "gcem"): [120, 132],
+            (at_reference, "ccmath"): [80, 120],
+            (at_reference, "gcem"): [100, 150],
+            (above_reference, "ccmath"): [100, 100],
+            (above_reference, "gcem"): [120, 132],
         }
         with redirect_stdout(StringIO()) as diagnostic:
             benchmarks = report(samples, "c++ 1", 64)
 
-        self.assertEqual([entry["parameters"]["implementation"] for entry in benchmarks[included]], ["ccmath", "gcem"])
-        self.assertEqual(benchmarks[included][1]["measures"]["latency"]["mean"], 125)
-        self.assertEqual([entry["parameters"]["implementation"] for entry in benchmarks[excluded]], ["ccmath"])
-        self.assertIn("1.250x, retained", diagnostic.getvalue())
-        self.assertIn("1.260x, omitted", diagnostic.getvalue())
+        for name in (at_reference, above_reference):
+            self.assertEqual([entry["parameters"]["implementation"] for entry in benchmarks[name]], ["ccmath", "gcem"])
+
+        self.assertEqual(benchmarks[at_reference][1]["measures"]["latency"]["mean"], 125)
+        slower_gcem = benchmarks[above_reference][1]["measures"]["latency"]
+        self.assertEqual(slower_gcem["mean"], 126)
+        self.assertEqual(slower_gcem["median"], 126)
+        self.assertAlmostEqual(slower_gcem["std_dev"], sqrt(72))
+        self.assertIn("1.250x, within 1.25x reference", diagnostic.getvalue())
+        self.assertIn("1.260x, above 1.25x reference", diagnostic.getvalue())
 
     def test_compile_report_includes_median_and_sample_standard_deviation(self):
         runtime = "compile/runtime/pow"
@@ -93,6 +98,22 @@ class CompileBenchmarks(unittest.TestCase):
                     threshold = 2.0 ** (18 if binary32 else 20)
                     self.assertTrue(all(threshold < abs(value) < 8.0 * threshold for (value,) in hard))
 
+    def test_control_uses_the_same_probe_without_math_library_code(self):
+        row = next(workloads("ccm::pow"))
+        for mode, profile in probe_modes("all", "all"):
+            with self.subTest(mode=mode, profile=profile):
+                control = render_source(row, mode, 8, "control", profile)
+                ccmath = render_source(row, mode, 8, "ccmath", profile)
+                gcem = render_source(row, mode, 8, "gcem", profile)
+                expression = "return static_cast<double>(x);"
+                self.assertEqual(
+                    control,
+                    ccmath.removeprefix('#include "ccmath/math/power/pow.hpp"\n\n')
+                    .replace("return ccm::pow(x, y);", expression))
+                self.assertEqual(
+                    control,
+                    gcem.removeprefix('#include "gcem.hpp"\n\n').replace("return gcem::pow(x, y);", expression))
+
     def test_failed_gcem_compile_is_omitted_from_the_hard_report(self):
         def compile_variant(command):
             if command[-1].endswith("-gcem.o"):
@@ -107,6 +128,6 @@ class CompileBenchmarks(unittest.TestCase):
 
         name = "compile/constant-init/sin_hard"
         self.assertEqual(list(benchmarks), [name])
-        self.assertEqual([entry["parameters"]["implementation"] for entry in benchmarks[name]], ["ccmath"])
-        self.assertEqual(compile_call.call_count, 4)
+        self.assertEqual([entry["parameters"]["implementation"] for entry in benchmarks[name]], ["ccmath", "control"])
+        self.assertEqual(compile_call.call_count, 7)
         self.assertIn("GCEM omitted", diagnostic.getvalue())

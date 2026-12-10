@@ -22,7 +22,7 @@ MODES = ("runtime", "constant-init")
 PROFILES = ("common", "hard")
 PRECISIONS = {"f32": "f", "f64": ""}
 FLAGS = ("-std=c++20", "-O3", "-fno-fast-math", "-ffp-contract=off", "-c")
-GCEM_COMPILE_LIMIT = 1.25
+GCEM_COMPILE_REFERENCE = 1.25
 
 
 def workloads(function):
@@ -80,17 +80,17 @@ def render_source(row, mode, count, implementation="ccmath", profile="common"):
     fields = "\n".join(f"    {CPP_TYPES[typ]} {name};" for name, typ in zip(names, row["inputs"]))
     result = CPP_TYPES[row["outputs"][0]]
     symbol = row["symbol"].removeprefix("ccm::")
-    if implementation == "gcem":
-        header = "gcem.hpp"
-        namespace = "gcem"
+    if implementation == "control":
+        include = ""
+        call = f"static_cast<{result}>({names[0]})"
+    elif implementation == "gcem":
+        include = '#include "gcem.hpp"\n\n'
+        call = f"gcem::{symbol}({', '.join(names)})"
     else:
-        header = f"ccmath/math/{row['family']}/{symbol}.hpp"
-        namespace = "ccm"
+        include = f'#include "ccmath/math/{row["family"]}/{symbol}.hpp"\n\n'
+        call = f"ccm::{symbol}({', '.join(names)})"
 
-    call = f"{namespace}::{symbol}({', '.join(names)})"
-    common = f"""#include "{header}"
-
-#include <array>
+    common = f"""{include}#include <array>
 #include <cstddef>
 
 struct Input
@@ -147,13 +147,9 @@ def report(samples, compiler_id, inputs):
         if implementation == "gcem":
             baseline = timings[name, "ccmath"]
             ratio = elapsed / baseline
-            retained = ratio <= GCEM_COMPILE_LIMIT
-            status = "retained" if retained else "omitted"
+            status = "within" if ratio <= GCEM_COMPILE_REFERENCE else "above"
             print(f"{name} GCEM: {elapsed:.0f} ns vs {baseline:.0f} ns "
-                  f"for CCMath ({ratio:.3f}x, {status}, limit {GCEM_COMPILE_LIMIT:.2f}x)")
-
-            if not retained:
-                continue
+                  f"for CCMath ({ratio:.3f}x, {status} {GCEM_COMPILE_REFERENCE:.2f}x reference)")
 
         times = samples[name, implementation]
         latency = {"mean": elapsed, "median": median(times)}
@@ -174,6 +170,7 @@ def measure(rows, modes, compiler, compiler_id, inputs, repetitions, gcem_includ
     if gcem_include is not None:
         command_prefix.append(f"-I{gcem_include}")
 
+    implementations = ("ccmath", "gcem", "control") if gcem_include else ("ccmath", "control")
     with TemporaryDirectory(prefix="ccmath-compile-") as temp:
         directory = Path(temp)
         commands = {}
@@ -181,7 +178,6 @@ def measure(rows, modes, compiler, compiler_id, inputs, repetitions, gcem_includ
             for mode, profile in modes:
                 workload = row["name"] + ("_hard" if profile == "hard" else "")
                 name = f"compile/{mode}/{workload}"
-                implementations = ("ccmath", "gcem") if mode == "constant-init" and gcem_include else ("ccmath",)
                 for implementation in implementations:
                     source = directory / f"{workload}-{mode}-{implementation}.cpp"
                     source.write_text(render_source(row, mode, inputs, implementation, profile), encoding="utf-8")
@@ -198,7 +194,7 @@ def measure(rows, modes, compiler, compiler_id, inputs, repetitions, gcem_includ
                     if implementation != "gcem":
                         raise
 
-                    print(f"{name} GCEM omitted: the compiler could not build the constant initializer")
+                    print(f"{name} GCEM omitted: the compiler could not build the probe")
                     del samples[case]
                     continue
 
@@ -224,7 +220,7 @@ def main():
     parser.add_argument("--input-profile", choices=("all", *PROFILES), default="all")
     parser.add_argument("--inputs", type=positive_int, default=64)
     parser.add_argument("--repetitions", type=positive_int, default=3)
-    parser.add_argument("--gcem-include", type=Path, help="Screen GCEM against CCMath for constant initialization.")
+    parser.add_argument("--gcem-include", type=Path, help="Compare GCEM and CCMath for both compile modes.")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 

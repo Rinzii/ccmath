@@ -92,6 +92,11 @@ def contrasts(implementations):
             if other != reference and (other, reference) not in pairs:
                 pairs.setdefault((reference, other), False)
 
+    if "ccmath_public" in implementations:
+        for peer in ("gcem", "gcem_integer"):
+            if peer in implementations:
+                pairs.setdefault(("ccmath_public", peer), False)
+
     return [{"candidate": a, "reference": b, "test": formal} for (a, b), formal in pairs.items()]
 
 
@@ -108,7 +113,7 @@ def group_cases(model, inputs, precisions, workloads):
     seen = set()
     for case in model["cases"]:
         precision, workload, name = case["precision"], case["workload"], case["name"]
-        if case["variant"] in {"mpfr", "gcem", "gcem_integer"}:
+        if case["variant"] == "mpfr":
             continue
 
         if (precisions and precision not in precisions) or (workloads and workload not in workloads):

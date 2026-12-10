@@ -22,7 +22,9 @@ if (NOT platform_compiled OR NOT platform_status EQUAL 0)
     message(FATAL_ERROR "Could not determine the benchmark target's native number formats")
 endif ()
 execute_process(
-        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/prepare_corpus.py" "${corpus_dir}" "${generated_dir}" "${platform_json}" "${CCM_BENCHMARK_COMPARISONS}" "${CCM_BENCHMARK_FUNCTION}" "${families_dir}" "${CCM_PR_CASES}"
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/prepare_corpus.py"
+                "${corpus_dir}" "${generated_dir}" "${platform_json}" "${CCM_BENCHMARK_COMPARISONS}"
+                "${CCM_BENCHMARK_FUNCTION}" "${families_dir}" "${CCM_PR_CASES}" "${CCM_BENCHMARK_GCEM}"
         OUTPUT_VARIABLE families OUTPUT_STRIP_TRAILING_WHITESPACE
         COMMAND_ERROR_IS_FATAL ANY)
 

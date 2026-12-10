@@ -135,6 +135,9 @@ namespace
 	#else
 				"Boost.Math",
 	#endif
+	#ifdef CCM_BENCH_HAS_GCEM
+				CCM_BENCH_GCEM_SOURCE,
+	#endif
 				"CCMath compiler builtin",
 				"CCMath generic",
 			};
