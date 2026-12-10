@@ -1,101 +1,70 @@
 # CCMath conventions
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the project tenets, our accuracy requirements, and information on our standard PR workflow.
-
 ## Project layout
 
-Public headers are grouped by math family. You can include `pow` through the umbrella header, the power family header, or its own header.
+Standard math functions live in `ccm`. Group their headers by family and keep code specific to one function beside its public header.
+Non-standard extension functions belong in [`ccm::ext`](include/ccmath/ext).
 
 ```text
 include/ccmath/
-  ccmath.hpp                umbrella header
-  math/power.hpp            power family header
-  math/power/pow.hpp        public pow, powf and powl overloads
-  math/power/__pow/         private implementation and tables for pow
-  __internal/               shared implementation
-  ext/                      experimental extension headers
+  ccmath.hpp          umbrella header
+  math/trig.hpp       trigonometric family
+  math/trig/sin.hpp   public sine functions
+  math/trig/__sin/    private sine implementation
 ```
+
+Put shared code under [`__internal/`](include/ccmath/__internal). Use `ccm::_internal` for implementation details.
+
+| Folder                                          | What belongs there                                                                                                                                                       |
+|-------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`config/`](include/ccmath/__internal/config)   | Compiler and target configuration, including CPU features and the format of `long double`.                                                                               |
+| [`math/`](include/ccmath/__internal/math)       | Shared math kernels, lookup tables, and dispatch code. For example, sine and cosine share [range reduction](include/ccmath/__internal/math/trig/sincos_double_impl.hpp). |
+| [`predef/`](include/ccmath/__internal/predef)   | Macros that wrap compiler-specific features such as attributes, builtin checks, and branch hints.                                                                        |
+| [`support/`](include/ccmath/__internal/support) | Common operations such as polynomial evaluation. `fp/` contains `FPBits` and floating-point arithmetic. `fenv/` handles rounding modes and exception flags.              |
+| [`types/`](include/ccmath/__internal/types)     | Internal numeric types such as `BigInt` and `DoubleDouble`.                                                                                                              |
 
 ## Dispatch
 
-The public header owns the overloads, argument promotion, and the choice between constant evaluation and runtime.
-For example, [pow.hpp](include/ccmath/math/power/pow.hpp) uses a [generic kernel](include/ccmath/math/power/__pow/kernel.hpp) during constant evaluation and checks whether it can fold a builtin. 
-At runtime its [policy](include/ccmath/math/power/__pow/policy.hpp) selects the implementation for the active rounding mode.
-
-## Standards conformance
-
-Follow the C and C++ requirements for each standard math function.
-
-- Promote mixed arithmetic arguments as the standard requires. For example, `ccm::pow(2, 3.0)` converts the integer to `double`.
-- Follow IEEE 754 and Annex F for NaN propagation, signed zero, and infinities.
-- Match the supported compilers where the standard leaves a result implementation-defined.
-- Follow the C `math_errhandling` model so callers can keep their `errno` and floating-point exception checks. See [Errors and rounding](#errors-and-rounding).
-- Keep the same API for constant expressions and runtime calls.
-
-## Namespaces
-
-Standard math functions live in `ccm`, experimental helpers in [`ccm::ext`](include/ccmath/ext), and implementation details in `ccm::_internal`.
-
-## Naming and macros
-
-Names follow `<cmath>` and the surrounding code.
-
-| Kind                | Style                                                        | Examples                      |
-|---------------------|--------------------------------------------------------------|-------------------------------|
-| Functions           | snake_case                                                   | `pow`, `pow_gen`              |
-| Types               | PascalCase                                                   | `FPBits`, `NormalizedFloat`   |
-| Aliases             | snake_case with a `_t` suffix                                | `fp_bits_t`, `half_width_t`   |
-| Template parameters | `T` for the primary type, descriptive PascalCase otherwise   | `Integer`, `Real`             |
-
-Public, versioning, and compiler configuration macros use the `CCMATH_` prefix. Internal macros and the `CCM_CONFIG_*` flags use `CCM_`. Do not add other prefixes.
-
-## Support utilities
-
-Check [shared support](include/ccmath/__internal/support) before writing a low-level utility.
-Use [FPBits](include/ccmath/__internal/support/fp/fp_bits.hpp) for floating-point fields and special values.
-Use our [is_constant_evaluated](include/ccmath/__internal/support/is_constant_evaluated.hpp) because the standard one needs C++20.
+Handle the argument conversions required by `<cmath>` in the public overload. If a function needs a different implementation during constant evaluation, select
+it with our C++17 [`is_constant_evaluated()`](include/ccmath/__internal/support/is_constant_evaluated.hpp) helper.
 
 ## Errors and rounding
 
-Report domain, pole, and range errors through the [floating-point environment helpers](include/ccmath/__internal/support/fenv/fenv_support.hpp). 
-`set_errno_if_required` and `raise_except_if_required` in `ccm::_internal::support::fenv` respect the build configuration and skip error reporting during constant evaluation.
+Follow IEEE 754 and C Annex F for NaN propagation, signed zero, and infinities. For implementation-defined results, follow the compiler you're building with.
+Report domain, pole, and range errors through [`set_errno_if_required` and `raise_except_if_required`](include/ccmath/__internal/support/fenv/fenv_support.hpp).
+These helpers honor the build's `errno` and floating-point exception settings.
 
-Kernels honor all four IEEE rounding modes at runtime. 
-Read the active mode and adjust the bit work or the final rounding around it. Do not call `fesetround` inside a kernel and do not use `#pragma STDC FENV_ACCESS`.
+Leave the caller's rounding mode in effect. Do not call `fesetround` inside a kernel or use `#pragma STDC FENV_ACCESS`.
+If a function doesn't yet round correctly in all four IEEE
+modes, [document its supported modes and tested error bound](CONTRIBUTING.md#accuracy-and-rounding-goals).
 
-Under `include/`, use the `CCM_FE_*` macros from [host_fenv.hpp](include/ccmath/__internal/support/fenv/host_fenv.hpp) for rounding modes and exception flags (`CCM_FE_UPWARD`, `CCM_FE_INEXACT`). 
-The standard `FE_*` names are not available when fenv is disabled. Tests though can still keep using the standard names.
+Library headers use [`CCM_FE_*`](include/ccmath/__internal/support/fenv/host_fenv.hpp) for rounding modes and exception flags so they compile with `fenv`
+disabled. Tests can use `FE_*`.
 
-Our accuracy target and documented compromise are in [CONTRIBUTING.md](CONTRIBUTING.md#accuracy-and-rounding-goals).
+## Headers and C++
 
-## File conventions
+Start each header with the `Apache-2.0 WITH LLVM-exception` SPDX block and `#pragma once`. Include `"ccmath/..."` headers first, then standard headers in angle
+brackets. Do not include `<cmath>` under `include/`.
 
-Make sure each header opens with the SPDX license block (Apache-2.0 WITH LLVM-exception) and `#pragma once`. 
-Also, include project headers first as quoted paths from the include root (`"ccmath/..."`) followed by standard headers in angle brackets.
+Guard newer language features so the headers still compile as C++17. Mark internal helpers and accessors `[[nodiscard]]` and omit it on public math functions.
 
-Do not include `<cmath>` under the include tree. Use the function's private headers or the shared math utilities.
+Use named casts for conversions and `bit_cast` for bit patterns. Prefer `enum class`, `using` aliases, brace initialization, and the `_v` and `_t` forms of type
+traits.
 
-## C++ usage
+## Naming and macros
 
-- C++17 is the minimum. Gate any newer feature on the standard it needs, not on what a given compiler accepts.
-- Use C++ casts only (`static_cast`, `reinterpret_cast`, `const_cast`, `bit_cast`).
-- Otherwise write ordinary modern C++. Use the `_v` and `_t` aliases, `enum class`, `using` over `typedef`, and brace initialization.
-- Mark internal helpers and accessors `[[nodiscard]]`. Leave it off the public entry points because they mirror the unmarked `<cmath>` signatures.
-- Use the [predef wrappers](include/ccmath/__internal/predef) for compiler and platform checks, attributes, and branch hints.
-- Everything builds clean under `-Werror` with aggressive warnings.
+Use `snake_case` for functions, `PascalCase` for types, and `snake_case_t` for aliases. Use `T` for the primary type parameter and descriptive names like
+`Integer` for the others.
+
+Prefix public, version, and compiler configuration macros with `CCMATH_`. Internal macros use `CCM_`, including the `CCM_CONFIG_*` build flags.
 
 ## Comments
 
-Document public entry points with Doxygen's `\brief`, `\param` or `\tparam`, and `\return` commands. Use the backslash form throughout.
+Document public functions with Doxygen's `\brief`, `\param`, `\tparam`, and `\return` commands as needed.
+When a kernel needs a workaround, leave a short comment saying which inputs or compiler behavior require it.
 
-Use implementation comments to explain a constraint, a tradeoff, or why a function trusts or avoids a builtin.
-See [pow.hpp](include/ccmath/math/power/pow.hpp) for examples.
+## Build and lint
 
-## Formatting
-
-Before pushing please run [lint.sh](lint.sh) or [lint.bat](lint.bat).
-
-## Build systems
-
-CMake is our primary build system. Meson and Premake are provided as self-contained alternative options for consumers.
-Library options are declared once in [BuildManifest.cmake](cmake/config/BuildManifest.cmake) also.
+CMake is our primary build system. Declare library options in [`BuildManifest.cmake`](cmake/config/BuildManifest.cmake) so Meson and Premake can use the same
+defaults.
+Before pushing, build with warnings as errors and run [`lint.sh`](lint.sh) or [`lint.bat`](lint.bat).
