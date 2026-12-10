@@ -10,6 +10,7 @@
 
 #include "ccmath/ccmath.hpp"
 #include "utils/math_samples.hpp"
+#include "utils/test_runtime.hpp"
 #include "utils/ulp_suite.hpp"
 
 #include <gtest/gtest.h>
@@ -72,6 +73,13 @@ TEST(CcmathTrigonometricTests, AtanGridDouble)
 		SCOPED_TRACE(input);
 		ccm::test::ExpectUlpUnaryVsStd(input, ccm::atan<double>, static_cast<double (*)(double)>(std::atan));
 	}
+}
+
+TEST(CcmathTrigonometricTests, AtanLongDoubleMinimumNormal)
+{
+	const long double minimum = ccm::test::runtime_value(std::numeric_limits<long double>::min());
+	EXPECT_EQ(ccm::atanl(minimum), minimum);
+	EXPECT_EQ(ccm::atanl(-minimum), -minimum);
 }
 
 TEST(CcmathTrigonometricTests, Atan2QuadrantsDouble)

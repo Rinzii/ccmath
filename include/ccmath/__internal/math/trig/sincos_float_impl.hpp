@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include "ccmath/__internal/math/trig/sincos_double_impl.hpp"
 #include "ccmath/__internal/math/trig/sincos_float_data.hpp"
 #include "ccmath/__internal/math/trig/sincos_payne_hanek.hpp"
 #include "ccmath/__internal/predef/unlikely.hpp"
@@ -20,6 +21,7 @@
 #include "ccmath/__internal/support/fenv/host_fenv.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/__internal/support/fp/nearest_integer.hpp"
+#include "ccmath/__internal/support/fp/range_result.hpp"
 #include "ccmath/__internal/support/multiply_add.hpp"
 
 #include <cerrno>
@@ -34,17 +36,6 @@ namespace ccm::_internal::impl
 		using FPBits   = support::fp::FPBits<float>;
 		namespace data = sincos_float_data;
 
-		constexpr unsigned sincosf_range_reduction_small(float x, float & u)
-		{
-			const float prod_hi = x * data::EIGHT_OVER_PI;
-			const float k		= support::fp::nearest_integer(prod_hi);
-
-			const float y_hi = support::multiply_add(k, data::MPI[0], x);
-			u				 = support::multiply_add(k, data::MPI[1], y_hi);
-			u				 = support::multiply_add(k, data::MPI[2], u);
-			return static_cast<unsigned>(static_cast<int>(k));
-		}
-
 		template <bool IsSin>
 		constexpr float sincosf_eval(float x)
 		{
@@ -57,12 +48,18 @@ namespace ccm::_internal::impl
 				return IsSin ? x : 1.0f;
 			}
 
-			float y{};
+			if (x_abs <= FPBits(0x1p-13F).uintval())
+			{
+				return IsSin ? support::fp::round_with_small_correction(x, xbits.is_neg() ? types::Sign::POS : types::Sign::NEG)
+							 : support::fp::round_with_small_correction(1.0F, types::Sign::NEG);
+			}
+
+			double reduced{};
 			unsigned k = 0;
 
 			if (x_abs < 0x4880'0000U)
 			{
-				k = sincosf_range_reduction_small(x, y);
+				k = sincos_double_detail::sincos_range_reduction_small(static_cast<double>(x), reduced);
 			}
 			else
 			{
@@ -88,9 +85,7 @@ namespace ccm::_internal::impl
 					return x;
 				}
 
-				double yd = 0.0;
-				k		  = sincos_ph::payne_hanek_reduce(static_cast<double>(x), yd);
-				y		  = static_cast<float>(yd);
+				k = sincos_ph::payne_hanek_reduce(static_cast<double>(x), reduced);
 			}
 
 			const float sin_k = data::SIN_K_PI_OVER_8[k & 15];
@@ -98,22 +93,24 @@ namespace ccm::_internal::impl
 
 			// sin(y) = y + y^3 p1(y^2) and cos(y) = 1 + y^2 q1(y^2) on |y| < pi/16, with float-grade
 			// two-term tails (the double kernel uses higher-order polynomials).
+			const float y	 = static_cast<float>(reduced);
 			const float y_sq = y * y;
 			const float p1	 = support::multiply_add(y_sq, 0x1.111112p-7f, -0x1.555556p-3f);
 			const float q1	 = support::multiply_add(y_sq, 0x1.54b8bep-5f, -0x1.ffffc4p-2f);
 			const float y3	 = y_sq * y;
-			const float c1	 = support::multiply_add(y_sq, q1, 1.0f);
 			const float s1	 = support::multiply_add(y3, p1, y);
+
+			const double cos_tail = static_cast<double>(y_sq) * q1;
 
 			// The cos tail is in the else so it is discarded for the sin instantiation rather than
 			// left as unreachable code, which MSVC rejects under /W4 (C4702).
 			if constexpr (IsSin)
 			{
-				return support::multiply_add(cos_k, s1, sin_k * c1);
+				return static_cast<float>(static_cast<double>(sin_k) * cos_tail + (static_cast<double>(cos_k) * s1 + sin_k));
 			}
 			else
 			{
-				return support::multiply_add(cos_k, c1, -sin_k * s1);
+				return static_cast<float>(static_cast<double>(cos_k) * cos_tail + (cos_k - static_cast<double>(sin_k) * s1));
 			}
 		}
 

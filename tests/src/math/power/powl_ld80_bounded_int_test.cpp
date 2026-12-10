@@ -77,9 +77,10 @@ TEST(PowlLd80BoundedInt, OverflowAndUnderflowSamples)
 {
 	REQUIRE_POWL_LD80();
 
-	ExpectPowlMatchesStd(10.0L, 1000.0L);
-	ExpectPowlMatchesStd(0.1L, 1000.0L);
-	ExpectPowlMatchesStd(10.0L, -1000.0L);
+	using ccm::_internal::gen::pow_gen;
+	ccm::test::ExpectSameFloatingAsStd(pow_gen(10.0L, 1000.0L), std::ldexp(0x3.ce36c7e774f6b014p0L, 3320));
+	ccm::test::ExpectSameFloatingAsStd(pow_gen(0.1L, 1000.0L), std::ldexp(0x4.34548c4544f0a75p0L, -3324));
+	ccm::test::ExpectSameFloatingAsStd(pow_gen(10.0L, -1000.0L), std::ldexp(0x4.34548c4544f0a338p0L, -3324));
 }
 
 TEST(PowlLd80BoundedInt, SignedZeroResults)

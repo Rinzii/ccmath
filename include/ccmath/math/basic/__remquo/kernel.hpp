@@ -12,6 +12,7 @@
 
 #include "ccmath/__internal/support/fenv/fenv_support.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
+#include "ccmath/math/basic/__fmod/fmod_impl.hpp"
 #include "ccmath/math/basic/__remquo/remquo_double_impl.hpp"
 #include "ccmath/math/basic/__remquo/remquo_float_impl.hpp"
 
@@ -42,6 +43,7 @@ namespace ccm::_internal::gen
 
 			if constexpr (std::numeric_limits<T>::digits > std::numeric_limits<double>::digits)
 			{
+				// ReSharper disable once CppRedundantQualifier
 				return _internal::impl::wide_remainder(x, y, quo);
 			}
 		}

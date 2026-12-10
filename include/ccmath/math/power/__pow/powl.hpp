@@ -19,6 +19,7 @@
 #include "ccmath/__internal/support/bits.hpp"
 #include "ccmath/__internal/support/fenv/fenv_support.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
+#include "ccmath/__internal/support/fp/range_result.hpp"
 #include "ccmath/__internal/types/sign.hpp"
 #include "ccmath/math/compare/__isinf/kernel.hpp"
 #include "ccmath/math/compare/__isnan/kernel.hpp"
@@ -417,154 +418,64 @@ namespace ccm::_internal::gen
 
 			namespace bit80
 			{
-				constexpr long double powl_calc_80bits(long double base, long double exp) noexcept
+				constexpr long double powl_calc_80bits(long double working_base, long double exp, bool result_is_neg) noexcept
 				{
-					if (exp == 0.0L)
-					{
-						return 1.0L;
-					}
-
-					if (base == 1.0L)
-					{
-						return 1.0L;
-					}
-
-					if (gen::isnan_gen(base) || gen::isnan_gen(exp))
-					{
-						return std::numeric_limits<long double>::quiet_NaN();
-					}
-
-					const PowlFPBits_t base_bits(base);
+					const PowlFPBits_t base_bits(working_base);
 					const PowlFPBits_t exp_bits(exp);
-
-					if (base_bits.is_zero())
-					{
-						const bool out_is_neg = base_bits.is_neg() && powl_bits::is_odd_integer(exp);
-
-						if (exp < 0.0L)
-						{
-							support::fenv::set_errno_if_required(EDOM);
-							support::fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
-							return PowlFPBits_t::inf(out_is_neg ? Sign::NEG : Sign::POS).get_val();
-						}
-
-						return out_is_neg ? -0.0L : 0.0L;
-					}
-
-					if (exp_bits.is_inf())
-					{
-						const long double base_abs = base_bits.abs().get_val();
-
-						if (base_abs == 1.0L)
-						{
-							return 1.0L;
-						}
-
-						if (exp_bits.is_neg())
-						{
-							return base_abs < 1.0L ? std::numeric_limits<long double>::infinity() : 0.0L;
-						}
-
-						return base_abs < 1.0L ? 0.0L : std::numeric_limits<long double>::infinity();
-					}
-
-					if (base_bits.is_inf())
-					{
-						if (base_bits.is_neg() && !powl_bits::is_integer(exp))
-						{
-							// glibc libm: |−inf|^y for non-integer y is +inf when y > 0 and +0 when y < 0.
-							if (exp > 0.0L)
-							{
-								return PowlFPBits_t::inf(Sign::POS).get_val();
-							}
-
-							if (exp < 0.0L)
-							{
-								return 0.0L;
-							}
-
-							return std::numeric_limits<long double>::quiet_NaN();
-						}
-
-						const bool out_is_neg = base_bits.is_neg() && powl_bits::is_odd_integer(exp);
-						if (exp < 0.0L)
-						{
-							return out_is_neg ? -0.0L : 0.0L;
-						}
-
-						return PowlFPBits_t::inf(out_is_neg ? Sign::NEG : Sign::POS).get_val();
-					}
-
-					if (base_bits.is_neg() && !powl_bits::is_integer(exp))
-					{
-						support::fenv::set_errno_if_required(EDOM);
-						support::fenv::raise_except_if_required(CCM_FE_INVALID);
-						return std::numeric_limits<long double>::quiet_NaN();
-					}
-
-					long double working_base = base;
-					long double working_exp	 = exp;
-					bool result_is_neg		 = false;
-
-					if (base_bits.is_neg())
-					{
-						if (powl_bits::is_odd_integer(exp))
-						{
-							result_is_neg = true;
-						}
-
-						working_base = base_bits.abs().get_val();
-					}
+					long double working_exp = exp;
+					const auto sign			= result_is_neg ? Sign::NEG : Sign::POS;
 
 					std::int64_t int_exp = 0;
 					if (powl_bits::try_extract_int64(exp, int_exp))
 					{
-						if (support::is_constant_evaluated())
+						const auto mant = base_bits.get_explicit_mantissa();
+						const int zeros = powl_bits::storage_countr_zero(mant);
+
+						// A power of two can have an exact tiny reciprocal even when the positive power overflows.
+						if ((mant >> zeros) == 1)
 						{
-							const auto sign			= result_is_neg ? Sign::NEG : Sign::POS;
-							const auto mant			= base_bits.get_explicit_mantissa();
-							const int zeros			= powl_bits::storage_countr_zero(mant);
 							const int e				= base_bits.get_explicit_exponent() - static_cast<int>(PowlFPBits_t::fraction_length) + zeros;
 							const long double scale = static_cast<long double>(e) * exp;
-
-							// A power of two can have an exact tiny reciprocal even when the positive power overflows.
-							if ((mant >> zeros) == 1)
+							if (scale >= LDBL_MAX_EXP)
 							{
-								if (scale >= LDBL_MAX_EXP || scale < LDBL_MIN_EXP - LDBL_MANT_DIG)
-								{
-									return gen::impl::internal::impl::pow_kernel_detail::constexpr_range_result<long double>(scale > 0, sign);
-								}
-
-								return support::helpers::internal_ldexp(result_is_neg ? -1.0L : 1.0L, static_cast<int>(scale));
+								return support::fp::overflow_result<long double>(sign);
 							}
 
-							if (int_exp == -1 && working_base <= 0x1p-16384L)
+							if (scale < LDBL_MIN_EXP - LDBL_MANT_DIG)
 							{
-								return gen::impl::internal::impl::pow_kernel_detail::constexpr_range_result<long double>(true, sign);
+								return support::fp::underflow_result<long double>(sign);
 							}
 
-							// Forming the positive denominator first can lose a representable reciprocal at either end of the exponent range.
-							const int binade		 = base_bits.get_explicit_exponent();
-							const bool scale_inverse = int_exp < -1 && (static_cast<long double>(binade) * -exp <= LDBL_MIN_EXP ||
-																		static_cast<long double>(binade + 1) * -exp >= LDBL_MAX_EXP);
-							const long double magnitude =
-								scale_inverse ? powl_ld80_general_finite(working_base, exp) : powl_bounded_integer(working_base, int_exp);
-							return result_is_neg ? -magnitude : magnitude;
+							return support::helpers::internal_ldexp(result_is_neg ? -1.0L : 1.0L, static_cast<int>(scale));
 						}
 
-						long double result = powl_bounded_integer(working_base, int_exp);
+						if (int_exp == -1)
+						{
+							if (working_base <= 0x1p-16384L)
+							{
+								return support::fp::overflow_result<long double>(sign);
+							}
+
+							return (result_is_neg ? -1.0L : 1.0L) / working_base;
+						}
+
+						// Forming the positive denominator first can lose a representable reciprocal at either end of the exponent range.
+						const int binade				= base_bits.get_explicit_exponent();
+						const long double magnitude_exp = exp_bits.abs().get_val();
+						if (static_cast<long double>(binade) * magnitude_exp <= LDBL_MIN_EXP ||
+							static_cast<long double>(binade + 1) * magnitude_exp >= LDBL_MAX_EXP)
+						{
+							return powl_ld80_general_finite(working_base, exp, sign);
+						}
+
+						const long double result = powl_bounded_integer(working_base, int_exp);
 						// Only trust the exact integer round trip when it lands on a normal value.
 						// An overflowing or underflowing intermediate (e.g. max^-3 squares max first)
 						// cannot saturate per rounding mode, so defer such cases to the general kernel,
 						// which over/underflows through internal_ldexp and is correct in every mode.
 						if (const PowlFPBits_t r_bits(result); r_bits.is_finite() && !r_bits.is_zero() && !r_bits.is_subnormal())
 						{
-							if (result_is_neg)
-							{
-								result = -result;
-							}
-
-							return result;
+							return result_is_neg ? -result : result;
 						}
 					}
 
@@ -575,15 +486,110 @@ namespace ccm::_internal::gen
 						working_exp = exp_abs_bits.is_neg() ? -0x1.0p100L : 0x1.0p100L;
 					}
 
-					long double result = bit80::powl_ld80_general_finite(working_base, working_exp);
-					if (result_is_neg && result != 0.0L && !gen::isinf_gen(result) && !gen::isnan_gen(result))
-					{
-						result = -result;
-					}
-
-					return result;
+					return bit80::powl_ld80_general_finite(working_base, working_exp, sign);
 				}
 			} // namespace bit80
+#endif
+
+#if defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80) || defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
+			constexpr long double powl_wide(long double base, long double exp) noexcept
+			{
+				if (exp == 0.0L)
+				{
+					return 1.0L;
+				}
+
+				if (base == 1.0L)
+				{
+					return 1.0L;
+				}
+
+				if (gen::isnan_gen(base) || gen::isnan_gen(exp))
+				{
+					return std::numeric_limits<long double>::quiet_NaN();
+				}
+
+				const PowlFPBits_t base_bits(base);
+				const PowlFPBits_t exp_bits(exp);
+
+				if (base_bits.is_zero())
+				{
+					const bool out_is_neg = base_bits.is_neg() && powl_bits::is_odd_integer(exp);
+
+					if (exp < 0.0L)
+					{
+						support::fenv::set_errno_if_required(EDOM);
+						support::fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
+						return PowlFPBits_t::inf(out_is_neg ? Sign::NEG : Sign::POS).get_val();
+					}
+
+					return out_is_neg ? -0.0L : 0.0L;
+				}
+
+				if (exp_bits.is_inf())
+				{
+					const long double base_abs = base_bits.abs().get_val();
+
+					if (base_abs == 1.0L)
+					{
+						return 1.0L;
+					}
+
+					if (exp_bits.is_neg())
+					{
+						return base_abs < 1.0L ? std::numeric_limits<long double>::infinity() : 0.0L;
+					}
+
+					return base_abs < 1.0L ? 0.0L : std::numeric_limits<long double>::infinity();
+				}
+
+				if (base_bits.is_inf())
+				{
+					if (base_bits.is_neg() && !powl_bits::is_integer(exp))
+					{
+						// glibc libm: |−inf|^y for non-integer y is +inf when y > 0 and +0 when y < 0.
+						if (exp > 0.0L)
+						{
+							return PowlFPBits_t::inf(Sign::POS).get_val();
+						}
+
+						if (exp < 0.0L)
+						{
+							return 0.0L;
+						}
+
+						return std::numeric_limits<long double>::quiet_NaN();
+					}
+
+					const bool out_is_neg = base_bits.is_neg() && powl_bits::is_odd_integer(exp);
+					if (exp < 0.0L)
+					{
+						return out_is_neg ? -0.0L : 0.0L;
+					}
+
+					return PowlFPBits_t::inf(out_is_neg ? Sign::NEG : Sign::POS).get_val();
+				}
+
+				if (base_bits.is_neg() && !powl_bits::is_integer(exp))
+				{
+					support::fenv::set_errno_if_required(EDOM);
+					support::fenv::raise_except_if_required(CCM_FE_INVALID);
+					return std::numeric_limits<long double>::quiet_NaN();
+				}
+
+				const bool negative			= base_bits.is_neg() && powl_bits::is_odd_integer(exp_bits);
+				const long double magnitude = base_bits.abs().get_val();
+	#ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT80
+				return bit80::powl_calc_80bits(magnitude, exp, negative);
+	#else
+				if (negative && exp_bits.get_explicit_exponent() >= std::numeric_limits<double>::digits)
+				{
+					return -powl_reduced_precision_double_fallback(magnitude, exp);
+				}
+
+				return powl_reduced_precision_double_fallback(negative ? base : magnitude, exp);
+	#endif
+			}
 #endif
 
 			constexpr long double powl_impl_non_native(long double base, long double exp) noexcept
@@ -593,7 +599,11 @@ namespace ccm::_internal::gen
 					return powl_unsupported_result();
 				}
 
+#ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT128
+				return powl_wide(base, exp);
+#else
 				return powl_reduced_precision_double_fallback(base, exp);
+#endif
 			}
 
 			constexpr long double powl_impl(long double base, long double exp) noexcept
@@ -602,7 +612,7 @@ namespace ccm::_internal::gen
 				// long double is a double alias. Same kernel as pow, not extended precision.
 				return static_cast<long double>(::ccm::_internal::gen::impl::pow_impl(static_cast<double>(base), static_cast<double>(exp)));
 #elif defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80)
-				const long double result = bit80::powl_calc_80bits(base, exp);
+				const long double result = powl_wide(base, exp);
 				if (support::is_constant_evaluated())
 				{
 					gen::impl::internal::impl::pow_int_detail::check_range(base, exp, result);

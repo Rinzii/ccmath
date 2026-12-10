@@ -18,6 +18,63 @@
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::support::fp
 {
+	template <typename T>
+	[[nodiscard]] constexpr T round_with_small_correction(T x, types::Sign correction) noexcept
+	{
+		FPBits<T> bits(x);
+		if (bits.is_zero())
+		{
+			return x;
+		}
+
+		const bool away_from_zero = bits.sign() == correction;
+		if (fenv::get_rounding_mode() == (correction.is_neg() ? CCM_FE_DOWNWARD : CCM_FE_UPWARD) || (!away_from_zero && fenv::rounding_mode_is_round_to_zero()))
+		{
+			bits = bits.step_magnitude(away_from_zero);
+		}
+
+		if (bits.get_biased_exponent() == 0)
+		{
+			fenv::set_errno_if_required(ERANGE);
+			fenv::raise_except_if_required(CCM_FE_UNDERFLOW);
+		}
+
+		fenv::raise_except_if_required(CCM_FE_INEXACT);
+		return bits.get_val();
+	}
+
+	template <typename T>
+	[[nodiscard]] constexpr T log_exceptional_result(T x) noexcept
+	{
+		const FPBits<T> bits(x);
+		if (bits.is_zero())
+		{
+			fenv::set_errno_if_required(ERANGE);
+			fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
+			return FPBits<T>::inf(types::Sign::NEG).get_val();
+		}
+
+		if (bits.is_nan())
+		{
+			if (bits.is_signaling_nan())
+			{
+				fenv::raise_except_if_required(CCM_FE_INVALID);
+				return FPBits<T>::quiet_nan().get_val();
+			}
+
+			return x;
+		}
+
+		if (bits.is_neg())
+		{
+			fenv::set_errno_if_required(EDOM);
+			fenv::raise_except_if_required(CCM_FE_INVALID);
+			return FPBits<T>::quiet_nan().get_val();
+		}
+
+		return x;
+	}
+
 	// For functions whose exact value is close to x but differs from it for every nonzero subnormal.
 	template <typename T>
 	[[nodiscard]] constexpr bool constant_inexact_subnormal(T x) noexcept
@@ -33,11 +90,11 @@ namespace ccm::_internal::support::fp
 	}
 
 	template <typename T>
-	[[nodiscard]] constexpr T constant_overflow(types::Sign sign = types::Sign::POS) noexcept
+	[[nodiscard]] constexpr T overflow_result(types::Sign sign = types::Sign::POS) noexcept
 	{
 		fenv::set_errno_if_required(ERANGE);
-		const int mode = fenv::constant_eval_rounding_mode();
-		if (mode == CCM_FE_TOWARDZERO || mode == (sign.is_neg() ? CCM_FE_UPWARD : CCM_FE_DOWNWARD))
+		fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
+		if (fenv::rounding_mode_is_round_to_zero() || fenv::get_rounding_mode() == (sign.is_neg() ? CCM_FE_UPWARD : CCM_FE_DOWNWARD))
 		{
 			return FPBits<T>::max_normal(sign).get_val();
 		}
@@ -47,11 +104,24 @@ namespace ccm::_internal::support::fp
 
 	// The exact magnitude is at most half the least subnormal.
 	template <typename T>
-	[[nodiscard]] constexpr T constant_underflow(types::Sign sign = types::Sign::POS) noexcept
+	[[nodiscard]] constexpr T underflow_result(types::Sign sign = types::Sign::POS) noexcept
 	{
 		fenv::set_errno_if_required(ERANGE);
-		const int mode = fenv::constant_eval_rounding_mode();
-		return mode == (sign.is_neg() ? CCM_FE_DOWNWARD : CCM_FE_UPWARD) ? FPBits<T>::min_subnormal(sign).get_val() : FPBits<T>::zero(sign).get_val();
+		fenv::raise_except_if_required(CCM_FE_UNDERFLOW | CCM_FE_INEXACT);
+		return fenv::get_rounding_mode() == (sign.is_neg() ? CCM_FE_DOWNWARD : CCM_FE_UPWARD) ? FPBits<T>::min_subnormal(sign).get_val()
+																							  : FPBits<T>::zero(sign).get_val();
+	}
+
+	template <typename T>
+	[[nodiscard]] constexpr T constant_overflow(types::Sign sign = types::Sign::POS) noexcept
+	{
+		return overflow_result<T>(sign);
+	}
+
+	template <typename T>
+	[[nodiscard]] constexpr T constant_underflow(types::Sign sign = types::Sign::POS) noexcept
+	{
+		return underflow_result<T>(sign);
 	}
 } // namespace ccm::_internal::support::fp
 

@@ -33,8 +33,7 @@ def version_condition(family, version):
     if family == "nvhpc":
         return f"__NVCOMPILER_MAJOR__ == {major} && __NVCOMPILER_MINOR__ == {minor}"
 
-    gnu_major = 11 if version == "6.3" else 13
-    mode = f"__GNUC__ == {gnu_major}" if family == "edg-gnu" else "!defined(__GNUC__)"
+    mode = "__GNUC__ == 13" if family == "edg-gnu" else "!defined(__GNUC__)"
     return f"__EDG_VERSION__ == {major * 100 + minor} && {mode}"
 
 

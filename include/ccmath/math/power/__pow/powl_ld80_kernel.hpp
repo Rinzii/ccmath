@@ -96,7 +96,7 @@ namespace ccm::_internal::gen::internal::impl::bit80
 
 		inline constexpr long double kScaleStep = 512.0L * 64.0L;
 
-		constexpr long double powl_ld80_general_finite(long double base, long double exp) noexcept
+		constexpr long double powl_ld80_general_finite(long double base, long double exp, types::Sign sign) noexcept
 		{
 			FPBits_t base_bits(base);
 			int exponent_adjust = 0;
@@ -161,7 +161,6 @@ namespace ccm::_internal::gen::internal::impl::bit80
 			int scale_exp512	  = 0;
 			bool forced_overflow  = false;
 			bool forced_underflow = false;
-			bool scaled_down	  = false;
 
 			while (FPBits_t(y6_log2_x.hi).abs().get_val() >= kUpperY6Bound)
 			{
@@ -180,7 +179,6 @@ namespace ccm::_internal::gen::internal::impl::bit80
 				else
 				{
 					scale_exp512 -= 512;
-					scaled_down = true;
 					y6_log2_x.hi += kScaleStep;
 					if (y6_log2_x.hi < kUnderflowY6HiClamp)
 					{
@@ -192,51 +190,31 @@ namespace ccm::_internal::gen::internal::impl::bit80
 				}
 			}
 
-			// Saturate with a genuine over/underflowing product so the active rounding mode
-			// decides the result: round to nearest and rounding toward the result sign give
-			// inf/zero, the opposing directed modes give max_normal/min_subnormal. A hard
-			// inf/zero here would be wrong under directed rounding (the binary64 kernel lets
-			// result * scale round naturally for the same reason). The magnitude is far past
-			// the representable range, so the exact factors do not matter.
-			// The result here is positive (the caller applies the sign) and far outside the
-			// representable range. Saturate by scaling a positive unit past the range so the
-			// hardware conversion rounds in the active mode: round to nearest and rounding toward
-			// the result sign give inf/zero, the opposing directed modes give max_normal and
-			// min_subnormal. A hard inf/zero would be wrong under directed rounding, mirroring how
-			// the binary64 kernel lets result * scale round naturally. The shifts stay inside the
-			// internal_ldexp fast range so the rounding comes from the conversion, not a rounding
-			// mode read (which a fenv-unaware optimizer may hoist). Constant evaluation always
-			// rounds to nearest, so the compile-time path keeps the inf/zero saturation.
+			// Saturate with a genuine over/underflowing product so the active rounding mode decides the result: round to nearest and rounding toward the result
+			// sign give inf/zero, the opposing directed modes give max_normal/min_subnormal. A hard inf/zero here would be wrong under directed rounding (the
+			// binary64 kernel lets result * scale round naturally for the same reason). The magnitude is far past the representable range, so the exact factors
+			// do not matter. The result here is positive (the caller applies the sign) and far outside the representable range. Saturate by scaling a positive
+			// unit past the range so the hardware conversion rounds in the active mode: round to nearest and rounding toward the result sign give inf/zero, the
+			// opposing directed modes give max_normal and min_subnormal. A hard inf/zero would be wrong under directed rounding, mirroring how the binary64
+			// kernel lets result * scale round naturally. The shifts stay inside the internal_ldexp fast range so the rounding comes from the conversion, not a
+			// rounding mode read (which a fenv-unaware optimizer may hoist). Constant evaluation always rounds to nearest, so the compile-time path keeps the
+			// inf/zero saturation.
 			constexpr int kOverflowShift  = LDBL_MAX_EXP;					  // 2^LDBL_MAX_EXP overflows.
 			constexpr int kUnderflowShift = LDBL_MIN_EXP - LDBL_MANT_DIG - 1; // half the smallest subnormal.
+			const long double unit		  = sign.is_neg() ? -1.0L : 1.0L;
 			if (forced_overflow)
 			{
-				support::fenv::set_errno_if_required(ERANGE);
-				support::fenv::raise_except_if_required(CCM_FE_OVERFLOW);
-				if (!support::is_constant_evaluated())
-				{
-					return support::helpers::internal_ldexp(1.0L, kOverflowShift);
-				}
-
-				return FPBits_t::inf(types::Sign::POS).get_val();
+				return support::helpers::internal_ldexp(unit, kOverflowShift);
 			}
 
 			if (forced_underflow)
 			{
-				support::fenv::set_errno_if_required(ERANGE);
-				support::fenv::raise_except_if_required(CCM_FE_UNDERFLOW);
-				if (!support::is_constant_evaluated())
-				{
-					return support::helpers::internal_ldexp(1.0L, kUnderflowShift);
-				}
-
-				return FPBits_t::zero(types::Sign::POS).get_val();
+				return support::helpers::internal_ldexp(unit, kUnderflowShift);
 			}
 
-			// Extract the integer part from the high limb only: hm is near y6_log2_x.hi, so
-			// (hi - hm) is exact (Sterbenz) and the low limb is added separately. Collapsing
-			// hi + lo into a single long double first would round at the magnitude of hm and
-			// drop ~log2(hm) low bits of lo6, which dominates the error for large exponents.
+			// Extract the integer part from the high limb only: hm is near y6_log2_x.hi, so (hi - hm) is exact (Sterbenz) and the low limb is added separately.
+			// Collapsing hi + lo into a single long double first would round at the magnitude of hm and drop ~log2(hm) low bits of lo6, which dominates the
+			// error for large exponents.
 			const long double hm  = nearest_integer(y6_log2_x.hi);
 			const long double lo6 = (y6_log2_x.hi - hm) + y6_log2_x.lo;
 
@@ -262,59 +240,21 @@ namespace ccm::_internal::gen::internal::impl::bit80
 			const long double pp	  = support::polyeval(lo6_sqr, d0, d1, d2);
 
 			long double result = support::multiply_add(exp2_hm_hi * lo6, pp, exp2_hm_lo);
-			// exp2_hm_hi + exp2_hm_lo represents 2^(hm/64) to roughly twice the significand width, so
-			// the low limb must also be scaled by (2^(lo6/64) - 1) = lo6 * pp. Omitting this term (as
-			// the binary64 pow kernel does) leaks ~2^-60 of relative error, which is below a double ULP
-			// but reaches several long double ULP for large |lo6| with a non-zero exp2 mid entry.
+
+			// exp2_hm_hi + exp2_hm_lo represents 2^(hm/64) to roughly twice the significand width, so the low limb must also be scaled by (2^(lo6/64) - 1) =
+			// lo6 * pp. Omitting this term (as the binary64 pow kernel does) leaks ~2^-60 of relative error, which is below a double ULP but reaches several
+			// long double ULP for large |lo6| with a non-zero exp2 mid entry.
 			result = support::multiply_add(exp2_hm_lo * lo6, pp, result);
 			result += exp2_hm_hi;
 
-			long double final = result;
-			if (scale_exp512 != 0)
-			{
-				final = support::helpers::internal_ldexp(final, scale_exp512);
-			}
-
-			FPBits_t final_bits(final);
-			if (final_bits.sign().is_neg())
-			{
-				if (final_bits.is_inf())
-				{
-					support::fenv::set_errno_if_required(ERANGE);
-					support::fenv::raise_except_if_required(CCM_FE_OVERFLOW);
-					final = FPBits_t::inf(types::Sign::POS).get_val();
-				}
-				else if (!final_bits.is_zero() && final_bits.abs().uintval() < FPBits_t::min_subnormal().uintval())
-				{
-					support::fenv::set_errno_if_required(ERANGE);
-					support::fenv::raise_except_if_required(CCM_FE_UNDERFLOW);
-					final = 0.0L;
-				}
-				else
-				{
-					final = final_bits.abs().get_val();
-				}
-			}
-			else if (scale_exp512 > 0 && final_bits.is_inf() && final_bits.is_pos())
-			{
-				support::fenv::set_errno_if_required(ERANGE);
-				support::fenv::raise_except_if_required(CCM_FE_OVERFLOW);
-			}
-			else if (scaled_down && final_bits.is_finite() && !final_bits.is_zero() && final_bits.abs().uintval() < FPBits_t::min_subnormal().uintval())
-			{
-				support::fenv::set_errno_if_required(ERANGE);
-				support::fenv::raise_except_if_required(CCM_FE_UNDERFLOW);
-				final = 0.0L;
-			}
-
-			return final;
+			return support::helpers::internal_ldexp(sign.is_neg() ? -result : result, scale_exp512);
 		}
 
 	} // namespace powl_ld80_detail
 
-	constexpr long double powl_ld80_general_finite(long double base, long double exp) noexcept
+	constexpr long double powl_ld80_general_finite(long double base, long double exp, types::Sign sign = types::Sign::POS) noexcept
 	{
-		return powl_ld80_detail::powl_ld80_general_finite(base, exp);
+		return powl_ld80_detail::powl_ld80_general_finite(base, exp, sign);
 	}
 
 } // namespace ccm::_internal::gen::internal::impl::bit80

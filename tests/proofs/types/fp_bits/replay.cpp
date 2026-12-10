@@ -89,6 +89,10 @@ namespace
 			return x.abs().uintval();
 		if (op == "next")
 			return x.next_toward_inf().uintval();
+
+		if (op == "inward")
+			return x.step_magnitude(false).uintval();
+
 		if (op == "zero")
 			return B::zero(s).uintval();
 		if (op == "one")

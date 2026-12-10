@@ -13,6 +13,7 @@
 #include "ccmath/__internal/predef/unlikely.hpp"
 #include "ccmath/__internal/support/bits.hpp"
 #include "ccmath/__internal/support/fp/directional_rounding_utils.hpp"
+#include "ccmath/__internal/support/fp/range_result.hpp"
 #include "ccmath/__internal/types/fp_types.hpp"
 #include "ccmath/math/expo/__log2/log2_data.hpp"
 
@@ -46,10 +47,9 @@ namespace ccm::_internal
 				// TODO: Maybe handle division by zero here?
 
 				// If x is NaN, return NaN
-				if (((intX & 0x80000000) != 0U) || intX * 2 >= 0xff000000)
+				if (intX == 0 || intX >= support::fp::FPBits<float>::exponent_mask)
 				{
-					const float invalidResult = (x - x) / (x - x);
-					return invalidResult;
+					return support::fp::log_exceptional_result(x);
 				}
 
 				// If x is subnormal, normalize it

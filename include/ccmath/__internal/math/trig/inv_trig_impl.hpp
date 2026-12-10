@@ -17,6 +17,7 @@
 #include "ccmath/__internal/support/fenv/fenv_support.hpp"
 #include "ccmath/__internal/support/fenv/host_fenv.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
+#include "ccmath/__internal/support/fp/range_result.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/__internal/support/multiply_add.hpp"
 #include "ccmath/__internal/support/poly_eval.hpp"
@@ -29,6 +30,7 @@
 #include "ccmath/math/power/__sqrt/policy.hpp"
 
 #include <cerrno>
+#include <limits>
 #include <type_traits>
 
 /// \cond CCMATH_INTERNAL
@@ -177,26 +179,27 @@ namespace ccm::_internal::impl
 		return static_cast<T>(numbers::pi_v<T>) / static_cast<T>(2) - complement;
 	}
 
-	template <typename T>
+	template <typename T, typename EvaluationType = std::conditional_t<std::is_same_v<T, float>, double, T>>
 	constexpr T atan_impl(T x) noexcept
 	{
+		const support::fp::FPBits<T> bits(x);
+		if (bits.get_exponent() < -(std::numeric_limits<T>::digits + 1) / 2)
+		{
+			return support::fp::round_with_small_correction(x, bits.is_neg() ? types::Sign::POS : types::Sign::NEG);
+		}
+
 		// The |x|<=1 path composes sqrt, a division, and asin. In float those roundings compound to
 		// ~5 ULP. Evaluate float atan through the double kernel and round once (double atan is within
 		// a couple of double ULP, so the float result is effectively correctly rounded). The double
 		// path lives in the else so it is discarded for float rather than left as unreachable code,
 		// which MSVC rejects under /W4 (C4702).
-		if constexpr (std::is_same_v<T, float>)
+		if constexpr (!std::is_same_v<T, EvaluationType>)
 		{
-			return static_cast<float>(atan_impl<double>(static_cast<double>(x)));
+			return static_cast<T>(atan_impl(static_cast<EvaluationType>(x)));
 		}
 		else
 		{
 			if (CCM_UNLIKELY(gen::isnan_gen(x)))
-			{
-				return x;
-			}
-
-			if (x == static_cast<T>(0))
 			{
 				return x;
 			}

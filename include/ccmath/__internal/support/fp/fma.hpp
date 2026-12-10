@@ -201,7 +201,7 @@ namespace ccm::_internal::support::fp
 
 				// When the addend is a quiet NaN, glibc std::fma does not raise FE_INVALID for an
 				// inf*0 product. Apple libm does. Match the platform libm observable behavior.
-#ifdef __APPLE__
+#if defined(__APPLE__) && (defined(__aarch64__) || defined(__arm__))
 				if (CCM_UNLIKELY((x_bits.is_zero() && y_bits.is_inf()) || (x_bits.is_inf() && y_bits.is_zero())))
 #else
 				if (CCM_UNLIKELY(!z_bits.is_quiet_nan() && ((x_bits.is_zero() && y_bits.is_inf()) || (x_bits.is_inf() && y_bits.is_zero()))))

@@ -11,7 +11,7 @@
 #pragma once
 
 #include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
-#include "ccmath/__internal/support/fp/range_result.hpp"
+#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/trig/__atan/builtin.hpp"
 #include "ccmath/math/trig/__atan/policy.hpp"
@@ -35,28 +35,10 @@ namespace ccm
 			return _internal::rt::atan_rt(num);
 		}
 
-		if (_internal::support::fp::constant_inexact_subnormal(num))
-		{
-			return num;
-		}
-
-		T reference{};
-		if constexpr (std::is_same_v<T, float>)
-		{
-			reference = _internal::impl::atan_float(num);
-		}
-		else if constexpr (std::is_same_v<T, double>)
-		{
-			reference = _internal::impl::atan_double(num);
-		}
-		else
-		{
-			reference = static_cast<long double>(_internal::impl::atan_double(static_cast<double>(num)));
-		}
-
+		const T reference = _internal::impl::atan_impl<T, double>(num);
 		if constexpr (_internal::builtin::has_constexpr_atan<T>)
 		{
-			if (_internal::builtin::can_fold(reference, num))
+			if (_internal::support::fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST && _internal::builtin::can_fold(reference, num))
 			{
 				return _internal::builtin::atan_ct(num);
 			}

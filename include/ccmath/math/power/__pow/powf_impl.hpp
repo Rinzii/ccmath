@@ -564,6 +564,7 @@ namespace ccm::_internal::gen::impl
 		{
 			if (Bits(result).get_biased_exponent() == 0 && Bits(base).is_finite() && (exp == -1.0F || exp == 2.0F) &&
 				support::fenv::constant_eval_rounding_mode() != CCM_FE_TONEAREST)
+			// ReSharper disable once CppUnreachableCode
 			{
 				// Both products are exact in binary64, so they distinguish which side of the binary32 result to use.
 				const double a	 = Bits(base).abs().get_val();

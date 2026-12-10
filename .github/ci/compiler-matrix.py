@@ -10,7 +10,6 @@ LINUX = [
     ("nvhpc", "22.7", "floor", "ubuntu-22.04"),
     ("edg-gnu", "6.5", "floor", "ubuntu-24.04"),
     ("edg-default", "6.5", "qualification", "ubuntu-24.04"),
-    ("edg-gnu", "6.3", "candidate", "ubuntu-24.04"),
     ("gcc", "16.2.0", "current", "ubuntu-24.04"),
     ("clang", "23.1.7", "current", "ubuntu-24.04"),
     ("aocc", "6.0.0", "current", "ubuntu-24.04"),

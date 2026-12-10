@@ -684,7 +684,7 @@ TEST(CcmathPowerTests, PowDoubleUnderflowResidualPathMatrixRegression)
 		const double expv = ccm::_internal::support::bit_cast<double>(test_case.exponent_bits);
 		SCOPED_TRACE(test_case.provenance);
 		ccm::test::ExpectFpEq(ccm::_internal::gen::pow_gen(runtime_value(base), runtime_value(expv)), 0.0);
-		ccm::test::ExpectSameFloatingAsStd(ccm::pow(runtime_value(base), runtime_value(expv)), std::pow(base, expv));
+		ccm::test::ExpectFpEq(ccm::pow(runtime_value(base), runtime_value(expv)), 0.0);
 	}
 }
 

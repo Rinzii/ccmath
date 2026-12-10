@@ -28,6 +28,12 @@ namespace ccm::test
 
 	inline constexpr std::array<int, 4> kStdRoundingModes = {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO};
 
+#if defined(CCM_CONFIG_DISABLE_FENV)
+	inline constexpr std::array<int, 1> kCcmathRoundingModes = {FE_TONEAREST};
+#else
+	inline constexpr std::array<int, 4> kCcmathRoundingModes = {FE_TONEAREST, FE_TOWARDZERO, FE_UPWARD, FE_DOWNWARD};
+#endif
+
 	inline constexpr const char * RoundingModeName(int rounding_mode)
 	{
 		switch (rounding_mode)

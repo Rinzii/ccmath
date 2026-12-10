@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: >-
+  If CCMath contributes to a project that leads to a scientific publication, please acknowledge this fact by citing
+  Ian Pike and CCMath contributors, "CCMath", version 0.3.0, 2026.
+type: software
+title: CCMath
+authors:
+  - given-names: Ian
+    family-names: Pike
+    orcid: https://orcid.org/0009-0008-0203-7401
+  - name: CCMath contributors
+version: 0.3.0
+date-released: 2026-07-05
+url: https://github.com/Rinzii/ccmath/releases/tag/v0.3.0
+repository-code: https://github.com/Rinzii/ccmath
+license-url: https://github.com/Rinzii/ccmath/blob/v0.3.0/LICENSE

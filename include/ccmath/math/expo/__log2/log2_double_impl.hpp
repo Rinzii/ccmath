@@ -13,6 +13,7 @@
 #include "ccmath/__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
 #include "ccmath/__internal/predef/unlikely.hpp"
 #include "ccmath/__internal/support/bits.hpp"
+#include "ccmath/__internal/support/fp/range_result.hpp"
 #include "ccmath/__internal/types/fp_types.hpp"
 #include "ccmath/math/expo/__log2/log2_data.hpp"
 
@@ -82,6 +83,10 @@ namespace ccm::_internal
 
 			if (CCM_UNLIKELY(top - 0x0010 >= 0x7ff0 - 0x0010))
 			{
+				if (intX == 0 || intX >= support::fp::FPBits<double>::exponent_mask)
+				{
+					return support::fp::log_exceptional_result(x);
+				}
 
 				// x is subnormal, normalize it.
 				intX = support::double_to_uint64(x * 0x1p52); // 0x1p52 = 4.5036e+15 = 2^52

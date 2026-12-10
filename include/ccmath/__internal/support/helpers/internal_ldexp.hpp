@@ -33,7 +33,7 @@ namespace ccm::_internal::support::helpers
 {
 
 	template <typename T, typename U>
-	constexpr T constexpr_ldexp(T x, U exp)
+	constexpr std::enable_if_t<std::is_floating_point_v<T> && std::is_integral_v<U>, T> internal_ldexp(T x, U exp)
 	{
 		using Bits	  = fp::FPBits<T>;
 		using Storage = typename Bits::storage_type;
@@ -45,13 +45,28 @@ namespace ccm::_internal::support::helpers
 
 		// Beyond this distance even the smallest or largest finite input is out of range.
 		constexpr int limit = Bits::max_biased_exponent + Bits::fraction_length + 1;
+		static_assert(limit <= INT_MAX && -limit >= INT_MIN);
+
+		// Make sure that we can safely cast exp to int when not returning early.
+		if (CCM_UNLIKELY(exp > limit))
+		{
+			return fp::overflow_result<T>(bits.sign());
+		}
+
+		// Similarly, on the negative side, we return zero early if |exp| is too small.
+		if constexpr (std::is_signed_v<U>)
+		{
+			if (CCM_UNLIKELY(exp < -limit))
+			{
+				return fp::underflow_result<T>(bits.sign());
+			}
+		}
+
 		types::NormalizedFloat<T> normal(bits);
-		normal.exponent += exp > limit ? limit : (exp < -limit ? -limit : static_cast<int>(exp));
-		constexpr int mode = fenv::constant_eval_rounding_mode();
-		const bool away	   = normal.sign.is_neg() ? mode == CCM_FE_DOWNWARD : mode == CCM_FE_UPWARD;
+		normal.exponent += static_cast<int>(exp);
 		if (normal.exponent > Bits::exponent_bias)
 		{
-			return fp::constant_overflow<T>(normal.sign);
+			return fp::overflow_result<T>(normal.sign);
 		}
 
 		const int shift = 1 - Bits::exponent_bias - normal.exponent;
@@ -62,18 +77,18 @@ namespace ccm::_internal::support::helpers
 
 		// Discarded significand bits distinguish inexact underflow from an exact subnormal.
 		Storage units = 0;
-		bool round_up = away;
+		bool round_up = fenv::get_rounding_mode() == (normal.sign.is_neg() ? CCM_FE_DOWNWARD : CCM_FE_UPWARD);
 		if (shift <= static_cast<int>(Bits::fraction_length) + 1)
 		{
 			units					= normal.mantissa >> shift;
-			const Storage halfway	= Storage(1) << (shift - 1);
+			const Storage halfway	= static_cast<Storage>(1U) << (shift - 1);
 			const Storage discarded = normal.mantissa & ((halfway - 1) | halfway);
 			if (discarded == 0)
 			{
 				return Bits::create_value(normal.sign, 0, units).get_val();
 			}
 
-			if (mode == CCM_FE_TONEAREST)
+			if (fenv::get_rounding_mode() == CCM_FE_TONEAREST)
 			{
 				round_up = discarded > halfway || (discarded == halfway && (units & 1) != 0);
 			}
@@ -82,68 +97,19 @@ namespace ccm::_internal::support::helpers
 		units += static_cast<Storage>(round_up);
 		if (units == normal.ONE)
 		{
+			fenv::raise_except_if_required(CCM_FE_INEXACT);
 			return Bits::min_normal(normal.sign).get_val();
 		}
 
 		fenv::set_errno_if_required(ERANGE);
+		fenv::raise_except_if_required(CCM_FE_UNDERFLOW | CCM_FE_INEXACT);
 		return Bits::create_value(normal.sign, 0, units).get_val();
 	}
 
 	template <typename T, typename U>
-	constexpr std::enable_if_t<std::is_floating_point_v<T> && std::is_integral_v<U>, T> internal_ldexp(T x, U exp)
+	constexpr T constexpr_ldexp(T x, U exp)
 	{
-		fp::FPBits<T> const bits(x);
-		if (CCM_UNLIKELY((exp == 0) || bits.is_zero() || bits.is_inf_or_nan()))
-		{
-			return x;
-		}
-
-		constexpr int exponent_limit = fp::FPBits<T>::max_biased_exponent + fp::FPBits<T>::fraction_length + 1;
-		static_assert(exponent_limit <= INT_MAX && -exponent_limit >= INT_MIN);
-
-		// Make sure that we can safely cast exp to int when not returning early.
-		if (CCM_UNLIKELY(exp > exponent_limit))
-		{
-			int const rounding_mode = fenv::get_rounding_mode();
-			types::Sign const sign	= bits.sign();
-
-			if ((sign == types::Sign::POS && rounding_mode == CCM_FE_DOWNWARD) || (sign == types::Sign::NEG && rounding_mode == CCM_FE_UPWARD) ||
-				(rounding_mode == CCM_FE_TOWARDZERO))
-			{
-				return fp::FPBits<T>::max_normal(sign).get_val();
-			}
-
-			fenv::set_errno_if_required(ERANGE);
-			fenv::raise_except_if_required(CCM_FE_OVERFLOW);
-			return fp::FPBits<T>::inf(sign).get_val();
-		}
-
-		// Similarly, on the negative side, we return zero early if |exp| is too small.
-		if (CCM_UNLIKELY(exp < -exponent_limit))
-		{
-			int const rounding_mode = fenv::get_rounding_mode();
-			types::Sign const sign	= bits.sign();
-
-			if ((sign == types::Sign::POS && rounding_mode == CCM_FE_UPWARD) || (sign == types::Sign::NEG && rounding_mode == CCM_FE_DOWNWARD))
-			{
-				return fp::FPBits<T>::min_subnormal(sign).get_val();
-			}
-
-			fenv::set_errno_if_required(ERANGE);
-			fenv::raise_except_if_required(CCM_FE_UNDERFLOW);
-			return fp::FPBits<T>::zero(sign).get_val();
-		}
-
-		types::NormalizedFloat<T> normal(bits.get_val());
-		normal.exponent += static_cast<int>(exp);
-		const T result = static_cast<T>(normal);
-		if (exp < 0 && fp::FPBits<T>(result).is_zero())
-		{
-			fenv::set_errno_if_required(ERANGE);
-			fenv::raise_except_if_required(CCM_FE_UNDERFLOW);
-		}
-
-		return result;
+		return internal_ldexp(x, exp);
 	}
 
 } // namespace ccm::_internal::support::helpers

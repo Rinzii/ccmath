@@ -4,6 +4,7 @@
 
 #include <fstream>
 #include <iostream>
+#include <random>
 
 namespace
 {
@@ -14,7 +15,7 @@ namespace
 	using ccm::test::oracle::powl_path_name;
 	using ccm::test::oracle::PowlImplementationPath;
 
-	std::vector<pow_case<long double>> build_ld64_cases()
+	[[maybe_unused]] std::vector<pow_case<long double>> build_ld64_cases()
 	{
 		const std::array<long double, 6> bases	   = {0.25L, 0.5L, 1.0L, 2.0L, 3.0L, 10.0L};
 		const std::array<long double, 6> exponents = {-2.0L, -0.5L, 0.0L, 0.5L, 2.0L, 3.0L};
@@ -26,6 +27,7 @@ namespace
 				cases.push_back({base, exponent, "ld64 conservative oracle grid"});
 			}
 		}
+
 		return cases;
 	}
 
@@ -45,6 +47,7 @@ namespace
 			std::numeric_limits<long double>::max(),
 			std::numeric_limits<long double>::infinity(),
 		};
+
 		const std::array<long double, 9> special_exponents = {
 			-std::numeric_limits<long double>::infinity(),
 			-3.0L,
@@ -56,6 +59,7 @@ namespace
 			3.0L,
 			std::numeric_limits<long double>::infinity(),
 		};
+
 		for (long double base : special_bases)
 		{
 			for (long double exponent : special_exponents)
@@ -63,6 +67,7 @@ namespace
 				cases.push_back({base, exponent, "ld80 special-value matrix"});
 			}
 		}
+
 		return cases;
 	}
 
@@ -76,10 +81,20 @@ namespace
 				cases.push_back({base, exponent, "ld80 bounded integer exponent corpus"});
 			}
 		}
+
 		for (long double exponent : {0x1.0p62L, 0x1.0000000000001p62L, 0x1.0p63L})
 		{
 			cases.push_back({-1.0L, exponent, "ld80 parity threshold corpus"});
 		}
+
+		for (long double base : {0.5L, -0.5L, 2.0L, -2.0L, 0.75L, -0.75L, 1.5L, -1.5L})
+		{
+			for (long double exponent : {-65535.0L, -16446.0L, -16445.0L, 16383.0L, 16384.0L, 65535.0L})
+			{
+				cases.push_back({base, exponent, "ld80 integer range boundaries"});
+			}
+		}
+
 		return cases;
 	}
 
@@ -97,10 +112,21 @@ namespace
 				cases.push_back({base, exponent, "ld80 general finite structured grid"});
 			}
 		}
+
 		for (long double exponent : {0x1.0p40L, 0x1.0p-40L, 16300.0L, -16300.0L})
 		{
 			cases.push_back({1.0000001L, exponent, "ld80 general finite exponent stress"});
 		}
+
+		std::mt19937_64 rng(0xC0FFEEULL);
+		std::uniform_real_distribution<long double> bases(0x1p-30L, 0x1p30L);
+		std::uniform_real_distribution<long double> exponents(-500.0L, 500.0L);
+		for (int i = 0; i < 256; ++i)
+		{
+			const long double base = bases(rng);
+			cases.push_back({base, exponents(rng), "ld80 random finite positive base"});
+		}
+
 		return cases;
 	}
 #endif
@@ -173,6 +199,7 @@ namespace
 				result.notes	   = "exceptional mismatch vs std::pow";
 				return result;
 			}
+
 			result.disposition = powl_case_disposition::validated_exceptional;
 			return result;
 		}
@@ -205,10 +232,12 @@ namespace
 			{
 				report.max_observed_ulp = result.ulp_distance;
 			}
+
 			if (result.above_target)
 			{
 				++report.above_target_count;
 			}
+
 			break;
 		case powl_case_disposition::validated_exceptional:
 			++report.validated_exceptional_count;
@@ -233,6 +262,7 @@ namespace
 		case powl_case_disposition::skipped_reduced_precision: return "skipped_reduced_precision";
 		case powl_case_disposition::failed					 : return "failed";
 		}
+
 		return "failed";
 	}
 
@@ -249,6 +279,7 @@ namespace
 		out << "  \"platform\": \"" << ccm::test::oracle::platform_id() << "\",\n";
 		out << "  \"timestamp\": \"" << ccm::test::oracle::utc_timestamp() << "\",\n";
 		out << "  \"corpora\": [\n";
+
 		for (std::size_t i = 0; i < reports.size(); ++i)
 		{
 			const auto & report = reports[i];
@@ -262,6 +293,7 @@ namespace
 			out << "      \"above_target_count\": " << report.above_target_count << ",\n";
 			out << "      \"max_observed_ulp\": " << report.max_observed_ulp << ",\n";
 			out << "      \"cases\": [\n";
+
 			for (std::size_t j = 0; j < report.case_results.size(); ++j)
 			{
 				const auto & item = report.case_results[j];
@@ -276,9 +308,11 @@ namespace
 				out << "          \"notes\": \"" << ccm::test::oracle::json_escape(item.notes) << "\"\n";
 				out << "        }" << (j + 1 < report.case_results.size() ? "," : "") << '\n';
 			}
+
 			out << "      ]\n";
 			out << "    }" << (i + 1 < reports.size() ? "," : "") << '\n';
 		}
+
 		out << "  ]\n";
 		out << "}\n";
 	}
@@ -298,6 +332,7 @@ namespace
 			{
 				continue;
 			}
+
 			for (const auto & test_case : cases)
 			{
 				accumulate_report(report, evaluate_powl_case(test_case, precision, max_ulp, target_ulp));
@@ -319,6 +354,7 @@ namespace
 			{
 				continue;
 			}
+
 			std::cout << "  FAIL base_bits=" << ccm::test::oracle::bits_hex(item.test_case.base)
 					  << " exp_bits=" << ccm::test::oracle::bits_hex(item.test_case.exponent) << " path=" << powl_path_name(item.path)
 					  << " disposition=" << disposition_name(item.disposition) << " notes=" << item.notes << '\n';
@@ -349,6 +385,7 @@ int main(int argc, char ** argv)
 			return static_cast<std::uint64_t>(std::stoull(value));
 		},
 		4);
+
 	// Hard ceiling stays at 4 ULP. The correctly-rounded target is 0.5 ULP, which in the
 	// integer ULP-distance metric versus the rounded MPFR reference is distance 0.
 	const std::uint64_t target_ulp = ccm::test::oracle::parse_option_or<std::uint64_t>(
@@ -358,6 +395,7 @@ int main(int argc, char ** argv)
 			return static_cast<std::uint64_t>(std::stoull(value));
 		},
 		0);
+
 	const auto rounding_modes = ccm::test::oracle::parse_rounding_modes(argc, argv);
 	mpfr_set_default_rounding_mode(MPFR_RNDN);
 

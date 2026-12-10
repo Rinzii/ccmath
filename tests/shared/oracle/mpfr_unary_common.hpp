@@ -564,6 +564,7 @@ namespace ccm::test::oracle::unary_oracle
 		{
 			values.push_back(static_cast<T>(value));
 		};
+
 		const auto add_pow2 = [&](int lo, int hi)
 		{
 			for (int k = lo; k <= hi; ++k)
@@ -572,6 +573,7 @@ namespace ccm::test::oracle::unary_oracle
 				add(-std::ldexp(1.0, k));
 			}
 		};
+
 		const T one = static_cast<T>(1);
 
 		switch (family)
@@ -581,6 +583,7 @@ namespace ccm::test::oracle::unary_oracle
 			{
 				add(static_cast<double>(n));
 			} // integers, exp2 lands on a power of two
+
 			add_pow2(-28, 28);
 			add(std::log(2.0));
 			add(std::log(10.0));
@@ -597,8 +600,10 @@ namespace ccm::test::oracle::unary_oracle
 				values.push_back(up);
 				values.push_back(down);
 			}
+
 			add_pow2(-28, 28); // exact integer results for log2
 			add(std::exp(1.0));
+
 			break;
 		}
 		case function_family::trig:
@@ -609,11 +614,15 @@ namespace ccm::test::oracle::unary_oracle
 				add(static_cast<double>(k) * 1.57079632679489661923);
 				add(-static_cast<double>(k) * 1.57079632679489661923);
 			}
+
 			for (int e : {10, 16, 20, 23, 30, 40, 50, 60, 80, 100})
 			{
 				add(std::ldexp(1.57079632679489661923, e));
 				add(std::ldexp(1.0, e));
 			}
+
+			add(-0x1.81cb561387377p+0);
+			add(-0x1.89e44997ab974p+0);
 			break;
 		case function_family::inverse_trig:
 		{
@@ -635,10 +644,12 @@ namespace ccm::test::oracle::unary_oracle
 			{
 				add(static_cast<double>(n) * static_cast<double>(n));
 			} // perfect squares
+
 			for (int n = -5; n <= 5; ++n)
 			{
 				add(static_cast<double>(n) * static_cast<double>(n) * static_cast<double>(n));
 			} // perfect cubes, cbrt of negatives
+
 			add_pow2(-28, 28);
 			break;
 		case function_family::gamma:
@@ -646,6 +657,7 @@ namespace ccm::test::oracle::unary_oracle
 			{
 				add(-static_cast<double>(n));
 			} // poles at zero and the negative integers
+
 			for (int n = 0; n <= 10; ++n)
 			{
 				const T pole = static_cast<T>(-n); // step a few ULP off each pole, where the dynamic range is largest
@@ -654,10 +666,12 @@ namespace ccm::test::oracle::unary_oracle
 				add(-static_cast<double>(n) + 1.0e-3);
 				add(-static_cast<double>(n) - 1.0e-3);
 			}
+
 			for (int n = 1; n <= 15; ++n)
 			{
 				add(static_cast<double>(n));
 			} // tgamma(n) is (n-1)!
+
 			for (int n = 0; n <= 10; ++n)
 			{
 				add(static_cast<double>(n) + 0.5);
@@ -680,24 +694,25 @@ namespace ccm::test::oracle::unary_oracle
 		const T nan = std::numeric_limits<T>::quiet_NaN();
 		const T one = static_cast<T>(1);
 
-		const std::vector<T> bases	   = {static_cast<T>(0),
-										  -static_cast<T>(0),
-										  one,
-										  -one,
-										  static_cast<T>(2),
-										  -static_cast<T>(2),
-										  static_cast<T>(0.5),
-										  -static_cast<T>(0.5),
-										  static_cast<T>(3),
-										  -static_cast<T>(3),
-										  std::nextafter(one, static_cast<T>(2)),
-										  std::nextafter(one, static_cast<T>(0)),
-										  static_cast<T>(1.0e30),
-										  static_cast<T>(-1.0e30),
-										  static_cast<T>(1.0e-30),
-										  inf,
-										  -inf,
-										  nan};
+		const std::vector<T> bases = {static_cast<T>(0),
+									  -static_cast<T>(0),
+									  one,
+									  -one,
+									  static_cast<T>(2),
+									  -static_cast<T>(2),
+									  static_cast<T>(0.5),
+									  -static_cast<T>(0.5),
+									  static_cast<T>(3),
+									  -static_cast<T>(3),
+									  std::nextafter(one, static_cast<T>(2)),
+									  std::nextafter(one, static_cast<T>(0)),
+									  static_cast<T>(1.0e30),
+									  static_cast<T>(-1.0e30),
+									  static_cast<T>(1.0e-30),
+									  inf,
+									  -inf,
+									  nan};
+
 		const std::vector<T> exponents = {static_cast<T>(0),
 										  -static_cast<T>(0),
 										  one,
@@ -727,6 +742,7 @@ namespace ccm::test::oracle::unary_oracle
 				cases.push_back({base, exponent});
 			}
 		}
+
 		return cases;
 	}
 
@@ -751,6 +767,7 @@ namespace ccm::test::oracle::unary_oracle
 				{
 					break;
 				}
+
 				if (is_past(std_fn(mid)))
 				{
 					special_pt = mid;
@@ -760,6 +777,7 @@ namespace ccm::test::oracle::unary_oracle
 					finite_pt = mid;
 				}
 			}
+
 			out.push_back({finite_pt});
 			out.push_back({special_pt});
 		};
@@ -770,6 +788,7 @@ namespace ccm::test::oracle::unary_oracle
 		{
 			return std::isinf(value);
 		};
+
 		const auto is_zero = [](T value)
 		{
 			return value == static_cast<T>(0);
@@ -779,10 +798,12 @@ namespace ccm::test::oracle::unary_oracle
 		{
 			bisect(std::numeric_limits<T>::max(), is_inf);
 		}
+
 		if (has_underflow && is_zero(std_fn(std::numeric_limits<T>::lowest())))
 		{
 			bisect(std::numeric_limits<T>::lowest(), is_zero);
 		}
+
 		return out;
 	}
 
@@ -796,6 +817,7 @@ namespace ccm::test::oracle::unary_oracle
 		{
 			out.push_back({value});
 		}
+
 		const auto boundary = unary_boundary_cases<T>(std_fn, family);
 		out.insert(out.end(), boundary.begin(), boundary.end());
 		return out;
@@ -836,6 +858,7 @@ namespace ccm::test::oracle::unary_oracle
 				{
 					value = -value;
 				}
+
 				if (value >= dom.lo && value <= dom.hi)
 				{
 					cases.push_back({static_cast<T>(value)});
@@ -866,6 +889,7 @@ namespace ccm::test::oracle::unary_oracle
 				cases.push_back({ccm::_internal::support::bit_cast<double>(bits())});
 			}
 		}
+
 		return cases;
 	}
 
@@ -894,6 +918,7 @@ namespace ccm::test::oracle::unary_oracle
 				cases.push_back({test_case.base, test_case.exponent});
 			}
 		}
+
 		for (std::size_t done = 0; done < random_count; done += chunk_size)
 		{
 			const std::size_t n = std::min(chunk_size, random_count - done);
@@ -904,6 +929,7 @@ namespace ccm::test::oracle::unary_oracle
 				cases.push_back({test_case.base, test_case.exponent});
 			}
 		}
+
 		return cases;
 	}
 
@@ -916,6 +942,7 @@ namespace ccm::test::oracle::unary_oracle
 		{
 			return false;
 		}
+
 		const double as_double = static_cast<double>(value);
 		return as_double >= dom.lo && as_double <= dom.hi;
 	}
@@ -939,11 +966,13 @@ namespace ccm::test::oracle::unary_oracle
 				{
 					value = -value;
 				}
+
 				if (value >= dom.lo && value <= dom.hi)
 				{
 					return static_cast<T>(value);
 				}
 			}
+
 			return static_cast<T>(std::min(std::max(0.0, dom.lo), dom.hi));
 		}
 		const double lo = std::isfinite(dom.lo) ? dom.lo : -1.0e6;
@@ -989,6 +1018,7 @@ namespace ccm::test::oracle::unary_oracle
 			}
 			cases.push_back(input);
 		}
+
 		return cases;
 	}
 
@@ -1025,6 +1055,7 @@ namespace ccm::test::oracle::unary_oracle
 					return ka < kb;
 				}
 			}
+
 			return false;
 		};
 		const auto equal = [](const std::array<T, N> & a, const std::array<T, N> & b)
@@ -1036,6 +1067,7 @@ namespace ccm::test::oracle::unary_oracle
 					return false;
 				}
 			}
+
 			return true;
 		};
 		const std::size_t before = cases.size();
@@ -1058,6 +1090,7 @@ namespace ccm::test::oracle::unary_oracle
 			std::cerr << "input file not found: " << path << '\n';
 			return cases;
 		}
+
 		std::string line;
 		std::size_t skipped = 0;
 		while (std::getline(in, line))
@@ -1070,6 +1103,7 @@ namespace ccm::test::oracle::unary_oracle
 			{
 				values[parsed++] = static_cast<T>(token);
 			}
+
 			if (parsed == N)
 			{
 				cases.push_back(values);
@@ -1079,10 +1113,12 @@ namespace ccm::test::oracle::unary_oracle
 				++skipped;
 			}
 		}
+
 		if (skipped != 0)
 		{
 			std::cerr << "skipped " << skipped << " malformed line(s) in " << path << '\n';
 		}
+
 		return cases;
 	}
 
@@ -1125,28 +1161,35 @@ namespace ccm::test::oracle::unary_oracle
 			{
 				return indexed;
 			}
+
 			return option_value(argc, argv, base + "=");
 		};
+
 		if (const auto value = field("--lo"))
 		{
 			dom.lo = std::stod(*value);
 		}
+
 		if (const auto value = field("--hi"))
 		{
 			dom.hi = std::stod(*value);
 		}
+
 		if (const auto value = field("--min-exp"))
 		{
 			dom.min_exp = std::stoi(*value);
 		}
+
 		if (const auto value = field("--max-exp"))
 		{
 			dom.max_exp = std::stoi(*value);
 		}
+
 		if (const auto value = field("--scale"))
 		{
 			dom.log_magnitude = (*value == "log");
 		}
+
 		return dom;
 	}
 
@@ -1161,6 +1204,7 @@ namespace ccm::test::oracle::unary_oracle
 			{
 				return true;
 			}
+
 			for (std::size_t index = 0; index < arity; ++index)
 			{
 				if (option_value(argc, argv, std::string(base) + std::to_string(index) + "="))
@@ -1169,6 +1213,7 @@ namespace ccm::test::oracle::unary_oracle
 				}
 			}
 		}
+
 		return false;
 	}
 
@@ -1199,6 +1244,7 @@ namespace ccm::test::oracle::unary_oracle
 		{
 			return static_cast<std::uint64_t>(ccm::_internal::support::bit_cast<std::uint32_t>(value));
 		};
+
 		if (std::isfinite(axis0.lo) && std::isfinite(axis0.hi))
 		{
 			const float lo = static_cast<float>(axis0.lo);
@@ -1207,10 +1253,12 @@ namespace ccm::test::oracle::unary_oracle
 			{
 				return {bit_interval{to_bits(lo), to_bits(hi) + 1}};
 			}
+
 			if (hi <= 0.0F)
 			{
 				return {bit_interval{to_bits(hi), to_bits(lo) + 1}};
 			}
+
 			return {bit_interval{to_bits(-0.0F), to_bits(lo) + 1}, bit_interval{to_bits(0.0F), to_bits(hi) + 1}};
 		}
 
@@ -1223,6 +1271,7 @@ namespace ccm::test::oracle::unary_oracle
 		{
 			return std::to_string(value);
 		}
+
 		static const char * const suffix[] = {"", "K", "M", "B", "T"};
 		double scaled					   = static_cast<double>(value);
 		std::size_t step				   = 0;
@@ -1231,6 +1280,7 @@ namespace ccm::test::oracle::unary_oracle
 			scaled /= 1000.0;
 			++step;
 		}
+
 		std::ostringstream out;
 		out << std::fixed << std::setprecision(scaled < 10.0 ? 2 : (scaled < 100.0 ? 1 : 0)) << scaled << suffix[step];
 		return out.str();
@@ -1255,6 +1305,7 @@ namespace ccm::test::oracle::unary_oracle
 		{
 			out << std::fixed << std::setprecision(1) << seconds / 86400.0 << 'd';
 		}
+
 		return out.str();
 	}
 
@@ -1302,10 +1353,12 @@ namespace ccm::test::oracle::unary_oracle
 				{
 					std::this_thread::sleep_for(std::chrono::milliseconds(100));
 				}
+
 				if (stop_.load(std::memory_order_relaxed))
 				{
 					break;
 				}
+
 				const std::uint64_t done = std::min(static_cast<std::uint64_t>(counter_.load(std::memory_order_relaxed)) * chunk_, total_);
 				const double seconds	 = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 				const double rate		 = seconds > 0.0 ? static_cast<double>(done) / seconds : 0.0;
@@ -1316,6 +1369,7 @@ namespace ccm::test::oracle::unary_oracle
 						  << "    " << std::flush;
 				printed = true;
 			}
+
 			if (printed)
 			{
 				std::cerr << '\n';
@@ -1343,16 +1397,15 @@ namespace ccm::test::oracle::unary_oracle
 		{
 			thread_count = 1U;
 		}
+
 		constexpr std::size_t chunk_size = std::size_t{1} << 14;
 		const std::size_t total_cases	 = cases.size();
 
-		const mpfr_rnd_t saved_default = mpfr_get_default_rounding_mode();
 		campaign_summary<T, N> total;
 
 		for (const int mode : rounding_modes)
 		{
-			mpfr_set_default_rounding_mode(fe_to_mpfr_rounding(mode));
-
+			const mpfr_rnd_t rounding = fe_to_mpfr_rounding(mode);
 			std::vector<campaign_summary<T, N>> partials(thread_count);
 			std::vector<std::thread> workers;
 			workers.reserve(thread_count);
@@ -1375,7 +1428,7 @@ namespace ccm::test::oracle::unary_oracle
 						{
 							return;
 						}
-						const mpfr_rnd_t rounding		 = mpfr_get_default_rounding_mode();
+
 						campaign_summary<T, N> & summary = partials[t];
 						for (;;)
 						{
@@ -1384,6 +1437,7 @@ namespace ccm::test::oracle::unary_oracle
 							{
 								break;
 							}
+
 							const std::size_t end = std::min(begin + chunk_size, total_cases);
 							for (std::size_t i = begin; i < end; ++i)
 							{
@@ -1392,10 +1446,12 @@ namespace ccm::test::oracle::unary_oracle
 						}
 					});
 			}
+
 			for (auto & worker : workers)
 			{
 				worker.join();
 			}
+
 			ticker.reset();
 			for (const auto & partial : partials)
 			{
@@ -1403,7 +1459,6 @@ namespace ccm::test::oracle::unary_oracle
 			}
 		}
 
-		mpfr_set_default_rounding_mode(saved_default);
 		return total;
 	}
 
@@ -1444,13 +1499,11 @@ namespace ccm::test::oracle::unary_oracle
 			return 0;
 		};
 
-		const mpfr_rnd_t saved_default = mpfr_get_default_rounding_mode();
 		campaign_summary<float, 1> total;
 
 		for (const int mode : rounding_modes)
 		{
-			mpfr_set_default_rounding_mode(fe_to_mpfr_rounding(mode));
-
+			const mpfr_rnd_t rounding = fe_to_mpfr_rounding(mode);
 			std::vector<campaign_summary<float, 1>> partials(thread_count);
 			std::vector<std::thread> workers;
 			workers.reserve(thread_count);
@@ -1473,7 +1526,6 @@ namespace ccm::test::oracle::unary_oracle
 						{
 							return;
 						}
-						const mpfr_rnd_t rounding			 = mpfr_get_default_rounding_mode();
 						campaign_summary<float, 1> & summary = partials[t];
 						for (;;)
 						{
@@ -1507,7 +1559,6 @@ namespace ccm::test::oracle::unary_oracle
 			}
 		}
 
-		mpfr_set_default_rounding_mode(saved_default);
 		return total;
 	}
 

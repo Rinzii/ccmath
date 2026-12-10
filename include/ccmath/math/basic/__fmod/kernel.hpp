@@ -74,6 +74,7 @@ namespace ccm::_internal::gen
 		{
 			if (support::is_constant_evaluated())
 			{
+				// ReSharper disable once CppRedundantQualifier
 				return _internal::impl::wide_remainder(x, y, nullptr);
 			}
 		}
@@ -87,6 +88,7 @@ namespace ccm::_internal::gen
 		}
 		else
 		{
+			// ReSharper disable once CppRedundantQualifier
 			return static_cast<T>(_internal::fmod(static_cast<double>(x), static_cast<double>(y)));
 		}
 	}
