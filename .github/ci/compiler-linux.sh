@@ -12,7 +12,7 @@ mkdir -p "$stage" "$cache"
 download() {
     local url=$1 digest=$2 destination=$3
     if [[ ! -f "$destination" ]]; then
-        curl --fail --location --silent --show-error --retry 1 --output "$destination" "$url"
+        curl --fail --location --silent --show-error --retry 3 --retry-all-errors --output "$destination" "$url"
     fi
     echo "$digest  $destination" | sha256sum --check
 }

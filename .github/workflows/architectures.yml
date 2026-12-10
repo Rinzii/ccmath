@@ -59,6 +59,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Refresh host package indexes for QEMU
+        run: sudo apt-get -o Acquire::Retries=3 update --error-on=any
+
       - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b
         if: matrix.guest == 'FreeBSD'
         with:
