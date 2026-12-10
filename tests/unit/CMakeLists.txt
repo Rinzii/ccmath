@@ -38,6 +38,14 @@ ccmath_add_command_gtest(ccmath-simple-constexpr-fmaf-upward
         LABELS simple
         COMPILE_DEFINITIONS CCM_CONSTEXPR_ROUNDING_MODE=FE_UPWARD)
 
+foreach (_rounding IN ITEMS upward downward)
+    string(TOUPPER "${_rounding}" _mode)
+    ccmath_add_command_gtest(ccmath-simple-constexpr-expm1f-${_rounding}
+            SOURCES ../src/math/expo/expm1_constexpr_rounding_config_test.cpp
+            LABELS simple
+            COMPILE_DEFINITIONS CCM_CONSTEXPR_ROUNDING_MODE=FE_${_mode})
+endforeach ()
+
 ccmath_add_command_gtest(ccmath-simple-abs-nonstandard-extensions
         SOURCES ../src/math/basic/abs_nonstandard_extensions_config_test.cpp
         LABELS simple

@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/expo/__expm1/builtin.hpp"
 #include "ccmath/math/expo/__expm1/kernel.hpp"
@@ -40,14 +41,10 @@ namespace ccm
 		}
 
 		const T reference = _internal::gen::expm1_gen(num);
-		if (num < T(-64))
+		if constexpr (_internal::builtin::has_constexpr_expm1<T> &&
+					  (!std::is_same_v<T, float> || _internal::support::fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST))
 		{
-			return reference;
-		}
-
-		if constexpr (_internal::builtin::has_constexpr_expm1<T>)
-		{
-			if (_internal::builtin::can_fold(reference, num))
+			if (num >= static_cast<T>(-64) && _internal::builtin::can_fold(reference, num))
 			{
 				return _internal::builtin::expm1_ct(num);
 			}
