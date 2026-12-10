@@ -174,6 +174,11 @@ if (CCMATH_BUILD_EXAMPLES OR CCMATH_BUILD_BENCHMARKS OR CCMATH_BUILD_TESTS OR CC
     endif ()
 
     if (CCMATH_BUILD_BENCHMARKS)
+        option(CCM_BENCHMARK_COMPARISONS "Benchmark comparisons with external math libraries" ON)
+        if (CCM_BENCHMARK_COMPARISONS)
+            include(cmake/config/FindMpfrGmp.cmake)
+        endif ()
+
         # Use SYSTEM to suppress warnings from external code if supported by cmake
         if (CMAKE_VERSION VERSION_GREATER_EQUAL 3.25)
             add_subdirectory(benchmarks SYSTEM)

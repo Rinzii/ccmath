@@ -1,0 +1,36 @@
+#include "batch.hpp"
+
+#include <type_traits>
+
+namespace ccm::bench::power
+{
+@declarations@
+	template <typename T>
+	std::vector<Kernel<T>> kernels()
+	{
+		std::vector<Kernel<T>> available;
+		const auto append = [&](const char * name, const char * category, const KernelFunctions * table, const char * reason)
+		{
+			BatchFunctions<T> batch{};
+			if (table != nullptr && reason == nullptr)
+			{
+				if constexpr (std::is_same_v<T, float>)
+				{
+					batch = table->f32;
+				}
+				else
+				{
+					batch = table->f64;
+				}
+			}
+
+			available.push_back({name, category, batch.runtime, batch.cube, batch.seventh, reason});
+		};
+
+@entries@
+		return available;
+	}
+
+	template std::vector<Kernel<float>> kernels<float>();
+	template std::vector<Kernel<double>> kernels<double>();
+}

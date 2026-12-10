@@ -1,0 +1,248 @@
+[
+  {
+    "name": "ceil",
+    "symbol": "ccm::ceil",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::ceil(x);",
+    "oracle": "ceil",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"],[-2.5],[-1.5],[-0.5],[-0.25],[0.25],[0.5],[1.5],[2.5]]
+  },
+  {
+    "name": "ceilf",
+    "symbol": "ccm::ceilf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::ceilf(x);",
+    "oracle": "ceil",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"],[-2.5],[-1.5],[-0.5],[-0.25],[0.25],[0.5],[1.5],[2.5]]
+  },
+  {
+    "name": "ceill",
+    "symbol": "ccm::ceill",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::ceill(x);",
+    "oracle": "ceil",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"],[-2.5],[-1.5],[-0.5],[-0.25],[0.25],[0.5],[1.5],[2.5]]
+  },
+  {
+    "name": "ceil_integer",
+    "symbol": "ccm::ceil",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::ceil(x);",
+    "oracle": "ceil",
+    "edge_rows": [[-16],[-1],[0],[1],[16]]
+  },
+  {
+    "name": "floor",
+    "symbol": "ccm::floor",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::floor(x);",
+    "oracle": "floor",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"],[-2.5],[-1.5],[-0.5],[-0.25],[0.25],[0.5],[1.5],[2.5]]
+  },
+  {
+    "name": "floorf",
+    "symbol": "ccm::floorf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::floorf(x);",
+    "oracle": "floor",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"],[-2.5],[-1.5],[-0.5],[-0.25],[0.25],[0.5],[1.5],[2.5]]
+  },
+  {
+    "name": "floorl",
+    "symbol": "ccm::floorl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::floorl(x);",
+    "oracle": "floor",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"],[-2.5],[-1.5],[-0.5],[-0.25],[0.25],[0.5],[1.5],[2.5]]
+  },
+  {
+    "name": "floor_integer",
+    "symbol": "ccm::floor",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::floor(x);",
+    "oracle": "floor",
+    "edge_rows": [[-16],[-1],[0],[1],[16]]
+  },
+  {
+    "name": "nearbyint",
+    "symbol": "ccm::nearbyint",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::nearbyint(x);",
+    "oracle": "nearbyint",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"],[-2.5],[-1.5],[-0.5],[-0.25],[0.25],[0.5],[1.5],[2.5]]
+  },
+  {
+    "name": "nearbyintf",
+    "symbol": "ccm::nearbyintf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::nearbyintf(x);",
+    "oracle": "nearbyint",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"],[-2.5],[-1.5],[-0.5],[-0.25],[0.25],[0.5],[1.5],[2.5]]
+  },
+  {
+    "name": "nearbyintl",
+    "symbol": "ccm::nearbyintl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::nearbyintl(x);",
+    "oracle": "nearbyint",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"],[-2.5],[-1.5],[-0.5],[-0.25],[0.25],[0.5],[1.5],[2.5]]
+  },
+  {
+    "name": "nearbyint_integer",
+    "symbol": "ccm::nearbyint",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::nearbyint(x);",
+    "oracle": "nearbyint",
+    "edge_rows": [[-16],[-1],[0],[1],[16]]
+  },
+  {
+    "name": "rint",
+    "symbol": "ccm::rint",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::rint(x);",
+    "oracle": "rint",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"],[-2.5],[-1.5],[-0.5],[-0.25],[0.25],[0.5],[1.5],[2.5]]
+  },
+  {
+    "name": "rintf",
+    "symbol": "ccm::rintf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::rintf(x);",
+    "oracle": "rint",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"],[-2.5],[-1.5],[-0.5],[-0.25],[0.25],[0.5],[1.5],[2.5]]
+  },
+  {
+    "name": "rintl",
+    "symbol": "ccm::rintl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::rintl(x);",
+    "oracle": "rint",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"],[-2.5],[-1.5],[-0.5],[-0.25],[0.25],[0.5],[1.5],[2.5]]
+  },
+  {
+    "name": "rint_integer",
+    "symbol": "ccm::rint",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::rint(x);",
+    "oracle": "rint",
+    "edge_rows": [[-16],[-1],[0],[1],[16]]
+  },
+  {
+    "name": "round",
+    "symbol": "ccm::round",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::round(x);",
+    "oracle": "round",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"],[-2.5],[-1.5],[-0.5],[-0.25],[0.25],[0.5],[1.5],[2.5]]
+  },
+  {
+    "name": "roundf",
+    "symbol": "ccm::roundf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::roundf(x);",
+    "oracle": "round",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"],[-2.5],[-1.5],[-0.5],[-0.25],[0.25],[0.5],[1.5],[2.5]]
+  },
+  {
+    "name": "roundl",
+    "symbol": "ccm::roundl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::roundl(x);",
+    "oracle": "round",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"],[-2.5],[-1.5],[-0.5],[-0.25],[0.25],[0.5],[1.5],[2.5]]
+  },
+  {
+    "name": "round_integer",
+    "symbol": "ccm::round",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::round(x);",
+    "oracle": "round",
+    "edge_rows": [[-16],[-1],[0],[1],[16]]
+  },
+  {
+    "name": "trunc",
+    "symbol": "ccm::trunc",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::trunc(x);",
+    "oracle": "trunc",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"],[-2.5],[-1.5],[-0.5],[-0.25],[0.25],[0.5],[1.5],[2.5]]
+  },
+  {
+    "name": "truncf",
+    "symbol": "ccm::truncf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::truncf(x);",
+    "oracle": "trunc",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"],[-2.5],[-1.5],[-0.5],[-0.25],[0.25],[0.5],[1.5],[2.5]]
+  },
+  {
+    "name": "truncl",
+    "symbol": "ccm::truncl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::truncl(x);",
+    "oracle": "trunc",
+    "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"],[-2.5],[-1.5],[-0.5],[-0.25],[0.25],[0.5],[1.5],[2.5]]
+  },
+  {
+    "name": "trunc_integer",
+    "symbol": "ccm::trunc",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::trunc(x);",
+    "oracle": "trunc",
+    "edge_rows": [[-16],[-1],[0],[1],[16]]
+  }
+]

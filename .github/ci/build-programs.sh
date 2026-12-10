@@ -19,6 +19,10 @@ if (( ${#targets[@]} == 0 )); then
 fi
 
 configure=()
+if [[ $BENCHMARKS == true ]]; then
+  configure+=(-DCCM_BENCHMARK_COMPARISONS=OFF)
+fi
+
 if [[ $SHOWCASE == true && ${FULL:-true} == false ]]; then
   configure+=(-DCMAKE_CXX_COMPILER=g++-14 -DCCMATH_DESIRED_CXX_STANDARD=cxx_std_26)
 fi
