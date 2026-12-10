@@ -76,28 +76,28 @@ namespace ccm::_internal::support::traits
 
 	/// is_floating_point
 
-	template <typename> struct internal_is_floating_point_helper : std::false_type{};
-	template <> struct internal_is_floating_point_helper<float> : std::true_type{};
-	template <> struct internal_is_floating_point_helper<double> : std::true_type{};
-	template <> struct internal_is_floating_point_helper<long double> : std::true_type{};
+	template <typename T>
+	struct internal_is_floating_point_helper : std::bool_constant<
+		std::is_floating_point_v<T>
 #ifdef __STDCPP_FLOAT16_T__
-	template <> struct internal_is_floating_point_helper<_Float16> : public std::true_type{};
+		|| std::is_same_v<T, _Float16>
 #endif
 #ifdef __STDCPP_FLOAT32_T__
-	template <> struct internal_is_floating_point_helper<_Float32> : public std::true_type{};
+		|| std::is_same_v<T, _Float32>
 #endif
 #ifdef __STDCPP_FLOAT64_T__
-	template <> struct internal_is_floating_point_helper<_Float64> : public std::true_type{};
+		|| std::is_same_v<T, _Float64>
 #endif
 #ifdef __STDCPP_FLOAT128_T__
-	template <> struct internal_is_floating_point_helper<_Float128> : public std::true_type{};
+		|| std::is_same_v<T, _Float128>
 #endif
 #ifdef __STDCPP_BFLOAT16_T__
-	template <> struct internal_is_floating_point_helper<__gnu_cxx::__bfloat16_t> : public std::true_type{};
+		|| std::is_same_v<T, __gnu_cxx::__bfloat16_t>
 #endif
-#if defined(CCM_TYPES_HAS_FLOAT128) && !defined(CCM_TYPES_FLOAT128_IS_LONG_DOUBLE)
-	template <> struct internal_is_floating_point_helper<types::float128> : std::true_type{};
+#ifdef CCM_TYPES_HAS_FLOAT128
+		|| std::is_same_v<T, types::float128>
 #endif
+	> {};
 
 	template <typename T> struct ccm_is_floating_point : internal_is_floating_point_helper<std::remove_cv_t<T>>::type{};
 	template <typename T> constexpr bool ccm_is_floating_point_v = ccm_is_floating_point<T>::value;

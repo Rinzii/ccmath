@@ -37,8 +37,7 @@ namespace ccm
 			return _internal::rt::hypot_rt<T>(x, y);
 		}
 
-		T result{};
-		if (_internal::impl::hypot_range(x, y, T(0), result))
+		if (T result{}; _internal::impl::hypot_range(x, y, T(0), result))
 		{
 			return result;
 		}
@@ -62,8 +61,7 @@ namespace ccm
 		{
 			if (_internal::support::is_constant_evaluated())
 			{
-				T result{};
-				if (_internal::impl::hypot_range(x, y, z, result))
+				if (T result{}; _internal::impl::hypot_range(x, y, z, result))
 				{
 					return result;
 				}

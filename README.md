@@ -62,6 +62,38 @@ Add the [include directory](include) to your project's header search path.
 
 See [Meson](meson.build) and [Premake](premake5.lua) for consumer integration. CCMath's tests and development tools use CMake.
 
+## Supported platforms
+
+### Native
+
+|               | x86-64 | ARM64 |
+|---------------|:------:|:-----:|
+| Windows       |   ✓   |  ✓   |
+| Ubuntu Linux  |   ✓   |  ✓   |
+| macOS         |   ✓   |  ✓   |
+| iOS Simulator |        |  ✓   |
+
+### QEMU
+
+|                  | x86-64 | Arm32 (hard-float) | RISC-V 64 | s390x | PowerPC64 (BE) | PowerPC64 (LE) |
+|------------------|:------:|:------------------:|:---------:|:-----:|:--------------:|:--------------:|
+| Linux            |        |         ✓         |    ✓     |  ✓   |                |                |
+| Debian 13        |   ✓   |                    |           |       |                |       ✓       |
+| FreeBSD 14.4     |   ✓   |                    |           |       |       ✓       |                |
+| OpenBSD 8.0      |   ✓   |                    |           |       |                |                |
+| NetBSD 11.1      |   ✓   |                    |           |       |                |                |
+| Android (API 24) |   ✓   |                    |           |       |                |                |
+
+On Debian PowerPC64LE, CI uses GCC's -mabi=ieeelongdouble option. The default IBM double-double ABI is unsupported at this time.
+
+### Build only
+
+|                                   | x86-64 | ARM64 |
+|-----------------------------------|:------:|:-----:|
+| Android (API 24)                  |        |  ✓   |
+| iOS device                        |        |  ✓   |
+| Ubuntu Linux (freestanding C++17) |   ✓   |       |
+
 ## Compiler support
 
 CCMath requires C++17 or later and compiler support for `__builtin_bit_cast` in constant expressions.

@@ -118,6 +118,57 @@ namespace
 			cases.push_back({1.0000001L, exponent, "ld80 general finite exponent stress"});
 		}
 
+		const long double below = std::nextafter(1.0L, 0.0L);
+		const long double above = std::nextafter(1.0L, 2.0L);
+		for (long double base : {std::nextafter(below, 0.0L), below, above, std::nextafter(above, 2.0L)})
+		{
+			for (long double exponent : {-0x1p77L, -0x1p76L, -0x1p62L, -1.5L, -0.5L, -0.25L, 0.25L, 0.5L, 1.5L, 0x1p62L, 0x1p76L, 0x1p77L})
+			{
+				cases.push_back({base, exponent, "ld80 adjacent to one"});
+			}
+		}
+
+		for (long double delta : {-0x1p-7L, -0x1p-32L, 0x1p-32L, 0x1p-7L})
+		{
+			const long double boundary = 1.0L + delta;
+			for (long double base : {std::nextafter(boundary, 0.0L), boundary, std::nextafter(boundary, 2.0L)})
+			{
+				cases.push_back({base, 0.5L, "ld80 near-one base boundary"});
+			}
+		}
+
+		for (long double base : {1.0L - 0x1p-32L, 1.0L + 0x1p-32L})
+		{
+			for (long double exponent : {-above, -1.0L, -below, below, 1.0L, above})
+			{
+				cases.push_back({base, exponent, "ld80 near-one product boundary"});
+			}
+		}
+
+		const long double threshold = 0x1p-80L;
+		for (long double magnitude :
+			 {std::numeric_limits<long double>::denorm_min(), std::nextafter(threshold, 0.0L), threshold, std::nextafter(threshold, 1.0L)})
+		{
+			for (long double base : {below, above})
+			{
+				cases.push_back({base, -magnitude, "ld80 near-one tiny exponent"});
+				cases.push_back({base, magnitude, "ld80 near-one tiny exponent"});
+			}
+		}
+
+		const long double below_boundary = std::nextafter(0xf.ep-4L, 0.0L);
+		for (long double exponent : {-0x1p20L, 0x1p20L})
+		{
+			cases.push_back({below_boundary, exponent, "ld80 large exponent below near-one boundary"});
+		}
+
+		for (long double center : {-0xb.0c06a7e60a16448p+17L, 0xb.168e1e3e1157e1ap+17L, 0xb.16ba4e58b0f00a1p+17L})
+		{
+			cases.push_back({0xf.ep-4L, std::nextafter(center, -std::numeric_limits<long double>::infinity()), "ld80 range boundary"});
+			cases.push_back({0xf.ep-4L, center, "ld80 range boundary"});
+			cases.push_back({0xf.ep-4L, std::nextafter(center, std::numeric_limits<long double>::infinity()), "ld80 range boundary"});
+		}
+
 		std::mt19937_64 rng(0xC0FFEEULL);
 		std::uniform_real_distribution<long double> bases(0x1p-30L, 0x1p30L);
 		std::uniform_real_distribution<long double> exponents(-500.0L, 500.0L);

@@ -39,32 +39,59 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: bash .github/ci/arch-linux.sh "$TARGET"
 
-  freebsd:
-    name: FreeBSD amd64
-    if: github.event_name == 'schedule' && !inputs.full
+  vm:
+    name: ${{ matrix.guest }} ${{ matrix.arch }}
+    if: inputs.full || github.event_name == 'schedule'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {guest: FreeBSD, arch: amd64}
+          - {guest: FreeBSD, arch: powerpc64}
+          - {guest: OpenBSD, arch: amd64}
+          - {guest: NetBSD, arch: amd64}
+          - {guest: Debian, arch: x86_64}
+          - {guest: Debian, arch: ppc64le, cxxflags: -mabi=ieeelongdouble}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
           persist-credentials: false
 
-      - uses: cross-platform-actions/action@30cde56b87a128507bebea9531205087890ee360
+      - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b
+        if: matrix.guest == 'FreeBSD'
         with:
-          operating_system: freebsd
-          version: '14.4'
-          architecture: x86-64
-          sync_files: runner-to-vm
+          release: '14.4'
+          arch: ${{ matrix.arch }}
+          sync: tar
+          copyback: false
+          run: sh .github/ci/vm-consumer.sh FreeBSD ${{ matrix.arch }}
 
-      - name: Build and run consumer
-        shell: cpa.sh {0}
-        run: |
-          set -eu
-          test "$(uname -s)" = FreeBSD
-          test "$(uname -m)" = amd64
-          c++ --version
-          c++ -std=c++17 -Iinclude .github/ci/builtin_bit_cast_floor.cpp integration/vendored-consumer/main.cpp -o /tmp/ccmath-consumer
-          /tmp/ccmath-consumer
+      - uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3
+        if: matrix.guest == 'OpenBSD'
+        with:
+          release: '8.0'
+          arch: ${{ matrix.arch }}
+          copyback: false
+          run: sh .github/ci/vm-consumer.sh OpenBSD ${{ matrix.arch }}
+
+      - uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d
+        if: matrix.guest == 'NetBSD'
+        with:
+          release: '11.1'
+          arch: ${{ matrix.arch }}
+          copyback: false
+          run: sh .github/ci/vm-consumer.sh NetBSD ${{ matrix.arch }}
+
+      - uses: vmactions/debian-vm@626b64f9a6be64bbeaf3850f8bac2532d4e77db4
+        if: matrix.guest == 'Debian'
+        with:
+          release: '13'
+          arch: ${{ matrix.arch }}
+          copyback: false
+          prepare: apt-get update && apt-get install -y --no-install-recommends g++
+          run: sh .github/ci/vm-consumer.sh Linux ${{ matrix.arch }} ${{ matrix.cxxflags }}
 
   iphone:
     name: iPhone arm64
@@ -95,19 +122,44 @@ jobs:
           xcrun simctl spawn "$device" "$RUNNER_TEMP/iphonesimulator"
 
   android:
-    name: Android arm64 NDK link
-    if: github.event_name == 'schedule' && !inputs.full
+    name: Android API 24
+    if: inputs.full || github.event_name == 'schedule'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
           persist-credentials: false
 
-      - name: Link Android API 24 consumer
+      - name: Build Android API 24 consumers
         run: |
           bin="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          "$bin/aarch64-linux-android24-clang++" --version
-          "$bin/aarch64-linux-android24-clang++" -std=c++17 -Iinclude .github/ci/builtin_bit_cast_floor.cpp \
-            integration/vendored-consumer/main.cpp -o "$RUNNER_TEMP/android-consumer"
-          "$bin/llvm-readelf" -h "$RUNNER_TEMP/android-consumer"
+          for arch in aarch64 x86_64; do
+            cxx="$bin/$arch-linux-android24-clang++"
+            "$cxx" --version
+            "$cxx" -std=c++17 -static-libstdc++ -Iinclude .github/ci/builtin_bit_cast_floor.cpp \
+              integration/vendored-consumer/main.cpp -o "$RUNNER_TEMP/ccmath-consumer-$arch"
+          done
+
+          "$bin/x86_64-linux-android24-clang++" -std=c++17 -static-libstdc++ -Iinclude \
+            .github/ci/compiler-runtime.cpp -o "$RUNNER_TEMP/ccmath-runtime"
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run on the Android emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 24
+          arch: x86_64
+          script: |
+            test "$(adb shell -T getprop ro.build.version.sdk)" = 24
+            test "$(adb shell -T getprop ro.product.cpu.abi)" = x86_64
+
+            adb push "$RUNNER_TEMP/ccmath-consumer-x86_64" "$RUNNER_TEMP/ccmath-runtime" /data/local/tmp/
+            adb shell chmod 755 /data/local/tmp/ccmath-consumer-x86_64 /data/local/tmp/ccmath-runtime
+            adb shell -T /data/local/tmp/ccmath-consumer-x86_64
+            echo '3 4 134217729 134217727 -18014398509481984' | adb shell -T /data/local/tmp/ccmath-runtime
