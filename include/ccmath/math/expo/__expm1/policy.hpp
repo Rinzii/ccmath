@@ -11,6 +11,7 @@
 #pragma once
 
 #include "ccmath/__internal/math/policy/type_split.hpp"
+#include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/math/expo/__expm1/builtin.hpp"
 #include "ccmath/math/expo/__expm1/expm1_impl.hpp"
 
@@ -28,6 +29,12 @@ namespace ccm::_internal::rt
 		// directed rounding to it would regress expm1 below the libm builtin used here in every mode.
 		if constexpr (builtin::has_runtime_expm1<T>)
 		{
+			const support::fp::FPBits<T> bits(num);
+			if (bits.is_inf() && bits.is_neg())
+			{
+				return T{-1};
+			}
+
 			return builtin::expm1_rt(num);
 		}
 		else

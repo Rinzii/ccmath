@@ -8,6 +8,8 @@ set(CCMATH_UNIT_MODULE_basic_EXCLUDE
         src/math/basic/fma_constexpr_upward_config_test.cpp)
 set(CCMATH_UNIT_MODULE_compare ccmath-simple-compare)
 set(CCMATH_UNIT_MODULE_expo ccmath-simple-exponential)
+set(CCMATH_UNIT_MODULE_expo_EXCLUDE
+        src/math/expo/expm1_constexpr_rounding_config_test.cpp)
 set(CCMATH_UNIT_MODULE_fmanip ccmath-simple-fmanip)
 set(CCMATH_UNIT_MODULE_nearest ccmath-simple-nearest)
 set(CCMATH_UNIT_MODULE_power ccmath-simple-power)

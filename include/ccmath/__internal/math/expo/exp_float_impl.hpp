@@ -10,11 +10,13 @@
 
 #pragma once
 
+#include "ccmath/__internal/math/expo/exp_double_impl.hpp"
 #include "ccmath/__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
 #include "ccmath/__internal/predef/unlikely.hpp"
 #include "ccmath/__internal/support/bits.hpp"
 #include "ccmath/__internal/support/fp/range_result.hpp"
 #include "ccmath/__internal/support/helpers/exp_helpers.hpp"
+#include "ccmath/__internal/types/dyadic_float.hpp"
 #include "ccmath/__internal/types/fp_types.hpp"
 #include "ccmath/math/compare/__isnan/kernel.hpp"
 #include "ccmath/math/expo/__exp/exp_data.hpp"
@@ -116,6 +118,8 @@ namespace ccm::_internal::impl
 		return x + x2 * (0.5F + x * (0.16666666666666666F + x * (0.041666666666666664F + x * (0.0083333333333333333F + x * 0.0013888888888888889F))));
 	}
 
+	constexpr float expm1_float_first_unsaturated = -0x1.154244p+4F;
+
 	constexpr float expm1_kernel(float x)
 	{
 		std::uint64_t expo_int64{};
@@ -147,11 +151,11 @@ namespace ccm::_internal::impl
 			{
 				return support::fp::overflow_result<float>();
 			}
+		}
 
-			if (x < -0x1.9fe368p6F)
-			{
-				return -1.0F;
-			}
+		if (x < expm1_float_first_unsaturated)
+		{
+			return support::fp::round_with_small_correction(-1.0F, types::Sign::POS);
 		}
 
 		scaled_input = exp_inv_ln2_N_flt * x_dbl_t;
@@ -202,6 +206,12 @@ namespace ccm::_internal::impl
 		if (x == -std::numeric_limits<float>::infinity())
 		{
 			return -1.0F;
+		}
+
+		if (support::is_constant_evaluated() && support::fenv::constant_eval_rounding_mode() != CCM_FE_TONEAREST && x >= expm1_float_first_unsaturated)
+		{
+			const types::DyadicFloat<64> wide(expm1_double_impl(static_cast<double>(x)));
+			return wide.generic_as<float, false>();
 		}
 
 		if (x >= 0.25F || x <= -0.25F)

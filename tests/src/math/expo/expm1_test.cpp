@@ -46,6 +46,18 @@ namespace
 		std::numeric_limits<double>::lowest(),
 	};
 
+	template <typename T>
+	void expect_exact_at_negative_infinity(T (*expm1)(T))
+	{
+		const T input = ccm::test::runtime_value(-std::numeric_limits<T>::infinity());
+		std::feclearexcept(FE_ALL_EXCEPT);
+		const T rounded	 = ccm::test::runtime_value(expm1(input));
+		const auto flags = std::fetestexcept(FE_ALL_EXCEPT);
+
+		ccm::test::ExpectFpEq(rounded, static_cast<T>(-1));
+		EXPECT_EQ(flags, 0);
+	}
+
 } // namespace
 
 TEST(CcmathExponentialTests, Expm1IdentityAtZero)
@@ -62,8 +74,31 @@ TEST(CcmathExponentialTests, Expm1MatchesLibm)
 	ccm::test::ExpectUnaryMatchesStd(0.1323242190755991, ccm::expm1<double>, static_cast<double (*)(double)>(std::expm1));
 }
 
+TEST(CcmathExponentialTests, Expm1NegativeInfinityIsExactInEveryMode)
+{
+	const ccm::test::ScopedFenvEnvironment saved_environment;
+	ASSERT_TRUE(saved_environment.active());
+
+	ccm::test::ForEachRoundingModeOrSkip(
+		[](int)
+		{
+			expect_exact_at_negative_infinity(ccm::expm1f);
+			expect_exact_at_negative_infinity(ccm::expm1<double>);
+			expect_exact_at_negative_infinity(ccm::expm1l);
+		});
+}
+
 TEST(CcmathExponentialTests, Expm1LargeNegativeKernelRoundsByMode)
 {
+	constexpr int constexpr_mode	   = ccm::_internal::support::fenv::constant_eval_rounding_mode();
+	constexpr float constexpr_expected = (constexpr_mode == CCM_FE_UPWARD || constexpr_mode == CCM_FE_TOWARDZERO) ? -0x1.fffffep-1F : -1.0F;
+	static_assert(ccm::_internal::gen::expm1_gen(-0x1.154246p4F) == constexpr_expected);
+	static_assert(ccm::expm1f(-0x1.154246p4F) == constexpr_expected);
+	static_assert(ccm::expm1f(-104.0F) == constexpr_expected);
+
+	const ccm::test::ScopedFenvEnvironment saved_environment;
+	ASSERT_TRUE(saved_environment.active());
+
 	ccm::test::ForEachRoundingModeOrSkip(
 		[](int mode)
 		{
@@ -80,6 +115,31 @@ TEST(CcmathExponentialTests, Expm1LargeNegativeKernelRoundsByMode)
 				SCOPED_TRACE(input);
 				ccm::test::ExpectFpEq(ccm::_internal::gen::expm1_gen(ccm::test::runtime_value(input)), expected);
 			}
+
+			constexpr float next_above_minus_one = -0x1.fffffep-1F;
+			const float expected_float			 = (mode == FE_UPWARD || mode == FE_TOWARDZERO) ? next_above_minus_one : -1.0F;
+			for (const float input : {-0x1.154246p4F, -40.0F, -104.0F, std::numeric_limits<float>::lowest()})
+			{
+				SCOPED_TRACE(input);
+				std::feclearexcept(FE_ALL_EXCEPT);
+				const float rounded = ccm::_internal::gen::expm1_gen(ccm::test::runtime_value(input));
+				const int flags		= std::fetestexcept(FE_ALL_EXCEPT);
+				ccm::test::ExpectFpEq(rounded, expected_float);
+
+				using namespace ccm::_internal::support::fenv;
+				if constexpr ((ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0)
+				{
+					EXPECT_EQ(flags, FE_INEXACT);
+				}
+			}
+
+			const float above_cutoff = ccm::_internal::gen::expm1_gen(ccm::test::runtime_value(-0x1.154244p4F));
+			ccm::test::ExpectFpEq(above_cutoff, mode == FE_DOWNWARD ? -1.0F : next_above_minus_one);
+
+			std::feclearexcept(FE_ALL_EXCEPT);
+			const float at_infinity = ccm::_internal::gen::expm1_gen(ccm::test::runtime_value(-std::numeric_limits<float>::infinity()));
+			EXPECT_EQ(std::fetestexcept(FE_ALL_EXCEPT), 0);
+			ccm::test::ExpectFpEq(at_infinity, -1.0F);
 		});
 }
 
