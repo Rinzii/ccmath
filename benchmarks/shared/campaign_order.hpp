@@ -10,6 +10,12 @@
 
 namespace ccm::bench
 {
+	template <typename Row>
+	std::string reported_name(const Row & row)
+	{
+		return row.name + "/real_time";
+	}
+
 	template <typename Rows, typename Register>
 	void register_in_campaign_order(const Rows & rows, Register register_row)
 	{
@@ -39,7 +45,7 @@ namespace ccm::bench
 										  rows.end(),
 										  [&](const auto & candidate)
 										  {
-											  return candidate.name + "/real_time" == name;
+											  return reported_name(candidate) == name;
 										  });
 			if (row == rows.end())
 			{

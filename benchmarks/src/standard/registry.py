@@ -1,13 +1,8 @@
-from collections import Counter
 import json
 from pathlib import Path
-import sys
 
 import mpfr_kernels
 import native_kernels
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "campaign"))
-from function_labels import function_label
 
 CPP_TYPES = {
     "f32": "float", "f64": "double", "ld": "long double", "bool": "bool",
@@ -50,7 +45,6 @@ def load_families(comparisons=True, function="", *, families_dir=FAMILIES_DIR, c
 
     for path in sorted(directory.glob("*.json")):
         rows = []
-        signatures = Counter()
         for raw in json.loads(path.read_text()):
             if extension_workload(raw):
                 continue
@@ -63,10 +57,6 @@ def load_families(comparisons=True, function="", *, families_dir=FAMILIES_DIR, c
                     row["name"] += "_" + typ
 
                 name = row["name"]
-                signature = function_label(row["symbol"], name, row["inputs"], row["outputs"]).partition(" → ")[0]
-                row["display_name"] = signature.removeprefix("ccm::").replace("::", ".")
-                signatures[row["display_name"]] += 1
-
                 if (function and row["symbol"] != function) or (selected is not None and name not in selected):
                     continue
 
@@ -93,9 +83,6 @@ def load_families(comparisons=True, function="", *, families_dir=FAMILIES_DIR, c
                 rows.append(row)
 
         if rows:
-            for row in rows:
-                if signatures[row["display_name"]] > 1:
-                    row["display_name"] += " (" + row["name"].replace("_", " ") + ")"
             families[path.stem] = rows
 
     if selected is not None and selected - names:
@@ -154,8 +141,6 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True):
         if any(extension_workload(row) for row in rows):
             raise ValueError(f"Extension workloads are outside the public math benchmark catalog: {family}")
 
-        registration = family if (FAMILIES_DIR / f"{family}.json").is_file() else "historical_catalog"
-        declarations.append(f"extern const FamilyRegistration {registration}_benchmarks;")
         includes = {"ccmath/ccmath.hpp", "algorithm", "bit", "cfenv", "cmath", "cstdint", "cstdlib",
                     "limits", "numeric", "type_traits", "utility"}
         for row in rows:
@@ -185,7 +170,7 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True):
             kernels = [emit("ccmath_public", [row["ccm"]])]
             def specs(types):
                 return "{{" + ",".join(f"{{sizeof({CPP_TYPES[t]}), {wire_sizes[t]}}}" for t in types) + "}}"
-            fields = [f"{registration}_benchmarks", json.dumps(row["name"]), json.dumps(row["display_name"]), json.dumps(row["precision"]),
+            fields = [json.dumps(row["name"]), json.dumps(row["precision"]),
                       json.dumps(json.dumps(metadata(row), ensure_ascii=True, separators=(",", ":"))[1:-1]),
                       str(len(row["inputs"])), str(len(row["outputs"])), specs(row["inputs"]), specs(row["outputs"])]
             if not comparisons:

@@ -172,7 +172,7 @@ namespace
 int main(int argc, char ** argv)
 {
 	using namespace ccm::bench;
-	const auto name = CCMATH_BENCH_NAME("BM_power_pow");
+	const std::string name{"BM_power_pow"};
 	register_pow(name + "_ccm", pow_ccm);
 	register_pow(name + "_gen", pow_gen);
 #ifdef CCM_BENCHMARK_COMPARISONS

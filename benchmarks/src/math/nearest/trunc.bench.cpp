@@ -13,7 +13,7 @@ int main(int argc, char ** argv)
 {
 	using namespace ccm::bench;
 #if CCMATH_BENCH_HAS_CT
-	const auto name = CCMATH_BENCH_NAME("BM_nearest_trunc");
+	const std::string name{"BM_nearest_trunc"};
 	register_suite<1>(name + "_ccm",
 					  [](auto x)
 					  {

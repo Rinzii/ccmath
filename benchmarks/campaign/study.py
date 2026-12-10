@@ -118,7 +118,7 @@ def main():
     parser.add_argument("--function", help="Measure one fully qualified public function in the standard suite")
     parser.add_argument("--inventory-compiler", default="clang++", help="Clang used to inventory public declarations")
     parser.add_argument("--output", type=Path, help="New directory for the complete study")
-    parser.add_argument("--build-root", type=Path, default=ROOT / "out" / "codbench-build")
+    parser.add_argument("--build-root", type=Path, default=ROOT / "out" / "benchmark-build")
     parser.add_argument("--cmake-arg", action="append", default=[])
     parser.add_argument("--no-comparisons", action="store_true",
                         help="Measure CCMath only and omit comparison libraries and numerical oracles")
@@ -165,7 +165,7 @@ def main():
             parser.error(str(error))
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    destination = (args.output or ROOT / "out" / "codbench" / stamp).resolve()
+    destination = (args.output or ROOT / "out" / "benchmark-study" / stamp).resolve()
     destination.mkdir(parents=True, exist_ok=False)
     write_json(destination / "design.json", {
         **{key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()},

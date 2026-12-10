@@ -56,11 +56,7 @@ namespace ccm::bench
 		}
 	}
 
-#if defined(CODSPEED_ENABLED)
-	inline constexpr auto timing_backend = "codspeed";
-#else
 	inline constexpr auto timing_backend = "google_benchmark";
-#endif
 
 	inline const char * json_flag(int flag)
 	{

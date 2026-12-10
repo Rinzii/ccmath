@@ -250,24 +250,6 @@ namespace ccm::bench::power
 		}
 	};
 
-	std::string registration_name(const Measurement & row)
-	{
-#ifdef CODSPEED_ENABLED
-		return CUR_FILE + row.name;
-#else
-		return row.name;
-#endif
-	}
-
-	std::string reported_name(const Measurement & row)
-	{
-#ifdef CODSPEED_ENABLED
-		return registration_name(row);
-#else
-		return row.name + "/real_time";
-#endif
-	}
-
 	void describe(const std::vector<Measurement> & cases, const Experiment<float> & single, const Experiment<double> & dual)
 	{
 		std::cout << "{\"batch_size\":" << batch_size << ",\"corpus_directory\":" << std::quoted(corpus_directory.string()) << ",";
@@ -353,8 +335,9 @@ namespace ccm::bench::power
 		register_in_campaign_order(cases,
 								   [](const auto & row)
 								   {
-									   benchmark::RegisterBenchmark(registration_name(row), row.run)->UseRealTime()->Unit(benchmark::kNanosecond);
+									   benchmark::RegisterBenchmark(row.name.c_str(), row.run)->UseRealTime()->Unit(benchmark::kNanosecond);
 								   });
+
 		const auto matched = benchmark::RunSpecifiedBenchmarks();
 		benchmark::Shutdown();
 		return matched == 0 ? 1 : 0;
