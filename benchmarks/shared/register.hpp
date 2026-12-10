@@ -15,16 +15,6 @@
 #include <type_traits>
 #include <utility>
 
-#ifdef CODSPEED_ENABLED
-	#define CCMATH_BENCH_NAME(name) (CUR_FILE + name)
-#else
-	#define CCMATH_BENCH_NAME(name)                                                                                                                            \
-		std::string                                                                                                                                            \
-		{                                                                                                                                                      \
-			name                                                                                                                                               \
-		}
-#endif
-
 namespace ccm::bench
 {
 #ifdef CCM_BENCHMARK_COMPARISONS

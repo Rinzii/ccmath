@@ -63,13 +63,9 @@ namespace ccm::bench::standard
 		std::size_t wire_bytes;
 	};
 
-	struct FamilyRegistration;
-
 	struct Function
 	{
-		const FamilyRegistration & registration;
 		const char * name;
-		const char * display_name;
 		const char * precision;
 		const char * metadata;
 		std::size_t arity;

@@ -188,9 +188,6 @@ def build_evidence(binary, build, directory):
     if not binary.is_relative_to(build):
         raise ValueError("the benchmark executable must belong to --build-dir")
 
-    if cache.get("CODSPEED_MODE", "off") not in {"off", ""}:
-        raise ValueError("use a native Google Benchmark build with CodSpeed disabled")
-
     commands = build / "compile_commands.json"
     if not commands.is_file():
         raise ValueError("configure with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON to capture compiler flags")

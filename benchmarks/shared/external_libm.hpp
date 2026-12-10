@@ -44,6 +44,12 @@ namespace ccm::bench::external
 #if defined(CCM_BENCH_AOCL_PATH)
 			if (provider == Provider::aocl)
 			{
+				if (!__builtin_cpu_supports("avx2") || !__builtin_cpu_supports("fma"))
+				{
+					m_unavailable = "AMD LibM requires AVX2 and FMA";
+					return;
+				}
+
 				m_path = CCM_BENCH_AOCL_PATH;
 			}
 #endif

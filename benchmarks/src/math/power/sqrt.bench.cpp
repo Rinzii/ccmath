@@ -24,7 +24,7 @@ int main(int argc, char ** argv)
 {
 	using namespace ccm::bench;
 #if CCMATH_BENCH_HAS_CT || CCMATH_BENCH_HAS_RT
-	const auto name = CCMATH_BENCH_NAME("BM_power_sqrt");
+	const std::string name{"BM_power_sqrt"};
 	register_sqrt(name + "_ccm",
 				  [](double x)
 				  {

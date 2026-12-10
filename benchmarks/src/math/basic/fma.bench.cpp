@@ -6,7 +6,7 @@ int main(int argc, char ** argv)
 {
 	using namespace ccm::bench;
 #if CCMATH_BENCH_HAS_CT
-	const auto name = CCMATH_BENCH_NAME("BM_basic_fma");
+	const std::string name{"BM_basic_fma"};
 	register_suite<3>(name + "_ccm",
 					  [](double x, double y, double z)
 					  {
