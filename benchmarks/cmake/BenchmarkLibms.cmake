@@ -57,20 +57,15 @@ ccm_bench_add_libm(openlibm JuliaMath/openlibm
     91a8e0b21c3f2188d01a1dd57454673a1a6f2230be7e5d235e5d4878dee9424f
     1788337120 openlibm openlibm)
 
-if (CODSPEED_MODE AND NOT CODSPEED_MODE STREQUAL "off")
-    message(STATUS "AOCL-LibM benchmarks run only in native builds. The CodSpeed ${CODSPEED_MODE} build omits the AVX2/FMA library.")
-    return()
-endif ()
-
 if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
-    include(CheckCXXSourceRuns)
-    check_cxx_source_runs("#include <features.h>
+    include(CheckCXXSourceCompiles)
+    check_cxx_source_compiles("#include <features.h>
         #ifndef __GLIBC__
         #error AOCL-LibM requires glibc
         #endif
         int main() { return !(__builtin_cpu_supports(\"avx2\") && __builtin_cpu_supports(\"fma\")); }"
-        CCM_BENCH_CAN_RUN_AOCL)
-    if (CCM_BENCH_CAN_RUN_AOCL)
+        CCM_BENCH_CAN_BUILD_AOCL)
+    if (CCM_BENCH_CAN_BUILD_AOCL)
         ccm_bench_add_libm(aocl amd/aocl-libm-ose
             155b5ab00879dd0d4fcf89aa602415ced5546218
             fb1b7fdd24998f64a363840e564faae92298eafca1266f08a73a296f600da0dc

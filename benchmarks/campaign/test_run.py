@@ -70,7 +70,7 @@ class BlockTests(unittest.TestCase):
         singleton = group_cases({**self.model, "cases": self.cases[:1]}, self.inputs, None, None)
         self.assertEqual(singleton[0]["contrasts"], [])
         self.assertTrue(singleton[0]["comparison_unavailable"])
-        for changes, workloads in (({"timing_backend": "codspeed"}, None),
+        for changes, workloads in (({"timing_backend": "simulation"}, None),
                                    ({"cases": self.cases * 2}, None),
                                    ({"batch_size": 0}, None), ({}, ["missing"])):
             with self.subTest(changes=changes, workloads=workloads), self.assertRaises(ValueError):

@@ -88,22 +88,6 @@ class StandardRegistryTest(unittest.TestCase):
         self.assertTrue(self.rows["hypot3"]["mpfr_unavailable"])
         self.assertIsNone(native_call(self.rows["hypot3"], CPP_TYPES, "openlibm", 8))
 
-    def test_codspeed_signatures_preserve_scope_and_distinguish_repeated_inputs(self):
-        for name, label in {
-            "sin": "sin(double)", "nan": "nan(const char*)",
-            "frexp": "frexp(double, int*)", "modf": "modf(double, double*)",
-        }.items():
-            self.assertEqual(self.rows[name]["display_name"], label)
-
-        with TemporaryDirectory() as directory:
-            catalog = Path(directory)
-            row = {"symbol": "ccm::sin", "ccm": "r0 = ccm::sin(x);", "inputs": ["f64"], "outputs": ["f64"], "domains": ["signed"]}
-            (catalog / "trig.json").write_text(json.dumps([dict(row, name="near_zero"), dict(row, name="large_arguments")]))
-            full = load_families(False, families_dir=catalog)["trig"]
-            self.assertEqual([r["display_name"] for r in full], ["sin(double) (near zero)", "sin(double) (large arguments)"])
-            selected = load_families(False, families_dir=catalog, cases=["large_arguments"])["trig"]
-            self.assertEqual(selected, [full[1]])
-
     def test_checkout_only_generation_has_no_reference_dependencies(self):
         rows = load_families(False)
         self.assertEqual(sum(map(len, rows.values())), len(self.rows))

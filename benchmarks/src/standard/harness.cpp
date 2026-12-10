@@ -1,4 +1,4 @@
-#include "registration.hpp"
+#include "kernels.hpp"
 #ifdef CCM_BENCHMARK_COMPARISONS
 	#include "mpfr_batch.hpp"
 #endif
@@ -63,23 +63,17 @@ namespace
 		Storage outputs;
 	};
 
-	std::string registration_name(const Row & row)
+	struct Row
 	{
-#ifdef CODSPEED_ENABLED
-		return row.function->registration.source + row.function->display_name + " [" + row.provider + "]";
-#else
-		return row.name;
-#endif
-	}
-
-	std::string reported_name(const Row & row)
-	{
-#ifdef CODSPEED_ENABLED
-		return registration_name(row);
-#else
-		return row.name + "/real_time";
-#endif
-	}
+		std::string name;
+		const Function * function;
+		std::string variant;
+		const char * category;
+		NativeBinding binding{};
+		NativeKernel native{};
+		std::string references{"{}"};
+		Kernel header{};
+	};
 
 	std::vector<Row> timing_rows()
 	{
@@ -88,7 +82,7 @@ namespace
 		{
 			const auto prefix = std::string("standard/") + function.precision + '/' + function.name + "_ordinary/";
 			const auto begin  = rows.size();
-			rows.push_back({prefix + "ccmath_public", &function, "ccmath_public", "CCMath", "public API"});
+			rows.push_back({prefix + "ccmath_public", &function, "ccmath_public", "public API"});
 #ifdef CCM_BENCHMARK_COMPARISONS
 			std::ostringstream references;
 			references << "{\"mpfr\":{";
@@ -96,7 +90,7 @@ namespace
 			{
 				NativeBinding source{nullptr, function.mpfr_function, std::string("GNU MPFR ") + mpfr_get_version(), {}};
 				references << "\"function\":" << std::quoted(source.symbol) << ",\"library\":" << std::quoted(source.owner);
-				rows.push_back({prefix + "mpfr", &function, "mpfr", "MPFR", "GNU MPFR", source});
+				rows.push_back({prefix + "mpfr", &function, "mpfr", "GNU MPFR", source});
 			}
 			else
 			{
@@ -116,8 +110,7 @@ namespace
 					{
 						references << ",\"fp_constants\":{\"FP_INFINITE\":1,\"FP_NAN\":2,\"FP_NORMAL\":4,\"FP_SUBNORMAL\":8,\"FP_ZERO\":16}";
 					}
-					const auto label = provider == external::Provider::aocl ? "AMD LibM" : "OpenLibm";
-					rows.push_back({prefix + variant, &function, variant, label, "native library", source, peer.kernel});
+					rows.push_back({prefix + variant, &function, variant, "native library", source, peer.kernel});
 				}
 				else
 				{
@@ -155,8 +148,7 @@ namespace
 				{
 					NativeBinding source{nullptr, peer.symbol, labels[i], {}};
 					references << "\"function\":" << std::quoted(source.symbol) << ",\"library\":" << std::quoted(source.owner);
-					rows.push_back(
-						{prefix + variants[i], &function, variants[i], i == 0 ? "Boost.Math" : "GCEM", "header library", source, nullptr, {}, peer.kernel});
+					rows.push_back({prefix + variants[i], &function, variants[i], "header library", source, nullptr, {}, peer.kernel});
 				}
 				else
 				{
@@ -248,11 +240,6 @@ namespace
 			run(row.header ? row.header : row.function->ccmath_public, &dataset.inputs.views);
 	}
 
-	void register_row(const Row & row)
-	{
-		row.function->registration.add(registration_name(row), row);
-	}
-
 	void write_platform(std::ostream & stream)
 	{
 		std::ifstream input(corpus_directory / "platform.json");
@@ -284,7 +271,7 @@ namespace
 		{
 			const auto workload = std::string(row.function->name) + "_ordinary";
 			const auto path		= corpus_directory / (prefix(*row.function, workload) + ".bin");
-			std::cout << separator << "{\"name\":" << std::quoted(reported_name(row)) << ",\"precision\":" << std::quoted(row.function->precision)
+			std::cout << separator << "{\"name\":" << std::quoted(ccm::bench::reported_name(row)) << ",\"precision\":" << std::quoted(row.function->precision)
 					  << ",\"workload\":" << std::quoted(workload) << ",\"variant\":" << std::quoted(row.variant)
 					  << ",\"category\":" << std::quoted(row.category) << ",\"input_file\":" << std::quoted(path.string()) << ',' << row.function->metadata
 					  << ",\"references\":" << row.references;
@@ -400,20 +387,25 @@ namespace
 		manifest << "]}\n";
 		manifest.close();
 	}
-} // namespace
 
-void ccm::bench::standard::measure(benchmark::State & state, const Row & row)
-{
-	auto dataset = load(*row.function, std::string(row.function->name) + "_ordinary", true);
-	ccm::bench::check_environment();
-	run_kernel(row,
-			   dataset,
-			   [&](auto kernel, const auto * input)
-			   {
-				   ccm::bench::measure_batch(state, kernel, dataset.count, &dataset.outputs.views, input);
-			   });
-	ccm::bench::check_environment();
-}
+	void measure(benchmark::State & state, const Row & row)
+	{
+		auto dataset = load(*row.function, std::string(row.function->name) + "_ordinary", true);
+		ccm::bench::check_environment();
+		run_kernel(row,
+				   dataset,
+				   [&](auto kernel, const auto * input)
+				   {
+					   ccm::bench::measure_batch(state, kernel, dataset.count, &dataset.outputs.views, input);
+				   });
+		ccm::bench::check_environment();
+	}
+
+	void register_row(const Row & row)
+	{
+		benchmark::RegisterBenchmark(row.name.c_str(), measure, row)->UseRealTime()->Unit(benchmark::kNanosecond);
+	}
+} // namespace
 
 int main(int argc, char ** argv)
 {
@@ -441,6 +433,7 @@ int main(int argc, char ** argv)
 
 		ccm::bench::add_environment_context();
 		ccm::bench::register_in_campaign_order(rows, register_row);
+
 		const auto matched = benchmark::RunSpecifiedBenchmarks();
 		benchmark::Shutdown();
 		return matched == 0 ? 1 : 0;
