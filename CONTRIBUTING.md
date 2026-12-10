@@ -1,132 +1,114 @@
 # Contributing to CCMath
 
-[Approximating Functions: A Practical Guide to Sollya and Function Implementation](docs/approximating_functions/APPROXIMATING_FUNCTIONS.pdf)
-covers implementing elementary functions in CCMath.
-
-Use [Issues](https://github.com/Rinzii/ccmath/issues) for bug reports and design reviews.
-
-By contributing you confirm the change is yours to license and compatible with
-Apache-2.0 WITH LLVM-exception.
-
-## Project layout
-
-- Put function-specific code beside its [public math header](include/ccmath/math), shared implementation in [__internal](include/ccmath/__internal),
-  and experimental public helpers in [ext](include/ccmath/ext). See the [pow example](CONVENTIONS.md#project-layout).
-- Add ordinary unit tests under [tests/src](tests/src). The [unit build](tests/unit) groups them by module.
-  The [rigorous suite](tests/rigorous) runs the oracle campaigns using [shared harnesses](tests/shared/oracle).
+Start with the [Road to v1.0.0 milestone](https://github.com/Rinzii/ccmath/milestone/1) for accuracy fixes and missing functions.
+The [hyperbolic](https://github.com/Rinzii/ccmath/issues/6) and [special function](https://github.com/Rinzii/ccmath/issues/9)
+trackers list work by function.
 
 ## Core tenets
 
-1. Always follow the C and C++ standard requirements for `<cmath>`. Match the specified semantics, domain and range handling, special values and error reporting
-   (errno and the floating-point exception flags).
-2. Prefer constexpr evaluation where the standard allows it. Check it with static_assert.
-3. Prefer portable generic kernels over platform forks when both satisfy the standard.
-4. Mirror supported compilers where the standard leaves behavior unspecified.
-5. Test standards-mandated edge cases and ULP bounds on the public API in the same change.
-6. Match the [standard math functions](https://en.cppreference.com/w/cpp/header/cmath) when naming and organizing public headers.
-   Follow the [dispatch](CONVENTIONS.md#dispatch) and [Doxygen conventions](CONVENTIONS.md#comments).
+1. Follow the requirements for [`<cmath>` in the C++ draft](https://wg21.link/c.math) and
+   [`<math.h>` in the C draft](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3998.pdf#page=268). Check special
+   values and how domain, pole, and range errors affect `errno` and floating-point exceptions.
+2. Keep CCMath header-only and usable in C++17. Check `constexpr` overloads with `static_assert` and at runtime.
+3. Start with a portable scalar kernel. A builtin or system math function must meet the same requirements for every
+   type and rounding mode that uses it.
+4. Match the target implementation where the standard leaves the result unspecified or implementation-defined.
+5. Include public API tests for required edge cases and ULP bounds with each numerical change.
+6. Match the `<cmath>` names and overloads. Follow the library's [dispatch](CONVENTIONS.md#dispatch) and
+   [Doxygen conventions](CONVENTIONS.md#comments).
+
+## Project layout
+
+Keep overloads and argument promotion in the [public header](include/ccmath/math). Put its kernel in the adjacent
+`__<function>/kernel.hpp`. A predicate can call its kernel directly. If a function needs to choose a runtime
+implementation, keep that decision in [`policy.hpp`](include/ccmath/math/expo/__exp/policy.hpp).
+
+Include new functions from their family header and register new headers in the local `CMakeLists.txt`.
+[Shared code](CONVENTIONS.md#project-layout) goes in `__internal/` and non-standard extension functions go in
+[`ccm::ext`](include/ccmath/ext). Keep `<cmath>` out of library headers. Preserve public overloads and include paths
+when moving code. Keep numerical fixes separate from the move.
 
 ## Accuracy and rounding goals
 
-The goal for every function is correct rounding in all four IEEE rounding modes (FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO).
-The result should match the infinitely precise value rounded to the destination type in the selected mode, bit for bit.
+Our goal in all four IEEE rounding modes is the exact result rounded once to the destination type.
+A function can ship with a tested error bound of at most 4 ULP while work on correct rounding continues. It can
+also ship with fewer modes, for example `FE_TONEAREST` alone. Document the bound and modes at the function.
+Track what remains in a `TODO` and an issue.
 
-A function may ship before it meets that goal under the following conditions.
+Implement `double` at its own precision. If a `long double` overload delegates to `double`, document the loss of
+precision on targets with a wider `long double`. For a new approximation, see the [Sollya guide](docs/approximating_functions/APPROXIMATING_FUNCTIONS.pdf).
 
-- A function that is not yet correctly rounded may ship with a stated, tested error bound of no more than 4 ULP.
-  The [unit tests](tests/src/math) compare against the platform libm using [shared ULP helpers](tests/shared/utils).
-  The [MPFR campaigns](tests/shared/oracle) compare against a high-precision reference rounded to the target type.
-- A function may support fewer than the four rounding modes. Shipping
-  `FE_TONEAREST` first, with the directed modes to follow, is fine.
+Once the accuracy requirements are met, aim for performance comparable to the platform `libm`. For optimizations,
+[benchmark](benchmarks/README.md) both revisions in a release build with the same inputs and compiler settings.
 
-At the function, document the current ULP bound and supported rounding modes. Describe the remaining work in a TODO and a tracking issue.
-An undocumented compromise is a bug.
-
-Accuracy and standards conformance come first. Once a function is correct, aim for performance comparable to the platform libm
-where it implements the function. Before trading away speed, try keeping the common case quick with a fallback for inputs that need it.
+When coverage changes, update the [function status](docs/STATUS.md) and [supported rounding modes](docs/ROUNDING_STATUS.md).
+The [ULP tables](docs/ULP_STATUS.md) record measured errors by function and type.
 
 ## Build from the command line
 
-From your checkout, list the available configure, build, and test presets with cmake --list-presets=all.
-The [project](CMakeLists.txt) requires CMake 3.18 or newer. The [preset file](CMakePresets.json) requires CMake 3.25 or newer.
-For a debug build with Ninja and Clang, use the following presets.
+The presets require CMake 3.25 or newer. Without presets, the minimum is 3.18 for the library and 3.20 for the tests
+and examples. This Clang and Ninja build treats warnings as errors.
 
 ```bash
-cmake --preset=ninja-clang-debug
+cmake --preset=ninja-clang-debug \
+  -DCCMATH_ENABLE_AGGRESSIVE_WARNINGS=ON \
+  -DCCMATH_ENABLE_WARNINGS_AS_ERRORS=ON
 cmake --build --preset=build-ninja-clang-debug
 ctest --preset=test-ninja-clang-debug --output-on-failure
 ```
 
-On Windows, choose the presets for your Visual Studio installation. Set CMAKE_CXX_STANDARD at configure time to test a specific standard.
+Use `cmake --list-presets=all` for other presets, including Visual Studio. Set `CMAKE_CXX_STANDARD` at configure
+time to test another C++ standard. If you change a library option, update the [manifest](cmake/config/BuildManifest.cmake)
+and [regenerate the Meson and Premake files](tools/gen_secondary_builds.py).
 
-## First PR
+## Testing math changes
 
-Fork the repository, clone your fork, and create a topic branch from main. Follow the conventions of the math family you change.
-Do not include &lt;cmath&gt; under include/ccmath/. Build and test before [requesting review](#opening-a-pull-request).
+Add `*_test.cpp` to the matching family in [`tests/src/`](tests/src) and rerun CMake. Test the kernel directly
+and the public overload separately. A public call can select a builtin even during constant evaluation.
 
-## Issue and pull request workflow
+Test each supported type at its boundaries, including signed zero, subnormals, overflow, underflow,
+and hard-to-round inputs where applicable. Use the [floating-point environment fixture](tests/shared/utils/fenv_fixture.hpp)
+for exception flags and rounding modes. Clear `errno` before checking how a call affects it. For changes to error handling,
+exercise the relevant `CCMATH_DISABLE_ERRNO` or `CCMATH_DISABLE_FENV` build as well.
 
-### Branches
+Unit tests can compare against the platform `libm`. Check numerical changes against an independent reference in
+the [rigorous suite](tests/rigorous). Use [MPFR](tests/shared/oracle) for exceptional inputs and `long double`.
+For regular finite inputs, use CORE-MATH in all four modes where a reference exists. When a search finds a wrong
+result, save the inputs and expected bits in a unit test.
 
-`main` is the development trunk and the target for almost all PRs. `release/N.x`
-branches carry stabilization for a given minor series. Open fixes against `main`
-first. A maintainer backports to a release branch when it applies. Never
-force-push `main`.
+For a sampled run, report the largest observed ULP error with the input range, type, implementation, and rounding mode.
+If you change coefficients or evaluation order covered by a [proof](tests/proofs/README.md), rerun it and update the note.
+State which expression it certifies and which rounding and FMA assumptions it uses.
 
-### Releases and tags
+## Filing an issue
 
-Releases are annotated tags `vMAJOR.MINOR.PATCH`, with release candidates as
-`vMAJOR.MINOR.PATCH-rc.N`. Below `1.0`, a minor bump may carry breaking API changes.
+In a [bug report](https://github.com/Rinzii/ccmath/issues/new?template=bug_report.yml),
+give the input, expected result, and actual result. Use hexadecimal floating-point literals for finite values and identify your reference.
+Follow the [security policy](SECURITY.md) for vulnerability reports.
 
-### Filing an issue
+Get maintainer approval in an [issue](https://github.com/Rinzii/ccmath/issues) before implementing a new feature.
+Agree on the types, rounding modes, and error bound for a new function. For changes to accuracy or range reduction,
+discuss the algorithm and test inputs first. A draft PR can start with those tests. Get sign-off on the approach before requesting review.
 
-Use the [bug report form](.github/ISSUE_TEMPLATE/bug_report.yml). For numeric defects, give exact inputs and results
-as hexadecimal floating-point literals and identify the source of the expected result.
+## Opening a pull request
 
-### Agree on the approach first
+Work on a topic branch in your fork. PRs from a fork's `main`, `master`, or `develop` close automatically. Target
+`main` unless the fix applies only to a release branch. Maintainers handle backports. Never force-push `main`.
 
-Get a design review on the issue before implementing difficult numerical changes. For correctly rounded functions or work on accuracy,
-ULP bounds, rounding modes, or range reduction, describe your approach and the exact inputs you plan to test.
-A draft PR with just the acceptance tests and validation plan lets a maintainer review the method before you write the kernel.
-Wait for a maintainer to sign off before opening a non-draft PR. For a new feature, wait for approval before implementation.
+Use a one-line imperative title without a trailing period. Read the diff outside your editor and run the build and
+tests above. In the [PR template](.github/PULL_REQUEST_TEMPLATE.md), explain the change and list the
+presets, compilers, and platforms you tested.
 
-### Opening a pull request
+For numerical changes, cite the algorithm or derivation and give the command to reproduce your comparison or proof.
+State which types and rounding modes it covers. Link the tracking issue for any accuracy limits.
 
-PRs target `main` unless the fix is specific to a release branch. Keep the change
-minimal and aligned with the function family you touch. Use a one-line imperative
-subject with no trailing period. Open the PR from a topic branch, since a PR from your fork's `main`, `master` or `develop` is closed automatically.
+If you adapt code, cite its source beside the code and in the PR. By contributing, you confirm that you can license
+the change on terms compatible with [`Apache-2.0 WITH LLVM-exception`](LICENSE).
 
-Before requesting review, read the diff outside your editor, check that the warning-as-error build and test presets pass, and summarize
-what changed and why. Separate unrelated work and refactors so reviewers can check each change more quickly and thoroughly.
-Answer every review comment, even if only to confirm a fix. If a reviewer misreads the code, clarify the code or its comment
-so the next reader has the explanation too.
+Reply to each review comment. If the code was easy to misread, clarify it for the next reader.
 
-### Cite your sources
+## Releases and tags
 
-In the issue or PR, name the algorithm and cite the paper, worked derivation, or reference implementation you studied.
-Link the analysis or proof a reviewer can use to check the method, such as a Sollya script, a Gappa proof, or your MPFR comparison.
-
-If you adapt code, cite its source in a comment on the adapted code as well as in the PR.
-Only adapt code whose license is compatible with Apache-2.0 WITH LLVM-exception.
-
-### Testing math changes
-
-Include tests in the same change as the kernel.
-
-- Exercise the implementation you changed. To test the generic power kernel, call
-  [ccm::_internal::gen::pow_gen](include/ccmath/math/power/__pow/kernel.hpp) directly. A public call to
-  ccm::pow can select a builtin even in constant evaluation. Test the public overload separately to cover dispatch.
-- Validate numeric changes against MPFR, Sollya, or Gappa and identify the reference. Follow the MPFR harnesses under tests/shared/oracle.
-  A comparison with the system libm alone is insufficient at a boundary.
-- Test overflow, underflow, subnormals, signed zero, and the function's worst-case inputs.
-- Cover every type the function is instantiated for, `float` and `double` at a
-  minimum.
-- For exception or errno behavior, use the fenv fixture at
-  `tests/shared/utils/fenv_fixture.hpp`.
-
-## More detail
-
-- [CONVENTIONS.md](CONVENTIONS.md) for the code-level conventions
-- [docs/STATUS.md](docs/STATUS.md) for module completion
-- [Rounding status](docs/ROUNDING_STATUS.md) for runtime mode coverage and [ULP status](docs/ULP_STATUS.md) for measured errors
-- [SECURITY.md](SECURITY.md) for vulnerability reports
+Maintainers stabilize each minor series on a release branch such as `release/0.3.x`. Use annotated tags named
+`vMAJOR.MINOR.PATCH` for releases and `vMAJOR.MINOR.PATCH-rc.N` for candidates. Before `1.0`, a minor release may
+include breaking API changes.
