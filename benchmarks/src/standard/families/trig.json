@@ -1,0 +1,248 @@
+[
+  {
+    "name": "sin",
+    "symbol": "ccm::sin",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::sin(x);",
+    "oracle": "sin"
+  },
+  {
+    "name": "sinf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::sinf(x);",
+    "oracle": "sin"
+  },
+  {
+    "name": "sinl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::sinl(x);",
+    "oracle": "sin"
+  },
+  {
+    "name": "sin_i32",
+    "symbol": "ccm::sin",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::sin(x);",
+    "oracle": "sin"
+  },
+  {
+    "name": "cos",
+    "symbol": "ccm::cos",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::cos(x);",
+    "oracle": "cos"
+  },
+  {
+    "name": "cosf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::cosf(x);",
+    "oracle": "cos"
+  },
+  {
+    "name": "cosl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::cosl(x);",
+    "oracle": "cos"
+  },
+  {
+    "name": "cos_i32",
+    "symbol": "ccm::cos",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::cos(x);",
+    "oracle": "cos"
+  },
+  {
+    "name": "tan",
+    "symbol": "ccm::tan",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::tan(x);",
+    "oracle": "tan"
+  },
+  {
+    "name": "tanf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::tanf(x);",
+    "oracle": "tan"
+  },
+  {
+    "name": "tanl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::tanl(x);",
+    "oracle": "tan"
+  },
+  {
+    "name": "tan_i32",
+    "symbol": "ccm::tan",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::tan(x);",
+    "oracle": "tan"
+  },
+  {
+    "name": "atan",
+    "symbol": "ccm::atan",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::atan(x);",
+    "oracle": "atan"
+  },
+  {
+    "name": "atanf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::atanf(x);",
+    "oracle": "atan"
+  },
+  {
+    "name": "atanl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::atanl(x);",
+    "oracle": "atan"
+  },
+  {
+    "name": "atan_i32",
+    "symbol": "ccm::atan",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::atan(x);",
+    "oracle": "atan"
+  },
+  {
+    "name": "acos",
+    "symbol": "ccm::acos",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["unit"],
+    "ccm": "r0 = ccm::acos(x);",
+    "oracle": "acos"
+  },
+  {
+    "name": "acosf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["unit"],
+    "ccm": "r0 = ccm::acosf(x);",
+    "oracle": "acos"
+  },
+  {
+    "name": "acosl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["unit"],
+    "ccm": "r0 = ccm::acosl(x);",
+    "oracle": "acos"
+  },
+  {
+    "name": "acos_i32",
+    "symbol": "ccm::acos",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": [[-1,1]],
+    "ccm": "r0 = ccm::acos(x);",
+    "oracle": "acos"
+  },
+  {
+    "name": "asin",
+    "symbol": "ccm::asin",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["unit"],
+    "ccm": "r0 = ccm::asin(x);",
+    "oracle": "asin"
+  },
+  {
+    "name": "asinf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["unit"],
+    "ccm": "r0 = ccm::asinf(x);",
+    "oracle": "asin"
+  },
+  {
+    "name": "asinl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["unit"],
+    "ccm": "r0 = ccm::asinl(x);",
+    "oracle": "asin"
+  },
+  {
+    "name": "asin_i32",
+    "symbol": "ccm::asin",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": [[-1,1]],
+    "ccm": "r0 = ccm::asin(x);",
+    "oracle": "asin"
+  },
+  {
+    "name": "atan2",
+    "symbol": "ccm::atan2",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T","T"],
+    "outputs": ["T"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::atan2(x, y);",
+    "oracle": "atan2",
+    "unavailable_overloads": [
+      {
+        "signature": "ccm::atan2(int,int)",
+        "reason": "The two-argument overload excludes integral input types."
+      },
+      {
+        "signature": "ccm::atan2(float,double)",
+        "reason": "The two-argument overload cannot deduce one input type."
+      }
+    ]
+  },
+  {
+    "name": "atan2f",
+    "inputs": ["f32","f32"],
+    "outputs": ["f32"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::atan2f(x, y);",
+    "oracle": "atan2"
+  },
+  {
+    "name": "atan2l",
+    "inputs": ["ld","ld"],
+    "outputs": ["ld"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::atan2l(x, y);",
+    "oracle": "atan2"
+  }
+]

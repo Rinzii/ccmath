@@ -1,0 +1,291 @@
+name: CodBench
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Benchmark suite (standard covers ccmath/math)
+        type: choice
+        options: [standard, pow, all]
+        default: standard
+        required: true
+      function:
+        description: Optional math function (for example ccm::sin)
+        type: string
+        default: ''
+      measurements:
+        description: Measurements to collect (native generates graphs)
+        type: choice
+        options: [both, simulation, native]
+        default: both
+        required: true
+      study:
+        description: Native timing study
+        type: choice
+        options:
+          - pilot
+          - confirmatory
+        default: pilot
+        required: true
+      comparisons:
+        description: Compare CCMath with other math libraries
+        type: boolean
+        default: false
+      include_gcc:
+        description: Include GCC alongside Clang in the native study
+        type: boolean
+        default: false
+
+env:
+  SUITE: ${{ inputs.suite }}
+  FUNCTION: ${{ inputs.function }}
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    name: Build and plan CodSpeed benchmarks
+    if: inputs.measurements != 'native'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      digest: ${{ steps.plan.outputs.digest }}
+      runtime: ${{ steps.runtime.outputs.artifact-id }}
+    steps:
+      - &validate-scope
+        name: Validate benchmark scope
+        id: scope
+        shell: python
+        run: |
+          import os
+
+          function = os.environ["FUNCTION"]
+          if function:
+              namespace, *parts = function.split("::")
+              if (os.environ["SUITE"] != "standard" or namespace != "ccm" or not parts or parts[0] == "ext"
+                      or not all(part.isascii() and part.isidentifier() for part in parts)):
+                  raise SystemExit("Select a public math function such as ccm::sin in the standard suite.")
+
+              with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+                  print("suffix=-" + function.replace("::", "-"), file=output)
+
+      - &checkout-ccmath
+        name: Check out CCMath
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+
+      - name: Check out the CodSpeed Google Benchmark integration
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          repository: CodSpeedHQ/codspeed-cpp
+          ref: 0c9cd95d8a5674e283a7e8df90bdd1523f4ae5c0
+          path: out/codspeed-cpp
+          persist-credentials: false
+
+      - name: Install comparison libraries
+        if: inputs.comparisons
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libmpfr-dev libgmp-dev pkg-config
+
+      - name: Build the benchmarks
+        env:
+          COMPARISONS: ${{ inputs.comparisons && 'ON' || 'OFF' }}
+        run: |
+          case "$SUITE" in
+            standard)
+              target=ccm_benchmark_standard
+              modules=(-DCCM_BENCH_STANDARD_CAMPAIGN=ON)
+              ;;
+            pow)
+              target=ccm_benchmark_pow_study
+              modules=(-DCCM_BENCH_POWER=ON -DCCM_BENCH_STANDARD_CAMPAIGN=OFF)
+              ;;
+            all)
+              target=ccm_benchmark_all
+              modules=(-DCCM_BENCH_ALL=ON -DCCM_BENCH_STANDARD_CAMPAIGN=ON)
+              ;;
+            *) exit 1 ;;
+          esac
+
+          if [[ -n $FUNCTION ]]; then
+            modules+=("-DCCM_BENCHMARK_FUNCTION=$FUNCTION")
+          fi
+
+          cmake -S . -B out/codspeed -G Ninja \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCCMATH_BUILD_EXAMPLES=OFF \
+            -DCCMATH_BUILD_TESTS=OFF \
+            -DCCMATH_BUILD_BENCHMARKS=ON \
+            -DCCM_BENCH_NEAREST=OFF \
+            -DCCM_BENCHMARK_COMPARISONS="$COMPARISONS" \
+            -DFETCHCONTENT_SOURCE_DIR_BENCHMARK="$GITHUB_WORKSPACE/out/codspeed-cpp/google_benchmark" \
+            -DCODSPEED_ROOT_DIR="$GITHUB_WORKSPACE" \
+            -DCODSPEED_MODE=simulation "${modules[@]}"
+          cmake --build out/codspeed --target "$target" --parallel
+
+      - name: Check public function coverage
+        if: inputs.suite != 'pow'
+        run: |
+          selection=()
+          if [[ -n $FUNCTION ]]; then
+            selection+=(--function "$FUNCTION")
+          fi
+
+          python3 benchmarks/campaign/public_api.py --binary out/codspeed/benchmarks/ccm_benchmark_standard \
+            --output out/codspeed/coverage.json "${selection[@]}"
+
+      - name: Partition the registered benchmarks
+        id: plan
+        run: |
+          python3 benchmarks/campaign/codspeed.py out/codspeed/benchmarks --suite "$SUITE" plan \
+            --archive "$RUNNER_TEMP/codbench-runtime.tar" >> "$GITHUB_OUTPUT"
+
+      - name: Run a single CodSpeed upload
+        if: ${{ !contains(fromJSON(steps.plan.outputs.matrix).shard, 2) }}
+        uses: CodSpeedHQ/action@ca909ca8b60401c041f627a1d9117aa90dce9524
+        env:
+          SHARD: 1
+          INVENTORY_DIGEST: ${{ steps.plan.outputs.digest }}
+        with: &measure-shard
+          mode: simulation
+          run: python3 benchmarks/campaign/codspeed.py out/codspeed/benchmarks --suite "$SUITE" run "$SHARD" "$INVENTORY_DIGEST"
+
+      - name: Share the simulation binaries and inputs
+        id: runtime
+        if: contains(fromJSON(steps.plan.outputs.matrix).shard, 2)
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: codbench-simulation-runtime-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/codbench-runtime.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  simulation:
+    name: CodSpeed CPU simulation (${{ matrix.shard }})
+    needs: inventory
+    if: needs.inventory.result == 'success' && needs.inventory.outputs.runtime != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: true
+      matrix: ${{ fromJSON(needs.inventory.outputs.matrix) }}
+    steps:
+      - *checkout-ccmath
+      - name: Install comparison runtime libraries
+        if: inputs.comparisons
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libmpfr6 libgmp10
+
+      - name: Download the simulation build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.inventory.outputs.runtime }}
+          path: ${{ runner.temp }}/codbench-runtime
+
+      - name: Restore the simulation build
+        run: |
+          mkdir -p out/codspeed/benchmarks
+          tar -xf "$RUNNER_TEMP/codbench-runtime/codbench-runtime.tar" -C out/codspeed/benchmarks
+
+      - name: Run the benchmarks
+        uses: CodSpeedHQ/action@ca909ca8b60401c041f627a1d9117aa90dce9524
+        env:
+          SHARD: ${{ matrix.shard }}
+          INVENTORY_DIGEST: ${{ needs.inventory.outputs.digest }}
+        with: *measure-shard
+
+  native:
+    name: Native benchmarks (${{ inputs.suite }})
+    needs: [inventory, simulation]
+    if: >-
+      ${{ !cancelled() && !failure() && inputs.measurements != 'simulation' &&
+      (inputs.measurements == 'native' || (needs.inventory.result == 'success' &&
+      (needs.simulation.result == 'success' || needs.inventory.outputs.runtime == ''))) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      INCLUDE_GCC: ${{ inputs.include_gcc }}
+    steps:
+      - *validate-scope
+      - *checkout-ccmath
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13'
+
+      - name: Install study dependencies
+        env:
+          COMPARISONS: ${{ inputs.comparisons }}
+        run: |
+          packages=(clang-18 ninja-build)
+          if [[ $INCLUDE_GCC == true ]]; then
+            packages+=(g++-14)
+          fi
+
+          requirements=benchmarks/campaign/requirements-timing.txt
+          if [[ $COMPARISONS == true ]]; then
+            packages+=(libmpfr-dev libgmp-dev pkg-config)
+            requirements=benchmarks/campaign/requirements.txt
+          fi
+
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends "${packages[@]}"
+          python -m pip install -r "$requirements"
+
+      - name: Test the campaign tools
+        env:
+          COMPARISONS: ${{ inputs.comparisons }}
+        working-directory: benchmarks/campaign
+        run: |
+          if [[ $COMPARISONS == true ]]; then
+            python -m unittest discover -p 'test_*.py'
+          else
+            python -m unittest test_analyze test_codspeed test_plot test_public_api test_run test_standard_registry test_study
+          fi
+
+      - name: Collect measurements and render figures
+        env:
+          STUDY: ${{ inputs.study }}
+          COMPARISONS: ${{ inputs.comparisons }}
+        run: |
+          options=(--compiler clang++-18)
+          if [[ $INCLUDE_GCC == true ]]; then
+            options+=(--compiler g++-14)
+          fi
+
+          if [[ $SUITE == all ]]; then
+            options+=(--suite standard --suite pow)
+          else
+            options+=(--suite "$SUITE")
+          fi
+
+          if [[ -n $FUNCTION ]]; then
+            options+=(--function "$FUNCTION")
+          fi
+
+          if [[ $COMPARISONS != true ]]; then
+            options+=(--no-comparisons)
+          fi
+
+          if /lib64/ld-linux-x86-64.so.2 --help | grep -F 'x86-64-v3 (supported, searched)' > /dev/null; then
+            options+=(--cmake-arg=-DCMAKE_CXX_FLAGS=-march=x86-64-v3)
+          fi
+
+          python benchmarks/campaign/study.py \
+            --phase "$STUDY" \
+            --min-time 0.02 --warmup 0.01 \
+            --output out/native-study "${options[@]}"
+
+      - name: Save figures and measurement evidence
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: codbench-${{ inputs.suite }}${{ steps.scope.outputs.suffix }}-${{ inputs.study }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: out/native-study
+          if-no-files-found: error
+          retention-days: 30

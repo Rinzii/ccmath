@@ -1,0 +1,2 @@
+-r requirements-timing.txt
+gmpy2==2.3.0

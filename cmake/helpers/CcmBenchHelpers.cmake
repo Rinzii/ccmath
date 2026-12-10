@@ -40,7 +40,7 @@ function(ccmath_add_bench_target FUNCTION)
 
     set(_target ccm_benchmark_${FUNCTION})
     add_executable(${_target} ${CCM_SOURCES})
-    target_link_libraries(${_target} PRIVATE ccmath::ccmath benchmark::benchmark)
+    target_link_libraries(${_target} PRIVATE ccmath::ccmath benchmark::benchmark ccmath::bench_libms)
     target_include_directories(${_target} PRIVATE "${CCMATH_BENCH_ROOT}/shared" "${CCMATH_BENCH_ROOT}")
     target_compile_features(${_target} PRIVATE cxx_std_17)
 
@@ -78,6 +78,17 @@ function(ccmath_apply_bench_registry)
             endif ()
         endif ()
     endforeach ()
+
+    set(_standard_default OFF)
+    if (CCM_BENCH_ALL AND NOT CMAKE_CROSSCOMPILING AND NOT MSVC AND CMAKE_CXX_COMPILER_ID MATCHES "^(AppleClang|Clang|GNU)$"
+            AND "cxx_std_20" IN_LIST CMAKE_CXX_COMPILE_FEATURES)
+        set(_standard_default ON)
+    endif ()
+    option(CCM_BENCH_STANDARD_CAMPAIGN "Enable the benchmark campaign for public math and extension functions" ${_standard_default})
+    if (CCM_BENCH_STANDARD_CAMPAIGN)
+        add_subdirectory("${CCMATH_BENCH_ROOT}/src/standard" "${CMAKE_CURRENT_BINARY_DIR}/standard")
+        list(APPEND _all_targets ccm_benchmark_standard)
+    endif ()
 
     if (_all_targets)
         add_custom_target(ccm_benchmark_all)

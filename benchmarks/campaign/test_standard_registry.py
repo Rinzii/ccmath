@@ -1,0 +1,152 @@
+from pathlib import Path
+import json
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src" / "standard"))
+from native_kernels import native_call
+from prepare_corpus import prepare
+from registry import CPP_TYPES, generate_kernels, load_families
+
+
+class StandardRegistryTest(unittest.TestCase):
+    def setUp(self):
+        self.rows = {row["name"]: row for rows in load_families().values() for row in rows}
+
+    def test_library_classifier_follows_the_openlibm_header_abi(self):
+        row = self.rows["fpclassify_ld"]
+        for width, symbol, parameter in [(8, "__fpclassifyd", "double"), (10, "__fpclassifyl", "long double"),
+                                         (16, "__fpclassifyl", "long double")]:
+            with self.subTest(width=width):
+                call = native_call(row, CPP_TYPES, "openlibm", width)
+                self.assertEqual((call.symbol, call.result, call.parameters), (symbol, "int", [parameter]))
+        self.assertEqual(native_call(self.rows["isfinite_f32"], CPP_TYPES, "amd_libm", 8).symbol, "finitef")
+
+    def test_exact_symbol_keeps_all_matching_overloads_and_peers(self):
+        for symbol in ("ccm::sin", "ccm::sinf", "ccm::remquo"):
+            with self.subTest(symbol=symbol):
+                rows = [row for family in load_families(function=symbol).values() for row in family]
+                self.assertTrue(rows)
+                self.assertEqual(rows, [row for row in self.rows.values() if row["symbol"] == symbol])
+        for symbol in ("sin", "ccm::si", "ccm::sin*", "ccm::missing", "ccm::ext::clamp"):
+            with self.subTest(symbol=symbol), self.assertRaisesRegex(ValueError, "fully qualified"):
+                load_families(function=symbol)
+
+    def test_cached_function_change_replaces_corpus_and_generated_sources(self):
+        platform = {"ld_digits": 53, "ld_width": 8, "long_width": 8, "fp_constants": {}}
+        with TemporaryDirectory() as directory:
+            corpus = Path(directory) / "corpus"
+            generated = Path(directory) / "generated"
+            corpus.mkdir()
+            unrelated = corpus / "other_ordinary.bin"
+            unrelated.write_bytes(b"retained")
+
+            def generate(symbol):
+                prepare(corpus, generated, platform, function=symbol)
+                datasets = json.loads((corpus / "corpus.json").read_text())["datasets"]
+                self.assertEqual({row["symbol"] for row in datasets}, {symbol})
+                self.assertEqual({row["binary_file"] for row in datasets} | {unrelated.name},
+                                 {p.name for p in corpus.glob("*.bin")})
+                self.assertEqual(unrelated.read_bytes(), b"retained")
+                self.assertEqual({row["family"] for row in datasets}, {p.stem for p in generated.glob("*.cpp")})
+                return datasets
+
+            first = generate("ccm::sin")
+            generate("ccm::trunc")
+            self.assertEqual(generate("ccm::sin"), first)
+
+    def test_expanded_workload_ids_from_separate_catalogs(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            corpus, generated = root / "corpus", root / "generated"
+            platform = {"ld_digits": 53, "ld_width": 8, "long_width": 8, "fp_constants": {}}
+            row = {"symbol": "ccm::sin", "ccm": "r0 = ccm::sin(x);", "expand": ["f64", "f32"],
+                   "inputs": ["T"], "outputs": ["T"], "domains": ["signed"]}
+            for family in ("old", "new"):
+                catalog = root / family
+                catalog.mkdir()
+                (catalog / f"{family}.json").write_text(json.dumps([dict(row, name=family)]))
+                selection = [family + "_f32"]
+                self.assertEqual([r["name"] for r in load_families(False, families_dir=catalog)[family]], [family, *selection])
+                prepare(corpus, generated, platform, False, families_dir=catalog, cases=selection)
+                datasets = json.loads((corpus / "corpus.json").read_text())["datasets"]
+                self.assertEqual([r["profile"] for r in datasets], [selection[0] + "_ordinary", selection[0] + "_edges"])
+                self.assertEqual({p.name for p in corpus.glob("*.bin")}, {r["binary_file"] for r in datasets})
+                self.assertEqual([p.stem for p in generated.glob("*.cpp")], [family])
+                for invalid in ([], [""], [family, family], [family, "missing"], ["ccm::sin"]):
+                    with self.subTest(cases=invalid), self.assertRaisesRegex(ValueError, "[Ww]orkload"):
+                        load_families(False, families_dir=catalog, cases=invalid)
+
+    def test_direct_operation_and_output_planes(self):
+        row = self.rows["remquo"]
+        self.assertEqual(row["mpfr_function"], "mpfr_remquo")
+        call = native_call(row, CPP_TYPES, "openlibm", 8)
+        self.assertEqual(call.parameters, ["double", "double", "std::int32_t *"])
+        self.assertEqual(call.arguments, ["x", "y", "&r1"])
+        self.assertFalse(self.rows["hypot3"]["mpfr_function"])
+        self.assertTrue(self.rows["hypot3"]["mpfr_unavailable"])
+        self.assertIsNone(native_call(self.rows["hypot3"], CPP_TYPES, "openlibm", 8))
+
+    def test_codspeed_signatures_preserve_scope_and_distinguish_repeated_inputs(self):
+        for name, label in {
+            "sin": "sin(double)", "nan": "nan(const char*)",
+            "frexp": "frexp(double, int*)", "modf": "modf(double, double*)",
+        }.items():
+            self.assertEqual(self.rows[name]["display_name"], label)
+
+        with TemporaryDirectory() as directory:
+            catalog = Path(directory)
+            row = {"symbol": "ccm::sin", "ccm": "r0 = ccm::sin(x);", "inputs": ["f64"], "outputs": ["f64"], "domains": ["signed"]}
+            (catalog / "trig.json").write_text(json.dumps([dict(row, name="near_zero"), dict(row, name="large_arguments")]))
+            full = load_families(False, families_dir=catalog)["trig"]
+            self.assertEqual([r["display_name"] for r in full], ["sin(double) (near zero)", "sin(double) (large arguments)"])
+            selected = load_families(False, families_dir=catalog, cases=["large_arguments"])["trig"]
+            self.assertEqual(selected, [full[1]])
+
+    def test_checkout_only_generation_has_no_reference_dependencies(self):
+        rows = load_families(False)
+        self.assertEqual(sum(map(len, rows.values())), len(self.rows))
+        self.assertTrue(all("mpfr_function" not in row for family in rows.values() for row in family))
+        with TemporaryDirectory() as directory:
+            output = Path(directory)
+            generate_kernels({"basic": [rows["basic"][0]]}, output, {"f64": 8}, comparisons=False)
+            source = (output / "basic.cpp").read_text() + (output / "kernel_table.inc").read_text()
+            self.assertIn("ccmath_public", source)
+            for name in ("mpfr", "boost", "gcem", "libm", "resolve_native"):
+                self.assertNotIn(name, source)
+
+    def test_historical_extensions_cannot_register_or_leave_stale_inputs(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            catalog, generated, corpus = root / "catalog", root / "generated", root / "corpus"
+            for path in (catalog, generated, corpus):
+                path.mkdir()
+            standard = {"name": "sin", "symbol": "ccm::sin", "ccm": "r0 = ccm::sin(x);",
+                        "inputs": ["f64"], "outputs": ["f64"], "domains": ["signed"]}
+            retired = dict(standard, name="reciprocal", symbol="ccm::ext::rcp", ccm="r0 = ccm::ext::rcp(x);")
+            nested = dict(standard, name="reciprocal_sine", ccm="r0 = ccm::sin(ccm :: ext :: rcp(x));")
+            (catalog / "trig.json").write_text(json.dumps([standard, nested]))
+            (catalog / "historical.json").write_text(json.dumps([retired]))
+            for comparisons in (False, True):
+                families = load_families(comparisons, families_dir=catalog)
+                self.assertEqual({key: [r["name"] for r in rows] for key, rows in families.items()}, {"trig": ["sin"]})
+                with self.assertRaisesRegex(ValueError, "Unknown benchmark workload IDs"):
+                    load_families(comparisons, families_dir=catalog, cases=["reciprocal"])
+                with self.assertRaisesRegex(ValueError, "Unknown public benchmark function"):
+                    load_families(comparisons, "ccm::ext::rcp", families_dir=catalog)
+                with self.assertRaisesRegex(ValueError, "Extension workloads"):
+                    generate_kernels({"historical": [retired]}, generated, {"f64": 8}, comparisons)
+
+            stale = {"binary_file": "f64_reciprocal_ordinary.bin", "family": "historical"}
+            (corpus / "corpus.json").write_text(json.dumps({"datasets": [stale]}))
+            (corpus / stale["binary_file"]).touch()
+            (generated / "historical.cpp").touch()
+            platform = {"ld_digits": 53, "ld_width": 8, "long_width": 8, "fp_constants": {}}
+            prepare(corpus, generated, platform, False, families_dir=catalog)
+            self.assertFalse((generated / "historical.cpp").exists())
+            self.assertFalse((corpus / stale["binary_file"]).exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
