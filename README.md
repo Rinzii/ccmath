@@ -62,6 +62,33 @@ Add the [include directory](include) to your project's header search path.
 
 See [Meson](meson.build) and [Premake](premake5.lua) for consumer integration. CCMath's tests and development tools use CMake.
 
+## Supported platforms
+
+| Operating system | Architecture                                  | Compilers tested                                | CI coverage |
+|------------------|-----------------------------------------------|-------------------------------------------------|-------------|
+| Linux (Ubuntu)   | x86-64                                        | GCC, Clang, AMD AOCC, Intel ICX, NVIDIA HPC SDK | Native      |
+| Linux (Ubuntu)   | ARM64                                         | GCC, Clang                                      | Native      |
+| Linux            | 32-bit Arm (hard-float), 64-bit RISC-V, s390x | GCC                                             | QEMU        |
+| Debian 13        | x86-64, PowerPC64 (little-endian)             | GCC                                             | QEMU        |
+| FreeBSD 14.4     | x86-64, PowerPC64 (big-endian)                | Clang                                           | QEMU        |
+| OpenBSD 8.0      | x86-64                                        | Clang                                           | QEMU        |
+| NetBSD 11.1      | x86-64                                        | GCC                                             | QEMU        |
+| macOS            | x86-64 (Intel)                                | Apple Clang                                     | Native      |
+| macOS            | ARM64 (Apple silicon)                         | Apple Clang, GCC                                | Native      |
+| iOS Simulator    | ARM64                                         | Apple Clang                                     | Native      |
+| Android (API 24) | x86-64                                        | Android NDK Clang                               | QEMU        |
+| Windows          | x86-64                                        | MSVC, clang-cl, MinGW-w64 GCC                   | Native      |
+| Windows          | ARM64                                         | MSVC                                            | Native      |
+
+On Debian PowerPC64LE, CI uses GCC's -mabi=ieeelongdouble option. The default IBM double-double ABI is unsupported.
+
+| Build-only CI target                 | Architecture | Compiler                     |
+|--------------------------------------|--------------|------------------------------|
+| Android (API 24)                     | ARM64        | Android NDK Clang            |
+| iOS device                           | ARM64        | Apple Clang                  |
+| Linux (Ubuntu)                       | x86-64       | EDG (GNU compatibility mode) |
+| Freestanding C++17 on Linux (Ubuntu) | x86-64       | GCC                          |
+
 ## Compiler support
 
 CCMath requires C++17 or later and compiler support for `__builtin_bit_cast` in constant expressions.
