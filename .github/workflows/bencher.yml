@@ -287,7 +287,7 @@ jobs:
               testbed=intel-v1-gcem
             fi
 
-            bencher run --project "$BENCHER_PROJECT" --branch "$GITHUB_REF_NAME" --hash "$GITHUB_SHA" \
+            bash benchmarks/campaign/bencher_submit.sh --branch "$GITHUB_REF_NAME" --hash "$GITHUB_SHA" \
               --testbed "$testbed" \
               --spec intel-v1 --adapter cpp_google --image "$image" --job-timeout 300 \
               --threshold-measure latency --threshold-metric median --threshold-test t_test \
@@ -318,7 +318,7 @@ jobs:
           results=/tmp/compile-benchmark.json
           compile_benchmark() {
             local mode=$1 profile=$2
-            bencher run --project "$BENCHER_PROJECT" --branch "$GITHUB_REF_NAME" --hash "$GITHUB_SHA" \
+            bash benchmarks/campaign/bencher_submit.sh --branch "$GITHUB_REF_NAME" --hash "$GITHUB_SHA" \
               --spec intel-v1 --adapter json --image "$image" --job-timeout 300 \
               --threshold-measure latency --threshold-metric median --threshold-test t_test \
               --threshold-max-sample-size 30 --threshold-upper-boundary 0.99 \
