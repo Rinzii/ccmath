@@ -16,12 +16,11 @@ an emphasis on numerical accuracy, runtime performance, standards conformance, a
 
 ## Features
 
-- Constant-expression evaluation in C++17 and later.
-- Optimized runtime implementations.
-- Correct rounding and documented ULP error bounds.
-- C and C++ standards conformance as a design goal.
-- Cross-platform and multi-compiler support.
-- CMake, Meson, and Premake integration.
+- API modeled on the C++ standard library’s `<cmath>`.
+- Built on C++17 and tested for compatibility with C++20, C++23, and C++26.
+- High-performance compile-time evaluation and optimized runtime implementations.
+- Tested for accuracy against MPFR and C++ standard library implementations.
+- Aims for correctly rounded results in all four standard floating-point rounding modes.
 
 ## Benchmarks
 
