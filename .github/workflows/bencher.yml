@@ -236,7 +236,7 @@ jobs:
             fi
 
             bash benchmarks/campaign/bencher_capture.sh runtime "$testbed" cpp_google 9 \
-              --image "$BENCHER_IMAGE" --job-timeout 300 \
+              --image "$BENCHER_IMAGE" --job-timeout 300 --measure latency \
               --threshold-measure latency --threshold-metric median --threshold-test t_test \
               --threshold-max-sample-size 30 --threshold-upper-boundary 0.99 \
               --entrypoint /bin/sh --file /tmp/benchmark.json -- \

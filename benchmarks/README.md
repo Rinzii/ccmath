@@ -25,7 +25,7 @@ Bencher Intel v1 runs the runtime, GCC compiler-cost, and MPFR accuracy jobs. Gi
 Artifacts include one PDF and the per-compiler evidence. The PDF charts standard-suite comparisons with explicit CCMath paths. Additional pow and legacy suite measurements are in the evidence.
 
 The input_profile setting selects common inputs, hard inputs, or both. GCEM runs in separate batches with matched CCMath paths where available. Charts display the reported guest CPU and compiler.
-Runtime uses Google Benchmark with nine interleaved repetitions after warmup. Bencher tracks latency, CPU time, and throughput. All timing charts show mean wall time.
+Runtime uses Google Benchmark with nine interleaved repetitions after warmup. The hosted run stores wall-time statistics to fit the Bencher Free quota. All timing charts show mean wall time.
 
 The compiler probes use GCC to compare supported scalar CCMath paths, available GCEM paths, and a no-math control. Select runtime, constant-init, or both for compile_measurements. Each probe has one warmup and seven alternating timed compiles.
 Clang and icpx compiler-cost probes and MSVC measurements are outside the hosted matrix.
