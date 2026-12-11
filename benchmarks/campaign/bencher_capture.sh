@@ -12,7 +12,7 @@ if [[ $kind != compile ]]; then
 fi
 
 bash "$dir/bencher_submit.sh" --branch "$GITHUB_REF_NAME" --hash "$GITHUB_SHA" \
-  --testbed "$testbed" --spec intel-v1 --adapter "$adapter" "$@" | tee "$log"
+  --testbed "$testbed" --spec intel-v1 --adapter "$adapter" "$@" 2>&1 | tee "$log"
 
 python3 "$dir/bencher_evidence.py" "$log" "$BENCHER_EVIDENCE" \
   --project "$BENCHER_PROJECT" --branch "$GITHUB_REF_NAME" --commit "$GITHUB_SHA" \
