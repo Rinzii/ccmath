@@ -28,7 +28,7 @@ def selection(root, sha, symbols, fallback):
     if not has_catalog:
         catalog = fallback
 
-    rows = {row["name"]: row for family in load_families(False, families_dir=catalog).values()
+    rows = {row["name"]: row for family in load_families(families_dir=catalog).values()
             for row in family if row["symbol"] in symbols}
     missing = symbols - {row["symbol"] for row in rows.values()}
     if missing and has_catalog:

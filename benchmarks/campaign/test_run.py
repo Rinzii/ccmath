@@ -15,7 +15,7 @@ class BlockTests(unittest.TestCase):
         self.environment = {"timing_backend": "google_benchmark", "rounding": "nearest", "ftz": "false", "daz": "false"}
         self.context = {"plan_sha256": "digest", "block_id": "1", "library_build_type": "release", **self.environment}
         self.cases = [{"precision": "f64", "workload": "ordinary", "variant": name, "category": "strict",
-                       "name": f"pow/f64/ordinary/{name}/real_time"} for name in ("ccmath_generic", "mpfr")]
+                       "name": f"pow/f64/ordinary/{name}/real_time"} for name in ("ccmath_generic", "openlibm")]
         self.model = {"cases": self.cases, "batch_size": 4096, "timing_backend": "google_benchmark"}
         self.inputs = {"f64_ordinary.inputs.bin": "sha"}
 
@@ -27,29 +27,36 @@ class BlockTests(unittest.TestCase):
         self.assertEqual([b["block_id"] for b in blocks], list(range(1, 11)))
         self.assertTrue(all(set(b["order"]) == names and len(b["order"]) == 2 for b in blocks))
         self.assertEqual(len({tuple(b["order"]) for b in blocks}), 2)
-        self.assertEqual(groups[0]["contrasts"], [{"candidate": "ccmath_generic", "reference": "mpfr", "test": True}])
+        self.assertEqual(groups[0]["contrasts"], [{"candidate": "ccmath_generic", "reference": "openlibm", "test": True}])
 
     def test_checkout_pow_contrasts(self):
-        variants = ["ccmath_generic", "ccmath_public", "mpfr", "gcem", "amd_libm", "openlibm"]
-        strict = {("ccmath_public", "ccmath_generic"), ("ccmath_public", "mpfr"), ("ccmath_generic", "mpfr"),
-                  ("ccmath_public", "gcem"), ("ccmath_generic", "gcem")}
-        strict.update((checkout, library) for checkout in ("ccmath_public", "ccmath_generic") for library in ("amd_libm", "openlibm"))
-        for fixed in (False, True):
-            with self.subTest(fixed=fixed):
-                control = "multiply" if fixed else "add_control"
-                available = [*variants, control] + (["boost_math", "gcem_integer"] if fixed else [])
-                comparisons = contrasts(available, fixed)
+        for control in ("multiply", "add_control"):
+            with self.subTest(control=control):
+                checkouts = ("ccmath_generic", "ccmath_public")
+                libraries = ("amd_libm", "openlibm", "boost_math")
+                comparisons = contrasts([*checkouts, *libraries, control])
                 formal = {(pair["candidate"], pair["reference"]) for pair in comparisons if pair["test"]}
-                integer = {("ccmath_public", "boost_math"), ("ccmath_generic", "boost_math"), ("ccmath_generic", "gcem_integer")} if fixed else set()
-                self.assertEqual(formal, strict | integer)
+                strict = {("ccmath_public", "ccmath_generic")}
+                strict.update((checkout, library) for checkout in checkouts for library in libraries)
+                self.assertEqual(formal, strict)
                 self.assertIn({"candidate": "ccmath_generic", "reference": control, "test": False}, comparisons)
 
     def test_public_comparisons_use_available_libraries(self):
-        variants = ["ccmath_public", "mpfr", "openlibm", "amd_libm", "gcem", "boost_math"]
+        variants = ["ccmath_public", "openlibm", "amd_libm", "musl", "glibc_libm", "boost_math"]
         for names in (variants, variants[:2], variants[:1], ["ccmath_public", "amd_libm"]):
             with self.subTest(names=names):
-                self.assertEqual({(p["candidate"], p["reference"]) for p in contrasts(names, False) if p["test"]},
+                self.assertEqual({(p["candidate"], p["reference"]) for p in contrasts(names) if p["test"]},
                                  {("ccmath_public", other) for other in names[1:]})
+
+    def test_enabled_gcem_is_scheduled_without_formal_contrasts(self):
+        peers = [{**self.cases[0], "variant": name, "name": f"pow/f64/ordinary/{name}/real_time"}
+                 for name in ("mpfr", "gcem", "gcem_integer")]
+        group, = group_cases({**self.model, "cases": self.cases + peers}, self.inputs, None, None)
+        self.assertEqual([case["implementation"] for case in group["cases"]],
+                         ["ccmath_generic", "openlibm", "gcem", "gcem_integer"])
+        self.assertEqual({pair["reference"] for pair in group["contrasts"] if pair["test"]}, {"openlibm"})
+        public_pairs = contrasts(["ccmath_public", "ccmath_generic", "gcem"])
+        self.assertIn({"candidate": "ccmath_public", "reference": "gcem", "test": False}, public_pairs)
 
     def test_disabled_comparisons_preserve_both_checkout_rows(self):
         cases = [{**case, "variant": name, "name": name + "/real_time"}

@@ -2,10 +2,6 @@
 
 #include <ccmath/ccmath.hpp>
 
-#if defined(CCM_BENCHMARK_COMPARISONS) && defined(CCM_BENCH_HAS_GCEM)
-	#include <gcem.hpp>
-#endif
-
 int main(int argc, char ** argv)
 {
 	using namespace ccm::bench;
@@ -17,14 +13,6 @@ int main(int argc, char ** argv)
 						  return ccm::abs(x);
 					  });
 	#ifdef CCM_BENCHMARK_COMPARISONS
-		#ifdef CCM_BENCH_HAS_GCEM
-	register_suite<1>(name + "_gcem",
-					  [](auto x)
-					  {
-						  return gcem::abs(x);
-					  });
-		#endif
-	register_suite<1>(name + "_mpfr", MpfrOperation<mpfr_abs, true>{});
 	register_libms<double (*)(double)>(name,
 									   "fabs",
 									   [](const auto & variant, auto function)

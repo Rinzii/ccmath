@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-import mpfr_kernels
+from hard_inputs import hard_profile
 import native_kernels
 
 CPP_TYPES = {
@@ -14,6 +14,11 @@ FLOATS = {"f32", "f64", "ld"}
 OPERANDS = ("x", "y", "z", "w", "u", "v")
 TOKENS = ["", "0", "1", "42"]
 FAMILIES_DIR = Path(__file__).with_name("families")
+CCMATH_PATH_ARITIES = {
+    **dict.fromkeys(("cbrt", "cos", "exp", "exp2", "expm1", "floor", "log", "log10", "log1p", "log2", "logb",
+                    "sin", "sqrt", "tan", "trunc"), 1),
+    **dict.fromkeys(("copysign", "fmod", "hypot", "pow"), 2),
+}
 
 
 def expand_value(value, typ):
@@ -32,7 +37,7 @@ def extension_workload(row):
     return row.get("symbol", "").startswith("ccm::ext::") or "ccm::ext::" in "".join(row["ccm"].split())
 
 
-def load_families(comparisons=True, function="", *, families_dir=FAMILIES_DIR, cases=None):
+def load_families(function="", *, families_dir=FAMILIES_DIR, cases=None):
     families = {}
     names = set()
     selected = set(cases) if cases is not None else None
@@ -78,8 +83,7 @@ def load_families(comparisons=True, function="", *, families_dir=FAMILIES_DIR, c
                 row.setdefault("precision", next((t for t in row["inputs"] + row["outputs"] if t in FLOATS), row["inputs"][0]))
                 row.setdefault("oracle", name)
                 row["family"] = path.stem
-                if comparisons:
-                    row["mpfr_function"], row["mpfr_unavailable"] = mpfr_kernels.comparator(row)
+                row["hard_profile"] = hard_profile(row)
                 rows.append(row)
 
         if rows:
@@ -102,26 +106,35 @@ def metadata(row):
     for key in ("unavailable_overloads", "known_limitations", "deprecated"):
         if key in row:
             info[key] = row[key]
-    if "mpfr_function" in row:
-        if row["mpfr_function"]:
-            info["mpfr_function"] = row["mpfr_function"]
-        else:
-            info["comparison_unavailable"] = row["mpfr_unavailable"]
     return info
+
+
+def ccmath_path_operation(row):
+    operation = row["oracle"]
+    arity = CCMATH_PATH_ARITIES.get(operation)
+    if arity is None or row["symbol"] != f"ccm::{operation}" or len(row["outputs"]) != 1:
+        return None
+
+    result = row["outputs"][0]
+    if result not in {"f32", "f64"}:
+        return None
+
+    inputs = row["inputs"]
+    if inputs == [result] * arity:
+        return operation
+
+    if result == "f64" and ((arity == 1 and inputs == ["i32"]) or (operation == "pow" and inputs == ["f64", "f32"])):
+        return operation
+
+    return None
 
 
 def write_kernel(row, variant, body, prelude=()):
     native_kernel = variant.startswith("native_")
-    batch = "NativeBatch" if native_kernel else "MpfrBatch" if variant == "mpfr" else "Planes"
+    batch = "NativeBatch" if native_kernel else "Planes"
     native = "input->planes" if native_kernel else "(*input)"
-    input_vars = []
-    for i, (var, typ) in enumerate(zip(OPERANDS, row["inputs"])):
-        if variant == "mpfr":
-            if row["oracle"] in ("scalbn", "scalbln", "ldexp") and i == 1:
-                continue
-            input_vars.append(f"const auto {var} = input->operands[{i}][index].get();")
-        else:
-            input_vars.append(f"const auto {var} = static_cast<const {CPP_TYPES[typ]} *>({native}[{i}])[index];")
+    input_vars = [f"const auto {var} = static_cast<const {CPP_TYPES[typ]} *>({native}[{i}])[index];"
+                  for i, (var, typ) in enumerate(zip(OPERANDS, row["inputs"]))]
     result_vars = [f"{CPP_TYPES[typ]} r{i}{{}};" for i, typ in enumerate(row["outputs"])]
     stores = [f"static_cast<{CPP_TYPES[typ]} *>((*output)[{i}])[index] = r{i};" for i, typ in enumerate(row["outputs"])]
 
@@ -132,11 +145,15 @@ def write_kernel(row, variant, body, prelude=()):
     return declaration + ";", implementation
 
 
-def generate_kernels(families, directory, wire_sizes, comparisons=True):
+def generate_kernels(families, directory, wire_sizes, comparisons=True, *, gcem=False):
     if comparisons:
         from header_kernels import header_call
     entries = []
     declarations = []
+    header_libraries = (("boost_math", "CCM_BENCH_HAS_BOOST"),)
+    if gcem:
+        header_libraries += (("gcem", "CCM_BENCH_HAS_GCEM"),)
+
     for family, rows in families.items():
         if any(extension_workload(row) for row in rows):
             raise ValueError(f"Extension workloads are outside the public math benchmark catalog: {family}")
@@ -145,7 +162,6 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True):
                     "limits", "numeric", "type_traits", "utility"}
         for row in rows:
             includes.update(row.get("headers", []))
-        header_libraries = (("boost_math", "CCM_BENCH_HAS_BOOST"), ("gcem", "CCM_BENCH_HAS_GCEM"))
         header_calls = {}
         header_includes = []
         if comparisons:
@@ -156,37 +172,50 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True):
                     header_calls[row["name"], variant] = entry
                     headers.update(entry[2])
                 header_includes.extend([f"#ifdef {macro}", *[f"#include <{h}>" for h in sorted(headers)], "#endif"])
-        text = ['#include "mpfr_batch.hpp"' if comparisons else '#include "kernels.hpp"', *header_includes,
+        text = ['#include "kernels.hpp"', *header_includes,
                 *[f"#include <{h}>" for h in sorted(includes)],
                 "namespace ccm::bench::standard {",
                 '[[maybe_unused]] static constexpr const char *tokens[] = {"", "0", "1", "42"};']
         for row in rows:
-            def emit(variant, body, prelude=()):
-                declaration, implementation = write_kernel(row, variant, body, prelude)
+            def emit(variant, body, prelude=(), *, builtin_operation=None):
+                function = f"measure_{row['name']}_{variant}"
+                kernel_variant = variant + "_impl" if builtin_operation else variant
+                declaration, implementation = write_kernel(row, kernel_variant, body, prelude)
+                if builtin_operation:
+                    builtin_type = CPP_TYPES[row["outputs"][0]]
+                    declaration = f"extern const Kernel {function};"
+                    implementation = "\n".join([
+                        "template <typename T>",
+                        implementation,
+                        "",
+                        f"extern constinit const Kernel {function} = []<typename T>() -> Kernel {{",
+                        f"    if constexpr (ccm::_internal::builtin::has_runtime_{builtin_operation}<T>) {{",
+                        f"        return {function}_impl<T>;",
+                        "    }",
+                        "",
+                        "    return nullptr;",
+                        f"}}.template operator()<{builtin_type}>();",
+                        "",
+                    ])
+
                 declarations.append(declaration)
                 text.append(implementation)
-                return f"measure_{row['name']}_{variant}"
+                return function
 
             kernels = [emit("ccmath_public", [row["ccm"]])]
             def specs(types):
                 return "{{" + ",".join(f"{{sizeof({CPP_TYPES[t]}), {wire_sizes[t]}}}" for t in types) + "}}"
             fields = [json.dumps(row["name"]), json.dumps(row["precision"]),
                       json.dumps(json.dumps(metadata(row), ensure_ascii=True, separators=(",", ":"))[1:-1]),
-                      str(len(row["inputs"])), str(len(row["outputs"])), specs(row["inputs"]), specs(row["outputs"])]
+                      str(len(row["inputs"])), str(len(row["outputs"])), specs(row["inputs"]), specs(row["outputs"]),
+                      "true" if row.get("hard_profile") else "false"]
             if not comparisons:
                 entries.append("{" + ",".join(fields + kernels) + "}")
                 continue
-            kernels.extend([json.dumps(row["mpfr_function"] or ""), json.dumps(row["mpfr_unavailable"])])
-            if row["mpfr_function"]:
-                target = next((t for t in row["outputs"] + row["inputs"] if t in FLOATS), row["inputs"][0])
-                type_args = ", ".join(CPP_TYPES[t] for t in [target, *row["inputs"]])
-                kernels.extend([f"prepare_mpfr<{type_args}>", emit("mpfr", mpfr_kernels.body(row, CPP_TYPES),
-                                ["[[maybe_unused]] const auto value = input->value.get();"])])
-            else:
-                kernels.extend(["nullptr", "nullptr"])
+
             native_peers = []
             adapters = {}
-            for provider in ("amd_libm", "openlibm"):
+            for provider in native_kernels.PROVIDERS:
                 api = native_kernels.native_call(row, CPP_TYPES, provider, wire_sizes["ld"])
                 if api:
                     pointer = f"{api.result} (*)({', '.join(api.parameters)})"
@@ -210,6 +239,23 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True):
                     text.append("#endif")
                     fn = f"{macro}_KERNEL({fn})"
                 header_peers.append("{" + ",".join([json.dumps(symbol), json.dumps(reason), fn]) + "}")
+
+            op = ccmath_path_operation(row)
+            if op:
+                result = row["outputs"][0]
+                arguments = ", ".join(var if typ == result else f"static_cast<{CPP_TYPES[result]}>({var})"
+                                      for var, typ in zip(OPERANDS, row["inputs"]))
+                symbol = f"ccm::_internal::builtin::{op}_rt"
+                measured = emit("ccmath_builtin", [f"r0 = {symbol}<T>({arguments});"], builtin_operation=op)
+                header_peers.append("{" + ", ".join([json.dumps(symbol),
+                                    '"Compiler builtin unavailable in this build."', measured]) + "}")
+
+                symbol = f"ccm::_internal::gen::{op}_gen"
+                measured = emit("ccmath_generic", [f"r0 = {symbol}({arguments});"])
+                header_peers.append("{" + ", ".join([json.dumps(symbol), '""', measured]) + "}")
+            else:
+                header_peers += ['{"", "Outside the scalar runtime comparison scope.", nullptr}'] * 2
+
             kernels.append("{{" + ",".join(header_peers) + "}}")
             entries.append("{" + ",".join(fields + kernels) + "}")
         (directory / f"{family}.cpp").write_text("\n".join(text + ["}"]) + "\n")

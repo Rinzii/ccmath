@@ -1,6 +1,11 @@
 from dataclasses import dataclass
 
 
+CLASSIFICATION_PROVIDERS = ("amd_libm", "openlibm")
+PROVIDERS = (*CLASSIFICATION_PROVIDERS, "intel_libm", "musl", "llvm_libc", "glibc_libm", "core_math")
+SYMBOL_PREFIXES = {"llvm_libc": "ccm_llvm_", "core_math": "cr_"}
+
+
 @dataclass
 class NativeCall:
     symbol: str
@@ -23,13 +28,16 @@ def native_call(row, cpp_types, provider, long_double_bytes):
     if op in ("lerp", "hypot3"):
         return None
     if inputs[0] not in floating:
-        if op == "abs" and outputs == inputs and inputs[0] in ("i32", "long", "llong"):
+        if provider in CLASSIFICATION_PROVIDERS and op == "abs" and outputs == inputs and inputs[0] in ("i32", "long", "llong"):
             symbol = {"i32": "abs", "long": "labs", "llong": "llabs"}[inputs[0]]
             return NativeCall(symbol, ret, types, args)
         return None
     first = inputs[0]
     suffix = floating[first]
     if op in ("fpclassify", "isfinite", "isinf", "isnan", "isnormal", "signbit"):
+        if provider not in CLASSIFICATION_PROVIDERS:
+            return None
+
         if provider == "amd_libm":
             symbol = ("finite" if op == "isfinite" else op) + suffix
             return NativeCall(symbol, "int", types, args)
@@ -54,7 +62,8 @@ def native_call(row, cpp_types, provider, long_double_bytes):
             return None
     elif any(t != first for t in inputs):
         return None
-    name = {"gamma": "tgamma", "abs": "fabs"}.get(op, op) + suffix
+    name = SYMBOL_PREFIXES.get(provider, "") + {"gamma": "tgamma", "abs": "fabs"}.get(op, op) + suffix
+
     if len(outputs) == 2:
         types.append(cpp_types[outputs[1]] + " *")
         args.append("&r1")

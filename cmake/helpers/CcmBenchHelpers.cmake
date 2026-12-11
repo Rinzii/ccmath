@@ -80,7 +80,7 @@ function(ccmath_apply_bench_registry)
     endforeach ()
 
     set(_standard_default OFF)
-    if (CCM_BENCH_ALL AND NOT CMAKE_CROSSCOMPILING AND NOT MSVC AND CMAKE_CXX_COMPILER_ID MATCHES "^(AppleClang|Clang|GNU)$"
+    if (CCM_BENCH_ALL AND NOT CMAKE_CROSSCOMPILING AND NOT MSVC AND CMAKE_CXX_COMPILER_ID MATCHES "^(AppleClang|Clang|GNU|IntelLLVM)$"
             AND "cxx_std_20" IN_LIST CMAKE_CXX_COMPILE_FEATURES)
         set(_standard_default ON)
     endif ()

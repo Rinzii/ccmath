@@ -66,6 +66,7 @@ namespace ccm::bench
 	inline void add_environment_context()
 	{
 		const auto environment = benchmark_environment();
+		benchmark::AddCustomContext("compiler", CCM_BENCH_COMPILER);
 		benchmark::AddCustomContext("timing_backend", timing_backend);
 		benchmark::AddCustomContext("rounding", environment.rounding);
 		benchmark::AddCustomContext("ftz", json_flag(environment.ftz));

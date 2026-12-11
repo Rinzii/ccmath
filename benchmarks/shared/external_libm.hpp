@@ -3,7 +3,14 @@
 #include <string>
 #include <type_traits>
 
-#if defined(CCM_BENCH_OPENLIBM_PATH) || defined(CCM_BENCH_AOCL_PATH)
+#if defined(CCM_BENCHMARK_COMPARISONS) && defined(__GLIBC__) && defined(__linux__)
+	#define CCM_BENCH_USE_GLIBC_LIBM
+	#include <link.h>
+#endif
+
+#if defined(CCM_BENCH_OPENLIBM_PATH) || defined(CCM_BENCH_AOCL_PATH) || defined(CCM_BENCH_INTEL_LIBM_PATH) || defined(CCM_BENCH_MUSL_PATH) ||                  \
+	defined(CCM_BENCH_LLVM_LIBC_PATH) || defined(CCM_BENCH_CORE_MATH_PATH) || defined(CCM_BENCH_USE_GLIBC_LIBM)
+	#define CCM_BENCH_EXTERNAL_LIBM_LOADING
 	#include <dlfcn.h>
 	#include <sys/stat.h>
 #endif
@@ -13,12 +20,27 @@ namespace ccm::bench::external
 	enum class Provider
 	{
 		openlibm,
-		aocl
+		aocl,
+		intel_libm,
+		musl,
+		glibc_libm,
+		llvm_libc,
+		core_math
 	};
 
 	inline const char * name(Provider provider)
 	{
-		return provider == Provider::openlibm ? "openlibm" : "amd_libm";
+		switch (provider)
+		{
+		case Provider::openlibm	 : return "openlibm";
+		case Provider::aocl		 : return "amd_libm";
+		case Provider::intel_libm: return "intel_libm";
+		case Provider::musl		 : return "musl";
+		case Provider::glibc_libm: return "glibc_libm";
+		case Provider::llvm_libc : return "llvm_libc";
+		case Provider::core_math : return "core_math";
+		}
+		return "";
 	}
 
 	template <typename Pointer>
@@ -54,24 +76,82 @@ namespace ccm::bench::external
 			}
 #endif
 
+#if defined(CCM_BENCH_INTEL_LIBM_PATH)
+			if (provider == Provider::intel_libm)
+			{
+				m_path = CCM_BENCH_INTEL_LIBM_PATH;
+			}
+#endif
+#if defined(CCM_BENCH_MUSL_PATH)
+			if (provider == Provider::musl)
+			{
+				m_path = CCM_BENCH_MUSL_PATH;
+			}
+#endif
+#if defined(CCM_BENCH_USE_GLIBC_LIBM)
+			if (provider == Provider::glibc_libm)
+			{
+				m_path = "libm.so.6";
+			}
+#endif
+#if defined(CCM_BENCH_LLVM_LIBC_PATH)
+			if (provider == Provider::llvm_libc)
+			{
+				m_path = CCM_BENCH_LLVM_LIBC_PATH;
+			}
+#endif
+#if defined(CCM_BENCH_CORE_MATH_PATH)
+			if (provider == Provider::core_math)
+			{
+				m_path = CCM_BENCH_CORE_MATH_PATH;
+			}
+#endif
+
 			if (m_path == nullptr)
 			{
 				m_unavailable = std::string(name(provider)) + " is unavailable in this build";
 				return;
 			}
 
-#if defined(CCM_BENCH_OPENLIBM_PATH) || defined(CCM_BENCH_AOCL_PATH)
+#ifdef CCM_BENCH_EXTERNAL_LIBM_LOADING
 			int flags = RTLD_NOW | RTLD_LOCAL;
 	#if defined(RTLD_FIRST)
 			flags |= RTLD_FIRST;
 	#elif defined(RTLD_DEEPBIND)
 			flags |= RTLD_DEEPBIND;
 	#endif
+	#if defined(CCM_BENCH_INTEL_RUNTIME_PATH)
+			if (provider == Provider::intel_libm)
+			{
+				m_intel_runtime = dlopen(CCM_BENCH_INTEL_RUNTIME_PATH, flags);
+				if (m_intel_runtime == nullptr)
+				{
+					m_unavailable = std::string("cannot load ") + CCM_BENCH_INTEL_RUNTIME_PATH + ": " + dlerror();
+					return;
+				}
+			}
+	#endif
+
 			m_handle = dlopen(m_path, flags);
 			if (m_handle == nullptr)
 			{
 				m_unavailable = std::string("cannot load ") + m_path + ": " + dlerror();
+				return;
 			}
+
+	#if defined(CCM_BENCH_USE_GLIBC_LIBM)
+			if (provider == Provider::glibc_libm)
+			{
+				struct link_map * image{};
+				if (dlinfo(m_handle, RTLD_DI_LINKMAP, &image) != 0 || image == nullptr || image->l_name == nullptr)
+				{
+					m_unavailable = "cannot identify the loaded libm.so.6";
+					return;
+				}
+
+				m_path = image->l_name;
+			}
+	#endif
 #endif
 		}
 
@@ -80,11 +160,17 @@ namespace ccm::bench::external
 
 		~Library()
 		{
-#if defined(CCM_BENCH_OPENLIBM_PATH) || defined(CCM_BENCH_AOCL_PATH)
+#ifdef CCM_BENCH_EXTERNAL_LIBM_LOADING
 			if (m_handle != nullptr)
 			{
 				dlclose(m_handle);
 			}
+	#if defined(CCM_BENCH_INTEL_RUNTIME_PATH)
+			if (m_intel_runtime != nullptr)
+			{
+				dlclose(m_intel_runtime);
+			}
+	#endif
 #endif
 		}
 
@@ -100,7 +186,7 @@ namespace ccm::bench::external
 				return binding;
 			}
 
-#if defined(CCM_BENCH_OPENLIBM_PATH) || defined(CCM_BENCH_AOCL_PATH)
+#ifdef CCM_BENCH_EXTERNAL_LIBM_LOADING
 			dlerror();
 			void * address	   = dlsym(m_handle, binding.symbol.c_str());
 			const char * error = dlerror();
@@ -134,8 +220,11 @@ namespace ccm::bench::external
 		Provider m_provider;
 		const char * m_path{};
 		std::string m_unavailable;
-#if defined(CCM_BENCH_OPENLIBM_PATH) || defined(CCM_BENCH_AOCL_PATH)
+#ifdef CCM_BENCH_EXTERNAL_LIBM_LOADING
 		void * m_handle{};
+#endif
+#if defined(CCM_BENCH_INTEL_RUNTIME_PATH)
+		void * m_intel_runtime{};
 #endif
 	};
 
@@ -147,7 +236,40 @@ namespace ccm::bench::external
 			return openlibm;
 		}
 
+		if (provider == Provider::intel_libm)
+		{
+			static const Library intel_libm{Provider::intel_libm};
+			return intel_libm;
+		}
+
+		if (provider == Provider::musl)
+		{
+			static const Library musl{Provider::musl};
+			return musl;
+		}
+
+		if (provider == Provider::glibc_libm)
+		{
+			static const Library glibc_libm{Provider::glibc_libm};
+			return glibc_libm;
+		}
+
+		if (provider == Provider::llvm_libc)
+		{
+			static const Library llvm_libc{Provider::llvm_libc};
+			return llvm_libc;
+		}
+
+		if (provider == Provider::core_math)
+		{
+			static const Library core_math{Provider::core_math};
+			return core_math;
+		}
+
 		static const Library aocl{Provider::aocl};
 		return aocl;
 	}
 } // namespace ccm::bench::external
+
+#undef CCM_BENCH_EXTERNAL_LIBM_LOADING
+#undef CCM_BENCH_USE_GLIBC_LIBM

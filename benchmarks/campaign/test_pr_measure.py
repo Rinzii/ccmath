@@ -127,12 +127,12 @@ class PrMeasureTests(unittest.TestCase):
                     measure(self.base, self.pr, {"ccm::cos"}, {"ccm::cos"})
 
     def test_selected_call_labels(self):
-        self.assertEqual(function_label("ccm::nan", "nan_ordinary", ["u8"], ["f64"]), "ccm::nan(const char*) → double")
+        self.assertEqual(function_label("ccm::nan", "nan_ordinary", ["u8"], ["f64"]), "ccm::nan(const char*) returns double")
         for qualifier, suffix in [("", "*"), ("_reference", "&")]:
             self.assertEqual(function_label("ccm::frexp", f"frexp{qualifier}_ordinary", ["f64"], ["f64", "i32"]),
-                             f"ccm::frexp(double, int{suffix}) → double")
+                             f"ccm::frexp(double, int{suffix}) returns double")
         self.assertEqual(function_label("ccm::modff", "modff_ordinary", ["f32"], ["f32", "f32"]),
-                         "ccm::modff(float, float*) → float")
+                         "ccm::modff(float, float*) returns float")
 
 
 if __name__ == "__main__":
