@@ -3,6 +3,7 @@ import base64
 import json
 import os
 import zlib
+from collections import Counter
 from pathlib import Path
 from time import sleep
 from urllib.error import URLError
@@ -53,8 +54,22 @@ def validate_report(report, job, report_id, commit, branch, testbed, adapter):
 
 
 def check_runtime_cases(report, names):
-    measured = [row["benchmark"]["name"] for iteration in report["results"] for row in iteration]
-    if sorted(measured) != sorted(names):
+    expected = Counter()
+    for name in names:
+        segments = name.rsplit("/", 2)
+        parameters = ()
+        if report.get("bmf_version") == 1 and len(segments) == 3 and segments[1].isdecimal() and segments[2] == "real_time":
+            benchmark, size, clock = segments
+            name = f"{benchmark}/{clock}"
+            parameters = (("@arg0", int(size)),)
+
+        expected[name, parameters] += 1
+
+    measured = Counter(
+        (row["benchmark"]["name"], tuple(sorted(row["variant"]["parameters"].items())))
+        for iteration in report["results"] for row in iteration
+    )
+    if measured != expected:
         raise ValueError(f"Bencher report {report['uuid']} differs from the registered runtime batch")
 
 

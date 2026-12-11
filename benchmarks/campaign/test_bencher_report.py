@@ -75,6 +75,21 @@ class BencherReportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "registered runtime batch"):
             check_runtime_cases(report, capture["expectedCases"] * 2)
 
+    def test_runtime_batch_matches_google_benchmark_size_parameters(self):
+        benchmark = "BM_basic_abs_ccm_scalar"
+        rows = []
+        for size in (8, 16):
+            row = entry("ccmath_generic", 50)
+            row["benchmark"]["name"] = f"{benchmark}/real_time"
+            row["variant"]["parameters"] = {"@arg0": size}
+            rows.append(row)
+
+        report = evidence(rows)["report"]
+        report["bmf_version"] = 1
+        check_runtime_cases(report, [f"{benchmark}/{size}/real_time" for size in (8, 16)])
+        with self.assertRaises(ValueError):
+            check_runtime_cases(report, [f"{benchmark}/{size}/real_time" for size in (8, 32)])
+
     def test_gcem_uses_the_explicit_reference_from_its_own_batch(self):
         providers = ("ccmath_public", "ccmath_builtin", "ccmath_generic", "glibc_libm", "gcem")
         main = evidence([entry("ccmath_public", 1), entry("ccmath_builtin", 100),
