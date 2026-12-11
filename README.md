@@ -16,7 +16,7 @@ an emphasis on numerical accuracy, runtime performance, standards conformance, a
 
 ## Features
 
-- API modeled on the C++ standard library’s `<cmath>`.
+- API modeled on the C++ standard library’s `<cmath>` to be a drop in replacement.
 - Built on C++17 and tested for compatibility with C++20, C++23, and C++26.
 - High-performance compile-time evaluation and optimized runtime implementations.
 - Tested for accuracy against MPFR and C++ standard library implementations.
