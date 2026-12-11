@@ -22,7 +22,7 @@ Set the BENCHER_API_KEY secret to a [project API key](https://bencher.dev/docs/a
 
 In GitHub Actions, select Benchmarks, choose a branch, and run the workflow. The default compares GCC, Clang 18, and Intel oneAPI icpx. Select one compiler or function for a shorter run.
 Bencher Intel v1 runs the runtime, GCC compiler-cost, and MPFR accuracy jobs. GitHub builds the images and renders the PDF from the completed Bencher reports.
-Artifacts include one PDF and the per-compiler evidence. The PDF charts standard-suite comparisons with explicit CCMath paths. Additional pow and legacy suite measurements are in the evidence.
+Artifacts include one PDF and the per-compiler evidence. The PDF charts comparisons with explicit CCMath paths, including the pow study and legacy pow and sqrt cases when selected.
 
 The input_profile setting selects common inputs, hard inputs, or both. GCEM runs in separate batches with matched CCMath paths where available. Charts display the reported guest CPU and compiler.
 Runtime uses Google Benchmark with nine interleaved repetitions after warmup. The hosted run stores wall-time statistics to fit the Bencher Free quota. All timing charts show mean wall time.

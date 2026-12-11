@@ -8,7 +8,7 @@ from pypdf import PdfReader
 
 from bencher_evidence import capture_identity, check_accuracy_cases, check_runtime_cases, validate_report
 from bencher_report import runtime_rows
-from report import generate
+from report import generate, runtime_sections
 
 
 PROJECT = "ccmath"
@@ -139,6 +139,31 @@ class BencherReportTests(unittest.TestCase):
         self.assertIn("Methodology", pages[-1])
         self.assertFalse(any("public API" in page for page in pages))
         self.assertFalse(any("median" in page.lower() for page in pages))
+
+    def test_additional_runtime_sections_use_mean_and_actual_result_counts(self):
+        entries = []
+        for provider, elapsed in (("ccmath_generic", 30), ("glibc_libm", 20), ("ccmath_public", 1)):
+            row = entry(provider, elapsed)
+            row["benchmark"]["name"] = f"pow/f64/wide_range/{provider}/real_time"
+            entries.append(row)
+
+        for provider, elapsed in (("gen", 62), ("openlibm", 78), ("ccm", 6)):
+            row = entry(provider, elapsed)
+            row["benchmark"]["name"] = f"BM_power_sqrt_{provider}_rand_double/real_time"
+            row["variant"]["parameters"] = {"@arg0": 8}
+            entries.append(row)
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "registration.json").write_text(json.dumps({"cases": []}))
+            sections = dict(runtime_sections(root, [evidence(entries)]))
+
+        pow_group = sections["Pow study | mean"]["functions"][0]["groups"][0]
+        self.assertEqual(pow_group["difficulty"], "Hard inputs")
+        self.assertEqual([row["latency"] for row in pow_group["variants"]], [32, 22])
+        legacy = sections["Legacy runtime | mean"]
+        self.assertEqual(legacy["timingLabel"], "Time per result (ns)")
+        self.assertEqual([row["latency"] for row in legacy["functions"][0]["groups"][0]["variants"]], [8, 10])
 
     def test_unified_pdf_includes_compiler_and_accuracy_sections(self):
         compile_entries = []

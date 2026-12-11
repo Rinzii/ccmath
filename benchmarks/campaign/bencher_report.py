@@ -3,11 +3,11 @@ import math
 from collections import defaultdict
 from datetime import datetime
 
-from bencher import GCEM_PROVIDERS
+from bencher import GCEM_PROVIDERS, HARD_POW_PROFILES
 from bencher_evidence import CONSOLE, check_accuracy_cases, check_runtime_cases, validate_report
 from compile_bench import workloads
 from function_labels import function_label
-from report_timing import BASELINE, CCMATH, CONTROL, library_name
+from report_timing import BASELINE, CCMATH, CONTROL, RUNTIME_CONTROLS, library_name
 
 
 BUILTIN = "CCMath compiler builtin"
@@ -18,6 +18,12 @@ MEASUREMENTS = {
     "runtime-compile": "Runtime compile time",
     "constant-init": "Compile-time initialization",
 }
+POW_PROFILES = {
+    "ordinary": "Noninteger exponents", "integer_exponents": "Integer-valued exponents",
+    "large_exponents": "Large exponents", "wide_range": "Wide range",
+    "fixed_3": "Fixed exponent 3", "fixed_7": "Fixed exponent 7",
+}
+LEGACY_BACKENDS = {"gen": GENERIC, "amd_libm": "AMD LibM", "openlibm": "OpenLibm"}
 
 
 def read_evidence(directory):
@@ -78,7 +84,7 @@ def compile_registry():
     return rows
 
 
-def runtime_rows(captures, registration, statistic):
+def runtime_rows(captures, registration, statistic, *, suite="standard"):
     batches = defaultdict(lambda: defaultdict(dict))
     for capture in captures:
         report = capture["report"]
@@ -87,7 +93,7 @@ def runtime_rows(captures, registration, statistic):
         for iteration in report["results"]:
             for result in iteration:
                 name = result["benchmark"]["name"]
-                if not name.startswith("standard/"):
+                if not name.startswith(suite + "/"):
                     continue
 
                 row = registration[name]
@@ -135,6 +141,94 @@ def runtime_rows(captures, registration, statistic):
     return batches[False]
 
 
+def pow_study_registry(captures):
+    registry = {}
+    for capture in captures:
+        for iteration in capture["report"]["results"]:
+            for result in iteration:
+                name = result["benchmark"]["name"]
+                if not name.startswith("pow/"):
+                    continue
+
+                _, precision, profile, variant, clock = name.split("/")
+                if clock != "real_time":
+                    raise ValueError(f"Unexpected clock for {name}")
+
+                types = [precision, precision]
+                label = function_label("ccm::pow", "", types, [precision])
+                sample = "hard" if profile in HARD_POW_PROFILES else "ordinary"
+                registry[name] = {
+                    "precision": precision, "workload": f"pow_study_{profile}_{sample}", "variant": variant,
+                    "symbol": "ccm::pow", "input_types": types, "output_types": [precision],
+                    "label": f"{label} | {POW_PROFILES[profile]}",
+                }
+
+    return registry
+
+
+def legacy_case(result):
+    name = result["benchmark"]["name"].removeprefix("BM_power_").removesuffix("/real_time")
+    operation, _, suffix = name.partition("_")
+    if operation not in {"sqrt", "pow"}:
+        return None
+
+    backend = next((part for part in LEGACY_BACKENDS if suffix.startswith(part + "_")), None)
+    if backend is None:
+        return None
+
+    profile = suffix.removeprefix(backend + "_")
+    size = result["variant"]["parameters"].get("@arg0")
+    inputs = ["f64"] * (2 if operation == "pow" else 1)
+    if operation == "pow":
+        count = 1024
+        detail = profile.replace("_", " ").capitalize()
+    elif profile in {"rand_int", "rand_double"}:
+        if type(size) is not int or size <= 0:
+            raise ValueError(f"Missing legacy batch size for {name}")
+
+        count = size
+        detail = f"{size:,} random {'integers' if profile == 'rand_int' else 'doubles'}"
+    else:
+        count = 1
+        detail = f"x = {size if profile == 'scalar' else 4}"
+
+    symbol = "ccm::" + operation
+    label = function_label(symbol, "", inputs, ["f64"])
+    sample = "hard" if operation == "pow" and profile in {"compound_long", "wide_base"} else "ordinary"
+    return {
+        "precision": "f64", "workload": f"{operation}_{profile}_{size}_{sample}",
+        "symbol": symbol, "input_types": inputs, "output_types": ["f64"],
+        "label": f"{label} | {detail}",
+    }, LEGACY_BACKENDS[backend], count
+
+
+def legacy_runtime_rows(captures):
+    groups = defaultdict(dict)
+    registry = {}
+    for capture in captures:
+        report = capture["report"]
+        url = f"{CONSOLE}{capture['project']}/reports/{report['uuid']}"
+        for iteration in report["results"]:
+            for result in iteration:
+                name = result["benchmark"]["name"]
+                if not name.startswith(("BM_power_pow_", "BM_power_sqrt_")):
+                    continue
+
+                legacy = legacy_case(result)
+                if legacy is None:
+                    continue
+
+                row, library, count = legacy
+                key = row["precision"], row["workload"]
+                if library in groups[key]:
+                    raise ValueError(f"Duplicate runtime measurement: {key} {library}")
+
+                registry[key] = row
+                groups[key][library] = {"library": library, "reportUrl": url, **numeric_metrics(result, "mean", count)}
+
+    return groups, registry
+
+
 def compile_rows(captures, registry, mode, statistic):
     groups = defaultdict(dict)
     for capture in captures:
@@ -174,13 +268,13 @@ def dataset(captures, rows, metadata, mode, statistic):
     functions = defaultdict(list)
     for key, variants in sorted(rows.items(), key=lambda item: (item[0][1].endswith("_hard"), item[0])):
         reference = next((library for library in REFERENCES if library in variants), None)
-        excluded = CCMATH | {CONTROL} if runtime else CCMATH
+        excluded = CCMATH | RUNTIME_CONTROLS if runtime else CCMATH
         if reference is None or all(library in excluded for library in variants):
             continue
 
         row = metadata[key]
         precision, workload = key
-        label = function_label(row["symbol"], workload, row["input_types"], row["output_types"])
+        label = row["label"] if "label" in row else function_label(row["symbol"], workload, row["input_types"], row["output_types"])
         difficulty = ("Runtime compile" if mode == "runtime-compile"
                       else "Hard inputs" if workload.endswith("_hard") else "Common inputs")
         functions[row["symbol"]].append({

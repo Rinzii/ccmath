@@ -18,6 +18,7 @@ from pypdf import PdfReader, PdfWriter
 
 BASELINE = "CCMath public API"
 CONTROL = "No-math control"
+RUNTIME_CONTROLS = {CONTROL, "Multiplication chain"}
 DIFFICULTIES = ("Common inputs", "Hard inputs")
 RUNTIME_COMPILE = "Runtime compile"
 MEASUREMENTS = ("Runtime", "Runtime compile time", "Compile-time initialization")
@@ -36,6 +37,10 @@ COLORS = {
     "CORE-MATH": "#9a4437",
     "Boost.Math": "#714872",
     "GCEM": "#227b96",
+    "GNU libmvec (SSE2)": "#648491",
+    "GNU libmvec (AVX2)": "#22495b",
+    "GNU libmvec (AVX-512)": "#48677c",
+    "Multiplication chain": "#6d7178",
     "MPFR": "#96325b",
     "All cases": "#344454",
 }
@@ -55,6 +60,11 @@ ALIASES = {name.casefold(): name for name in COLORS} | {
     "core_math": "CORE-MATH",
     "boost_math": "Boost.Math",
     "gcem_integer": "GCEM integer",
+    "libmvec_sse2": "GNU libmvec (SSE2)",
+    "libmvec_avx2": "GNU libmvec (AVX2)",
+    "libmvec_avx512": "GNU libmvec (AVX-512)",
+    "multiply": "Multiplication chain",
+    "add_control": CONTROL,
 }
 CCMATH = {BASELINE, "CCMath generic", "CCMath compiler builtin"}
 CCMATH_MEDIAN_LABELS = {
@@ -212,7 +222,7 @@ def summary_inputs(groups, difficulties):
             library = variant["library"]
             elapsed = variant["latency"]
             raw[difficulty][library].append(elapsed)
-            if library == CONTROL:
+            if library in RUNTIME_CONTROLS:
                 continue
 
             pooled.append(elapsed)
@@ -429,7 +439,7 @@ def page_figure(source, name, group):
     heading = plot_label(group.get("label") or f"{name} | {precision} | {workload}")
     figure.text(.075, .939, heading, color=INK, fontsize=21, fontweight="bold", va="top")
     figure.text(.075, .854, group["difficulty"], color=MUTED, fontsize=10, va="top")
-    ylabel = timing_title(measurement, unit)
+    ylabel = source.get("timingLabel") or timing_title(measurement, unit)
     left, bottom, width, height = .085, .2175, .875, .4842
     side_width = .785 * min(.60, max(.30, len(separate) / len(variants))) if separate else 0
     clipped = False
@@ -527,14 +537,16 @@ def summary_figure(source, groups):
         left = .070 + column * .480
         figure.text(left, .844, difficulty, color=INK, fontsize=15, fontweight="bold", va="top")
         constant = {library for _, group in groups if group["difficulty"] == difficulty for library in group["constant"]}
-        difficulty_pool = [value for library, values in raw[difficulty].items() if library != CONTROL for value in values]
+        difficulty_pool = [value for library, values in raw[difficulty].items() if library not in RUNTIME_CONTROLS
+                           for value in values]
         peer_ratios = matched[difficulty]
         has_comparison = any(library != BASELINE for library in peer_ratios)
         raw_outliers = {library for library, ratios in layout[difficulty].items() if average(ratios) >= cutoff}
         ratio_outliers = {library for library, ratios in peer_ratios.items() if average(ratios) >= cutoff}
         width = .84 if runtime_compile else .415
         raw_bounds = [left, .60 if has_comparison else .40, width, .193 if has_comparison else .39]
-        summary_panel(figure, raw_bounds, raw[difficulty], difficulty_pool, f"Time ({unit})", constant, raw_outliers, average)
+        ylabel = source.get("timingLabel") or f"Time ({unit})"
+        summary_panel(figure, raw_bounds, raw[difficulty], difficulty_pool, ylabel, constant, raw_outliers, average)
         if has_comparison:
             summary_panel(figure, [left, .28, width, .193], peer_ratios, (), "vs matched CCMath (x)",
                           constant, ratio_outliers, average, ratio=True)
@@ -544,7 +556,8 @@ def summary_figure(source, groups):
         figure.text(.075, .173, aggregate, color=INK, fontsize=10.5, va="bottom")
 
     if measurement == "Runtime":
-        method = f"4,096 seeded inputs | warmup | {source.get('repetitions')} interleaved repetitions"
+        inputs = source.get("inputLabel", "4,096 seeded inputs")
+        method = f"{inputs} | warmup | {source.get('repetitions')} interleaved repetitions"
     else:
         inputs = "input types" if runtime_compile else "literals"
         method = f"Same compiler flags and {inputs}. Warmup plus {source.get('repetitions')} alternating compiles."
@@ -561,8 +574,8 @@ def summary_figure(source, groups):
                                         for _, group in groups):
         notes.append("(constant) marks a constexpr-capable path")
 
-    if any(CONTROL in samples for samples in raw.values()):
-        notes.append(f"{statistic_name} across all cases excludes the control")
+    if any(RUNTIME_CONTROLS.intersection(samples) for samples in raw.values()):
+        notes.append(f"{statistic_name} across all cases excludes controls")
 
     footer(figure, source, " | ".join(notes))
     return figure

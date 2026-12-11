@@ -12,7 +12,9 @@ from reportlab.pdfgen.canvas import Canvas
 
 import report_accuracy
 import report_timing
-from bencher_report import compile_registry, compile_rows, dataset, read_evidence, runtime_rows
+from bencher_report import (
+    compile_registry, compile_rows, dataset, legacy_runtime_rows, pow_study_registry, read_evidence, runtime_rows,
+)
 
 
 WIDTH, HEIGHT = 960, 540
@@ -93,13 +95,31 @@ def assemble(manifest, output):
         writer.write(stream)
 
 
-def add_timing(sections, work, source):
+def add_timing(sections, work, source, title=None):
     target = work / f"timing-{len(sections)}.pdf"
     report_timing.render(source, target, cutoff=10)
     sections.append({
-        "path": target, "title": f"{source['measurement']} | {source['statistic']}",
+        "path": target, "title": title or f"{source['measurement']} | {source['statistic']}",
         "detail": source["compiler"],
     })
+
+
+def runtime_sections(evidence, captures):
+    registration = json.loads((evidence / "registration.json").read_text())["cases"]
+    standard = {row["name"]: row for row in registration}
+    pow_cases = pow_study_registry(captures)
+    for name, cases, title in (("standard", standard, "Runtime | mean"), ("pow", pow_cases, "Pow study | mean")):
+        rows = runtime_rows(captures, cases, "mean", suite=name)
+        metadata = {(row["precision"], row["workload"]): row for row in cases.values()}
+        source = dataset(captures, rows, metadata, "runtime", "mean")
+        if source:
+            yield title, source
+
+    rows, metadata = legacy_runtime_rows(captures)
+    source = dataset(captures, rows, metadata, "runtime", "mean")
+    if source:
+        source.update(timingLabel="Time per result (ns)", inputLabel="Matching input counts")
+        yield "Legacy runtime | mean", source
 
 
 def generate(directories, output):
@@ -124,15 +144,13 @@ def generate(directories, output):
                 kinds[capture["kind"]].append(capture)
 
             if kinds["runtime"]:
-                runtime_registry = json.loads((evidence / "registration.json").read_text())["cases"]
-                cases = {row["name"]: row for row in runtime_registry}
-                metadata = {(row["precision"], row["workload"]): row for row in runtime_registry}
-                source = dataset(kinds["runtime"], runtime_rows(kinds["runtime"], cases, "mean"), metadata,
-                                 "runtime", "mean")
-                if source:
-                    add_timing(sections, work, source)
+                runtime = list(runtime_sections(evidence, kinds["runtime"]))
+                for title, source in runtime:
+                    add_timing(sections, work, source, title)
+
+                if runtime:
                     methods["Runtime"] = [
-                        "Shared, seeded input batches. Warmup and interleaved Google Benchmark repetitions.",
+                        "Matching inputs. Warmup and interleaved Google Benchmark repetitions.",
                         "Ratios use the matching workload and an explicit CCMath path measured in the same batch.",
                     ]
 
