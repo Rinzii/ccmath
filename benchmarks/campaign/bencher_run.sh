@@ -120,14 +120,14 @@ printf '%s' "$BENCHER_API_KEY" | skopeo login --username "$BENCHER_PROJECT" --pa
 runtime_image="$BENCHER_PROJECT:run-$run_tag"
 publish_image "$RUNNER_TEMP/bencher-image" "$runtime_image"
 
+printf 'Measuring Clang constant initialization\n'
+run_constant_init
+
 printf 'Running Clang runtime benchmarks\n'
 run_runtime "$runtime_image"
 
 printf 'Comparing results against MPFR\n'
 run_accuracy "$runtime_image"
-
-printf 'Measuring Clang constant initialization\n'
-run_constant_init
 
 printf 'Rendering benchmark PDF\n'
 unset BENCHER_API_KEY

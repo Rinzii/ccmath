@@ -55,3 +55,4 @@ sudo cp benchmarks/campaign/{compile_bench.py,bencher_hardware.sh} "$source_dir/
 sudo cp -R "$gcem/include" "$gcem/LICENSE" "$gcem/NOTICE.txt" "$source_dir/third-party/gcem/"
 sudo chroot "$rootfs" /usr/bin/python3 -B /opt/ccmath/benchmarks/campaign/compile_bench.py --list-functions
 sudo umoci repack --image "$layout:benchmarks" "$bundle"
+sudo chown -R "$(id -u):$(id -g)" "$layout"
