@@ -7,11 +7,13 @@ if (DEFINED CCM_PR_FAMILIES_DIR)
     set(families_dir "${CCM_PR_FAMILIES_DIR}")
 endif ()
 file(GLOB descriptors "${families_dir}/*.json")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS prepare_corpus.py registry.py mpfr_kernels.py native_kernels.py header_kernels.py corpus.json platform.cpp "${families_dir}" ${descriptors})
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        prepare_corpus.py registry.py hard_inputs.py native_kernels.py header_kernels.py
+        corpus.json platform.cpp "${families_dir}" ${descriptors})
 
-set(compilers AppleClang Clang GNU)
+set(compilers AppleClang Clang GNU IntelLLVM)
 if (MSVC OR NOT CMAKE_CXX_COMPILER_ID IN_LIST compilers OR CMAKE_CROSSCOMPILING)
-    message(FATAL_ERROR "The native benchmark campaign requires a native GCC or Clang build with GNU-style flags")
+    message(FATAL_ERROR "The native benchmark campaign requires a native GCC, Clang, or Intel LLVM build with GNU-style flags")
 endif ()
 
 try_run(platform_status platform_compiled "${CMAKE_CURRENT_BINARY_DIR}/probe" "${CMAKE_CURRENT_SOURCE_DIR}/platform.cpp"
@@ -20,7 +22,9 @@ if (NOT platform_compiled OR NOT platform_status EQUAL 0)
     message(FATAL_ERROR "Could not determine the benchmark target's native number formats")
 endif ()
 execute_process(
-        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/prepare_corpus.py" "${corpus_dir}" "${generated_dir}" "${platform_json}" "${CCM_BENCHMARK_COMPARISONS}" "${CCM_BENCHMARK_FUNCTION}" "${families_dir}" "${CCM_PR_CASES}"
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/prepare_corpus.py"
+                "${corpus_dir}" "${generated_dir}" "${platform_json}" "${CCM_BENCHMARK_COMPARISONS}"
+                "${CCM_BENCHMARK_FUNCTION}" "${families_dir}" "${CCM_PR_CASES}" "${CCM_BENCHMARK_GCEM}"
         OUTPUT_VARIABLE families OUTPUT_STRIP_TRAILING_WHITESPACE
         COMMAND_ERROR_IS_FATAL ANY)
 

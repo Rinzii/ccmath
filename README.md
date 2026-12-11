@@ -16,12 +16,37 @@ an emphasis on numerical accuracy, runtime performance, standards conformance, a
 
 ## Features
 
-- Constant-expression evaluation in C++17 and later.
-- Optimized runtime implementations.
-- Correct rounding and documented ULP error bounds.
-- C and C++ standards conformance as a design goal.
-- Cross-platform and multi-compiler support.
-- CMake, Meson, and Premake integration.
+- API modeled on the C++ standard library’s `<cmath>` to be a drop in replacement.
+- Built on C++17 and tested for compatibility with C++20, C++23, and C++26.
+- High-performance compile-time evaluation and optimized runtime implementations.
+- Tested for accuracy against MPFR and C++ standard library implementations.
+- Aims for correctly rounded results in all four standard floating-point rounding modes.
+
+## Benchmarks
+
+CCMath has also been built from the ground up for high-performance evaluation at both runtime and compile time.
+
+### Runtime
+
+![Mean runtime for common and hard inputs](benchmarks/reports/clang-intel-v1/runtime-means.png)
+
+### Compile-time initialization
+
+![Mean compile-time initialization for common and hard inputs](benchmarks/reports/clang-intel-v1/constant-initialization-means.png)
+
+- [Full report (PDF)](benchmarks/reports/clang-intel-v1/ccmath-benchmarks.pdf)
+- [Benchmark suite](benchmarks)
+
+## Accuracy and conformance
+
+CCMath aims for correctly rounded results across all four standard floating-point rounding modes and conformance with C and C++ requirements for special values,
+domain errors, and range errors.
+
+| Document                                   | Description                              |
+|--------------------------------------------|------------------------------------------|
+| [Implementation status](docs/STATUS.md)    | Function availability and progress.      |
+| [Rounding status](docs/ROUNDING_STATUS.md) | Per-function rounding-mode coverage.     |
+| [ULP status](docs/ULP_STATUS.md)           | Error bounds and numerical measurements. |
 
 ## Quick start
 
@@ -54,10 +79,6 @@ FetchContent_MakeAvailable(ccmath)
 target_link_libraries(main PRIVATE ccmath::ccmath)
 ```
 
-### Manual integration
-
-Add the [include directory](include) to your project's header search path.
-
 ### Other build systems
 
 See [Meson](meson.build) and [Premake](premake5.lua) for consumer integration. CCMath's tests and development tools use CMake.
@@ -86,14 +107,6 @@ See [Meson](meson.build) and [Premake](premake5.lua) for consumer integration. C
 
 On Debian PowerPC64LE, CI uses GCC's -mabi=ieeelongdouble option. The default IBM double-double ABI is unsupported at this time.
 
-### Build only
-
-|                                   | x86-64 | ARM64 |
-|-----------------------------------|:------:|:-----:|
-| Android (API 24)                  |        |  ✓   |
-| iOS device                        |        |  ✓   |
-| Ubuntu Linux (freestanding C++17) |   ✓   |       |
-
 ## Compiler support
 
 CCMath requires C++17 or later and compiler support for `__builtin_bit_cast` in constant expressions.
@@ -114,27 +127,6 @@ CCMath requires C++17 or later and compiler support for `__builtin_bit_cast` in 
 <sup>†</sup> Oldest available version verified on Compiler Explorer. Earlier versions may work.
 
 <sup>‡</sup> Constant-expression support for `__builtin_bit_cast` also verified targeting Apple's x86-64 and ARM64 ABIs.
-
-## Accuracy and conformance
-
-CCMath aims for correctly rounded results across all four standard floating-point rounding modes and conformance with C and C++ requirements for special values,
-domain errors, and range errors.
-
-| Classification               | Description                                                                 |
-|------------------------------|-----------------------------------------------------------------------------|
-| Correctly rounded, all modes | Correctly rounded in all four standard rounding modes.                      |
-| Correctly rounded, nearest   | Correctly rounded under round-to-nearest, ties-to-even.                     |
-| Bounded error                | Documented error bound of at most 4 ULP until correct rounding is achieved. |
-
-| Document                                   | Description                              |
-|--------------------------------------------|------------------------------------------|
-| [Implementation status](docs/STATUS.md)    | Function availability and progress.      |
-| [Rounding status](docs/ROUNDING_STATUS.md) | Per-function rounding-mode coverage.     |
-| [ULP status](docs/ULP_STATUS.md)           | Error bounds and numerical measurements. |
-
-## Performance
-
-The [benchmark suite](benchmarks) compares runtime performance against the platform's mathematical library (`libm`).
 
 ## Testing and validation
 

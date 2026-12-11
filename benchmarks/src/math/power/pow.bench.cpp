@@ -2,10 +2,6 @@
 
 #include <ccmath/ccmath.hpp>
 
-#if defined(CCM_BENCHMARK_COMPARISONS) && defined(CCM_BENCH_HAS_GCEM)
-	#include <gcem.hpp>
-#endif
-
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -126,13 +122,6 @@ namespace
 		state.SetItemsProcessed(state.iterations() * static_cast<std::int64_t>(kPairs));
 	}
 
-#ifdef CCM_BENCHMARK_COMPARISONS
-	void measure(benchmark::State & state, ccm::bench::MpfrOperation<mpfr_pow> fn, const std::vector<double> & xs, const std::vector<double> & ys)
-	{
-		ccm::bench::measure_mpfr(state, fn, xs, ys);
-	}
-#endif
-
 	template <typename Fn>
 	void run(benchmark::State & state, Draw draw, Fn fn)
 	{
@@ -176,10 +165,6 @@ int main(int argc, char ** argv)
 	register_pow(name + "_ccm", pow_ccm);
 	register_pow(name + "_gen", pow_gen);
 #ifdef CCM_BENCHMARK_COMPARISONS
-	#ifdef CCM_BENCH_HAS_GCEM
-	register_pow(name + "_gcem", static_cast<PowFn>(gcem::pow<double, double>));
-	#endif
-	register_pow(name + "_mpfr", MpfrOperation<mpfr_pow>{});
 	register_libms(name, "pow", register_pow<PowFn>);
 #endif
 	return run_benchmarks(argc, argv);

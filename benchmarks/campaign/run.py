@@ -76,22 +76,26 @@ def options(argv):
     return args
 
 
-def contrasts(implementations, fixed):
-    peers = ("mpfr", "amd_libm", "openlibm", "boost_math", "gcem")
+def contrasts(implementations):
+    peers = ("amd_libm", "openlibm", "boost_math", "ccmath_builtin",
+             "intel_libm", "musl", "llvm_libc", "glibc_libm", "core_math")
     reference = "ccmath_public"
     planned = [(reference, peer) for peer in peers]
     if "ccmath_generic" in implementations:
         reference = "ccmath_generic"
         planned.extend((reference, peer) for peer in peers)
         planned.append(("ccmath_public", reference))
-        if fixed:
-            planned.append((reference, "gcem_integer"))
 
     pairs = {(a, b): True for a, b in planned if a in implementations and b in implementations}
     if reference in implementations:
         for other in implementations:
             if other != reference and (other, reference) not in pairs:
                 pairs.setdefault((reference, other), False)
+
+    if "ccmath_public" in implementations:
+        for peer in ("gcem", "gcem_integer"):
+            if peer in implementations:
+                pairs.setdefault(("ccmath_public", peer), False)
 
     return [{"candidate": a, "reference": b, "test": formal} for (a, b), formal in pairs.items()]
 
@@ -109,6 +113,9 @@ def group_cases(model, inputs, precisions, workloads):
     seen = set()
     for case in model["cases"]:
         precision, workload, name = case["precision"], case["workload"], case["name"]
+        if case["variant"] == "mpfr":
+            continue
+
         if (precisions and precision not in precisions) or (workloads and workload not in workloads):
             continue
 
@@ -133,7 +140,7 @@ def group_cases(model, inputs, precisions, workloads):
 
         group = {"id": f"{precision}/{workload}", "precision": precision, "workload": workload,
                  "corpus_sha256": inputs[f"{precision}_{workload}.inputs.bin"], "cases": cases,
-                 "contrasts": contrasts(implementations, workload in {"fixed_3", "fixed_7"}) if model.get("comparisons_enabled", True) else []}
+                 "contrasts": contrasts(implementations) if model.get("comparisons_enabled", True) else []}
         if len(cases) == 1:
             group["comparison_unavailable"] = cases[0].get("comparison_unavailable", "No second implementation registered")
 
@@ -214,7 +221,8 @@ def collect(args, state):
     comparisons_enabled = model.get("comparisons_enabled", model.get("timing_references") != [])
     if args.no_comparisons and comparisons_enabled:
         raise ValueError("--no-comparisons requires a benchmark built with -DCCM_BENCHMARK_COMPARISONS=OFF")
-    libraries = {case["source_library"] for case in model["cases"] if case["variant"] in {"amd_libm", "openlibm"}}
+    native_libraries = {"amd_libm", "openlibm", "intel_libm", "musl", "llvm_libc", "glibc_libm", "core_math"}
+    libraries = {case["source_library"] for case in model["cases"] if case["variant"] in native_libraries}
     external_libraries = {path: sha256(Path(path)) for path in sorted(libraries)}
     fp_flags = (model["ftz"], model["daz"])
     if model["timing_backend"] != "google_benchmark" or model["rounding"] != "nearest" or any(v is True for v in fp_flags):

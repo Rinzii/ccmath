@@ -13,7 +13,6 @@ int main(int argc, char ** argv)
 						  return ccm::fma(x, y, z);
 					  });
 	#ifdef CCM_BENCHMARK_COMPARISONS
-	register_suite<3>(name + "_mpfr", MpfrOperation<mpfr_fma>{});
 	register_libms(name, "fma", register_suite<3, double (*)(double, double, double)>);
 	#endif
 #endif

@@ -36,13 +36,6 @@ namespace
 	{
 		ccm::showcase::bench::register_random_doubles(state, ccm::showcase::backends::ccmath_sin_runtime_builtin::eval);
 	}
-
-#if defined(CCMATH_SHOWCASE_HAS_GCEM)
-	static void BM_sin_gcem(benchmark::State & state)
-	{
-		ccm::showcase::bench::register_random_doubles(state, ccm::showcase::backends::gcem_lib::eval_sin);
-	}
-#endif
 } // namespace
 
 BENCHMARK(BM_sin_std)->Name("sin/std")->RangeMultiplier(2)->Range(8, 8 << 10)->Complexity();
@@ -54,8 +47,5 @@ BENCHMARK(BM_sin_ccmath_rt)->Name("sin/ccmath/runtime_rt")->RangeMultiplier(2)->
 BENCHMARK(BM_sin_ccmath_simd)->Name("sin/ccmath/runtime_simd")->RangeMultiplier(2)->Range(8, 8 << 10)->Complexity();
 */
 BENCHMARK(BM_sin_ccmath_builtin)->Name("sin/ccmath/runtime_builtin")->RangeMultiplier(2)->Range(8, 8 << 10)->Complexity();
-#if defined(CCMATH_SHOWCASE_HAS_GCEM)
-BENCHMARK(BM_sin_gcem)->Name("sin/gcem")->RangeMultiplier(2)->Range(8, 8 << 10)->Complexity();
-#endif
 
 BENCHMARK_MAIN();
