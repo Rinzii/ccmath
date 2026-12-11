@@ -141,7 +141,8 @@ def main():
         "kind": args.kind, "runUrl": args.run_url, "cpus": cpus, "job": job, "report": report,
     }
     if args.kind == "runtime":
-        names = json.loads(os.environ["BENCHER_EXPECTED_CASES"])
+        prefix = "Benchmark guest case: "
+        names = [line.removeprefix(prefix) for line in log.splitlines() if line.startswith(prefix)]
         check_runtime_cases(report, names)
         evidence["expectedCases"] = names
 

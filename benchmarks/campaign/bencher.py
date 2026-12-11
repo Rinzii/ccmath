@@ -147,8 +147,7 @@ def main():
     directory = args.directory.resolve()
     jobs = plan(directory, args.suite, require_peer=args.require_peer, input_profile=args.input_profile,
                 provider_scope=args.provider_scope)
-    print(json.dumps([{"binary": binary, "filter": benchmark_filter(prefix), "scope": args.provider_scope,
-                       "cases": list_cases(directory / binary, prefix)}
+    print(json.dumps([{"binary": binary, "filter": benchmark_filter(prefix), "scope": args.provider_scope}
                       for binary, prefix in jobs]))
 
 

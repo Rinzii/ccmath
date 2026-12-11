@@ -235,13 +235,12 @@ jobs:
               testbed+=-gcem
             fi
 
-            BENCHER_EXPECTED_CASES=$(jq -c '.cases' <<< "$batch") \
-              bash benchmarks/campaign/bencher_capture.sh runtime "$testbed" cpp_google 9 \
+            bash benchmarks/campaign/bencher_capture.sh runtime "$testbed" cpp_google 9 \
               --image "$BENCHER_IMAGE" --job-timeout 300 \
               --threshold-measure latency --threshold-metric median --threshold-test t_test \
               --threshold-max-sample-size 30 --threshold-upper-boundary 0.99 \
               --entrypoint /bin/sh --file /tmp/benchmark.json -- \
-              "$hardware_report" "$BUILD_DIR/benchmarks/$binary" \
+              "$hardware_report" --google-benchmark "$BUILD_DIR/benchmarks/$binary" \
               "--benchmark_filter=$filter" --benchmark_min_time=0.05s --benchmark_min_warmup_time=0.01 \
               --benchmark_repetitions=9 --benchmark_enable_random_interleaving=true \
               --benchmark_display_aggregates_only=true \

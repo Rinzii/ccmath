@@ -38,4 +38,20 @@ fi
 printf 'Benchmark guest CPU count: %s\n' "$cpu_count"
 printf 'Benchmark guest memory: %s\n' "${memory:-unreported}"
 printf 'Benchmark guest kernel: %s\n' "$(uname -srm)"
+
+if [ "${1:-}" = "--google-benchmark" ]; then
+  shift
+  cases=$("$1" "$2" --benchmark_list_tests=true)
+  if [ -z "$cases" ]; then
+    printf 'No benchmarks registered in the guest\n' >&2
+    exit 1
+  fi
+
+  while IFS= read -r benchmark; do
+    printf 'Benchmark guest case: %s\n' "$benchmark"
+  done <<EOF
+$cases
+EOF
+fi
+
 exec "$@"
