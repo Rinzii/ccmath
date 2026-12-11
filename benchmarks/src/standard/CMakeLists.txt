@@ -11,9 +11,9 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
         prepare_corpus.py registry.py hard_inputs.py native_kernels.py header_kernels.py
         corpus.json platform.cpp "${families_dir}" ${descriptors})
 
-set(compilers AppleClang Clang GNU)
+set(compilers AppleClang Clang GNU IntelLLVM)
 if (MSVC OR NOT CMAKE_CXX_COMPILER_ID IN_LIST compilers OR CMAKE_CROSSCOMPILING)
-    message(FATAL_ERROR "The native benchmark campaign requires a native GCC or Clang build with GNU-style flags")
+    message(FATAL_ERROR "The native benchmark campaign requires a native GCC, Clang, or Intel LLVM build with GNU-style flags")
 endif ()
 
 try_run(platform_status platform_compiled "${CMAKE_CURRENT_BINARY_DIR}/probe" "${CMAKE_CURRENT_SOURCE_DIR}/platform.cpp"

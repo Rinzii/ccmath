@@ -86,7 +86,11 @@ namespace ccm::bench::power
 		std::vector<Kernel<T>> methods	= kernels<T>();
 		std::vector<Corpus<T>> datasets = load_corpora<T>();
 #ifdef CCM_BENCHMARK_COMPARISONS
-		std::array<ExternalPow<T>, 2> providers{ExternalPow<T>{external::Provider::aocl}, ExternalPow<T>{external::Provider::openlibm}};
+		std::array<ExternalPow<T>, 3> providers{
+			ExternalPow<T>{external::Provider::aocl},
+			ExternalPow<T>{external::Provider::openlibm},
+			ExternalPow<T>{external::Provider::intel_libm},
+		};
 #endif
 
 		template <typename Visitor>

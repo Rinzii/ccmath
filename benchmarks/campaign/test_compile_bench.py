@@ -5,14 +5,32 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from compile_bench import FLAGS, ROOT, common_inputs, hard_inputs, measure, probe_modes, render_source, report, workloads
+from compile_bench import FLAGS, ROOT, common_inputs, hard_inputs, main, measure, probe_modes, render_source, report, workloads
 
 
 class CompileBenchmarks(unittest.TestCase):
+    def test_compile_cli_identifies_icpx_by_its_intel_release(self):
+        def driver_version(command, **kwargs):
+            outputs = {
+                ("--version",): "Intel(R) oneAPI DPC++/C++ Compiler 2025.2.1 (2025.2.0.20250806)\nTarget: x86_64-unknown-linux-gnu\n",
+                ("-dumpfullversion", "-dumpversion"): "21.0.0git\n",
+            }
+            return outputs[tuple(command[1:])]
+
+        with TemporaryDirectory() as directory:
+            args = ["compile_bench.py", "--compiler", "icpx", "--output", str(Path(directory) / "result.json")]
+            with patch.object(sys, "argv", args), redirect_stdout(StringIO()):
+                with patch("compile_bench.subprocess.check_output", side_effect=driver_version):
+                    with patch("compile_bench.measure", return_value={}) as measure_call:
+                        main()
+
+        self.assertEqual(measure_call.call_args.args[3], "icpx 2025.2.1")
+
     def test_default_pow_probes_emit_runtime_code_and_constant_data(self):
         compiler = shutil.which(os.environ.get("CXX", "c++"))
         nm = shutil.which("nm")

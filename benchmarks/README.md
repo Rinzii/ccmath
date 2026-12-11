@@ -44,6 +44,26 @@ Run both locally with this command.
 python3 benchmarks/campaign/compile_bench.py --compiler clang++ --output compile-results.json
 ```
 
+## Intel oneAPI
+
+Enable comparisons and set intel_oneapi to libm to add Intel DPC++ LibM to the standard suite’s pow, sqrt, sin, and cos cases and to the pow study.
+Select icpx to build runtime benchmarks with Intel oneAPI DPC++ 2026.2.1. Peer C libraries build with GCC. Bencher records these separately under intel-v1-icpx. Native studies add icpx alongside Clang.
+With icpx selected, compiler wall-time probes run on the GitHub Actions build host and are saved as a separate artifact with the compiler and CPU details.
+
+Build the standard comparison on Linux x86-64 with the matching [Intel compiler installed](https://www.intel.com/content/www/us/en/developer/tools/oneapi/dpc-compiler-download.html).
+
+```sh
+cmake -S . -B build-icpx -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_COMPILER=gcc \
+  -DCMAKE_CXX_COMPILER=/opt/intel/oneapi/compiler/2026.2/bin/icpx \
+  -DCMAKE_BUILD_RPATH=/opt/intel/oneapi/compiler/2026.2/lib \
+  -DCCMATH_BUILD_BENCHMARKS=ON -DCCMATH_BUILD_TESTS=OFF \
+  -DCCM_BENCH_STANDARD_CAMPAIGN=ON -DCCM_BENCHMARK_COMPARISONS=ON \
+  -DCCM_BENCH_INTEL_LIBM=/opt/intel/oneapi/compiler/2026.2/lib/libimf.so
+cmake --build build-icpx --parallel --target ccm_benchmark_standard
+build-icpx/benchmarks/ccm_benchmark_standard --benchmark_filter='^standard/f64/sin_ordinary/'
+```
+
 ## Testing methodology
 
 ### Accuracy

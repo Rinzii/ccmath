@@ -212,6 +212,17 @@ def positive_int(text):
     return value
 
 
+def compiler_identification(compiler):
+    banner = subprocess.check_output([compiler, "--version"], text=True).partition("\n")[0]
+    intel_prefix = "Intel(R) oneAPI DPC++/C++ Compiler "
+    if banner.startswith(intel_prefix):
+        version = banner.removeprefix(intel_prefix).split()[0]
+    else:
+        version = subprocess.check_output([compiler, "-dumpfullversion", "-dumpversion"], text=True).strip()
+
+    return f"{Path(compiler).name} {version}"
+
+
 def main():
     parser = argparse.ArgumentParser(description="Measure elapsed compiler time for runtime and constant initialization probes.")
     parser.add_argument("--compiler", default=os.environ.get("CXX", "c++"))
@@ -232,8 +243,7 @@ def main():
         parser.error("the hard input profile is only available for constant initialization")
 
     compiler = args.compiler
-    version = subprocess.check_output([compiler, "-dumpfullversion", "-dumpversion"], text=True).strip()
-    compiler_id = f"{Path(compiler).name} {version}"
+    compiler_id = compiler_identification(compiler)
     benchmarks = measure(workloads(args.function), modes, compiler, compiler_id,
                          args.inputs, args.repetitions, args.gcem_include)
 

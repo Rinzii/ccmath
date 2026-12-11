@@ -131,6 +131,17 @@ def read_data(args):
     return data
 
 
+def metric_direction(metric, transform):
+    if metric == "iterations":
+        return "Calibration count"
+
+    lower_is_better = metric in ("real_time", "cpu_time")
+    if transform == "inverse":
+        lower_is_better = not lower_is_better
+
+    return "Lower is better" if lower_is_better else "Higher is better"
+
+
 def plot_groups(label_groups, args):
     """Display the processed data"""
     for label, group in label_groups.items():
@@ -140,7 +151,7 @@ def plot_groups(label_groups, args):
     if args.logy:
         plt.yscale("log")
     plt.xlabel(args.xlabel)
-    plt.ylabel(args.ylabel)
+    plt.ylabel(f"{args.ylabel}\n{metric_direction(args.metric, args.transform)}")
     plt.title(args.title)
     plt.legend()
     if args.output:

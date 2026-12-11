@@ -4,6 +4,7 @@ shopt -s nullglob
 
 directory=$(realpath "$1")
 layout=$2
+shift 2
 hardware_report=$(realpath "$(dirname "$0")/bencher_hardware.sh")
 uname_binary=$(command -v uname)
 binaries=("$directory"/ccm_benchmark_*)
@@ -21,7 +22,7 @@ runtime_files() {
     /usr/bin/python3 /usr/bin/lddtree --list /bin/sh "$uname_binary" "${binaries[@]}" "${libraries[@]}" || return 1
   printf '%s\n' "$hardware_report"
 
-  for path in "${corpora[@]}" "${notices[@]}"; do
+  for path in "${corpora[@]}" "${notices[@]}" "$@"; do
     printf '%s\n' "$path"
   done
 }
@@ -29,7 +30,7 @@ runtime_files() {
 umoci init --layout "$layout"
 umoci new --image "$layout:benchmarks"
 
-runtime_files | sort -u | while IFS= read -r path; do
+runtime_files "$@" | sort -u | while IFS= read -r path; do
   if [[ $path != /* || ! -e $path ]]; then
     echo "Missing benchmark runtime dependency: $path" >&2
     exit 1

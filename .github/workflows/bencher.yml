@@ -20,7 +20,7 @@ on:
         default: bencher
         required: true
       compile_measurements:
-        description: Compiler timing on Bencher (compile-only defaults to both)
+        description: Compiler timing (GCC on Bencher, icpx on the build host)
         type: choice
         options: ['off', runtime, constant-init, both]
         default: 'off'
@@ -53,10 +53,17 @@ on:
         description: Include GCC alongside Clang in the native study
         type: boolean
         default: false
+      intel_oneapi:
+        description: Intel oneAPI (LibM peer only, or icpx and the LibM peer)
+        type: choice
+        options: ['off', libm, icpx]
+        default: 'off'
+        required: true
 
 env:
   SUITE: ${{ inputs.suite }}
   FUNCTION: ${{ inputs.function }}
+  ONEAPI_MODE: ${{ inputs.intel_oneapi }}
 
 permissions:
   contents: read
@@ -75,6 +82,7 @@ jobs:
       RUNTIME_PROVIDERS: ${{ inputs.runtime_providers }}
       RUN_RUNTIME: ${{ inputs.measurements == 'bencher' || inputs.measurements == 'both' }}
       RUN_COMPILE: ${{ inputs.measurements == 'compile' || inputs.compile_measurements != 'off' }}
+      RUN_BENCHER_COMPILE: ${{ (inputs.measurements == 'compile' || inputs.compile_measurements != 'off') && inputs.intel_oneapi != 'icpx' }}
     steps:
       - &validate-scope
         name: Validate benchmark scope
@@ -100,6 +108,7 @@ jobs:
           persist-credentials: false
 
       - name: Check Bencher configuration
+        if: env.RUN_RUNTIME == 'true' || env.RUN_BENCHER_COMPILE == 'true'
         env:
           BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
         run: |
@@ -122,6 +131,7 @@ jobs:
           fi
 
       - name: Install packaging tools and comparison libraries
+        if: env.RUN_RUNTIME == 'true' || env.RUN_BENCHER_COMPILE == 'true'
         env:
           COMPARISONS: ${{ inputs.comparisons }}
         run: |
@@ -135,6 +145,10 @@ jobs:
 
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends "${packages[@]}"
+
+      - name: Install Intel oneAPI
+        if: (env.ONEAPI_MODE == 'icpx' && (env.RUN_RUNTIME == 'true' || env.RUN_COMPILE == 'true')) || (env.ONEAPI_MODE == 'libm' && env.RUN_RUNTIME == 'true' && inputs.comparisons)
+        run: &install-intel-oneapi bash benchmarks/campaign/install_intel_oneapi.sh "$ONEAPI_MODE"
 
       - name: Build the benchmarks
         if: env.RUN_RUNTIME == 'true'
@@ -169,6 +183,14 @@ jobs:
 
           if [[ -n $FUNCTION ]]; then
             modules+=("-DCCM_BENCHMARK_FUNCTION=$FUNCTION")
+          fi
+
+          if [[ $ONEAPI_MODE == icpx ]]; then
+            modules+=(-DCMAKE_C_COMPILER=gcc "-DCMAKE_CXX_COMPILER=$ONEAPI_CXX" "-DCMAKE_BUILD_RPATH=$ONEAPI_LIBDIR")
+          fi
+
+          if [[ $COMPARISONS == ON && $ONEAPI_MODE != off ]]; then
+            modules+=("-DCCM_BENCH_INTEL_LIBM=$ONEAPI_LIBDIR/libimf.so")
           fi
 
           sudo install -d -o "$USER" "$BUILD_DIR"
@@ -214,7 +236,13 @@ jobs:
               --suite "$SUITE" --input-profile "$INPUT_PROFILE" --provider-scope "$scope" \
               "${selection[@]}"
           done | jq -cs 'add[]' > "$RUNNER_TEMP/batches.jsonl"
-          bash benchmarks/campaign/bencher_image.sh "$BUILD_DIR/benchmarks" "$RUNNER_TEMP/bencher-image"
+
+          notices=()
+          if [[ -n ${ONEAPI_LICENSE:-} ]]; then
+            notices+=("$ONEAPI_LICENSE" "$ONEAPI_REDIST" "$ONEAPI_NOTICES")
+          fi
+
+          bash benchmarks/campaign/bencher_image.sh "$BUILD_DIR/benchmarks" "$RUNNER_TEMP/bencher-image" "${notices[@]}"
 
       - name: Capture math library output values on the build host
         if: env.RUN_RUNTIME == 'true' && inputs.comparisons && inputs.suite != 'pow'
@@ -236,8 +264,20 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Prepare compiler benchmark image
+      - name: Fetch GCEM for compiler benchmarks
         if: env.RUN_COMPILE == 'true'
+        run: |
+          gcem="$RUNNER_TEMP/gcem"
+          mkdir -p "$gcem"
+          archive="$RUNNER_TEMP/gcem.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://codeload.github.com/kthohr/gcem/tar.gz/012ae73c6d0a2cb09ffe86475f5c6fba3926e200 \
+            --output "$archive"
+          printf '%s  %s\n' 34ab0ee87a9eb26d3087fa9b49c2572ea8ee03db0c9705b83648301a3a3fc172 "$archive" | sha256sum --check
+          tar --extract --gzip --file "$archive" --strip-components=1 --directory "$gcem"
+
+      - name: Prepare GCC benchmark image
+        if: env.RUN_BENCHER_COMPILE == 'true'
         run: |
           base=docker://docker.io/library/python@sha256:ca81d035cacccd636ec15c9b31e027828f4f0ffa41b3fd360dd673c556b3d2b9
           layout="$RUNNER_TEMP/compiler-image"
@@ -248,13 +288,7 @@ jobs:
           cp -R benchmarks/src/standard "$source/benchmarks/src/"
           cp benchmarks/campaign/{compile_bench.py,bencher_hardware.sh} "$source/benchmarks/campaign/"
           gcem="$RUNNER_TEMP/gcem"
-          mkdir -p "$gcem" "$source/third-party/gcem"
-          archive="$RUNNER_TEMP/gcem.tar.gz"
-          curl --fail --silent --show-error --location --retry 3 \
-            https://codeload.github.com/kthohr/gcem/tar.gz/012ae73c6d0a2cb09ffe86475f5c6fba3926e200 \
-            --output "$archive"
-          printf '%s  %s\n' 34ab0ee87a9eb26d3087fa9b49c2572ea8ee03db0c9705b83648301a3a3fc172 "$archive" | sha256sum --check
-          tar --extract --gzip --file "$archive" --strip-components=1 --directory "$gcem"
+          mkdir -p "$source/third-party/gcem"
           cp -R "$gcem/include" "$gcem/LICENSE" "$gcem/NOTICE.txt" "$source/third-party/gcem/"
 
           skopeo copy --format oci "$base" "oci:$layout:benchmarks"
@@ -262,9 +296,11 @@ jobs:
             umoci raw add-layer --image "$layout:benchmarks" /dev/stdin
 
       - name: Install Bencher CLI
+        if: env.RUN_RUNTIME == 'true' || env.RUN_BENCHER_COMPILE == 'true'
         uses: bencherdev/bencher@c1af422ce465c0caec8070ec00e1966ba24c0ef1
 
       - name: Log in to the Bencher image registry
+        if: env.RUN_RUNTIME == 'true' || env.RUN_BENCHER_COMPILE == 'true'
         env:
           BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
         run: printf '%s' "$BENCHER_API_KEY" | skopeo login --username "$BENCHER_PROJECT" --password-stdin registry.bencher.dev
@@ -283,8 +319,12 @@ jobs:
             filter=$(jq -r '.filter' <<< "$batch")
             scope=$(jq -r '.scope' <<< "$batch")
             testbed=intel-v1
+            if [[ $ONEAPI_MODE == icpx ]]; then
+              testbed+=-icpx
+            fi
+
             if [[ $scope == gcem ]]; then
-              testbed=intel-v1-gcem
+              testbed+=-gcem
             fi
 
             bash benchmarks/campaign/bencher_submit.sh --branch "$GITHUB_REF_NAME" --hash "$GITHUB_SHA" \
@@ -300,8 +340,8 @@ jobs:
               --benchmark_out=/tmp/benchmark.json --benchmark_out_format=json
           done < "$RUNNER_TEMP/batches.jsonl"
 
-      - name: Measure compiler wall time on Bencher
-        if: env.RUN_COMPILE == 'true'
+      - name: Measure GCC wall time on Bencher
+        if: env.RUN_BENCHER_COMPILE == 'true'
         env:
           BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
           COMPILE_MEASUREMENTS: ${{ inputs.compile_measurements }}
@@ -341,6 +381,38 @@ jobs:
               compile_benchmark constant-init hard
             fi
           fi
+
+      - name: Measure icpx wall time on the build host
+        if: env.RUN_COMPILE == 'true' && env.ONEAPI_MODE == 'icpx'
+        env:
+          COMPILE_MEASUREMENTS: ${{ inputs.compile_measurements }}
+        run: |
+          mode="$COMPILE_MEASUREMENTS"
+          if [[ $mode == off || $mode == both ]]; then
+            mode=all
+          fi
+
+          selection=()
+          if [[ -n $FUNCTION ]]; then
+            selection+=(--function "$FUNCTION")
+          fi
+
+          evidence="$RUNNER_TEMP/icpx-compile"
+          mkdir -p "$evidence"
+          bash benchmarks/campaign/bencher_hardware.sh true > "$evidence/build-host.txt"
+          "$ONEAPI_CXX" --version > "$evidence/compiler.txt"
+          python3 benchmarks/campaign/compile_bench.py --compiler "$ONEAPI_CXX" \
+            --gcem-include "$RUNNER_TEMP/gcem/include" --mode "$mode" --input-profile "$INPUT_PROFILE" \
+            --repetitions 7 --output "$evidence/compile-results.json" "${selection[@]}"
+
+      - name: Save icpx compiler timings
+        if: env.RUN_COMPILE == 'true' && env.ONEAPI_MODE == 'icpx'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: icpx-compile${{ steps.scope.outputs.suffix }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/icpx-compile
+          if-no-files-found: error
+          retention-days: 30
 
   native:
     name: Native benchmarks (${{ inputs.suite }})
@@ -389,6 +461,10 @@ jobs:
             python -m unittest test_analyze test_bencher test_plot test_public_api test_run test_standard_registry test_study
           fi
 
+      - name: Install Intel oneAPI
+        if: env.ONEAPI_MODE == 'icpx' || (env.ONEAPI_MODE == 'libm' && inputs.comparisons)
+        run: *install-intel-oneapi
+
       - name: Collect measurements and render figures
         env:
           STUDY: ${{ inputs.study }}
@@ -397,6 +473,14 @@ jobs:
           options=(--compiler clang++-18)
           if [[ $INCLUDE_GCC == true ]]; then
             options+=(--compiler g++-14)
+          fi
+
+          if [[ $ONEAPI_MODE == icpx ]]; then
+            options+=(--compiler "$ONEAPI_CXX" --cmake-arg=-DCMAKE_C_COMPILER=gcc "--cmake-arg=-DCMAKE_BUILD_RPATH=$ONEAPI_LIBDIR")
+          fi
+
+          if [[ $COMPARISONS == true && $ONEAPI_MODE != off ]]; then
+            options+=("--cmake-arg=-DCCM_BENCH_INTEL_LIBM=$ONEAPI_LIBDIR/libimf.so")
           fi
 
           if [[ $SUITE == all ]]; then

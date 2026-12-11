@@ -29,7 +29,7 @@ target_link_libraries(ccm_benchmark_pow_study PRIVATE benchmark::benchmark ccm_p
 target_include_directories(ccm_benchmark_pow_study PRIVATE "${CCMATH_BENCH_ROOT}")
 target_compile_features(ccm_benchmark_pow_study PRIVATE cxx_std_23)
 target_compile_definitions(ccm_benchmark_pow_study PRIVATE CCM_POW_CORPUS_DIRECTORY="${corpus_dir}")
-target_compile_options(ccm_benchmark_pow_study PRIVATE -fno-lto -ffp-contract=off)
+target_compile_options(ccm_benchmark_pow_study PRIVATE -fno-lto -fno-fast-math -ffp-contract=off)
 target_link_options(ccm_benchmark_pow_study PRIVATE -fno-lto)
 set_target_properties(ccm_benchmark_pow_study PROPERTIES
         INTERPROCEDURAL_OPTIMIZATION OFF

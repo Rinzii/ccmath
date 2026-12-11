@@ -23,7 +23,7 @@ from public_api import expected_coverage
 
 
 VARIANTS = {
-    "ccmath_generic": "CCMath generic", "ccmath_old": "Baseline reference (generic)",
+    "ccmath_generic": "CCMath generic (constant)", "ccmath_old": "Baseline reference (generic)",
     "ccmath_improved": "Comparison reference (generic)", "ccmath_improved_public": "Comparison reference (public)",
     "ccmath_public": "CCMath public API", "gcem": "GCEM", "boost_math": "Boost.Math",
     "mpfr": "MPFR", "amd_libm": "AMD LibM", "openlibm": "OpenLibm",
@@ -329,7 +329,7 @@ def estimates(campaign, campaigns, group, *, slow=False):
     clean_axis(ax)
     ax.set_title("Mean time per result (slower implementations)" if slow else "Mean time per result",
                  loc="left", weight="bold")
-    ax.set_xlabel("Nanoseconds")
+    ax.set_xlabel("Nanoseconds (lower is better)")
 
     if contrasts:
         changes = axes[0, 1]
@@ -365,7 +365,7 @@ def chronological(campaign, group):
         columns = min(3, len(selected))
         rows = math.ceil(len(selected) / columns)
         title = f"Measurement blocks for {signature(campaign, group)}"
-        subtitle = "Dashed lines mark the mean across blocks."
+        subtitle = "Lower is better. Dashed lines mark the mean across blocks."
         fig, axes = frame(campaign, title, subtitle, rows, columns, sharex=True)
         for ax, timing in zip(axes.flat, selected):
             points = campaign["series"][group["id"], timing["implementation"]]
@@ -482,7 +482,8 @@ def timing_matrix(campaign, precision, groups, scale):
     columns = [textwrap.fill(signature(campaign, g), 22, break_long_words=False) if any(t.get("symbol") for t in g["timings"])
                else textwrap.fill(display(g["workload"], WORKLOADS), 14) for g in groups]
     return heatmap(campaign, f"Elapsed time by workload ({display(precision, PRECISIONS)})",
-                   "Dash = unmeasured.", variants, columns, values, labels, scale, "Blues", "Mean ns / result")
+                   "Dash = unmeasured.", variants, columns, values, labels, scale, "Blues",
+                   "Mean ns / result (lower is better)")
 
 
 def accuracy_matrices(campaign, precision, rows, limits):
@@ -526,15 +527,15 @@ def accuracy_matrices(campaign, precision, rows, limits):
                 labels[i, j] = f"{classes}/{zeros}"
 
         if metric == "max_ulp":
-            title, scale, palette = "Maximum finite ULP distance", "ULP steps", "Oranges"
+            title, scale, palette = "Maximum finite ULP distance", "ULP steps (lower is better)", "Oranges"
             subtitle = f"Finite results of matching class against {oracle}."
             norm = SymLogNorm(linthresh=1, vmin=0, vmax=limits[metric])
         elif metric == "exact":
-            title, scale, palette = "Exact agreement", "Exact agreement (%)", "Oranges_r"
+            title, scale, palette = "Exact agreement", "Exact agreement (%) (higher is better)", "Oranges_r"
             subtitle = f"Comparable inputs matching {oracle} on every output."
             norm = Normalize(0, 100)
         else:
-            title, scale, palette = "Class and signed-zero mismatches", "Total mismatches", "Oranges"
+            title, scale, palette = "Class and signed-zero mismatches", "Total mismatches (lower is better)", "Oranges"
             subtitle = f"Class / signed-zero counts against {oracle}. Dash = unmeasured."
             norm = SymLogNorm(linthresh=1, vmin=0, vmax=limits[metric])
 
@@ -616,7 +617,7 @@ def api_overview(campaign, inventory, reference, unavailable):
 
     elapsed.set_xlim(left=0)
     elapsed.xaxis.set_major_formatter(FuncFormatter(format_tick))
-    elapsed.set_xlabel("Mean elapsed time per CCMath result (ns)")
+    elapsed.set_xlabel("Mean elapsed time per CCMath result (ns, lower is better)")
     value_column(elapsed, elapsed_labels, "Median (ns/result)")
     extremes = [f"{signature(campaign, group).split(' returns ')[0]}  {public['mean_ns']:.3g} ns"
                 for _, group, public, _ in slowest]
@@ -686,7 +687,8 @@ def drift_overview(campaign, groups):
         selection += " and the median series (bottom right)"
 
     fig, axes = frame(campaign, title,
-                      selection + ", ranked by standard deviation / mean. Dashed lines mark means. Each panel has its own scale.",
+                      selection + ", ranked by standard deviation / mean. Lower times are better. "
+                      "Dashed lines mark means. Each panel has its own scale.",
                       rows=2, columns=3)
     for ax, (group, timing) in zip(axes.flat, selected):
         points = campaign["series"][group["id"], timing["implementation"]]
@@ -765,7 +767,7 @@ def api_accuracy(campaign, inventory, scope):
     plot.set_xscale("symlog", linthresh=0.1)
     plot.set_xlim(-0.01, 105)
     plot.set_xticks([0, 0.1, 1, 10, 100], ["0", "0.1", "1", "10", "100"])
-    plot.set_xlabel("Comparable inputs with a mismatch (%)")
+    plot.set_xlabel("Comparable inputs with a mismatch (%, lower is better)")
     value_column(plot, percentages)
     clean_axis(plot)
     table.set_xlim(-0.55, 5.5)

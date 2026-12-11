@@ -28,7 +28,7 @@ ccmath_apply_bench_registry()
 
 ccmath_bench_module_enabled(power _ccmath_power_benchmarks)
 if (_ccmath_power_benchmarks)
-    set(_ccmath_pow_compilers AppleClang Clang GNU)
+    set(_ccmath_pow_compilers AppleClang Clang GNU IntelLLVM)
     if (CMAKE_CXX_COMPILER_ID IN_LIST _ccmath_pow_compilers AND NOT MSVC AND "cxx_std_23" IN_LIST CMAKE_CXX_COMPILE_FEATURES)
         add_subdirectory(src/math/power/pow pow)
     else ()
