@@ -24,8 +24,7 @@ from public_api import expected_coverage
 
 VARIANTS = {
     "ccmath_generic": "CCMath generic (constant)", "ccmath_old": "Baseline reference (generic)",
-    "ccmath_improved": "Comparison reference (generic)", "ccmath_improved_public": "Comparison reference (public)",
-    "ccmath_public": "CCMath public API", "gcem": "GCEM", "boost_math": "Boost.Math",
+    "ccmath_improved": "Comparison reference (generic)", "gcem": "GCEM", "boost_math": "Boost.Math",
     "mpfr": "MPFR", "amd_libm": "AMD LibM", "openlibm": "OpenLibm",
     "ccmath_builtin": "CCMath compiler builtin", "intel_libm": "Intel DPC++ LibM", "musl": "musl",
     "llvm_libc": "LLVM libc", "glibc_libm": "GNU libm", "core_math": "CORE-MATH",
@@ -36,6 +35,8 @@ VARIANTS = {
     "boost_integer": "Boost.Math integer", "gcem_integer": "GCEM integer",
     "multiply": "Multiplication chain",
 }
+CCMATH_PATHS = ("ccmath_builtin", "ccmath_generic")
+HIDDEN_VARIANTS = {"ccmath_public", "ccmath_improved_public"}
 WORKLOADS = {
     "ordinary": "Ordinary powers", "large_exponents": "Large exponents",
     "wide_range": "Wide range", "integer_exponents": "Runtime integer-valued exponents",
@@ -277,7 +278,7 @@ def bounds(values):
 def timing_panel(group, slow=False):
     timings = group["timings"]
     times = {item["implementation"]: item["mean_ns"] for item in timings}
-    baseline = next((times[name] for name in ("ccmath_public", "ccmath_generic", "ccmath_builtin") if name in times), None)
+    baseline = next((times[name] for name in CCMATH_PATHS if name in times), None)
     if baseline is None:
         return [] if slow else timings
 
@@ -349,7 +350,7 @@ def estimates(campaign, campaigns, group, *, slow=False):
         changes.invert_yaxis()
         value_column(changes, [">-100%" if -100 < c["change_pct"] < -99.95 else f"{c['change_pct']:+,.1f}%" for c in contrasts])
         clean_axis(changes)
-        changes.set_xlabel("Change in time (%)")
+        changes.set_xlabel("Change in time (%, lower is better for the candidate)")
         changes.set_title("Change versus reference", loc="left", weight="bold")
         fig.text(0.038, 0.07, "Negative is faster. Filled points mark planned tests, open points mark descriptive comparisons.",
                  fontsize=8, color=MUTED)
@@ -422,7 +423,7 @@ def sensitivity(campaign, comparisons):
         ax.set_yticks(range(len(cases)), cases, fontsize=8.5)
         ax.set_ylim(len(cases) - 0.5, -0.5)
         ax.axvline(0, color=MUTED, linewidth=1, zorder=1)
-        ax.set_xlabel("Difference in mean elapsed time (ns / scalar result)")
+        ax.set_xlabel("Mean time difference (ns / result, lower is better for the candidate)")
         clean_axis(ax)
         ax.legend(loc="lower left", bbox_to_anchor=(0, 1), ncols=3, frameon=False, fontsize=8)
         table.set_ylim(ax.get_ylim())
@@ -542,13 +543,16 @@ def accuracy_matrices(campaign, precision, rows, limits):
         yield metric, heatmap(campaign, f"{title} ({display(precision, PRECISIONS)})", subtitle, variants, columns, values, labels, norm, palette, scale)
 
 
-def api_inventory(campaign, groups, reference):
+def path_inventory(campaign, groups, reference, implementation):
     records = []
     for group in groups:
-        public = next(t for t in group["timings"] if t["implementation"] == "ccmath_public")
-        case = campaign["cases"].get((group["precision"], group["workload"], "ccmath_public"), public)
-        contrast = next((c for c in group["contrasts"] if c["candidate"] == "ccmath_public" and c["reference"] == reference), None)
-        records.append((case.get("family", "standard"), group, public, contrast))
+        timing = next((t for t in group["timings"] if t["implementation"] == implementation), None)
+        if timing is None:
+            continue
+
+        case = campaign["cases"].get((group["precision"], group["workload"], implementation), timing)
+        contrast = next((c for c in group["contrasts"] if c["candidate"] == implementation and c["reference"] == reference), None)
+        records.append((case.get("family", "standard"), group, timing, contrast))
 
     return records
 
@@ -565,22 +569,19 @@ def signature(campaign, group):
     return f"{display(workload.removesuffix('_ordinary'), WORKLOADS)} ({display(precision, PRECISIONS)})"
 
 
-def public_time_ratio(entry):
-    _, group, public, contrast = entry
+def time_ratio(entry):
+    _, group, timing, contrast = entry
     reference = next(t for t in group["timings"] if t["implementation"] == contrast["reference"])
-    return public["mean_ns"] / reference["mean_ns"]
+    return timing["mean_ns"] / reference["mean_ns"]
 
 
-def api_overview(campaign, inventory, reference, unavailable):
+def path_overview(campaign, inventory, reference, implementation):
     families = sorted({family for family, _, _, _ in inventory})
     comparisons = sum(contrast is not None for _, _, _, contrast in inventory)
-    title = "Runtime across CCMath's public math functions"
+    title = f"{display(implementation, VARIANTS)} runtime"
     subtitle = f"Each dot represents one of {len(inventory):,} typed workloads"
     if reference:
         peer = "the declared reference" if reference == "std" else display(reference, VARIANTS)
-        if reference != "std":
-            title = f"CCMath vs. {peer}"
-
         subtitle += f", {comparisons:,} shared with {peer}"
 
     fig, axes = frame(campaign, title, subtitle + ". Diamonds mark the median within each function family.", columns=2 if reference else 1)
@@ -591,7 +592,7 @@ def api_overview(campaign, inventory, reference, unavailable):
     for y, family in enumerate(families):
         subset = [entry for entry in inventory if entry[0] == family]
         times = [row[2]["mean_ns"] for row in subset]
-        ratios = [public_time_ratio(row) for row in subset if row[3] is not None]
+        ratios = [time_ratio(row) for row in subset if row[3] is not None]
         elapsed_labels.append(f"{np.median(times):.3g}")
         ratio_labels.append(f"{np.median(ratios):.3g}x" if ratios else "n/a")
         panels = [(elapsed, times, BLUE)]
@@ -617,54 +618,47 @@ def api_overview(campaign, inventory, reference, unavailable):
 
     elapsed.set_xlim(left=0)
     elapsed.xaxis.set_major_formatter(FuncFormatter(format_tick))
-    elapsed.set_xlabel("Mean elapsed time per CCMath result (ns, lower is better)")
+    elapsed.set_xlabel("Mean elapsed time per result (ns, lower is better)")
     value_column(elapsed, elapsed_labels, "Median (ns/result)")
-    extremes = [f"{signature(campaign, group).split(' returns ')[0]}  {public['mean_ns']:.3g} ns"
-                for _, group, public, _ in slowest]
+    extremes = [f"{signature(campaign, group).split(' returns ')[0]}  {timing['mean_ns']:.3g} ns"
+                for _, group, timing, _ in slowest]
     fig.text(0.038, 0.084, "Slowest calls (circled)    " + "     /     ".join(extremes),
              fontsize=8.5, color=INK)
 
-    note = ""
     if reference:
         change = axes[0, 1]
         change.axvline(1, color=MUTED, linewidth=1, zorder=1)
         change.set_xlim(left=0)
         change.xaxis.set_major_formatter(FuncFormatter(format_tick))
         change.set_yticklabels([])
-        change.set_xlabel(f"CCMath time / {peer} time")
+        change.set_xlabel(f"CCMath time / {peer} time (lower is better for CCMath)")
         value_column(change, ratio_labels, "Median ratio")
-        note = "Below 1, CCMath is faster."
-
-    if unavailable:
-        note += " This build excludes " + ", ".join(display(key, VARIANTS) for key in unavailable) + "."
-
-    if note:
-        fig.text(0.038, 0.058, note.strip(), fontsize=8, color=MUTED)
+        fig.text(0.038, 0.058, "Below 1, CCMath is faster.", fontsize=8, color=MUTED)
 
     return fig
 
 
-def largest_changes(campaign, ranked, peer):
+def largest_changes(campaign, ranked, peer, implementation):
     intervals = "Whiskers are pointwise 95% intervals." if campaign["plan"]["blocks"] > 1 else "One block gives no interval estimate."
     peer_label = "declared reference" if peer == "std" else display(peer, VARIANTS)
-    title = f"Largest timing differences versus {peer_label}"
+    title = f"{display(implementation, VARIANTS)} versus {peer_label}"
     fig, axes = frame(campaign, title,
-                      f"Descriptive ranking by absolute log time ratio. {intervals}")
+                      f"Largest timing differences by absolute log time ratio. {intervals}")
     ax = axes[0, 0]
     for y, entry in enumerate(ranked):
         contrast = entry[3]
         if contrast["ci_pct"] is not None:
             interval(ax, [1 + change / 100 for change in contrast["ci_pct"]], y, INK)
 
-        ax.plot(public_time_ratio(entry), y, "o", color=change_color(contrast["change_pct"]), markersize=6)
+        ax.plot(time_ratio(entry), y, "o", color=change_color(contrast["change_pct"]), markersize=6)
 
     ax.set_yticks(range(len(ranked)), [signature(campaign, group) for _, group, _, _ in ranked], fontsize=9)
     ax.invert_yaxis()
     ax.set_xlim(left=0)
     ax.xaxis.set_major_formatter(FuncFormatter(format_tick))
     ax.axvline(1, linewidth=1, color=MUTED, zorder=1)
-    value_column(ax, [f"{public_time_ratio(entry):.3g}x" for entry in ranked], "Time ratio")
-    ax.set_xlabel(f"CCMath time / {peer_label} time (below 1 is faster)")
+    value_column(ax, [f"{time_ratio(entry):.3g}x" for entry in ranked], "Time ratio")
+    ax.set_xlabel(f"CCMath time / {peer_label} time (lower is better for CCMath)")
     clean_axis(ax)
     return fig
 
@@ -680,8 +674,7 @@ def drift_overview(campaign, groups):
     if median not in selected:
         selected.append(median)
 
-    implementations = {t["implementation"] for _, t in selected}
-    title = "CCMath elapsed time across measurement blocks" if implementations == {"ccmath_public"} else "Elapsed time across measurement blocks"
+    title = "Elapsed time across measurement blocks"
     selection = f"The {min(5, len(ranked))} most variable series"
     if median in selected[5:]:
         selection += " and the median series (bottom right)"
@@ -699,9 +692,7 @@ def drift_overview(campaign, groups):
         name, separator, types = label.partition("(")
         if separator:
             label = name.rstrip() + "\n" + separator + types
-        if implementations != {"ccmath_public"}:
-            peer = "CCMath" if timing["implementation"] == "ccmath_public" else variant_name(group, timing["implementation"])
-            label += "\nTimed: " + peer
+        label += "\n" + variant_name(group, timing["implementation"])
 
         ax.set_title(label, fontsize=9, loc="left")
         ax.set_xlabel("Block")
@@ -717,7 +708,7 @@ def drift_overview(campaign, groups):
     yield fig
 
 
-def api_accuracy(campaign, inventory, scope):
+def path_accuracy(campaign, inventory, scope, implementation):
     membership = {}
     for family, group, _, _ in inventory:
         workload = group["workload"]
@@ -726,7 +717,7 @@ def api_accuracy(campaign, inventory, scope):
     totals = defaultdict(lambda: [0, 0, 0, 0, 0, None, 0])
     for row in campaign["accuracy"]["rows"]:
         key = row["precision"], row["workload"]
-        if row["scope"] != scope or row["variant"] != "ccmath_public" or key not in membership:
+        if row["scope"] != scope or row["variant"] != implementation or key not in membership:
             continue
 
         counts = totals[membership[key]]
@@ -741,7 +732,10 @@ def api_accuracy(campaign, inventory, scope):
             if channel["max_ulp"] is not None:
                 counts[5] = max(counts[5] or 0, channel["max_ulp"])
 
-    fig, axes = frame(campaign, f"Accuracy on {scope} inputs",
+    if not totals:
+        return None
+
+    fig, axes = frame(campaign, f"{display(implementation, VARIANTS)} accuracy on {scope} inputs",
                       "Any output mismatch counts once per input. Table counts are per channel.",
                       columns=2, gridspec_kw={"width_ratios": [1.0, 1.6]})
     plot, table = axes[0]
@@ -780,6 +774,23 @@ def api_accuracy(campaign, inventory, scope):
     return fig
 
 
+def chart_campaign(campaign):
+    groups = []
+    for group in campaign["summary"]["groups"]:
+        timings = [t for t in group["timings"] if t["implementation"] not in HIDDEN_VARIANTS]
+        if not timings:
+            continue
+
+        contrasts = [c for c in group["contrasts"] if HIDDEN_VARIANTS.isdisjoint((c["candidate"], c["reference"]))]
+        groups.append(group | {"timings": timings, "contrasts": contrasts})
+
+    accuracy = campaign["accuracy"]
+    if accuracy is not None:
+        accuracy = accuracy | {"rows": [r for r in accuracy["rows"] if r["variant"] not in HIDDEN_VARIANTS]}
+
+    return campaign | {"summary": campaign["summary"] | {"groups": groups}, "accuracy": accuracy}
+
+
 def pages(campaign, campaigns, workloads=(), symbols=()):
     groups = campaign["summary"]["groups"]
     detailed = bool(workloads or symbols)
@@ -787,6 +798,14 @@ def pages(campaign, campaigns, workloads=(), symbols=()):
         groups = [g for g in groups if (not workloads or g["workload"] in workloads) and
                   (not symbols or any(t.get("symbol") in symbols for t in g["timings"]))]
         require(groups, "No measured groups match the requested selection")
+
+    selected = {(g["precision"], g["workload"]) for g in groups}
+    charts = chart_campaign(campaign)
+    campaigns = [charts if other is campaign else chart_campaign(other) for other in campaigns]
+    campaign = charts
+    groups = [g for g in campaign["summary"]["groups"] if (g["precision"], g["workload"]) in selected]
+    if not groups:
+        return
 
     hard = [g for g in groups if g["workload"].endswith("_hard")]
     if not hard:
@@ -802,30 +821,33 @@ def pages(campaign, campaigns, workloads=(), symbols=()):
 
 
 def workload_pages(campaign, campaigns, groups, detailed, hard=False):
-    if not detailed and len(groups) > 20 and all(any(t.get("symbol") for t in g["timings"]) for g in groups):
+    available_paths = {t["implementation"] for g in groups for t in g["timings"]}
+    paths = [path for path in CCMATH_PATHS if path in available_paths]
+    if paths and not detailed and len(groups) > 20 and all(any(t.get("symbol") for t in g["timings"]) for g in groups):
         references = campaign["model"].get("timing_references", ["std"])
-        available = {c["reference"] for g in groups for c in g["contrasts"] if c["candidate"] == "ccmath_public"}
-        unavailable = [ref for ref in references if ref not in available]
-        for ref in [key for key in references if key in available] or [None]:
-            inventory = api_inventory(campaign, groups, ref)
-            suffix = f"-{ref}" if ref and len(references) > 1 else ""
-            yield "public-api" + suffix, api_overview(campaign, inventory, ref, unavailable)
-            ranked = sorted((r for r in inventory if r[3]), key=lambda row: abs(math.log(public_time_ratio(row))),
-                            reverse=True)[:12]
-            if ranked:
-                yield "largest-changes" + suffix, largest_changes(campaign, ranked, ref)
+        for path in paths:
+            available = {c["reference"] for g in groups for c in g["contrasts"] if c["candidate"] == path}
+            for ref in [key for key in references if key in available] or [None]:
+                inventory = path_inventory(campaign, groups, ref, path)
+                suffix = f"-{path}-{ref}" if ref and len(references) > 1 else f"-{path}"
+                yield "runtime" + suffix, path_overview(campaign, inventory, ref, path)
+                ranked = sorted((r for r in inventory if r[3]), key=lambda row: abs(math.log(time_ratio(row))),
+                                reverse=True)[:12]
+                if ranked:
+                    yield "largest-changes" + suffix, largest_changes(campaign, ranked, ref, path)
 
-            if campaign["plan"]["phase"] == "confirmatory":
-                for fig in sensitivity(campaign, [(g, c) for _, g, _, c in ranked if c["test"]][:9]):
-                    yield "paired-sensitivity" + suffix, fig
+                if campaign["plan"]["phase"] == "confirmatory":
+                    for fig in sensitivity(campaign, [(g, c) for _, g, _, c in ranked if c["test"]][:9]):
+                        yield "paired-sensitivity" + suffix, fig
+
+            if campaign["accuracy"] is not None:
+                for scope in ("timed",) if hard else ("timed", "edge"):
+                    accuracy = path_accuracy(campaign, inventory, scope, path)
+                    if accuracy is not None:
+                        yield f"accuracy-{scope}-{path}", accuracy
 
         for fig in drift_overview(campaign, groups):
             yield "block-order", fig
-
-        if campaign["accuracy"] is not None:
-            yield "accuracy-timed", api_accuracy(campaign, inventory, "timed")
-            if not hard:
-                yield "accuracy-edge", api_accuracy(campaign, inventory, "edge")
 
         return
 
@@ -909,7 +931,7 @@ def render(directories, output, workloads=(), symbols=()):
                     finally:
                         plt.close(fig)
 
-        manifest["pdf"] = {"file": report.name, "sha256": digest(report)}
+        manifest["pdf"] = {"file": report.name, "sha256": digest(report)} if manifest["pages"] else None
         (figures / "manifest.json").write_text(json.dumps(manifest, indent=2, allow_nan=False) + "\n")
         figures.replace(output)
 

@@ -24,6 +24,7 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/kernel-references.json" CONTEN
 include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/config/BenchmarkModuleRegistry.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/helpers/CcmBenchHelpers.cmake)
 
+add_compile_definitions("CCM_BENCH_COMPILER=\"${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}\"")
 ccmath_apply_bench_registry()
 
 ccmath_bench_module_enabled(power _ccmath_power_benchmarks)

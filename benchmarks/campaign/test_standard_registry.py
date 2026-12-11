@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src" / "standard"))
-from native_kernels import native_call, runtime_comparison_operation
+from native_kernels import native_call
 from prepare_corpus import prepare
 from registry import CPP_TYPES, generate_kernels, load_families
 
@@ -39,10 +39,13 @@ class StandardRegistryTest(unittest.TestCase):
                         self.assertEqual(call.parameters, [scalar] * arity)
 
         mixed = self.rows["pow_f64_f32"]
-        self.assertEqual(runtime_comparison_operation(mixed), "pow")
         for provider in prefixes:
             with self.subTest(provider=provider, workload=mixed["name"]):
                 self.assertIsNone(native_call(mixed, CPP_TYPES, provider, 10))
+
+        for provider, prefix in prefixes.items():
+            with self.subTest(provider=provider):
+                self.assertEqual(native_call(self.rows["log1p"], CPP_TYPES, provider, 10).symbol, prefix + "log1p")
 
     def test_exact_symbol_keeps_all_matching_overloads_and_peers(self):
         for symbol in ("ccm::sin", "ccm::sinf", "ccm::remquo"):
@@ -157,6 +160,24 @@ class StandardRegistryTest(unittest.TestCase):
             self.assertIn("ccmath_generic", source)
             self.assertNotIn("mpfr", source)
             self.assertNotIn("gcem", source)
+
+    def test_explicit_ccmath_paths_and_native_aliases_for_exp(self):
+        rows = [self.rows[name] for name in ("exp_f32", "exp_i32", "exp_ld")]
+        with TemporaryDirectory() as directory:
+            output = Path(directory)
+            generate_kernels({"expo": rows}, output, {"f32": 4, "f64": 8, "i32": 4, "ld": 10})
+            source = (output / "expo.cpp").read_text()
+            table = (output / "kernel_table.inc").read_text()
+
+        self.assertIn("has_runtime_exp<T>", source)
+        self.assertIn("measure_exp_f32_ccmath_builtin_impl<T>", source)
+        self.assertIn("ccm::_internal::builtin::exp_rt<T>(static_cast<double>(x))", source)
+        self.assertIn("ccm::_internal::gen::exp_gen(static_cast<double>(x))", source)
+        self.assertIn("measure_exp_f32_ccmath_builtin", table)
+        self.assertIn("measure_exp_f32_ccmath_generic", table)
+        self.assertNotIn("measure_exp_ld_ccmath_builtin", table)
+        self.assertNotIn("measure_exp_ld_ccmath_generic", table)
+        self.assertEqual(native_call(rows[0], CPP_TYPES, "intel_libm", 10).symbol, "expf")
 
     def test_checkout_only_generation_has_no_reference_dependencies(self):
         rows = load_families()

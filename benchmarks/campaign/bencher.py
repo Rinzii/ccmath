@@ -104,7 +104,7 @@ def plan(directory, suite, require_peer=False, input_profile="all", provider_sco
             continue
 
         if provider_scope == "gcem":
-            baselines = {"ccmath_public"}
+            baselines = {"ccmath_public", "ccmath_builtin", "ccmath_generic"}
             providers = GCEM_PROVIDERS | baselines
             eligible = [name for name in names if name.rsplit("/", 2)[1] in providers]
             eligible = paired_cases(eligible, GCEM_PROVIDERS) & paired_cases(eligible, baselines)
@@ -144,9 +144,11 @@ def main():
     parser.add_argument("--input-profile", choices=("all", "common", "hard"), default="all")
     parser.add_argument("--provider-scope", choices=("peers", "gcem"), default="peers")
     args = parser.parse_args()
-    jobs = plan(args.directory.resolve(), args.suite, require_peer=args.require_peer, input_profile=args.input_profile,
+    directory = args.directory.resolve()
+    jobs = plan(directory, args.suite, require_peer=args.require_peer, input_profile=args.input_profile,
                 provider_scope=args.provider_scope)
-    print(json.dumps([{"binary": binary, "filter": benchmark_filter(prefix), "scope": args.provider_scope}
+    print(json.dumps([{"binary": binary, "filter": benchmark_filter(prefix), "scope": args.provider_scope,
+                       "cases": list_cases(directory / binary, prefix)}
                       for binary, prefix in jobs]))
 
 

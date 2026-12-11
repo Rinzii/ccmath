@@ -125,8 +125,8 @@ class BencherJobs(unittest.TestCase):
             standard_workloads = {
                 "sin_ordinary": ("ccmath_public", "ccmath_builtin", "gcem", "openlibm"),
                 "cos_ordinary": ("ccmath_public", "gcem"),
-                "sin_hard": ("ccmath_public", "gcem", "gcem_extension", "openlibm"),
-                "cos_hard": ("ccmath_public", "gcem_extension", "openlibm"),
+                "sin_hard": ("ccmath_public", "ccmath_generic", "gcem", "gcem_extension", "openlibm"),
+                "cos_hard": ("ccmath_public", "ccmath_generic", "gcem_extension", "openlibm"),
                 "abs_ordinary": ("gcem",),
             }
             names = {standard: [f"standard/f32/{workload}/{provider}/real_time"
@@ -161,10 +161,15 @@ class BencherJobs(unittest.TestCase):
                 *(f"standard/f32/{workload}/{provider}/real_time"
                   for workload in ("sin_ordinary", "cos_ordinary", "sin_hard")
                   for provider in ("ccmath_public", "gcem")),
+                "standard/f32/sin_ordinary/ccmath_builtin/real_time",
+                "standard/f32/sin_hard/ccmath_generic/real_time",
                 *(f"pow/f32/fixed_3/{provider}/real_time" for provider in ("ccmath_public", "gcem", "gcem_integer")),
             ])
-            self.assertEqual(hard, [(standard.name, ("standard/f32/sin_hard/ccmath_public/", "standard/f32/sin_hard/gcem/"))])
-            self.assertEqual(benchmark_filter(hard[0][1]), "^(standard/f32/sin_hard/ccmath_public/|standard/f32/sin_hard/gcem/)")
+            self.assertEqual(hard, [(standard.name, (
+                "standard/f32/sin_hard/ccmath_generic/",
+                "standard/f32/sin_hard/ccmath_public/",
+                "standard/f32/sin_hard/gcem/",
+            ))])
 
     def test_packed_filters_escape_and_anchor_workload_prefixes(self):
         self.assertEqual(benchmark_filter(("standard/f64/sin+1/", "standard/f64/cos.1/")),

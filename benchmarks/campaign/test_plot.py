@@ -14,7 +14,7 @@ def checksum(path, sidecar):
     sidecar.write_text(plot.digest(path) + "\n")
 
 
-def fixture(directory, family=(), symbol=""):
+def fixture(directory, family=(), symbol="", variants=("ccmath_generic", "std")):
     analysis = directory / "analysis"
     raw = directory / "raw"
     analysis.mkdir()
@@ -23,7 +23,7 @@ def fixture(directory, family=(), symbol=""):
             "virtualization": None, "logical_cpus": 4, "memory_bytes": 2**30,
             "affinity": [0, 1], "selected_cpu": 0, "compiler": "Fixture compiler"}
     write_json(directory / "host.json", host)
-    cases = [{"implementation": name, "items_per_iteration": 4096} for name in ("ccmath_generic", "std")]
+    cases = [{"implementation": name, "items_per_iteration": 4096} for name in variants]
     group = {"id": "f64/ordinary", "workload": "ordinary", "precision": "f64",
              "corpus_sha256": "1" * 64, "cases": cases}
     plan = {"phase": "pilot", "blocks": 2, "groups": [group], "binary_sha256": "2" * 64}
@@ -69,8 +69,12 @@ def fixture(directory, family=(), symbol=""):
         write_json(raw / filename, {"block": number})
         raw_hashes[filename] = plot.digest(raw / filename)
 
-    summary_group = group | {"timings": timings, "contrasts": [
-        {"candidate": "ccmath_generic", "reference": "std", "change_pct": -20, "ci_pct": [-23, -16], "test": True}]}
+    contrasts = []
+    if "std" in variants:
+        contrasts = [{"candidate": path, "reference": "std", "change_pct": -20, "ci_pct": [-23, -16], "test": True}
+                     for path in ("ccmath_generic", "ccmath_public") if path in variants]
+
+    summary_group = group | {"timings": timings, "contrasts": contrasts}
     plan_digest = plot.digest(directory / "plan.json")
     write_json(directory / "run.json", {"status": "complete", "completed_blocks": [1, 2], "plan_sha256": plan_digest,
                "raw_sha256": {f"raw/{name}": value for name, value in raw_hashes.items()}})
@@ -164,6 +168,41 @@ class PlotTest(unittest.TestCase):
             plot.render([directory], rerender)
             self.assertEqual(manifest["pages"], json.loads((rerender / "manifest.json").read_bytes())["pages"])
 
+    def test_report_hides_public_values_and_contrasts(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            directory = Path(scratch)
+            variants = ("ccmath_generic", "std", "ccmath_builtin", "ccmath_public", "ccmath_improved_public")
+            fixture(directory, variants=variants)
+            figures = directory / "figures"
+            plot.render([directory], figures)
+            manifest = json.loads((figures / "manifest.json").read_text())
+            labels = [label for page in manifest["pages"] for label in page["text"]]
+            self.assertIn("CCMath generic (constant)", labels)
+            self.assertIn("CCMath compiler builtin", labels)
+            self.assertFalse(any("public" in label.lower() for label in labels))
+
+            raw = plot.load_campaign(directory)
+            self.assertEqual([t["implementation"] for t in raw["summary"]["groups"][0]["timings"]], list(variants))
+            self.assertIn("ccmath_public", {row["variant"] for row in raw["accuracy"]["rows"]})
+
+            charts = plot.chart_campaign(raw)
+            timings = charts["summary"]["groups"][0]["timings"]
+            self.assertEqual([(t["implementation"], t["mean_ns"]) for t in timings],
+                             [("ccmath_generic", 4), ("std", 5), ("ccmath_builtin", 6)])
+            self.assertEqual([c["candidate"] for c in charts["summary"]["groups"][0]["contrasts"]], ["ccmath_generic"])
+
+    def test_public_only_campaign_has_evidence_manifest_without_charts(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            directory = Path(scratch)
+            fixture(directory, variants=("ccmath_public",))
+            figures = directory / "figures"
+            plot.render([directory], figures)
+            manifest = json.loads((figures / "manifest.json").read_text())
+            self.assertEqual(manifest["pages"], [])
+            self.assertIsNone(manifest["pdf"])
+            self.assertFalse((figures / "benchmarks.pdf").exists())
+            self.assertIn("analysis/summary.json", manifest["sources"][0])
+
     def test_library_report_stays_bounded_and_allows_detail(self):
         with tempfile.TemporaryDirectory() as scratch:
             directory = Path(scratch)
@@ -176,38 +215,50 @@ class PlotTest(unittest.TestCase):
                 symbol = f"ccm::signature_{i}"
                 workload = f"signature_{i}_ordinary"
                 group = prototype | {"id": f"f64/{workload}", "workload": workload}
-                group["timings"] = [t | {"implementation": impl, "category": "std::math" if impl == "std" else "public API",
-                                         "symbol": symbol, "time_order": {"sd_ns": 0.1}}
-                                    for t, impl in zip(prototype["timings"], ("ccmath_public", "std"))]
-                group["contrasts"] = [c | {"candidate": "ccmath_public"} for c in prototype["contrasts"]]
+                generic, reference_timing = prototype["timings"]
+                group["timings"] = [
+                    timing | {"symbol": symbol, "time_order": {"sd_ns": 0.1}}
+                    for timing in (generic, reference_timing | {"category": "std::math"},
+                                   generic | {"implementation": "ccmath_builtin", "mean_ns": 3},
+                                   generic | {"implementation": "ccmath_public", "mean_ns": 4000})
+                ]
+                group["contrasts"] = prototype["contrasts"] + [
+                    contrast | {"candidate": "ccmath_public"} for contrast in prototype["contrasts"]]
                 groups.append(group)
-                campaign["cases"]["f64", workload, "ccmath_public"] = {"symbol": symbol, "family": "basic"}
+
                 for timing in group["timings"]:
+                    campaign["cases"]["f64", workload, timing["implementation"]] = {"symbol": symbol, "family": "basic"}
                     campaign["series"][group["id"], timing["implementation"]] = [(1, 4.0), (2, 5.0)]
 
-                for scope, profile in (("timed", workload), ("edge", f"signature_{i}_edges")):
-                    accuracy.append(reference | {"scope": scope, "workload": profile, "variant": "ccmath_public",
-                                    "channels": [reference | {"integer_mismatches": 0}],
-                                    "output_mismatches": 0, "without_reference": 0})
+                for variant in ("ccmath_builtin", "ccmath_generic", "ccmath_public"):
+                    for scope, profile in (("timed", workload), ("edge", f"signature_{i}_edges")):
+                        accuracy.append(reference | {"scope": scope, "workload": profile, "variant": variant,
+                                        "channels": [reference | {"integer_mismatches": 0}],
+                                        "output_mismatches": 0, "without_reference": 0})
 
             campaign["summary"]["groups"] = groups
             campaign["accuracy"]["rows"] = accuracy
             titles = []
             for name, figure in plot.pages(campaign, [campaign]):
                 titles.append(name)
+                self.assertFalse(any("public" in label.get_text().lower() for label in figure.findobj(plot.Text)))
                 plot.plt.close(figure)
 
-            self.assertEqual(titles, ["public-api", "largest-changes", "block-order", "accuracy-timed", "accuracy-edge"])
+            self.assertEqual(titles, [
+                "runtime-ccmath_builtin", "accuracy-timed-ccmath_builtin", "accuracy-edge-ccmath_builtin",
+                "runtime-ccmath_generic", "largest-changes-ccmath_generic",
+                "accuracy-timed-ccmath_generic", "accuracy-edge-ccmath_generic", "block-order",
+            ])
             campaign["model"]["timing_references"] = ["std", "mpfr", "openlibm"]
             for group in groups:
                 group["timings"].append(group["timings"][1] | {"implementation": "mpfr", "mean_ns": 400})
                 group["contrasts"].append(group["contrasts"][0] | {"reference": "mpfr", "change_pct": -99})
                 campaign["series"][group["id"], "mpfr"] = [(1, 399), (2, 401)]
 
-            inventory = plot.api_inventory(campaign, groups, "mpfr")
-            self.assertAlmostEqual(plot.public_time_ratio(inventory[0]), 0.01)
-            overview = plot.api_overview(campaign, inventory, "mpfr", ["openlibm"])
-            self.assertIn("OpenLibm", overview.texts[-1].get_text())
+            inventory = plot.path_inventory(campaign, groups, "mpfr", "ccmath_generic")
+            self.assertAlmostEqual(plot.time_ratio(inventory[0]), 0.01)
+            overview = plot.path_overview(campaign, inventory, "mpfr", "ccmath_generic")
+            self.assertIn("CCMath generic (constant)", overview.texts[0].get_text())
             labels = [text.get_text() for text in overview.findobj(plot.Text)]
             self.assertIn("Median ratio", labels)
             self.assertIn("Median (ns/result)", labels)
@@ -215,7 +266,8 @@ class PlotTest(unittest.TestCase):
             plot.plt.close(overview)
 
             groups[0]["timings"][-1]["time_order"] = {"sd_ns": 800}
-            mixed = next(plot.drift_overview(campaign, groups))
+            charts = plot.chart_campaign(campaign)
+            mixed = next(plot.drift_overview(charts, charts["summary"]["groups"]))
             self.assertTrue(any("MPFR" in ax.get_title(loc="left") for ax in mixed.axes))
             plot.plt.close(mixed)
 
@@ -231,7 +283,7 @@ class PlotTest(unittest.TestCase):
                 group["contrasts"] = []
 
             pages = list(plot.pages(campaign, [campaign]))
-            self.assertEqual([name for name, _ in pages], ["public-api", "block-order"])
+            self.assertEqual([name for name, _ in pages], ["runtime-ccmath_generic", "block-order"])
             self.assertEqual(len(pages[0][1].axes), 1)
             self.assertTrue(all("CCMath public API" not in ax.get_title(loc="left") for ax in pages[1][1].axes))
             for _, figure in pages:

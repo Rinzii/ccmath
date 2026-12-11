@@ -14,6 +14,11 @@ FLOATS = {"f32", "f64", "ld"}
 OPERANDS = ("x", "y", "z", "w", "u", "v")
 TOKENS = ["", "0", "1", "42"]
 FAMILIES_DIR = Path(__file__).with_name("families")
+CCMATH_PATH_ARITIES = {
+    **dict.fromkeys(("cbrt", "cos", "exp", "exp2", "expm1", "floor", "log", "log10", "log1p", "log2", "logb",
+                    "sin", "sqrt", "tan", "trunc"), 1),
+    **dict.fromkeys(("copysign", "fmod", "hypot", "pow"), 2),
+}
 
 
 def expand_value(value, typ):
@@ -104,6 +109,26 @@ def metadata(row):
     return info
 
 
+def ccmath_path_operation(row):
+    operation = row["oracle"]
+    arity = CCMATH_PATH_ARITIES.get(operation)
+    if arity is None or row["symbol"] != f"ccm::{operation}" or len(row["outputs"]) != 1:
+        return None
+
+    result = row["outputs"][0]
+    if result not in {"f32", "f64"}:
+        return None
+
+    inputs = row["inputs"]
+    if inputs == [result] * arity:
+        return operation
+
+    if result == "f64" and ((arity == 1 and inputs == ["i32"]) or (operation == "pow" and inputs == ["f64", "f32"])):
+        return operation
+
+    return None
+
+
 def write_kernel(row, variant, body, prelude=()):
     native_kernel = variant.startswith("native_")
     batch = "NativeBatch" if native_kernel else "Planes"
@@ -125,7 +150,6 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True, *, gcem=
         from header_kernels import header_call
     entries = []
     declarations = []
-    builtin_guards = {}
     header_libraries = (("boost_math", "CCM_BENCH_HAS_BOOST"),)
     if gcem:
         header_libraries += (("gcem", "CCM_BENCH_HAS_GCEM"),)
@@ -153,15 +177,30 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True, *, gcem=
                 "namespace ccm::bench::standard {",
                 '[[maybe_unused]] static constexpr const char *tokens[] = {"", "0", "1", "42"};']
         for row in rows:
-            def emit(variant, body, prelude=(), condition=None):
-                declaration, implementation = write_kernel(row, variant, body, prelude)
-                if condition:
-                    declaration = f"#if {condition}\n{declaration}\n#endif"
-                    implementation = f"#if {condition}\n{implementation}\n#endif"
+            def emit(variant, body, prelude=(), *, builtin_operation=None):
+                function = f"measure_{row['name']}_{variant}"
+                kernel_variant = variant + "_impl" if builtin_operation else variant
+                declaration, implementation = write_kernel(row, kernel_variant, body, prelude)
+                if builtin_operation:
+                    builtin_type = CPP_TYPES[row["outputs"][0]]
+                    declaration = f"extern const Kernel {function};"
+                    implementation = "\n".join([
+                        "template <typename T>",
+                        implementation,
+                        "",
+                        f"extern constinit const Kernel {function} = []<typename T>() -> Kernel {{",
+                        f"    if constexpr (ccm::_internal::builtin::has_runtime_{builtin_operation}<T>) {{",
+                        f"        return {function}_impl<T>;",
+                        "    }",
+                        "",
+                        "    return nullptr;",
+                        f"}}.template operator()<{builtin_type}>();",
+                        "",
+                    ])
 
                 declarations.append(declaration)
                 text.append(implementation)
-                return f"measure_{row['name']}_{variant}"
+                return function
 
             kernels = [emit("ccmath_public", [row["ccm"]])]
             def specs(types):
@@ -186,7 +225,7 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True, *, gcem=
                                 [f"const auto call = reinterpret_cast<{pointer}>(input->address);"])
                     spec = [json.dumps(api.symbol), '""', f"resolve_native<{pointer}>", adapters[pointer, operands]]
                 else:
-                    spec = ['""', json.dumps(native_kernels.unavailable(row, provider)), "nullptr", "nullptr"]
+                    spec = ['""', json.dumps(native_kernels.unavailable(row)), "nullptr", "nullptr"]
                 native_peers.append("{" + ",".join(spec) + "}")
             kernels.append("{{" + ",".join(native_peers) + "}}")
 
@@ -201,19 +240,15 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True, *, gcem=
                     fn = f"{macro}_KERNEL({fn})"
                 header_peers.append("{" + ",".join([json.dumps(symbol), json.dumps(reason), fn]) + "}")
 
-            op = native_kernels.runtime_comparison_operation(row)
+            op = ccmath_path_operation(row)
             if op:
                 result = row["outputs"][0]
                 arguments = ", ".join(var if typ == result else f"static_cast<{CPP_TYPES[result]}>({var})"
                                       for var, typ in zip(OPERANDS, row["inputs"]))
-                builtin = f"__builtin_{op}" + ("f" if result == "f32" else "")
-                condition = f"__has_builtin({builtin})"
-                guard = f"CCM_BENCH_BUILTIN_{op.upper()}_{result.upper()}"
-                builtin_guards[guard] = condition
                 symbol = f"ccm::_internal::builtin::{op}_rt"
-                measured = emit("ccmath_builtin", [f"r0 = {symbol}({arguments});"], condition=condition)
+                measured = emit("ccmath_builtin", [f"r0 = {symbol}<T>({arguments});"], builtin_operation=op)
                 header_peers.append("{" + ", ".join([json.dumps(symbol),
-                                    '"Compiler builtin unavailable in this build."', f"{guard}({measured})"]) + "}")
+                                    '"Compiler builtin unavailable in this build."', measured]) + "}")
 
                 symbol = f"ccm::_internal::gen::{op}_gen"
                 measured = emit("ccmath_generic", [f"r0 = {symbol}({arguments});"])
@@ -229,10 +264,6 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True, *, gcem=
         for _, macro in header_libraries:
             guards.extend([f"#ifdef {macro}", f"#define {macro}_KERNEL(fn) fn", "#else",
                            f"#define {macro}_KERNEL(fn) nullptr", "#endif"])
-    for macro, condition in builtin_guards.items():
-        guards.extend([f"#if {condition}", f"#define {macro}(fn) fn", "#else",
-                       f"#define {macro}(fn) nullptr", "#endif"])
-
     (directory / "kernel_table.inc").write_text("\n".join(guards + declarations + [
         "const Function functions[] = {", ",\n".join(entries), "};",
         "const std::size_t function_count = sizeof(functions) / sizeof(functions[0]);"

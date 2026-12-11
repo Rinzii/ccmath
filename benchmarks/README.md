@@ -2,7 +2,7 @@
 
 The standard suite measures [ccmath/math](../include/ccmath/math/) against available peers on identical inputs.
 The coverage report identifies each measured implementation and gives the reason for unavailable [workloads](src/standard/families/).
-The float and double pow, sqrt, sin, and cos comparisons include explicit CCMath compiler builtin and generic paths.
+The standard suite includes explicit CCMath builtin and generic paths for 19 scalar operations where supported.
 The comparison suite can also measure AMD LibM, Intel DPC++ LibM, OpenLibm, musl, GNU libm, LLVM libc, and CORE-MATH when their entry points are available.
 Set CCM_BENCH_INTEL_LIBM to the absolute path of a locally installed libimf.so to enable Intel DPC++ LibM for a local comparison build.
 Set CCM_BENCHMARK_GCEM to ON in a local comparison build to include GCEM where supported.
@@ -20,35 +20,35 @@ Create a public project on [Bencher Free](https://bencher.dev/pricing/).
 In the repository’s Actions settings, set the BENCHER_PROJECT variable to the project slug.
 Set the BENCHER_API_KEY secret to a [project API key](https://bencher.dev/docs/api/projects/keys/).
 
-In GitHub Actions, select Benchmarks, then Run workflow. Choose the branch and leave measurements set to bencher.
-GitHub builds the binaries and uploads them with their inputs. Bencher runs one batch at a time on Intel v1 with a five-minute limit per job.
-The job output records the CPU model, CPU count, memory, and kernel visible inside the benchmark guest.
-Run the same suite on main and your branch to compare their results in Bencher.
-Hosted comparisons for the standard and pow suites select workloads with a registered external peer.
-The input_profile setting selects common inputs, hard inputs, or both in separate batches. The runtime_providers setting can run GCEM independently with a matching CCMath sample.
+In GitHub Actions, select Benchmarks, choose a branch, and run the workflow. The default compares GCC, Clang 18, and Intel oneAPI icpx. Select one compiler or function for a shorter run.
+Bencher Intel v1 runs the runtime, GCC compiler-cost, and MPFR accuracy jobs. GitHub builds the images and renders the PDF from the completed Bencher reports.
+Artifacts include one PDF and the per-compiler evidence. The PDF charts standard-suite comparisons with explicit CCMath paths. Additional pow and legacy suite measurements are in the evidence.
 
-Bencher reports median elapsed time per Google Benchmark iteration and sample standard deviation from nine interleaved repetitions after warmup.
-The latency threshold uses a one-sided t-test with an upper boundary of 0.99 and up to 30 historical samples. Throughput gives scalar results per second.
-Select native for the GitHub-hosted study with per-result timings and plots, or both to collect both reports.
+The input_profile setting selects common inputs, hard inputs, or both. GCEM runs in separate batches with matched CCMath paths where available. Charts display the reported guest CPU and compiler.
+Runtime uses Google Benchmark with nine interleaved repetitions after warmup. Bencher tracks latency, CPU time, and throughput. All timing charts show mean wall time.
 
-Select compile as the measurements input to run only the compiler benchmarks.
-Set compile_measurements to runtime, constant-init, or both to add compiler timing to an execution run.
-The compiler benchmarks measure elapsed time to compile runtime-input code or a required constant initializer
-for the supported pow, sqrt, sin, and cos overloads.
-Both modes compare CCMath and GCEM against a matching no-math control that compiles the same harness without a math-library header or call.
-Each hosted compiler probe has one untimed compile followed by seven timed compiles in alternating order.
+The compiler probes use GCC to compare supported scalar CCMath paths, available GCEM paths, and a no-math control. Select runtime, constant-init, or both for compile_measurements. Each probe has one warmup and seven alternating timed compiles.
+Clang and icpx compiler-cost probes and MSVC measurements are outside the hosted matrix.
+
+Regenerate the PDF from downloaded evidence directories from the same commit.
+
+```sh
+python -m pip install -r benchmarks/campaign/requirements-report.txt
+python benchmarks/campaign/report.py \
+  --evidence bencher-evidence-gcc --evidence bencher-evidence-clang --evidence bencher-evidence-icpx \
+  --output ccmath-benchmarks.pdf
+```
 
 Run both locally with this command.
 
 ```sh
-python3 benchmarks/campaign/compile_bench.py --compiler clang++ --output compile-results.json
+python3 benchmarks/campaign/compile_bench.py --compiler clang++ --direct-ccmath-paths --output compile-results.json
 ```
 
 ## Intel oneAPI
 
-Enable comparisons and set intel_oneapi to libm to add Intel DPC++ LibM to the standard suite’s pow, sqrt, sin, and cos cases and to the pow study.
-Select icpx to build runtime benchmarks with Intel oneAPI DPC++ 2026.2.1. Peer C libraries build with GCC. Bencher records these separately under intel-v1-icpx. Native studies add icpx alongside Clang.
-With icpx selected, compiler wall-time probes run on the GitHub Actions build host and are saved as a separate artifact with the compiler and CPU details.
+The hosted workflow includes Intel DPC++ LibM where it exports a matching scalar function. The intel_libm setting controls availability in GCC and Clang runs. The icpx run always includes it.
+Peer C libraries built from source use GCC. Bencher records the icpx harness separately under intel-v1-icpx.
 
 Build the standard comparison on Linux x86-64 with the matching [Intel compiler installed](https://www.intel.com/content/www/us/en/developer/tools/oneapi/dpc-compiler-download.html).
 
@@ -69,7 +69,7 @@ build-icpx/benchmarks/ccm_benchmark_standard --benchmark_filter='^standard/f64/s
 ### Accuracy
 
 We check timed inputs and separate edge cases against MPFR or a function-specific reference under round-to-nearest. We report maximum error in ULPs for finite results of matching class, and count class, signed-zero, and integer mismatches separately.
-The hosted comparison workflow also archives output values from the Linux build host for pairwise ULP comparisons on common and hard inputs.
+Hosted heatmaps compare measured floating-point outputs with a directed MPFR reference on common and hard inputs. MPFR runs only in the accuracy job.
 
 ### Performance
 

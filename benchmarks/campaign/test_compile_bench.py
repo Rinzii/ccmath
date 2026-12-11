@@ -1,4 +1,4 @@
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from math import isfinite, sqrt
 import os
@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from compile_bench import FLAGS, ROOT, common_inputs, hard_inputs, main, measure, probe_modes, render_source, report, workloads
+from compile_bench import BUILTIN_UNAVAILABLE, FLAGS, ROOT, common_inputs, hard_inputs, main, measure, probe_modes, render_source, report, workloads
 
 
 class CompileBenchmarks(unittest.TestCase):
@@ -131,6 +131,60 @@ class CompileBenchmarks(unittest.TestCase):
                 self.assertEqual(
                     control,
                     gcem.removeprefix('#include "gcem.hpp"\n\n').replace("return gcem::pow(x, y);", expression))
+
+    def test_direct_probes_use_the_matching_ccmath_path_and_promote_mixed_pow(self):
+        row = next(row for row in workloads("ccm::pow") if row["inputs"] == ["f64", "f32"])
+        paths = (
+            ("runtime", "ccmath_generic", "kernel", "gen::pow_gen"),
+            ("constant-init", "ccmath_generic", "kernel", "gen::pow_gen"),
+            ("runtime", "ccmath_builtin", "builtin", "builtin::pow_rt"),
+            ("constant-init", "ccmath_builtin", "builtin", "builtin::pow_ct"),
+        )
+        for mode, implementation, header, call in paths:
+            with self.subTest(mode=mode, implementation=implementation):
+                source = render_source(row, mode, 8, implementation)
+                self.assertIn(f'#include "ccmath/math/power/__pow/{header}.hpp"', source)
+                self.assertIn(f"return ccm::_internal::{call}(x, static_cast<double>(y));", source)
+                self.assertNotIn("return ccm::pow(", source)
+
+    def test_direct_compile_report_retains_peers_and_omits_failed_builtin(self):
+        def compile_variant(command):
+            if command[-1].endswith("-constant-init-ccmath_builtin.o"):
+                diagnostic = f"probe.cpp:12: error: static assertion failed: {BUILTIN_UNAVAILABLE}"
+                raise subprocess.CalledProcessError(1, command, stderr=diagnostic)
+
+            return 100
+
+        row = next(workloads("ccm::sin"))
+        with patch("compile_bench.compile_once", side_effect=compile_variant):
+            with redirect_stdout(StringIO()) as diagnostic:
+                benchmarks = measure([row], probe_modes("all", "common"), "c++", "c++ 1", 8, 2,
+                                     Path("gcem"), direct_ccmath_paths=True)
+
+        self.assertEqual(list(benchmarks), ["compile/runtime/sin", "compile/constant-init/sin"])
+        implementations = [[entry["parameters"]["implementation"] for entry in entries]
+                           for entries in benchmarks.values()]
+        self.assertEqual(implementations, [
+            ["ccmath_generic", "ccmath_builtin", "gcem", "control"],
+            ["ccmath_generic", "gcem", "control"],
+        ])
+        self.assertIn("CCMath Builtin omitted", diagnostic.getvalue())
+        self.assertIn("CCMath Generic (1.000x", diagnostic.getvalue())
+
+    def test_unrelated_builtin_compile_failure_is_propagated(self):
+        def compile_variant(command):
+            if command[-1].endswith("-ccmath_builtin.o"):
+                diagnostic = f'probe.cpp:12: error: invalid syntax\n   | static_assert(, "{BUILTIN_UNAVAILABLE}");'
+                raise subprocess.CalledProcessError(1, command, stderr=diagnostic)
+
+            return 100
+
+        row = next(workloads("ccm::sin"))
+        with patch("compile_bench.compile_once", side_effect=compile_variant):
+            with redirect_stderr(StringIO()) as diagnostics, self.assertRaises(subprocess.CalledProcessError):
+                measure([row], probe_modes("runtime", "common"), "c++", "c++ 1", 8, 2, None,
+                        direct_ccmath_paths=True)
+        self.assertIn("error: invalid syntax", diagnostics.getvalue())
 
     def test_failed_gcem_compile_is_omitted_from_the_hard_report(self):
         def compile_variant(command):
