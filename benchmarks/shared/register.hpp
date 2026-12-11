@@ -23,7 +23,7 @@ namespace ccm::bench
 	{
 		for (auto provider : {external::Provider::openlibm, external::Provider::aocl})
 		{
-			const auto resolved = external::library(provider).resolve<Signature>(symbol);
+			const auto resolved = external::library(provider).template resolve<Signature>(symbol);
 			const auto name		= prefix + "_" + external::name(provider);
 			if (resolved.function)
 			{
