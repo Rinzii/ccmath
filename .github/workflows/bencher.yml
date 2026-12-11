@@ -3,25 +3,10 @@ name: Benchmarks
 on:
   workflow_dispatch:
     inputs:
-      suite:
-        description: Standard suite, pow study, or all benchmark executables
-        type: choice
-        options: [standard, pow, all]
-        default: standard
       function:
         description: Optional standard-suite function (for example ccm::sin)
         type: string
         default: ''
-      bencher_compiler:
-        description: Runtime compiler on Intel v1
-        type: choice
-        options: [all, gcc, clang, icpx]
-        default: all
-      compile_measurements:
-        description: GCC compiler timing on Bencher
-        type: choice
-        options: ['off', runtime, constant-init, both]
-        default: both
       input_profile:
         description: Input profile
         type: choice
@@ -33,7 +18,7 @@ on:
         options: [all, peers, gcem]
         default: all
       intel_libm:
-        description: Include Intel DPC++ LibM with GCC and Clang
+        description: Include Intel DPC++ LibM
         type: boolean
         default: true
 
@@ -46,25 +31,16 @@ permissions:
 
 jobs:
   bencher:
-    name: Bencher Intel v1 (${{ matrix.compiler }})
+    name: Bencher Intel v1
     runs-on: ubuntu-24.04
     timeout-minutes: 360
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        compiler: ${{ fromJSON(inputs.bencher_compiler == 'all' && '["gcc","clang","icpx"]' || format('["{0}"]', inputs.bencher_compiler)) }}
     env:
       BENCHER_PROJECT: ${{ vars.BENCHER_PROJECT }}
       BENCHER_WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       BUILD_DIR: /opt/ccmath-bencher-build
       FUNCTION: ${{ inputs.function }}
-      SUITE: ${{ inputs.suite }}
       INPUT_PROFILE: ${{ inputs.input_profile }}
       RUNTIME_PROVIDERS: ${{ inputs.runtime_providers }}
-      RUNTIME_COMPILER: ${{ matrix.compiler }}
-      ONEAPI_MODE: ${{ matrix.compiler == 'icpx' && 'icpx' || inputs.intel_libm && 'libm' || 'off' }}
-      COMPILE_MEASUREMENTS: ${{ inputs.compile_measurements }}
     steps:
       - name: Check out CCMath
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
@@ -84,30 +60,18 @@ jobs:
           : "${BENCHER_API_KEY:?Set the BENCHER_API_KEY repository secret to a project API key.}"
           mkdir -p "$RUNNER_TEMP/bencher-evidence"
           printf 'BENCHER_EVIDENCE=%s\n' "$RUNNER_TEMP/bencher-evidence" >> "$GITHUB_ENV"
-          if [[ $SUITE == pow ]]; then
-            if [[ -n $FUNCTION && $FUNCTION != ccm::pow ]]; then
-              echo 'Use ccm::pow with the pow suite.' >&2
-              exit 1
-            fi
-            printf 'FUNCTION=ccm::pow\n' >> "$GITHUB_ENV"
-          elif [[ $SUITE == all && -n $FUNCTION ]]; then
-            echo 'Use the standard suite for a function filter.' >&2
-            exit 1
-          fi
+
+      - name: Install report dependencies
+        run: python -m pip install -r benchmarks/campaign/requirements-report.txt
 
       - name: Install packaging tools
         run: |
-          packages=(umoci skopeo pax-utils lld)
-          if [[ $RUNTIME_COMPILER == clang ]]; then
-            packages+=(clang-18)
-          fi
-
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends "${packages[@]}"
+          sudo apt-get install -y --no-install-recommends clang-18 lld pax-utils skopeo umoci
 
-      - name: Install Intel oneAPI
-        if: env.ONEAPI_MODE != 'off'
-        run: bash benchmarks/campaign/install_intel_oneapi.sh "$ONEAPI_MODE"
+      - name: Install Intel LibM
+        if: inputs.intel_libm
+        run: bash benchmarks/campaign/install_intel_oneapi.sh
 
       - name: Build the standard benchmarks
         run: |
@@ -117,49 +81,28 @@ jobs:
           fi
 
           options=()
-          targets=(ccm_benchmark_standard)
-          case "$SUITE" in
-            pow)
-              options+=(-DCCM_BENCH_POWER=ON)
-              targets+=(ccm_benchmark_pow_study)
-              ;;
-            all)
-              options+=(-DCCM_BENCH_ALL=ON)
-              targets=(ccm_benchmark_all)
-              ;;
-          esac
           if [[ -n $FUNCTION ]]; then
             options+=("-DCCM_BENCHMARK_FUNCTION=$FUNCTION")
           fi
 
-          case "$RUNTIME_COMPILER" in
-            gcc) compiler=g++ ;;
-            clang) compiler=clang++-18 ;;
-            icpx) compiler="$ONEAPI_CXX" ;;
-            *) exit 1 ;;
-          esac
-
-          if [[ $RUNTIME_COMPILER == icpx ]]; then
-            options+=("-DCMAKE_BUILD_RPATH=$ONEAPI_LIBDIR")
-          fi
-
-          if [[ $ONEAPI_MODE != off ]]; then
+          if [[ -n ${ONEAPI_LIBDIR:-} ]]; then
             options+=("-DCCM_BENCH_INTEL_LIBM=$ONEAPI_LIBDIR/libimf.so")
           fi
 
+          compiler=/usr/bin/clang++-18
           "$compiler" --version | tee "$BENCHER_EVIDENCE/benchmark-cxx.txt"
-          gcc --version | tee "$BENCHER_EVIDENCE/benchmark-peer-cc.txt"
+          dpkg-query -W clang-18 | tee "$BENCHER_EVIDENCE/benchmark-cxx-package.txt"
+          /usr/bin/clang-18 --version | tee "$BENCHER_EVIDENCE/benchmark-peer-cc.txt"
           sudo install -d -o "$USER" "$BUILD_DIR"
           cmake -S . -B "$BUILD_DIR" -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc "-DCMAKE_CXX_COMPILER=$compiler" \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=/usr/bin/clang-18 "-DCMAKE_CXX_COMPILER=$compiler" \
             -DCCMATH_BUILD_EXAMPLES=OFF -DCCMATH_BUILD_TESTS=OFF -DCCMATH_BUILD_BENCHMARKS=ON \
             -DCCM_BENCH_STANDARD_CAMPAIGN=ON -DCCM_BENCH_NEAREST=OFF \
             -DCCM_BENCHMARK_COMPARISONS=ON -DCCM_BENCHMARK_GCEM="$gcem" "${options[@]}"
-          cmake --build "$BUILD_DIR" --target "${targets[@]}" --parallel
-          compiler_version=$(sed -n 's/^set(CMAKE_CXX_COMPILER_VERSION "\([0-9.]*\)").*/\1/p' \
-            "$BUILD_DIR"/CMakeFiles/*/CMakeCXXCompiler.cmake)
+          cmake --build "$BUILD_DIR" --target ccm_benchmark_standard --parallel
+          compiler_version=$("$compiler" -dumpfullversion -dumpversion)
           : "${compiler_version:?Missing compiler identification}"
-          printf 'BENCHER_COMPILER=%s %s\n' "$RUNTIME_COMPILER" "$compiler_version" >> "$GITHUB_ENV"
+          printf 'BENCHER_COMPILER=clang %s\n' "$compiler_version" >> "$GITHUB_ENV"
 
       - name: Check coverage and prepare the benchmark image
         run: |
@@ -172,24 +115,6 @@ jobs:
           python3 benchmarks/campaign/public_api.py --binary "$binary" \
             --output "$BENCHER_EVIDENCE/coverage.json" "${selection[@]}"
           "$binary" --describe > "$BENCHER_EVIDENCE/registration.json"
-
-          scopes=(peers)
-          if [[ $RUNTIME_PROVIDERS == gcem ]]; then
-            scopes=(gcem)
-          elif [[ $RUNTIME_PROVIDERS == all ]]; then
-            scopes+=(gcem)
-          fi
-
-          for scope in "${scopes[@]}"; do
-            suites=("$SUITE")
-            if [[ $SUITE == pow ]]; then
-              suites+=(standard)
-            fi
-            for suite in "${suites[@]}"; do
-              python3 benchmarks/campaign/bencher.py "$BUILD_DIR/benchmarks" --suite "$suite" \
-                --input-profile "$INPUT_PROFILE" --provider-scope "$scope"
-            done
-          done | jq -cs 'add[]' > "$RUNNER_TEMP/batches.jsonl"
 
           notices=()
           if [[ -n ${ONEAPI_LICENSE:-} ]]; then
@@ -209,185 +134,25 @@ jobs:
       - name: Install Bencher CLI
         uses: bencherdev/bencher@c1af422ce465c0caec8070ec00e1966ba24c0ef1
 
-      - name: Upload the runtime image
+      - name: Run Bencher and render the PDF
         env:
           BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
-        run: |
-          printf '%s' "$BENCHER_API_KEY" | skopeo login --username "$BENCHER_PROJECT" --password-stdin registry.bencher.dev
-          image="$BENCHER_PROJECT:run-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$RUNTIME_COMPILER"
-          skopeo copy "oci:$RUNNER_TEMP/bencher-image:benchmarks" "docker://registry.bencher.dev/$image"
-          printf 'BENCHER_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
+        run: bash benchmarks/campaign/bencher_run.sh
 
-      - name: Run runtime batches on Bencher
-        env:
-          BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
-        run: |
-          hardware_report=$(realpath benchmarks/campaign/bencher_hardware.sh)
-          while IFS= read -r batch; do
-            binary=$(jq -r '.binary' <<< "$batch")
-            filter=$(jq -r '.filter' <<< "$batch")
-            scope=$(jq -r '.scope' <<< "$batch")
-            testbed=intel-v1
-            if [[ $RUNTIME_COMPILER != gcc ]]; then
-              testbed+="-$RUNTIME_COMPILER"
-            fi
-            if [[ $scope == gcem ]]; then
-              testbed+=-gcem
-            fi
-
-            bash benchmarks/campaign/bencher_capture.sh runtime "$testbed" cpp_google 9 \
-              --image "$BENCHER_IMAGE" --job-timeout 300 --measure latency \
-              --threshold-measure latency --threshold-metric median --threshold-test t_test \
-              --threshold-max-sample-size 30 --threshold-upper-boundary 0.99 \
-              --entrypoint /bin/sh --file /tmp/benchmark.json -- \
-              "$hardware_report" --google-benchmark "$BUILD_DIR/benchmarks/$binary" \
-              "--benchmark_filter=$filter" --benchmark_min_time=0.05s --benchmark_min_warmup_time=0.01 \
-              --benchmark_repetitions=9 --benchmark_enable_random_interleaving=true \
-              --benchmark_display_aggregates_only=true \
-              --benchmark_out=/tmp/benchmark.json --benchmark_out_format=json
-          done < "$RUNNER_TEMP/batches.jsonl"
-
-      - name: Compare library outputs against MPFR on Bencher
-        env:
-          BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
-        run: |
-          binary="$BUILD_DIR/benchmarks/ccm_benchmark_standard"
-          accuracy="$BENCHER_ACCURACY_DIR"
-          hardware_report=$(realpath benchmarks/campaign/bencher_hardware.sh)
-          profiles=()
-          if [[ $INPUT_PROFILE != hard ]]; then
-            profiles+=(ordinary)
-          fi
-          if [[ $INPUT_PROFILE != common ]]; then
-            profiles+=(hard)
-          fi
-
-          for profile in "${profiles[@]}"; do
-            if ! PYTHONPATH="$accuracy/dependencies" python benchmarks/campaign/report_accuracy.py \
-              --eligible "$BENCHER_EVIDENCE/registration.json" --profile "$profile"; then
-              continue
-            fi
-
-            bash benchmarks/campaign/bencher_capture.sh accuracy "intel-v1-$RUNTIME_COMPILER-accuracy" json 1 \
-              --image "$BENCHER_IMAGE" --job-timeout 300 --entrypoint /bin/sh --file /tmp/accuracy.json -- \
-              "$hardware_report" /bin/sh "$accuracy/bencher_accuracy.sh" "$binary" "$BENCHER_ACCURACY_PYTHON" "$accuracy" "$profile"
-          done
-
-      - name: Measure GCC compiler costs on Bencher
-        if: matrix.compiler == 'gcc' && inputs.compile_measurements != 'off'
-        env:
-          BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
-        run: |
-          mapfile -t functions < <(python3 benchmarks/campaign/compile_bench.py --list-functions)
-          mapfile -t hard_functions < <(python3 benchmarks/campaign/compile_bench.py --list-functions --input-profile hard)
-          if [[ -n $FUNCTION ]]; then
-            if ! printf '%s\n' "${functions[@]}" | grep -Fx "$FUNCTION" > /dev/null; then
-              exit 0
-            fi
-            functions=("$FUNCTION")
-          fi
-
-          gcem="$RUNNER_TEMP/gcem"
-          mkdir -p "$gcem"
-          archive="$RUNNER_TEMP/gcem.tar.gz"
-          curl --fail --silent --show-error --location --retry 3 \
-            https://codeload.github.com/kthohr/gcem/tar.gz/012ae73c6d0a2cb09ffe86475f5c6fba3926e200 \
-            --output "$archive"
-          printf '%s  %s\n' 34ab0ee87a9eb26d3087fa9b49c2572ea8ee03db0c9705b83648301a3a3fc172 "$archive" | sha256sum --check
-          tar --extract --gzip --file "$archive" --strip-components=1 --directory "$gcem"
-
-          base=docker://docker.io/library/python@sha256:ca81d035cacccd636ec15c9b31e027828f4f0ffa41b3fd360dd673c556b3d2b9
-          layout="$RUNNER_TEMP/compiler-image"
-          staging="$RUNNER_TEMP/compiler-layer"
-          source="$staging/opt/ccmath"
-          mkdir -p "$source/benchmarks/campaign" "$source/benchmarks/src" "$source/third-party/gcem"
-          cp -R include "$source/"
-          cp -R benchmarks/src/standard "$source/benchmarks/src/"
-          cp benchmarks/campaign/{compile_bench.py,bencher_hardware.sh} "$source/benchmarks/campaign/"
-          cp -R "$gcem/include" "$gcem/LICENSE" "$gcem/NOTICE.txt" "$source/third-party/gcem/"
-          skopeo copy --format oci "$base" "oci:$layout:benchmarks"
-          tar -C "$staging" --create --file=- --owner=0 --group=0 opt/ccmath |
-            umoci raw add-layer --image "$layout:benchmarks" /dev/stdin
-          image="$BENCHER_PROJECT:compile-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          skopeo copy "oci:$layout:benchmarks" "docker://registry.bencher.dev/$image"
-
-          source=/opt/ccmath/benchmarks/campaign
-          results=/tmp/compile-benchmark.json
-          compile_benchmark() {
-            local mode=$1 profile=$2 function=$3
-            bash benchmarks/campaign/bencher_capture.sh compile intel-v1-compile-gcc json 7 \
-              --image "$image" --job-timeout 300 \
-              --threshold-measure latency --threshold-metric median --threshold-test t_test \
-              --threshold-max-sample-size 30 --threshold-upper-boundary 0.99 \
-              --entrypoint /bin/sh --file "$results" -- \
-              "$source/bencher_hardware.sh" /usr/local/bin/python3 "$source/compile_bench.py" \
-              --compiler /usr/bin/g++ --output "$results" --mode "$mode" --repetitions 7 \
-              --input-profile "$profile" --gcem-include /opt/ccmath/third-party/gcem/include \
-              --direct-ccmath-paths --function "$function"
-          }
-
-          for function in "${functions[@]}"; do
-            mode=$COMPILE_MEASUREMENTS
-            if [[ $mode == both ]]; then
-              mode=all
-            fi
-            if [[ $INPUT_PROFILE == hard ]]; then
-              if [[ $mode == runtime ]] || ! printf '%s\n' "${hard_functions[@]}" | grep -Fx "$function" > /dev/null; then
-                continue
-              fi
-            fi
-            compile_benchmark "$mode" "$INPUT_PROFILE" "$function"
-          done
+      - name: Upload the benchmark PDF
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ccmath-benchmarks-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ccmath-benchmarks.pdf
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Save Bencher evidence
         if: ${{ success() || failure() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: bencher-evidence-${{ matrix.compiler }}
+          name: bencher-evidence
           path: ${{ env.BENCHER_EVIDENCE }}
           if-no-files-found: error
           overwrite: true
-          retention-days: 30
-
-  report:
-    name: Unified benchmark report
-    needs: bencher
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
-        with:
-          python-version: '3.13'
-      - name: Download Bencher evidence
-        env:
-          GH_TOKEN: ${{ github.token }}
-          COMPILER: ${{ inputs.bencher_compiler }}
-        run: |
-          compilers=("$COMPILER")
-          if [[ $COMPILER == all ]]; then
-            compilers=(gcc clang icpx)
-          fi
-
-          for compiler in "${compilers[@]}"; do
-            gh run download "$GITHUB_RUN_ID" --name "bencher-evidence-$compiler" \
-              --dir "$RUNNER_TEMP/bencher-evidence/$compiler"
-          done
-      - name: Render the PDF
-        run: |
-          python -m pip install -r benchmarks/campaign/requirements-report.txt
-          options=()
-          for evidence in "$RUNNER_TEMP"/bencher-evidence/*/; do
-            options+=(--evidence "$evidence")
-          done
-          python benchmarks/campaign/report.py "${options[@]}" --output "$RUNNER_TEMP/ccmath-benchmarks.pdf"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: ccmath-benchmarks-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/ccmath-benchmarks.pdf
-          if-no-files-found: error
           retention-days: 30

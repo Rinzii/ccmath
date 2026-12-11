@@ -3,6 +3,7 @@ import base64
 import hashlib
 import json
 from collections import Counter
+from itertools import groupby
 from pathlib import Path
 from textwrap import fill
 import zlib
@@ -30,12 +31,23 @@ LABELS = {
 }
 TYPES = {"f32": "float", "f64": "double", "ld": "long double", "i32": "int32_t"}
 CCMATH = ("ccmath_builtin", "ccmath_generic")
-FAMILIES = {"power": "Powers and roots", "trig": "Trigonometry"}
+FAMILIES = {
+    "basic": "Basic operations",
+    "expo": "Exponentials and logarithms",
+    "fmanip": "Floating-point manipulation",
+    "nearest": "Rounding",
+    "power": "Powers and roots",
+    "trig": "Trigonometry",
+}
 MPFR_OPERATIONS = {
     "acos", "acosh", "asin", "asinh", "atan", "atan2", "atanh", "cbrt", "copysign", "cos",
     "cosh", "exp", "exp2", "expm1", "floor", "fmod", "hypot", "log", "log10", "log1p", "log2",
     "pow", "sin", "sinh", "sqrt", "tan", "tanh", "trunc",
 }
+
+
+def workload_key(case):
+    return case["function"], case["workload"].rsplit("_", 1)[0], case["precision"], case["channel"]
 
 
 def read_planes(directory, name, formats, count):
@@ -261,8 +273,7 @@ def analyze(dump, profile=None):
     if not cases:
         raise ValueError("the selection contains no measured floating-point channels")
 
-    cases.sort(key=lambda case: (case["function"], case["workload"].rsplit("_", 1)[0],
-                                 case["precision"], case["channel"], tuple(SAMPLES).index(case["sample_class"])))
+    cases.sort(key=lambda case: (workload_key(case), case["sample_class"] == "hard"))
     return {
         "dump_manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
         "environment": {name: manifest[name] for name in ("rounding", "ftz", "daz")},
@@ -285,7 +296,7 @@ def distance_label(ulp):
     return f"{mantissa}e{int(exponent)}"
 
 
-def benchmark_matrix(report, cases, family, scope, part, parts):
+def benchmark_matrix(report, cases, family_label, part, parts):
     import matplotlib.pyplot as plt
     from matplotlib.colors import PowerNorm
     from matplotlib.patches import Patch
@@ -306,7 +317,7 @@ def benchmark_matrix(report, cases, family, scope, part, parts):
     axis.xaxis.tick_top()
 
     suffix = f" ({part}/{parts})" if parts > 1 else ""
-    title = f"{FAMILIES.get(family, family.capitalize())} | {SAMPLES[scope]} inputs{suffix}"
+    title = f"{family_label}{suffix}"
     figure.text(.04, 1 - .48 / height, title, fontsize=21, color="#172739")
     counts = {case["count"] for case in cases}
     detail = f"{next(iter(counts)):,} inputs per row" if len(counts) == 1 else "Input counts shown by row"
@@ -328,8 +339,11 @@ def benchmark_matrix(report, cases, family, scope, part, parts):
         row = f'{case["function"]}({args})'
         if case["channel"] != "value":
             row += f' | {case["channel"]}'
+
+        row += f'\n{SAMPLES[case["sample_class"]]} inputs'
         if len(counts) != 1:
             row += f' | {case["count"]:,}'
+
         rows.append(row)
         comparisons = {pair["right"]: pair for pair in case["pairs"]}
         threshold = 1 if case["operation"] == "sqrt" else 2
@@ -391,21 +405,23 @@ def render(report, filename):
     import matplotlib.pyplot as plt
     from matplotlib.backends.backend_pdf import PdfPages
 
-    pages = 0
-    with PdfPages(filename, metadata={"Title": "ULP errors against MPFR", "Subject": report["source"]}) as pdf:
-        for scope in SAMPLES:
-            groups = {}
-            for case in report["cases"]:
-                if case["sample_class"] == scope:
-                    groups.setdefault(case["family"], []).append(case)
+    families = {}
+    for case in report["cases"]:
+        families.setdefault(case["family"], []).append(case)
 
-            for family, cases in groups.items():
-                parts = (len(cases) + 7) // 8
-                for start in range(0, len(cases), 8):
-                    figure = benchmark_matrix(report, cases[start:start + 8], family, scope, start // 8 + 1, parts)
-                    pdf.savefig(figure)
-                    plt.close(figure)
-                    pages += 1
+    pages = {}
+    with PdfPages(filename, metadata={"Title": "ULP errors against MPFR", "Subject": report["source"]}) as pdf:
+        for family, cases in families.items():
+            family_label = FAMILIES.get(family, family.capitalize())
+            pages[family_label] = pdf.get_pagecount()
+            ordered = sorted(cases, key=lambda case: (workload_key(case), case["sample_class"] == "hard"))
+            workloads = [list(rows) for _, rows in groupby(ordered, key=workload_key)]
+            parts = (len(workloads) + 3) // 4
+            for start in range(0, len(workloads), 4):
+                rows = [case for workload in workloads[start:start + 4] for case in workload]
+                figure = benchmark_matrix(report, rows, family_label, start // 4 + 1, parts)
+                pdf.savefig(figure)
+                plt.close(figure)
     return pages
 
 
@@ -418,7 +434,10 @@ def main():
     args = parser.parse_args()
     if args.eligible:
         cases = json.loads(args.eligible.read_text())["cases"]
-        return 0 if any(row["variant"] in CCMATH and eligible(row, args.profile) for row in cases) else 1
+        if not isinstance(cases, list):
+            raise ValueError("The benchmark registration cases must be a list")
+        print("true" if any(row["variant"] in CCMATH and eligible(row, args.profile) for row in cases) else "false")
+        return 0
     if args.dump is None or args.bencher_output is None:
         parser.error("Specify a benchmark dump and --bencher-output")
 

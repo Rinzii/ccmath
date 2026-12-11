@@ -1,12 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-mode=${1:?Select libm or icpx.}
-case "$mode" in
-  libm|icpx) ;;
-  *) printf 'Unknown Intel oneAPI mode: %s\n' "$mode" >&2; exit 1 ;;
-esac
-
 release=2026.2
 version=2026.2.1-990
 compiler_root="/opt/intel/oneapi/compiler/$release"
@@ -22,23 +16,15 @@ printf 'deb [arch=amd64 signed-by=%s] https://apt.repos.intel.com/oneapi all mai
 sudo apt-get update -qq
 
 packages=("intel-oneapi-compiler-shared-runtime-$release=$version" "intel-oneapi-compiler-dpcpp-cpp-common-$release=$version")
-if [[ $mode == icpx ]]; then
-  packages+=("$compiler_package=$version")
-fi
-
 sudo apt-get install -y --no-install-recommends "${packages[@]}"
-if [[ $mode == libm ]]; then
-  staging=$(mktemp -d "$RUNNER_TEMP/intel-oneapi-redistributables.XXXXXX")
-  (
-    cd "$staging"
-    apt-get download "$compiler_package=$version"
-    dpkg-deb --fsys-tarfile ./*.deb | tar -xOf - "./${redist#/}" > credist.txt
-  )
-  redist="$staging/credist.txt"
-else
-  "$compiler_root/bin/icpx" --version
-  printf 'ONEAPI_CXX=%s/bin/icpx\n' "$compiler_root" >> "$GITHUB_ENV"
-fi
+
+staging=$(mktemp -d "$RUNNER_TEMP/intel-oneapi-redistributables.XXXXXX")
+(
+  cd "$staging"
+  apt-get download "$compiler_package=$version"
+  dpkg-deb --fsys-tarfile ./*.deb | tar -xOf - "./${redist#/}" > credist.txt
+)
+redist="$staging/credist.txt"
 
 test -s "$compiler_root/lib/libimf.so"
 test -s "$compiler_root/lib/libintlc.so.5"

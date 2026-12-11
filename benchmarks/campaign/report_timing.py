@@ -640,6 +640,8 @@ def render(source, output, cutoff, constants=None, detail_workloads=None):
 
         marked.replace(output)
 
+    return bookmarks, summary_page
+
 
 def main():
     parser = argparse.ArgumentParser(description="Render workload and summary charts from Bencher results")

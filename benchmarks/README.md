@@ -20,48 +20,44 @@ Create a public project on [Bencher Free](https://bencher.dev/pricing/).
 In the repository’s Actions settings, set the BENCHER_PROJECT variable to the project slug.
 Set the BENCHER_API_KEY secret to a [project API key](https://bencher.dev/docs/api/projects/keys/).
 
-In GitHub Actions, select Benchmarks, choose a branch, and run the workflow. The default compares GCC, Clang 18, and Intel oneAPI icpx. Select one compiler or function for a shorter run.
-Bencher Intel v1 runs the runtime, GCC compiler-cost, and MPFR accuracy jobs. GitHub builds the images and renders the PDF from the completed Bencher reports.
-Artifacts include one PDF and the per-compiler evidence. The PDF charts comparisons with explicit CCMath paths, including the pow study and legacy pow and sqrt cases when selected.
+In GitHub Actions, select Benchmarks and choose a branch. Use the optional function filter for a shorter run.
+Bencher Intel v1 uses Clang 18 for runtime, MPFR accuracy, and constant initialization. The runner generates ccmath-benchmarks.pdf after Bencher processes the last selected batch. GitHub uploads the PDF and its evidence.
 
-The input_profile setting selects common inputs, hard inputs, or both. GCEM runs in separate batches with matched CCMath paths where available. Charts display the reported guest CPU and compiler.
+The input_profile setting selects common inputs, hard inputs, or both. The PDF pairs common and hard results for each workload. GCEM runs in separate batches with matched CCMath paths where available. Charts display the reported guest CPU and compiler.
 Runtime uses Google Benchmark with nine interleaved repetitions after warmup. The hosted run stores wall-time statistics to fit the Bencher Free quota. All timing charts show mean wall time.
 
-The compiler probes use GCC to compare supported scalar CCMath paths, available GCEM paths, and a no-math control. Select runtime, constant-init, or both for compile_measurements. Each probe has one warmup and seven alternating timed compiles.
-Clang and icpx compiler-cost probes and MSVC measurements are outside the hosted matrix.
+The constant initialization probes compare supported scalar CCMath paths, available GCEM paths, and a no-math control. Each probe has one warmup and seven alternating timed compiles.
 
-Regenerate the PDF from downloaded evidence directories from the same commit.
+Regenerate the same PDF from the downloaded evidence.
 
 ```sh
 python -m pip install -r benchmarks/campaign/requirements-report.txt
 python benchmarks/campaign/report.py \
-  --evidence bencher-evidence-gcc --evidence bencher-evidence-clang --evidence bencher-evidence-icpx \
+  --evidence bencher-evidence \
   --output ccmath-benchmarks.pdf
 ```
 
-Run both locally with this command.
+Run the constant initialization probes locally.
 
 ```sh
-python3 benchmarks/campaign/compile_bench.py --compiler clang++ --direct-ccmath-paths --output compile-results.json
+python3 benchmarks/campaign/compile_bench.py --compiler clang++ --mode constant-init \
+  --direct-ccmath-paths --output compile-results.json
 ```
 
-## Intel oneAPI
+## Intel LibM
 
-The hosted workflow includes Intel DPC++ LibM where it exports a matching scalar function. The intel_libm setting controls availability in GCC and Clang runs. The icpx run always includes it.
-Peer C libraries built from source use GCC. Bencher records the icpx harness separately under intel-v1-icpx.
+The intel_libm setting enables Intel DPC++ LibM in the hosted Clang comparison where Intel provides a matching scalar function.
 
-Build the standard comparison on Linux x86-64 with the matching [Intel compiler installed](https://www.intel.com/content/www/us/en/developer/tools/oneapi/dpc-compiler-download.html).
+Build the standard comparison on Linux x86-64 with Clang, libimf.so, and its matching libintlc.so.5.
 
 ```sh
-cmake -S . -B build-icpx -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_C_COMPILER=gcc \
-  -DCMAKE_CXX_COMPILER=/opt/intel/oneapi/compiler/2026.2/bin/icpx \
-  -DCMAKE_BUILD_RPATH=/opt/intel/oneapi/compiler/2026.2/lib \
+cmake -S . -B build-clang -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
   -DCCMATH_BUILD_BENCHMARKS=ON -DCCMATH_BUILD_TESTS=OFF \
   -DCCM_BENCH_STANDARD_CAMPAIGN=ON -DCCM_BENCHMARK_COMPARISONS=ON \
   -DCCM_BENCH_INTEL_LIBM=/opt/intel/oneapi/compiler/2026.2/lib/libimf.so
-cmake --build build-icpx --parallel --target ccm_benchmark_standard
-build-icpx/benchmarks/ccm_benchmark_standard --benchmark_filter='^standard/f64/sin_ordinary/'
+cmake --build build-clang --parallel --target ccm_benchmark_standard
+build-clang/benchmarks/ccm_benchmark_standard --benchmark_filter='^standard/f64/sin_ordinary/'
 ```
 
 ## Testing methodology

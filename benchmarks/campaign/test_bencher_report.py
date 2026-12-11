@@ -8,7 +8,7 @@ from pypdf import PdfReader
 
 from bencher_evidence import capture_identity, check_accuracy_cases, check_runtime_cases, validate_report
 from bencher_report import runtime_rows
-from report import generate, runtime_sections
+from report import generate, runtime_section
 
 
 PROJECT = "ccmath"
@@ -17,6 +17,7 @@ REPORT = "01a262a2-daa5-75bf-be24-2d997061087a"
 COMMIT = "120e382d4c90bbdbe6bd3d848cb94b35972ce1fc"
 BRANCH = "ian/expand-benchmarks"
 CPUS = ["Intel(R) Xeon(R) Processor @ 3.20GHz (GenuineIntel)", "family 6, model 158, stepping 10", "4 vCPUs"]
+CLANG = "clang 18.1.3"
 
 
 def entry(provider, elapsed):
@@ -32,7 +33,7 @@ def entry(provider, elapsed):
 
 def evidence(entries, testbed="intel-v1", report_id=REPORT):
     return {
-        "project": PROJECT, "job": JOB, "compiler": "gcc 14.2.0", "repetitions": 9, "cpus": CPUS,
+        "project": PROJECT, "job": JOB, "compiler": CLANG, "repetitions": 9, "cpus": CPUS,
         "commit": COMMIT, "branch": BRANCH, "testbed": testbed, "kind": "runtime", "runUrl": None,
         "expectedCases": [item["benchmark"]["name"] for item in entries],
         "report": {
@@ -117,7 +118,7 @@ class BencherReportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "workload counts"):
             check_accuracy_cases(report, different)
 
-    def test_unified_pdf_charts_mean_timings_and_puts_methods_last(self):
+    def test_unified_pdf_links_to_methodology_and_mean_summary(self):
         providers = ("ccmath_public", "ccmath_builtin", "ccmath_generic", "glibc_libm")
         capture = evidence([entry(provider, value) for provider, value in zip(providers, (1, 200, 250, 180), strict=True)])
         with TemporaryDirectory() as directory:
@@ -126,21 +127,30 @@ class BencherReportTests(unittest.TestCase):
             (root / "registration.json").write_text(json.dumps({"cases": list(registry(providers).values())}))
             pdf = root / "benchmarks.pdf"
             generate([root], pdf)
-            pages = [page.extract_text() for page in PdfReader(pdf).pages]
+            reader = PdfReader(pdf)
+            pages = [page.extract_text() for page in reader.pages]
+            targets = [link.get_object()["/Dest"][0] for link in reader.pages[0]["/Annots"]]
+            self.assertEqual(targets, [reader.pages[index].indirect_reference for index in (1, 3, 2)])
 
         self.assertEqual(len(pages), 4)
-        self.assertIn("Runtime | mean", pages[0])
-        self.assertIn("Mean of 9 repetitions", pages[1])
-        self.assertIn("202\n", pages[1])
-        self.assertIn("Benchmark means", pages[2])
-        self.assertIn("Lower is better", pages[1])
-        self.assertIn("gcc 14.2.0", pages[1])
-        self.assertIn("3.20GHz", pages[1])
-        self.assertIn("Methodology", pages[-1])
+        self.assertIn("Runtime", pages[0])
+        self.assertIn("Mean summary", pages[0])
+        self.assertIn("sin", pages[0])
+        self.assertIn("No constant initialization timings", pages[0])
+        self.assertIn("Methodology", pages[1])
+        self.assertIn("2026120500", pages[1])
+        self.assertIn("Common inputs sample", pages[1])
+        self.assertIn("Hard inputs stress", pages[1])
+        self.assertIn("Mean of 9 repetitions", pages[2])
+        self.assertIn("202\n", pages[2])
+        self.assertIn("Benchmark means", pages[3])
+        self.assertIn("Lower is better", pages[2])
+        self.assertIn(CLANG, pages[2])
+        self.assertIn("3.20GHz", pages[2])
         self.assertFalse(any("public API" in page for page in pages))
         self.assertFalse(any("median" in page.lower() for page in pages))
 
-    def test_additional_runtime_sections_use_mean_and_actual_result_counts(self):
+    def test_runtime_ignores_dedicated_pow_and_legacy_suites(self):
         entries = []
         for provider, elapsed in (("ccmath_generic", 30), ("glibc_libm", 20), ("ccmath_public", 1)):
             row = entry(provider, elapsed)
@@ -153,60 +163,97 @@ class BencherReportTests(unittest.TestCase):
             row["variant"]["parameters"] = {"@arg0": 8}
             entries.append(row)
 
-        with TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / "registration.json").write_text(json.dumps({"cases": []}))
-            sections = dict(runtime_sections(root, [evidence(entries)]))
+        self.assertIsNone(runtime_section({}, [evidence(entries)]))
 
-        pow_group = sections["Pow study | mean"]["functions"][0]["groups"][0]
-        self.assertEqual(pow_group["difficulty"], "Hard inputs")
-        self.assertEqual([row["latency"] for row in pow_group["variants"]], [32, 22])
-        legacy = sections["Legacy runtime | mean"]
-        self.assertEqual(legacy["timingLabel"], "Time per result (ns)")
-        self.assertEqual([row["latency"] for row in legacy["functions"][0]["groups"][0]["variants"]], [8, 10])
+    def test_runtime_pairs_common_and_hard_inputs_by_overload(self):
+        standard = {}
+        entries = []
+        providers = ("ccmath_generic", "glibc_libm")
+        for profile in ("ordinary", "hard"):
+            for precision in ("f64", "f32"):
+                for provider, row in zip(providers, registry(providers).values(), strict=True):
+                    workload = f"sin_{precision}_{profile}"
+                    name = f"standard/{precision}/{workload}/{provider}/real_time"
+                    standard[name] = dict(row, name=name, precision=precision, workload=workload,
+                                          input_types=[precision], output_types=[precision])
+                    measured = entry(provider, 40)
+                    measured["benchmark"]["name"] = name
+                    entries.append(measured)
+
+        groups = runtime_section(standard, [evidence(entries)])["functions"][0]["groups"]
+        self.assertEqual([group["workload"] for group in groups],
+                         ["sin_f32_ordinary", "sin_f32_hard", "sin_f64_ordinary", "sin_f64_hard"])
 
     def test_unified_pdf_includes_compiler_and_accuracy_sections(self):
+        compiler_id = "clang++-18 18.1.3"
         compile_entries = []
         for mode in ("runtime", "constant-init"):
             for implementation, value in (("ccmath_generic", 60_000_000), ("gcem", 50_000_000), ("control", 5_000_000)):
                 row = entry(implementation, value)
                 row["benchmark"]["name"] = f"compile/{mode}/sin"
-                row["variant"]["parameters"] = {"compiler": "gcc 14.2.0", "implementation": implementation, "inputs": 64}
+                row["variant"]["parameters"] = {"compiler": compiler_id, "implementation": implementation, "inputs": 64}
                 compile_entries.append(row)
 
-        compiler = evidence(compile_entries, "intel-v1-compile-gcc")
+        compiler = evidence(compile_entries, "intel-v1-compile-clang")
         compiler["kind"] = "compile"
+        compiler["compiler"] = compiler_id
         compiler["repetitions"] = 7
         compiler["report"]["adapter"] = "json"
 
-        native = entry("ccmath_generic", 4096)
-        native["benchmark"]["name"] = "accuracy/hard/sin_hard/value"
-        native["measures"] = [{"measure": {"slug": "input-count"}, "metrics": [{"name": "value", "value": 4096}]}]
-        accuracy = evidence([native], "intel-v1-gcc-accuracy", "01a262b1-c376-7075-b54a-8d8c7eee6ab6")
+        cases = []
+        entries = []
+        for profile in ("hard", "ordinary"):
+            for precision in ("f32", "f64"):
+                workload = f"sin_{precision}_{profile}"
+                cases.append({
+                    "function": "ccm::sin", "operation": "sin", "family": "trig", "precision": precision,
+                    "workload": workload, "sample_class": profile, "channel": "value",
+                    "count": 4096, "input_types": [precision], "providers": [{"id": "ccmath_generic"}],
+                    "pairs": [{"left": "mpfr", "right": "ccmath_generic", "p99_ulp": 1, "max_ulp": 4,
+                               "ulp_distance_counts": {"1": 7, "2-15": 2, "16+": 0},
+                               "nonfinite_class_mismatches": 0, "signed_zero_mismatches": 0}],
+                })
+                entries.append({
+                    "benchmark": {"name": f"accuracy/{profile}/{workload}/value"},
+                    "measures": [{"measure": {"slug": "input-count"}, "metrics": [{"name": "value", "value": 4096}]}],
+                })
+
+        accuracy = evidence(entries, "intel-v1-clang-accuracy", "01a262b1-c376-7075-b54a-8d8c7eee6ab6")
         accuracy["kind"] = "accuracy"
         accuracy["report"]["adapter"] = "json"
-        accuracy["accuracy"] = {
-            "reference": {"id": "mpfr", "version": "MPFR"},
-            "cases": [{
-                "function": "ccm::sin", "operation": "sin", "family": "trig",
-                "workload": "sin_hard", "sample_class": "hard", "channel": "value",
-                "count": 4096, "input_types": ["f64"], "providers": [{"id": "ccmath_generic"}],
-                "pairs": [{"left": "mpfr", "right": "ccmath_generic", "p99_ulp": 1, "max_ulp": 4,
-                           "ulp_distance_counts": {"1": 7, "2-15": 2, "16+": 0},
-                           "nonfinite_class_mismatches": 0, "signed_zero_mismatches": 0}],
-            }],
-        }
+        accuracy["accuracy"] = {"reference": {"id": "mpfr", "version": "MPFR"}, "cases": cases}
         with TemporaryDirectory() as directory:
             root = Path(directory)
             for capture in (compiler, accuracy):
                 (root / f"report-{capture['report']['uuid']}.json").write_text(json.dumps(capture))
             pdf = root / "benchmarks.pdf"
             generate([root], pdf)
-            pages = [page.extract_text() for page in PdfReader(pdf).pages]
+            reader = PdfReader(pdf)
+            pages = [page.extract_text() for page in reader.pages]
+            targets = [link.get_object()["/Dest"][0] for link in reader.pages[0]["/Annots"]]
+            self.assertEqual(targets[-1], reader.pages[-1].indirect_reference)
 
-        self.assertIn("Runtime compile time | mean", pages[0])
-        self.assertIn("Compile-time initialization | mean", pages[0])
+        self.assertNotIn("Runtime compile time", pages[0])
+        self.assertIn("Compile-time initialization", pages[0])
+        self.assertIn("Mean summary", pages[0])
+        self.assertIn(compiler_id, pages[0])
+        self.assertNotIn("No constant initialization timings", pages[0])
         self.assertFalse(any("median" in page.lower() for page in pages))
         self.assertIn("MPFR accuracy", pages[0])
-        self.assertIn("P99 / max ULP", pages[-2])
-        self.assertIn("Methodology", pages[-1])
+        self.assertIn("Trigonometry", pages[0])
+        self.assertIn("P99 / max ULP", pages[-1])
+        labels = [f"ccm::sin({precision})\n{profile} inputs"
+                  for precision in ("float", "double") for profile in ("Common", "Hard")]
+        positions = [pages[-1].index(label) for label in labels]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn("Methodology", pages[1])
+
+    def test_report_rejects_non_clang_evidence(self):
+        capture = evidence([entry("ccmath_generic", 50)])
+        capture["compiler"] = "gcc 14.2.0"
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / f"report-{REPORT}.json").write_text(json.dumps(capture))
+            (root / "registration.json").write_text(json.dumps({"cases": list(registry(("ccmath_generic",)).values())}))
+            with self.assertRaisesRegex(ValueError, "one LLVM Clang version"):
+                generate([root], root / "benchmarks.pdf")

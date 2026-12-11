@@ -142,13 +142,17 @@ def main():
     parser.add_argument("--suite", choices=(*SUITE_TARGETS, "all"), default="all")
     parser.add_argument("--require-peer", action="store_true", help="Only time workloads with an external peer")
     parser.add_argument("--input-profile", choices=("all", "common", "hard"), default="all")
-    parser.add_argument("--provider-scope", choices=("peers", "gcem"), default="peers")
+    parser.add_argument("--provider-scope", choices=("peers", "gcem", "all"), default="peers")
     args = parser.parse_args()
     directory = args.directory.resolve()
-    jobs = plan(directory, args.suite, require_peer=args.require_peer, input_profile=args.input_profile,
-                provider_scope=args.provider_scope)
-    print(json.dumps([{"binary": binary, "filter": benchmark_filter(prefix), "scope": args.provider_scope}
-                      for binary, prefix in jobs]))
+    scopes = ("peers", "gcem") if args.provider_scope == "all" else (args.provider_scope,)
+    jobs = []
+    for scope in scopes:
+        batches = plan(directory, args.suite, require_peer=args.require_peer, input_profile=args.input_profile,
+                       provider_scope=scope)
+        jobs.extend({"binary": binary, "filter": benchmark_filter(prefix), "scope": scope} for binary, prefix in batches)
+
+    print(json.dumps(jobs))
 
 
 if __name__ == "__main__":
