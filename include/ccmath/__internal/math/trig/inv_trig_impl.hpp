@@ -357,7 +357,8 @@ namespace ccm::_internal::impl
 
 		if (x < static_cast<T>(0))
 		{
-			if (y >= static_cast<T>(0))
+			// Negative zero lies on the negative side of the branch cut.
+			if (!fp_bits_t(y).is_neg())
 			{
 				return angle + static_cast<T>(numbers::pi_v<T>);
 			}
