@@ -35,8 +35,8 @@ circuit("constexpr double pow_fast_reconstruct (" "return upper * exp2_hi_val ; 
         fa5670f9603d3e257b672d056a517878265ef00e6f799741a61b2ccc24594350)
 circuit("constexpr double pow_near_one (" "return pow_fast_reconstruct ( types :: exact_add ( head . hi , low ) , eps , sign , accepted ) ; }"
         5b115030a606198396c4a978311841225780a22d309a7a00700b8aa4cd543def)
-circuit("constexpr double pow_kernel (" "const bool small_fraction = k >= 2 && k <= 5 && n <= 63 ;"
-        03058ad0cdbe707f433a701a2558f337d1b56c40bd56d0e43c1f22bc0231398d)
+circuit("constexpr bool is_pow_near_one (" "const bool small_fraction = k >= 2 && k <= 5 && n <= 63 ;"
+        511ce3399ecc13f4e77dea6a92623d81e2037f70fa79b67ca91b4d08f707f146)
 
 # Only C++ numeric literals may reach a proof template or Sollya's parse().
 set(literal "[+-]?(0x[0-9a-fA-F]+(\\.[0-9a-fA-F]*)?[pP][+-]?[0-9]+|(0|[1-9][0-9]*)(\\.0+)?)")

@@ -679,13 +679,14 @@ namespace ccm::_internal::types
 		template <typename T>
 		constexpr std::enable_if_t<support::traits::ccm_is_integral_v<T> && !std::is_same_v<T, bool>, T> to() const
 		{
-			constexpr std::size_t T_SIZE = sizeof(T) * CHAR_BIT;   // Identify the size of the target type.
-			auto lo						 = static_cast<T>(val[0]); // Initialize the result with the first word of the BigInt.
+			using Accumulator			 = support::traits::ccm_make_unsigned_t<decltype(+T{})>;
+			constexpr std::size_t T_SIZE = sizeof(T) * CHAR_BIT;			 // Identify the size of the target type.
+			auto lo						 = static_cast<Accumulator>(val[0]); // Initialize the result with the first word of the BigInt.
 
 			// If the target size is less than or equal to the word size, return the initial value.
 			if constexpr (T_SIZE <= WORD_SIZE)
 			{
-				return lo;
+				return static_cast<T>(lo);
 			}
 
 			// Calculate the maximum number of words to process.
@@ -694,20 +695,20 @@ namespace ccm::_internal::types
 			// Combine the words into the result, shifting each word to its proper position.
 			for (std::size_t i = 1; i < MAX_COUNT; ++i)
 			{
-				lo += static_cast<T>(val[i]) << (WORD_SIZE * i);
+				lo |= static_cast<Accumulator>(val[i]) << (WORD_SIZE * i);
 			}
 
 			// If the BigInt is signed and the target size is greater than the BigInt size, sign-extend the result if the original value was negative.
 			if constexpr (Signed && (T_SIZE > Bits))
 			{
-				constexpr T MASK = (~T(0) << Bits);
+				constexpr Accumulator MASK = ~Accumulator{} << Bits;
 				if (is_neg())
 				{
 					lo |= MASK;
 				}
 			}
 
-			return lo;
+			return static_cast<T>(lo);
 		}
 
 		constexpr explicit operator bool() const

@@ -25,7 +25,7 @@ namespace ccm::test
 #else
 		constexpr bool use_builtin = _internal::builtin::has_runtime_pow<double> && _internal::support::fenv::is_errno_enabled();
 #endif
-		if (use_builtin && mode == FE_TONEAREST)
+		if (use_builtin && mode == FE_TONEAREST && !_internal::rt::pow_needs_near_one_kernel(x, y))
 		{
 			const auto platform = Bits(std::pow(x, y)).uintval();
 			EXPECT_TRUE(platform == Bits(down).uintval() || platform == Bits(up).uintval());

@@ -1059,12 +1059,21 @@ namespace ccm::_internal::gen::impl
 			return pow_fast_reconstruct(types::exact_add(head.hi, low), eps, sign, accepted);
 		}
 
+		[[nodiscard]] CCM_ATTR_CONST constexpr bool is_pow_near_one(double base, double exp) noexcept
+		{
+			using Bits			 = support::fp::FPBits<double>;
+			const auto magnitude = Bits(base).abs().uintval();
+			const auto exponent	 = Bits(exp).abs();
+			return exponent.is_finite() && exponent.uintval() >= Bits(POW_FAST_Y6_LIMIT * 0x1p-6).uintval() && magnitude >= Bits(1.0 - 0x1.1p-10).uintval() &&
+				   magnitude <= Bits(1.0 + 0x1.1p-10).uintval();
+		}
+
 		constexpr double pow_kernel(double base, double exp, std::uint64_t sign) noexcept // NOLINT(bugprone-exception-escape)
 		{
 			using FPBits_t = support::fp::FPBits<double>;
 
 			const double y6 = exp * 0x1.0p6;
-			if (FPBits_t(y6).abs().get_val() >= POW_FAST_Y6_LIMIT && base >= 1.0 - 0x1.1p-10 && base <= 1.0 + 0x1.1p-10 &&
+			if (is_pow_near_one(base, exp) &&
 				((builtin::target_cpu_has_fma && !support::is_constant_evaluated()) || support::fenv::get_rounding_mode() == CCM_FE_TONEAREST))
 			{
 				bool accepted	  = false;
