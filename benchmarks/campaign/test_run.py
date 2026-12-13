@@ -1,6 +1,7 @@
 import json
 import random
 import unittest
+from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -28,6 +29,32 @@ class BlockTests(unittest.TestCase):
         self.assertTrue(all(set(b["order"]) == names and len(b["order"]) == 2 for b in blocks))
         self.assertEqual(len({tuple(b["order"]) for b in blocks}), 2)
         self.assertEqual(groups[0]["contrasts"], [{"candidate": "ccmath_generic", "reference": "mpfr", "test": True}])
+
+    def test_balanced_positions_and_predecessors(self):
+        for size in range(1, 7):
+            with self.subTest(size=size):
+                groups = [{"cases": [{"name": (group, case)} for case in range(size)]} for group in range(size)]
+                cycle = size if size % 2 == 0 else 2 * size
+                blocks = schedule(groups, cycle + size - 1, random.Random(42))
+                orders = [b["order"] for b in blocks]
+                group_orders = [[group for group, _ in row[::size]] for row in orders]
+                case_orders = [[[case for group, case in row if group == index] for row in orders] for index in range(size)]
+                for rows in [group_orders, *case_orders]:
+                    for row in rows:
+                        self.assertCountEqual(row, range(size))
+                    for column in zip(*rows):
+                        self.assertEqual(set(Counter(column[:cycle]).values()), {cycle // size})
+                        counts = Counter(column)
+                        self.assertLessEqual(max(counts.values()) - min(counts.values()), 1)
+                    pairs = Counter(pair for row in rows[:cycle] for pair in zip(row, row[1:]))
+                    self.assertEqual(pairs, {(i, j): cycle // size for i in range(size) for j in range(size) if i != j})
+
+    def test_incompatible_cases_cannot_share_a_group(self):
+        for field in ("operation", "symbol", "input_types", "output_types", "channels"):
+            with self.subTest(field=field):
+                cases = [self.cases[0], {**self.cases[1], field: "different"}]
+                with self.assertRaisesRegex(ValueError, "signature"):
+                    group_cases({**self.model, "cases": cases}, self.inputs, None, None)
 
     def test_checkout_pow_contrasts(self):
         variants = ["ccmath_generic", "ccmath_public", "mpfr", "gcem", "amd_libm", "openlibm"]
@@ -88,6 +115,12 @@ class BlockTests(unittest.TestCase):
                                           ({"ftz": "true"}, rows), ({"dry_run": "true"}, rows),
                                           ({}, rows[:1]), ({}, rows[::-1]), ({}, rows * 2),
                                           ({}, [rows[0], {**rows[1], "error_occurred": True}]),
+                                          ({}, [rows[0], {**rows[1], "skip_message": "unavailable"}]),
+                                          ({}, [rows[0], {**rows[1], "error_message": "failed"}]),
+                                          ({}, [rows[0], {**rows[1], "repetitions": 2}]),
+                                          ({}, [rows[0], {**rows[1], "repetition_index": 1}]),
+                                          ({}, [rows[0], {**rows[1], "iterations": 1.5}]),
+                                          ({}, [rows[0], {**rows[1], "cpu_time": True}]),
                                           ({}, [rows[0], {**rows[1], "time_unit": "cycles"}]),
                                           ({}, [rows[0], {**rows[1], "real_time": 0}])):
                 with self.subTest(context=context, observations=observations), self.assertRaises(ValueError):

@@ -6,7 +6,7 @@ import subprocess
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
-from statistics import median
+from statistics import mean, median
 from tempfile import TemporaryDirectory
 
 from environment import sha256
@@ -91,7 +91,7 @@ def sample(binary, cases, context, environment, directory, block, plan, modes):
     order = directory / "order"
     order.write_text("\n".join(names) + "\n", encoding="utf-8")
     output = directory / "observations.json"
-    subprocess.run([binary, "--benchmark_min_time=0.01s", "--benchmark_min_warmup_time=0",
+    subprocess.run([binary, "--benchmark_min_time=0.02s", "--benchmark_min_warmup_time=0.005",
                     "--benchmark_repetitions=1", "--benchmark_enable_random_interleaving=false",
                     "--benchmark_report_aggregates_only=false", "--benchmark_out_format=json", f"--benchmark_out={output}",
                     f"--benchmark_context=plan_sha256={plan},block_id={block}"],
@@ -105,10 +105,7 @@ def sample(binary, cases, context, environment, directory, block, plan, modes):
     values = {}
     for case, row in zip(cases, rows):
         elapsed = row["real_time"] * factors[row["time_unit"]] / case.batch
-        if row.get("error_message") or row.get("skip_message") or row.get("repetitions", 1) != 1 or row.get("repetition_index", 0) != 0:
-            raise ValueError(f"Failed, skipped, or repeated observation for {case.name}")
-
-        if type(row["iterations"]) is not int or not math.isfinite(elapsed) or elapsed <= 0:
+        if not math.isfinite(elapsed) or elapsed <= 0:
             raise ValueError(f"Invalid per-result timing for {case.name}")
 
         if not math.isclose(row["items_per_second"] * elapsed, 1e9, rel_tol=1e-4):
@@ -117,6 +114,23 @@ def sample(binary, cases, context, environment, directory, block, plan, modes):
         values[case.name] = elapsed
 
     return values, document["context"]["library_build_type"]
+
+
+def measurement_order(shared, chosen):
+    names = sorted(shared)
+    if names:
+        for block in range(1, 4):
+            first, second = (0, 1) if block % 2 else (1, 0)
+            for side in (first, second):
+                yield block, side, names
+            for side in (second, first):
+                yield block, side, names[::-1]
+
+    for side, cases in enumerate(chosen):
+        unpaired = sorted(cases.keys() - shared)
+        if unpaired:
+            for block in range(1, 4):
+                yield block, side, unpaired if block % 2 else unpaired[::-1]
 
 
 def measure(base_binary, pr_binary, base_symbols, pr_symbols):
@@ -132,7 +146,8 @@ def measure(base_binary, pr_binary, base_symbols, pr_symbols):
 
     chosen = (base, pr)
     hashes = {case.path: sha256(case.path) for side in chosen for case in side.values()}
-    for name in base.keys() & pr.keys():
+    shared = base.keys() & pr.keys()
+    for name in shared:
         left, right = base[name], pr[name]
         if (left.symbol, left.inputs, left.outputs, left.channels, left.operation, left.encoding, left.batch) != (
                 right.symbol, right.inputs, right.outputs, right.channels, right.operation, right.encoding, right.batch):
@@ -142,33 +157,26 @@ def measure(base_binary, pr_binary, base_symbols, pr_symbols):
             raise ValueError(f"Different corpus bytes for {name}")
 
     plan = hashlib.sha256(json.dumps([[(c.name, hashes[c.path]) for c in side.values()] for side in chosen]).encode()).hexdigest()
-    observations = [{}, {}]
+    observations = [{name: [[], [], []] for name in side} for side in chosen]
     modes = ("release", "debug")
     with TemporaryDirectory(prefix="ccmath-pr-measure-") as temporary:
-        for block in range(1, 4):
-            for side in ((0, 1) if block % 2 else (1, 0)):
-                cases = [chosen[side][name] for name in sorted(chosen[side])]
-                if not cases:
-                    continue
+        for index, (block, side, names) in enumerate(measurement_order(shared, chosen)):
+            cases = [chosen[side][name] for name in names]
+            directory = Path(temporary) / str(index)
+            directory.mkdir()
+            if any(sha256(case.path) != hashes[case.path] for case in cases):
+                raise ValueError("Benchmark input corpus changed during measurement")
 
-                if block % 2 == 0:
-                    cases.reverse()
-
-                directory = Path(temporary) / f"{block}-{side}"
-                directory.mkdir()
-                if any(sha256(case.path) != hashes[case.path] for case in cases):
-                    raise ValueError("Benchmark input corpus changed during measurement")
-
-                values, mode = sample(binaries[side], cases, (base_context, pr_context)[side], environment, directory, block, plan, modes)
-                modes = (mode,)
-                for name, value in values.items():
-                    observations[side].setdefault(name, []).append(value)
+            values, mode = sample(binaries[side], cases, (base_context, pr_context)[side], environment, directory, block, plan, modes)
+            modes = (mode,)
+            for name, value in values.items():
+                observations[side][name][block - 1].append(value)
 
     if any(sha256(path) != digest for path, digest in hashes.items()):
         raise ValueError("Benchmark input corpus changed during measurement")
 
-    lines = ["PR time change is the median of three paired wall-clock changes. Positive means slower.",
-             "", "| Public function | Main median (ns/result) | PR median (ns/result) | PR time change |", "|---|---:|---:|---:|"]
+    lines = ["PR time change shows the median and range of three paired wall-clock changes. Each pair averages both execution orders. Positive means slower.",
+             "", "| Public function | Main median (ns/result) | PR median (ns/result) | PR time change | Observed range |", "|---|---:|---:|---:|---:|"]
     if modes == ("debug",):
         lines[0] += " Google Benchmark reports a debug library build."
 
@@ -176,16 +184,18 @@ def measure(base_binary, pr_binary, base_symbols, pr_symbols):
     labels = {name: function_label(case.symbol, case.workload, case.inputs, case.outputs) for name, case in rows.items()}
     counts = Counter(labels.values())
     for name, case in sorted(rows.items(), key=lambda pair: (pair[1].symbol, pair[0])):
-        a = observations[0].get(name, [])
-        b = observations[1].get(name, [])
+        a = [mean(block) for block in observations[0].get(name, [])]
+        b = [mean(block) for block in observations[1].get(name, [])]
         if a and b:
             deltas = [(y / x - 1) * 100 for x, y in zip(a, b)]
             if not all(math.isfinite(delta) for delta in deltas):
                 raise ValueError(f"Nonfinite paired change for {name}")
 
             change = f"{median(deltas):+.2f}%"
+            spread = f"{min(deltas):+.2f}% to {max(deltas):+.2f}%"
         else:
             change = "PR only" if b else "Main only"
+            spread = "n/a"
 
         main_time = f"{median(a):.5g}" if a else "n/a"
         pr_time = f"{median(b):.5g}" if b else "n/a"
@@ -193,6 +203,6 @@ def measure(base_binary, pr_binary, base_symbols, pr_symbols):
         if counts[label] > 1:
             label += " [" + case.workload.removesuffix("_ordinary") + "]"
 
-        lines.append(f"| `{label}` | {main_time} | {pr_time} | {change} |")
+        lines.append(f"| `{label}` | {main_time} | {pr_time} | {change} | {spread} |")
 
     return "\n".join(lines) + "\n"

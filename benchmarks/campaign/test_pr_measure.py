@@ -67,20 +67,37 @@ class PrMeasureTests(unittest.TestCase):
     def test_multiple_typed_cases_and_alternation(self):
         self.add_case(self.pr, "ccm::sin", "sin_new", "f64")
         report = measure(self.base, self.pr, {"ccm::sin", "ccm::cos"}, {"ccm::sin"})
-        self.assertEqual([(side, block) for side, block, names in self.calls],
-                         [(self.base, 1), (self.pr, 1), (self.pr, 2), (self.base, 2), (self.base, 3), (self.pr, 3)])
+        self.assertEqual(len(self.calls), 18)
+        for block in range(1, 4):
+            calls = [(side, names) for side, number, names in self.calls[:12] if number == block]
+            first, second = (self.base, self.pr) if block % 2 else (self.pr, self.base)
+            self.assertEqual([side for side, _ in calls], [first, second, second, first])
+            shared = calls[0][1]
+            self.assertEqual(len(shared), 2)
+            self.assertEqual(calls[1][1], shared)
+            self.assertEqual(calls[2][1], shared[::-1])
+            self.assertEqual(calls[3][1], shared[::-1])
         self.assertTrue(all(all("/ccmath_public/" in n for n in names) for _, _, names in self.calls))
-        self.assertTrue(all(len(names) == 3 for _, _, names in self.calls))
+        self.assertTrue(all(len(names) == 1 for _, _, names in self.calls[12:]))
         self.assertIn("ccm::sin(float)", report)
         self.assertIn("ccm::sin(double)", report)
         self.assertIn("Main only", report)
         self.assertIn("PR only", report)
         self.assertEqual(report.count("+10.00%"), 2)
 
+    def test_linear_drift_cancels_between_identical_revisions(self):
+        def drift(rows):
+            elapsed = 1 + len(self.calls)
+            return [dict(row, real_time=elapsed * 8, cpu_time=elapsed * 8, items_per_second=1e9 / elapsed) for row in rows]
+
+        self.rewrite = drift
+        report = measure(self.base, self.pr, {"ccm::cos"}, {"ccm::cos"})
+        self.assertIn("| 7.5 | 7.5 | +0.00% | +0.00% to +0.00% |", report)
+
     def test_paired_ratio_uses_block_pairs(self):
         self.times[self.pr] = [9, 1, 11]
         report = measure(self.base, self.pr, {"ccm::cos"}, {"ccm::cos"})
-        self.assertIn("| 10 | 9 | -89.00% |", report)
+        self.assertIn("| 10 | 9 | -89.00% | -90.00% to +800.00% |", report)
 
     def test_library_build_modes(self):
         self.modes[self.base] = self.modes[self.pr] = "debug"
@@ -94,6 +111,7 @@ class PrMeasureTests(unittest.TestCase):
     def test_missing_revision_or_empty_scope(self):
         report = measure(None, self.pr, set(), {"ccm::sin"})
         self.assertEqual(report.count("PR only"), 2)
+        self.assertEqual(report.count("PR only | n/a |"), 2)
         self.assertTrue(all(side == self.pr for side, _, _ in self.calls))
         self.assertIn("No affected", measure(None, None, set(), set()))
         with self.assertRaisesRegex(ValueError, "Missing native"):
