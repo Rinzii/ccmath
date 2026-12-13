@@ -1,0 +1,1 @@
+add_compile_definitions("CCM_BENCH_COMPILER=\"${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}\"")

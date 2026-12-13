@@ -24,4 +24,6 @@ set(CCM_BENCHMARK_FUNCTION "")
 
 find_package(benchmark CONFIG REQUIRED)
 add_subdirectory("${CCM_PR_SOURCE_DIR}" library EXCLUDE_FROM_ALL)
+
+include("${CCMATH_BENCH_ROOT}/cmake/BenchmarkEnvironment.cmake")
 add_subdirectory("${CCMATH_BENCH_ROOT}/src/standard" standard)
