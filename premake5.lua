@@ -91,7 +91,7 @@ local _ccmath_version_header = [==[
 #define CCMATH_VERSION_HPP
 
 #define CCMATH_VERSION_MAJOR 0
-#define CCMATH_VERSION_MINOR 3
+#define CCMATH_VERSION_MINOR 4
 #define CCMATH_VERSION_PATCH 0
 // MAJOR.MINOR.PATCH packed into one integer, up to 3 digits (0 to 999) per component.
 #define CCMATH_TO_VERSION(MAJOR, MINOR, PATCH) ((MAJOR) * 1000000 + (MINOR) * 1000 + (PATCH))
