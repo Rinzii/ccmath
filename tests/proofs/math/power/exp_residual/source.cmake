@@ -36,5 +36,5 @@ pin(${dd} "constexprDoubleDoubleexact_add(" "r.lo=b-t;returnr;}" d003cd938d4796b
 pin(${dd} "constexprDoubleDoubleexact_mult(" "returndekker_mult(a,b);}" 5c80790f53ddd9829cae8898e8d55f15f0934a53dfa8e7d760d14fd209f8e81f)
 pin(__internal/support/fp/nearest_integer.hpp "constexprdoublenearest_integer(" "returnx;}" 302f38170530ccc10b07099dc000c66b2346c9f344c3fda89acb266619675858)
 pin(__internal/support/poly_eval.hpp "constexprstd::enable_if_t<(sizeof(T)>sizeof(void*)),T>polyeval(" "structfp_helpers" b85f9c796f500fc5aa3f40efeb4455ca685531ee98c4e5d10af5b469eb2020d0)
-pin(${impl} "DoubleDoubley6_log2_x=quick_mult(y6,log2_x);" "constDoubleDoublepp=::ccm::_internal::support::polyeval(lo6," bbb8c5b0a81f177c9b661c7760ebc5d6e3caf9531c30906e48a808e4778fb093)
+pin(${impl} "DoubleDoubley6_log2_x=quick_mult(y6,log2_x);" "constDoubleDoublepp=pow_kernel_detail::compensated_horner<6>(lo6,POW_DD_EXP2_COEFFS);" 303e41233445d372383a98f2c6ba8cdefbd7475b671f3b230df4bedf182931f3)
 pin(${impl} "}returndd;}constdoublehm=" "constdoublelo6_sqr=lo6*lo6;" 30ef7ade9f513c1c0f7b9d15c9d041d031bc9c5e6d92406c29e1a0d44979b764)

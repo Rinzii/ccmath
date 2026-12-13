@@ -1,14 +1,20 @@
+from collections import defaultdict
 from copy import deepcopy
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
-from pypdf import PdfReader
+from matplotlib.figure import Figure
+from matplotlib.image import imread
+from matplotlib.text import Text
 
 from bencher_evidence import capture_identity, check_accuracy_cases, check_runtime_cases, validate_report
-from bencher_report import runtime_rows
-from report import generate, runtime_section
+from bencher_report import read_evidence, runtime_rows
+from report import markdown as report_markdown, registration_cases, render_sections, runtime_section
+from report_profiles import check_campaign
+from report_timing import GENERIC, grouped_figure, library_name, plt, report_groups, summary_figure, summary_inputs, time_change
 
 
 PROJECT = "ccmath"
@@ -18,6 +24,7 @@ COMMIT = "120e382d4c90bbdbe6bd3d848cb94b35972ce1fc"
 BRANCH = "ian/expand-benchmarks"
 CPUS = ["Intel(R) Xeon(R) Processor @ 3.20GHz (GenuineIntel)", "family 6, model 158, stepping 10", "4 vCPUs"]
 CLANG = "clang 18.1.3"
+GCC = "g++-13 13.3.0"
 
 
 def entry(provider, elapsed):
@@ -34,7 +41,8 @@ def entry(provider, elapsed):
 def evidence(entries, testbed="intel-v1", report_id=REPORT):
     return {
         "project": PROJECT, "job": JOB, "compiler": CLANG, "repetitions": 9, "cpus": CPUS,
-        "commit": COMMIT, "branch": BRANCH, "testbed": testbed, "kind": "runtime", "runUrl": None,
+        "commit": COMMIT, "branch": BRANCH, "testbed": testbed, "kind": "runtime",
+        "runUrl": "https://github.com/Rinzii/ccmath/actions/runs/48858433480/attempts/1",
         "expectedCases": [item["benchmark"]["name"] for item in entries],
         "report": {
             "uuid": report_id, "job": JOB, "adapter": "cpp_google", "parse_outcome": "parsed",
@@ -95,16 +103,32 @@ class BencherReportTests(unittest.TestCase):
         providers = ("ccmath_public", "ccmath_builtin", "ccmath_generic", "glibc_libm", "gcem")
         main = evidence([entry("ccmath_public", 1), entry("ccmath_builtin", 100),
                          entry("ccmath_generic", 200), entry("glibc_libm", 120)])
-        isolated = evidence([entry("gcem", 3000), entry("ccmath_builtin", 150)], "intel-v1-gcem")
+        isolated = evidence([entry("gcem", 3000), entry("ccmath_generic", 150), entry("ccmath_builtin", 80)], "intel-v1-gcem")
         for statistic, expected in (("median", 150), ("mean", 152)):
             groups = runtime_rows([main, isolated], registry(providers), statistic)
             variants = groups["f64", "sin_ordinary"]
-            self.assertNotIn("CCMath public API", variants)
+            self.assertEqual(set(variants), {"CCMath generic", "GNU libm", "GCEM"})
             self.assertEqual(variants["GCEM"]["matchedBaseline"], expected)
 
         del isolated["report"]["results"][0][1]
         groups = runtime_rows([main, isolated], registry(providers), "median")
         self.assertTrue(groups["f64", "sin_ordinary"]["GCEM"]["separateBatch"])
+
+    def test_saved_timing_groups_do_not_reuse_a_builtin_ratio(self):
+        group = {
+            "workload": "sin_ordinary", "precision": "f64", "referenceLibrary": "CCMath compiler builtin",
+            "variants": [{"library": "ccmath_builtin", "latency": 1}, {"library": "ccmath_generic", "latency": 5},
+                         {"library": "glibc_libm", "latency": 10}, {"library": "gcem", "latency": 25, "matchedBaseline": 2},
+                         {"library": "std::sin", "latency": 1}, {"library": "gcc_builtin", "latency": 1}],
+        }
+        source = {"measurement": "Runtime", "functions": [{"name": "ccm::sin", "groups": [group]}]}
+        groups = list(report_groups(source))
+        raw, ratios, _ = summary_inputs(groups, ["Common inputs"])
+        self.assertEqual(set(raw["Common inputs"]), {"CCMath generic", "GNU libm", "GCEM"})
+        self.assertEqual(ratios["Common inputs"], {"GNU libm": [2]})
+
+        del group["variants"][1]
+        self.assertEqual(list(report_groups(source)), [])
 
     def test_accuracy_payload_must_match_the_published_workload_counts(self):
         accuracy = {"cases": [{"sample_class": "hard", "workload": "sin_hard", "channel": "value", "count": 4096}]}
@@ -118,37 +142,148 @@ class BencherReportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "workload counts"):
             check_accuracy_cases(report, different)
 
-    def test_unified_pdf_links_to_methodology_and_mean_summary(self):
+    def render(self, root):
+        charts = []
+        savefig = Figure.savefig
+
+        def capture(figure, *args, **kwargs):
+            charts.append("\n".join(label.get_text() for label in figure.findobj(Text) if label.get_visible()))
+            savefig(figure, *args, **kwargs)
+
+        reports = read_evidence(root)
+        captures = defaultdict(list)
+        for item in reports:
+            captures[item["kind"]].append(item)
+
+        cases, batch_size = {}, None
+        if captures["runtime"]:
+            registered = json.loads((root / "registration.json").read_bytes())
+            cases = {row["name"]: row for row in registered["cases"]}
+            batch_size = registered.get("batch_size")
+
+        output = root / "report"
+        output.mkdir()
+        with patch.object(Figure, "savefig", capture):
+            sections = render_sections(captures, cases, batch_size, None, output)
+
+        markdown = report_markdown(reports, *sections)
+        self.assertTrue(markdown.startswith("# CCMath benchmarks\n"))
+        sections = markdown.split("\n### ")[1:]
+        for section in sections:
+            body = section.partition("\n## ")[0].rstrip()
+            self.assertTrue(body.endswith("[Back to top](#ccmath-benchmarks)"), body)
+
+        self.assertEqual(markdown.count("[Back to top]"), len(sections))
+        images = [line.split("](", 1)[1][:-1] for line in markdown.splitlines() if line.startswith("![")]
+        self.assertEqual(len(images), len(charts))
+        self.assertCountEqual(images, [path.relative_to(output).as_posix() for path in output.rglob("*.png")])
+        self.assertFalse(list(output.rglob("*.pdf")))
+
+        for image in images:
+            self.assertGreater(imread(output / image).size, 0)
+
+        for text in [markdown, *charts]:
+            self.assertNotIn("CCMath compiler builtin", text)
+            self.assertNotIn("ccmath_builtin", text)
+            self.assertNotIn("public API", text)
+            self.assertNotIn("median", text.lower())
+
+        return markdown, charts
+
+    def test_markdown_links_to_methodology_and_runtime_charts(self):
         providers = ("ccmath_public", "ccmath_builtin", "ccmath_generic", "glibc_libm")
         capture = evidence([entry(provider, value) for provider, value in zip(providers, (1, 200, 250, 180), strict=True)])
+        capture["runUrl"] = "https://github.com/Rinzii/ccmath/actions/runs/48858433480"
         with TemporaryDirectory() as directory:
             root = Path(directory)
             (root / f"report-{REPORT}.json").write_text(json.dumps(capture))
             (root / "registration.json").write_text(json.dumps({"cases": list(registry(providers).values())}))
-            pdf = root / "benchmarks.pdf"
-            generate([root], pdf)
-            reader = PdfReader(pdf)
-            pages = [page.extract_text() for page in reader.pages]
-            targets = [link.get_object()["/Dest"][0] for link in reader.pages[0]["/Annots"]]
-            self.assertEqual(targets, [reader.pages[index].indirect_reference for index in (1, 3, 2)])
+            markdown, (summary, timing) = self.render(root)
 
-        self.assertEqual(len(pages), 4)
-        self.assertIn("Runtime", pages[0])
-        self.assertIn("Mean summary", pages[0])
-        self.assertIn("sin", pages[0])
-        self.assertIn("No constant initialization timings", pages[0])
-        self.assertIn("Methodology", pages[1])
-        self.assertIn("2026120500", pages[1])
-        self.assertIn("Common inputs sample", pages[1])
-        self.assertIn("Hard inputs stress", pages[1])
-        self.assertIn("Mean of 9 repetitions", pages[2])
-        self.assertIn("202\n", pages[2])
-        self.assertIn("Benchmark means", pages[3])
-        self.assertIn("Lower is better", pages[2])
-        self.assertIn(CLANG, pages[2])
-        self.assertIn("3.20GHz", pages[2])
-        self.assertFalse(any("public API" in page for page in pages))
-        self.assertFalse(any("median" in page.lower() for page in pages))
+        self.assertIn("[Runtime](#runtime)", markdown)
+        self.assertIn("![Runtime means](runtime-means.png)", markdown)
+        index = markdown.split("## Runtime\n")[0]
+        self.assertIn(f"[GitHub Actions run]({capture['runUrl']})", index)
+        self.assertIn("## Index", index)
+        self.assertIn("| Function | Runtime |", index)
+        self.assertIn("| sin | [Common](#runtime-for-sin) |", index)
+        self.assertNotIn("#compile-time-initialization-for-sin", index)
+        self.assertIn("### Runtime for sin", markdown)
+        self.assertIn("(runtime/sin.png)", markdown)
+        self.assertIn(f"/reports/{REPORT})", markdown)
+        self.assertIn("No constant initialization timings", markdown)
+        self.assertIn("[Methodology](#methodology)", markdown)
+        self.assertIn("## Methodology", markdown)
+        self.assertIn("2026120500", markdown)
+        self.assertIn("Common inputs sample", markdown)
+        self.assertIn("Hard inputs stress", markdown)
+        self.assertIn("worst-case", markdown)
+        self.assertNotIn("worst-case", summary)
+        self.assertIn("Benchmark means", summary)
+        self.assertNotIn("repetitions", timing)
+        self.assertNotIn("builtin", timing.lower())
+        self.assertNotIn("builtin", summary.lower())
+        self.assertIn("252.00\n", timing)
+        self.assertIn("Batch time (ns)", timing)
+        self.assertNotIn("%", timing)
+        self.assertIn("Lower is better", timing)
+        self.assertNotIn(CLANG, timing)
+        self.assertNotIn("3.20GHz", timing)
+
+    def test_summary_uses_only_measured_panels_and_omits_notes(self):
+        providers = ("ccmath_generic", "glibc_libm")
+        capture = evidence([entry(provider, elapsed) for provider, elapsed in zip(providers, (30, 20), strict=True)])
+        runtime = runtime_section(registry(providers), [capture])
+        for measurement, unit in (("Runtime", "ns"), ("Compile-time initialization", "ms")):
+            source = dict(runtime, measurement=measurement, unit=unit, cutoff=10)
+            figure = summary_figure(source, list(report_groups(source)))
+            self.addCleanup(plt.close, figure)
+            figure.canvas.draw()
+            captions = {text.get_text(): text for text in figure.texts}
+            self.assertEqual(set(captions), {"Benchmark means", "Lower is better", "Common inputs"})
+            self.assertEqual(len(figure.axes), 2)
+            self.assertIn("27\nn=2", [label.get_text() for label in figure.axes[0].texts])
+            self.assertIn(unit, figure.axes[0].get_ylabel())
+            renderer = figure.canvas.get_renderer()
+            bounds = [text.get_window_extent(renderer) for text in figure.texts]
+            bounds.extend(axis.get_tightbbox(renderer) for axis in figure.axes)
+            for index, box in enumerate(bounds):
+                self.assertTrue(figure.bbox.contains(*box.min) and figure.bbox.contains(*box.max))
+                self.assertFalse(any(box.overlaps(other) for other in bounds[:index]))
+
+    def test_four_paired_peers_have_distinct_colors_and_fit(self):
+        libraries = [GENERIC, "glibc_libm", "llvm_libc", "arm_libm", "core_math"]
+        variants = {library_name(name): {"library": library_name(name), "latency": i, "changeInterval": [-2, 2]}
+                    for i, name in enumerate(libraries, 1)}
+        workloads = [(label, GENERIC, variants) for label in ("Ordinary", "Wide range", "Large exponents", "Integer exponents")]
+        source = {"measurement": "Runtime", "unit": "ns", "timingLabel": "ns / call"}
+        figure = grouped_figure(source, "Generic pow", [("Common inputs", workloads)])
+        self.addCleanup(plt.close, figure)
+        figure.canvas.draw()
+        colors = [bar.get_facecolor() for bar in figure.axes[0].patches[:5]]
+        self.assertEqual(len(set(colors)), 5)
+        self.assertEqual(colors, [handle.get_facecolor() for handle in figure.legends[0].legend_handles])
+        self.assertEqual({text.get_text() for text in figure.legends[0].texts},
+                         {GENERIC, "GNU libm", "LLVM libm", "Arm Optimized Routines", "CORE-MATH"})
+        boxes = [figure.legends[0].get_window_extent(), figure.axes[0].get_tightbbox(figure.canvas.get_renderer())]
+        boxes.extend(label.get_window_extent() for label in figure.texts)
+        for index, box in enumerate(boxes):
+            self.assertTrue(figure.bbox.contains(*box.min) and figure.bbox.contains(*box.max))
+            self.assertFalse(any(box.overlaps(other) for other in boxes[:index]))
+
+    def test_missing_generic_does_not_fall_back_to_old_builtin_measurements(self):
+        providers = ("ccmath_builtin", "glibc_libm")
+        capture = evidence([entry(provider, 50) for provider in providers])
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / f"report-{REPORT}.json").write_text(json.dumps(capture))
+            (root / "registration.json").write_text(json.dumps({"cases": list(registry(providers).values())}))
+            markdown, charts = self.render(root)
+
+        self.assertIn("No chartable comparisons", markdown)
+        self.assertNotIn("CCMath generic", markdown)
+        self.assertNotIn("## Index", markdown)
+        self.assertEqual(charts, [])
 
     def test_runtime_ignores_dedicated_pow_and_legacy_suites(self):
         entries = []
@@ -184,19 +319,69 @@ class BencherReportTests(unittest.TestCase):
         self.assertEqual([group["workload"] for group in groups],
                          ["sin_f32_ordinary", "sin_f32_hard", "sin_f64_ordinary", "sin_f64_hard"])
 
-    def test_unified_pdf_includes_compiler_and_accuracy_sections(self):
-        compiler_id = "clang++-18 18.1.3"
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / f"report-{REPORT}.json").write_text(json.dumps(evidence(entries)))
+            (root / "registration.json").write_text(json.dumps({"batch_size": 4, "cases": list(standard.values())}))
+            markdown, (_, timing) = self.render(root)
+
+        self.assertIn("| sin | [Common and hard](#runtime-for-sin) |", markdown)
+        self.assertEqual(markdown.count("(runtime/sin.png)"), 1)
+        self.assertIn("nanoseconds per call", markdown)
+        self.assertEqual(timing.count("ns / call"), 2)
+        self.assertEqual(timing.count("float sin(float)"), 2)
+        self.assertEqual(timing.count("double sin(double)"), 2)
+        self.assertLess(timing.index("Common inputs"), timing.index("Hard inputs"))
+        self.assertEqual(timing.splitlines().count("10.50"), 8)
+        self.assertNotIn("%", timing)
+
+    def test_gcem_panel_uses_its_own_timed_reference(self):
+        providers = ("ccmath_generic", "glibc_libm", "gcem")
+        main = evidence([entry("ccmath_generic", 398), entry("glibc_libm", 198)])
+        isolated = evidence([entry("ccmath_generic", 98), entry("gcem", 498)], "intel-v1-gcem",
+                            "01a262b1-c376-7075-b54a-8d8c7eee6ab6")
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            for capture in (main, isolated):
+                (root / f"report-{capture['report']['uuid']}.json").write_text(json.dumps(capture))
+            (root / "registration.json").write_text(json.dumps({"batch_size": 10, "cases": list(registry(providers).values())}))
+            markdown, (_, timing) = self.render(root)
+
+        for capture in (main, isolated):
+            self.assertIn(f"/reports/{capture['report']['uuid']})", markdown)
+        self.assertIn("GCEM batch", timing)
+        self.assertNotIn("%", timing)
+        for label in ("40.00", "20.00", "10.00", "50.00"):
+            self.assertIn(label, timing.splitlines())
+
+        self.assertEqual(time_change({"latency": 4}, {"latency": 5, "separateBatch": True})[0], "-")
+        self.assertEqual(time_change({"latency": 4}, None)[0], "-")
+
+    def test_invalid_batch_sizes_and_duplicate_registrations(self):
+        for size in (0, -1, None, True, 3.5):
+            with self.subTest(size=size), self.assertRaisesRegex(ValueError, "batch_size"):
+                registration_cases({"batch_size": size, "cases": []})
+
+        cases = list(registry(("ccmath_generic",)).values())
+        with self.assertRaisesRegex(ValueError, "Duplicate runtime registration"):
+            registration_cases({"batch_size": 4096, "cases": cases * 2})
+
+    def test_markdown_includes_compiler_and_accuracy_charts(self):
         compile_entries = []
         for mode in ("runtime", "constant-init"):
-            for implementation, value in (("ccmath_generic", 60_000_000), ("gcem", 50_000_000), ("control", 5_000_000)):
+            for implementation, value in (("ccmath_generic", 60_000_000), ("ccmath_builtin", 1_000_000),
+                                          ("gcc_builtin", 12_000_000), ("gcem", 50_000_000), ("control", 5_000_000)):
                 row = entry(implementation, value)
                 row["benchmark"]["name"] = f"compile/{mode}/sin"
-                row["variant"]["parameters"] = {"compiler": compiler_id, "implementation": implementation, "inputs": 64}
+                row["variant"]["parameters"] = {"compiler": GCC, "implementation": implementation, "inputs": 64}
+                if implementation == "ccmath_generic":
+                    row["variant"]["parameters"]["gcc_builtin_supported"] = "yes"
+
                 compile_entries.append(row)
 
-        compiler = evidence(compile_entries, "intel-v1-compile-clang")
+        compiler = evidence(compile_entries, "intel-v1-compile-gcc")
         compiler["kind"] = "compile"
-        compiler["compiler"] = compiler_id
+        compiler["compiler"] = GCC
         compiler["repetitions"] = 7
         compiler["report"]["adapter"] = "json"
 
@@ -208,7 +393,7 @@ class BencherReportTests(unittest.TestCase):
                 cases.append({
                     "function": "ccm::sin", "operation": "sin", "family": "trig", "precision": precision,
                     "workload": workload, "sample_class": profile, "channel": "value",
-                    "count": 4096, "input_types": [precision], "providers": [{"id": "ccmath_generic"}],
+                    "count": 4096, "input_types": [precision], "providers": [{"id": "ccmath_generic"}, {"id": "ccmath_builtin"}],
                     "pairs": [{"left": "mpfr", "right": "ccmath_generic", "p99_ulp": 1, "max_ulp": 4,
                                "ulp_distance_counts": {"1": 7, "2-15": 2, "16+": 0},
                                "nonfinite_class_mismatches": 0, "signed_zero_mismatches": 0}],
@@ -226,34 +411,50 @@ class BencherReportTests(unittest.TestCase):
             root = Path(directory)
             for capture in (compiler, accuracy):
                 (root / f"report-{capture['report']['uuid']}.json").write_text(json.dumps(capture))
-            pdf = root / "benchmarks.pdf"
-            generate([root], pdf)
-            reader = PdfReader(pdf)
-            pages = [page.extract_text() for page in reader.pages]
-            targets = [link.get_object()["/Dest"][0] for link in reader.pages[0]["/Annots"]]
-            self.assertEqual(targets[-1], reader.pages[-1].indirect_reference)
+            markdown, (summary, timing, heatmap) = self.render(root)
 
-        self.assertNotIn("Runtime compile time", pages[0])
-        self.assertIn("Compile-time initialization", pages[0])
-        self.assertIn("Mean summary", pages[0])
-        self.assertIn(compiler_id, pages[0])
-        self.assertNotIn("No constant initialization timings", pages[0])
-        self.assertFalse(any("median" in page.lower() for page in pages))
-        self.assertIn("MPFR accuracy", pages[0])
-        self.assertIn("Trigonometry", pages[0])
-        self.assertIn("P99 / max ULP", pages[-1])
+        self.assertNotIn("Runtime compile time", markdown)
+        index = markdown.split("## Compile-time initialization\n")[0]
+        self.assertIn("| Function | Compile-time initialization | MPFR accuracy |", index)
+        self.assertIn("| sin | [Common](#compile-time-initialization-for-sin) | [Trigonometry](#trigonometry) |", index)
+        self.assertIn("## Compile-time initialization", markdown)
+        self.assertIn("(constant-initialization-means.png)", markdown)
+        self.assertIn("(constant-initialization/sin.png)", markdown)
+        self.assertNotIn("%", timing)
+        self.assertIn("+55.00 ms", timing)
+        self.assertIn("+45.00 ms", timing)
+        self.assertIn("GCC 13.3.0", markdown)
+        self.assertIn("LLVM Clang 18.1.3", markdown)
+        self.assertIn("GCC builtin", timing)
+        self.assertIn("GCC\nbuiltin", summary)
+        self.assertIn("GCC builtin vs control", timing)
+        self.assertIn("+7.00 ms", timing)
+        self.assertNotIn("GCC builtin", heatmap)
+        self.assertNotIn(GCC, summary)
+        self.assertNotIn(GCC, timing)
+        self.assertNotIn("No constant initialization timings", markdown)
+        self.assertIn("## MPFR accuracy", markdown)
+        self.assertIn("### Trigonometry", markdown)
+        self.assertIn("[Trigonometry](#trigonometry)", markdown)
+        self.assertIn("(accuracy/trigonometry-1.png)", markdown)
+        self.assertIn("P99 / max ULP", heatmap)
+        self.assertIn("Lower is better", heatmap)
+        self.assertNotIn("nearest-even", heatmap)
+        self.assertNotIn("practical target", heatmap)
         labels = [f"ccm::sin({precision})\n{profile} inputs"
                   for precision in ("float", "double") for profile in ("Common", "Hard")]
-        positions = [pages[-1].index(label) for label in labels]
+        positions = [heatmap.index(label) for label in labels]
         self.assertEqual(positions, sorted(positions))
-        self.assertIn("Methodology", pages[1])
+        self.assertIn("## Methodology", markdown)
 
-    def test_report_rejects_non_clang_evidence(self):
+    def test_only_initialization_accepts_gcc_evidence(self):
         capture = evidence([entry("ccmath_generic", 50)])
-        capture["compiler"] = "gcc 14.2.0"
-        with TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / f"report-{REPORT}.json").write_text(json.dumps(capture))
-            (root / "registration.json").write_text(json.dumps({"cases": list(registry(("ccmath_generic",)).values())}))
-            with self.assertRaisesRegex(ValueError, "one LLVM Clang version"):
-                generate([root], root / "benchmarks.pdf")
+        profiles = dict(capture, architecture="x64", platform="Linux")
+        compiler = dict(capture, kind="compile", compiler=GCC, testbed="intel-v1-compile-gcc")
+        check_campaign(profiles, compiler)
+
+        for change in ({"compiler": CLANG}, {"compiler": "g++-13 12.2.0"}, {"compiler": "g++-13 13.unknown"},
+                       {"compiler": "g++-13 13.3.0-beta"}, {"testbed": "intel-v1-compile-clang"}, {"kind": "runtime"},
+                       {"kind": "accuracy"}, {"commit": "0" * 40}):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "different campaign"):
+                check_campaign(profiles, compiler | change)

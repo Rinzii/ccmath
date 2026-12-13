@@ -1,6 +1,11 @@
 {
   "backends": {
-    "std": {
+    "glibc_libm": {
+      "kind": "runtime_baseline",
+      "accuracy": false,
+      "compile_probe": false
+    },
+    "llvm_libc": {
       "kind": "runtime_baseline",
       "accuracy": false,
       "compile_probe": false

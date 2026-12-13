@@ -10,7 +10,7 @@ import gmpy2
 
 from accuracy_math import evaluate_with
 from accuracy_types import BinaryFormat, FORMATS, IntegerFormat, wire_format
-from public_api import check_math_scope, expected_coverage, reference_signatures, timing_libraries
+from public_api import NATIVE_LIBRARIES, check_math_scope, expected_coverage, reference_signatures, timing_libraries
 
 ARITY = {"pow": 2, "add": 2, "abs": 1, "fdim": 2, "fma": 3, "sqrt": 1, "trunc": 1}
 POW_WORKLOADS = {"ordinary", "large_exponents", "wide_range", "integer_exponents", "fixed_3", "fixed_7",
@@ -209,7 +209,7 @@ def pow_providers(cases, libraries):
         if not libraries and variant not in {"ccmath_public", "ccmath_generic"}:
             raise ValueError(f"Unexpected {variant} in a CCMath-only pow campaign")
         library = "gcem" if variant == "gcem_integer" else variant
-        if library in {"mpfr", "amd_libm", "openlibm", "boost_math", "gcem"} and library not in libraries:
+        if library in ("mpfr", *NATIVE_LIBRARIES, "boost_math", "gcem") and library not in libraries:
             raise ValueError(f"Undeclared {variant} pow timing provider")
         if library in libraries:
             symbol, owner = case.get("source_symbol"), case.get("source_library")

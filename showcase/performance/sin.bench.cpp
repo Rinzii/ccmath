@@ -1,13 +1,15 @@
+#include "backends/libm_backend.hpp"
 #include "bench/bench_common.hpp"
 
 #include <benchmark/benchmark.h>
 
 namespace
 {
-	static void BM_sin_std(benchmark::State & state)
-	{
-		ccm::showcase::bench::register_random_doubles(state, ccm::showcase::backends::std_lib::eval_sin);
-	}
+	using ccm::bench::external::Provider;
+	using ccm::showcase::backends::register_libm;
+
+	const auto * const glibc_libm = register_libm(Provider::glibc_libm, "sin");
+	const auto * const llvm_libc  = register_libm(Provider::llvm_libc, "sin");
 
 	static void BM_sin_ccmath_public(benchmark::State & state)
 	{
@@ -31,14 +33,8 @@ namespace
 		ccm::showcase::bench::register_random_doubles(state, ccm::showcase::backends::ccmath_sin_runtime_simd::eval);
 	}
 	*/
-
-	static void BM_sin_ccmath_builtin(benchmark::State & state)
-	{
-		ccm::showcase::bench::register_random_doubles(state, ccm::showcase::backends::ccmath_sin_runtime_builtin::eval);
-	}
 } // namespace
 
-BENCHMARK(BM_sin_std)->Name("sin/std")->RangeMultiplier(2)->Range(8, 8 << 10)->Complexity();
 BENCHMARK(BM_sin_ccmath_public)->Name("sin/ccmath/public_default")->RangeMultiplier(2)->Range(8, 8 << 10)->Complexity();
 BENCHMARK(BM_sin_ccmath_generic)->Name("sin/ccmath/generic_gen")->RangeMultiplier(2)->Range(8, 8 << 10)->Complexity();
 BENCHMARK(BM_sin_ccmath_rt)->Name("sin/ccmath/runtime_rt")->RangeMultiplier(2)->Range(8, 8 << 10)->Complexity();
@@ -46,6 +42,5 @@ BENCHMARK(BM_sin_ccmath_rt)->Name("sin/ccmath/runtime_rt")->RangeMultiplier(2)->
 /*
 BENCHMARK(BM_sin_ccmath_simd)->Name("sin/ccmath/runtime_simd")->RangeMultiplier(2)->Range(8, 8 << 10)->Complexity();
 */
-BENCHMARK(BM_sin_ccmath_builtin)->Name("sin/ccmath/runtime_builtin")->RangeMultiplier(2)->Range(8, 8 << 10)->Complexity();
 
 BENCHMARK_MAIN();

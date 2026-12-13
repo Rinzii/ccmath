@@ -4,17 +4,9 @@ set -euo pipefail
 layout=$1
 bundle=$2
 gcem="$RUNNER_TEMP/gcem"
-archive="$RUNNER_TEMP/gcem.tar.gz"
-
-mkdir -p "$gcem"
-curl --fail --silent --show-error --location --retry 3 \
-  https://codeload.github.com/kthohr/gcem/tar.gz/012ae73c6d0a2cb09ffe86475f5c6fba3926e200 \
-  --output "$archive"
-printf '%s  %s\n' 34ab0ee87a9eb26d3087fa9b49c2572ea8ee03db0c9705b83648301a3a3fc172 "$archive" | sha256sum -c -
-tar --extract --gzip --file "$archive" --strip-components=1 --directory "$gcem"
 
 base=docker://docker.io/library/ubuntu@sha256:b7521181b30c566b297c6b60a0a59124213353c05552c67c76285ffef2866486
-clang_package=$(dpkg-query -W -f='${Version}' clang-18)
+gcc_package=$(dpkg-query -W -f='${Version}' g++-13)
 rootfs="$bundle/rootfs"
 
 skopeo --override-os linux --override-arch amd64 copy --format oci "$base" "oci:$layout:benchmarks"
@@ -23,7 +15,7 @@ sudo umoci unpack --image "$layout:benchmarks" "$bundle"
 sudo unshare --mount --propagation private bash -c '
   set -euo pipefail
   rootfs=$1
-  clang_package=$2
+  gcc_package=$2
   resolver="$rootfs/etc/resolv.conf"
   original="$rootfs/../resolv.conf.original"
   if [[ -L $resolver ]]; then
@@ -36,15 +28,15 @@ sudo unshare --mount --propagation private bash -c '
   export DEBIAN_FRONTEND=noninteractive
   chroot "$rootfs" apt-get update -qq
   chroot "$rootfs" apt-get install -y --no-install-recommends -o Dpkg::Use-Pty=0 \
-    "clang-18=$clang_package" python3
-  chroot "$rootfs" /usr/bin/clang++-18 --version
+    "g++-13=$gcc_package" python3
+  chroot "$rootfs" /usr/bin/g++-13 --version
   printf "%s\n" "#include <array>" |
-    chroot "$rootfs" /usr/bin/clang++-18 -std=c++20 -x c++ -fsyntax-only -
+    chroot "$rootfs" /usr/bin/g++-13 -std=c++20 -x c++ -fsyntax-only -
   umount "$resolver"
   if [[ -L $original ]]; then
     mv -T "$original" "$resolver"
   fi
-' bash "$rootfs" "$clang_package"
+' bash "$rootfs" "$gcc_package"
 
 source_dir="$rootfs/opt/ccmath"
 sudo install -d -m 1777 "$rootfs/tmp"

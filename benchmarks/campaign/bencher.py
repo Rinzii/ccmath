@@ -6,14 +6,16 @@ from pathlib import Path
 import subprocess
 
 from environment import SUITE_TARGETS
+from public_api import NATIVE_LIBRARIES
 
 
 CASES_PER_JOB = 128
 GCEM_CASES_PER_JOB = 96
+RUNTIME_REPETITIONS = 9
+COMPILE_REPETITIONS = 7
 GCEM_PROVIDERS = {"gcem", "gcem_integer"}
 HARD_POW_PROFILES = {"large_exponents", "wide_range"}
-PEER_PROVIDERS = {"amd_libm", "boost_math", "core_math", "glibc_libm", "intel_libm", "llvm_libc", "musl", "openlibm",
-                  "libmvec_sse2", "libmvec_avx2", "libmvec_avx512"}
+PEER_PROVIDERS = {*NATIVE_LIBRARIES, "boost_math", "libmvec_sse2", "libmvec_avx2", "libmvec_avx512"}
 FILTER_ESCAPES = str.maketrans({char: "\\" + char for char in r"\.^$*+?{}[|()"})
 
 
@@ -74,6 +76,21 @@ def batches(names, profiles, provider_scope):
             yield tuple(prefixes), selected
 
 
+def selected_cases(names, provider_scope, require_peer=False):
+    if provider_scope == "gcem":
+        baselines = {"ccmath_public", "ccmath_generic"}
+        providers = GCEM_PROVIDERS | baselines
+        eligible = [name for name in names if name.rsplit("/", 2)[1] in providers]
+        eligible = paired_cases(eligible, GCEM_PROVIDERS) & paired_cases(eligible, baselines)
+    else:
+        excluded = GCEM_PROVIDERS | {"ccmath_builtin"}
+        eligible = [name for name in names if name.rsplit("/", 2)[1] not in excluded]
+        if require_peer:
+            eligible = paired_cases(eligible, PEER_PROVIDERS)
+
+    return eligible
+
+
 def plan(directory, suite, require_peer=False, input_profile="all", provider_scope="peers"):
     if suite != "all":
         binaries = [directory / SUITE_TARGETS[suite]]
@@ -103,16 +120,7 @@ def plan(directory, suite, require_peer=False, input_profile="all", provider_sco
 
             continue
 
-        if provider_scope == "gcem":
-            baselines = {"ccmath_public", "ccmath_builtin", "ccmath_generic"}
-            providers = GCEM_PROVIDERS | baselines
-            eligible = [name for name in names if name.rsplit("/", 2)[1] in providers]
-            eligible = paired_cases(eligible, GCEM_PROVIDERS) & paired_cases(eligible, baselines)
-        else:
-            eligible = [name for name in names if name.rsplit("/", 2)[1] not in GCEM_PROVIDERS]
-            if require_peer:
-                eligible = paired_cases(eligible, PEER_PROVIDERS)
-
+        eligible = selected_cases(names, provider_scope, require_peer)
         profiles = {name: workload_profile(name) for name in eligible}
         if input_profile != "all":
             profiles = {name: profile for name, profile in profiles.items() if profile == input_profile}
@@ -136,6 +144,23 @@ def plan(directory, suite, require_peer=False, input_profile="all", provider_sco
     return jobs
 
 
+def runtime_arguments():
+    return ["--benchmark_min_time=0.05s", "--benchmark_min_warmup_time=0.01",
+            f"--benchmark_repetitions={RUNTIME_REPETITIONS}", "--benchmark_enable_random_interleaving=true",
+            "--benchmark_display_aggregates_only=true"]
+
+
+def jobs(directory, suite, require_peer=False, input_profile="all", provider_scope="all"):
+    scopes = ("peers", "gcem") if provider_scope == "all" else (provider_scope,)
+    scheduled = []
+    for scope in scopes:
+        for binary, prefix in plan(directory, suite, require_peer, input_profile, scope):
+            scheduled.append({"binary": binary, "filter": benchmark_filter(prefix), "scope": scope,
+                              "arguments": runtime_arguments(), "repetitions": RUNTIME_REPETITIONS})
+
+    return scheduled
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("directory", type=Path)
@@ -144,15 +169,8 @@ def main():
     parser.add_argument("--input-profile", choices=("all", "common", "hard"), default="all")
     parser.add_argument("--provider-scope", choices=("peers", "gcem", "all"), default="peers")
     args = parser.parse_args()
-    directory = args.directory.resolve()
-    scopes = ("peers", "gcem") if args.provider_scope == "all" else (args.provider_scope,)
-    jobs = []
-    for scope in scopes:
-        batches = plan(directory, args.suite, require_peer=args.require_peer, input_profile=args.input_profile,
-                       provider_scope=scope)
-        jobs.extend({"binary": binary, "filter": benchmark_filter(prefix), "scope": scope} for binary, prefix in batches)
 
-    print(json.dumps(jobs))
+    print(json.dumps(jobs(args.directory.resolve(), args.suite, args.require_peer, args.input_profile, args.provider_scope)))
 
 
 if __name__ == "__main__":

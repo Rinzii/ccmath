@@ -86,6 +86,24 @@ TYPED_TEST(CcmathFmanipTests, LdexpSpecialValues)
 	ccm::test::ExpectSameAsStd(ccm_nan, std_nan);
 }
 
+TYPED_TEST(CcmathFmanipTests, LdexpNormalBoundaries)
+{
+	using Limits = std::numeric_limits<TypeParam>;
+	using ccm::_internal::support::helpers::internal_ldexp;
+	constexpr TypeParam low	 = Limits::min() * static_cast<TypeParam>(1.5);
+	constexpr TypeParam high = Limits::max() / static_cast<TypeParam>(2);
+
+	for (const int mode : ccm::test::kCcmathRoundingModes)
+	{
+		const ccm::test::ScopedRoundingMode rounding(mode);
+		ASSERT_TRUE(rounding.active());
+		EXPECT_EQ(internal_ldexp(-high, 1), -Limits::max());
+		EXPECT_EQ(internal_ldexp(static_cast<TypeParam>(-1.5), Limits::min_exponent - 1), -low);
+		EXPECT_EQ(internal_ldexp(Limits::denorm_min(), Limits::digits - 1), Limits::min());
+		EXPECT_EQ(internal_ldexp(-Limits::min(), 1 - Limits::digits), -Limits::denorm_min());
+	}
+}
+
 TYPED_TEST(CcmathFmanipTests, LdexpRangeRounding)
 {
 	using Limits = std::numeric_limits<TypeParam>;

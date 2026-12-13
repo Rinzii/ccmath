@@ -7,6 +7,7 @@ ccm_add_headers(
         int128_types.hpp
         normalized_float.hpp
         number_pair.hpp
+        optional.hpp
         sign.hpp
         triple_double.hpp
 )

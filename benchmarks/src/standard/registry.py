@@ -177,30 +177,11 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True, *, gcem=
                 "namespace ccm::bench::standard {",
                 '[[maybe_unused]] static constexpr const char *tokens[] = {"", "0", "1", "42"};']
         for row in rows:
-            def emit(variant, body, prelude=(), *, builtin_operation=None):
-                function = f"measure_{row['name']}_{variant}"
-                kernel_variant = variant + "_impl" if builtin_operation else variant
-                declaration, implementation = write_kernel(row, kernel_variant, body, prelude)
-                if builtin_operation:
-                    builtin_type = CPP_TYPES[row["outputs"][0]]
-                    declaration = f"extern const Kernel {function};"
-                    implementation = "\n".join([
-                        "template <typename T>",
-                        implementation,
-                        "",
-                        f"extern constinit const Kernel {function} = []<typename T>() -> Kernel {{",
-                        f"    if constexpr (ccm::_internal::builtin::has_runtime_{builtin_operation}<T>) {{",
-                        f"        return {function}_impl<T>;",
-                        "    }",
-                        "",
-                        "    return nullptr;",
-                        f"}}.template operator()<{builtin_type}>();",
-                        "",
-                    ])
-
+            def emit(variant, body, prelude=()):
+                declaration, implementation = write_kernel(row, variant, body, prelude)
                 declarations.append(declaration)
                 text.append(implementation)
-                return function
+                return f"measure_{row['name']}_{variant}"
 
             kernels = [emit("ccmath_public", [row["ccm"]])]
             def specs(types):
@@ -245,16 +226,11 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True, *, gcem=
                 result = row["outputs"][0]
                 arguments = ", ".join(var if typ == result else f"static_cast<{CPP_TYPES[result]}>({var})"
                                       for var, typ in zip(OPERANDS, row["inputs"]))
-                symbol = f"ccm::_internal::builtin::{op}_rt"
-                measured = emit("ccmath_builtin", [f"r0 = {symbol}<T>({arguments});"], builtin_operation=op)
-                header_peers.append("{" + ", ".join([json.dumps(symbol),
-                                    '"Compiler builtin unavailable in this build."', measured]) + "}")
-
                 symbol = f"ccm::_internal::gen::{op}_gen"
                 measured = emit("ccmath_generic", [f"r0 = {symbol}({arguments});"])
                 header_peers.append("{" + ", ".join([json.dumps(symbol), '""', measured]) + "}")
             else:
-                header_peers += ['{"", "Outside the scalar runtime comparison scope.", nullptr}'] * 2
+                header_peers.append('{"", "Outside the scalar runtime comparison scope.", nullptr}')
 
             kernels.append("{{" + ",".join(header_peers) + "}}")
             entries.append("{" + ",".join(fields + kernels) + "}")

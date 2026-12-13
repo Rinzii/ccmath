@@ -21,22 +21,18 @@
 namespace ccm::_internal::gen::impl::internal::impl::pow_int_detail
 {
 	// At x = 2^a * (1+t), the tangent is 2^(a*y) * (1+y*t). Test it only on the exact half-ulp grid.
-	[[nodiscard]] constexpr bool round_near_power_of_two(std::uint64_t mant, int a, double y, double & result) noexcept
+	[[nodiscard]] constexpr bool round_near_power_of_two(std::uint64_t mant, int a, double y, std::uint64_t n, int k, double & result) noexcept
 	{
 		using Bits					 = support::fp::FPBits<double>;
 		constexpr std::uint64_t unit = std::uint64_t{1} << Bits::fraction_length;
 		const bool below			 = mant > unit + unit / 2;
 		const auto d				 = below ? 2 * unit - mant : mant - unit;
-		if (d == 0 || d > (unit >> (24 - static_cast<int>(below))) || y < -4.0 || y > 4.0 || y == 1.0)
+		if (d == 0 || d > (unit >> (24 - static_cast<int>(below))) || y < -8.0 || y > 8.0 || y == 1.0)
 		{
 			return false;
 		}
 
 		a += static_cast<int>(below);
-		const Bits y_bits(y);
-		const auto y_mant = y_bits.get_explicit_mantissa();
-		const int zeros	  = support::countr_zero(y_mant);
-		const int k		  = static_cast<int>(Bits::fraction_length) - y_bits.get_explicit_exponent() - zeros;
 
 		// A nonzero d has at most 29 trailing zeros here. No half-grid offset exists for k > 31.
 		if (k < 0 || k > 31 || (k > 10 && a != 0) || (k <= 10 && a % (1 << k) != 0))
@@ -44,14 +40,14 @@ namespace ccm::_internal::gen::impl::internal::impl::pow_int_detail
 			return false;
 		}
 
-		const auto n = y_mant >> zeros;
-		const int b	 = a == 0 ? 0 : a / (1 << k) * static_cast<int>(n) * (y_bits.is_neg() ? -1 : 1);
+		const Bits y_bits(y);
+		const int b = a == 0 ? 0 : a / (1 << k) * static_cast<int>(n) * (y_bits.is_neg() ? -1 : 1);
 		if (b <= -1022 || b >= 1023)
 		{
 			return false;
 		}
 
-		// Taylor's remainder is at most |y(y-1)|*t^2 here, since |t| <= 2^-24 and -4 <= y <= 4.
+		// Taylor's remainder is at most |y(y-1)|*t^2 here, since |t| <= 2^-24 and -8 <= y <= 8.
 		// Round the bound up using powers of two and require it to be less than 2^-54.
 		const auto p	 = static_cast<std::int64_t>(n) * (y_bits.is_neg() ? -1 : 1);
 		const auto diff	 = p - (std::int64_t{1} << k);

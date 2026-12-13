@@ -286,7 +286,7 @@ TEST(CcmathFenvExceptionTests, PoleErrorsRaiseDivByZeroLikeStd)
 			consume(std::log10(runtime_value(0.0)));
 		},
 		FE_DIVBYZERO);
-	// [c.math]/1: pow inherits the C library pole-error semantics, including FE_DIVBYZERO for zero raised to a negative exponent.
+	// [c.math]/1: pow raises FE_DIVBYZERO for zero raised to a finite negative exponent.
 	ccm::test::ExpectFenvFlagsMatchStd(
 		[]
 		{

@@ -1,83 +1,55 @@
 # Benchmarks
 
-The standard suite measures [ccmath/math](../include/ccmath/math/) against available peers on identical inputs.
-The coverage report identifies each measured implementation and gives the reason for unavailable [workloads](src/standard/families/).
-The standard suite includes explicit CCMath builtin and generic paths for 19 scalar operations where supported.
-The comparison suite can also measure AMD LibM, Intel DPC++ LibM, OpenLibm, musl, GNU libm, LLVM libc, and CORE-MATH when their entry points are available.
-Set CCM_BENCH_INTEL_LIBM to the absolute path of a locally installed libimf.so to enable Intel DPC++ LibM for a local comparison build.
-Set CCM_BENCHMARK_GCEM to ON in a local comparison build to include GCEM where supported.
+[x64](reports/clang-intel-v1/README.md) | [ARM64](reports/clang-arm64/README.md) | [Function index](reports/README.md#index) | [Workflow run 49157681282](https://github.com/Rinzii/ccmath/actions/runs/49157681282)
 
-Pass --function ccm::sin to measure just that function’s overloads.
-To measure CCMath alone, use --no-comparisons with the [timing dependencies](campaign/requirements-timing.txt), or configure CMake with
+CCMath generic is our worst-case baseline. Its software kernels can still use hardware instructions like FMA.
 
-```sh
-cmake -S . -B build -DCCMATH_BUILD_BENCHMARKS=ON -DCCM_BENCH_ALL=ON -DCCM_BENCHMARK_COMPARISONS=OFF
-```
+## Manual workflow
 
-## Bencher
+Run [Benchmarks](../.github/workflows/bencher.yml) on your branch. Both runners use GCC 13 for constant initialization and LLVM Clang 18 for runtime and accuracy.
 
-Create a public project on [Bencher Free](https://bencher.dev/pricing/).
-In the repository’s Actions settings, set the BENCHER_PROJECT variable to the project slug.
-Set the BENCHER_API_KEY secret to a [project API key](https://bencher.dev/docs/api/projects/keys/).
+| Architecture | Standard suite | Paired workloads |
+| --- | --- | --- |
+| x64 | Bencher Intel v1 | GitHub Linux x64 with AMD LibM |
+| ARM64 | GitHub Linux ARM64 | GitHub Linux ARM64 with Arm Optimized Routines |
 
-In GitHub Actions, select Benchmarks and choose a branch. Use the optional function filter for a shorter run.
-Bencher Intel v1 uses Clang 18 for runtime, MPFR accuracy, and constant initialization. The runner generates ccmath-benchmarks.pdf after Bencher processes the last selected batch. GitHub uploads the PDF and its evidence.
+For x64, set the BENCHER_PROJECT variable to the public project slug and the BENCHER_API_KEY secret to a [project key](https://bencher.dev/docs/api/projects/keys/).
 
-The input_profile setting selects common inputs, hard inputs, or both. The PDF pairs common and hard results for each workload. GCEM runs in separate batches with matched CCMath paths where available. Charts display the reported guest CPU and compiler.
-Runtime uses Google Benchmark with nine interleaved repetitions after warmup. The hosted run stores wall-time statistics to fit the Bencher Free quota. All timing charts show mean wall time.
+Both jobs must pass on the same commit in one attempt. On failure, the previous report stays intact. Rerun all jobs.
 
-The constant initialization probes compare supported scalar CCMath paths, available GCEM paths, and a no-math control. Each probe has one warmup and seven alternating timed compiles.
-
-Regenerate the same PDF from the downloaded evidence.
-
-```sh
-python -m pip install -r benchmarks/campaign/requirements-report.txt
-python benchmarks/campaign/report.py \
-  --evidence bencher-evidence \
-  --output ccmath-benchmarks.pdf
-```
-
-Run the constant initialization probes locally.
-
-```sh
-python3 benchmarks/campaign/compile_bench.py --compiler clang++ --mode constant-init \
-  --direct-ccmath-paths --output compile-results.json
-```
-
-## Intel LibM
-
-The intel_libm setting enables Intel DPC++ LibM in the hosted Clang comparison where Intel provides a matching scalar function.
-
-Build the standard comparison on Linux x86-64 with Clang, libimf.so, and its matching libintlc.so.5.
-
-```sh
-cmake -S . -B build-clang -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
-  -DCCMATH_BUILD_BENCHMARKS=ON -DCCMATH_BUILD_TESTS=OFF \
-  -DCCM_BENCH_STANDARD_CAMPAIGN=ON -DCCM_BENCHMARK_COMPARISONS=ON \
-  -DCCM_BENCH_INTEL_LIBM=/opt/intel/oneapi/compiler/2026.2/lib/libimf.so
-cmake --build build-clang --parallel --target ccm_benchmark_standard
-build-clang/benchmarks/ccm_benchmark_standard --benchmark_filter='^standard/f64/sin_ordinary/'
-```
+Extract the ccmath-benchmarks artifact and open README.md.
 
 ## Testing methodology
 
-### Accuracy
+We compare CCMath generic, GNU libm, LLVM libm and available vendor libraries on identical inputs.
+Each architecture runs 251 common and hard workloads, 17 for [pow](campaign/pow_inputs.py) and 13 for each of the [other 18 functions](campaign/function_inputs.py).
 
-We check timed inputs and separate edge cases against MPFR or a function-specific reference under round-to-nearest. We report maximum error in ULPs for finite results of matching class, and count class, signed-zero, and integer mismatches separately.
-Hosted heatmaps compare measured floating-point outputs with a directed MPFR reference on common and hard inputs. MPFR runs only in the accuracy job.
+- **Runtime** | Mean wall time over nine interleaved runs after warmup.
+- **Paired workloads** | Median time per call and 95% bootstrap intervals over 288 rounds with balanced call order.
+- **Compile time** | Seven alternating builds after warmup. We compare CCMath generic, GCC builtins, GCEM and a no-math control on the same 64 inputs. We omit unsupported cases per library.
+- **Accuracy** | P99 and maximum ULP error against MPFR, measured separately.
 
-### Performance
+## Local runs
 
-The native study divides Google Benchmark’s elapsed time per iteration by the number of scalar results in the batch.
-The [pow workloads](src/math/power/pow/corpus.json) distinguish compile-time exponents from runtime integer and noninteger exponents.
+Install the [dependencies](campaign/requirements.txt) and run from the repository root.
 
-Each block runs in a fresh process with randomized benchmark order. A pilot sets the confirmatory block count. We exclude warmups, report paired 95% bootstrap intervals for changes in mean time, and apply Holm’s correction to planned comparisons within each suite across compilers.
+```sh
+python3 benchmarks/campaign/study.py --compiler clang++ --function ccm::sin
+python3 benchmarks/campaign/compile_bench.py --compiler g++-13 --mode constant-init \
+  --gcc-builtins --direct-ccmath-paths --repetitions 7 --output compile-results.json
+```
 
-We measure AMD LibM natively on x86-64 Linux with glibc, AVX2, and FMA.
-Native artifacts include PDF and PNG plots, timings, and build and host details.
+For CCMath alone, install the [timing dependencies](campaign/requirements-timing.txt) and pass --no-comparisons to study.py.
 
-### Pull requests
+### Intel LibM
 
-We time affected public functions against main on the same runner, using identical inputs for each overload.
-The report shows median nanoseconds per result and the median percentage change across three paired runs. A positive change means the PR took longer.
+On Linux x64, keep libimf.so and its matching libintlc.so.5 in the same directory.
+
+```sh
+python3 benchmarks/campaign/study.py --compiler clang++ --function ccm::sin \
+  --cmake-arg=-DCCM_BENCH_INTEL_LIBM=/opt/intel/oneapi/compiler/2026.2/lib/libimf.so
+```
+
+## Pull requests
+
+We compare affected functions against main on the same runner. The report shows the median change over three paired runs. Positive means slower.

@@ -10,7 +10,7 @@ lo = rnd(@inner@(y*lx)+e);
 
 # On the fast branch the *rounded product* f is guarded, not y times the true logarithm.
 { a in [-1075,1025] /\ b in [-1b-5,1b-5] /\ c in [-1b-6,1b-6] /\ tail in [-1b-74,1b-74] /\
-  y in [-32768,32768] /\ f in [-32768,32768] ->
+  y in [-32768,32768] /\ f in [-69000,69000] ->
   g in [-1076,1076] /\ rnd(y*g-f) in [-1b-35,1b-35] /\
   (e in [-1b-35,1b-35] -> lo in [-1b-30,1b-30]) }
 

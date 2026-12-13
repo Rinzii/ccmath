@@ -10,7 +10,7 @@ m2 = rnd(xh*yl); t2 = rnd(m2+t1);
 m3 = rnd(xl*yh); t3 = rnd(m3+t2);
 m4 = rnd(xl*yl); lo = rnd(m4+t3);
 
-{ x in [-32768,32768] /\ y in [-1076,1076] /\ h in [-32768,32768] -> lo in [-1b-35,1b-35] }
+{ x in [-32768,32768] /\ y in [-1076,1076] /\ h in [-69000,69000] -> lo in [-1b-35,1b-35] }
 
 xa+xb -> x+(xb-(x-xa));
 ya+yb -> y+(yb-(y-ya));

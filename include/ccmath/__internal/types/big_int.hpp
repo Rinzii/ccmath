@@ -24,6 +24,7 @@
 #include "ccmath/__internal/support/fenv/fenv_support.hpp"
 #include "ccmath/__internal/support/math_support.hpp"
 #include "ccmath/__internal/support/type_traits.hpp"
+#include "ccmath/__internal/types/optional.hpp"
 
 #include <array>
 #include <cerrno>
@@ -31,8 +32,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
-#include <optional>
 #include <type_traits>
+#include <utility>
 
 #if defined(_MSC_VER) && !defined(__clang__)
 	#include "ccmath/__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
@@ -678,13 +679,14 @@ namespace ccm::_internal::types
 		template <typename T>
 		constexpr std::enable_if_t<support::traits::ccm_is_integral_v<T> && !std::is_same_v<T, bool>, T> to() const
 		{
-			constexpr std::size_t T_SIZE = sizeof(T) * CHAR_BIT;   // Identify the size of the target type.
-			auto lo						 = static_cast<T>(val[0]); // Initialize the result with the first word of the BigInt.
+			using Accumulator			 = support::traits::ccm_make_unsigned_t<decltype(+T{})>;
+			constexpr std::size_t T_SIZE = sizeof(T) * CHAR_BIT;			 // Identify the size of the target type.
+			auto lo						 = static_cast<Accumulator>(val[0]); // Initialize the result with the first word of the BigInt.
 
 			// If the target size is less than or equal to the word size, return the initial value.
 			if constexpr (T_SIZE <= WORD_SIZE)
 			{
-				return lo;
+				return static_cast<T>(lo);
 			}
 
 			// Calculate the maximum number of words to process.
@@ -693,20 +695,20 @@ namespace ccm::_internal::types
 			// Combine the words into the result, shifting each word to its proper position.
 			for (std::size_t i = 1; i < MAX_COUNT; ++i)
 			{
-				lo += static_cast<T>(val[i]) << (WORD_SIZE * i);
+				lo |= static_cast<Accumulator>(val[i]) << (WORD_SIZE * i);
 			}
 
 			// If the BigInt is signed and the target size is greater than the BigInt size, sign-extend the result if the original value was negative.
 			if constexpr (Signed && (T_SIZE > Bits))
 			{
-				constexpr T MASK = (~T(0) << Bits);
+				constexpr Accumulator MASK = ~Accumulator{} << Bits;
 				if (is_neg())
 				{
 					lo |= MASK;
 				}
 			}
 
-			return lo;
+			return static_cast<T>(lo);
 		}
 
 		constexpr explicit operator bool() const
@@ -827,11 +829,11 @@ namespace ccm::_internal::types
 			*this = result;
 		}
 
-		constexpr std::optional<BigInt> div(const BigInt & divider)
+		constexpr Optional<BigInt> div(const BigInt & divider)
 		{
 			if (CCM_UNLIKELY(divider.is_zero()))
 			{
-				return std::nullopt;
+				return {};
 			}
 
 			if (CCM_UNLIKELY(divider == BigInt::one()))
@@ -855,12 +857,12 @@ namespace ccm::_internal::types
 			return result.remainder;
 		}
 
-		constexpr std::optional<BigInt> div_uint_half_times_pow_2(multiword::half_width_t<WordType> x, size_t e)
+		constexpr Optional<BigInt> div_uint_half_times_pow_2(multiword::half_width_t<WordType> x, size_t e)
 		{
 			BigInt remainder;
 			if (x == 0)
 			{
-				return std::nullopt;
+				return {};
 			}
 
 			if (e >= Bits)

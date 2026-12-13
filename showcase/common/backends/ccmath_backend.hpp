@@ -56,19 +56,6 @@ namespace ccm::showcase::backends
 		}
 	};
 
-	struct ccmath_runtime_builtin
-	{
-		static constexpr std::string_view label()
-		{
-			return "ccmath/runtime_builtin";
-		}
-
-		static double eval(double x)
-		{
-			return ccmath_path::invoke_sqrt(ccmath_path::path::runtime_builtin, x);
-		}
-	};
-
 	struct ccmath_sin_public
 	{
 		static constexpr std::string_view label()
@@ -118,19 +105,6 @@ namespace ccm::showcase::backends
 		static double eval(double x)
 		{
 			return ccmath_path::invoke_sin(ccmath_path::path::runtime_simd, x);
-		}
-	};
-
-	struct ccmath_sin_runtime_builtin
-	{
-		static constexpr std::string_view label()
-		{
-			return "ccmath/runtime_builtin";
-		}
-
-		static double eval(double x)
-		{
-			return ccmath_path::invoke_sin(ccmath_path::path::runtime_builtin, x);
 		}
 	};
 } // namespace ccm::showcase::backends

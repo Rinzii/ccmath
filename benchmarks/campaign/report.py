@@ -1,131 +1,21 @@
 import argparse
 import json
+import os
 from collections import defaultdict
-from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from pypdf import PdfReader, PdfWriter
-from pypdf.annotations import Link
-from reportlab.lib.colors import HexColor
-from reportlab.pdfgen.canvas import Canvas
-
 import report_accuracy
+import report_profiles
 import report_timing
-from bencher_report import compile_registry, compile_rows, dataset, read_evidence, runtime_rows
+from bencher_report import check_timings, compile_registry, compile_rows, dataset, read_evidence, runtime_rows, source_name
 
 
-WIDTH, HEIGHT = 960, 540
-INK = HexColor("#162935")
-MUTED = HexColor("#405B68")
-ACCENT = HexColor("#087E72")
-RULE = HexColor("#DCE5E8")
-LINK_BACKGROUND = HexColor("#EAF4F3")
-
-
-def text(canvas, x, y, value, size, *, color=INK, bold=False):
-    canvas.setFont("Helvetica-Bold" if bold else "Helvetica", size)
-    canvas.setFillColor(color)
-    canvas.drawString(x, y, value)
-
-
-def index_link(canvas, links, x, y, right, label, page, *, prominent=False):
-    if prominent:
-        canvas.setFillColor(LINK_BACKGROUND)
-        canvas.roundRect(x - 6, y - 4, right - x + 12, 18, 3, stroke=0, fill=1)
-
-    text(canvas, x, y, label, 11, color=ACCENT if prominent else INK, bold=prominent)
-    canvas.setFont("Helvetica-Bold", 10)
-    canvas.setFillColor(ACCENT)
-    canvas.drawRightString(right, y, str(page + 1))
-    links.append(((x - 6, y - 4, right + 6, y + 11), page))
-
-
-def cover(sections, *, has_initialization):
-    rows = max((len(section["links"]) for section, _ in sections), default=0)
-    extra_height = 15 * max(0, rows - 20)
-    stream = BytesIO()
-    canvas = Canvas(stream, pagesize=(WIDTH, HEIGHT + extra_height))
-    margin, gap = 54, 30
-    text(canvas, margin, 474 + extra_height, "CCMath benchmarks", 34, bold=True)
-    text(canvas, margin, 446 + extra_height, "Index | Bencher Intel v1", 13, color=MUTED)
-    links = []
-    index_link(canvas, links, margin + 6, 408 + extra_height, WIDTH - margin - 6, "Methodology", 1, prominent=True)
-
-    if not sections:
-        text(canvas, margin, 369, "No chartable comparisons in this selection.", 12, color=MUTED)
-    else:
-        width = (WIDTH - 2 * margin - gap * (len(sections) - 1)) / len(sections)
-        for column, (section, start) in enumerate(sections):
-            x = margin + column * (width + gap)
-            right = x + width
-            text(canvas, x, 368 + extra_height, section["title"], 17, bold=True)
-            text(canvas, x, 349 + extra_height, section["detail"], 10, color=MUTED)
-            canvas.setStrokeColor(RULE)
-            canvas.line(x, 340 + extra_height, right, 340 + extra_height)
-
-            for row, (label, offset) in enumerate(section["links"].items()):
-                y = 321 + extra_height - 15 * row
-                index_link(canvas, links, x + 6, y, right - 6, label, start + offset,
-                           prominent=label == "Mean summary")
-
-        if not has_initialization:
-            text(canvas, margin, 24, "No constant initialization timings for this selection.", 10, color=MUTED)
-
-    canvas.save()
-
-    return stream, links
-
-
-def methodology(notes):
-    stream = BytesIO()
-    canvas = Canvas(stream, pagesize=(WIDTH, HEIGHT))
-    text(canvas, 60, 468, "Methodology", 31, bold=True)
-    y = 409
-    for heading, lines in notes:
-        text(canvas, 60, y, heading, 15, bold=True)
-        for line, value in enumerate(lines):
-            text(canvas, 60, y - 23 - 18 * line, value, 12, color=MUTED)
-
-        y -= 34 + 18 * len(lines)
-
-    canvas.save()
-
-    return stream
-
-
-def assemble(manifest, output):
-    sources = [(section, PdfReader(section["path"])) for section in manifest["sections"]]
-    entries = []
-    page = 2
-    for section, reader in sources:
-        entries.append((section, page))
-        page += len(reader.pages)
-
-    first_page, links = cover(entries, has_initialization=manifest["has_initialization"])
-    writer = PdfWriter()
-    writer.append(first_page, outline_item="Contents", import_outline=False)
-    writer.append(methodology(manifest["methods"]), outline_item="Methodology", import_outline=False)
-    for section, reader in sources:
-        writer.append(reader, outline_item=section["title"])
-
-    for rectangle, target in links:
-        writer.add_annotation(0, Link(rect=rectangle, border=[0, 0, 0], target_page_index=target))
-
-    writer.add_metadata({"/Title": "CCMath benchmarks", "/Subject": "Runtime, constant initialization, and MPFR accuracy"})
-    writer.page_mode = "/UseOutlines"
-    with output.open("wb") as stream:
-        writer.write(stream)
-
-
-def add_timing(sections, work, source):
-    target = work / f"timing-{len(sections)}.pdf"
-    functions, summary = report_timing.render(source, target, cutoff=10)
-    sections.append({
-        "path": target, "title": source["measurement"],
-        "detail": f"{source['compiler']} | Wall time ({source['unit']})",
-        "links": {"Mean summary": summary, **{name.removeprefix("ccm::"): page for name, page in functions.items()}},
-    })
+def add_timing(summaries, details, index, work, source):
+    overview, functions, entries = report_timing.render(source, work, cutoff=10)
+    index[source["measurement"]] = entries
+    summaries.extend(overview)
+    details.extend([f"## {source['measurement']} by function", *functions])
 
 
 def runtime_section(registration, captures):
@@ -134,98 +24,283 @@ def runtime_section(registration, captures):
     return dataset(captures, rows, metadata, "runtime", "mean")
 
 
-def generate(directories, output):
-    captures = defaultdict(list)
-    registration = {}
-    for directory in directories:
-        bundle = read_evidence(directory)
-        for item in bundle:
-            captures[item["kind"]].append(item)
+def function_index(index):
+    rows = ["| Function | " + " | ".join(index) + " |", "|" + " --- |" * (len(index) + 1)]
+    functions = sorted(set().union(*index.values()))
+    for name in functions:
+        links = [entries.get(name, "-") for entries in index.values()]
+        rows.append(f"| {name} | " + " | ".join(links) + " |")
 
-        if any(item["kind"] == "runtime" for item in bundle):
-            for row in json.loads((directory / "registration.json").read_text())["cases"]:
-                if registration.setdefault(row["name"], row) != row:
-                    raise ValueError(f"Conflicting runtime registrations for {row['name']}")
+    return "\n".join(rows)
 
-    reports = [item for kind in captures.values() for item in kind]
-    identities = {(item["project"], item["commit"], item["branch"]) for item in reports}
-    if len(identities) != 1:
-        raise ValueError("Evidence combines distinct Bencher projects, commits or branches")
 
-    compilers = {tuple(item["compiler"].split()) for item in reports}
-    if (any(len(compiler) != 2 or compiler[0] not in {"clang", "clang++-18"} for compiler in compilers)
-            or len({compiler[1] for compiler in compilers}) != 1):
-        raise ValueError("All Bencher evidence must use one LLVM Clang version")
+def markdown(reports, summaries, methods, details, index):
+    first = reports[0]
+    source = source_name(first)
+    runtime = next((report for report in reports if report["kind"] != "compile"), None)
+    if runtime:
+        source += f" | LLVM Clang {runtime['compiler'].split()[1]} (runtime)"
 
-    report_ids = [item["report"]["uuid"] for item in reports]
-    if len(report_ids) != len(set(report_ids)):
-        raise ValueError("Duplicate Bencher reports across evidence directories")
+    initialization = next((report for report in reports if report["kind"] == "compile"), None)
+    if initialization:
+        source += f" | GCC {initialization['compiler'].split()[1]} (initialization)"
 
-    sections = []
+    source += f" | {first['commit'][:12]}"
+    runs = list(dict.fromkeys(report["runUrl"] for report in reports))
+    for run_number, url in enumerate(runs, 1):
+        label = "GitHub Actions run" if len(runs) == 1 else f"GitHub Actions run {run_number}"
+        source += f" | [{label}]({url})"
+
+    lines = ["# CCMath benchmarks", source]
+    if not summaries and not details:
+        lines.append("No chartable comparisons in this selection.")
+        return "\n\n".join(lines) + "\n"
+
+    lines.append(report_timing.GENERIC_NOTE)
+    links = ["[Methodology](#methodology)"]
+    if "Runtime" in methods:
+        links.append("[Runtime](#runtime)")
+
+    if "Paired workloads" in methods:
+        links.extend(["[Input mixes](#input-mixes)", "[Detailed workloads](#detailed-workloads)"])
+
+    if "Constant initialization" in methods:
+        links.append("[Compile-time initialization](#compile-time-initialization)")
+    else:
+        lines.append("No constant initialization timings for this selection.")
+
+    if "Accuracy" in methods:
+        links.append("[MPFR accuracy](#mpfr-accuracy)")
+
+    lines.extend(["## Index", " | ".join(links), function_index(index), "## Methodology"])
+    for heading, notes in methods.items():
+        lines.extend([f"**{heading}**", "\n".join(notes)])
+
+    lines.extend(summaries)
+    lines.extend(details)
+    return "\n\n".join(lines) + "\n"
+
+
+def render_sections(captures, registration, batch_size, paired, work):
+    summaries = []
+    details = []
+    index = {}
     methods = {}
-    with TemporaryDirectory(dir=output.parent) as directory:
-        work = Path(directory)
-        runtime = runtime_section(registration, captures["runtime"])
-        if runtime or captures["accuracy"]:
-            methods["Inputs"] = [
-                "We give each implementation the same 4,096 inputs per overload and input set.",
-                "Common inputs sample each argument's range uniformly. Hard inputs stress cases like large angles for sin or subnormals for sqrt.",
-                "We hash the overload name with SHA-256 after adding _hard for Hard. Python Random takes the first 8 bytes in little-endian order.",
-                "The original abs, fdim, fma, sqrt, and trunc Common sets use seeds 2026120500 through 2026120504 in that order.",
+
+    runtime = runtime_section(registration, captures["runtime"])
+    if runtime or captures["accuracy"]:
+        methods["Inputs"] = [
+            f"For each overload, we give every library the same {batch_size or 4096:,} inputs per set.",
+            "Common inputs sample each range uniformly. Hard inputs stress cases like large angles for sin and subnormals for sqrt.",
+            "\n<details><summary>Input seeds</summary>\n",
+            "We seed Python Random with the first 8 bytes of the overload name's SHA-256 hash (little-endian). For hard cases we append _hard first.",
+            "The common sets for abs, fdim, fma, sqrt and trunc use seeds 2026120500 through 2026120504 in that order.\n\n</details>",
+        ]
+
+    if runtime:
+        if batch_size is not None:
+            runtime["batchSize"] = batch_size
+
+        add_timing(summaries, details, index, work, runtime)
+        methods["Runtime"] = [
+            "We load the inputs up front. Google Benchmark targets a 10 ms warmup and nine 50 ms runs in random order.",
+            "Bars show mean wall time. Whiskers show one sample standard deviation.",
+            "Ratios use CCMath generic from the same batch.",
+        ]
+
+        if "batchSize" in runtime:
+            methods["Runtime"].extend([
+                "The overview shows nanoseconds per batch and the function charts show nanoseconds per call.",
+                "We run GCEM in a separate batch.",
+            ])
+
+    if paired:
+        notes, entries, sections = report_profiles.render(paired, work)
+        methods["Paired workloads"] = notes
+        index.update(entries)
+        details.extend(sections)
+
+    if captures["compile"]:
+        registered = compile_registry()
+        metadata = {(row["precision"], row["workload"]): row for row in registered.values()}
+        rows = compile_rows(captures["compile"], registered, "mean")
+        initialization = dataset(captures["compile"], rows, metadata, "constant-init", "mean")
+        if initialization:
+            add_timing(summaries, details, index, work, initialization)
+            supported = sum(report_timing.GCC_BUILTIN in variants for variants in rows.values())
+            methods["Constant initialization"] = [
+                f"GCC builtins support {supported} of {len(rows)} cases. Each case requires all 64 inputs to compile as constant expressions.",
+                "We use identical flags. The control omits the math calls.",
+                "Common literals are evenly spaced. Hard cases use fixed patterns or Python Random seeded by overload and index.",
+                "After one warmup, we time seven builds and reverse the order each round.",
             ]
 
-        if runtime:
-            add_timing(sections, work, runtime)
-            methods["Runtime"] = [
-                "We load inputs before timing. Google Benchmark uses a 10 ms warmup target and a 50 ms timing target.",
-                "It shuffles nine wall-time repetitions with a separate seed from std::random_device.",
-                "Bars show the mean. Whiskers show one sample standard deviation on either side.",
+    accuracy = captures["accuracy"]
+    if accuracy:
+        first = accuracy[0]
+        reference = first["accuracy"]["reference"]
+        if any(item["accuracy"]["reference"] != reference for item in accuracy):
+            raise ValueError("Inconsistent MPFR evidence")
+
+        source = f"{source_name(first)} | {first['compiler']} | {' | '.join(first['cpus'])}"
+        report = {"source": source, "reference": reference,
+                  "cases": [case for item in accuracy for case in item["accuracy"]["cases"]]}
+        heatmaps, entries = report_accuracy.render(report, work)
+        if heatmaps:
+            index["MPFR accuracy"] = entries
+            details.extend(heatmaps)
+            methods["Accuracy"] = [
+                "We increase MPFR precision until both bounds round to the same value in the result type (nearest-even).",
+                "We report P99 and max ULP error for finite results and count nonfinite mismatches separately.",
             ]
 
-        if captures["compile"]:
-            registered = compile_registry()
-            metadata = {(row["precision"], row["workload"]): row for row in registered.values()}
-            rows = compile_rows(captures["compile"], registered, "mean")
-            initialization = dataset(captures["compile"], rows, metadata, "constant-init", "mean")
-            if initialization:
-                add_timing(sections, work, initialization)
-                methods["Constant initialization"] = [
-                    "We time 64 constexpr initializers with the same compiler flags. A no-math control gives the baseline.",
-                    "Common literals are evenly spaced. Hard literals use fixed patterns or a Python Random seed of overload_name:index.",
-                    "We do one untimed compile per case. Then we time seven more and reverse the run order each round.",
-                ]
+    return summaries, methods, details, index
 
-        accuracy = captures["accuracy"]
-        if accuracy:
-            first = accuracy[0]
-            reference = first["accuracy"]["reference"]
-            if any(item["accuracy"]["reference"] != reference for item in accuracy):
-                raise ValueError("Inconsistent MPFR evidence")
 
-            source = f"Bencher Intel v1 | {first['compiler']} | {' | '.join(first['cpus'])}"
-            report = {"source": source, "reference": reference,
-                      "cases": [case for item in accuracy for case in item["accuracy"]["cases"]]}
-            target = work / f"accuracy-{len(sections)}.pdf"
-            families = report_accuracy.render(report, target)
-            if families:
-                sections.append({"path": target, "title": "MPFR accuracy",
-                                 "detail": f"{first['compiler']} | P99 and max ULP", "links": families})
-                methods["Accuracy"] = [
-                    "We raise MPFR precision until the lower and upper bounds round to the same value in the result type (nearest-even).",
-                    "We report P99 and maximum ULP distance for finite results. We count nonfinite mismatches separately.",
-                ]
+def workflow_identity():
+    required = ("GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "GITHUB_SHA", "GITHUB_REF_NAME")
+    if os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch" or not all(os.environ.get(key) for key in required):
+        raise ValueError("A complete manual GitHub Actions run is required")
 
-        complete = work / "report.pdf"
-        assemble({"sections": sections, "methods": list(methods.items()),
-                  "has_initialization": "Constant initialization" in methods}, complete)
-        complete.replace(output)
+    server, repository, run, attempt, commit, branch = (os.environ[key] for key in required)
+    return commit, branch, f"{server}/{repository}/actions/runs/{run}/attempts/{attempt}"
+
+
+def registration_cases(registry):
+    size = registry.get("batch_size")
+    if type(size) is not int or size <= 0:
+        raise ValueError("Runtime batch_size must be a positive integer")
+
+    cases = {row["name"]: row for row in registry["cases"]}
+    if len(cases) != len(registry["cases"]):
+        raise ValueError("Duplicate runtime registration")
+
+    return cases, size
+
+
+def check_accuracy(captures, registration, batch_size):
+    providers = defaultdict(set)
+    for row in registration.values():
+        if row["variant"] in report_accuracy.EXCLUDED or not report_accuracy.eligible(row, None):
+            continue
+
+        for channel in row["channels"]:
+            providers[row["symbol"], row["workload"], row["precision"], channel].add(row["variant"])
+
+    expected = {key: sorted(names) for key, names in providers.items() if report_accuracy.GENERIC in names}
+    if not expected:
+        raise ValueError("Incomplete MPFR workload coverage")
+
+    for capture in captures:
+        accuracy = capture["accuracy"]
+        if accuracy["reference"]["id"] != "mpfr":
+            raise ValueError("Expected MPFR accuracy measurements")
+
+        for case in accuracy["cases"]:
+            key = case["function"], case["workload"], case["precision"], case["channel"]
+            names = expected.pop(key, None)
+            if names is None:
+                raise ValueError(f"Unexpected or duplicate MPFR workload {key}")
+
+            if (case["count"] != batch_size or case["sample_class"] != case["workload"].rsplit("_", 1)[-1]
+                    or sorted(provider["id"] for provider in case["providers"]) != names
+                    or sorted((pair["left"], pair["right"]) for pair in case["pairs"]) != [("mpfr", name) for name in names]):
+                raise ValueError(f"Incomplete MPFR comparison for {key}")
+
+    if expected:
+        raise ValueError("Incomplete MPFR workload coverage")
+
+
+def read_campaign(directory, identity):
+    reports = read_evidence(directory)
+    if not (directory / "profiles").is_dir():
+        raise ValueError("Missing paired workloads")
+
+    paired = report_profiles.load(directory)
+    report_profiles.check_complete(paired)
+    if (paired["commit"], paired["branch"], paired["runUrl"]) != identity:
+        raise ValueError("Measurements must come from the current workflow attempt and revision")
+
+    captures = defaultdict(list)
+    for item in reports:
+        report_profiles.check_campaign(paired, item)
+        captures[item["kind"]].append(item)
+
+    if set(captures) != {"runtime", "compile", "accuracy"}:
+        raise ValueError("A full report requires runtime, constant initialization and accuracy measurements")
+
+    registry = json.loads((directory / "registration.json").read_bytes())
+    registration, batch_size = registration_cases(registry)
+    check_timings(captures, registration)
+    check_accuracy(captures["accuracy"], registration, batch_size)
+    return captures, registration, batch_size, paired
+
+
+def check_index(index, functions):
+    for section in ("Runtime", "Input mixes", "Individual workloads", "Compile-time initialization", "MPFR accuracy"):
+        expected = functions & report_accuracy.MPFR_OPERATIONS if section == "MPFR accuracy" else functions
+        if index.get(section, {}).keys() != expected:
+            raise ValueError(f"Incomplete {section} chart index")
+
+
+def replace_report(staged, output):
+    if not output.exists() and not output.is_symlink():
+        staged.rename(output)
+        return
+
+    if (output.is_symlink() or not (output / "clang-intel-v1" / "README.md").is_file()
+            or any(path.name not in {"README.md", "clang-intel-v1", "clang-arm64"} for path in output.iterdir())):
+        raise FileExistsError(output)
+
+    previous = staged.with_name("previous")
+    output.rename(previous)
+    try:
+        staged.rename(output)
+    except BaseException:
+        previous.rename(output)
+        raise
+
+
+def generate(directories, output):
+    if len(directories) != 2:
+        raise ValueError("A full report requires both x64 and ARM64 evidence")
+
+    identity = workflow_identity()
+    campaigns = {}
+    for directory in directories:
+        captures, registration, batch_size, paired = read_campaign(directory, identity)
+        campaigns[paired["architecture"]] = captures, registration, batch_size, paired
+
+    targets = {"x64": "clang-intel-v1", "arm64": "clang-arm64"}
+    if campaigns.keys() != targets.keys():
+        raise ValueError("A full report requires both x64 and ARM64 evidence")
+
+    with TemporaryDirectory(dir=output.parent, ignore_cleanup_errors=True) as directory:
+        staged = Path(directory) / "report"
+        staged.mkdir()
+        links = {}
+        for architecture, folder in targets.items():
+            captures, registration, batch_size, paired = campaigns[architecture]
+            work = staged / folder
+            work.mkdir()
+            reports = [item for batch in captures.values() for item in batch]
+            summaries, methods, details, index = render_sections(captures, registration, batch_size, paired, work)
+            check_index(index, paired["measurements"].keys())
+            document = markdown(reports, summaries, methods, details, index)
+            (work / "README.md").write_text(document, encoding="utf-8")
+            links[architecture] = {name: f"[{name} workloads]({folder}/README.md#detailed-{name}-workloads)"
+                                   for name in paired["measurements"]}
+
+        commit, branch, url = identity
+        overview = ["# CCMath benchmarks", f"{branch} | {commit[:12]} | [GitHub Actions run]({url})",
+                    "[x64](clang-intel-v1/README.md) | [ARM64](clang-arm64/README.md)", "## Index", function_index(links)]
+        (staged / "README.md").write_text("\n\n".join(overview) + "\n", encoding="utf-8")
+        replace_report(staged, output)
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Generate a benchmark PDF from saved Bencher Intel v1 artifacts.")
+    parser = argparse.ArgumentParser(description="Render the complete x64 and ARM64 report for this workflow attempt.")
     parser.add_argument("--evidence", type=Path, action="append", required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    if args.output.exists() or args.output.is_symlink():
-        parser.error(f"Output already exists: {args.output}")
     generate(args.evidence, args.output)

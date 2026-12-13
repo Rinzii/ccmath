@@ -24,7 +24,9 @@ an emphasis on numerical accuracy, runtime performance, standards conformance, a
 
 ## Benchmarks
 
-CCMath has also been built from the ground up for high-performance evaluation at both runtime and compile time.
+We benchmark CCMath generic as our worst-case baseline.
+It implements the full function in software without calling a compiler builtin for that function.
+Individual operations can still use hardware instructions such as fused multiply-add.
 
 ### Runtime
 
@@ -34,7 +36,7 @@ CCMath has also been built from the ground up for high-performance evaluation at
 
 ![Mean compile-time initialization for common and hard inputs](benchmarks/reports/clang-intel-v1/constant-initialization-means.png)
 
-- [Full report (PDF)](benchmarks/reports/clang-intel-v1/ccmath-benchmarks.pdf)
+- [Full benchmark report](benchmarks/reports/README.md)
 - [Benchmark suite](benchmarks)
 
 ## Accuracy and conformance
