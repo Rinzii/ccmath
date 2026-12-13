@@ -1,0 +1,57 @@
+context:
+  version: "@VERSION@"
+  cmake_args: ${{ "%CMAKE_ARGS%" if win else "$CMAKE_ARGS" }}
+  install_prefix: ${{ "%LIBRARY_PREFIX%" if win else "$PREFIX" }}
+
+package:
+  name: ccmath
+  version: ${{ version }}
+
+source:
+  url: https://github.com/Rinzii/ccmath/releases/download/v${{ version }}/ccmath-${{ version }}.tar.gz
+  sha256: "@ARCHIVE_SHA256@"
+
+build:
+  number: 0
+  script:
+    - >-
+      cmake -S . -B build -G Ninja ${{ cmake_args }}
+      -DCMAKE_INSTALL_PREFIX="${{ install_prefix }}"
+    - cmake --build build
+    - cmake --install build
+
+requirements:
+  build:
+    - ${{ compiler('cxx') }}
+    - ${{ stdlib('c') }}
+    - cmake
+    - ninja
+  ignore_run_exports:
+    from_package:
+      - ${{ compiler('cxx') | split(' ') | first }}
+      - ${{ stdlib('c') | split(' ') | first }}
+
+tests:
+  - script:
+      - cmake -S test -B build -G Ninja -DEXPECTED_VERSION=${{ version }}
+      - cmake --build build
+      - ctest --test-dir build --output-on-failure
+    files:
+      recipe:
+        - test/
+    requirements:
+      run:
+        - ${{ compiler('cxx') }}
+        - cmake
+        - ninja
+
+about:
+  homepage: https://github.com/Rinzii/ccmath
+  summary: Header-only C++17 library for compile-time mathematics
+  license: Apache-2.0 WITH LLVM-exception
+  license_file: LICENSE
+  documentation: https://ccmath.readthedocs.io/
+
+extra:
+  recipe-maintainers:
+    - Rinzii

@@ -1,0 +1,16 @@
+{
+    "homepage": "https://github.com/Rinzii/ccmath",
+    "maintainers": [
+        {
+            "github": "Rinzii",
+            "github_user_id": 6411222
+        }
+    ],
+    "repository": [
+        "github:Rinzii/ccmath"
+    ],
+    "versions": [
+        "@VERSION@"
+    ],
+    "yanked_versions": {}
+}

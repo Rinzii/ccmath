@@ -1,0 +1,82 @@
+name: Build release archives
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+    outputs:
+      version:
+        value: ${{ jobs.build.outputs.version }}
+      commit:
+        value: ${{ jobs.build.outputs.commit }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.prepare.outputs.version }}
+      commit: ${{ steps.checkout.outputs.commit }}
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        id: checkout
+        with:
+          persist-credentials: false
+
+      - name: Build source archives and registry entries
+        id: prepare
+        env:
+          CCMATH_RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          python3 -B packaging/release.py -- "$CCMATH_RELEASE_VERSION" out/release
+          echo "version=${CCMATH_RELEASE_VERSION#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Check archive digests
+        working-directory: out/release/assets
+        run: sha256sum --check SHA256SUMS
+
+      - name: Install consumer build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -yqq --no-install-recommends meson ninja-build
+
+          tools="$RUNNER_TEMP/ccmath-tools"
+          mkdir "$tools"
+
+          archive="$RUNNER_TEMP/premake.tar.gz"
+          curl --fail --location --retry 3 --output "$archive" https://github.com/premake/premake-core/releases/download/v5.0.0-beta8/premake-5.0.0-beta8-linux.tar.gz
+          echo "63edd3e7461eebdd45b500a3c7e8ad4e7a67d68f230010f9a97cbb71b4ec59c8  $archive" | sha256sum --check
+          tar -xf "$archive" -C "$tools" premake5
+
+          curl --fail --location --retry 3 --output "$tools/bazel" https://github.com/bazelbuild/bazel/releases/download/8.4.0/bazel-8.4.0-linux-x86_64
+          echo "43445203739a7fd4eb28abbbee8803f24998e6259cc618a3323fb32bd7fa4f30  $tools/bazel" | sha256sum --check
+          chmod +x "$tools/premake5" "$tools/bazel"
+          echo "$tools" >> "$GITHUB_PATH"
+
+      - name: Build and run C++17 consumers
+        run: python3 -B packaging/verify.py out/release
+
+      - name: Save release assets
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ccmath-${{ steps.prepare.outputs.version }}-assets
+          path: out/release/assets
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Save registry entries
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ccmath-${{ steps.prepare.outputs.version }}-registries
+          path: out/release/registries
+          if-no-files-found: error
