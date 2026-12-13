@@ -12,6 +12,7 @@
 
 #include "ccmath/__internal/support/fp/fma.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/__internal/types/double_double.hpp"
 #include "ccmath/math/basic/__fma/builtin.hpp"
 
 #include <type_traits>
@@ -32,6 +33,14 @@ namespace ccm::_internal::support
 				if (!is_constant_evaluated())
 				{
 					return builtin::fma_rt(x, y, z);
+				}
+			}
+
+			if constexpr (std::is_same_v<T, double>)
+			{
+				if (is_constant_evaluated())
+				{
+					return types::exact_fma(x, y, z);
 				}
 			}
 
@@ -72,6 +81,14 @@ namespace ccm::_internal::support
 		return multiply_add_builtin<double>::call(x, y, z);
 	}
 #endif
+
+	// Specialization for DoubleDouble FMA.
+	// Assuming |c| >= |a * b|.
+	template <>
+	constexpr types::DoubleDouble multiply_add<types::DoubleDouble>(const types::DoubleDouble & x, const types::DoubleDouble & y, const types::DoubleDouble & z)
+	{
+		return add(z, quick_mult(x, y));
+	}
 
 } // namespace ccm::_internal::support
 

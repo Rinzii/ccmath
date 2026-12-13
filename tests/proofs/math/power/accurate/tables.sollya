@@ -7,6 +7,11 @@ procedure column(i) { return parse("[|" @ __argv[i] @ "|]"); };
 procedure require(ok, why) { if ok != true then { print(why); quit; }; };
 r2 = column(0); lr2 = column(1); ks = column(2);
 zmax = parse(__argv[9]);
+require(parse(__argv[10]) == round(log(2),256,RD), "FAIL wide ln2");
+require(2*(1/5)^115/(115*(1-1/25)) < 2^-271, "FAIL atanh degree 113 tail on [-1/5,1/5]");
+require(2*2^-256/(3*(1-1/25)) < 2^-256, "FAIL atanh tail relative to z for first omitted power below 2^-256 times z");
+require(sup(exp([0;2^-32]))*2^(-32*8)/40320 < 2^-271, "FAIL exp degree 7 tail on [-2^-32,2^-32]");
+require(sup(exp([0;2^-16]))*2^(-16*17)/355687428096000 < 2^-320, "FAIL exp degree 16 tail on [-2^-16,2^-16]");
 width = 0x1.00000000004p-1;
 lo = 0; hi = 0; terr = 0;
 for j from 0 to 192 do {
@@ -27,6 +32,42 @@ for i from 5 to 0 by -1 do {
 // The directed index can select either neighbor near a tie. Use the actual hull.
 b = sup(supnorm(x*p, log2(1+x), [lo;hi], relative, 1b-20));
 require(b >= 0 && b < 2^-90, "FAIL accurate log approximation");
+
+radius = 0x1.1p-10; smax = 0x1.6p15; ul = 2^-52;
+kh = round(ks[0],D,RN); kl = round(ks[1],D,RN); invln = 1/log([2;2]);
+require(parse(__argv[12]) == 2^15 && 1.44 <= kh && kh <= 1.45 && abs(kl) <= 2^-55 &&
+        sup(abs(invln-kh-kl)) < 2^-94, "FAIL pow_near_one linear term");
+qerr = sup(invln)*radius^5/(7*(1-radius));
+for i from 1 to 5 do {
+    c = round(ks[2*i],D,RN);
+    require(abs(c) <= 0.75, "FAIL pow_near_one Horner domain");
+    qerr = qerr + sup(abs(c-(-1)^i*invln/(i+1)))*radius^(i-1);
+};
+hornererr = ul/(1-radius);
+tailmag = (1+ul)*(1+ul+abs(kl)*2^53);
+tailerr = qerr+hornererr+ul*(1+tailmag);
+require(qerr < 2*ul && tailmag < 1.26 && tailerr < 6*ul, "FAIL pow_near_one tail");
+scaledlo = ul/(1-ul);
+innererr = ul*(scaledlo*kh+(1+ul)*scaledlo*kh+ul*kh);
+innermag = scaledlo*kh+ul*kh+innererr;
+lowmag = (1+ul)*((1+ul)*tailmag*radius+innermag);
+require(kh*(1+ul)*smax < 65010 && lowmag*smax < 64 &&
+        lowmag < kh*(1-ul)/4, "FAIL pow_near_one Sterbenz domain");
+errper = tailerr+scaledlo*(tailmag+tailerr)+ul*(2+ul)*tailmag;
+errabs = smax*((1+scaledlo)*2^-94+innererr+ul*innermag)+2^-85+2^-79;
+require(errper < 16*ul && errabs < 2^-76 && floor(-65101/64) >= -1021 && floor(65101/64) <= 1021,
+        "FAIL pow_near_one argument");
+growth = 1.006*1.0061*sup(log([2;2]))/64*(1+2^-30);
+require((errabs+errper*smax*radius)*growth < 2^-30 &&
+        parse(__argv[11])+growth*errabs < (1-2^-49)*2^-63 &&
+        growth*errper < (1-2^-49)*2^-54, "FAIL pow_near_one endpoint budget");
+require((1-2^-24)^(-10) < 2 && (1+2^-24)^6 < 2, "FAIL tangent remainder factor");
+
+for depth in [|8,3|] do {
+    leaves = 2^depth;
+    require((1-2^-45)^(leaves-1) > 1/2 && 2^leaves*(1+2^-45)^(leaves-1) < 2^(leaves+1),
+            "FAIL ipow_scaled block exponent range");
+};
 
 rd = column(3); lr1 = column(4); fast = column(5);
 require(fast[0] >= 1.44 && fast[0] <= 1.45, "FAIL log linear term");
@@ -51,7 +92,9 @@ require(rd[0]==1 && rd[127]==1/2 && lr1[0]==0 && lr1[1]==0 && lr1[2]==0 &&
         lr1[381]==0 && lr1[382]==0 && lr1[383]==1, "FAIL near-one first bucket");
 require(r2[64]==1 && lr2[128]==0 && lr2[129]==0 && 2^-25*2^14 + width < 1, "FAIL near-one second bucket");
 // Both log expansions represent ex-log2(RD)-log2(R2)+log2(1+v), v=R2*(1+dx)-1.
-require(2^-96 + 2^-14*2^-95 <= 2^-95, "FAIL Horner step");
+loground = 2^-51 + 2^-14*abs(round(ks[11],D,RN));
+for i from 3 to 0 by -1 do loground = 2^-96 + 2^-14*loground;
+require(loground <= 2^-95, "FAIL compensated log Horner roundoff");
 require(2^-108+2^-14*2^-95+b*sup(abs(log2(1+[lo;hi]))) + ft+terr + 2^-69+2^-55+2^-41 <= 2^-40,
         "FAIL general accurate logarithm budget");
 require(2^-121+2^-25*2^-95+b*sup(abs(log2(1+[-2^-25;2^-25])))+2*2^-119 <= 2^-74 &&
@@ -63,8 +106,9 @@ et = column(6); ec = column(7); eb = column(8);
 for c in ec do require(c==round(c,D,RN), "FAIL nonrepresentable exp literal");
 require(zmax <= 0.501 && length(eb)==10, "FAIL exp Horner domain");
 require(abs(round(ec[18],D,RN)) <= 2^(eb[9]) && abs(round(ec[19],D,RN)) <= 2^(eb[9]-50), "FAIL exp Horner seed");
-ee = 0;
-for i from 8 to 0 by -1 do ee = 2^(eb[i]-99)+zmax*ee;
+ee = abs(round(ec[19],D,RN));
+for i from 8 to 6 by -1 do ee = 2^(eb[i]-50)+zmax*ee;
+for i from 5 to 0 by -1 do ee = 2^(eb[i]-99)+zmax*ee;
 require(ee < 2^-96, "FAIL exp Horner roundoff");
 rt = 0;
 for i from 0 to 63 do {

@@ -32,13 +32,17 @@ check_region(impl "constexprboolis_odd_integer(" "return(x_e+lsb==unit_exponent)
     b16cfc1959c8ff45c95e107b9436b510159a0485a10217791e872b70e4c72b59)
 check_region(impl "constexprboolis_integer(" "return(x_e+lsb>=unit_exponent);}"
     8a15ef29cde05b5f92df5b13e497fa3b9c185754227e0bcffca52644156c0cb7)
+check_region(impl "constexprTnegative_power_of_zero(" "returnsupport::fp::FPBits<T>::inf(negative?types::Sign::NEG:types::Sign::POS).get_val();}"
+    7fa0fa1d7cba624ae0b084bda4ae722e219dfa1bd06259786d7c2cbb802a5b5b)
 # Stop at sign selection; changes to the subsequent arithmetic must not invalidate this proof.
 check_region(impl "constexprdoublepow_impl(doublebase,doubleexp)noexcept{using" "base=base_bits.abs().get_val();}"
-    72f5c2be8e3774831974a0e839540b98d677817a82217a5d1b641937b8a6f8bc)
+    ea19fdf045546e1701578f2d9473ab8565049d1afa385d38c837a8b8bcf2aa17)
 check_region(bits "#defineINTERNAL_CCM_ADD_CTZ_SPECIALIZATION" "#ifCCM_HAS_BUILTIN(__builtin_clzg)"
     e86d46a95b10659faa3619c9dacf19421f39c7cdf879b671264c378de21f2096)
-check_region(fp "[[nodiscard]]constexprboolis_zero()const" "[[nodiscard]]constexprboolis_finite()const"
-    5acf4ab9466f3cdbca0ab45d698b5d2451b92838ba8968842fa6829721e8e61f)
+check_region(fp "[[nodiscard]]CCM_ATTR_PUREconstexprboolis_zero()const" "[[nodiscard]]CCM_ATTR_PUREconstexprboolis_finite()const"
+    fae31c86caa4b81580997cab3dd4dd22049898dc282f16b657636d0317cc6c4d)
+check_region(fp "staticconstexprstorage_typeencode(types::Signsign," "constexprFPStorage(storage_typevalue):bits(value){}"
+    762a4d7e7f96fb1bac52833bf43a586cecb3b0ffccf606af5d745f8d41b848c4)
 
 function(check_fragment source fragment)
     string(FIND "${${source}}" "${fragment}" start)
@@ -49,13 +53,21 @@ endfunction()
 check_fragment(public "#endif{if(!_internal::support::is_constant_evaluated()){return_internal::rt::pow_rt(base,exp);}constTreference=_internal::gen::pow_gen(base,exp);")
 check_fragment(policy "#ifndefCCM_CONFIG_ENFORCE_COMPILE_TIME_MATHifconstexpr(builtin::has_runtime_pow<T>&&(!std::is_same_v<T,double>||support::fenv::is_errno_enabled())){if(CCM_UNLIKELY(support::fenv::get_rounding_mode()!=CCM_FE_TONEAREST)){returngen::pow_gen<T>(base,exp);}returnbuiltin::pow_rt(base,exp);}#endifreturngen::pow_gen<T>(base,exp);")
 check_fragment(impl "constexprdoublepow_impl(doublebase,doubleexp)noexcept{returninternal::impl::pow_impl(base,exp);}")
-check_fragment(fp "exp_sig_bits()const{returnbits&exponent_significand_mask;}")
+check_fragment(fp "usingFPRepSem=std::conditional_t<fp_type==FPType::eBinary80,FPStorage80,FPStorage<fp_type>>;")
+check_fragment(fp "structFPRepImpl:FPRepSem<fp_type>{usingBASE=FPRepSem<fp_type>;")
+check_fragment(fp "is_signaling_nan()const{returnis_nan()&&!is_quiet_nan();}")
+check_fragment(fp "is_finite()const{return(bits&exponent_mask)!=exponent_mask;}")
+check_fragment(fp "is_neg()const{returnstatic_cast<bool>(bits&sign_mask);}")
 check_fragment(fp "sign()const{return(bits&sign_mask)?types::Sign::NEG:types::Sign::POS;}")
 check_fragment(fp "uintval()const{returnbits&fp_bits_mask;}")
 check_fragment(fp "abs()const{returnRetT(bits&BASE::exponent_significand_mask);}")
-check_fragment(fp "ifconstexpr(std::is_same_v<UnQual,T>){BASE::bits=bit_cast<storage_type>(x);}")
+check_fragment(fp "quiet_bit_mask=static_cast<storage_type>(1)<<(fraction_length-1);")
+check_fragment(fp "constexprexplicitFPBits(Tx):BASE(bit_cast<storage_type>(x)){}")
+check_fragment(fp "constexprexplicitFPBits(storage_typex):BASE(x){}")
+check_fragment(fp "constexprexplicitFPRepImpl(storage_typex):BASE(x){}")
 check_fragment(fp "get_val()const{returnbit_cast<T>(BASE::bits);}")
-check_fragment(fp "staticconstexprRetTinf(types::Signsign=types::Sign::POS){returnRetT(encode(sign,Exponent::inf(),Significand::zero()));}")
+check_fragment(fp "staticconstexprRetTone(types::Signsign=types::Sign::POS){returnRetT{encode(sign,BASE::one_bits)};}")
+check_fragment(fp "staticconstexprRetTinf(types::Signsign=types::Sign::POS){returnRetT{encode(sign,BASE::inf_bits)};}")
 check_fragment(sign "is_neg()const{returnm_is_negative_val;}")
 check_fragment(sign "Sign(boolis_negative):m_is_negative_val(is_negative){}")
 check_fragment(sign "Sign::NEG=Sign(true);inlineconstexprSignSign::POS=Sign(false);")

@@ -46,7 +46,7 @@ foreach(mode ne up dn zr)
     endforeach()
 endforeach()
 
-file(COPY "${here}/dekker.g" "${here}/directed.g" "${here}/witness.g" DESTINATION "${work}")
+file(COPY "${here}/dekker.g" "${here}/directed.g" "${here}/witness.g" "${here}/scaled_midpoint.g" DESTINATION "${work}")
 replay_run("${CMAKE_COMMAND}" -P "${root}/tools/proofs/check.cmake" "${work}")
 
 # Tightening the actual fast witness to the old half interval must fail for that operand.
@@ -71,7 +71,7 @@ function(observe before action)
 endfunction()
 observe("const double z2 = z * z;" "fast_z = z;")
 observe("return upper * exp2_hi_val;" "accepted_fast = accepted;")
-observe("const DoubleDouble pp = ::ccm::_internal::support::polyeval(lo6," "accurate_hi = lo6.hi; accurate_lo = lo6.lo;")
+observe("const DoubleDouble pp = pow_kernel_detail::compensated_horner<6>(lo6," "accurate_hi = lo6.hi; accurate_lo = lo6.lo;")
 file(WRITE "${work}/observed.hpp" "inline double fast_z=0, accurate_hi=0, accurate_lo=0; inline bool accepted_fast=false;\n${observed}")
 replay_run(${cxx} "-I${work}" "${here}/witness.cpp" -o "${work}/witness")
 replay_run("${work}/witness")

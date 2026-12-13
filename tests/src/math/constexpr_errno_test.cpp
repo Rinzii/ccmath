@@ -55,6 +55,8 @@ TEST(CcmathConstexprErrno, PowerDependsOnTheArguments)
 	static_assert(can_evaluate_pow<4>(0) == skip_errno);
 	static_assert(can_evaluate_pow<5>(0) == skip_errno);
 	static_assert(ccm::pow(0x1p-716, 1.5) == 0x1p-1074);
+	static_assert(ccm::pow(-0.0, -std::numeric_limits<double>::infinity()) == std::numeric_limits<double>::infinity());
+	static_assert(ccm::powf(0.0F, -std::numeric_limits<float>::infinity()) == std::numeric_limits<float>::infinity());
 #ifdef CCMATH_HAS_PERMISSIVE_ERRNO_CONSTANTS
 	static_assert(ccm::pow(0.0, -3.0) == std::numeric_limits<double>::infinity());
 	constexpr auto mode = ccm::_internal::support::fenv::constant_eval_rounding_mode();

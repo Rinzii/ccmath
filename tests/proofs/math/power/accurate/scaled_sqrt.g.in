@@ -1,0 +1,11 @@
+@rnd = float<ieee_64,@mode@>;
+x=y*y; s=rnd(y); p=rnd(s*s); q=rnd(s*s-p);
+e=rnd(rnd(x-p)-q); cp=rnd(r/(2*s)); cn=rnd(-r/(2*s));
+h=rnd(s+c); d=rnd(h-s); l=rnd(c-d);
+{ s in [1,2] /\ y in [0.5,2] /\ @FIX(x,-54) /\ r in [1b-104,1b-49] /\
+  @FIX(c,-158) /\ c in [-1b-50,1b-50] ->
+  @FIX(e,-104) /\ |e| in [0,1b-49] /\
+  @FIX(cp,-158) /\ cp in [0,1b-50] /\ @FIX(cn,-158) /\ cn in [-1b-50,0] /\ rnd(0/(2*s)) in [0,0] /\
+  h in [0.5,4] /\ l/h in [-1b-48,1b-48] /\ @FIX(l,-158) }
+x-s*s -> (y-s)*(y+s);
+c-d -> -((h-(s+c))+(d-(h-s)));

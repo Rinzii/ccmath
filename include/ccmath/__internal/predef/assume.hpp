@@ -11,9 +11,9 @@
 #pragma once
 
 // First check if we have access to the standard implementation of assume
-#ifdef __has_cpp_attribute
+#if !defined(CCM_ASSUME) && defined(__has_cpp_attribute) && (__cplusplus >= 202302L || (defined(_MSVC_LANG) && _MSVC_LANG >= 202302L))
 	#if __has_cpp_attribute(assume) >= 202207L
-		#define ACCM_SSUME(...) [[assume(__VA_ARGS__)]]
+		#define CCM_ASSUME(...) [[assume(__VA_ARGS__)]]
 	#endif
 #endif
 

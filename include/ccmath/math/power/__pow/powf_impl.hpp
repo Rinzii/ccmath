@@ -16,6 +16,7 @@
 #pragma once
 
 #include "ccmath/__internal/math/expo/exp2_float_impl.hpp"
+#include "ccmath/__internal/predef/attributes/const.hpp"
 #include "ccmath/__internal/predef/likely.hpp"
 #include "ccmath/__internal/predef/unlikely.hpp"
 #include "ccmath/__internal/support/bits.hpp"
@@ -25,10 +26,13 @@
 #include "ccmath/__internal/support/fp/nearest_integer.hpp"
 #include "ccmath/__internal/support/fp/ops/add.hpp"
 #include "ccmath/__internal/support/fp/ops/mul.hpp"
+#include "ccmath/__internal/support/fp/range_result.hpp"
 #include "ccmath/__internal/support/helpers/exp10.hpp"
 #include "ccmath/__internal/support/multiply_add.hpp"
 #include "ccmath/__internal/support/poly_eval.hpp"
 #include "ccmath/__internal/types/double_double.hpp"
+#include "ccmath/__internal/types/dyadic_float.hpp"
+#include "ccmath/__internal/types/optional.hpp"
 #include "ccmath/__internal/types/sign.hpp"
 #include "ccmath/__internal/types/triple_double.hpp"
 #include "ccmath/math/basic/__fma/builtin.hpp"
@@ -41,7 +45,6 @@
 #include <cerrno>
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <type_traits>
 
 /// \cond CCMATH_INTERNAL
@@ -54,7 +57,7 @@ namespace ccm::_internal::gen::impl
 
 		inline constexpr std::uint64_t error_tolerance = builtin::target_cpu_has_fma ? 64 : 128;
 
-		constexpr bool is_odd_integer(float val) noexcept
+		CCM_ATTR_CONST constexpr bool is_odd_integer(float val) noexcept
 		{
 			using FPBits_t					= support::fp::FPBits<float>;
 			const std::uint32_t x_u			= support::bit_cast<std::uint32_t>(val);
@@ -64,7 +67,7 @@ namespace ccm::_internal::gen::impl
 			return (x_e + lsb == unit_exponent);
 		}
 
-		constexpr bool is_integer(float val)
+		CCM_ATTR_CONST constexpr bool is_integer(float val)
 		{
 			using FPBits_t						 = support::fp::FPBits<float>;
 			const std::uint32_t x_u				 = support::bit_cast<uint32_t>(val);
@@ -74,7 +77,7 @@ namespace ccm::_internal::gen::impl
 			return (x_e + lsb >= unit_exponent);
 		}
 
-		constexpr bool larger_exponent(double a, double b)
+		CCM_ATTR_CONST constexpr bool larger_exponent(double a, double b)
 		{
 			using DoubleBits = support::fp::FPBits<double>;
 			return DoubleBits(a).get_biased_exponent() >= DoubleBits(b).get_biased_exponent();
@@ -171,7 +174,7 @@ namespace ccm::_internal::gen::impl
 				{
 					++r_bits;
 				}
-				else if ((r_bits & DoubleBits::fraction_mask) > 0)
+				else
 				{
 					--r_bits;
 				}
@@ -180,8 +183,22 @@ namespace ccm::_internal::gen::impl
 			return support::bit_cast<double>(r_bits);
 		}
 
-		constexpr std::optional<float> handle_exceptional_cases(float & x, float & y, support::fp::FPBits<float> & xbits, support::fp::FPBits<float> & ybits,
-																const std::uint32_t & x_u, int & exponent, std::uint64_t & sign)
+		template <bool Signal = true>
+		[[nodiscard]] constexpr float narrow_powf(double value) noexcept
+		{
+			const support::fp::FPBits<double> bits(value);
+			const double magnitude = bits.abs().get_val();
+			if (CCM_UNLIKELY(magnitude < 0x1p-126 || magnitude > 0x1.fffffep127) ||
+				(support::is_constant_evaluated() && support::fenv::constant_eval_rounding_mode() != CCM_FE_TONEAREST))
+			{
+				return DyadicFloat<64>(value).generic_as<float, Signal>();
+			}
+
+			return static_cast<float>(value);
+		}
+
+		constexpr types::Optional<float> handle_exceptional_cases(float & x, float & y, support::fp::FPBits<float> & xbits, support::fp::FPBits<float> & ybits,
+																  const std::uint32_t & x_u, int & exponent, std::uint64_t & sign)
 		{
 			using FloatBits = support::fp::FPBits<float>;
 
@@ -189,10 +206,28 @@ namespace ccm::_internal::gen::impl
 			const std::uint32_t y_u	  = ybits.uintval();
 			const std::uint32_t y_abs = ybits.abs().uintval();
 
+			if (CCM_UNLIKELY(xbits.is_nan() || ybits.is_nan()))
+			{
+#ifndef _WIN32
+				if (xbits.is_signaling_nan() || ybits.is_signaling_nan())
+				{
+					support::fenv::raise_except_if_required(CCM_FE_INVALID);
+				}
+#endif
+
+				if (y_abs == 0 || x_u == 0x3f80'0000)
+				{
+					return 1.0F;
+				}
+
+				const auto nan = xbits.is_nan() ? xbits : ybits;
+				return FloatBits::quiet_nan(nan.sign(), nan.get_mantissa()).get_val();
+			}
+
 			// The single precision number that is closest to 1 is (1 - 2^-24)
 			if (CCM_UNLIKELY((y_abs & 0x0007'ffff) == 0 || y_abs > 0x4f170000))
 			{
-				if (y == 0.0F)
+				if (y_abs == 0)
 				{
 					return 1.0F;
 				}
@@ -201,11 +236,6 @@ namespace ccm::_internal::gen::impl
 				{
 				case 0x7f800000:
 				{ // y is +/-infinity
-					if (x_abs > 0x7f80'0000)
-					{
-						return x; // pow(NaN, +/-inf) = NaN
-					}
-
 					if (x_abs == 0x3f80'0000)
 					{
 						return 1.0F; // pow(+/-1, +/-inf) = 1.0F
@@ -213,10 +243,8 @@ namespace ccm::_internal::gen::impl
 
 					if (x == 0.0F && y_u == 0xff80'0000)
 					{
-						// pow(+/-0, -inf) = +inf and raise FE_DIVBYZERO
-						::ccm::_internal::support::fenv::set_errno_if_required(EDOM);
-						::ccm::_internal::support::fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
-						return FloatBits::inf().get_val();
+						// pow(+/-0, -inf) returns +inf without raising FE_DIVBYZERO.
+						return pow_kernel_detail::negative_power_of_zero(ybits, false);
 					}
 
 					return ((x_abs < 0x3f80'0000) == (y_u == 0xff80'0000)) ? FloatBits::inf().get_val() : 0.0F;
@@ -225,6 +253,7 @@ namespace ccm::_internal::gen::impl
 					switch (y_u)
 					{
 					case 0x3f00'0000: // y = 0.5f
+					{
 						if (CCM_UNLIKELY(x == 0.0F || x_u == 0xff80'0000))
 						{
 							return x * x;
@@ -237,22 +266,24 @@ namespace ccm::_internal::gen::impl
 							return FloatBits::quiet_nan().get_val();
 						}
 
-						return _internal::gen::sqrt_gen<float>(x);
+						const float root = _internal::gen::sqrt_gen<float>(x);
+						if (static_cast<double>(root) * root != x)
+						{
+							support::fenv::raise_except_if_required(CCM_FE_INEXACT);
+						}
+
+						return root;
+					}
 					case 0x3f80'0000: // y = 1.0f
 						return x;
 					case 0x4000'0000: // y = 2.0f
-						if (support::is_constant_evaluated() && x_abs >= FloatBits(0x1p64F).uintval() && xbits.is_finite())
-						{
-							return pow_kernel_detail::constexpr_range_result<float>(true, types::Sign::POS);
-						}
-
-						return x * x;
+						return xbits.is_inf() ? FloatBits::inf().get_val() : narrow_powf(static_cast<double>(x) * x);
 					default:
-						if (is_integer(y) && y_u > 0x4000'0000 && y_u <= 0x41c0'0000)
+						if (is_integer(y) && y_u > 0x4000'0000 && y_u <= 0x41c0'0000 && x_abs != 0 && xbits.is_finite())
 						{
-							std::int_fast32_t msb			   = (x_abs == 0) ? (FloatBits::total_length - 2) : support::countl_zero(x_abs);
+							std::int_fast32_t msb			   = support::countl_zero(x_abs);
 							msb								   = (msb > FloatBits::exponent_length) ? msb : FloatBits::exponent_length;
-							std::int_fast32_t lsb			   = (x_abs == 0) ? 0 : support::countr_zero(x_abs);
+							std::int_fast32_t lsb			   = support::countr_zero(x_abs);
 							lsb								   = (lsb > FloatBits::fraction_length) ? FloatBits::fraction_length : lsb;
 							const std::int_fast32_t extra_bits = FloatBits::total_length - 2 - lsb - msb;
 
@@ -263,29 +294,20 @@ namespace ccm::_internal::gen::impl
 								for (int i = 1; i < iter; ++i)
 								{
 									result *= x_d;
-									if (support::is_constant_evaluated() && xbits.is_finite() && support::fp::FPBits<double>(result).abs().get_val() >= 0x1p128)
+									const double magnitude = support::fp::FPBits<double>(result).abs().get_val();
+									if (magnitude >= 0x1p128 || magnitude <= 0x1p-150)
 									{
 										const auto s = xbits.is_neg() && (iter & 1) != 0 ? types::Sign::NEG : types::Sign::POS;
-										return pow_kernel_detail::constexpr_range_result<float>(true, s);
+										return magnitude >= 0x1p128 ? support::fp::overflow_result<float>(s) : support::fp::underflow_result<float>(s);
 									}
 								}
 
-								return static_cast<float>(result);
+								return narrow_powf(result);
 							}
 						}
 
 						if (y_abs > 0x4f17'0000)
 						{
-							if (y_abs > 0x7f80'0000)
-							{
-								if (x_u == 0x3f80'0000)
-								{
-									return 1.0F;
-								}
-
-								return y;
-							}
-
 							y = support::bit_cast<float>((y_u & FloatBits::sign_mask) + 0x4f80'0000U);
 						}
 					}
@@ -294,14 +316,25 @@ namespace ccm::_internal::gen::impl
 
 			if (CCM_UNLIKELY(((x_u & 0x801f'ffffU) == 0) || x_u >= 0x7f80'0000U || x_u < 0x0080'0000U))
 			{
+				const bool native_rounding = !support::is_constant_evaluated() || support::fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST;
 				switch (x_u)
 				{
 				case 0x3f80'0000: // x = 1.0f
 					return 1.0F;
 				case 0x4000'0000: // x = 2.0f
-					return _internal::exp2_float(y);
+					if (native_rounding && (y >= -126.0F || is_integer(y)))
+					{
+						return _internal::exp2_float(y);
+					}
+
+					break;
 				case 0x4120'0000: // x = 10.0f
-					return support::helpers::exp10_float(y);
+					if (native_rounding && y >= -37.0F && y <= 38.0F)
+					{
+						return support::helpers::exp10_float(y);
+					}
+
+					break;
 				default: break;
 				}
 
@@ -312,9 +345,7 @@ namespace ccm::_internal::gen::impl
 					const bool out_is_neg = x_is_neg && is_odd_integer(FloatBits(y_u).get_val());
 					if (y_u > 0x8000'0000U) // pow(0, negative number) = inf
 					{
-						support::fenv::set_errno_if_required(EDOM);
-						support::fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
-						return FloatBits::inf(out_is_neg ? types::Sign::NEG : types::Sign::POS).get_val();
+						return pow_kernel_detail::negative_power_of_zero(ybits, out_is_neg);
 					}
 
 					return out_is_neg ? -0.0F : 0.0F; // pow(0, positive number) = 0
@@ -331,11 +362,6 @@ namespace ccm::_internal::gen::impl
 					return FloatBits::inf(out_is_neg ? types::Sign::NEG : types::Sign::POS).get_val();
 				}
 
-				if (x_abs > 0x7f80'0000)
-				{
-					return x; // x is NaN and pow(aNaN, 0) is already handled above
-				}
-
 				// Normalize denormal inputs
 				if (x_abs < 0x0080'0000U)
 				{
@@ -343,7 +369,7 @@ namespace ccm::_internal::gen::impl
 					x *= 0x1.0p64F;
 				}
 
-				// x is finite and negative, and y is a finite integer.
+				// A finite negative base requires an integer exponent here.
 				if (x_is_neg)
 				{
 					if (is_integer(y))
@@ -363,7 +389,7 @@ namespace ccm::_internal::gen::impl
 				}
 			}
 
-			return std::nullopt; // No exceptional case
+			return {}; // No exceptional case
 		}
 
 		constexpr float powf_impl(float x, float y)
@@ -384,11 +410,24 @@ namespace ccm::_internal::gen::impl
 				return *exceptional_case; // NOLINT(bugprone-unchecked-optional-access) guarded by has_value() above
 			}
 
-			if (x < 0.0F && !is_integer(y))
+			if (xbits.abs().uintval() == FloatBits::one().uintval())
 			{
-				support::fenv::set_errno_if_required(EDOM);
-				support::fenv::raise_except_if_required(CCM_FE_INVALID);
-				return FloatBits::quiet_nan().get_val();
+				return sign == 0 ? 1.0F : -1.0F;
+			}
+
+			const int k = static_cast<int>(FloatBits::fraction_length) - ybits.get_explicit_exponent() - support::countr_zero(ybits.get_explicit_mantissa());
+			if (k <= 7 && ybits.abs().get_val() <= 150.0F)
+			{
+				const int shift = k > 0 ? k : 0;
+				const auto n	= static_cast<unsigned>(ybits.abs().get_val() * static_cast<float>(1U << shift));
+				if (n <= 150)
+				{
+					const DoubleBits base(static_cast<double>(xbits.abs().get_val()));
+					if (const auto exact = pow_int_detail::exact_dyadic_power(base, ybits.is_neg(), n, shift, sign))
+					{
+						return narrow_powf(*exact);
+					}
+				}
 			}
 
 			// x^y = 2^( y * log2(x) )
@@ -519,23 +558,15 @@ namespace ccm::_internal::gen::impl
 
 			// Ziv accuracy test
 			const std::uint64_t r_u = support::bit_cast<uint64_t>(r);
-			const float r_upper		= static_cast<float>(support::bit_cast<double>(r_u + error_tolerance));
+			const float r_upper		= narrow_powf<false>(support::bit_cast<double>(r_u + error_tolerance));
 
-			if (const float r_lower = static_cast<float>(support::bit_cast<double>(r_u - error_tolerance)); CCM_LIKELY(r_upper == r_lower))
+			if (const float r_lower = narrow_powf<false>(support::bit_cast<double>(r_u - error_tolerance)); CCM_LIKELY(r_upper == r_lower))
 			{
 				// Check for overflow or underflow
-				if (CCM_UNLIKELY(FloatBits(r_upper).get_mantissa() == 0))
+				if (CCM_UNLIKELY(FloatBits(r_upper).abs().uintval() <= FloatBits::min_normal().uintval() ||
+								 FloatBits(r_upper).abs().uintval() >= FloatBits::max_normal().uintval()))
 				{
-					if (FloatBits(r_upper).is_inf())
-					{
-						support::fenv::set_errno_if_required(ERANGE);
-						support::fenv::raise_except_if_required(CCM_FE_OVERFLOW);
-					}
-					else if (r_upper == 0.0F)
-					{
-						support::fenv::set_errno_if_required(ERANGE);
-						support::fenv::raise_except_if_required(CCM_FE_UNDERFLOW);
-					}
+					return narrow_powf(r);
 				}
 
 				return r_upper;
@@ -543,47 +574,24 @@ namespace ccm::_internal::gen::impl
 
 			// Scale lower part of 2^(hi + mid)
 			DoubleDouble exp2_hi_mid_dd{};
-			exp2_hi_mid_dd.lo =
-				(idx_y != 0)
-					? support::bit_cast<double>(exp_hi_i + support::bit_cast<int64_t>(support::constants::EXP2_MID1.at(static_cast<std::size_t>(idx_y)).mid))
-					: 0.0;
+			if (idx_y != 0)
+			{
+				const auto mid	  = support::bit_cast<std::uint64_t>(support::constants::EXP2_MID1.at(static_cast<std::size_t>(idx_y)).mid);
+				exp2_hi_mid_dd.lo = support::bit_cast<double>(static_cast<std::uint64_t>(exp_hi_i) + mid + sign);
+			}
+
 			exp2_hi_mid_dd.hi = exp2_hi_mid;
 
 			const double r_dd = powf_double_double(idx_x, dx, y6, lo6_hi, exp2_hi_mid_dd);
 
-			return static_cast<float>(r_dd);
+			return narrow_powf(r_dd);
 		}
 
 	} // namespace internal::impl
 
 	constexpr float powf_impl(float base, float exp) noexcept // NOLINT(bugprone-exception-escape)
 	{
-		using Bits	 = support::fp::FPBits<float>;
-		float result = internal::impl::powf_impl(base, exp);
-		if (support::is_constant_evaluated())
-		{
-			if (Bits(result).get_biased_exponent() == 0 && Bits(base).is_finite() && (exp == -1.0F || exp == 2.0F) &&
-				support::fenv::constant_eval_rounding_mode() != CCM_FE_TONEAREST)
-			// ReSharper disable once CppUnreachableCode
-			{
-				// Both products are exact in binary64, so they distinguish which side of the binary32 result to use.
-				const double a	 = Bits(base).abs().get_val();
-				const double mag = Bits(result).abs().get_val();
-				const double lhs = exp == 2.0F ? mag : mag * a;
-				const double rhs = exp == 2.0F ? a * a : 1.0;
-				const int mode	 = support::fenv::constant_eval_rounding_mode();
-				const bool away	 = Bits(result).is_neg() ? mode == CCM_FE_DOWNWARD : mode == CCM_FE_UPWARD;
-				if ((away && lhs < rhs) || (!away && lhs > rhs))
-				{
-					const auto bits = Bits(result).uintval();
-					result			= Bits(away ? bits + 1 : bits - 1).get_val();
-				}
-			}
-
-			internal::impl::pow_int_detail::check_range(base, exp, result);
-		}
-
-		return result;
+		return internal::impl::powf_impl(base, exp);
 	}
 
 } // namespace ccm::_internal::gen::impl

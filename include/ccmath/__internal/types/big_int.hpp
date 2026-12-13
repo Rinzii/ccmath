@@ -24,6 +24,7 @@
 #include "ccmath/__internal/support/fenv/fenv_support.hpp"
 #include "ccmath/__internal/support/math_support.hpp"
 #include "ccmath/__internal/support/type_traits.hpp"
+#include "ccmath/__internal/types/optional.hpp"
 
 #include <array>
 #include <cerrno>
@@ -31,8 +32,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
-#include <optional>
 #include <type_traits>
+#include <utility>
 
 #if defined(_MSC_VER) && !defined(__clang__)
 	#include "ccmath/__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
@@ -827,11 +828,11 @@ namespace ccm::_internal::types
 			*this = result;
 		}
 
-		constexpr std::optional<BigInt> div(const BigInt & divider)
+		constexpr Optional<BigInt> div(const BigInt & divider)
 		{
 			if (CCM_UNLIKELY(divider.is_zero()))
 			{
-				return std::nullopt;
+				return {};
 			}
 
 			if (CCM_UNLIKELY(divider == BigInt::one()))
@@ -855,12 +856,12 @@ namespace ccm::_internal::types
 			return result.remainder;
 		}
 
-		constexpr std::optional<BigInt> div_uint_half_times_pow_2(multiword::half_width_t<WordType> x, size_t e)
+		constexpr Optional<BigInt> div_uint_half_times_pow_2(multiword::half_width_t<WordType> x, size_t e)
 		{
 			BigInt remainder;
 			if (x == 0)
 			{
-				return std::nullopt;
+				return {};
 			}
 
 			if (e >= Bits)

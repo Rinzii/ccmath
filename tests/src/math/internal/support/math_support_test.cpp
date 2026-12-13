@@ -8,7 +8,9 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/__internal/support/math_support.hpp"
+#include "ccmath/__internal/support/multiply_add.hpp"
 
 #include <gtest/gtest.h>
 
@@ -16,6 +18,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <type_traits>
 
 namespace
 {
@@ -245,6 +248,91 @@ TEST(CcmathInternalSupportTests, MaskHelpersMatchReferenceForAllCounts)
 	expect_masks_for_all_counts<std::uint32_t>();
 	expect_masks_for_all_counts<std::uint64_t>();
 }
+
+TEST(CcmathInternalSupportTests, FPBitsPreserveSignAndFractionAcrossExponents)
+{
+	using Bits = ccm::_internal::support::fp::FPBits<float>;
+	static_assert(!std::is_constructible_v<Bits, double>);
+	static_assert(!std::is_constructible_v<Bits, int>);
+	static_assert(Bits{-0.0F}.uintval() == 0x80000000U);
+	static_assert(Bits{-0.0F}.get_explicit_exponent() == 0);
+	static_assert(Bits::max_subnormal().get_explicit_mantissa() == 0x7fffffU);
+	static_assert(Bits::min_normal().get_explicit_mantissa() == 0x800000U);
+
+	static_assert(
+		[]() constexpr
+		{
+			Bits x{std::uint32_t{0x80000001U}};
+			for (std::uint32_t e = 0; e <= 255; ++e)
+			{
+				x.set_biased_exponent(e);
+				if (x.uintval() != (0x80000001U | (e << 23)) || x.get_explicit_exponent() != (e == 0 ? -126 : static_cast<int>(e) - 127))
+				{
+					return false;
+				}
+
+				if (x.is_normal() != (e > 0 && e < 255) || x.is_finite() != (e < 255) || x.is_signaling_nan() != (e == 255))
+				{
+					return false;
+				}
+			}
+
+			return true;
+		}());
+
+	using ccm::_internal::types::Sign;
+	EXPECT_EQ(Bits::inf(Sign::NEG).uintval(), 0xff800000U);
+	EXPECT_EQ(Bits::quiet_nan(Sign::NEG, 1).uintval(), 0xffc00001U);
+	EXPECT_EQ(Bits::signaling_nan(Sign::POS, 1).uintval(), 0x7f800001U);
+}
+
+TEST(CcmathInternalSupportTests, FPBitsObserversTrackStorageChanges)
+{
+	using Bits			= ccm::_internal::support::fp::FPBits<double>;
+	Bits bits			= Bits::zero();
+	const Bits & view	= bits;
+	const bool was_zero = view.is_zero();
+	bits.set_biased_exponent(Bits::max_biased_exponent);
+	const bool became_infinite = !view.is_zero() && view.is_inf();
+	bits.set_mantissa(1);
+	const bool became_nan = !view.is_inf() && view.is_signaling_nan();
+
+	EXPECT_TRUE(was_zero);
+	EXPECT_TRUE(became_infinite);
+	EXPECT_TRUE(became_nan);
+	EXPECT_EQ(view.uintval(), 0x7ff0000000000001ULL);
+}
+
+TEST(CcmathInternalSupportTests, FPBitsRespectX87IntegerBit)
+{
+	namespace fp			   = ccm::_internal::support::fp;
+	using Bits				   = fp::internal::FPRep<fp::FPType::eBinary80>;
+	constexpr auto integer_bit = static_cast<Bits::storage_type>(1) << 63;
+	constexpr Bits pseudo_denormal{integer_bit};
+	static_assert(pseudo_denormal.is_finite() && pseudo_denormal.is_subnormal() && !pseudo_denormal.is_zero());
+	static_assert(pseudo_denormal.get_explicit_mantissa() == integer_bit);
+
+	constexpr Bits unnormal{static_cast<Bits::storage_type>(1) << 64};
+	static_assert(!unnormal.is_normal() && !unnormal.is_finite() && unnormal.is_signaling_nan());
+	static_assert(unnormal.get_explicit_mantissa() == 0);
+
+	constexpr Bits pseudo_infinity{Bits::exponent_mask};
+	static_assert(!pseudo_infinity.is_inf() && pseudo_infinity.is_signaling_nan());
+	static_assert(Bits{Bits::exponent_mask | integer_bit}.is_inf());
+}
+
+#ifdef CCMATH_TARGET_CPU_HAS_FMA
+TEST(CcmathInternalSupportTests, MultiplyAddPreservesProductResidual)
+{
+	volatile double x = 1.0 + 0x1p-27;
+	volatile double y = 1.0 - 0x1p-27;
+	EXPECT_EQ(ccm::_internal::support::multiply_add(x, y, -1.0), -0x1p-54);
+
+	volatile float xf = 1.0F + 0x1p-13F;
+	volatile float yf = 1.0F - 0x1p-13F;
+	EXPECT_EQ(ccm::_internal::support::multiply_add(xf, yf, -1.0F), -0x1p-26F);
+}
+#endif
 
 TEST(CcmathInternalSupportTests, FastTwoSumProducesKnownResiduals)
 {

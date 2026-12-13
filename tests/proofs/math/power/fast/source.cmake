@@ -32,9 +32,11 @@ function(circuit first last expected)
     endif()
 endfunction()
 circuit("constexpr double pow_fast_reconstruct (" "return upper * exp2_hi_val ; }"
-        5aba77ab3bd6e5b917efb2cd5f00a94da89fa8ab102296f108dc3d6e4e8f834c)
-circuit("constexpr double pow_kernel (" "return fast ; } }"
-        038b6d88288fe37a958d1150f94d5072c2198557718154b4915d83b0ead89ae5)
+        fa5670f9603d3e257b672d056a517878265ef00e6f799741a61b2ccc24594350)
+circuit("constexpr double pow_near_one (" "return pow_fast_reconstruct ( types :: exact_add ( head . hi , low ) , eps , sign , accepted ) ; }"
+        5b115030a606198396c4a978311841225780a22d309a7a00700b8aa4cd543def)
+circuit("constexpr double pow_kernel (" "const bool small_fraction = k >= 2 && k <= 5 && n <= 63 ;"
+        03058ad0cdbe707f433a701a2558f337d1b56c40bd56d0e43c1f22bc0231398d)
 
 # Only C++ numeric literals may reach a proof template or Sollya's parse().
 set(literal "[+-]?(0x[0-9a-fA-F]+(\\.[0-9a-fA-F]*)?[pP][+-]?[0-9]+|(0|[1-9][0-9]*)(\\.0+)?)")

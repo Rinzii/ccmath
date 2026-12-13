@@ -98,15 +98,7 @@ namespace ccm::_internal::support::fp
 			}
 			else
 			{
-				for (int bit = 0; bit < bit_count; ++bit)
-				{
-					if (value.get_bit(static_cast<std::size_t>(bit)))
-					{
-						return true;
-					}
-				}
-
-				return false;
+				return support::countr_zero(value) < bit_count;
 			}
 		}
 

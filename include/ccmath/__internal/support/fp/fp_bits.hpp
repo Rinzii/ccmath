@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include "ccmath/__internal/predef/attributes/pure.hpp"
 #include "ccmath/__internal/predef/likely.hpp"
 #include "ccmath/__internal/support/always_false.hpp"
 #include "ccmath/__internal/support/bits.hpp"
@@ -23,6 +24,11 @@
 #include "ccmath/__internal/types/int128_types.hpp"
 #include "ccmath/__internal/types/sign.hpp"
 
+#if __SIZEOF_LONG_DOUBLE__ == 12
+	#include "ccmath/__internal/types/big_int.hpp"
+#endif
+
+#include <cassert>
 #include <cfloat>
 #include <climits>
 #include <cstdint>
@@ -93,21 +99,17 @@ namespace ccm::_internal::support::fp
 		};
 
 		template <FPType fp_type>
-		struct FPStorage : FPLayout<fp_type>
+		struct FPStorage
 		{
-			using BASE = FPLayout<fp_type>;
+			using Layout	   = FPLayout<fp_type>;
+			using storage_type = typename Layout::storage_type;
 
-			using BASE::exponent_length;
-
-			using BASE::significand_length;
-
-			using BASE::sign_length;
+			static constexpr auto sign_length		 = Layout::sign_length;
+			static constexpr auto exponent_length	 = Layout::exponent_length;
+			static constexpr auto significand_length = Layout::significand_length;
+			static constexpr auto fraction_length	 = Layout::fraction_length;
 
 			static constexpr int total_length = sign_length + exponent_length + significand_length;
-
-			using BASE::fraction_length;
-
-			using storage_type = typename BASE::storage_type;
 
 			static constexpr int storage_length = sizeof(storage_type) * CHAR_BIT;
 			static_assert(storage_length >= total_length,
@@ -128,11 +130,13 @@ namespace ccm::_internal::support::fp
 
 			static constexpr storage_type fraction_mask = mask_trailing_ones<storage_type, fraction_length>();
 
-			static_assert((significand_mask & exponent_mask & sign_mask) == 0,
+			static_assert((significand_mask & exponent_mask) == 0 && ((significand_mask | exponent_mask) & sign_mask) == 0,
 						  "Bitmasks overlap! significand_mask, exponent_mask, and sign_mask must be disjoint");
 			static_assert((significand_mask | exponent_mask | sign_mask) == fp_bits_mask, "Bitmasks do not fully cover the floating-point mask");
 
 		protected:
+			static constexpr storage_type quiet_bit_mask = static_cast<storage_type>(1) << (fraction_length - 1);
+
 			static constexpr storage_type merge(storage_type a, storage_type b, storage_type mask)
 			{
 				// Algorithm taken from here. All algorithms from here are public domain.
@@ -290,15 +294,16 @@ namespace ccm::_internal::support::fp
 				return encode(exp) | encode(sig);
 			}
 
-			static constexpr storage_type encode(types::Sign sign, BiasedExponent exp, Significand sig)
+			static constexpr storage_type encode(types::Sign sign, storage_type magnitude)
 			{
-				if (sign.is_neg())
-				{
-					return sign_mask | encode(exp, sig);
-				}
-
-				return encode(exp, sig);
+				return sign.is_neg() ? sign_mask | magnitude : magnitude;
 			}
+
+			static constexpr Significand leading_bit	  = fp_type == FPType::eBinary80 ? Significand::msb() : Significand::zero();
+			static constexpr storage_type one_bits		  = encode(Exponent::zero(), leading_bit);
+			static constexpr storage_type min_normal_bits = encode(Exponent::min(), leading_bit);
+			static constexpr storage_type max_normal_bits = encode(Exponent::max(), Significand::bits_all_ones());
+			static constexpr storage_type inf_bits		  = encode(Exponent::inf(), leading_bit);
 
 			constexpr FPStorage() : bits(0) {}
 
@@ -307,171 +312,76 @@ namespace ccm::_internal::support::fp
 
 			/// Observer Functions
 
-			[[nodiscard]] constexpr storage_type exp_bits() const
-			{
-				return bits & exponent_mask;
-			}
-
-			[[nodiscard]] constexpr storage_type sig_bits() const
-			{
-				return bits & significand_mask;
-			}
-
-			[[nodiscard]] constexpr storage_type exp_sig_bits() const
+			[[nodiscard]] CCM_ATTR_PURE constexpr storage_type exp_sig_bits() const
 			{
 				return bits & exponent_significand_mask;
 			}
 
 			/// Parts of the floating point number
 
-			[[nodiscard]] constexpr BiasedExponent biased_exponent() const
-			{
-				return BiasedExponent(static_cast<std::uint32_t>(exp_bits() >> significand_length));
-			}
-
-			constexpr void set_biased_exponent(BiasedExponent biased)
-			{
-				bits = merge(bits, encode(biased), exponent_mask);
-			}
-
 			storage_type bits{};
 
 		public:
-			[[nodiscard]] constexpr types::Sign sign() const
+			[[nodiscard]] CCM_ATTR_PURE constexpr types::Sign sign() const
 			{
 				return (bits & sign_mask) ? types::Sign::NEG : types::Sign::POS;
 			}
 
 			constexpr void set_sign(types::Sign signVal)
 			{
-				if (sign() != signVal)
+				if (static_cast<bool>(bits & sign_mask) != signVal.is_neg())
 				{
 					bits ^= sign_mask;
 				}
 			}
-		};
-
-		template <FPType fp_type, typename RetT>
-		struct FPRepSem : FPStorage<fp_type>
-		{
-			using BASE = FPStorage<fp_type>;
-			using BASE::fraction_length;
-			using BASE::fraction_mask;
-			using typename BASE::storage_type;
 
 		protected:
-			using BASE::BASE;
-			using BASE::bits;
-			using BASE::encode;
-			using BASE::exp_bits;
-			using BASE::exp_sig_bits;
-			using BASE::sig_bits;
-			using typename BASE::Exponent;
-			using typename BASE::Significand;
-
-		public:
-			/// Builder Functions
-
-			static constexpr RetT zero(types::Sign sign = types::Sign::POS)
-			{
-				return RetT(encode(sign, Exponent::subnormal(), Significand::zero()));
-			}
-
-			static constexpr RetT one(types::Sign sign = types::Sign::POS)
-			{
-				return RetT(encode(sign, Exponent::zero(), Significand::zero()));
-			}
-
-			static constexpr RetT min_subnormal(types::Sign sign = types::Sign::POS)
-			{
-				return RetT(encode(sign, Exponent::subnormal(), Significand::lsb()));
-			}
-
-			static constexpr RetT max_subnormal(types::Sign sign = types::Sign::POS)
-			{
-				return RetT(encode(sign, Exponent::subnormal(), Significand::bits_all_ones()));
-			}
-
-			static constexpr RetT min_normal(types::Sign sign = types::Sign::POS)
-			{
-				return RetT(encode(sign, Exponent::min(), Significand::zero()));
-			}
-
-			static constexpr RetT max_normal(types::Sign sign = types::Sign::POS)
-			{
-				return RetT(encode(sign, Exponent::max(), Significand::bits_all_ones()));
-			}
-
-			static constexpr RetT inf(types::Sign sign = types::Sign::POS)
-			{
-				return RetT(encode(sign, Exponent::inf(), Significand::zero()));
-			}
-
-			static constexpr RetT signaling_nan(types::Sign sign = types::Sign::POS, storage_type v = 0)
-			{
-				return RetT(encode(sign, Exponent::inf(), (v ? Significand(v) : (Significand::msb() >> 1))));
-			}
-
-			static constexpr RetT quiet_nan(types::Sign sign = types::Sign::POS, storage_type v = 0)
-			{
-				return RetT(encode(sign, Exponent::inf(), Significand::msb() | Significand(v)));
-			}
-
 			/// Observer Functions
 
-			[[nodiscard]] constexpr bool is_zero() const
+			[[nodiscard]] CCM_ATTR_PURE constexpr bool is_zero() const
 			{
-				return exp_sig_bits() == 0;
+				return (bits & exponent_significand_mask) == 0;
 			}
 
-			[[nodiscard]] constexpr bool is_nan() const
+			[[nodiscard]] CCM_ATTR_PURE constexpr bool is_nan() const
 			{
-				return exp_sig_bits() > encode(Exponent::inf(), Significand::zero());
+				return (bits & exponent_significand_mask) > exponent_mask;
 			}
 
-			[[nodiscard]] constexpr bool is_quiet_nan() const
+			[[nodiscard]] CCM_ATTR_PURE constexpr bool is_quiet_nan() const
 			{
-				return exp_sig_bits() >= encode(Exponent::inf(), Significand::msb());
+				return (bits & exponent_significand_mask) >= (inf_bits | quiet_bit_mask);
 			}
 
-			[[nodiscard]] constexpr bool is_signaling_nan() const
+			[[nodiscard]] CCM_ATTR_PURE constexpr bool is_inf() const
 			{
-				return is_nan() && !is_quiet_nan();
+				return (bits & exponent_significand_mask) == inf_bits;
 			}
 
-			[[nodiscard]] constexpr bool is_inf() const
+			[[nodiscard]] CCM_ATTR_PURE constexpr bool is_finite() const
 			{
-				return exp_sig_bits() == encode(Exponent::inf(), Significand::zero());
+				return (bits & exponent_mask) != exponent_mask;
 			}
 
-			[[nodiscard]] constexpr bool is_finite() const
+			[[nodiscard]] CCM_ATTR_PURE constexpr bool is_subnormal() const
 			{
-				return exp_bits() != encode(Exponent::inf());
+				return (bits & exponent_mask) == 0;
 			}
 
-			[[nodiscard]] constexpr bool is_subnormal() const
+			[[nodiscard]] CCM_ATTR_PURE constexpr bool is_normal() const
 			{
-				return exp_bits() == encode(Exponent::subnormal());
+				const auto exp = bits & exponent_mask;
+				return exp != 0 && exp != exponent_mask;
 			}
 
-			[[nodiscard]] constexpr bool is_normal() const
+			CCM_ATTR_PURE constexpr storage_type get_explicit_mantissa() const
 			{
-				return is_finite() && !is_subnormal();
-			}
-
-			constexpr storage_type get_explicit_mantissa() const
-			{
-				if (is_subnormal())
-				{
-					return sig_bits();
-				}
-
-				return (storage_type(1) << BASE::significand_length) | sig_bits();
+				const auto fraction = bits & fraction_mask;
+				return (bits & exponent_mask) == 0 ? fraction : fraction | (static_cast<storage_type>(1) << significand_length);
 			}
 		};
 
-		template <typename RetT>
-		struct FPRepSem<FPType::eBinary80, RetT> : FPStorage<FPType::eBinary80>
+		struct FPStorage80 : FPStorage<FPType::eBinary80>
 		{
 			using BASE = FPStorage;
 			using BASE::fraction_length;
@@ -486,122 +396,39 @@ namespace ccm::_internal::support::fp
 
 		protected:
 			using BASE::BASE;
-			using BASE::encode;
-			using BASE::Exponent;
-			using BASE::Significand;
 
 		public:
-			/// Builder Functions
-
-			static constexpr RetT zero(types::Sign sign = types::Sign::POS)
-			{
-				return RetT(encode(sign, Exponent::subnormal(), Significand::zero()));
-			}
-
-			static constexpr RetT one(types::Sign sign = types::Sign::POS)
-			{
-				return RetT(encode(sign, Exponent::zero(), Significand::msb()));
-			}
-
-			static constexpr RetT min_subnormal(types::Sign sign = types::Sign::POS)
-			{
-				return RetT(encode(sign, Exponent::subnormal(), Significand::lsb()));
-			}
-
-			static constexpr RetT max_subnormal(types::Sign sign = types::Sign::POS)
-			{
-				return RetT(encode(sign, Exponent::subnormal(), Significand::bits_all_ones() ^ Significand::msb()));
-			}
-
-			static constexpr RetT min_normal(types::Sign sign = types::Sign::POS)
-			{
-				return RetT(encode(sign, Exponent::min(), Significand::msb()));
-			}
-
-			static constexpr RetT max_normal(types::Sign sign = types::Sign::POS)
-			{
-				return RetT(encode(sign, Exponent::max(), Significand::bits_all_ones()));
-			}
-
-			static constexpr RetT inf(types::Sign sign = types::Sign::POS)
-			{
-				return RetT(encode(sign, Exponent::inf(), Significand::msb()));
-			}
-
-			static constexpr RetT signaling_nan(types::Sign sign = types::Sign::POS, storage_type v = 0)
-			{
-				// NOLINTNEXTLINE(readability-implicit-bool-conversion) - We want v to implicitly convert to bool as if we don't sometimes MSVC breaks.
-				return RetT(encode(sign, Exponent::inf(), Significand::msb() | (v ? Significand(v) : (Significand::msb() >> 2))));
-			}
-
-			static constexpr RetT quiet_nan(types::Sign sign = types::Sign::POS, storage_type v = 0)
-			{
-				return RetT(encode(sign, Exponent::inf(), Significand::msb() | (Significand::msb() >> 1) | Significand(v)));
-			}
-
 			/// Observer Functions
 
-			[[nodiscard]] constexpr bool is_zero() const
+			[[nodiscard]] CCM_ATTR_PURE constexpr bool is_nan() const
 			{
-				return exp_sig_bits() == 0;
-			}
-
-			[[nodiscard]] constexpr bool is_nan() const
-			{
-				if (exp_bits() == encode(Exponent::inf()))
+				const auto exp = bits & exponent_mask;
+				if (exp == exponent_mask)
 				{
 					return !is_inf();
 				}
 
-				if (exp_bits() != encode(Exponent::subnormal()))
-				{
-					return (sig_bits() & encode(Significand::msb())) == 0;
-				}
-
-				return false;
+				return exp != 0 && !get_implicit_bit();
 			}
 
-			[[nodiscard]] constexpr bool is_quiet_nan() const
+			[[nodiscard]] CCM_ATTR_PURE constexpr bool is_finite() const
 			{
-				return exp_sig_bits() >= encode(Exponent::inf(), Significand::msb() | (Significand::msb() >> 1));
+				const auto exp = bits & exponent_mask;
+				return exp != exponent_mask && (exp == 0 || get_implicit_bit());
 			}
 
-			[[nodiscard]] constexpr bool is_signaling_nan() const
+			[[nodiscard]] CCM_ATTR_PURE constexpr bool is_normal() const
 			{
-				return is_nan() && !is_quiet_nan();
+				const auto exp = bits & exponent_mask;
+				return exp != 0 && exp != exponent_mask && get_implicit_bit();
 			}
 
-			[[nodiscard]] constexpr bool is_inf() const
+			[[nodiscard]] CCM_ATTR_PURE constexpr storage_type get_explicit_mantissa() const
 			{
-				return exp_sig_bits() == encode(Exponent::inf(), Significand::msb());
+				return bits & significand_mask;
 			}
 
-			[[nodiscard]] constexpr bool is_finite() const
-			{
-				return !is_inf() && !is_nan();
-			}
-
-			[[nodiscard]] constexpr bool is_subnormal() const
-			{
-				return exp_bits() == encode(Exponent::subnormal());
-			}
-
-			[[nodiscard]] constexpr bool is_normal() const
-			{
-				if (const auto exp = exp_bits(); exp == encode(Exponent::subnormal()) || exp == encode(Exponent::inf()))
-				{
-					return false;
-				}
-
-				return get_implicit_bit();
-			}
-
-			[[nodiscard]] constexpr storage_type get_explicit_mantissa() const
-			{
-				return sig_bits();
-			}
-
-			[[nodiscard]] constexpr bool get_implicit_bit() const
+			[[nodiscard]] CCM_ATTR_PURE constexpr bool get_implicit_bit() const
 			{
 				return static_cast<bool>(bits & EXPLICIT_BIT_MASK);
 			}
@@ -615,22 +442,19 @@ namespace ccm::_internal::support::fp
 			}
 		};
 
+		template <FPType fp_type>
+		using FPRepSem = std::conditional_t<fp_type == FPType::eBinary80, FPStorage80, FPStorage<fp_type>>;
+
 		template <FPType fp_type, typename RetT>
-		struct FPRepImpl : FPRepSem<fp_type, RetT>
+		struct FPRepImpl : FPRepSem<fp_type>
 		{
-			using BASE		   = FPRepSem<fp_type, RetT>;
+			using BASE		   = FPRepSem<fp_type>;
 			using storage_type = typename BASE::storage_type;
 
 		protected:
 			using BASE::bits;
 			using BASE::encode;
-			using BASE::exp_bits;
 			using BASE::exp_sig_bits;
-
-			using typename BASE::BiasedExponent;
-			using typename BASE::Exponent;
-			using typename BASE::Significand;
-
 			using BASE::fp_bits_mask;
 
 		public:
@@ -663,7 +487,7 @@ namespace ccm::_internal::support::fp
 			}
 
 			// Representation
-			constexpr storage_type uintval() const
+			CCM_ATTR_PURE constexpr storage_type uintval() const
 			{
 				return bits & fp_bits_mask;
 			}
@@ -675,15 +499,51 @@ namespace ccm::_internal::support::fp
 
 			/// Builder  Functions
 
-			using BASE::inf;
-			using BASE::max_normal;
-			using BASE::max_subnormal;
-			using BASE::min_normal;
-			using BASE::min_subnormal;
-			using BASE::one;
-			using BASE::quiet_nan;
-			using BASE::signaling_nan;
-			using BASE::zero;
+			static constexpr RetT zero(types::Sign sign = types::Sign::POS)
+			{
+				return RetT{encode(sign, 0)};
+			}
+
+			static constexpr RetT one(types::Sign sign = types::Sign::POS)
+			{
+				return RetT{encode(sign, BASE::one_bits)};
+			}
+
+			static constexpr RetT min_subnormal(types::Sign sign = types::Sign::POS)
+			{
+				return RetT{encode(sign, 1)};
+			}
+
+			static constexpr RetT max_subnormal(types::Sign sign = types::Sign::POS)
+			{
+				return RetT{encode(sign, fraction_mask)};
+			}
+
+			static constexpr RetT min_normal(types::Sign sign = types::Sign::POS)
+			{
+				return RetT{encode(sign, BASE::min_normal_bits)};
+			}
+
+			static constexpr RetT max_normal(types::Sign sign = types::Sign::POS)
+			{
+				return RetT{encode(sign, BASE::max_normal_bits)};
+			}
+
+			static constexpr RetT inf(types::Sign sign = types::Sign::POS)
+			{
+				return RetT{encode(sign, BASE::inf_bits)};
+			}
+
+			static constexpr RetT signaling_nan(types::Sign sign = types::Sign::POS, storage_type v = 0)
+			{
+				// NOLINTNEXTLINE(readability-implicit-bool-conversion) - We want v to implicitly convert to bool as if we don't sometimes MSVC breaks.
+				return RetT{encode(sign, BASE::inf_bits | (v ? v & fraction_mask : BASE::quiet_bit_mask >> 1))};
+			}
+
+			static constexpr RetT quiet_nan(types::Sign sign = types::Sign::POS, storage_type v = 0)
+			{
+				return RetT{encode(sign, BASE::inf_bits | BASE::quiet_bit_mask | (v & fraction_mask))};
+			}
 
 			/// Modifier Functions
 
@@ -700,12 +560,16 @@ namespace ccm::_internal::support::fp
 			using BASE::is_nan;
 			using BASE::is_normal;
 			using BASE::is_quiet_nan;
-			using BASE::is_signaling_nan;
 			using BASE::is_subnormal;
 			using BASE::is_zero;
 			using BASE::sign;
 
-			[[nodiscard]] constexpr storage_type magnitude_rank() const
+			[[nodiscard]] CCM_ATTR_PURE constexpr bool is_signaling_nan() const
+			{
+				return is_nan() && !is_quiet_nan();
+			}
+
+			[[nodiscard]] CCM_ATTR_PURE constexpr storage_type magnitude_rank() const
 			{
 				if constexpr (fp_type == FPType::eBinary80)
 				{
@@ -744,53 +608,48 @@ namespace ccm::_internal::support::fp
 				return is_finite() ? step_magnitude(true) : RetT(bits);
 			}
 
-			[[nodiscard]] constexpr bool is_inf_or_nan() const
+			[[nodiscard]] CCM_ATTR_PURE constexpr bool is_inf_or_nan() const
 			{
 				return !is_finite();
 			}
 
-			[[nodiscard]] constexpr bool is_neg() const
+			[[nodiscard]] CCM_ATTR_PURE constexpr bool is_neg() const
 			{
-				return sign().is_neg();
+				return static_cast<bool>(bits & sign_mask);
 			}
 
-			[[nodiscard]] constexpr bool is_pos() const
+			[[nodiscard]] CCM_ATTR_PURE constexpr bool is_pos() const
 			{
-				return sign().is_pos();
+				return (bits & sign_mask) == 0;
 			}
 
-			[[nodiscard]] constexpr std::uint16_t get_biased_exponent() const
+			[[nodiscard]] CCM_ATTR_PURE constexpr std::uint16_t get_biased_exponent() const
 			{
-				return static_cast<std::uint16_t>(static_cast<std::uint32_t>(BASE::biased_exponent()));
+				return static_cast<std::uint16_t>((bits & exponent_mask) >> significand_length);
 			}
 
 			constexpr void set_biased_exponent(storage_type biased)
 			{
-				BASE::set_biased_exponent(BiasedExponent(static_cast<std::uint32_t>(static_cast<std::int32_t>(biased))));
+				bits = BASE::merge(bits, biased << significand_length, exponent_mask);
 			}
 
-			[[nodiscard]] constexpr int get_exponent() const
+			[[nodiscard]] CCM_ATTR_PURE constexpr int get_exponent() const
 			{
-				return static_cast<std::int32_t>(Exponent(BASE::biased_exponent()));
+				return static_cast<int>(get_biased_exponent()) - exponent_bias;
 			}
 
-			[[nodiscard]] constexpr int get_explicit_exponent() const
+			[[nodiscard]] CCM_ATTR_PURE constexpr int get_explicit_exponent() const
 			{
-				Exponent exponent(BASE::biased_exponent());
-				if (is_zero())
+				const int biased = get_biased_exponent();
+				if (biased == 0)
 				{
-					exponent = Exponent::zero();
+					return is_zero() ? 0 : 1 - exponent_bias;
 				}
 
-				if (exponent == Exponent::subnormal())
-				{
-					exponent = Exponent::min();
-				}
-
-				return static_cast<std::int32_t>(exponent);
+				return biased - exponent_bias;
 			}
 
-			constexpr storage_type get_mantissa() const
+			CCM_ATTR_PURE constexpr storage_type get_mantissa() const
 			{
 				return bits & fraction_mask;
 			}
@@ -808,7 +667,8 @@ namespace ccm::_internal::support::fp
 			// For Binary80 Extended Precision, implicit bit needs to be set correctly in the 'mantissa' by the caller.
 			static constexpr RetT create_value(types::Sign sign, storage_type biased_exp, storage_type mantissa)
 			{
-				return RetT(encode(sign, BiasedExponent(static_cast<std::uint32_t>(biased_exp)), Significand(mantissa)));
+				const auto magnitude = ((biased_exp << significand_length) & exponent_mask) | (mantissa & significand_mask);
+				return RetT{encode(sign, magnitude)};
 			}
 
 			// TODO(IanP): Review whether make_value and FPRep should remain or move into ld80-specific code.
@@ -896,24 +756,13 @@ namespace ccm::_internal::support::fp
 
 		constexpr FPBits() = default;
 
+		constexpr explicit FPBits(T x) : BASE(bit_cast<storage_type>(x)) {}
+
+		constexpr explicit FPBits(storage_type x) : BASE(x) {}
+
+		// Prevent accidental type promotion or conversion form being able to happen. Exact types only.
 		template <typename XType>
-		constexpr explicit FPBits(XType x)
-		{
-			using UnQual = typename std::remove_cv_t<XType>;
-			if constexpr (std::is_same_v<UnQual, T>)
-			{
-				BASE::bits = bit_cast<storage_type>(x);
-			}
-			else if constexpr (std::is_same_v<UnQual, storage_type>)
-			{
-				BASE::bits = x;
-			}
-			else
-			{
-				// Prevent accidental type promotion or conversion form being able to happen. Exact types only.
-				static_assert(always_false<XType>);
-			}
-		}
+		constexpr explicit FPBits(XType) = delete;
 
 		constexpr T get_val() const
 		{

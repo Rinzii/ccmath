@@ -1,0 +1,5 @@
+@rnd = float<ieee_64,@mode@>;
+h=rnd(hh); l=rnd(ll);
+{ h in [0.5,1b257] /\ l in [-1b209,1b209] /\ @FIX(l,@grid@) /\
+  @FLT(s,1) /\ @FIX(s,-@shift@) /\ s in [1b-@shift@,2] ->
+  rnd(h*s)-h*s in [0,0] /\ rnd(l*s)-l*s in [0,0] /\ @FIX(rnd(l*s),@next_grid@) }

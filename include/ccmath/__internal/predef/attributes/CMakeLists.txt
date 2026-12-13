@@ -1,6 +1,7 @@
 ccm_add_headers(
         always_inline.hpp
         cold.hpp
+        const.hpp
         gpu_device.hpp
         gpu_host_device.hpp
         gsl_suppress.hpp
@@ -9,4 +10,5 @@ ccm_add_headers(
         never_inline.hpp
         no_debug.hpp
         optnone.hpp
+        pure.hpp
 )

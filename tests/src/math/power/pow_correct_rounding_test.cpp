@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
 #include "ccmath/math/power/pow.hpp"
 #include "pow_rounding.hpp"
@@ -45,6 +46,23 @@ namespace
 
 	// Goldens generated with MPFR mpfr_pow at 53-bit target precision plus mpfr_subnormalize.
 	constexpr CrCase kCases[] = {
+		{0x3feffffffffffffdULL, 0xbfd5555555555554ULL, {0x3ff0000000000000ULL, 0x3ff0000000000000ULL, 0x3ff0000000000001ULL, 0x3ff0000000000000ULL}},
+		{0x402fbd3ea193ef77ULL, 0xc05c4d99697284e3ULL, {0x23b66a8076527f22ULL, 0x23b66a8076527f21ULL, 0x23b66a8076527f22ULL, 0x23b66a8076527f21ULL}},
+		{0x3feffffffd3e1e26ULL, 0x42172874b7924910ULL, {0x346afaf8845fc23eULL, 0x346afaf8845fc23dULL, 0x346afaf8845fc23eULL, 0x346afaf8845fc23dULL}},
+		{0x22e1c03fd015a246ULL, 0x4001ab749968f96aULL, {0x00009b1351156c47ULL, 0x00009b1351156c47ULL, 0x00009b1351156c48ULL, 0x00009b1351156c47ULL}},
+		{0x3fffffffffffffffULL, 0x406fe00000000000ULL, {0x4fdfffffffffff01ULL, 0x4fdfffffffffff01ULL, 0x4fdfffffffffff02ULL, 0x4fdfffffffffff01ULL}},
+		{0x3fffffffffffffffULL, 0x4070000000000000ULL, {0x4fefffffffffff00ULL, 0x4fefffffffffff00ULL, 0x4fefffffffffff01ULL, 0x4fefffffffffff00ULL}},
+		{0x3fffffffffffffffULL, 0x4070100000000000ULL, {0x4ffffffffffffeffULL, 0x4ffffffffffffeffULL, 0x4fffffffffffff00ULL, 0x4ffffffffffffeffULL}},
+		{0x3fffffffffffffffULL, 0xc090000000000000ULL, {0x0004000000000080ULL, 0x0004000000000080ULL, 0x0004000000000081ULL, 0x0004000000000080ULL}},
+		{0x3fefffffffffffffULL, 0x408ffc0000000000ULL, {0x3feffffffffffc01ULL, 0x3feffffffffffc00ULL, 0x3feffffffffffc01ULL, 0x3feffffffffffc00ULL}},
+
+		{0x3ff0000000000002ULL, 0x4011000000000000ULL, {0x3ff0000000000009ULL, 0x3ff0000000000008ULL, 0x3ff0000000000009ULL, 0x3ff0000000000008ULL}},
+		{0x3ff0000000000001ULL, 0xc015000000000000ULL, {0x3feffffffffffff6ULL, 0x3feffffffffffff5ULL, 0x3feffffffffffff6ULL, 0x3feffffffffffff5ULL}},
+		{0x3ff0044000000000ULL, 0x40b0004000000000ULL, {0x40517e083b28daa7ULL, 0x40517e083b28daa7ULL, 0x40517e083b28daa8ULL, 0x40517e083b28daa7ULL}},
+		{0x3feff78000000000ULL, 0xc0b0004000000000ULL, {0x405191d2fc27f4faULL, 0x405191d2fc27f4faULL, 0x405191d2fc27f4fbULL, 0x405191d2fc27f4faULL}},
+		{0xbff0000000000001ULL, 0x433fffffffffffffULL, {0xc01d8e64b8d4ddaaULL, 0xc01d8e64b8d4ddaaULL, 0xc01d8e64b8d4ddaaULL, 0xc01d8e64b8d4ddabULL}},
+		{0x3ff0000100000000ULL, 0x41c6000000000000ULL, {0x7f6939c9dd0d01c6ULL, 0x7f6939c9dd0d01c6ULL, 0x7f6939c9dd0d01c7ULL, 0x7f6939c9dd0d01c6ULL}},
+		{0x3ff0000100000000ULL, 0x41c6000000000001ULL, {0x7f6939c9dd0d04eeULL, 0x7f6939c9dd0d04edULL, 0x7f6939c9dd0d04eeULL, 0x7f6939c9dd0d04edULL}},
 		// Adjacent bases on opposite sides of the midpoint between zero and the least subnormal.
 		{0x02dc8e4882d12352ULL, 0x3ff19a199999999aULL, {0, 0, 1, 0}},
 		{0x02dc8e4882d12353ULL, 0x3ff19a199999999aULL, {1, 0, 1, 0}},
@@ -56,6 +74,13 @@ namespace
 		{0xbff8652519a8b58aULL, 0xc06de00000000000ULL, {0xb6d7a6dd226e1be5ULL, 0xb6d7a6dd226e1be4ULL, 0xb6d7a6dd226e1be4ULL, 0xb6d7a6dd226e1be5ULL}},
 		{0xbffc8a7c01dee76eULL, 0x4074700000000000ULL, {0xd1005d3d0c963798ULL, 0xd1005d3d0c963798ULL, 0xd1005d3d0c963798ULL, 0xd1005d3d0c963799ULL}},
 		{0x4173b2e892108fcaULL, 0x4037000000000000ULL, {0x62dde05268d268ebULL, 0x62dde05268d268ebULL, 0x62dde05268d268ecULL, 0x62dde05268d268ebULL}},
+
+		{0xb298000000000000ULL, 0x4014000000000000ULL, {0x800000000000007aULL, 0x8000000000000079ULL, 0x8000000000000079ULL, 0x800000000000007aULL}},
+		{0x2559000000000000ULL, 0x4004000000000000ULL, {0x61a, 0x61a, 0x61b, 0x61a}},
+		{0x0a94400000000000ULL, 0x3ff4000000000000ULL, {0x7a, 0x79, 0x7a, 0x79}},
+		{0x4008000000000000ULL, 0x4041000000000000ULL, {0x434d9fe779881944ULL, 0x434d9fe779881944ULL, 0x434d9fe779881945ULL, 0x434d9fe779881944ULL}},
+		{0xc022000000000000ULL, 0x4031000000000000ULL, {0xc34d9fe779881944ULL, 0xc34d9fe779881944ULL, 0xc34d9fe779881944ULL, 0xc34d9fe779881945ULL}},
+		{0x422ffff000020000ULL, 0x3ff8000000000000ULL, {0x434fffe800060000ULL, 0x434fffe80005ffffULL, 0x434fffe800060000ULL, 0x434fffe80005ffffULL}},
 
 		// 6561^(17/4) = 9^17 is a binary64 midpoint. Its adjacent inputs are inexact.
 		{0x40b9a0ffffffffffULL, 0x4011000000000000ULL, {0x434d9fe779881940ULL, 0x434d9fe77988193fULL, 0x434d9fe779881940ULL, 0x434d9fe77988193fULL}},
@@ -147,6 +172,21 @@ namespace
 		{0x40543fffffffffffULL, 0x3fe8000000000000ULL, {0x403affffffffffffULL, 0x403afffffffffffeULL, 0x403affffffffffffULL, 0x403afffffffffffeULL}},
 		{0x4054400000000001ULL, 0x3fe8000000000000ULL, {0x403b000000000001ULL, 0x403b000000000000ULL, 0x403b000000000001ULL, 0x403b000000000000ULL}},
 		{0x4054400000000000ULL, 0xbfd0000000000000ULL, {0x3fd5555555555555ULL, 0x3fd5555555555555ULL, 0x3fd5555555555556ULL, 0x3fd5555555555555ULL}},
+
+		{0x00260c93c7fbb5f0ULL, 0x3ff0087db6fb4ffeULL, {0x000a2cfc48fa9f31ULL, 0x000a2cfc48fa9f30ULL, 0x000a2cfc48fa9f31ULL, 0x000a2cfc48fa9f30ULL}},
+		{0x0026cea51606840cULL, 0x3ff0061104718077ULL, {0x000ffffffffffbd3ULL, 0x000ffffffffffbd3ULL, 0x000ffffffffffbd4ULL, 0x000ffffffffffbd3ULL}},
+		{0x40102fa43a970685ULL, 0xc07fb26b1f74bf23ULL, {0x00096d0f2322e795ULL, 0x00096d0f2322e794ULL, 0x00096d0f2322e795ULL, 0x00096d0f2322e794ULL}},
+		{0x401049eb17a4e201ULL, 0xc07f953859746a54ULL, {0x0004f4011048683bULL, 0x0004f4011048683bULL, 0x0004f4011048683cULL, 0x0004f4011048683bULL}},
+
+		{0x3feffffffffffffdULL, 0xbfeffffffffffffdULL, {0x3ff0000000000001ULL, 0x3ff0000000000001ULL, 0x3ff0000000000002ULL, 0x3ff0000000000001ULL}},
+		{0x3ff0000000000001ULL, 0xbfd0000000000001ULL, {0x3fefffffffffffffULL, 0x3fefffffffffffffULL, 0x3ff0000000000000ULL, 0x3fefffffffffffffULL}},
+		{0x3ff0000000000008ULL, 0xbfd0000000000005ULL, {0x3feffffffffffffcULL, 0x3feffffffffffffcULL, 0x3feffffffffffffdULL, 0x3feffffffffffffcULL}},
+		{0x3feffffffffffffaULL, 0xbfc5555555555553ULL, {0x3ff0000000000001ULL, 0x3ff0000000000000ULL, 0x3ff0000000000001ULL, 0x3ff0000000000000ULL}},
+		{0x3fefffffffffffe0ULL, 0x3ff8000000000006ULL, {0x3fefffffffffffd0ULL, 0x3fefffffffffffd0ULL, 0x3fefffffffffffd1ULL, 0x3fefffffffffffd0ULL}},
+		{0x4000000000000000ULL, 0x3ca71547652b82feULL, {0x3ff0000000000001ULL, 0x3ff0000000000000ULL, 0x3ff0000000000001ULL, 0x3ff0000000000000ULL}},
+		{0x0000000000000001ULL, 0x3bf6022c3c3aa5e5ULL, {0x3fefffffffffffffULL, 0x3fefffffffffffffULL, 0x3ff0000000000000ULL, 0x3fefffffffffffffULL}},
+		{0x07efffffffffff80ULL, 0x3ff2400000000000ULL, {0x000fffffffffffb7ULL, 0x000fffffffffffb7ULL, 0x000fffffffffffb8ULL, 0x000fffffffffffb7ULL}},
+		{0x6befffffffffffc0ULL, 0x3ff7400000000000ULL, {0x7fdfffffffffffa3ULL, 0x7fdfffffffffffa3ULL, 0x7fdfffffffffffa4ULL, 0x7fdfffffffffffa3ULL}},
 	};
 
 	// mpfr_pow at 53 bits gives the expected values. The boundary distances use 400 bits (https://doi.org/10.1145/1236463.1236468).
@@ -174,6 +214,15 @@ namespace
 		{0x4017bf3b76173fa4ULL, 0xbff9d535dc9d10dfULL, {0x3facdccdf31464d2ULL, 0x3facdccdf31464d1ULL, 0x3facdccdf31464d2ULL, 0x3facdccdf31464d1ULL}},
 		{0x3ff39656469c5af2ULL, 0xbffe41767cee41acULL, {0x3fe5d40d3674caf4ULL, 0x3fe5d40d3674caf4ULL, 0x3fe5d40d3674caf5ULL, 0x3fe5d40d3674caf4ULL}},
 		{0x3fc2f5c27a8d9204ULL, 0xc01da291d256150eULL, {0x413549bb64dee5ceULL, 0x413549bb64dee5cdULL, 0x413549bb64dee5ceULL, 0x413549bb64dee5cdULL}},
+
+		{0x3f70000000000001ULL, 0x4030000000000000ULL, {0x37f0000000000010ULL, 0x37f0000000000010ULL, 0x37f0000000000011ULL, 0x37f0000000000010ULL}},
+		{0xc06fffffffffffffULL, 0xc02e000000000000ULL, {0xb870000000000008ULL, 0xb870000000000007ULL, 0xb870000000000007ULL, 0xb870000000000008ULL}},
+		{0xbff0000000000001ULL, 0x402e000000000000ULL, {0xbff000000000000fULL, 0xbff000000000000fULL, 0xbff000000000000fULL, 0xbff0000000000010ULL}},
+		{0x3fefffffffffffffULL, 0x3fe0000000000000ULL, {0x3fefffffffffffffULL, 0x3fefffffffffffffULL, 0x3ff0000000000000ULL, 0x3fefffffffffffffULL}},
+		{0x3ff0000000000001ULL, 0x3fe0000000000000ULL, {0x3ff0000000000000ULL, 0x3ff0000000000000ULL, 0x3ff0000000000001ULL, 0x3ff0000000000000ULL}},
+		{0x7fefffffffffffffULL, 0x3fe0000000000000ULL, {0x5fefffffffffffffULL, 0x5fefffffffffffffULL, 0x5ff0000000000000ULL, 0x5fefffffffffffffULL}},
+		{0x3fefffffffffffffULL, 0x4000000000000000ULL, {0x3feffffffffffffeULL, 0x3feffffffffffffeULL, 0x3fefffffffffffffULL, 0x3feffffffffffffeULL}},
+		{0x4020000000000000ULL, 0x4065556aaaaaaaabULL, {0x5ff0163da9fb338fULL, 0x5ff0163da9fb338eULL, 0x5ff0163da9fb338fULL, 0x5ff0163da9fb338eULL}},
 	};
 
 	constexpr auto & kModes						 = ccm::test::kCcmathRoundingModes;
@@ -251,6 +300,22 @@ TEST(CcmathPowCorrectRounding, ExactFractionalPowersAllModes)
 
 TEST(CcmathPowCorrectRounding, FastPathAllModes)
 {
+	static_assert(
+		[]() constexpr
+		{
+			using Bits = ccm::_internal::support::fp::FPBits<double>;
+			for (const auto & c : kFastPathCases)
+			{
+				const double power = ccm::_internal::gen::pow_gen(Bits{c.base_bits}.get_val(), Bits{c.exp_bits}.get_val());
+				if (Bits{power}.uintval() != c.expected[0])
+				{
+					return false;
+				}
+			}
+
+			return true;
+		}());
+
 	const int saved = std::fegetround();
 	for (const auto & c : kFastPathCases)
 	{
@@ -307,6 +372,19 @@ TEST(CcmathPowCorrectRounding, FastPathTinyReducedArgumentDoesNotRaiseUnderflow)
 	}
 	std::fesetround(saved);
 }
+
+static_assert(ccm::_internal::gen::pow_gen<double>(-0x1.8652519a8b58ap+0, -239.0) == -0x1.7a6dd226e1be5p-146);
+static_assert(ccm::_internal::gen::pow_gen<double>(-0x1.c8a7c01dee76ep+0, 327.0) == -0x1.05d3d0c963798p+273);
+static_assert(ccm::_internal::gen::pow_gen<double>(0x1.0000000000001p+0, -0.25) == 1.0);
+static_assert(ccm::pow(0x1.ffffffffffffap-1, -0x1.5555555555553p-3) == 0x1.0000000000001p+0);
+static_assert(ccm::pow(2.0, 0x1.71547652b82fep-53) == 0x1.0000000000001p+0);
+
+#ifdef CCMATH_HAS_PERMISSIVE_ERRNO_CONSTANTS
+static_assert(ccm::_internal::gen::pow_gen<double>(0x1.fffffffffffffp-74, 14.0) == 0x0.ffffffffffff9p-1022);
+static_assert(ccm::_internal::support::fp::FPBits<double>{ccm::_internal::gen::pow_gen<double>(-0x1p-215, 5.0)}.uintval() == 0x8000000000000000ULL);
+static_assert(ccm::_internal::gen::pow_gen<double>(0x1.8p-214, 5.0) == 0x0.000000000007ap-1022);
+static_assert(ccm::_internal::gen::pow_gen<double>(0x1.4p-213, 5.0) == 0x0.000000000061ap-1022);
+#endif
 
 static_assert(ccm::_internal::gen::pow_gen<double>(6561.0, 4.25) == 0x1.d9fe779881944p+53);
 static_assert(ccm::_internal::gen::pow_gen<double>(0x1.fffffffffff8p-865, 0x1.08p+0) == 0x1.fffffffffff7cp-892);

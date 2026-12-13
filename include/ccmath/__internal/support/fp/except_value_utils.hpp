@@ -21,10 +21,10 @@
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/__internal/support/type_traits.hpp"
+#include "ccmath/__internal/types/optional.hpp"
 
 #include <array>
 #include <cstddef>
-#include <optional>
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::support::fp
@@ -48,7 +48,7 @@ namespace ccm::_internal::support::fp
 
 		std::array<Mapping, N> values;
 
-		[[nodiscard]] constexpr std::optional<T> lookup(StorageType x_bits) const
+		[[nodiscard]] constexpr types::Optional<T> lookup(StorageType x_bits) const
 		{
 			for (std::size_t i = 0; i < N; ++i)
 			{
@@ -67,10 +67,10 @@ namespace ccm::_internal::support::fp
 				}
 			}
 
-			return std::nullopt;
+			return {};
 		}
 
-		[[nodiscard]] constexpr std::optional<T> lookup_odd(StorageType x_abs, bool sign) const
+		[[nodiscard]] constexpr types::Optional<T> lookup_odd(StorageType x_abs, bool sign) const
 		{
 			for (std::size_t i = 0; i < N; ++i)
 			{
@@ -115,7 +115,7 @@ namespace ccm::_internal::support::fp
 				}
 			}
 
-			return std::nullopt;
+			return {};
 		}
 	};
 
