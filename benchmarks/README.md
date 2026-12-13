@@ -1,6 +1,6 @@
 # Benchmarks
 
-[Bencher Intel v1 report](reports/clang-intel-v1/README.md#index) from [workflow run 48858433480](https://github.com/Rinzii/ccmath/actions/runs/48858433480). This run predates the paired workloads.
+[x64 and ARM64 report](reports/README.md#index) from [workflow run 49157681282](https://github.com/Rinzii/ccmath/actions/runs/49157681282).
 
 The standard suite measures [ccmath/math](../include/ccmath/math/) against available peers on identical inputs.
 The coverage report identifies each measured implementation and gives the reason for unavailable [workloads](src/standard/families/).

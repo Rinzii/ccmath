@@ -36,7 +36,7 @@ Individual operations can still use hardware instructions such as fused multiply
 
 ![Mean compile-time initialization for common and hard inputs](benchmarks/reports/clang-intel-v1/constant-initialization-means.png)
 
-- [Full benchmark report](benchmarks/reports/clang-intel-v1/README.md)
+- [Full benchmark report](benchmarks/reports/README.md)
 - [Benchmark suite](benchmarks)
 
 ## Accuracy and conformance
