@@ -15,7 +15,7 @@ def checksum(path, sidecar):
     sidecar.write_text(plot.digest(path) + "\n")
 
 
-def fixture(directory, family=(), symbol="", variants=("ccmath_generic", "std")):
+def fixture(directory, family=(), symbol="", variants=("ccmath_generic", "glibc_libm")):
     analysis = directory / "analysis"
     raw = directory / "raw"
     analysis.mkdir()
@@ -71,8 +71,8 @@ def fixture(directory, family=(), symbol="", variants=("ccmath_generic", "std"))
         raw_hashes[filename] = plot.digest(raw / filename)
 
     contrasts = []
-    if "std" in variants:
-        contrasts = [{"candidate": path, "reference": "std", "change_pct": -20, "ci_pct": [-23, -16], "test": True}
+    if "glibc_libm" in variants:
+        contrasts = [{"candidate": path, "reference": "glibc_libm", "change_pct": -20, "ci_pct": [-23, -16], "test": True}
                      for path in ("ccmath_generic", "ccmath_public", "ccmath_builtin", "builtin") if path in variants]
 
     summary_group = group | {"timings": timings, "contrasts": contrasts}
@@ -183,7 +183,8 @@ class PlotTest(unittest.TestCase):
 
             for page in manifest["pages"]:
                 self.assertEqual(page["sha256"], plot.digest(figures / page["png"]))
-                self.assertTrue(any("Fixture CPU" in label for label in page["text"]))
+                for forbidden in ("Fixture CPU", "Fixture compiler", "Whiskers", "Dash =", "Dashed lines"):
+                    self.assertFalse(any(forbidden in label for label in page["text"]))
 
             with self.assertRaises(ValueError):
                 plot.render([directory], figures)
@@ -226,7 +227,7 @@ class PlotTest(unittest.TestCase):
     def test_peer_only_report_omits_generic_baseline(self):
         with tempfile.TemporaryDirectory() as scratch:
             directory = Path(scratch)
-            fixture(directory, variants=("std", "ccmath_builtin"))
+            fixture(directory, variants=("glibc_libm", "ccmath_builtin"))
             figures = directory / "figures"
             plot.render([directory], figures)
             markdown = (figures / "benchmarks.md").read_text(encoding="utf-8")
@@ -236,13 +237,15 @@ class PlotTest(unittest.TestCase):
     def test_report_hides_public_and_builtin_values_and_contrasts(self):
         with tempfile.TemporaryDirectory() as scratch:
             directory = Path(scratch)
-            variants = ("ccmath_generic", "std", "ccmath_builtin", "builtin", "ccmath_public", "ccmath_improved_public")
+            variants = ("ccmath_generic", "glibc_libm", "ccmath_builtin", "builtin", "ccmath_public", "ccmath_improved_public", "std")
             fixture(directory, variants=variants)
             figures = directory / "figures"
             plot.render([directory], figures)
             manifest = json.loads((figures / "manifest.json").read_text())
             labels = [label for page in manifest["pages"] for label in page["text"]]
             self.assertIn("CCMath generic (constant)", labels)
+            self.assertIn("GNU libm", labels)
+            self.assertNotIn("std", labels)
             self.assertFalse(any("builtin" in label.lower() for label in labels))
             self.assertFalse(any("public" in label.lower() for label in labels))
 
@@ -253,8 +256,8 @@ class PlotTest(unittest.TestCase):
             charts = plot.chart_campaign(raw)
             timings = charts["summary"]["groups"][0]["timings"]
             self.assertEqual([(t["implementation"], t["mean_ns"]) for t in timings],
-                             [("ccmath_generic", 4), ("std", 5)])
-            self.assertEqual({row["variant"] for row in charts["accuracy"]["rows"]}, {"ccmath_generic", "std"})
+                             [("ccmath_generic", 4), ("glibc_libm", 5)])
+            self.assertEqual({row["variant"] for row in charts["accuracy"]["rows"]}, {"ccmath_generic", "glibc_libm"})
             self.assertEqual([c["candidate"] for c in charts["summary"]["groups"][0]["contrasts"]], ["ccmath_generic"])
 
     def test_hidden_only_campaign_has_evidence_manifest_without_charts(self):
@@ -284,7 +287,7 @@ class PlotTest(unittest.TestCase):
                 generic, reference_timing = prototype["timings"]
                 group["timings"] = [
                     timing | {"symbol": symbol, "time_order": {"sd_ns": 0.1}}
-                    for timing in (generic, reference_timing | {"category": "std::math"},
+                    for timing in (generic, reference_timing,
                                    generic | {"implementation": "ccmath_builtin", "mean_ns": 3},
                                    generic | {"implementation": "ccmath_public", "mean_ns": 4000})
                 ]
@@ -311,10 +314,10 @@ class PlotTest(unittest.TestCase):
                 plot.plt.close(figure)
 
             self.assertEqual(titles, [
-                "runtime-ccmath_generic", "largest-changes-ccmath_generic",
+                "runtime-ccmath_generic-glibc_libm", "largest-changes-ccmath_generic-glibc_libm",
                 "accuracy-timed-ccmath_generic", "accuracy-edge-ccmath_generic", "block-order",
             ])
-            campaign["model"]["timing_references"] = ["std", "mpfr", "openlibm"]
+            campaign["model"]["timing_references"] = ["glibc_libm", "mpfr", "openlibm"]
             for group in groups:
                 group["timings"].append(group["timings"][1] | {"implementation": "mpfr", "mean_ns": 400})
                 group["contrasts"].append(group["contrasts"][0] | {"reference": "mpfr", "change_pct": -99})
@@ -327,7 +330,7 @@ class PlotTest(unittest.TestCase):
             labels = [text.get_text() for text in overview.findobj(plot.Text)]
             self.assertIn("Median ratio", labels)
             self.assertIn("Median (ns/result)", labels)
-            self.assertTrue(any("Slowest calls (circled)" in label and "ccm::signature_" in label for label in labels))
+            self.assertFalse(any("Slowest calls" in label for label in labels))
             plot.plt.close(overview)
 
             groups[0]["timings"][-1]["time_order"] = {"sd_ns": 800}

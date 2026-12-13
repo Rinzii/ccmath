@@ -187,7 +187,13 @@ namespace ccm::bench::external
 		{
 			static_assert(std::is_pointer_v<Pointer> && std::is_function_v<std::remove_pointer_t<Pointer>>);
 			Symbol<Pointer> binding;
-			binding.symbol		= m_provider == Provider::aocl ? std::string("amd_") + c_name : c_name;
+			switch (m_provider)
+			{
+			case Provider::aocl		: binding.symbol = std::string("amd_") + c_name; break;
+			case Provider::llvm_libc: binding.symbol = std::string("ccm_llvm_") + c_name; break;
+			default					: binding.symbol = c_name; break;
+			}
+
 			binding.unavailable = m_unavailable;
 			if (!binding.unavailable.empty())
 			{

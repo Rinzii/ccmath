@@ -7,7 +7,8 @@ from shutil import copyfile
 
 import function_inputs
 import report_timing
-from paired_profiles import BLOCKS, BOOTSTRAP_SAMPLES, MINIMUM_CALLS, MIXES, TARGETS, corpora, profile_names, registered_vendor, selected_functions
+from paired_profiles import BLOCKS, BOOTSTRAP_SAMPLES, DATASETS, MINIMUM_CALLS, MIXES, TARGETS, check_owners, corpora
+from paired_profiles import encode_schedule, kernel_order, profile_names, registered_vendor, schedule, selected_functions
 
 
 POW_PANELS = (
@@ -28,12 +29,16 @@ def read_timings(path, manifest):
         raise ValueError(f"The {operation} timings do not match the measurement manifest")
 
     vendor = manifest["vendor"]
-    libraries = {"ccmath": report_timing.GENERIC, "std": f"std::{operation}"}
-    if vendor != "none" or operation == "pow":
-        if vendor != TARGETS[manifest["architecture"]][1]:
-            raise ValueError(f"Incorrect vendor for {operation} on {manifest['architecture']}")
+    if (vendor != "none" or operation == "pow") and vendor != TARGETS[manifest["architecture"]][1]:
+        raise ValueError(f"Incorrect vendor for {operation} on {manifest['architecture']}")
 
-        libraries[vendor] = report_timing.library_name(f"{vendor}_libm")
+    kernels = kernel_order(vendor)
+    if manifest.get("kernels") != list(kernels):
+        raise ValueError(f"Expected paired kernels {kernels} for {operation}")
+
+    libraries = {"ccmath": report_timing.GENERIC}
+    for kernel in kernels[1:]:
+        libraries[kernel] = report_timing.library_name(f"{vendor}_libm" if kernel == vendor else kernel)
 
     profiles = profile_names(operation, manifest["input_profile"])
     if list(profiles) != manifest["profiles"]:
@@ -48,8 +53,10 @@ def read_timings(path, manifest):
 
             rows[key] = row
 
-    if rows.keys() != {(profile, kernel) for profile in profiles for kernel in libraries}:
-        raise ValueError(f"Incomplete {operation} workload comparisons")
+    expected = {(profile, kernel) for profile in profiles for kernel in libraries}
+    if rows.keys() != expected:
+        raise ValueError(f"Incomplete {operation} workload comparisons: missing {sorted(expected - rows.keys())}, "
+                         f"unexpected {sorted(rows.keys() - expected)}")
 
     cases = {}
     for profile in profiles:
@@ -87,13 +94,14 @@ def load(directory):
         if manifest["operation"] != operation:
             raise ValueError(f"Expected {operation} measurements in {folder}")
 
-        if manifest["vendor"] != registered_vendor(manifest["architecture"], providers):
+        if manifest["vendor"] != registered_vendor(manifest["architecture"], operation, providers):
             raise ValueError(f"Paired providers for {operation} differ from the registration")
 
+        check_owners(manifest.get("owners", {}))
         measurements[operation] = manifest
 
     first = next(iter(measurements.values()))
-    fields = ("architecture", "platform", "compiler", "commit", "branch", "runUrl", "cpus", "binary_sha256",
+    fields = ("architecture", "platform", "compiler", "commit", "branch", "runUrl", "cpus", "binary_sha256", "owners",
               "input_profile", "blocks", "minimum_calls", "bootstrap_samples")
     if any(row[key] != first[key] for row in measurements.values() for key in fields):
         raise ValueError("Paired workload measurements belong to different campaigns")
@@ -108,6 +116,12 @@ def expected_corpora(operation, selection):
             for name, pairs in corpora(operation, selection)}
 
 
+@cache
+def expected_schedule(operation, selection, count):
+    plan = schedule(operation, profile_names(operation, selection), count)
+    return sha256(encode_schedule(plan).encode()).hexdigest()
+
+
 def check_complete(profiles):
     expected = set(function_inputs.WORKLOADS) | {"pow"}
     if profiles["measurements"].keys() != expected or profiles["input_profile"] != "all":
@@ -120,14 +134,24 @@ def check_complete(profiles):
         if manifest.get("corpus_sha256") != expected_corpora(operation, "all"):
             raise ValueError(f"Unexpected paired workload inputs for {operation} on {profiles['architecture']}")
 
+        count = len(kernel_order(manifest["vendor"]))
+        if manifest.get("schedule_sha256") != expected_schedule(operation, "all", count):
+            raise ValueError(f"Unexpected paired workload schedule for {operation} on {profiles['architecture']}")
+
 
 def check_campaign(profiles, campaign):
     native = "platform" in campaign
     architecture = "arm64" if native else "x64"
-    compiler = campaign["compiler"].split()
+    compiler, _, version = campaign["compiler"].partition(" ")
+    if campaign["kind"] == "compile":
+        parts = version.split(".")
+        matches = (compiler == "g++-13" and len(parts) == 3 and parts[0] == "13" and all(part.isdecimal() for part in parts)
+                   and (native or campaign["testbed"] == "intel-v1-compile-gcc"))
+    else:
+        matches = compiler in {"clang", "clang++", "clang++-18"} and profiles["compiler"] == "clang " + version
+
     if (profiles["architecture"] != architecture or profiles["platform"] != "Linux" or not profiles.get("runUrl")
-            or len(compiler) != 2 or compiler[0] not in {"clang", "clang++", "clang++-18"}
-            or profiles["compiler"] != "clang " + compiler[1]
+            or not matches
             or any(profiles[key] != campaign[key] for key in ("commit", "branch", "runUrl"))
             or (native and profiles["cpus"] != campaign["cpus"])):
         raise ValueError("The paired workloads belong to a different campaign")
@@ -143,33 +167,34 @@ def panels(operation):
     return mixes, individual
 
 
-def mix_description(operation):
-    if operation == "pow":
-        return ("The repository mix gives equal weight to the four repository workloads. The noninteger mix uses 50% ordinary inputs, "
-                "25% wide-range inputs and 25% large exponents. The 2% mix replaces 1% of ordinary exponents with 2 and 1% with 0.5. "
-                "Grouped and shuffled use the same pairs, with 50% ordinary powers, 25% squares and 25% square roots. "
-                "The squares and square roots also load their exponents at runtime.",)
-
-    first, second, third, fourth = (label.lower() for _, label in function_inputs.WORKLOADS[operation][0])
-    return (f"The common mix gives equal weight to {first}, {second}, {third} and {fourth}.",
-            f"The 2% mix uses 98% {first}, 1% {second} and 1% {third}.",
-            f"Grouped and shuffled use the same inputs, with 50% {first}, 25% {second} and 25% {third}.")
-
-
 def render(profiles, output):
     source = dict(profiles, measurement="Runtime", unit="ns", timingLabel="ns / call", statistic="median",
                   repetitions=profiles["blocks"], target=profiles["source"])
     notes = [
-        f"{source['testbed']} | {source['target']} | {source['compiler']} | {source['cpus'][0]}",
-        f"Each binary64 workload runs in {source['blocks']} paired rounds with at least {source['minimum_calls']:,} calls per timed batch. "
-        "Each implementation gets the same inputs and warmup. All call orders occur equally often.",
-        f"Bars show median nanoseconds per call. The 95% intervals use {source['bootstrap_samples']:,} paired bootstrap samples. "
-        "Percentages use the other library's median as the denominator. These timings are separate from the summary means.",
+        f"{source['testbed']} | {source['target']} | {source['compiler']} | {source['cpus'][0]}\n",
+        f"We run {source['blocks']} rounds with identical inputs and warmups, at least {source['minimum_calls']:,} calls per batch. "
+        f"We rotate through every call order equally across {DATASETS} datasets.",
+        f"We show median ns per call and 95% intervals from {source['bootstrap_samples']:,} paired bootstrap samples. "
+        "Percentages compare CCMath's time to each library's median. Gray means the interval includes zero.",
     ]
     vendor = report_timing.library_name(TARGETS[profiles["architecture"]][1] + "_libm")
     missing = [op for op, row in profiles["measurements"].items() if row["vendor"] == "none"]
     if missing:
-        notes.append(f"{vendor} had no matching binary64 entry point for {', '.join(missing)}.")
+        notes.append(f"\n{vendor} has no matching double implementation for {', '.join(missing)}.")
+
+    notes.append("\n### Input mixes\n")
+    if profiles["input_profile"] != "hard":
+        if profiles["measurements"].keys() - {"pow"}:
+            notes.append("- Except for pow, we mix the four common workloads equally. In chart order, the 2% mix uses "
+                         "98%, 1%, 1%, and 0%. Grouped and shuffled use the same inputs split 50%, 25%, 25%, and 0%.")
+        if "pow" in profiles["measurements"]:
+            notes.append("- For pow, we load exponents at runtime. The repository mix weights all four workloads equally. "
+                         "The noninteger mix uses 50% ordinary inputs, 25% wide-range inputs and 25% large exponents. "
+                         "The 2% mix uses 98% ordinary powers, 1% squares and 1% square roots. "
+                         "Grouped and shuffled use the same 50% ordinary powers, 25% squares, and 25% square roots.")
+
+    if profiles["input_profile"] != "common":
+        notes.append("- For the hard mix, we shuffle all inputs from the four hard workloads.")
 
     index = {}
     sections = ["## Detailed workloads"]
@@ -180,7 +205,8 @@ def render(profiles, output):
         folder.mkdir(parents=True)
         copyfile(csv_path, folder / csv_path.name)
 
-        sections.extend([f"### Detailed {operation} workloads", f"[Source timings (CSV)](profiles/{operation}/timings.csv)"])
+        sections.extend([f"### Detailed {operation} workloads",
+                         f"[Source timings (CSV)](profiles/{operation}/timings.csv) | [Input mixes](#input-mixes)"])
         if operation != "pow" and manifest["input_profile"] == "all":
             sections.append(function_inputs.DESCRIPTIONS[operation])
 
@@ -195,8 +221,7 @@ def render(profiles, output):
             if not chart:
                 continue
 
-            recipes = mix_description(operation) if filename == "mixes" else ()
-            figure = report_timing.grouped_figure(source, f"Generic {operation}", chart, recipes if operation != "pow" else ())
+            figure = report_timing.grouped_figure(source, f"Generic {operation}", chart)
             figure.savefig(folder / f"{filename}.png", dpi=150)
             report_timing.plt.close(figure)
 
@@ -204,11 +229,6 @@ def render(profiles, output):
             label = "Mixes, squares and roots" if operation == "pow" and filename == "mixes" else title
             index.setdefault(title, {})[operation] = f"[{label}](#{heading.replace(' ', '-')})"
             sections.append(f"#### {heading}")
-            if filename == "mixes":
-                sections.append(" ".join(recipes))
-            elif "difficult" in cases:
-                sections.append("The hard mix shuffles the inputs from all four hard workloads together.")
-
             labels = ", ".join(label for _, comparisons in chart for label, _, _ in comparisons)
             sections.extend([f"![{operation} runtime for {labels}](profiles/{operation}/{filename}.png)",
                              "[Back to top](#ccmath-benchmarks)"])

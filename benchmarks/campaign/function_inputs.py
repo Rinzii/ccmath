@@ -70,27 +70,28 @@ WORKLOADS = {
 }
 
 DESCRIPTIONS = {
-    "sqrt": "Positive inputs include integer squares, their immediate neighbors, and powers of two. The extremes cover subnormals and both ends of the normal range.",
-    "cbrt": "Inputs of both signs include exact integer cubes and their immediate neighbors. The extremes cover subnormals and both ends of the normal range.",
-    "log1p": "The changes include values for which 1+x is a power of two. The hard cases approach -1 or lose a term when forming 1+x.",
-    "copysign": "The sign donor can preserve or reverse the original sign. The boundary cases include signed zeros in either position and extreme magnitudes.",
-    "fmod": "The exact multiples use integer operands. Their neighbors straddle a change in quotient, while large exponent gaps require more reduction.",
-    "hypot": "The vectors include axis points and scaled 3-4-5 triangles. The hard cases test disparate lengths and magnitudes where direct squaring underflows or overflows.",
-    "logb": "We extract exponents from both signs. Adjacent values around powers of two cross exponent boundaries and subnormal inputs require normalization.",
-    "expm1": "Small changes stress cancellation. The negative tail straddles the point where the result rounds to -1.",
+    "sqrt": "We test exact integer squares and the values immediately above or below them.",
+    "cbrt": "We test exact integer cubes and their neighbors for both signs.",
+    "log1p": "We include values near -1 and cases where adding 1 loses either term to rounding.",
+    "log10": "We sample the full binary64 exponent range and also test values near one and powers of ten.",
+    "copysign": "We also test positive and negative zero in either argument.",
+    "fmod": "We use exact integer multiples and their neighbors to test where the quotient changes.",
+    "hypot": "We include scaled 3-4-5 triangles and cases where squaring either input overflows or underflows.",
+    "logb": "We test both signs around powers of two, where the exponent changes.",
+    "expm1": "We test near zero and around the point where the result rounds to -1.",
 }
 
 for operation in ("exp", "exp2"):
-    DESCRIPTIONS[operation] = "Decay and growth cover opposite signs. Hard inputs include half steps in the binary exponent, subnormal results, and the approach to overflow."
+    DESCRIPTIONS[operation] = "We include half steps in the binary exponent, subnormal results and values near overflow."
 
-for operation in ("log", "log2", "log10"):
-    DESCRIPTIONS[operation] = "Positive inputs span the binary64 exponent range. The hard cases include values near one and immediate neighbors of the sampled powers."
+for operation in ("log", "log2"):
+    DESCRIPTIONS[operation] = "We sample the full binary64 exponent range and also test values near one and powers of two."
 
 for operation in ("sin", "cos", "tan"):
-    DESCRIPTIONS[operation] = "Angles in radians range from tiny inputs to large arguments requiring range reduction. We also sample neighbors of multiples of pi and odd multiples of pi/2."
+    DESCRIPTIONS[operation] = "We also test angles near multiples of pi and odd multiples of pi/2."
 
 for operation in ("floor", "trunc"):
-    DESCRIPTIONS[operation] = "Signed fractions, whole numbers, and half integers cover common rounding cases. The hard sets include adjacent values around integers and the loss of fractional bits at 2^52."
+    DESCRIPTIONS[operation] = "We test around integers and at 2^52, where doubles can no longer represent fractions."
 
 
 def uniform_samples(rng, low, high, count):

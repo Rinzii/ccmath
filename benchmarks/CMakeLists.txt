@@ -35,7 +35,7 @@ if (TARGET ccm_benchmark_standard AND CCM_BENCHMARK_COMPARISONS AND CMAKE_SYSTEM
 from registry import CCMATH_PATH_ARITIES
 for op, arity in CCMATH_PATH_ARITIES.items():
     kernel = {1: "Unary", 2: "Binary"}[arity]
-    print(f'if (operation == "{op}") return run<{kernel}>("{op}", argument, ccm::_internal::gen::{op}_gen<double>, std::{op});')
+    print(f'if (operation == "{op}") return run<{kernel}>("{op}", argument, ccm::_internal::gen::{op}_gen<double>);')
 ]=]
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/src/standard"
         OUTPUT_VARIABLE profile_calls

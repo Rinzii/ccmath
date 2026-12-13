@@ -9,7 +9,6 @@
 
 #include "oracle/mpfr_oracle_harness.hpp"
 
-#include <cmath>
 #include <fstream>
 #include <functional>
 #include <iostream>
@@ -44,18 +43,10 @@ namespace ccm::showcase::accuracy
 		return {};
 	}
 
-	inline double std_reference(unary_function fn, double x)
+	inline auto mpfr_case_reference(unary_function fn, double x, mpfr_prec_t precision)
 	{
-		switch (fn)
-		{
-		case unary_function::sqrt_fn: return std::sqrt(x);
-		case unary_function::sin_fn : return std::sin(x);
-		}
-		return 0.0;
-	}
+		const auto rounding = ccm::test::oracle::current_mpfr_rounding_mode();
 
-	inline double mpfr_reference(unary_function fn, double x, mpfr_prec_t precision, mpfr_rnd_t rounding)
-	{
 		mpfr_t value;
 		mpfr_t result;
 		mpfr_init2(value, precision);
@@ -69,7 +60,11 @@ namespace ccm::showcase::accuracy
 		const double out = mpfr_get_d(result, rounding);
 		mpfr_clear(value);
 		mpfr_clear(result);
-		return out;
+
+		return [out](double, auto...)
+		{
+			return out;
+		};
 	}
 
 	inline ccm::showcase::ccmath_path::path_support path_is_supported(unary_function fn, ccm::showcase::ccmath_path::path path)
@@ -118,7 +113,9 @@ namespace ccm::showcase::accuracy
 		for (const double input : cases)
 		{
 			ccm::test::oracle::unary_case<double> test_case{input, "showcase corpus"};
-			(void)ccm::test::oracle::evaluate_unary_mpfr_case(
+			const auto reference = mpfr_case_reference(fn, input, precision);
+
+			ccm::test::oracle::evaluate_unary_mpfr_case(
 				test_case,
 				fn_label,
 				std::string(ccm::showcase::ccmath_path::name(path)),
@@ -126,14 +123,8 @@ namespace ccm::showcase::accuracy
 				{
 					return invoke_ccmath_path(fn, path, value);
 				},
-				[fn](double value, mpfr_prec_t prec, mpfr_rnd_t rounding)
-				{
-					return mpfr_reference(fn, value, prec, rounding);
-				},
-				[fn](double value)
-				{
-					return std_reference(fn, value);
-				},
+				reference,
+				reference,
 				precision,
 				max_ulp,
 				0,
@@ -177,7 +168,9 @@ namespace ccm::showcase::accuracy
 		for (const double input : cases)
 		{
 			ccm::test::oracle::unary_case<double> test_case{input, "showcase corpus"};
-			(void)ccm::test::oracle::evaluate_unary_mpfr_case(
+			const auto reference = mpfr_case_reference(fn, input, precision);
+
+			ccm::test::oracle::evaluate_unary_mpfr_case(
 				test_case,
 				fn_label,
 				"gcem",
@@ -191,14 +184,8 @@ namespace ccm::showcase::accuracy
 					}
 					return 0.0;
 				},
-				[fn](double value, mpfr_prec_t prec, mpfr_rnd_t rounding)
-				{
-					return mpfr_reference(fn, value, prec, rounding);
-				},
-				[fn](double value)
-				{
-					return std_reference(fn, value);
-				},
+				reference,
+				reference,
 				precision,
 				max_ulp,
 				0,

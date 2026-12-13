@@ -1,13 +1,15 @@
+#include "backends/libm_backend.hpp"
 #include "bench/bench_common.hpp"
 
 #include <benchmark/benchmark.h>
 
 namespace
 {
-	static void BM_sqrt_std(benchmark::State & state)
-	{
-		ccm::showcase::bench::register_random_doubles(state, ccm::showcase::backends::std_lib::eval_sqrt);
-	}
+	using ccm::bench::external::Provider;
+	using ccm::showcase::backends::register_libm;
+
+	const auto * const glibc_libm = register_libm(Provider::glibc_libm, "sqrt");
+	const auto * const llvm_libc  = register_libm(Provider::llvm_libc, "sqrt");
 
 	static void BM_sqrt_ccmath_public(benchmark::State & state)
 	{
@@ -33,7 +35,6 @@ namespace
 	*/
 } // namespace
 
-BENCHMARK(BM_sqrt_std)->Name("sqrt/std")->RangeMultiplier(2)->Range(8, 8 << 10)->Complexity();
 BENCHMARK(BM_sqrt_ccmath_public)->Name("sqrt/ccmath/public_default")->RangeMultiplier(2)->Range(8, 8 << 10)->Complexity();
 BENCHMARK(BM_sqrt_ccmath_generic)->Name("sqrt/ccmath/generic_gen")->RangeMultiplier(2)->Range(8, 8 << 10)->Complexity();
 BENCHMARK(BM_sqrt_ccmath_rt)->Name("sqrt/ccmath/runtime_rt")->RangeMultiplier(2)->Range(8, 8 << 10)->Complexity();

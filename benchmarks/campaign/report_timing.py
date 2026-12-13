@@ -10,14 +10,15 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from matplotlib.ticker import FuncFormatter, MaxNLocator
 
 
 BASELINE = "CCMath public API"
 GENERIC = "CCMath generic"
+GENERIC_NOTE = "CCMath generic is our worst-case baseline. The software kernels can still use hardware instructions like FMA."
 BUILTIN = "CCMath compiler builtin"
+GCC_BUILTIN = "GCC builtin"
 CONTROL = "No-math control"
 RUNTIME_CONTROLS = {CONTROL, "Multiplication chain"}
 DIFFICULTIES = ("Common inputs", "Hard inputs")
@@ -27,14 +28,14 @@ PRECISIONS = {"f32": "float", "f64": "double", "ld": "long double"}
 COLORS = {
     BASELINE: "#087e72",
     GENERIC: "#0072b2",
-    "std": "#7657a1",
+    GCC_BUILTIN: "#bb5500",
     CONTROL: "#6d7178",
     "AMD LibM": "#cb671c",
     "Arm Optimized Routines": "#43758a",
     "Intel DPC++ Compiler LibM": "#7657a1",
     "OpenLibm": "#a27f0e",
     "musl": "#b53e5c",
-    "LLVM libc": "#3b4b6b",
+    "LLVM libm": "#9a4692",
     "GNU libm": "#52763e",
     "CORE-MATH": "#9a4437",
     "Boost.Math": "#714872",
@@ -53,11 +54,13 @@ ALIASES = {name.casefold(): name for name in COLORS} | {
     "ccmath_builtin": BUILTIN,
     "builtin": BUILTIN,
     "ccmath_generic": GENERIC,
+    "gcc_builtin": GCC_BUILTIN,
     "amd_libm": "AMD LibM",
     "arm_libm": "Arm Optimized Routines",
     "intel_libm": "Intel DPC++ Compiler LibM",
     "intel dpc++ libm": "Intel DPC++ Compiler LibM",
-    "llvm_libc": "LLVM libc",
+    "llvm_libc": "LLVM libm",
+    "llvm libc": "LLVM libm",
     "glibc": "GNU libm",
     "glibc_libm": "GNU libm",
     "gnu libm (glibc)": "GNU libm",
@@ -74,12 +77,13 @@ CCMATH = {BASELINE, GENERIC}
 COMPACT_LABELS = {
     BASELINE: "CCMath\npublic API",
     GENERIC: "CCMath\ngeneric",
+    GCC_BUILTIN: "GCC\nbuiltin",
     CONTROL: "No-math\ncontrol",
     "AMD LibM": "AMD\nLibM",
     "Arm Optimized Routines": "Arm\nOptimized\nRoutines",
     "Intel DPC++ Compiler LibM": "Intel\nDPC++\nCompiler\nLibM",
     "OpenLibm": "OpenLibm",
-    "LLVM libc": "LLVM\nlibc",
+    "LLVM libm": "LLVM\nlibm",
     "GNU libm": "GNU\nlibm",
     "CORE-MATH": "CORE-\nMATH",
     "Boost.Math": "Boost.Math",
@@ -103,12 +107,11 @@ def library_name(value):
 
 def library_order(name):
     order = tuple(COLORS)
-    name = "std" if name.startswith("std::") else name
     return (order.index(name) if name in COLORS else len(order), name.casefold())
 
 
 def color(name):
-    return COLORS.get("std" if name.startswith("std::") else name, "#536779")
+    return COLORS.get(name, "#536779")
 
 
 def positive(value):
@@ -138,6 +141,13 @@ def constant_cases(source):
     }
 
 
+def hidden_library(name, measurement):
+    if name == GCC_BUILTIN:
+        return measurement != "Compile-time initialization"
+
+    return name in {BUILTIN, "std"} or name.startswith("std::")
+
+
 def report_groups(source):
     difficulties = (RUNTIME_COMPILE,) if source["measurement"] == "Runtime compile time" else DIFFICULTIES
     constants = source.get("constantCases", {})
@@ -151,11 +161,11 @@ def report_groups(source):
             variants = []
             for variant in group["variants"]:
                 library = library_name(variant["library"])
-                if library != BUILTIN and positive(variant.get("latency")):
+                if not hidden_library(library, source["measurement"]) and positive(variant.get("latency")):
                     variants.append(dict(variant, library=library))
 
             reference = library_name(group.get("referenceLibrary", BASELINE))
-            if reference == BUILTIN:
+            if hidden_library(reference, source["measurement"]):
                 if not any(variant["library"] == GENERIC for variant in variants):
                     continue
 
@@ -187,7 +197,6 @@ def summary_inputs(groups, difficulties):
     raw = {name: defaultdict(list) for name in difficulties}
     matched = {name: defaultdict(list) for name in difficulties}
     layout = {name: defaultdict(list) for name in difficulties}
-    pooled = []
     for _, group in groups:
         difficulty = group["difficulty"]
         variants = group["variants"]
@@ -200,7 +209,6 @@ def summary_inputs(groups, difficulties):
             if library in RUNTIME_CONTROLS:
                 continue
 
-            pooled.append(elapsed)
             reference = matched_baseline(variant, baseline)
             if reference is not None and library != baseline_library:
                 matched[difficulty][library].append(elapsed / reference)
@@ -209,7 +217,7 @@ def summary_inputs(groups, difficulties):
             if scale_reference is not None and library != baseline_library:
                 layout[difficulty][library].append(elapsed / scale_reference)
 
-    return raw, matched, layout, pooled
+    return raw, matched, layout
 
 
 def timing_title(measurement, unit):
@@ -217,36 +225,6 @@ def timing_title(measurement, unit):
         return f"Batch time ({unit})"
 
     return f"Compiler wall time ({unit})"
-
-
-def compiler_label(source):
-    if not source.get("compiler"):
-        return ""
-
-    if source["measurement"] == "Runtime":
-        role = "Benchmark harness compiler"
-    else:
-        role = "Compiler under test"
-
-    return f"{role}: {plot_label(source['compiler'])}"
-
-
-def run_details(source):
-    testbed = plot_label(source.get("testbed", ""))
-    collected = plot_label(source.get("collected", ""))
-    revision = plot_label(source.get("commit", ""))[:12]
-    metadata = " | ".join(part for part in (testbed, collected, revision) if part)
-    cpus = [plot_label(cpu) for cpu in source.get("cpus", ()) if cpu]
-    cpu_label = "Guest CPU: " if testbed == "Bencher Intel v1" else "CPU: "
-    details = cpu_label + " | ".join(dict.fromkeys(cpus)) if cpus else ""
-    return compiler_label(source), details, metadata
-
-
-def footer(fig, source, message):
-    lines = [line for text in (message, *run_details(source)) for line in textwrap.wrap(text, width=135)]
-    vertical = min(1, 10 / fig.get_figheight())
-    if lines:
-        fig.text(.035, .033 * vertical, "\n".join(lines), color=MUTED, fontsize=9.6, va="bottom", linespacing=1.35)
 
 
 def format_axis(axis, values, ylabel, ratio=False):
@@ -271,7 +249,7 @@ def bars(axis, observations, ylabel, constant, ratio=False):
     heights = []
     for position, (name, value, count) in enumerate(observations):
         label = COMPACT_LABELS.get(name) or textwrap.fill(name, width=10, break_long_words=False)
-        if name in constant or name in {GENERIC, "GCEM", "GCEM integer"}:
+        if name in constant or name in {GENERIC, GCC_BUILTIN, "GCEM", "GCEM integer"}:
             label += "\n(constant)"
 
         labels.append(label)
@@ -301,19 +279,6 @@ def bars(axis, observations, ylabel, constant, ratio=False):
     format_axis(axis, heights, ylabel, ratio)
     width_per_bar = axis_width / (2 * half_width)
     axis.tick_params(axis="x", labelsize=min(8.4, max(6.8, width_per_bar * 15)))
-
-
-def statistic_label(source):
-    statistic = source.get("statistic")
-    repetitions = source.get("repetitions")
-    if statistic is None:
-        return ""
-
-    if repetitions is None:
-        return statistic.capitalize()
-
-    noun = "repetition" if repetitions == 1 else "repetitions"
-    return f"{statistic.capitalize()} of {repetitions} {noun}"
 
 
 def timing_panels(groups):
@@ -376,7 +341,7 @@ def comparison_rows(cases, unit, paired):
 
     if CONTROL in libraries:
         for library in libraries:
-            if library in CCMATH or library in {"GCEM", "GCEM integer"}:
+            if library in CCMATH or library in {GCC_BUILTIN, "GCEM", "GCEM integer"}:
                 label = "CCMath" if library in CCMATH else library
                 differences = []
                 for _, _, variants in cases:
@@ -402,7 +367,8 @@ def grouped_bars(axis, cases, divisor, ylabel):
         center = edge + span / 2
         centers.append(center)
         edge += span
-        for index, (library, variant) in enumerate(variants.items()):
+        for index, library in enumerate(sorted(variants, key=library_order)):
+            variant = variants[library]
             x = center + index - (len(variants) - 1) / 2
             value = variant["latency"] / divisor
             deviation = variant.get("latencyStdDev")
@@ -433,7 +399,7 @@ def function_figure(source, function, groups):
     return grouped_figure(source, title, list(timing_panels(groups)))
 
 
-def grouped_figure(source, title, sections, recipes=()):
+def grouped_figure(source, title, sections):
     measurement = source["measurement"]
     unit = source["unit"]
     divisor = source.get("batchSize", 1)
@@ -443,54 +409,35 @@ def grouped_figure(source, title, sections, recipes=()):
     paired = any("changeInterval" in variant for variant in variants)
     panels = [(heading, cases, list(comparison_rows(cases, unit, paired))) for heading, cases in sections]
     widest = max(sum(group_width(variants) for _, _, variants in cases) for _, cases, _ in panels)
-    width = max(15.8, .67 * widest)
-    legend_rows = math.ceil(len(libraries) / 9)
-    header = 1.38 + .32 * legend_rows + .23 * len(recipes)
-    height = header + sum(3.88 + .28 * len(rows) for _, _, rows in panels) + 1.24
+    width = max(10.5, .69 * widest + 1.5, min(16, 1.85 * len(libraries)))
+    legend_rows = math.ceil(len(libraries) / 8)
+    header = .72 + .32 * legend_rows
+    height = header + sum(3.55 + .28 * len(rows) for _, _, rows in panels)
     figure = plt.figure(figsize=(width, height), facecolor="white")
-    figure.text(.035, 1 - .57 / height, title, color=INK, fontsize=23, weight="bold")
-    figure.text(.97, 1 - .56 / height, source.get("target", measurement), ha="right", color=MUTED, fontsize=16, weight="bold")
-
-    notes = [statistic_label(source), "Lower is better"]
-    if any("interval" in variant for variant in variants):
-        notes.append("Whiskers show 95% paired bootstrap intervals")
-    elif any(positive(variant.get("latencyStdDev")) for variant in variants):
-        notes.append("Whiskers show one sample standard deviation")
-
-    notes.append("Each chart starts at zero")
-    figure.text(.035, 1 - .97 / height, "  /  ".join(filter(None, notes)), fontsize=11.3, color=MUTED)
+    figure.text(.035, 1 - .43 / height, title, color=INK, fontsize=21, weight="bold")
+    figure.text(.97, 1 - .41 / height, "Lower is better", ha="right", color=MUTED, fontsize=12)
     figure.legend(handles=[Patch(facecolor=color(name), label=name) for name in libraries],
-                  loc="upper left", bbox_to_anchor=(.035, 1 - 1.17 / height), borderaxespad=0, borderpad=0,
+                  loc="upper left", bbox_to_anchor=(.035, 1 - .61 / height), borderaxespad=0, borderpad=0,
                   ncols=math.ceil(len(libraries) / legend_rows), frameon=False, fontsize=11,
                   labelcolor=INK, handlelength=1.25, columnspacing=1.35)
 
-    for index, recipe in enumerate(recipes):
-        figure.text(.035, 1 - (header - .23 * (len(recipes) - index)) / height, recipe, fontsize=10.8, color=MUTED)
-
-    left = .155 if any(rows for _, _, rows in panels) else .09
+    left = max(.035 + 1.83 / width, .08) if any(rows for _, _, rows in panels) else .035 + .78 / width
     span = .97 - left
     top = header
     for heading, cases, rows in panels:
         figure.text(.035, 1 - (top + .27) / height, heading, color=INK, fontsize=14, weight="bold")
-        bottom = top + 3.04
-        axis = figure.add_axes([left, 1 - bottom / height, span, 2.55 / height])
+        bottom = top + 2.91
+        axis = figure.add_axes([left, 1 - bottom / height, span, 2.43 / height])
         centers = grouped_bars(axis, cases, divisor, ylabel)
-        offset = .82 if "\n" in cases[0][0] else .59
+        offset = .74 if any("\n" in label for label, _, _ in cases) else .54
         for index, (label, changes) in enumerate(rows):
             y = 1 - (bottom + offset + index * .28) / height
             figure.text(.035, y, label, color=MUTED, fontsize=10.4, weight="bold")
             for position, (text, shade) in zip(centers, changes, strict=True):
                 figure.text(left + span * position, y, text, color=shade, ha="center", fontsize=10.7, weight="bold")
 
-        top += 3.88 + .28 * len(rows)
+        top += 3.55 + .28 * len(rows)
 
-    note = ""
-    if paired:
-        note = "Percentages compare paired medians relative to each peer. Gray means the 95% interval includes zero."
-    elif CONTROL in libraries:
-        note = "The no-math control measures compiler overhead. Differences show the extra time for initialization."
-
-    footer(figure, source, note)
     return figure
 
 
@@ -524,74 +471,29 @@ def summary_panel(figure, bounds, samples, pooled, ylabel, constant, outliers, a
     bars(separate_axis, separate, "", constant, ratio)
 
 
-def summary_footer(figure, source, groups, statistic, average, pooled, controls):
-    measurement = source["measurement"]
-    repetitions = source.get("repetitions")
-    if measurement == "Runtime":
-        inputs = source.get("inputLabel", f"{source.get('batchSize', 4096):,} seeded inputs")
-        method = [f"{inputs} per batch."]
-        if repetitions:
-            method.append(f"Warmup and {repetitions} interleaved repetitions.")
-    else:
-        inputs = "input types" if measurement == "Runtime compile time" else "literals"
-        method = [f"Same compiler flags and {inputs}."]
-        if repetitions:
-            method.append(f"Warmup and {repetitions} alternating compiles.")
-
-    if source.get("explicitPaths") and any(group["referenceLibrary"] == GENERIC for _, group in groups):
-        method.append("Ratios use CCMath generic, our worst-case software baseline.")
-
-    if measurement == "Runtime" and any(group["constant"] or
-                                        any(variant["library"] == GENERIC for variant in group["variants"])
-                                        for _, group in groups):
-        method.append("(constant) marks a constexpr-capable path.")
-
-    method = [line for item in method for line in textwrap.wrap(item, width=66)]
-    details = [line.rstrip(" |") for item in run_details(source) for line in textwrap.wrap(item, width=70)]
-    top = .14 + .018 * max(0, len(method) - 4, len(details) - 4)
-    figure.add_artist(Line2D([.06, .965], [top, top], color=GRID, linewidth=1, transform=figure.transFigure))
-
-    if pooled:
-        figure.text(.06, top - .018, f"{statistic} across all cases", color=INK, fontsize=11, weight="bold", va="top")
-        figure.text(.06, top - .043, f"{number(average(pooled))} {source['unit']}", color=COLORS["All cases"],
-                    fontsize=19, weight="bold", va="top")
-
-        weighting = "Equal-weight mean of case means" if statistic == "Mean" else "Median of case medians"
-        sample = f"n={len(pooled):,}" + (" | Controls excluded" if controls else "")
-        figure.text(.06, top - .082, f"{sample}\n{weighting}", color=MUTED, fontsize=9.4, va="top", linespacing=1.35)
-
-    for left, title, lines in ((.30, "Method", method), (.63, "Run details", details)):
-        if lines:
-            figure.text(left, top - .018, title, color=INK, fontsize=11, weight="bold", va="top")
-            figure.text(left, top - .046, "\n".join(lines), color=MUTED, fontsize=9.4, va="top", linespacing=1.35)
-
-    return top
-
-
 def summary_figure(source, groups):
     measurement = source["measurement"]
     statistic_name = "Mean" if source.get("statistic") == "mean" else "Median"
     average = fmean if statistic_name == "Mean" else median
     runtime_compile = measurement == "Runtime compile time"
     difficulties = (RUNTIME_COMPILE,) if runtime_compile else DIFFICULTIES
-    raw, matched, layout, pooled = summary_inputs(groups, difficulties)
-    figure = plt.figure(figsize=(16, 10), facecolor="white")
-    figure.text(.06, .95, f"Benchmark {statistic_name.lower()}s", color=INK, fontsize=25, fontweight="bold", va="top")
+    raw, matched, layout = summary_inputs(groups, difficulties)
+    difficulties = [difficulty for difficulty in difficulties if raw[difficulty]]
+    columns = max(1, len(difficulties))
+    width = max(8.8, .76 * max((len(samples) for samples in raw.values()), default=0) + 2.1)
+    ratio_panel = any(matched.values())
+    figure = plt.figure(figsize=(width * columns, 7.6 if ratio_panel else 4.6), facecolor="white")
+    figure.text(.04, .96, f"Benchmark {statistic_name.lower()}s", color=INK, fontsize=21, fontweight="bold", va="top")
+    figure.text(.965, .95, "Lower is better", ha="right", color=MUTED, fontsize=12, va="top")
     unit = source["unit"]
-    statistic = statistic_label(source)
-    subtitle = " | ".join(part for part in (measurement, statistic, source.get("coverage"),
-                                             "Lower is better for both time and ratio") if part)
-    figure.text(.06, .899, subtitle, color=MUTED, fontsize=11, va="top")
-
-    controls = any(RUNTIME_CONTROLS.intersection(samples) for samples in raw.values())
-    footer_top = summary_footer(figure, source, groups, statistic_name, average, pooled, controls)
-    bottom = footer_top + .082
-    height = (.793 - bottom - .127) / 2
+    top = 1 - 1.17 / figure.get_figheight()
+    bottom = .86 / figure.get_figheight()
+    height = (top - bottom - .145) / 2
 
     cutoff = source["cutoff"]
     for column, difficulty in enumerate(difficulties):
-        left = .070 + column * .480
-        figure.text(left, .844, difficulty, color=INK, fontsize=15, fontweight="bold", va="top")
+        left = (column + .95 / width) / columns
+        figure.text(left, top + .22 / figure.get_figheight(), difficulty, color=INK, fontsize=13, fontweight="bold", va="bottom")
         constant = {library for _, group in groups if group["difficulty"] == difficulty for library in group["constant"]}
         difficulty_pool = [value for library, values in raw[difficulty].items() if library not in RUNTIME_CONTROLS
                            for value in values]
@@ -599,14 +501,14 @@ def summary_figure(source, groups):
         has_comparison = any(library != BASELINE for library in peer_ratios)
         raw_outliers = {library for library, ratios in layout[difficulty].items() if average(ratios) >= cutoff}
         ratio_outliers = {library for library, ratios in peer_ratios.items() if average(ratios) >= cutoff}
-        width = .84 if runtime_compile else .415
-        raw_bottom = .793 - height if has_comparison else bottom
-        raw_bounds = [left, raw_bottom, width, .793 - raw_bottom]
+        span = (1 - 1.30 / width) / columns
+        raw_bottom = top - height if has_comparison else bottom
+        raw_bounds = [left, raw_bottom, span, top - raw_bottom]
         ylabel = source.get("timingLabel") or timing_title(measurement, unit)
         summary_panel(figure, raw_bounds, raw[difficulty], difficulty_pool, ylabel, constant, raw_outliers, average)
 
         if has_comparison:
-            summary_panel(figure, [left, bottom, width, height], peer_ratios, (), "vs matched CCMath (x)",
+            summary_panel(figure, [left, bottom, span, height], peer_ratios, (), "vs matched CCMath (x)",
                           constant, ratio_outliers, average, ratio=True)
 
     return figure
@@ -677,7 +579,7 @@ def render(source, output, cutoff, constants=None, detail_workloads=None):
         details.extend([f"### {measurement} for {function}", f"![{caption}]({section}/{filename})"])
         if batches[function]:
             links = [f"[{index}]({url})" for index, url in enumerate(batches[function], 1)]
-            details.append("Bencher batches " + ", ".join(links))
+            details.append("Bencher batches " + " | ".join(links))
 
         details.append("[Back to top](#ccmath-benchmarks)")
 

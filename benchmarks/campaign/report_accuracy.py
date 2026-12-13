@@ -22,7 +22,7 @@ LABELS = {
     "intel_libm": "Intel DPC++ LibM",
     "amd_libm": "AMD LibM",
     "arm_libm": "Arm Optimized Routines",
-    "llvm_libc": "LLVM libc",
+    "llvm_libc": "LLVM libm",
     "openlibm": "OpenLibm",
     "musl": "musl",
     "core_math": "CORE-MATH",
@@ -31,7 +31,7 @@ LABELS = {
 }
 TYPES = {"f32": "float", "f64": "double", "ld": "long double", "i32": "int32_t"}
 GENERIC = "ccmath_generic"
-EXCLUDED = {"mpfr", "ccmath_public", "ccmath_builtin"}
+EXCLUDED = {"mpfr", "ccmath_public", "ccmath_builtin", "std"}
 FAMILIES = {
     "basic": "Basic operations",
     "expo": "Exponentials and logarithms",
@@ -297,7 +297,7 @@ def distance_label(ulp):
     return f"{mantissa}e{int(exponent)}"
 
 
-def benchmark_matrix(report, cases, family_label, part, parts):
+def benchmark_matrix(cases, family_label, part, parts):
     import matplotlib.pyplot as plt
     from matplotlib.colors import PowerNorm
     from matplotlib.patches import Patch
@@ -307,29 +307,21 @@ def benchmark_matrix(report, cases, family_label, part, parts):
     missing = "#dce2e7"
     palette = plt.get_cmap("YlOrRd").with_extremes(bad=missing)
     scale = PowerNorm(gamma=.35, vmin=0, vmax=100)
-    note_space = .46
-    width = max(9.5, 3.4 + 1.22 * len(peers))
-    height = max(4.6, 3.1 + .65 * len(cases)) + note_space
+    width = max(8, 3.35 + 1.55 * len(peers))
+    height = 2.05 + .74 * len(cases)
     figure, axis = plt.subplots(figsize=(width, height))
-    figure.subplots_adjust(left=2.55 / width, right=1 - .5 / width,
-                           bottom=(1.45 + note_space) / height, top=1 - 1.85 / height)
+    figure.subplots_adjust(left=2.95 / width, right=1 - .25 / width,
+                           bottom=.84 / height, top=1 - 1.21 / height)
     axis.spines[:].set_visible(False)
     axis.tick_params(which="both", length=0, pad=7)
     axis.xaxis.tick_top()
 
     suffix = f" ({part}/{parts})" if parts > 1 else ""
     title = f"{family_label}{suffix}"
-    figure.text(.04, 1 - .48 / height, title, fontsize=21, color="#172739")
+    figure.text(.04, 1 - .44 / height, title, fontsize=19, color="#172739", weight="bold")
+    figure.text(.97, 1 - .42 / height, "Lower is better", ha="right", fontsize=11, color="#425568")
+    figure.text(.04, 1 - 1.04 / height, "P99 / max ULP", fontsize=10, color="#425568")
     counts = {case["count"] for case in cases}
-    detail = f"{next(iter(counts)):,} inputs per row" if len(counts) == 1 else "Input counts shown by row"
-    subtitle = f'{report["reference"]["version"]} (nearest-even) | {detail} | Lower is better'
-    figure.text(.04, 1 - .78 / height, subtitle, fontsize=10, color="#425568")
-    figure.text(.04, 1 - 1.06 / height, "P99 / max ULP", fontsize=9, color="#425568")
-    figure.text(.04, .23 / height, fill(report["source"], width=120), fontsize=8, color="#425568")
-    figure.text(.04, .83 / height, "0 matches rounded MPFR | 1 practical target | 2+ review",
-                fontsize=8, color="#425568")
-    figure.text(.04, .65 / height, "sqrt targets 0. Color includes nonfinite class mismatches.",
-                fontsize=8, color="#425568")
 
     values = np.full((len(cases), len(peers)), np.nan)
     rows = []
@@ -339,6 +331,7 @@ def benchmark_matrix(report, cases, family_label, part, parts):
         if case["channel"] != "value":
             row += f' | {case["channel"]}'
 
+        row = fill(row, width=29, break_long_words=False)
         row += f'\n{SAMPLES[case["sample_class"]]} inputs'
         if len(counts) != 1:
             row += f' | {case["count"]:,}'
@@ -365,7 +358,7 @@ def benchmark_matrix(report, cases, family_label, part, parts):
             if mismatches:
                 details.append(f"{mismatches:,} nonfinite")
             if pair["signed_zero_mismatches"]:
-                details.append(f'{pair["signed_zero_mismatches"]:,} zero-sign differences')
+                details.append(f'{pair["signed_zero_mismatches"]:,} zero signs')
             rgb = np.array(palette(scale(rate))[:3])
             linear = np.where(rgb <= .04045, rgb / 12.92, ((rgb + .055) / 1.055) ** 2.4)
             luminance = linear @ [.2126, .7152, .0722]
@@ -385,7 +378,7 @@ def benchmark_matrix(report, cases, family_label, part, parts):
     axis.set_yticks(np.arange(len(cases) + 1) - .5, minor=True)
     axis.grid(which="minor", color="white", linewidth=1)
     ticks = [0, 25, 50, 75, 100]
-    bar_axis = figure.add_axes([2.55 / width, (.97 + note_space) / height, 3.6 / width, .15 / height])
+    bar_axis = figure.add_axes([2.95 / width, .53 / height, 3.1 / width, .13 / height])
     legend = figure.colorbar(image, cax=bar_axis, orientation="horizontal", ticks=ticks)
     legend.set_ticklabels([f"{tick}%" for tick in ticks])
     legend.outline.set_visible(False)
@@ -393,7 +386,7 @@ def benchmark_matrix(report, cases, family_label, part, parts):
     legend.set_label("Inputs outside target", fontsize=8)
     if np.isnan(values).any():
         figure.legend(handles=[Patch(facecolor=missing, label="Unmeasured")], loc="lower left",
-                      bbox_to_anchor=(6.65 / width, (.86 + note_space) / height), frameon=False, fontsize=8)
+                      bbox_to_anchor=(6.25 / width, .46 / height), frameon=False, fontsize=8)
     return figure
 
 
@@ -429,7 +422,7 @@ def render(report, output):
         for start in range(0, len(workloads), 4):
             rows = [case for workload in workloads[start:start + 4] for case in workload]
             part = start // 4 + 1
-            figure = benchmark_matrix(report, rows, family_label, part, parts)
+            figure = benchmark_matrix(rows, family_label, part, parts)
             filename = f"{slug}-{part}.png"
             figure.savefig(directory / filename, dpi=150)
             plt.close(figure)

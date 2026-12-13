@@ -16,8 +16,8 @@ import paired_profiles
 from registry import CCMATH_PATH_ARITIES, ccmath_path_operation, load_families, metadata
 from report import check_accuracy, check_index, function_index, generate, replace_report
 from report_accuracy import eligible
-from report_profiles import check_campaign, expected_corpora, load, read_timings, render
-from test_bencher_report import BRANCH, CLANG, COMMIT, REPORT, entry, evidence
+from report_profiles import check_campaign, expected_corpora, expected_schedule, load, read_timings, render
+from test_bencher_report import BRANCH, CLANG, COMMIT, GCC, REPORT, entry, evidence
 
 
 WORKFLOW = {
@@ -25,7 +25,6 @@ WORKFLOW = {
     "GITHUB_RUN_ID": "48858433480", "GITHUB_RUN_ATTEMPT": "1", "GITHUB_EVENT_NAME": "workflow_dispatch",
     "GITHUB_SHA": COMMIT, "GITHUB_REF_NAME": BRANCH,
 }
-COMPILER = "clang++-18 18.1.3"
 
 
 def registration(vendor, operations):
@@ -36,8 +35,9 @@ def registration(vendor, operations):
             if operation not in operations:
                 continue
 
-            peer = "glibc_libm" if operation == "sqrt" and vendor == "arm" else vendor + "_libm"
-            providers = ["ccmath_generic", peer]
+            providers = ["ccmath_generic", "glibc_libm", "llvm_libc"]
+            if operation != "sqrt" or vendor != "arm":
+                providers.append(vendor + "_libm")
             if row["name"] == "sin":
                 providers.append("gcem")
 
@@ -71,11 +71,26 @@ def accuracy_cases(cases):
 
 
 def compile_probes(operations):
-    probes = [{"parameters": {"compiler": COMPILER, "inputs": 64, "implementation": name},
-               "measures": {"latency": {"mean": mean, "std_dev": 1000}}}
-              for name, mean in (("ccmath_generic", 80_000_000), ("control", 42_000_000))]
-    return {f"compile/constant-init/{key}": probes for key, case in compile_registry().items()
-            if case["symbol"].removeprefix("ccm::") in operations}
+    probes = {}
+    for key, case in compile_registry().items():
+        if case["symbol"].removeprefix("ccm::") not in operations:
+            continue
+
+        supported = key != "exp_hard"
+        timings = []
+        for name, mean in (("ccmath_generic", 80_000_000), ("gcc_builtin", 45_000_000), ("control", 42_000_000)):
+            if name == "gcc_builtin" and not supported:
+                continue
+
+            parameters = {"compiler": GCC, "inputs": 64, "implementation": name}
+            if name == "ccmath_generic":
+                parameters["gcc_builtin_supported"] = "yes" if supported else "no"
+
+            timings.append({"parameters": parameters, "measures": {"latency": {"mean": mean, "std_dev": 1000}}})
+
+        probes[f"compile/constant-init/{key}"] = timings
+
+    return probes
 
 
 def runtime_batches(cases):
@@ -102,8 +117,8 @@ def bencher(directory, cases, probes, accuracy):
             row["variant"]["parameters"] = parameters
             entries.append(row)
 
-    compiler = evidence(entries, "intel-v1-compile-clang")
-    compiler.update(kind="compile", compiler=COMPILER, repetitions=7)
+    compiler = evidence(entries, "intel-v1-compile-gcc")
+    compiler.update(kind="compile", compiler=GCC, repetitions=7)
     compiler["report"]["adapter"] = "json"
     captures.append(compiler)
 
@@ -160,7 +175,8 @@ class ManualReportTests(unittest.TestCase):
         collect = self.native if architecture == "arm64" else bencher
         collect(directory, cases, compile_probes(operations), accuracy_cases(cases))
         for operation, providers in paired_profiles.selected_functions(directory / "registration.json").items():
-            self.profiles(directory, selection, architecture, operation, paired_profiles.registered_vendor(architecture, providers))
+            vendor = paired_profiles.registered_vendor(architecture, operation, providers)
+            self.profiles(directory, selection, architecture, operation, vendor)
 
         return directory
 
@@ -169,7 +185,7 @@ class ManualReportTests(unittest.TestCase):
         folder.mkdir(parents=True)
         names = paired_profiles.profile_names(operation, selection)
         offset = 2 + sorted(CCMATH_PATH_ARITIES).index(operation)
-        kernels = ("ccmath", "std") if vendor == "none" else ("ccmath", "std", vendor)
+        kernels = paired_profiles.kernel_order(vendor)
         path = folder / "timings.csv"
         with path.open("w", newline="") as stream:
             writer = csv.writer(stream)
@@ -177,15 +193,17 @@ class ManualReportTests(unittest.TestCase):
                              "ccmath_vs_kernel_time_pct", "ci_low_pct", "ci_high_pct"])
             for index, name in enumerate(names):
                 baseline = offset + index / 10
-                for kernel, factor in zip(kernels, (1, 2, 4)):
+                for kernel, factor in zip(kernels, (1, 2, 4, 8)):
                     time = baseline * factor
                     change = 100 * (1 / factor - 1)
                     writer.writerow([name, kernel, time, time - .1, time + .1, change, change, change])
 
         metadata = dict(self.host, operation=operation, binary_sha256="a" * 64,
-                        architecture=architecture, vendor=vendor,
+                        architecture=architecture, vendor=vendor, kernels=list(kernels),
+                        owners={"glibc_libm": "/lib/libm.so.6", "llvm_libc": "/lib/libllvmlibc.so"},
+                        schedule_sha256=expected_schedule(operation, selection, len(kernels)),
                         corpus_sha256=expected_corpora(operation, selection),
-                        input_profile=selection, profiles=list(names), blocks=72, bootstrap_samples=10000,
+                        input_profile=selection, profiles=list(names), blocks=288, bootstrap_samples=10000,
                         minimum_calls=262144, timings_sha256=sha256(path.read_bytes()).hexdigest())
         if architecture == "x64":
             metadata["cpus"] = ["AMD EPYC"]
@@ -246,15 +264,16 @@ class ManualReportTests(unittest.TestCase):
         def save(figure, path, **kwargs):
             if isinstance(path, Path):
                 path.touch()
-            elif Path(path.name).stem == "pow":
+            elif Path(path.name).stem == "pow" and "clang-arm64" in Path(path.name).parts:
                 labels = [label.get_text() for label in figure.findobj(Text)]
-                if "ARM Neoverse" in "".join(labels):
-                    native_labels.extend(labels)
+                native_labels.extend(labels)
 
         with patch.object(Figure, "savefig", save):
             generate([x64, arm64], self.output)
 
         self.assertIn("+38.00 ms", native_labels)
+        self.assertIn("GCC builtin", native_labels)
+        self.assertIn("+3.00 ms", native_labels)
         self.assertIn("Arm Optimized Routines", native_labels)
         self.assertNotIn("Guest CPU", "".join(native_labels))
         self.assertNotIn("AMD LibM", native_labels)
@@ -265,9 +284,18 @@ class ManualReportTests(unittest.TestCase):
             self.assertIn(f"({target}/README.md)", overview)
             text = (output / "README.md").read_text()
             self.assertIn(f"{source} | LLVM Clang 18.1.3", text)
+            self.assertIn("GCC 13.3.0", text)
+            self.assertIn(f"GCC builtins support {len(compile_registry()) - 1} of {len(compile_registry())} cases", text)
             self.assertIn(self.host["runUrl"], text)
             self.assertIn("[Detailed workloads](#detailed-workloads)", text)
             self.assertIn("[MPFR accuracy](#mpfr-accuracy)", text)
+            methodology, details = text.split("## Detailed workloads\n", 1)
+            self.assertEqual(methodology.count("### Input mixes\n"), 1)
+            self.assertIn("[Input mixes](#input-mixes)", methodology)
+            for recipe in ("98%, 1%, 1%, and 0%", "25% squares, and 25% square roots", "For the hard mix"):
+                self.assertEqual(methodology.count(recipe), 1)
+                self.assertNotIn(recipe, details)
+
             index = text.split("## Index\n", 1)[1].split("\n## ", 1)[0]
             for operation in CCMATH_PATH_ARITIES:
                 with self.subTest(target=target, operation=operation):
@@ -286,7 +314,7 @@ class ManualReportTests(unittest.TestCase):
                         self.assertTrue((output / image).is_file())
 
                     timings = f"profiles/{operation}/timings.csv"
-                    self.assertIn(f"({timings})", text)
+                    self.assertIn(f"({timings}) | [Input mixes](#input-mixes)", details)
                     self.assertEqual((output / timings).read_bytes(), (directory / timings).read_bytes())
 
     def test_corrupt_final_timings_leave_both_previous_reports_intact(self):
@@ -377,20 +405,56 @@ class ManualReportTests(unittest.TestCase):
 
             path.write_bytes(original)
 
-    def test_report_rejects_changed_inputs_on_either_runner(self):
+    def test_gcc_builtin_evidence_must_match_support_on_both_runners(self):
+        x64 = self.campaign("x64")
+        arm64 = self.campaign("arm64")
+        self.prior_report()
+        intel = next(path for path in x64.glob("report-*.json") if json.loads(path.read_bytes())["kind"] == "compile")
+        for path in (intel, arm64 / "compile.json"):
+            original = path.read_bytes()
+            for change in ("omitted", "unexpected", "unreported"):
+                batch = json.loads(original)
+                if path == intel:
+                    rows = batch["report"]["results"][0]
+                    workload = [row for row in rows if row["benchmark"]["name"] == "compile/constant-init/pow_hard"]
+                    baseline = workload[0]["variant"]["parameters"]
+                else:
+                    rows = workload = batch["compile/constant-init/pow_hard"]
+                    baseline = workload[0]["parameters"]
+
+                if change == "omitted":
+                    rows.remove(workload[1])
+                elif change == "unexpected":
+                    baseline["gcc_builtin_supported"] = "no"
+                else:
+                    del baseline["gcc_builtin_supported"]
+
+                path.write_text(json.dumps(batch))
+                with self.subTest(source=path.name, change=change), self.assertRaisesRegex(ValueError, "GCC builtin"):
+                    generate([x64, arm64], self.output)
+
+                self.assertEqual((self.output / "README.md").read_text(), "Previous benchmarks")
+                path.write_bytes(original)
+
+    def test_report_rejects_changed_inputs_or_schedule_on_either_runner(self):
         x64 = self.campaign("x64")
         arm64 = self.campaign("arm64")
         for directory in (x64, arm64):
             path = directory / "profiles" / "pow" / "manifest.json"
             original = path.read_bytes()
-            manifest = json.loads(original)
-            manifest["corpus_sha256"]["ordinary0.pairs"] = "0" * 64
-            path.write_text(json.dumps(manifest))
+            for mismatch in ("inputs", "schedule"):
+                manifest = json.loads(original)
+                if mismatch == "inputs":
+                    manifest["corpus_sha256"]["ordinary0.pairs"] = "0" * 64
+                else:
+                    manifest["schedule_sha256"] = "0" * 64
 
-            with self.subTest(runner=directory.name), self.assertRaisesRegex(ValueError, "workload inputs for pow"):
-                generate([x64, arm64], self.output)
+                path.write_text(json.dumps(manifest))
+                with self.subTest(runner=directory.name, mismatch=mismatch), self.assertRaisesRegex(ValueError, f"workload {mismatch} for pow"):
+                    generate([x64, arm64], self.output)
 
-            self.assertFalse(self.output.exists())
+                self.assertFalse(self.output.exists())
+
             path.write_bytes(original)
 
     def test_missing_vendor_accuracy_preserves_both_reports(self):
@@ -508,7 +572,7 @@ class ManualReportTests(unittest.TestCase):
             with self.subTest(selection=selection), TemporaryDirectory() as directory, patch.object(Figure, "savefig"):
                 self.root = Path(directory)
                 directory = self.campaign("arm64", selection, ("sqrt", "log"))
-                _, entries, sections = render(load(directory), self.root / "report")
+                notes, entries, sections = render(load(directory), self.root / "report")
                 index = function_index(entries)
                 text = "\n".join(sections)
                 self.assertNotIn("integer squares", text)
@@ -516,7 +580,8 @@ class ManualReportTests(unittest.TestCase):
                 self.assertEqual("subnormal" in text.lower(), selection == "hard")
                 self.assertEqual("Near powers of two" in text, selection == "hard")
                 self.assertEqual("[Input mixes](#log-input-mixes)" in index, selection == "common")
-                self.assertEqual("The hard mix shuffles" in text, selection == "hard")
+                self.assertEqual("For the hard mix" in " ".join(notes), selection == "hard")
+                self.assertNotIn("For the hard mix", text)
 
     def test_per_function_mixes_cases_and_vendor_availability(self):
         directory = self.campaign("arm64", operations=("sqrt", "log"))
@@ -536,17 +601,22 @@ class ManualReportTests(unittest.TestCase):
         self.assertIn("[Individual workloads](#log-individual-workloads)", text)
         self.assertIn("Exact squares", labels["sqrt", "diagnostics"])
         self.assertIn("Near powers of two", labels["log", "diagnostics"])
-        self.assertIn("std::sqrt", labels["sqrt", "mixes"])
+        for chart in labels.values():
+            self.assertIn("GNU libm", chart)
+            self.assertIn("LLVM libm", chart)
+            self.assertNotIn("std::", "".join(chart))
+            self.assertNotIn("The common mix", "".join(chart))
+
         self.assertNotIn("Arm Optimized Routines", labels["sqrt", "mixes"])
         self.assertIn("Arm Optimized Routines", labels["log", "mixes"])
         self.assertIn("50.0% less time", labels["sqrt", "mixes"])
         self.assertIn("75.0% less time", labels["log", "diagnostics"])
-        self.assertIn("exact squares", "".join(labels["sqrt", "mixes"]))
         self.assertEqual(text.count("[Back to top]"), 4)
 
         folder = directory / "profiles" / "log"
         manifest = json.loads((folder / "manifest.json").read_bytes())
-        for change in ({"operation": "sqrt"}, {"binary_sha256": "b" * 64}, {"cpus": ["another host"]}, {"vendor": "none"}):
+        for change in ({"operation": "sqrt"}, {"binary_sha256": "b" * 64}, {"cpus": ["another host"]}, {"vendor": "none"},
+                       {"owners": manifest["owners"] | {"llvm_libc": "/other/libllvmlibc.so"}}):
             (folder / "manifest.json").write_text(json.dumps(manifest | change))
             with self.subTest(change=change), self.assertRaises(ValueError):
                 load(directory)
@@ -563,14 +633,15 @@ class ManualReportTests(unittest.TestCase):
     def test_rejects_wrong_vendor_incomplete_and_inconsistent_pow_evidence(self):
         folder, manifest = self.profiles(self.root, "hard", "arm64", "pow", "arm")
         path = folder / "timings.csv"
-        for change in ({"vendor": "amd"}, {"profiles": []}, {"timings_sha256": ""}):
+        for change in ({"vendor": "amd"}, {"profiles": []}, {"timings_sha256": ""}, {"kernels": ["ccmath", "std", "arm"]}):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 read_timings(path, manifest | change)
 
         with path.open() as stream:
             header, *rows = csv.reader(stream)
 
-        for invalid in (rows[:-1], rows + rows[:1], [[*rows[0][:2], "0", *rows[0][3:]], *rows[1:]],
+        legacy = [[row[0], "std" if row[1] == "glibc_libm" else row[1], *row[2:]] for row in rows]
+        for invalid in (legacy, rows[:-1], rows + rows[:1], [[*rows[0][:2], "0", *rows[0][3:]], *rows[1:]],
                         [[*rows[0][:5], "20", *rows[0][6:]], *rows[1:]]):
             with path.open("w", newline="") as stream:
                 csv.writer(stream).writerows([header, *invalid])

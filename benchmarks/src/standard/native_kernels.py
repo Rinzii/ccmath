@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 CLASSIFICATION_PROVIDERS = ("amd_libm", "openlibm")
 PROVIDERS = (*CLASSIFICATION_PROVIDERS, "intel_libm", "musl", "llvm_libc", "glibc_libm", "core_math", "arm_libm")
-SYMBOL_PREFIXES = {"llvm_libc": "ccm_llvm_", "core_math": "cr_"}
+SYMBOL_PREFIXES = {"core_math": "cr_"}
 
 
 @dataclass

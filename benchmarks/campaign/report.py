@@ -36,8 +36,16 @@ def function_index(index):
 
 def markdown(reports, summaries, methods, details, index):
     first = reports[0]
-    version = first["compiler"].split()[1]
-    source = f"{source_name(first)} | LLVM Clang {version} | {first['commit'][:12]}"
+    source = source_name(first)
+    runtime = next((report for report in reports if report["kind"] != "compile"), None)
+    if runtime:
+        source += f" | LLVM Clang {runtime['compiler'].split()[1]} (runtime)"
+
+    initialization = next((report for report in reports if report["kind"] == "compile"), None)
+    if initialization:
+        source += f" | GCC {initialization['compiler'].split()[1]} (initialization)"
+
+    source += f" | {first['commit'][:12]}"
     runs = list(dict.fromkeys(report["runUrl"] for report in reports))
     for run_number, url in enumerate(runs, 1):
         label = "GitHub Actions run" if len(runs) == 1 else f"GitHub Actions run {run_number}"
@@ -48,14 +56,13 @@ def markdown(reports, summaries, methods, details, index):
         lines.append("No chartable comparisons in this selection.")
         return "\n\n".join(lines) + "\n"
 
-    lines.append("CCMath generic is our worst-case baseline. It implements the full function in software, "
-                 "though individual operations can still use hardware instructions.")
+    lines.append(report_timing.GENERIC_NOTE)
     links = ["[Methodology](#methodology)"]
     if "Runtime" in methods:
         links.append("[Runtime](#runtime)")
 
     if "Paired workloads" in methods:
-        links.append("[Detailed workloads](#detailed-workloads)")
+        links.extend(["[Input mixes](#input-mixes)", "[Detailed workloads](#detailed-workloads)"])
 
     if "Constant initialization" in methods:
         links.append("[Compile-time initialization](#compile-time-initialization)")
@@ -65,10 +72,11 @@ def markdown(reports, summaries, methods, details, index):
     if "Accuracy" in methods:
         links.append("[MPFR accuracy](#mpfr-accuracy)")
 
-    lines.extend(["## Index", " | ".join(links), function_index(index), *summaries, "## Methodology"])
+    lines.extend(["## Index", " | ".join(links), function_index(index), "## Methodology"])
     for heading, notes in methods.items():
         lines.extend([f"**{heading}**", "\n".join(notes)])
 
+    lines.extend(summaries)
     lines.extend(details)
     return "\n\n".join(lines) + "\n"
 
@@ -82,10 +90,11 @@ def render_sections(captures, registration, batch_size, paired, work):
     runtime = runtime_section(registration, captures["runtime"])
     if runtime or captures["accuracy"]:
         methods["Inputs"] = [
-            f"We give each implementation the same {batch_size or 4096:,} inputs per overload and input set.",
-            "Common inputs sample each argument's range uniformly. Hard inputs stress cases like large angles for sin or subnormals for sqrt.",
-            "We hash the overload name with SHA-256 after adding _hard for Hard. Python Random takes the first 8 bytes in little-endian order.",
-            "The original abs, fdim, fma, sqrt, and trunc Common sets use seeds 2026120500 through 2026120504 in that order.",
+            f"For each overload, we give every library the same {batch_size or 4096:,} inputs per set.",
+            "Common inputs sample each range uniformly. Hard inputs stress cases like large angles for sin and subnormals for sqrt.",
+            "\n<details><summary>Input seeds</summary>\n",
+            "We seed Python Random with the first 8 bytes of the overload name's SHA-256 hash (little-endian). For hard cases we append _hard first.",
+            "The common sets for abs, fdim, fma, sqrt and trunc use seeds 2026120500 through 2026120504 in that order.\n\n</details>",
         ]
 
     if runtime:
@@ -94,16 +103,15 @@ def render_sections(captures, registration, batch_size, paired, work):
 
         add_timing(summaries, details, index, work, runtime)
         methods["Runtime"] = [
-            "We load inputs before timing. Google Benchmark uses a 10 ms warmup target and a 50 ms timing target.",
-            "It shuffles nine wall-time repetitions with a separate seed from std::random_device.",
-            "Bars show the mean. Whiskers show one sample standard deviation on either side.",
-            "Ratios compare each implementation with CCMath generic on the same workload in the same batch.",
+            "We load the inputs up front. Google Benchmark targets a 10 ms warmup and nine 50 ms runs in random order.",
+            "Bars show mean wall time. Whiskers show one sample standard deviation.",
+            "Ratios use CCMath generic from the same batch.",
         ]
 
         if "batchSize" in runtime:
             methods["Runtime"].extend([
-                "Function charts divide the batch mean and standard deviation by the input count to show nanoseconds per call.",
-                "The summary shows nanoseconds per batch. GCEM ratios use CCMath generic from GCEM's own batch.",
+                "The overview shows nanoseconds per batch and the function charts show nanoseconds per call.",
+                "We run GCEM in a separate batch.",
             ])
 
     if paired:
@@ -119,10 +127,12 @@ def render_sections(captures, registration, batch_size, paired, work):
         initialization = dataset(captures["compile"], rows, metadata, "constant-init", "mean")
         if initialization:
             add_timing(summaries, details, index, work, initialization)
+            supported = sum(report_timing.GCC_BUILTIN in variants for variants in rows.values())
             methods["Constant initialization"] = [
-                "We time 64 constexpr initializers with the same compiler flags. A no-math control measures compiler overhead.",
-                "Common literals are evenly spaced. Hard literals use fixed patterns or a Python Random seed of overload_name:index.",
-                "We do one untimed compile per case. Then we time seven more and reverse the run order each round.",
+                f"GCC builtins support {supported} of {len(rows)} cases. Each case requires all 64 inputs to compile as constant expressions.",
+                "We use identical flags. The control omits the math calls.",
+                "Common literals are evenly spaced. Hard cases use fixed patterns or Python Random seeded by overload and index.",
+                "After one warmup, we time seven builds and reverse the order each round.",
             ]
 
     accuracy = captures["accuracy"]
@@ -140,8 +150,8 @@ def render_sections(captures, registration, batch_size, paired, work):
             index["MPFR accuracy"] = entries
             details.extend(heatmaps)
             methods["Accuracy"] = [
-                "We raise MPFR precision until the lower and upper bounds round to the same value in the result type (nearest-even).",
-                "We report P99 and maximum ULP distance for finite results. We count nonfinite mismatches separately.",
+                "We increase MPFR precision until both bounds round to the same value in the result type (nearest-even).",
+                "We report P99 and max ULP error for finite results and count nonfinite mismatches separately.",
             ]
 
     return summaries, methods, details, index

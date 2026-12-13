@@ -9,7 +9,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src" / "standard"))
 from native_kernels import PROVIDERS, native_call
 from prepare_corpus import prepare
-from registry import CPP_TYPES, generate_kernels, load_families
+from registry import CCMATH_PATH_ARITIES, CPP_TYPES, generate_kernels, load_families
 
 
 class StandardRegistryTest(unittest.TestCase):
@@ -25,16 +25,15 @@ class StandardRegistryTest(unittest.TestCase):
                 self.assertEqual((call.symbol, call.result, call.parameters), (symbol, "int", [parameter]))
         self.assertEqual(native_call(self.rows["isfinite_f32"], CPP_TYPES, "amd_libm", 8).symbol, "finitef")
 
-    def test_runtime_comparison_symbols_match_the_native_exports(self):
+    def test_runtime_comparison_symbols_passed_to_the_resolver(self):
         prefixes = {"amd_libm": "", "openlibm": "", "intel_libm": "", "musl": "",
-                    "llvm_libc": "ccm_llvm_", "glibc_libm": "", "core_math": "cr_", "arm_libm": ""}
+                    "llvm_libc": "", "glibc_libm": "", "core_math": "cr_", "arm_libm": ""}
         self.assertEqual(tuple(prefixes), PROVIDERS)
         for provider, prefix in prefixes.items():
-            for operation in ("pow", "sqrt", "sin", "cos"):
+            for operation, arity in CCMATH_PATH_ARITIES.items():
                 for workload, scalar, suffix in ((operation, "double", ""), (operation + "_f32", "float", "f")):
                     with self.subTest(provider=provider, workload=workload):
                         call = native_call(self.rows[workload], CPP_TYPES, provider, 10)
-                        arity = 2 if operation == "pow" else 1
                         self.assertEqual(call.symbol, prefix + operation + suffix)
                         self.assertEqual(call.result, scalar)
                         self.assertEqual(call.parameters, [scalar] * arity)

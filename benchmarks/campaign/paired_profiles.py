@@ -14,11 +14,13 @@ import environment
 import function_inputs
 import native_evidence
 import pow_inputs
+from registry import CCMATH_PATH_ARITIES
 
 
 TARGETS = {"arm64": ("aarch64", "arm"), "x64": ("x86_64", "amd")}
+REQUIRED_PEERS = ("glibc_libm", "llvm_libc")
 DATASETS = pow_inputs.DATASETS
-BLOCKS = 72
+BLOCKS = DATASETS * 24
 MINIMUM_CALLS = 262144
 BOOTSTRAP_SAMPLES = 10000
 MIXES = (("mix", "Common mix"), ("rare", "2% alternate"), ("grouped", "Grouped control"), ("shuffled", "Shuffled control"))
@@ -26,9 +28,17 @@ MIXES = (("mix", "Common mix"), ("rare", "2% alternate"), ("grouped", "Grouped c
 
 def selected_functions(registration):
     variants = {}
+    seen = set()
     for row in json.loads(registration.read_bytes())["cases"]:
-        if row["precision"] == "f64":
-            variants.setdefault(row["symbol"].removeprefix("ccm::"), set()).add(row["variant"])
+        operation = row["symbol"].removeprefix("ccm::")
+        arity = CCMATH_PATH_ARITIES.get(operation, len(row["input_types"]))
+        if row["precision"] == "f64" and row["input_types"] == ["f64"] * arity and row["output_types"] == ["f64"]:
+            key = row["workload"], row["variant"]
+            if key in seen:
+                raise ValueError(f"Duplicate binary64 provider {key}")
+
+            seen.add(key)
+            variants.setdefault(operation, set()).add(row["variant"])
 
     functions = {name: providers for name, providers in sorted(variants.items()) if "ccmath_generic" in providers}
     missing = functions.keys() - function_inputs.WORKLOADS.keys() - {"pow"}
@@ -38,9 +48,28 @@ def selected_functions(registration):
     return functions
 
 
-def registered_vendor(architecture, providers):
+def registered_vendor(architecture, operation, providers):
     vendor = TARGETS[architecture][1]
+    required = {"ccmath_generic", *REQUIRED_PEERS}
+    if operation == "pow":
+        required.add(f"{vendor}_libm")
+
+    missing = required - providers
+    if missing:
+        raise ValueError(f"Missing binary64 providers for {operation}: {sorted(missing)}")
+
     return vendor if f"{vendor}_libm" in providers else "none"
+
+
+def kernel_order(vendor):
+    kernels = ("ccmath", *REQUIRED_PEERS)
+    return kernels if vendor == "none" else (*kernels, vendor)
+
+
+def check_owners(owners):
+    if (set(owners) != set(REQUIRED_PEERS) or len(set(owners.values())) != len(REQUIRED_PEERS)
+            or not all(Path(path).is_absolute() for path in owners.values())):
+        raise ValueError("Expected distinct absolute provider paths for glibc_libm and llvm_libc")
 
 
 def profile_names(operation, selection):
@@ -91,14 +120,16 @@ def schedule(operation, profiles, kernel_count):
         varied = {"control", "rare"}
 
     rng = random.Random(0x51B3DE)
-    datasets = rng.sample(range(DATASETS), DATASETS)
     permutations = list(itertools.permutations(range(kernel_count)))
-    orders = {name: rng.sample(permutations, len(permutations)) for name in names}
+    orders = {(name, dataset): rng.sample(permutations, len(permutations))
+              for name in names for dataset in range(DATASETS)}
 
     for block in range(BLOCKS):
         cycle, slot = divmod(block, DATASETS)
-        pair = (slot // 2 + 4 * (slot % 2)) % (DATASETS // 2)
-        dataset = datasets[2 * pair + ((slot % 2) ^ (cycle % 2))]
+        if slot == 0:
+            datasets = rng.sample(range(DATASETS), DATASETS)
+
+        dataset = datasets[slot]
         if block % len(names) == 0:
             shuffled = rng.sample(names, len(names))
             offsets = rng.sample(range(len(names)), len(names))
@@ -108,7 +139,7 @@ def schedule(operation, profiles, kernel_count):
         for name in shuffled[start:] + shuffled[:start]:
             tag = "control" if name in ("grouped", "shuffled") else name
             file = tag + str(dataset) if tag in varied else tag
-            order = orders[name][(pair + cycle) % len(permutations)]
+            order = orders[name, dataset][cycle % len(permutations)]
             cases.append((name, file, rng.getrandbits(31), *order))
 
         yield dataset, cases
@@ -213,8 +244,8 @@ def summarize(output, samples, kernels):
 
 def collect(binary, output, operation, input_profile, host, providers):
     machine = TARGETS[host["architecture"]][0]
-    vendor = registered_vendor(host["architecture"], providers)
-    kernels = ("ccmath", "std") if vendor == "none" else ("ccmath", "std", vendor)
+    vendor = registered_vendor(host["architecture"], operation, providers)
+    kernels = kernel_order(vendor)
     profiles = profile_names(operation, input_profile)
     plan = list(schedule(operation, profiles, len(kernels)))
     output.mkdir(parents=True, exist_ok=True)
@@ -252,9 +283,25 @@ def collect(binary, output, operation, input_profile, host, providers):
             if f"compiler={host['compiler']} nearest-even gradual-underflow" not in description.lower():
                 raise ValueError(f"Unexpected compiler or floating-point environment in {log}")
 
+            paths = {}
+            for field in fields:
+                key, _, value = field.partition("=")
+                if key in REQUIRED_PEERS:
+                    if key in paths:
+                        raise ValueError(f"Duplicate provider {key} in {log}")
+
+                    paths[key] = value
+
+            check_owners(paths)
+            if index == -1:
+                owners = paths
+            elif paths != owners:
+                raise ValueError(f"Changed provider paths in {log}")
+
     samples = timings(output, plan, counts, kernels, profiles)
     summarize(output, samples, kernels)
-    manifest = dict(host, operation=operation, vendor=vendor, input_profile=input_profile, profiles=profiles, blocks=BLOCKS,
+    manifest = dict(host, operation=operation, vendor=vendor, kernels=kernels, owners=owners,
+                    input_profile=input_profile, profiles=profiles, blocks=BLOCKS,
                     bootstrap_samples=BOOTSTRAP_SAMPLES, minimum_calls=MINIMUM_CALLS, binary_sha256=environment.sha256(binary),
                     corpus_sha256=digests, schedule_sha256=environment.sha256(schedule_file),
                     timings_sha256=environment.sha256(output / "timings.csv"))

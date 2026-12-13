@@ -10,7 +10,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from compile_bench import FLAGS, ROOT, common_inputs, hard_inputs, main, measure, probe_modes, render_source, report, workloads
+from compile_bench import FLAGS, ROOT, common_inputs, hard_inputs, is_gcc, main, measure, probe_modes, render_source, report
+from compile_bench import supports_gcc_builtin, workloads
 
 
 class CompileBenchmarks(unittest.TestCase):
@@ -149,7 +150,7 @@ class CompileBenchmarks(unittest.TestCase):
         with patch("compile_bench.compile_once", return_value=100) as compile_call:
             with redirect_stdout(StringIO()) as diagnostic:
                 benchmarks = measure([row], probe_modes("all", "all"), "c++", "c++ 1", 8, 2,
-                                     Path("gcem"), direct_ccmath_paths=True)
+                                     Path("gcem"), direct_ccmath_paths=True, gcc_builtins=False)
 
         self.assertEqual(list(benchmarks), ["compile/runtime/sin", "compile/constant-init/sin", "compile/constant-init/sin_hard"])
 
@@ -161,6 +162,104 @@ class CompileBenchmarks(unittest.TestCase):
                   for impl in implementations]
         self.assertEqual([Path(call.args[0][-1]).name for call in compile_call.call_args_list], probes + probes[::-1] + probes)
         self.assertIn("CCMath Generic (1.000x", diagnostic.getvalue())
+
+    def test_gcc_builtin_matches_generic_result_type_casts_and_literals(self):
+        for row in workloads(None, direct=True):
+            name = row["symbol"].removeprefix("ccm::")
+            suffix = "f" if row["outputs"] == ["f32"] else ""
+            with self.subTest(workload=row["name"]):
+                generic = render_source(row, "constant-init", 8, "ccmath_generic")
+                builtin = render_source(row, "constant-init", 8, "gcc_builtin")
+                self.assertEqual(builtin, generic.split("\n\n", 1)[1].replace(f"ccm::_internal::gen::{name}_gen", f"__builtin_{name}{suffix}"))
+                with self.assertRaisesRegex(ValueError, "constant initialization"):
+                    render_source(row, "runtime", 8, "gcc_builtin")
+
+    def test_gcc_detection_uses_driver_identity_and_retains_executable_version(self):
+        for driver, banner, expected in (("g++", "Apple clang version 21.0.0", False),
+                                         ("clang++", "clang version 18.1.3\nSelected GCC installation: /usr/lib/gcc", False),
+                                         ("aarch64-linux-gnu-g++", "Target: aarch64-linux-gnu\ngcc version 15.2.0 (GCC)", True)):
+            with self.subTest(driver=driver), patch("subprocess.check_output", return_value=banner):
+                self.assertEqual(is_gcc(driver), expected)
+
+        with TemporaryDirectory() as directory:
+            args = ["compile_bench.py", "--compiler", "/usr/bin/g++-13", "--gcc-builtins", "--direct-ccmath-paths",
+                    "--mode", "constant-init", "--output", str(Path(directory) / "timings.json")]
+            with patch.object(sys, "argv", args), redirect_stdout(StringIO()):
+                with patch("subprocess.check_output", side_effect=["g++-13 (Ubuntu) 13.3.0", "13.3.0"]):
+                    with patch("compile_bench.measure", return_value={}) as probes:
+                        main()
+
+        self.assertEqual(probes.call_args.args[3], "g++-13 13.3.0")
+        self.assertEqual(probes.call_args.kwargs, {"direct_ccmath_paths": True, "gcc_builtins": True})
+
+    def test_gcc_comparison_is_strict_on_request_and_automatic_only_for_gcc(self):
+        row = next(workloads("ccm::sin"))
+        modes = probe_modes("all", "all")
+        with patch("compile_bench.is_gcc", return_value=False), patch("compile_bench.compile_once", return_value=1):
+            with self.assertRaisesRegex(ValueError, "requires GCC"):
+                measure([row], modes, "g++", "g++ 4.2.1", 8, 1, None, direct_ccmath_paths=True, gcc_builtins=True)
+
+            benchmarks = measure([row], modes, "g++", "g++ 4.2.1", 8, 1, None, direct_ccmath_paths=True)
+            for entries in benchmarks.values():
+                self.assertEqual([entry["parameters"]["implementation"] for entry in entries], ["ccmath_generic", "control"])
+                self.assertNotIn("gcc_builtin_supported", entries[0]["parameters"])
+
+        with patch("compile_bench.is_gcc", return_value=True), patch("compile_bench.compile_once", return_value=1) as compile_call:
+            with patch("compile_bench.supports_gcc_builtin", side_effect=[True, False]), redirect_stdout(StringIO()):
+                benchmarks = measure([row], modes, "g++-13", "g++-13 13.3.0", 8, 2, None, direct_ccmath_paths=True)
+
+        probes = []
+        for case, support in (("runtime/sin", None), ("constant-init/sin", "yes"), ("constant-init/sin_hard", "no")):
+            mode, name = case.split("/")
+            implementations = ["ccmath_generic", "gcc_builtin", "control"] if support == "yes" else ["ccmath_generic", "control"]
+            params = [entry["parameters"] for entry in benchmarks["compile/" + case]]
+            self.assertEqual([item["implementation"] for item in params], implementations)
+            self.assertEqual(params[0].get("gcc_builtin_supported"), support)
+            self.assertTrue(all("gcc_builtin_supported" not in item for item in params[1:]))
+            probes.extend(f"{name}-{mode}-{impl}.o" for impl in implementations)
+
+        commands = [call.args[0] for call in compile_call.call_args_list]
+        self.assertEqual([Path(command[-1]).name for command in commands], probes + probes[::-1] + probes)
+        self.assertTrue(all(command[:-3] == ["g++-13", *FLAGS, f"-I{ROOT / 'include'}"] for command in commands))
+
+    def test_only_the_requested_builtin_constant_expression_error_is_unsupported(self):
+        row = next(workloads("ccm::sin"))
+        context = "probe.cpp:19:35:   in 'constexpr' expansion of 'evaluate(Input{1.0})'\n"
+        error = "probe.cpp:15:25: error: '__builtin_sin(1.0e+0)' is not a constant expression\n"
+        for status, stderr in ((0, ""), (1, context + error), (1, error + error), (1, ""), (1, error.replace("sin", "exp")),
+                               (1, error + "probe.cpp:55: error: syntax error"), (1, "fatal error: missing header"), (-9, error)):
+            with self.subTest(status=status, stderr=stderr), redirect_stderr(StringIO()):
+                probe = subprocess.CompletedProcess(["g++-13"], status, stderr=stderr)
+                with patch("subprocess.run", return_value=probe) as run:
+                    if status == 1 and stderr in (context + error, error + error):
+                        self.assertFalse(supports_gcc_builtin(["g++-13", *FLAGS], "probe.cpp", row))
+                    elif status:
+                        with self.assertRaises(subprocess.CalledProcessError):
+                            supports_gcc_builtin(["g++-13", *FLAGS], "probe.cpp", row)
+                    else:
+                        self.assertTrue(supports_gcc_builtin(["g++-13", *FLAGS], "probe.cpp", row))
+
+                self.assertIn("-fsyntax-only", run.call_args.args[0])
+                self.assertEqual(run.call_args.kwargs["env"]["LC_ALL"], "C")
+
+    def test_supported_gcc_builtin_failure_always_aborts(self):
+        row = next(workloads("ccm::sin"))
+        for failure in (1, 2, 3):
+            attempts = 0
+
+            def compile_variant(command):
+                nonlocal attempts
+                if command[-1].endswith("-gcc_builtin.o"):
+                    attempts += 1
+                    if attempts == failure:
+                        raise subprocess.CalledProcessError(1, command)
+                return 100
+
+            with (self.subTest(failure=failure), patch("compile_bench.compile_once", side_effect=compile_variant),
+                  patch("compile_bench.is_gcc", return_value=True), patch("compile_bench.supports_gcc_builtin", return_value=True),
+                  self.assertRaises(subprocess.CalledProcessError)):
+                measure([row], probe_modes("constant-init", "common"), "g++-13", "g++-13 13.3.0",
+                        8, 2, None, direct_ccmath_paths=True, gcc_builtins=True)
 
     def test_generic_compile_failure_is_propagated(self):
         row = next(workloads("ccm::sin"))
@@ -182,7 +281,7 @@ class CompileBenchmarks(unittest.TestCase):
         row = next(workloads("ccm::sin"))
         with patch("compile_bench.compile_once", side_effect=compile_variant) as compile_call:
             with redirect_stdout(StringIO()) as diagnostic:
-                benchmarks = measure([row], probe_modes("all", "hard"), "c++", "c++ 1", 64, 2, Path("gcem"))
+                benchmarks = measure([row], probe_modes("all", "hard"), "c++", "c++ 1", 64, 2, Path("gcem"), gcc_builtins=False)
 
         name = "compile/constant-init/sin_hard"
         self.assertEqual(list(benchmarks), [name])
@@ -207,4 +306,4 @@ class CompileBenchmarks(unittest.TestCase):
             with self.subTest(failure=failure), patch("compile_bench.compile_once", side_effect=compile_variant):
                 with self.assertRaises(subprocess.CalledProcessError):
                     measure([row], probe_modes("constant-init", "common"), "clang++-18", "clang++-18 18.1.3",
-                            64, 2, Path("gcem"), direct_ccmath_paths=True)
+                            64, 2, Path("gcem"), direct_ccmath_paths=True, gcc_builtins=False)

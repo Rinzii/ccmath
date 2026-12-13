@@ -8,7 +8,6 @@
 #include <cfenv>
 #include <charconv>
 #include <chrono>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -47,19 +46,29 @@ static_assert(sizeof(Pair) == 16 && std::endian::native == std::endian::little);
 static_assert(ccm::_internal::builtin::target_cpu_has_fma);
 
 template <typename Kernel>
-static Runners<Kernel> implementations(const char * operation, Kernel generic, Kernel standard)
+static Runners<Kernel> implementations(const char * operation, Kernel generic)
 {
+	using ccm::bench::external::library;
+	using ccm::bench::external::Provider;
+
 #if defined(__x86_64__)
-	constexpr auto provider		= ccm::bench::external::Provider::aocl;
+	constexpr auto provider		= Provider::aocl;
 	constexpr auto architecture = "x86_64";
 	constexpr auto vendor		= "amd";
 #elif defined(__aarch64__)
-	constexpr auto provider		= ccm::bench::external::Provider::arm_libm;
+	constexpr auto provider		= Provider::arm_libm;
 	constexpr auto architecture = "aarch64";
 	constexpr auto vendor		= "arm";
 #endif
 
-	const auto binding = ccm::bench::external::library(provider).resolve<Kernel>(operation);
+	const auto gnu	= library(Provider::glibc_libm).template resolve<Kernel>(operation);
+	const auto llvm = library(Provider::llvm_libc).template resolve<Kernel>(operation);
+	if (!gnu.function || !llvm.function)
+	{
+		throw std::runtime_error(!gnu.function ? gnu.unavailable : llvm.unavailable);
+	}
+
+	const auto binding = library(provider).template resolve<Kernel>(operation);
 	if (!binding.function && std::string_view{operation} == "pow")
 	{
 		throw std::runtime_error(binding.unavailable);
@@ -68,9 +77,9 @@ static Runners<Kernel> implementations(const char * operation, Kernel generic, K
 	ccm::bench::check_environment();
 	std::cerr << "architecture=" << architecture << " operation=" << operation << " compiler=" << CCM_BENCH_COMPILER
 			  << " nearest-even gradual-underflow vendor=" << (binding.function ? vendor : "none") << " symbol=" << binding.symbol
-			  << " library=" << binding.owner << '\n';
+			  << " library=" << binding.owner << " glibc_libm=" << gnu.owner << " llvm_libc=" << llvm.owner << '\n';
 
-	Runners<Kernel> runners{{"ccmath", generic}, {"std", standard}};
+	Runners<Kernel> runners{{"ccmath", generic}, {"glibc_libm", gnu.function}, {"llvm_libc", llvm.function}};
 	if (binding.function)
 	{
 		runners.push_back({vendor, binding.function});
@@ -288,9 +297,9 @@ static void run_block(const Runners<Kernel> & runners, std::string_view operatio
 }
 
 template <typename Kernel>
-static int run(const char * operation, std::string_view argument, Kernel generic, Kernel standard)
+static int run(const char * operation, std::string_view argument, Kernel generic)
 {
-	const auto runners = implementations(operation, generic, standard);
+	const auto runners = implementations(operation, generic);
 	if (argument == "--check")
 	{
 		check(runners);

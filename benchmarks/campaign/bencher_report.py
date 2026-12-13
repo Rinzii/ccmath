@@ -9,7 +9,7 @@ from bencher_evidence import CONSOLE, check_accuracy_cases, check_runtime_cases,
 from compile_bench import workloads
 from function_labels import function_label
 from registry import ccmath_path_operation, load_families
-from report_timing import BASELINE, BUILTIN, CCMATH, CONTROL, GENERIC, RUNTIME_CONTROLS, library_name
+from report_timing import BASELINE, BUILTIN, CCMATH, CONTROL, GCC_BUILTIN, GENERIC, RUNTIME_CONTROLS, library_name
 
 
 MEASUREMENTS = {
@@ -207,6 +207,10 @@ def check_timings(captures, registration):
         if GENERIC not in implementations or CONTROL not in implementations:
             raise ValueError(f"Incomplete constant initialization for {row['workload']}")
 
+        supported = implementations[GENERIC]["gccBuiltinSupported"]
+        if supported not in ("yes", "no") or (supported == "yes") != (GCC_BUILTIN in implementations):
+            raise ValueError(f"Inconsistent GCC builtin measurements for {row['workload']}")
+
 
 def runtime_rows(captures, registration, statistic):
     batches = defaultdict(lambda: defaultdict(dict))
@@ -287,6 +291,8 @@ def compile_rows(captures, registry, statistic):
                 raise ValueError(f"Duplicate compile measurement: {key} {library}")
 
             variants[library] = {"library": library, "reportUrl": url, **numeric_metrics(name, metrics, statistic, 1_000_000)}
+            if library == GENERIC:
+                variants[library]["gccBuiltinSupported"] = params.get("gcc_builtin_supported")
 
     return groups
 

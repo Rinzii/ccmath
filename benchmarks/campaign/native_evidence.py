@@ -59,6 +59,9 @@ def collect_compile(output, compiler, function, input_profile, gcem_include):
     if gcem_include is not None and not (gcem_include / "gcem.hpp").is_file():
         raise ValueError("--gcem-include must point at a directory containing gcem.hpp")
 
+    if environment.output([compiler, "-dumpmachine"]).split("-")[0] not in {"aarch64", "arm64"}:
+        raise ValueError("Expected GCC targeting AArch64 for constant initialization")
+
     compiler_id = compile_bench.compiler_identification(compiler)
     modes = compile_bench.probe_modes("constant-init", input_profile)
     probes = defaultdict(list)
@@ -69,7 +72,7 @@ def collect_compile(output, compiler, function, input_profile, gcem_include):
     files = []
     for index, symbol in enumerate(sorted(probes)):
         measurements = compile_bench.measure(probes[symbol], modes, compiler, compiler_id, 64, bencher.COMPILE_REPETITIONS,
-                                             gcem_include, direct_ccmath_paths=True)
+                                             gcem_include, direct_ccmath_paths=True, gcc_builtins=True)
         filename = f"compile-{index}.json"
         environment.write_json(output / filename, measurements)
         files.append(filename)
@@ -112,7 +115,7 @@ def collect_accuracy(binary, output, cases, input_profile):
     return ["accuracy.json"]
 
 
-def collect(binary, output, compiler, function="", input_profile="all", provider_scope="all", gcem_include=None):
+def collect(binary, output, compiler, compile_compiler, function="", input_profile="all", provider_scope="all", gcem_include=None):
     if binary.name != environment.SUITE_TARGETS["standard"]:
         raise ValueError("Expected the standard benchmark executable")
 
@@ -127,7 +130,7 @@ def collect(binary, output, compiler, function="", input_profile="all", provider
     manifest = host(binary, compiler)
     manifest["runtimeRepetitions"] = bencher.RUNTIME_REPETITIONS
     manifest["compileRepetitions"] = bencher.COMPILE_REPETITIONS
-    manifest["compile"] = collect_compile(output, compiler, function, input_profile, gcem_include)
+    manifest["compile"] = collect_compile(output, compile_compiler, function, input_profile, gcem_include)
     manifest["runtime"] = collect_runtime(binary, output, input_profile, provider_scope, manifest["compiler"])
     manifest["accuracy"] = collect_accuracy(binary, output, cases, input_profile)
     environment.write_json(output / "native.json", manifest)
@@ -138,12 +141,14 @@ def main():
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--compiler", required=True)
+    parser.add_argument("--compile-compiler", required=True)
     parser.add_argument("--function", default="")
     parser.add_argument("--input-profile", choices=("all", "common", "hard"), default="all")
     parser.add_argument("--provider-scope", choices=("all", "peers", "gcem"), default="all")
     parser.add_argument("--gcem-include", type=Path)
     args = parser.parse_args()
-    collect(args.binary.absolute(), args.output, args.compiler, args.function, args.input_profile, args.provider_scope, args.gcem_include)
+    collect(args.binary.absolute(), args.output, args.compiler, args.compile_compiler, args.function,
+            args.input_profile, args.provider_scope, args.gcem_include)
 
 
 if __name__ == "__main__":

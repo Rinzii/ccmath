@@ -16,6 +16,7 @@ class NativeEvidenceTests(unittest.TestCase):
         self.output = Path(directory.name)
         self.binary = self.output / "ccm_benchmark_standard"
         self.compiler = "/usr/bin/clang++-18"
+        self.compile_compiler = "/usr/bin/g++-13"
         self.cases = [{"variant": "ccmath_generic", "symbol": "ccm::pow", "operation": "pow",
                        "workload": f"pow_{profile}", "input_types": ["f64", "f64"], "output_types": ["f64"]}
                       for profile in ("ordinary", "hard")]
@@ -84,21 +85,26 @@ class NativeEvidenceTests(unittest.TestCase):
             Path(path).write_text(json.dumps(timing))
 
         with (patch("native_evidence.host", return_value={"compiler": "clang 18.1.3"}),
-              patch("compile_bench.compiler_identification", return_value="clang++-18 18.1.3"),
+              patch("environment.output", return_value="aarch64-linux-gnu") as target,
+              patch("compile_bench.compiler_identification", return_value="g++-13 13.3.0") as identify,
               patch("compile_bench.measure", return_value=compilation) as measure,
               patch("bencher.plan", return_value=plan) as planner,
               patch("subprocess.check_output", return_value=registered + "\n") as list_cases,
               patch("subprocess.run", side_effect=run), patch("report_accuracy.analyze", return_value=oracle) as analyze):
-            native_evidence.collect(self.binary, self.output, self.compiler, "ccm::pow", "hard", "all", self.output)
+            native_evidence.collect(self.binary, self.output, self.compiler, self.compile_compiler, "ccm::pow", "hard", "all", self.output)
 
         self.assertEqual([call.args[-2:] for call in planner.call_args_list], [("hard", "peers"), ("hard", "gcem")])
         self.assertTrue(all("--benchmark_list_tests=true" in call.args[0] for call in list_cases.call_args_list))
-        self.assertEqual(measure.call_args.args[1:], ([("constant-init", "hard")], self.compiler, "clang++-18 18.1.3",
+        target.assert_called_once_with([self.compile_compiler, "-dumpmachine"])
+        identify.assert_called_once_with(self.compile_compiler)
+        self.assertEqual(measure.call_args.args[1:], ([("constant-init", "hard")], self.compile_compiler, "g++-13 13.3.0",
                                                      64, bencher.COMPILE_REPETITIONS, self.output))
         self.assertTrue(measure.call_args.kwargs["direct_ccmath_paths"])
+        self.assertTrue(measure.call_args.kwargs["gcc_builtins"])
         self.assertEqual(analyze.call_args.kwargs["profile"], "hard")
         self.assertFalse(analyze.call_args.args[0].exists())
         manifest = json.loads((self.output / "native.json").read_bytes())
+        self.assertEqual(manifest["compiler"], "clang 18.1.3")
         self.assertEqual(manifest["runtimeRepetitions"], bencher.RUNTIME_REPETITIONS)
         self.assertEqual(manifest["compileRepetitions"], bencher.COMPILE_REPETITIONS)
         self.assertEqual(manifest["runtime"], [
@@ -113,15 +119,17 @@ class NativeEvidenceTests(unittest.TestCase):
             self.assertEqual(json.loads((self.output / batch["file"]).read_bytes()), timing)
 
         with self.assertRaises(FileExistsError):
-            native_evidence.collect(self.binary, self.output, self.compiler)
+            native_evidence.collect(self.binary, self.output, self.compiler, self.compile_compiler)
 
     def test_rejects_mismatched_inputs_and_missing_headers(self):
         with self.assertRaises(ValueError):
-            native_evidence.collect(self.binary, self.output, self.compiler, "ccm::sin")
+            native_evidence.collect(self.binary, self.output, self.compiler, self.compile_compiler, "ccm::sin")
         with self.assertRaises(ValueError):
-            native_evidence.collect(self.output / "ccm_benchmark_pow_study", self.output, self.compiler)
+            native_evidence.collect(self.output / "ccm_benchmark_pow_study", self.output, self.compiler, self.compile_compiler)
         with self.assertRaises(ValueError):
-            native_evidence.collect_compile(self.output, self.compiler, "ccm::pow", "common", self.output)
+            native_evidence.collect_compile(self.output, self.compile_compiler, "ccm::pow", "common", self.output)
+        with patch("environment.output", return_value="x86_64-linux-gnu"), self.assertRaises(ValueError):
+            native_evidence.collect_compile(self.output, self.compile_compiler, "ccm::pow", "common", None)
         self.assertFalse((self.output / "native.json").exists())
 
     def test_ineligible_profile_skips_the_dump(self):

@@ -3,7 +3,7 @@ set -euo pipefail
 
 campaign=benchmarks/campaign
 hardware_report=$(realpath "$campaign/bencher_hardware.sh")
-run_tag="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-clang"
+run_tag="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
 
 publish_image() {
   skopeo copy "oci:$1:benchmarks" "docker://registry.bencher.dev/$2"
@@ -30,10 +30,15 @@ capture() {
     bencher run --project "$BENCHER_PROJECT" --job "$job" --job-timeout 3600 --job-poll-interval 15
   } 2>&1 | tee "$log"
 
+  local compiler=()
+  if [[ $kind != compile ]]; then
+    compiler=(--compiler "$BENCHER_COMPILER")
+  fi
+
   python3 "$campaign/bencher_evidence.py" "$log" "$BENCHER_EVIDENCE" \
     --project "$BENCHER_PROJECT" --branch "$GITHUB_REF_NAME" --commit "$GITHUB_SHA" \
     --kind "$kind" --testbed "$testbed" --adapter "$adapter" --repetitions "$repetitions" \
-    --compiler "$BENCHER_COMPILER"
+    "${compiler[@]}"
 }
 
 run_runtime() {
@@ -82,7 +87,7 @@ run_constant_init() {
   : "${catalog:?Missing constant initialization benchmarks}"
 
   local layout="$RUNNER_TEMP/compiler-image"
-  local image="$BENCHER_PROJECT:compile-$run_tag"
+  local image="$BENCHER_PROJECT:compile-$run_tag-gcc"
   bash "$campaign/bencher_compiler_image.sh" "$layout" "$RUNNER_TEMP/compiler-bundle"
   publish_image "$layout" "$image"
 
@@ -91,9 +96,9 @@ run_constant_init() {
   local repetitions
   repetitions=$(PYTHONPATH="$campaign" python -c 'from bencher import COMPILE_REPETITIONS; print(COMPILE_REPETITIONS)')
   while IFS= read -r function; do
-    capture compile intel-v1-compile-clang json "$repetitions" "$image" "$results" \
+    capture compile intel-v1-compile-gcc json "$repetitions" "$image" "$results" \
       "$source/bencher_hardware.sh" /usr/bin/python3 "$source/compile_bench.py" \
-      --compiler /usr/bin/clang++-18 --output "$results" --mode constant-init --repetitions "$repetitions" \
+      --compiler /usr/bin/g++-13 --gcc-builtins --output "$results" --mode constant-init --repetitions "$repetitions" \
       --input-profile all --gcem-include /opt/ccmath/third-party/gcem/include \
       --direct-ccmath-paths --function "$function"
   done <<< "$catalog"
@@ -104,10 +109,10 @@ python3 "$campaign/bencher.py" "$BUILD_DIR/benchmarks" --suite standard \
   jq -c '.[]' > "$RUNNER_TEMP/batches.jsonl"
 
 printf '%s' "$BENCHER_API_KEY" | skopeo login --username "$BENCHER_PROJECT" --password-stdin registry.bencher.dev
-runtime_image="$BENCHER_PROJECT:run-$run_tag"
+runtime_image="$BENCHER_PROJECT:run-$run_tag-clang"
 publish_image "$RUNNER_TEMP/bencher-image" "$runtime_image"
 
-printf 'Measuring Clang constant initialization\n'
+printf 'Measuring GCC constant initialization\n'
 run_constant_init
 
 printf 'Running Clang runtime benchmarks\n'
