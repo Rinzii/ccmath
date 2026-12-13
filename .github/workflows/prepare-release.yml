@@ -14,6 +14,10 @@ on:
         description: Create a draft GitHub release
         type: boolean
         default: true
+      promote:
+        description: Promote the approved candidate and create the annotated release tag
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,66 +25,9 @@ permissions:
 jobs:
   prepare:
     if: ${{ !github.event.deleted }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    outputs:
-      version: ${{ steps.prepare.outputs.version }}
-      commit: ${{ steps.checkout.outputs.commit }}
-    steps:
-      - name: Harden Runner
-        uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
-        with:
-          egress-policy: audit
-
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
-        id: checkout
-        with:
-          persist-credentials: false
-
-      - name: Build source archives and registry entries
-        id: prepare
-        env:
-          CCMATH_RELEASE_VERSION: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
-        run: |
-          python3 -B packaging/release.py "$CCMATH_RELEASE_VERSION" out/release
-          echo "version=${CCMATH_RELEASE_VERSION#v}" >> "$GITHUB_OUTPUT"
-
-      - name: Check archive digests
-        working-directory: out/release/assets
-        run: sha256sum --check SHA256SUMS
-
-      - name: Install consumer build tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -yqq --no-install-recommends meson ninja-build
-          tools="$RUNNER_TEMP/ccmath-tools"
-          mkdir "$tools"
-          archive="$RUNNER_TEMP/premake.tar.gz"
-          curl --fail --location --retry 3 --output "$archive" https://github.com/premake/premake-core/releases/download/v5.0.0-beta8/premake-5.0.0-beta8-linux.tar.gz
-          echo "63edd3e7461eebdd45b500a3c7e8ad4e7a67d68f230010f9a97cbb71b4ec59c8  $archive" | sha256sum --check
-          tar -xf "$archive" -C "$tools" premake5
-          curl --fail --location --retry 3 --output "$tools/bazel" https://github.com/bazelbuild/bazel/releases/download/8.4.0/bazel-8.4.0-linux-x86_64
-          echo "43445203739a7fd4eb28abbbee8803f24998e6259cc618a3323fb32bd7fa4f30  $tools/bazel" | sha256sum --check
-          chmod +x "$tools/premake5" "$tools/bazel"
-          echo "$tools" >> "$GITHUB_PATH"
-
-      - name: Build and run C++17 consumers
-        run: python3 -B packaging/verify.py out/release
-
-      - name: Save release assets
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: ccmath-${{ steps.prepare.outputs.version }}-assets
-          path: out/release/assets
-          if-no-files-found: error
-          compression-level: 0
-
-      - name: Save registry entries
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: ccmath-${{ steps.prepare.outputs.version }}-registries
-          path: out/release/registries
-          if-no-files-found: error
+    uses: ./.github/workflows/release-assets.yml
+    with:
+      version: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
 
   draft:
     needs: prepare
@@ -88,13 +35,22 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
+      actions: read
       contents: write
-    concurrency: ccmath-draft-${{ needs.prepare.outputs.version }}
+      pull-requests: read
+    concurrency: ccmath-release-${{ needs.prepare.outputs.version }}
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
         with:
           egress-policy: audit
+
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/ci/release.cjs
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -110,14 +66,13 @@ jobs:
         env:
           TAG: v${{ needs.prepare.outputs.version }}
           COMMIT: ${{ needs.prepare.outputs.commit }}
+          PROMOTE: ${{ inputs.promote }}
         with:
           script: |
             const fs = require('node:fs')
-            const { createHash } = require('node:crypto')
+            const { prepareStable } = require('./.github/ci/release.cjs')
 
             const { TAG, COMMIT } = process.env
-            const { repos } = github.rest
-            const pages = { ...context.repo, per_page: 100 }
 
             function groupChanges(body) {
               const lines = body.replaceAll('\r\n', '\n').split('\n')
@@ -180,61 +135,12 @@ jobs:
               return lines.join('\n')
             }
 
-            const tags = await github.paginate(repos.listTags, pages)
-            const tag = tags.find(entry => entry.name === TAG)
-            if (tag && tag.commit.sha !== COMMIT) {
-              throw new Error(`${TAG} points to a different commit`)
-            }
-
-            const releases = await github.paginate(repos.listReleases, pages)
-            let release = releases.find(entry => entry.tag_name === TAG)
-            if (!release) {
-              const previous = releases
-                .filter(entry => !entry.draft && entry.published_at)
-                .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
-                .find(entry => tags.some(tag => tag.name === entry.tag_name))
-
-              const target = { ...context.repo, tag_name: TAG, target_commitish: COMMIT }
-              const { data: notes } = await repos.generateReleaseNotes({
-                ...target,
-                previous_tag_name: previous?.tag_name
-              })
-
-              release = (await repos.createRelease({
-                ...target,
-                name: `CCMath ${TAG}`,
-                body: groupChanges(notes.body),
-                draft: true
-              })).data
-            }
-
-            if (!release.draft) {
-              throw new Error(`${TAG} already has a published release`)
-            }
-
-            const target = release.target_commitish.toLowerCase()
-            const pinned = target.length === COMMIT.length && [...target].every(c => '0123456789abcdef'.includes(c))
-            if ((!tag || pinned) && target !== COMMIT) {
-              throw new Error(`Draft for ${TAG} targets a different commit`)
-            }
-
-            const pending = []
-            for (const name of fs.readdirSync('assets')) {
-              const bytes = fs.readFileSync(`assets/${name}`)
-              const existing = release.assets.find(asset => asset.name === name)
-              if (!existing || (existing.state === 'starter' && existing.size === 0)) {
-                pending.push({ name, data: bytes, starter: existing?.id })
-              } else if (existing.digest !== 'sha256:' + createHash('sha256').update(bytes).digest('hex')) {
-                throw new Error(`Draft asset ${name} differs from this build`)
-              }
-            }
-
-            for (const { starter, ...asset } of pending) {
-              if (starter) {
-                await repos.deleteReleaseAsset({ ...context.repo, asset_id: starter })
-              }
-
-              await repos.uploadReleaseAsset({ ...context.repo, release_id: release.id, ...asset })
-            }
+            const assets = new Map(fs.readdirSync('assets').map(name => [name, fs.readFileSync(`assets/${name}`)]))
+            const release = await prepareStable({
+              github, repo: context.repo, version: TAG.slice(1), commit: COMMIT, assets, groupChanges,
+              branch: process.env.GITHUB_REF_TYPE === 'branch' ? process.env.GITHUB_REF_NAME : '',
+              fromTag: context.eventName === 'push',
+              promote: process.env.PROMOTE === 'true'
+            })
 
             await core.summary.addLink(`Review CCMath ${TAG}`, release.html_url).write()
