@@ -15,16 +15,6 @@
 #include <type_traits>
 #include <utility>
 
-#ifdef CODSPEED_ENABLED
-	#define CCMATH_BENCH_NAME(name) (CUR_FILE + name)
-#else
-	#define CCMATH_BENCH_NAME(name)                                                                                                                            \
-		std::string                                                                                                                                            \
-		{                                                                                                                                                      \
-			name                                                                                                                                               \
-		}
-#endif
-
 namespace ccm::bench
 {
 #ifdef CCM_BENCHMARK_COMPARISONS
@@ -33,7 +23,7 @@ namespace ccm::bench
 	{
 		for (auto provider : {external::Provider::openlibm, external::Provider::aocl})
 		{
-			const auto resolved = external::library(provider).resolve<Signature>(symbol);
+			const auto resolved = external::library(provider).template resolve<Signature>(symbol);
 			const auto name		= prefix + "_" + external::name(provider);
 			if (resolved.function)
 			{

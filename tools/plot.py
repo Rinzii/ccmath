@@ -85,6 +85,7 @@ def parse_args():
     )
     parser.add_argument("--ylabel", type=str, help="label of the y-axis")
     parser.add_argument("--title", type=str, default="", help="title of the plot")
+    parser.add_argument("--compiler", help="compiler label overriding the JSON context.compiler string")
     parser.add_argument(
         "--logx", action="store_true", help="plot x-axis on a logarithmic scale"
     )
@@ -117,6 +118,10 @@ def read_data(args):
         elif extension == ".json":
             json_data = json.load(args.file)
             data = pd.DataFrame(json_data["benchmarks"])
+
+            context = json_data.get("context")
+            if isinstance(context, dict) and isinstance(context.get("compiler"), str):
+                data.attrs["compiler"] = context["compiler"]
         else:
             logging.error("Unsupported file extension '{}'".format(extension))
             exit(1)
@@ -131,7 +136,18 @@ def read_data(args):
     return data
 
 
-def plot_groups(label_groups, args):
+def metric_direction(metric, transform):
+    if metric == "iterations":
+        return "Calibration count"
+
+    lower_is_better = metric in ("real_time", "cpu_time")
+    if transform == "inverse":
+        lower_is_better = not lower_is_better
+
+    return "Lower is better" if lower_is_better else "Higher is better"
+
+
+def plot_groups(label_groups, args, compiler):
     """Display the processed data"""
     for label, group in label_groups.items():
         plt.plot(group["input"], group[args.metric], label=label, marker=".")
@@ -140,8 +156,10 @@ def plot_groups(label_groups, args):
     if args.logy:
         plt.yscale("log")
     plt.xlabel(args.xlabel)
-    plt.ylabel(args.ylabel)
-    plt.title(args.title)
+    plt.ylabel(f"{args.ylabel}\n{metric_direction(args.metric, args.transform)}")
+
+    compiler_label = f"Compiler: {compiler.strip() or 'unrecorded'}"
+    plt.title(f"{args.title}\n{compiler_label}" if args.title else compiler_label)
     plt.legend()
     if args.output:
         logging.info("Saving to %s" % args.output)
@@ -168,7 +186,8 @@ def main():
     if args.relative_to is not None:
         for label in label_groups:
             label_groups[label][args.metric] /= baseline
-    plot_groups(label_groups, args)
+    compiler = args.compiler if args.compiler is not None else data.attrs.get("compiler", "")
+    plot_groups(label_groups, args, compiler)
 
 
 if __name__ == "__main__":

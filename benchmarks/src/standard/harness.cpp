@@ -1,7 +1,4 @@
-#include "registration.hpp"
-#ifdef CCM_BENCHMARK_COMPARISONS
-	#include "mpfr_batch.hpp"
-#endif
+#include "kernels.hpp"
 #include "shared/batch.hpp"
 #include "shared/benchmark_environment.hpp"
 #include "shared/campaign_order.hpp"
@@ -23,6 +20,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace
@@ -63,22 +61,30 @@ namespace
 		Storage outputs;
 	};
 
-	std::string registration_name(const Row & row)
+	struct Row
 	{
-#ifdef CODSPEED_ENABLED
-		return row.function->registration.source + row.function->display_name + " [" + row.provider + "]";
-#else
-		return row.name;
-#endif
+		std::string name;
+		const Function * function;
+		std::string variant;
+		const char * category;
+		NativeBinding binding{};
+		NativeKernel native{};
+		std::string references{"{}"};
+		Kernel header{};
+		std::string_view profile{"ordinary"};
+	};
+
+	std::string workload_name(const Function & function, std::string_view profile)
+	{
+		std::string name{function.name};
+		name += '_';
+		name += profile;
+		return name;
 	}
 
-	std::string reported_name(const Row & row)
+	std::string timing_prefix(const Function & function, std::string_view profile)
 	{
-#ifdef CODSPEED_ENABLED
-		return registration_name(row);
-#else
-		return row.name + "/real_time";
-#endif
+		return std::string("standard/") + function.precision + '/' + workload_name(function, profile) + '/';
 	}
 
 	std::vector<Row> timing_rows()
@@ -86,28 +92,17 @@ namespace
 		std::vector<Row> rows;
 		for (const auto & function : std::span(functions, function_count))
 		{
-			const auto prefix = std::string("standard/") + function.precision + '/' + function.name + "_ordinary/";
+			const auto prefix = timing_prefix(function, "ordinary");
 			const auto begin  = rows.size();
-			rows.push_back({prefix + "ccmath_public", &function, "ccmath_public", "CCMath", "public API"});
+			rows.push_back({prefix + "ccmath_public", &function, "ccmath_public", "public API"});
 #ifdef CCM_BENCHMARK_COMPARISONS
 			std::ostringstream references;
-			references << "{\"mpfr\":{";
-			if (function.reference)
+			for (std::size_t i = 0; i < native_providers.size(); ++i)
 			{
-				NativeBinding source{nullptr, function.mpfr_function, std::string("GNU MPFR ") + mpfr_get_version(), {}};
-				references << "\"function\":" << std::quoted(source.symbol) << ",\"library\":" << std::quoted(source.owner);
-				rows.push_back({prefix + "mpfr", &function, "mpfr", "MPFR", "GNU MPFR", source});
-			}
-			else
-			{
-				references << "\"unavailable\":" << std::quoted(function.mpfr_unavailable);
-			}
-			references << '}';
-			for (const auto provider : {external::Provider::aocl, external::Provider::openlibm})
-			{
+				const auto provider = native_providers[i];
 				const std::string variant{external::name(provider)};
-				references << ',' << std::quoted(variant) << ":{";
-				const auto & peer = function.native[provider == external::Provider::aocl ? 0 : 1];
+				references << (i == 0 ? '{' : ',') << std::quoted(variant) << ":{";
+				const auto & peer = function.native[i];
 				const auto source = peer.resolve ? peer.resolve(provider, peer.symbol) : NativeBinding{nullptr, {}, {}, peer.unavailable};
 				if (source.address)
 				{
@@ -116,8 +111,7 @@ namespace
 					{
 						references << ",\"fp_constants\":{\"FP_INFINITE\":1,\"FP_NAN\":2,\"FP_NORMAL\":4,\"FP_SUBNORMAL\":8,\"FP_ZERO\":16}";
 					}
-					const auto label = provider == external::Provider::aocl ? "AMD LibM" : "OpenLibm";
-					rows.push_back({prefix + variant, &function, variant, label, "native library", source, peer.kernel});
+					rows.push_back({prefix + variant, &function, variant, "native library", source, peer.kernel});
 				}
 				else
 				{
@@ -134,29 +128,30 @@ namespace
 				}
 				references << '}';
 			}
-			constexpr std::array variants{"boost_math", "gcem"};
+
 			constexpr std::array labels{
 	#ifdef CCM_BENCH_BOOST_SOURCE
 				CCM_BENCH_BOOST_SOURCE,
 	#else
 				"Boost.Math",
 	#endif
-	#ifdef CCM_BENCH_GCEM_SOURCE
-				CCM_BENCH_GCEM_SOURCE
-	#else
-				"GCEM"
+	#ifdef CCM_BENCH_HAS_GCEM
+				CCM_BENCH_GCEM_SOURCE,
 	#endif
+				"CCMath compiler builtin",
+				"CCMath generic",
 			};
-			for (std::size_t i = 0; i < variants.size(); ++i)
+
+			for (std::size_t i = 0; i < header_variants.size(); ++i)
 			{
 				const auto & peer = function.headers[i];
-				references << ',' << std::quoted(variants[i]) << ":{";
+				references << ',' << std::quoted(header_variants[i]) << ":{";
 				if (peer.kernel)
 				{
 					NativeBinding source{nullptr, peer.symbol, labels[i], {}};
 					references << "\"function\":" << std::quoted(source.symbol) << ",\"library\":" << std::quoted(source.owner);
-					rows.push_back(
-						{prefix + variants[i], &function, variants[i], i == 0 ? "Boost.Math" : "GCEM", "header library", source, nullptr, {}, peer.kernel});
+					const auto * category = std::string_view(header_variants[i]).starts_with("ccmath_") ? "CCMath implementation" : "header library";
+					rows.push_back({prefix + header_variants[i], &function, header_variants[i], category, source, nullptr, {}, peer.kernel});
 				}
 				else
 				{
@@ -172,6 +167,19 @@ namespace
 				rows[i].references = references.str();
 			}
 #endif
+
+			if (function.hard_inputs)
+			{
+				const auto hard_prefix = timing_prefix(function, "hard");
+				const auto end{rows.size()};
+				for (auto i = begin; i < end; ++i)
+				{
+					Row row{rows[i]};
+					row.name.assign(hard_prefix).append(row.variant);
+					row.profile = "hard";
+					rows.push_back(std::move(row));
+				}
+			}
 		}
 
 		return rows;
@@ -232,25 +240,15 @@ namespace
 	void run_kernel(const Row & row, Dataset & dataset, Run run)
 	{
 #ifdef CCM_BENCHMARK_COMPARISONS
-		if (std::string_view(row.variant) == "mpfr")
-		{
-			auto mpfr = row.function->prepare(dataset.inputs.views, dataset.count);
-			ccm::bench::MpfrRange range{mpfr.minimum, mpfr.maximum};
-			run(row.function->reference, &mpfr);
-		}
-		else if (row.binding.address)
+		if (row.binding.address)
 		{
 			NativeBatch native{dataset.inputs.views, row.binding.address};
 			run(row.native, &native);
+			return;
 		}
-		else
-#endif
-			run(row.header ? row.header : row.function->ccmath_public, &dataset.inputs.views);
-	}
 
-	void register_row(const Row & row)
-	{
-		row.function->registration.add(registration_name(row), row);
+#endif
+		run(row.header ? row.header : row.function->ccmath_public, &dataset.inputs.views);
 	}
 
 	void write_platform(std::ostream & stream)
@@ -266,8 +264,18 @@ namespace
 
 		ccm::bench::write_environment(stream);
 #ifdef CCM_BENCHMARK_COMPARISONS
-		stream << ",\"timing_reference\":\"mpfr\",\"mpfr_version\":" << std::quoted(mpfr_get_version());
-		stream << ",\"comparisons_enabled\":true,\"timing_references\":[\"mpfr\",\"amd_libm\",\"openlibm\",\"boost_math\",\"gcem\"]";
+		stream << ",\"comparisons_enabled\":true,\"timing_references\":[";
+		for (std::size_t i = 0; i < native_providers.size(); ++i)
+		{
+			stream << (i == 0 ? "" : ",") << std::quoted(external::name(native_providers[i]));
+		}
+
+		for (const auto * variant : header_variants)
+		{
+			stream << ',' << std::quoted(variant);
+		}
+
+		stream << ']';
 #else
 		stream << ",\"comparisons_enabled\":false,\"timing_references\":[]";
 #endif
@@ -282,9 +290,9 @@ namespace
 		const char * separator = "";
 		for (const auto & row : rows)
 		{
-			const auto workload = std::string(row.function->name) + "_ordinary";
+			const auto workload = workload_name(*row.function, row.profile);
 			const auto path		= corpus_directory / (prefix(*row.function, workload) + ".bin");
-			std::cout << separator << "{\"name\":" << std::quoted(reported_name(row)) << ",\"precision\":" << std::quoted(row.function->precision)
+			std::cout << separator << "{\"name\":" << std::quoted(ccm::bench::reported_name(row)) << ",\"precision\":" << std::quoted(row.function->precision)
 					  << ",\"workload\":" << std::quoted(workload) << ",\"variant\":" << std::quoted(row.variant)
 					  << ",\"category\":" << std::quoted(row.category) << ",\"input_file\":" << std::quoted(path.string()) << ',' << row.function->metadata
 					  << ",\"references\":" << row.references;
@@ -336,9 +344,15 @@ namespace
 											{
 												return row.function == &function;
 											});
-			for (bool timed : {true, false})
+			for (const std::string_view profile : {"ordinary", "edges", "hard"})
 			{
-				const auto workload	  = std::string(function.name) + (timed ? "_ordinary" : "_edges");
+				if (profile == "hard" && !function.hard_inputs)
+				{
+					continue;
+				}
+
+				const bool timed{profile != "edges"};
+				const auto workload	  = workload_name(function, profile);
 				const auto stem		  = prefix(function, workload);
 				auto dataset		  = load(function, workload, timed);
 				const auto input_name = stem + ".inputs.bin";
@@ -357,7 +371,7 @@ namespace
 				const char * variant_separator = "";
 				for (const auto & row : rows)
 				{
-					if (row.function != &function)
+					if (row.function != &function || row.profile != (timed ? profile : "ordinary"))
 					{
 						continue;
 					}
@@ -400,20 +414,25 @@ namespace
 		manifest << "]}\n";
 		manifest.close();
 	}
-} // namespace
 
-void ccm::bench::standard::measure(benchmark::State & state, const Row & row)
-{
-	auto dataset = load(*row.function, std::string(row.function->name) + "_ordinary", true);
-	ccm::bench::check_environment();
-	run_kernel(row,
-			   dataset,
-			   [&](auto kernel, const auto * input)
-			   {
-				   ccm::bench::measure_batch(state, kernel, dataset.count, &dataset.outputs.views, input);
-			   });
-	ccm::bench::check_environment();
-}
+	void measure(benchmark::State & state, const Row & row)
+	{
+		auto dataset = load(*row.function, workload_name(*row.function, row.profile), true);
+		ccm::bench::check_environment();
+		run_kernel(row,
+				   dataset,
+				   [&](auto kernel, const auto * input)
+				   {
+					   ccm::bench::measure_batch(state, kernel, dataset.count, &dataset.outputs.views, input);
+				   });
+		ccm::bench::check_environment();
+	}
+
+	void register_row(const Row & row)
+	{
+		benchmark::RegisterBenchmark(row.name.c_str(), measure, row)->UseRealTime()->Unit(benchmark::kNanosecond);
+	}
+} // namespace
 
 int main(int argc, char ** argv)
 {
@@ -441,6 +460,7 @@ int main(int argc, char ** argv)
 
 		ccm::bench::add_environment_context();
 		ccm::bench::register_in_campaign_order(rows, register_row);
+
 		const auto matched = benchmark::RunSpecifiedBenchmarks();
 		benchmark::Shutdown();
 		return matched == 0 ? 1 : 0;

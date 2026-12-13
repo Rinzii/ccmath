@@ -7,6 +7,7 @@ import sys
 from fractions import Fraction
 from pathlib import Path
 
+from hard_inputs import hard_values
 from registry import FAMILIES_DIR, FLOATS, TOKENS, generate_kernels, load_families, metadata
 
 
@@ -110,6 +111,13 @@ def ordinary(row, specs, rng):
     return b"".join(planes), COUNT
 
 
+def hard(row, specs, rng):
+    samples = [hard_values(row, specs, rng) for _ in range(COUNT)]
+    planes = (b"".join(encode(value, typ, specs) for value in plane)
+              for typ, plane in zip(row["inputs"], zip(*samples), strict=True))
+    return b"".join(planes), COUNT
+
+
 def legacy_edges(function, arity):
     rows = list(itertools.product(EDGE_BITS, repeat=arity))
     if function == "fma":
@@ -141,8 +149,8 @@ def edges(row, specs):
     return b"".join(encode(x, typ, specs) for plane, typ in zip(zip(*rows), row["inputs"]) for x in plane), len(rows)
 
 
-def prepare(directory, output, platform, comparisons=True, function="", *, families_dir=FAMILIES_DIR, cases=None):
-    families = load_families(comparisons, function, families_dir=families_dir, cases=cases)
+def prepare(directory, output, platform, comparisons=True, function="", *, families_dir=FAMILIES_DIR, cases=None, gcem=False):
+    families = load_families(function, families_dir=families_dir, cases=cases)
     if not families:
         raise ValueError("No public benchmark descriptors")
 
@@ -156,7 +164,7 @@ def prepare(directory, output, platform, comparisons=True, function="", *, famil
              "wire_bytes": wire, "tokens": TOKENS, "fp_constants": platform["fp_constants"]}
     directory.mkdir(parents=True, exist_ok=True)
     output.mkdir(parents=True, exist_ok=True)
-    generate_kernels(families, output, wire, comparisons)
+    generate_kernels(families, output, wire, comparisons, gcem=gcem)
     unavailable = {}
     for rows in families.values():
         for row in rows:
@@ -170,17 +178,28 @@ def prepare(directory, output, platform, comparisons=True, function="", *, famil
         for row in rows:
             name = row["name"]
             seed = 2026120500 + LEGACY.index(name) if name in LEGACY else int.from_bytes(hashlib.sha256(name.encode()).digest()[:8], "little")
-            for scope in ("ordinary", "edges"):
-                workload = f"{name}_{scope}"
+            profiles = ("ordinary", "edges", "hard") if row["hard_profile"] else ("ordinary", "edges")
+            for profile in profiles:
+                workload = f"{name}_{profile}"
+                profile_seed = seed
+                selection = {"domains": row["domains"]}
                 try:
-                    contents, n = ordinary(row, specs, random.Random(seed)) if scope == "ordinary" else edges(row, specs)
+                    if profile == "ordinary":
+                        contents, n = ordinary(row, specs, random.Random(profile_seed))
+                    elif profile == "edges":
+                        contents, n = edges(row, specs)
+                    else:
+                        profile_seed = int.from_bytes(hashlib.sha256(workload.encode()).digest()[:8], "little")
+                        selection = {"hard_profile": row["hard_profile"]}
+                        contents, n = hard(row, specs, random.Random(profile_seed))
                 except (ValueError, TypeError, KeyError, OverflowError) as error:
                     raise ValueError(f"Invalid corpus for {workload}: {error}") from error
+
                 filename = f"{row['precision']}_{workload}.bin"
                 (directory / filename).write_bytes(contents)
                 datasets.append({"precision": row["precision"], "profile": workload, "arity": len(row["inputs"]),
                                  "n": n, "binary_file": filename, "binary_sha256": hashlib.sha256(contents).hexdigest(),
-                                 "domains": row["domains"], "seed": seed, **metadata(row)})
+                                 **selection, "seed": profile_seed, **metadata(row)})
 
     legacy = {r["profile"]: r for r in json.loads(Path(__file__).with_name("corpus.json").read_text())["datasets"]}
     for entry in datasets:
@@ -211,5 +230,6 @@ if __name__ == "__main__":
                        len(sys.argv) == 4 or sys.argv[4].upper() in ("ON", "TRUE", "1", "YES"),
                        sys.argv[5] if len(sys.argv) > 5 else "",
                        families_dir=Path(sys.argv[6]) if len(sys.argv) > 6 else FAMILIES_DIR,
-                       cases=sys.argv[7].split(";") if len(sys.argv) > 7 and sys.argv[7] else None)
+                       cases=sys.argv[7].split(";") if len(sys.argv) > 7 and sys.argv[7] else None,
+                       gcem=len(sys.argv) > 8 and sys.argv[8].upper() in ("ON", "TRUE", "1", "YES"))
     print(";".join(families))

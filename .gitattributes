@@ -9,3 +9,5 @@
 *.jpg	-text
 *.ttf	-text
 *.bmp	-text
+
+benchmarks/reports/**/*.pdf binary

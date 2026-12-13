@@ -18,6 +18,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from statistics import fmean
 
 ROOT = Path(__file__).resolve().parents[2]
 SHOWCASE = ROOT / "showcase"
@@ -44,6 +45,8 @@ GCEM_BACKENDS = {
     "sqrt": ('gcem', 'constexpr', '#include "gcem.hpp"', "gcem::sqrt({x})"),
     "sin": ('gcem', 'constexpr', '#include "gcem.hpp"', "gcem::sin({x})"),
 }
+CONSTANT_BASELINE = "ccmath/public_default"
+GCEM_COMPILE_LIMIT = 1.25
 
 
 def cxx_compiler() -> str:
@@ -124,13 +127,38 @@ def run(function: str, out_dir: Path, gcem_include: Path | None) -> list[dict]:
 
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    rows: list[dict] = []
+    probes = {}
     for label, evaluation, include_line, expr in backends:
         src = out_dir / f"{function}_{label.replace('/', '_')}.cpp"
         obj = out_dir / f"{function}_{label.replace('/', '_')}.o"
         src.write_text(render_probe(evaluation, include_line, expr, inputs))
-        metrics = compile_probe(src, obj, include_dirs)
-        rows.append({"function": function, "backend": label, "evaluation": evaluation, **metrics})
+        probes[label] = (evaluation, src, obj)
+
+    metrics = {}
+    if gcem_include is not None:
+        samples = {CONSTANT_BASELINE: [], "gcem": []}
+        for order in ((CONSTANT_BASELINE, "gcem"), ("gcem", CONSTANT_BASELINE), (CONSTANT_BASELINE, "gcem")):
+            for label in order:
+                _, src, obj = probes[label]
+                samples[label].append(compile_probe(src, obj, include_dirs))
+
+        for label, measurements in samples.items():
+            failure = next((sample for sample in measurements if not sample["compile_ok"]), None)
+            metrics[label] = failure if failure is not None else {
+                **measurements[-1],
+                "compile_seconds": fmean(sample["compile_seconds"] for sample in measurements),
+            }
+
+        baseline = metrics[CONSTANT_BASELINE]
+        gcem = metrics["gcem"]
+        if (not baseline["compile_ok"] or not gcem["compile_ok"]
+                or gcem["compile_seconds"] > GCEM_COMPILE_LIMIT * baseline["compile_seconds"]):
+            del probes["gcem"]
+
+    rows = []
+    for label, (evaluation, src, obj) in probes.items():
+        measurement = metrics[label] if label in metrics else compile_probe(src, obj, include_dirs)
+        rows.append({"function": function, "backend": label, "evaluation": evaluation, **measurement})
 
     return rows
 

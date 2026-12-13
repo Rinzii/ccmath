@@ -56,11 +56,7 @@ namespace ccm::bench
 		}
 	}
 
-#if defined(CODSPEED_ENABLED)
-	inline constexpr auto timing_backend = "codspeed";
-#else
 	inline constexpr auto timing_backend = "google_benchmark";
-#endif
 
 	inline const char * json_flag(int flag)
 	{
@@ -70,6 +66,7 @@ namespace ccm::bench
 	inline void add_environment_context()
 	{
 		const auto environment = benchmark_environment();
+		benchmark::AddCustomContext("compiler", CCM_BENCH_COMPILER);
 		benchmark::AddCustomContext("timing_backend", timing_backend);
 		benchmark::AddCustomContext("rounding", environment.rounding);
 		benchmark::AddCustomContext("ftz", json_flag(environment.ftz));

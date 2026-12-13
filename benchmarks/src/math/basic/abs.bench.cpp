@@ -2,29 +2,17 @@
 
 #include <ccmath/ccmath.hpp>
 
-#if defined(CCM_BENCHMARK_COMPARISONS) && defined(CCM_BENCH_HAS_GCEM)
-	#include <gcem.hpp>
-#endif
-
 int main(int argc, char ** argv)
 {
 	using namespace ccm::bench;
 #if CCMATH_BENCH_HAS_CT
-	const auto name = CCMATH_BENCH_NAME("BM_basic_abs");
+	const std::string name{"BM_basic_abs"};
 	register_suite<1>(name + "_ccm",
 					  [](auto x)
 					  {
 						  return ccm::abs(x);
 					  });
 	#ifdef CCM_BENCHMARK_COMPARISONS
-		#ifdef CCM_BENCH_HAS_GCEM
-	register_suite<1>(name + "_gcem",
-					  [](auto x)
-					  {
-						  return gcem::abs(x);
-					  });
-		#endif
-	register_suite<1>(name + "_mpfr", MpfrOperation<mpfr_abs, true>{});
 	register_libms<double (*)(double)>(name,
 									   "fabs",
 									   [](const auto & variant, auto function)

@@ -7,12 +7,13 @@ if (DEFINED CCM_PR_FAMILIES_DIR)
     set(families_dir "${CCM_PR_FAMILIES_DIR}")
 endif ()
 file(GLOB descriptors "${families_dir}/*.json")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS prepare_corpus.py registry.py mpfr_kernels.py native_kernels.py header_kernels.py corpus.json platform.cpp "${families_dir}" ${descriptors})
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CCMATH_BENCH_ROOT}/campaign/function_labels.py")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        prepare_corpus.py registry.py hard_inputs.py native_kernels.py header_kernels.py
+        corpus.json platform.cpp "${families_dir}" ${descriptors})
 
-set(compilers AppleClang Clang GNU)
+set(compilers AppleClang Clang GNU IntelLLVM)
 if (MSVC OR NOT CMAKE_CXX_COMPILER_ID IN_LIST compilers OR CMAKE_CROSSCOMPILING)
-    message(FATAL_ERROR "The native benchmark campaign requires a native GCC or Clang build with GNU-style flags")
+    message(FATAL_ERROR "The native benchmark campaign requires a native GCC, Clang, or Intel LLVM build with GNU-style flags")
 endif ()
 
 try_run(platform_status platform_compiled "${CMAKE_CURRENT_BINARY_DIR}/probe" "${CMAKE_CURRENT_SOURCE_DIR}/platform.cpp"
@@ -21,33 +22,18 @@ if (NOT platform_compiled OR NOT platform_status EQUAL 0)
     message(FATAL_ERROR "Could not determine the benchmark target's native number formats")
 endif ()
 execute_process(
-        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/prepare_corpus.py" "${corpus_dir}" "${generated_dir}" "${platform_json}" "${CCM_BENCHMARK_COMPARISONS}" "${CCM_BENCHMARK_FUNCTION}" "${families_dir}" "${CCM_PR_CASES}"
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/prepare_corpus.py"
+                "${corpus_dir}" "${generated_dir}" "${platform_json}" "${CCM_BENCHMARK_COMPARISONS}"
+                "${CCM_BENCHMARK_FUNCTION}" "${families_dir}" "${CCM_PR_CASES}" "${CCM_BENCHMARK_GCEM}"
         OUTPUT_VARIABLE families OUTPUT_STRIP_TRAILING_WHITESPACE
         COMMAND_ERROR_IS_FATAL ANY)
 
-set(registration_basic basic_arithmetic)
-set(registration_compare classification_and_comparison)
-set(registration_expo exponentials_and_logarithms)
-set(registration_fmanip floating_point_manipulation)
-set(registration_misc gamma_and_interpolation)
-set(registration_nearest rounding)
-set(registration_power powers_and_roots)
-set(registration_trig trigonometry)
-
 set(kernels)
-set(registrations)
 foreach (family IN LISTS families)
     list(APPEND kernels "${generated_dir}/${family}.cpp")
-    if (DEFINED registration_${family})
-        list(APPEND registrations "families/${registration_${family}}.bench.cpp")
-    elseif (DEFINED CCM_PR_SOURCE_DIR AND NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/families/${family}.json")
-        list(APPEND registrations historical_catalog.bench.cpp)
-    else ()
-        message(FATAL_ERROR "Missing benchmark registration source for family ${family}")
-    endif ()
 endforeach ()
-list(REMOVE_DUPLICATES registrations)
-add_executable(ccm_benchmark_standard EXCLUDE_FROM_ALL harness.cpp kernels.cpp ${kernels} ${registrations})
+
+add_executable(ccm_benchmark_standard EXCLUDE_FROM_ALL harness.cpp kernels.cpp ${kernels})
 target_compile_features(ccm_benchmark_standard PRIVATE cxx_std_20)
 target_link_libraries(ccm_benchmark_standard PRIVATE ccmath::ccmath benchmark::benchmark)
 if (CCM_BENCHMARK_COMPARISONS)
