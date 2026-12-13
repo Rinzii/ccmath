@@ -2,26 +2,20 @@ name: Architecture coverage
 
 on:
   workflow_call:
-    inputs:
-      full:
-        type: boolean
-        default: true
-  schedule:
-    - cron: '38 5 * * 2'
 
 permissions:
   contents: read
 
 jobs:
   linux:
-    if: inputs.full || github.event_name == 'schedule'
     name: Linux ${{ matrix.target }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        target: ${{ fromJSON(inputs.full && '["s390x-linux-gnu","arm-linux-gnueabihf"]' || '["riscv64-linux-gnu"]') }}
+        target: [s390x-linux-gnu, arm-linux-gnueabihf]
+        include: ${{ fromJSON(github.event_name == 'schedule' && '[{"target":"riscv64-linux-gnu"}]' || '[]') }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
@@ -41,7 +35,6 @@ jobs:
 
   vm:
     name: ${{ matrix.guest }} ${{ matrix.arch }}
-    if: inputs.full || github.event_name == 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -95,7 +88,7 @@ jobs:
 
   iphone:
     name: iPhone arm64
-    if: github.event_name == 'schedule' && !inputs.full
+    if: github.event_name == 'schedule'
     runs-on: macos-15
     timeout-minutes: 15
     steps:
@@ -123,7 +116,6 @@ jobs:
 
   android:
     name: Android API 24
-    if: inputs.full || github.event_name == 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

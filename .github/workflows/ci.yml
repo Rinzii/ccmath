@@ -111,24 +111,36 @@ jobs:
     with:
       full: ${{ needs.scope.outputs.full == 'true' }}
 
+  native:
+    name: Native checks ready
+    needs: [scope, ready, linux, macos, windows]
+    if: >-
+      !cancelled() && needs.ready.result == 'success' &&
+      (needs.scope.outputs.native == 'false' ||
+       (needs.linux.result == 'success' && needs.macos.result == 'success' && needs.windows.result == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: 'true'
+
   deterministic:
-    needs: [scope, ready]
-    if: ${{ !cancelled() && needs.ready.result == 'success' && needs.scope.outputs.native == 'true' }}
+    needs: [scope, native]
+    if: ${{ !cancelled() && needs.native.result == 'success' && needs.scope.outputs.native == 'true' }}
     uses: ./.github/workflows/deterministic.yml
     with:
       full: ${{ needs.scope.outputs.full == 'true' }}
 
   integration:
-    needs: [scope, ready]
-    if: ${{ !cancelled() && needs.ready.result == 'success' && needs.scope.outputs.native == 'true' }}
+    needs: [scope, native]
+    if: ${{ !cancelled() && needs.native.result == 'success' && needs.scope.outputs.native == 'true' }}
     uses: ./.github/workflows/ci-integration.yml
     with:
       full: ${{ needs.scope.outputs.full == 'true' }}
 
   programs:
     name: Build examples, benchmarks and showcase
-    needs: [scope, ready]
-    if: ${{ !cancelled() && needs.ready.result == 'success' && (needs.scope.outputs.examples == 'true' || needs.scope.outputs.benchmarks == 'true' || needs.scope.outputs.showcase == 'true') }}
+    needs: [scope, native]
+    if: ${{ !cancelled() && needs.native.result == 'success' && (needs.scope.outputs.examples == 'true' || needs.scope.outputs.benchmarks == 'true' || needs.scope.outputs.showcase == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -147,15 +159,15 @@ jobs:
         run: bash .github/ci/build-programs.sh
 
   fuzz:
-    needs: [scope, ready]
-    if: ${{ !cancelled() && needs.ready.result == 'success' && needs.scope.outputs.math == 'true' }}
+    needs: [scope, native]
+    if: ${{ !cancelled() && needs.native.result == 'success' && needs.scope.outputs.math == 'true' }}
     uses: ./.github/workflows/fuzz.yml
     with:
       full: ${{ needs.scope.outputs.full == 'true' }}
 
   proofs:
-    needs: [scope, ready]
-    if: ${{ !cancelled() && needs.ready.result == 'success' && needs.scope.outputs.proofs == 'true' }}
+    needs: [scope, native]
+    if: ${{ !cancelled() && needs.native.result == 'success' && needs.scope.outputs.proofs == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     env:
@@ -195,26 +207,26 @@ jobs:
           time python3 tests/proofs/math/power/proof_freshness_check.py --full --require-tools
 
   compilers:
-    needs: [scope, ready]
-    if: ${{ !cancelled() && needs.ready.result == 'success' && needs.scope.outputs.compilers == 'true' }}
+    needs: [scope, native]
+    if: ${{ !cancelled() && needs.native.result == 'success' && needs.scope.outputs.compilers == 'true' }}
     uses: ./.github/workflows/compiler-coverage.yml
     with:
       full: ${{ needs.scope.outputs.full == 'true' }}
 
   architectures:
-    needs: [scope, ready]
-    if: ${{ !cancelled() && needs.ready.result == 'success' && needs.scope.outputs.full == 'true' }}
+    needs: [scope, native]
+    if: ${{ !cancelled() && needs.native.result == 'success' && needs.scope.outputs.full == 'true' }}
     uses: ./.github/workflows/architectures.yml
 
   # Extended and rigorous start once the blocking jobs have finished. Only a release build requires them.
   extended:
-    needs: [scope, ready, linux, macos, windows, deterministic, integration, programs, fuzz, proofs, compilers, architectures]
-    if: ${{ !cancelled() && needs.ready.result == 'success' && needs.scope.outputs.native == 'true' }}
+    needs: [scope, native]
+    if: ${{ !cancelled() && needs.native.result == 'success' && needs.scope.outputs.native == 'true' }}
     uses: ./.github/workflows/ci-extended.yml
 
   rigorous:
-    needs: [scope, ready, linux, macos, windows, deterministic, integration, programs, fuzz, proofs, compilers, architectures]
-    if: ${{ !cancelled() && needs.ready.result == 'success' && needs.scope.outputs.math == 'true' }}
+    needs: [scope, native]
+    if: ${{ !cancelled() && needs.native.result == 'success' && needs.scope.outputs.math == 'true' }}
     uses: ./.github/workflows/ci-rigorous.yml
     with:
       full: ${{ needs.scope.outputs.full == 'true' }}
