@@ -804,6 +804,24 @@ TEST(CcmathInternalTypesTests, BigIntCrossWordConversion)
 	EXPECT_EQ(static_cast<std::uint32_t>(narrowed), 0x12345678U);
 }
 
+TEST(CcmathInternalTypesTests, BigIntIntegralConversion)
+{
+	using UInt128x64 = ccm::_internal::types::BigInt<128, false, std::uint64_t>;
+	using UInt64x32	 = ccm::_internal::types::BigInt<64, false, std::uint32_t>;
+	using Int32		 = ccm::_internal::types::BigInt<32, true, std::uint32_t>;
+
+	constexpr UInt128x64 wide(std::array<std::uint64_t, 2>{0x1234ABCDU, 1U});
+	static_assert(wide.to<std::uint16_t>() == 0xABCDU);
+	static_assert(wide.to<std::uint8_t>() == 0xCDU);
+
+	constexpr UInt64x32 words(std::array<std::uint32_t, 2>{0x12345678U, 0xFEDCBA98U});
+	EXPECT_EQ(words.to<std::uint64_t>(), 0xFEDCBA9812345678ULL);
+
+	constexpr Int32 negative(-2);
+	static_assert(negative.to<std::int64_t>() == -2);
+	EXPECT_EQ(negative.to<std::uint64_t>(), 0xFFFFFFFFFFFFFFFEULL);
+}
+
 TEST(CcmathInternalTypesTests, AddWithCarryDetectsUint64Wrap)
 {
 	std::uint64_t carry = 0;

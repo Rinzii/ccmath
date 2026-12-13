@@ -398,7 +398,7 @@ TEST(CcmathPowerTests, PowNaNPropagation)
 	EXPECT_EQ(ccm::pow(1.0, nan), 1.0);
 }
 
-// FE_DIVBYZERO: pow(+/-0, y) for y < 0.
+// FE_DIVBYZERO: pow(+/-0, y) for finite y < 0.
 
 TEST(CcmathPowerTests, PowZeroPoleRaisesDivByZero)
 {

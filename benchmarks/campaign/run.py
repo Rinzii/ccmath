@@ -11,6 +11,10 @@ import tempfile
 from pathlib import Path
 
 from environment import build_evidence, host_info, sha256, write_json
+from public_api import NATIVE_LIBRARIES
+
+
+EXCLUDED_VARIANTS = {"mpfr", "ccmath_builtin"}
 
 
 def now():
@@ -77,8 +81,7 @@ def options(argv):
 
 
 def contrasts(implementations):
-    peers = ("amd_libm", "openlibm", "boost_math", "ccmath_builtin",
-             "intel_libm", "musl", "llvm_libc", "glibc_libm", "core_math")
+    peers = (*NATIVE_LIBRARIES, "boost_math")
     reference = "ccmath_public"
     planned = [(reference, peer) for peer in peers]
     if "ccmath_generic" in implementations:
@@ -89,7 +92,7 @@ def contrasts(implementations):
     pairs = {(a, b): True for a, b in planned if a in implementations and b in implementations}
     if reference in implementations:
         for other in implementations:
-            if other != reference and (other, reference) not in pairs:
+            if other not in EXCLUDED_VARIANTS and other != reference and (other, reference) not in pairs:
                 pairs.setdefault((reference, other), False)
 
     if "ccmath_public" in implementations:
@@ -110,10 +113,11 @@ def group_cases(model, inputs, precisions, workloads):
             raise ValueError(f"unknown {field}: {sorted(unknown)}")
 
     grouped = {}
+    signatures = {}
     seen = set()
     for case in model["cases"]:
         precision, workload, name = case["precision"], case["workload"], case["name"]
-        if case["variant"] == "mpfr":
+        if case["variant"] in EXCLUDED_VARIANTS:
             continue
 
         if (precisions and precision not in precisions) or (workloads and workload not in workloads):
@@ -124,6 +128,10 @@ def group_cases(model, inputs, precisions, workloads):
 
         seen.add(name)
         key = (precision, workload)
+        signature = tuple(case.get(field) for field in ("operation", "symbol", "input_types", "output_types", "channels"))
+        if signatures.setdefault(key, signature) != signature:
+            raise ValueError(f"Different typed signatures in {precision}/{workload}")
+
         batch_size = case.get("batch_size", model["batch_size"])
         if type(batch_size) is not int or batch_size <= 0:
             raise ValueError(f"invalid batch size for {name}")
@@ -163,13 +171,24 @@ def comparison_family(member, members):
     return {"family_member": member, "family_members": members}
 
 
+def balanced_orders(items, rng):
+    size = len(items)
+    offsets = [i // 2 if i % 2 == 0 else -(i + 1) // 2 for i in range(size)]
+    while size:
+        shuffled = rng.sample(items, size)
+        for shifts in (offsets, offsets[::-1]) if size % 2 else (offsets,):
+            for start in rng.sample(range(size), size):
+                yield [shuffled[(start + shift) % size] for shift in shifts]
+
+
 def schedule(groups, count, rng):
+    group_orders = balanced_orders(range(len(groups)), rng)
+    case_orders = [balanced_orders(group["cases"], rng) for group in groups]
     blocks = []
     for number in range(1, count + 1):
         order = []
-        for group in rng.sample(groups, len(groups)):
-            cases = group["cases"]
-            order.extend(c["name"] for c in rng.sample(cases, len(cases)))
+        for index in next(group_orders):
+            order.extend(case["name"] for case in next(case_orders[index]))
 
         blocks.append({"block_id": number, "order": order})
 
@@ -194,15 +213,18 @@ def verify_block(path, order, block_id, plan_hash, expected_environment, *, libr
         raise ValueError(f"{path.name}: missing, repeated, or out-of-order observation")
 
     for row in iterations:
-        if row.get("error_occurred") or row.get("skipped") or row.get("threads") != 1:
-            raise ValueError(f"{path.name}: failed or non-single-threaded case {row['name']}")
+        if row.get("error_occurred") or row.get("skipped") or row.get("error_message") or row.get("skip_message"):
+            raise ValueError(f"{path.name}: failed or skipped case {row['name']}")
 
-        if row.get("time_unit") not in {"ns", "us", "ms", "s"} or row.get("iterations", 0) < 1:
+        if row.get("threads") != 1 or row.get("repetitions", 1) != 1 or row.get("repetition_index", 0) != 0:
+            raise ValueError(f"{path.name}: unexpected threads or repetitions for {row['name']}")
+
+        if row.get("time_unit") not in {"ns", "us", "ms", "s"} or type(row.get("iterations")) is not int or row["iterations"] < 1:
             raise ValueError(f"{path.name}: invalid timing unit or iteration count")
 
         for field in ("real_time", "cpu_time", "items_per_second"):
             value = row.get(field)
-            if not isinstance(value, (float, int)) or not math.isfinite(value) or value <= 0:
+            if type(value) not in (float, int) or not math.isfinite(value) or value <= 0:
                 raise ValueError(f"{path.name}: {row['name']} has invalid {field}")
 
     return document
@@ -221,8 +243,7 @@ def collect(args, state):
     comparisons_enabled = model.get("comparisons_enabled", model.get("timing_references") != [])
     if args.no_comparisons and comparisons_enabled:
         raise ValueError("--no-comparisons requires a benchmark built with -DCCM_BENCHMARK_COMPARISONS=OFF")
-    native_libraries = {"amd_libm", "openlibm", "intel_libm", "musl", "llvm_libc", "glibc_libm", "core_math"}
-    libraries = {case["source_library"] for case in model["cases"] if case["variant"] in native_libraries}
+    libraries = {case["source_library"] for case in model["cases"] if case["variant"] in NATIVE_LIBRARIES}
     external_libraries = {path: sha256(Path(path)) for path in sorted(libraries)}
     fp_flags = (model["ftz"], model["daz"])
     if model["timing_backend"] != "google_benchmark" or model["rounding"] != "nearest" or any(v is True for v in fp_flags):

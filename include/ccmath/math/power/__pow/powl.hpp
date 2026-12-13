@@ -494,7 +494,15 @@ namespace ccm::_internal::gen
 #if defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80) || defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
 			constexpr long double powl_wide(long double base, long double exp) noexcept
 			{
-				if (exp == 0.0L)
+				const PowlFPBits_t exp_bits(exp);
+	#ifndef _WIN32
+				if (exp_bits.is_signaling_nan())
+				{
+					support::fenv::raise_except_if_required(CCM_FE_INVALID);
+				}
+	#endif
+
+				if (exp_bits.is_zero())
 				{
 					return 1.0L;
 				}
@@ -504,23 +512,18 @@ namespace ccm::_internal::gen
 					return 1.0L;
 				}
 
-				if (gen::isnan_gen(base) || gen::isnan_gen(exp))
+				if (gen::isnan_gen(base) || exp_bits.is_nan())
 				{
 					return std::numeric_limits<long double>::quiet_NaN();
 				}
 
 				const PowlFPBits_t base_bits(base);
-				const PowlFPBits_t exp_bits(exp);
-
 				if (base_bits.is_zero())
 				{
-					const bool out_is_neg = base_bits.is_neg() && powl_bits::is_odd_integer(exp);
-
-					if (exp < 0.0L)
+					const bool out_is_neg = base_bits.is_neg() && powl_bits::is_odd_integer(exp_bits);
+					if (exp_bits.is_neg())
 					{
-						support::fenv::set_errno_if_required(EDOM);
-						support::fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
-						return PowlFPBits_t::inf(out_is_neg ? Sign::NEG : Sign::POS).get_val();
+						return gen::impl::internal::impl::pow_kernel_detail::negative_power_of_zero(exp_bits, out_is_neg);
 					}
 
 					return out_is_neg ? -0.0L : 0.0L;
@@ -545,24 +548,9 @@ namespace ccm::_internal::gen
 
 				if (base_bits.is_inf())
 				{
-					if (base_bits.is_neg() && !powl_bits::is_integer(exp))
-					{
-						// glibc libm: |−inf|^y for non-integer y is +inf when y > 0 and +0 when y < 0.
-						if (exp > 0.0L)
-						{
-							return PowlFPBits_t::inf(Sign::POS).get_val();
-						}
-
-						if (exp < 0.0L)
-						{
-							return 0.0L;
-						}
-
-						return std::numeric_limits<long double>::quiet_NaN();
-					}
-
-					const bool out_is_neg = base_bits.is_neg() && powl_bits::is_odd_integer(exp);
-					if (exp < 0.0L)
+					// glibc libm: |−inf|^y for non-integer y is +inf when y > 0 and +0 when y < 0.
+					const bool out_is_neg = base_bits.is_neg() && powl_bits::is_odd_integer(exp_bits);
+					if (exp_bits.is_neg())
 					{
 						return out_is_neg ? -0.0L : 0.0L;
 					}

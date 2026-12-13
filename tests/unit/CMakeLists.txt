@@ -2,6 +2,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/config/TestModuleRegistry.cmake)
 
 # TODO(IanP): re-enable once the SSE2/NEON SIMD layer exists
 set(CCMATH_UNIT_MODULE_power_EXCLUDE
+        src/math/power/pow_constexpr_rounding_config_test.cpp
         src/math/power/pow_simd_test.cpp
         src/math/power/powf_simd_test.cpp)
 
@@ -37,6 +38,14 @@ ccmath_add_command_gtest(ccmath-simple-constexpr-fmaf-upward
         SOURCES ../src/math/basic/fma_constexpr_upward_config_test.cpp
         LABELS simple
         COMPILE_DEFINITIONS CCM_CONSTEXPR_ROUNDING_MODE=FE_UPWARD)
+
+foreach (_mode UPWARD DOWNWARD TOWARDZERO)
+    string(TOLOWER "${_mode}" _mode_name)
+    ccmath_add_command_gtest(ccmath-simple-constexpr-pow-${_mode_name}
+            SOURCES ../src/math/power/pow_constexpr_rounding_config_test.cpp
+            LABELS simple
+            COMPILE_DEFINITIONS CCM_CONSTEXPR_ROUNDING_MODE=FE_${_mode})
+endforeach ()
 
 foreach (_rounding IN ITEMS upward downward)
     string(TOUPPER "${_rounding}" _mode)

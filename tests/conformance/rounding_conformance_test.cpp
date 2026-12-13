@@ -109,7 +109,7 @@ TEST(CcmathRoundingConformanceTests, NearbyIntMatchesStdAllModesFloat)
 		ccm::test::samples::kNearbyIntProbeFloat, ccm::nearbyint<float>, static_cast<float (*)(float)>(std::nearbyint));
 }
 
-TEST(CcmathRoundingConformanceTests, LogOneMatchesStdAllModes)
+TEST(CcmathRoundingConformanceTests, LogOneReturnsPositiveZeroAllModes)
 {
 	ccm::test::ForEachRoundingModeOrSkip(
 		[&](int mode)
@@ -118,11 +118,11 @@ TEST(CcmathRoundingConformanceTests, LogOneMatchesStdAllModes)
 			ASSERT_TRUE(scope.active());
 
 			const double one = runtime_value(1.0);
-			ccm::test::ExpectFpEq(ccm::log(one), std::log(one));
+			ccm::test::ExpectFpEq(ccm::log(one), 0.0);
 		});
 }
 
-TEST(CcmathRoundingConformanceTests, Log10OneMatchesStdAllModes)
+TEST(CcmathRoundingConformanceTests, Log10OneReturnsPositiveZeroAllModes)
 {
 	ccm::test::ForEachRoundingModeOrSkip(
 		[&](int mode)
@@ -131,11 +131,11 @@ TEST(CcmathRoundingConformanceTests, Log10OneMatchesStdAllModes)
 			ASSERT_TRUE(scope.active());
 
 			const double one = runtime_value(1.0);
-			ccm::test::ExpectFpEq(ccm::log10(one), std::log10(one));
+			ccm::test::ExpectFpEq(ccm::log10(one), 0.0);
 		});
 }
 
-TEST(CcmathRoundingConformanceTests, Log2OneMatchesStdAllModes)
+TEST(CcmathRoundingConformanceTests, Log2OneReturnsPositiveZeroAllModes)
 {
 	ccm::test::ForEachRoundingModeOrSkip(
 		[&](int mode)
@@ -144,7 +144,7 @@ TEST(CcmathRoundingConformanceTests, Log2OneMatchesStdAllModes)
 			ASSERT_TRUE(scope.active());
 
 			const double one = runtime_value(1.0);
-			ccm::test::ExpectFpEq(ccm::log2(one), std::log2(one));
+			ccm::test::ExpectFpEq(ccm::log2(one), 0.0);
 		});
 }
 

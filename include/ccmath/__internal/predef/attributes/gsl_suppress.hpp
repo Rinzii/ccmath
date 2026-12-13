@@ -10,12 +10,12 @@
 
 #pragma once
 
-#ifdef __clang__
-	#define CCM_SUPPRESS(x) [[gsl::suppress("x")]]
-#else
-	#if defined(_MSC_VER) && !defined(__INTEL_COMPILER)
-		#define CCM_SUPPRESS(x) [[gsl::suppress(x)]]
-	#else
-		#define CCM_SUPPRESS(x)
-	#endif // _MSC_VER
-#endif	   // __clang__
+#if !defined(CCM_SUPPRESS) && defined(__has_cpp_attribute)
+	#if __has_cpp_attribute(gsl::suppress)
+		#define CCM_SUPPRESS(tag) [[gsl::suppress(tag)]]
+	#endif
+#endif
+
+#ifndef CCM_SUPPRESS
+	#define CCM_SUPPRESS(tag)
+#endif

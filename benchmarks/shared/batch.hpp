@@ -35,6 +35,9 @@ namespace ccm::bench
 	template <typename Kernel, typename T, typename... Inputs>
 	void measure_batch(benchmark::State & state, Kernel kernel, std::size_t count, T * out, const Inputs *... inputs)
 	{
+		kernel(inputs..., out, count);
+		benchmark::ClobberMemory();
+
 		for (auto _ : state)
 		{
 			kernel(inputs..., out, count);

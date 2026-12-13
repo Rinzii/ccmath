@@ -19,10 +19,15 @@
 
 #include <type_traits>
 
+#if defined(CCMATH_COMPILER_MSVC) && defined(_M_ARM64) && !defined(_M_ARM64EC) && !defined(CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA)
+	#include <arm64_neon.h>
+	#define CCM_HAS_MSVC_ARM64_FMA
+#endif
+
 // Checks if the cpu supports FMA instructions.
 // This macro is allowed to be defined in the global namespace.
-#if defined(__ARM_FEATURE_FMA) || defined(__FMA__) || defined(__FP_FAST_FMA) || defined(__NVPTX__) || defined(__AMDGPU__) ||                                   \
-	(defined(__riscv) && (__riscv_xlen == 64))
+#if defined(CCM_HAS_MSVC_ARM64_FMA) || defined(__ARM_FEATURE_FMA) || defined(__FMA__) || defined(__FP_FAST_FMA) || defined(__NVPTX__) ||                       \
+	defined(__AMDGPU__) || (defined(__riscv) && (__riscv_xlen == 64))
 	#define CCMATH_TARGET_CPU_HAS_FMA
 #endif
 
@@ -102,11 +107,14 @@ namespace ccm::_internal::builtin
 
 	template <typename T>
 	inline constexpr bool has_runtime_fma =
-#ifdef CCMATH_HAS_BUILTIN_FMA
-		is_valid_builtin_type<T>;
+#ifdef CCM_HAS_MSVC_ARM64_FMA
+		std::is_same_v<T, double> || std::is_same_v<T, float>
+#elif defined(CCMATH_HAS_BUILTIN_FMA)
+		is_valid_builtin_type<T>
 #else
-		false;
+			false
 #endif
+		;
 
 	inline constexpr bool target_cpu_has_fma =
 #ifdef CCMATH_TARGET_CPU_HAS_FMA
@@ -170,6 +178,20 @@ namespace ccm::_internal::builtin
 	template <typename T>
 	auto fma_rt(T x, T y, T z) -> std::enable_if_t<has_runtime_fma<T>, T>
 	{
+#ifdef CCM_HAS_MSVC_ARM64_FMA
+		if constexpr (std::is_same_v<T, double>)
+		{
+	#if CCMATH_COMPILER_MSVC_VER >= 1934
+			return vget_lane_f64(vfma_f64(vdup_n_f64(z), vdup_n_f64(x), vdup_n_f64(y)), 0);
+	#else
+			return vfmad_lane_f64(z, x, vdup_n_f64(y), 0);
+	#endif
+		}
+		else
+		{
+			return vfmas_lane_f32(z, x, vdup_n_f32(y), 0);
+		}
+#else
 		if constexpr (std::is_same_v<T, float>)
 		{
 			return __builtin_fmaf(x, y, z);
@@ -187,6 +209,7 @@ namespace ccm::_internal::builtin
 			static_assert(support::always_false<T>, "Unsupported type for fma");
 			return T{};
 		}
+#endif
 	}
 
 } // namespace ccm::_internal::builtin

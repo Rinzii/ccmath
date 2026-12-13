@@ -51,9 +51,11 @@ class BencherJobs(unittest.TestCase):
                 binary.touch(mode=0o755)
 
             names = {standard: ["standard/f32/sin/ccmath_public/real_time",
-                                "standard/f32/sin/ccmath_builtin/real_time",
+                                "standard/f32/sin/ccmath_generic/real_time",
                                 "standard/f32/sinh/ccmath_public/real_time",
-                                "standard/f32/sinh/musl/real_time"],
+                                "standard/f32/sinh/musl/real_time",
+                                "standard/f32/pow/ccmath_generic/real_time",
+                                "standard/f32/pow/arm_libm/real_time"],
                      power: ["pow/f32/cube/ccmath_public/real_time",
                              "pow/f32/cube/multiply/real_time",
                              "pow/f32/grid/ccmath_public/real_time",
@@ -123,8 +125,9 @@ class BencherJobs(unittest.TestCase):
                 binary.touch(mode=0o755)
 
             standard_workloads = {
-                "sin_ordinary": ("ccmath_public", "ccmath_builtin", "gcem", "openlibm"),
+                "sin_ordinary": ("ccmath_public", "ccmath_builtin", "ccmath_generic", "gcem", "openlibm"),
                 "cos_ordinary": ("ccmath_public", "gcem"),
+                "tan_ordinary": ("ccmath_builtin", "gcem"),
                 "sin_hard": ("ccmath_public", "ccmath_generic", "gcem", "gcem_extension", "openlibm"),
                 "cos_hard": ("ccmath_public", "ccmath_generic", "gcem_extension", "openlibm"),
                 "abs_ordinary": ("gcem",),
@@ -152,6 +155,8 @@ class BencherJobs(unittest.TestCase):
             def selected(jobs):
                 return [list_cases(directory / binary, prefix) for binary, prefix in jobs]
 
+            self.assertTrue(all("/ccmath_builtin/" not in name for jobs in (peers, everything, special)
+                                for group in selected(jobs) for name in group))
             self.assertTrue(all("/gcem/" not in name and "/gcem_integer/" not in name
                                 for jobs in (peers, everything) for group in selected(jobs) for name in group))
             self.assertFalse(any("/cos_ordinary/" in name or "/abs_ordinary/" in name
@@ -161,7 +166,7 @@ class BencherJobs(unittest.TestCase):
                 *(f"standard/f32/{workload}/{provider}/real_time"
                   for workload in ("sin_ordinary", "cos_ordinary", "sin_hard")
                   for provider in ("ccmath_public", "gcem")),
-                "standard/f32/sin_ordinary/ccmath_builtin/real_time",
+                "standard/f32/sin_ordinary/ccmath_generic/real_time",
                 "standard/f32/sin_hard/ccmath_generic/real_time",
                 *(f"pow/f32/fixed_3/{provider}/real_time" for provider in ("ccmath_public", "gcem", "gcem_integer")),
             ])

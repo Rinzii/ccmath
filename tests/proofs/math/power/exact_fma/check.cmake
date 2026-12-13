@@ -27,7 +27,7 @@ foreach(name IN ITEMS MIN_OPERAND_EXPONENT MIN_TERM_EXPONENT MAX_EXPONENT SPLIT_
     string(REPLACE "${CMAKE_MATCH_0}" "@${name}@" circuit "${circuit}")
 endforeach()
 string(SHA256 digest "${circuit}")
-if(NOT digest STREQUAL "3b6ede5ba02a33a13d54bd584af50b05abc743eb076bb38b631818cd57cc35dd")
+if(NOT digest STREQUAL "8ed172714a1c152331ef6753993e76bfee21987cbcf43502181486934b25297f")
     message(FATAL_ERROR "The constexpr FMA circuit changed (${digest}). Review the exponent proof against double_double.hpp.")
 endif()
 if(SMOKE)

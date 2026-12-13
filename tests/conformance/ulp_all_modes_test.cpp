@@ -16,6 +16,18 @@
 
 #include <cmath>
 
+namespace
+{
+	template <typename T>
+	auto LogReference(T (*log_fn)(T))
+	{
+		return [log_fn](T x)
+		{
+			return x == static_cast<T>(1) ? static_cast<T>(0) : log_fn(x);
+		};
+	}
+} // namespace
+
 TEST(CcmathAllModesUlpTests, ExpDouble)
 {
 	ccm::test::ExpectUlpUnaryOverAllRoundingModes(ccm::test::samples::kAllModesProbeDouble, ccm::exp<double>, static_cast<double (*)(double)>(std::exp));
@@ -23,17 +35,17 @@ TEST(CcmathAllModesUlpTests, ExpDouble)
 
 TEST(CcmathAllModesUlpTests, LogDouble)
 {
-	ccm::test::ExpectUlpUnaryOverAllRoundingModes(ccm::test::samples::kAllModesProbeDouble, ccm::log<double>, static_cast<double (*)(double)>(std::log));
+	ccm::test::ExpectUlpUnaryOverAllRoundingModes(ccm::test::samples::kAllModesProbeDouble, ccm::log<double>, LogReference<double>(std::log));
 }
 
 TEST(CcmathAllModesUlpTests, Log2Double)
 {
-	ccm::test::ExpectUlpUnaryOverAllRoundingModes(ccm::test::samples::kAllModesProbeDouble, ccm::log2<double>, static_cast<double (*)(double)>(std::log2));
+	ccm::test::ExpectUlpUnaryOverAllRoundingModes(ccm::test::samples::kAllModesProbeDouble, ccm::log2<double>, LogReference<double>(std::log2));
 }
 
 TEST(CcmathAllModesUlpTests, Log10Double)
 {
-	ccm::test::ExpectUlpUnaryOverAllRoundingModes(ccm::test::samples::kAllModesProbeDouble, ccm::log10<double>, static_cast<double (*)(double)>(std::log10));
+	ccm::test::ExpectUlpUnaryOverAllRoundingModes(ccm::test::samples::kAllModesProbeDouble, ccm::log10<double>, LogReference<double>(std::log10));
 }
 
 TEST(CcmathAllModesUlpTests, SinDouble)
@@ -65,5 +77,5 @@ TEST(CcmathAllModesUlpTests, Log1pDouble)
 
 TEST(CcmathAllModesUlpTests, Log2Float)
 {
-	ccm::test::ExpectUlpUnaryOverAllRoundingModes(ccm::test::samples::kExpoFloat, ccm::log2<float>, static_cast<float (*)(float)>(std::log2));
+	ccm::test::ExpectUlpUnaryOverAllRoundingModes(ccm::test::samples::kExpoFloat, ccm::log2<float>, LogReference<float>(std::log2));
 }

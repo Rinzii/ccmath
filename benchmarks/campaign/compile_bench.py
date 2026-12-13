@@ -26,7 +26,6 @@ PROFILES = ("common", "hard")
 PRECISIONS = {"f32": "f", "f64": ""}
 FLAGS = ("-std=c++20", "-O3", "-fno-fast-math", "-ffp-contract=off", "-c")
 GCEM_COMPILE_REFERENCE = 1.25
-BUILTIN_UNAVAILABLE = "CCMATH_BENCH_BUILTIN_PATH_UNAVAILABLE"
 
 
 def workloads(function, *, direct=False):
@@ -83,37 +82,39 @@ def literal_row(row, index, count, profile):
     return "Input{" + ", ".join(literals) + "}"
 
 
+def gcc_builtin(row):
+    return "__builtin_" + row["symbol"].removeprefix("ccm::") + PRECISIONS[row["outputs"][0]]
+
+
 def render_source(row, mode, count, implementation="ccmath", profile="common"):
     names = OPERANDS[:len(row["inputs"])]
     fields = "\n".join(f"    {CPP_TYPES[typ]} {name};" for name, typ in zip(names, row["inputs"]))
     result = CPP_TYPES[row["outputs"][0]]
     symbol = row["symbol"].removeprefix("ccm::")
-    requirement = ""
-    qualifier = "constexpr"
+
     if implementation == "control":
         include = ""
         call = f"static_cast<{result}>({names[0]})"
     elif implementation == "gcem":
         include = '#include "gcem.hpp"\n\n'
         call = header_call(row, "gcem", CPP_TYPES)[1][0].removeprefix("r0 = ").removesuffix(";")
-    elif implementation in ("ccmath_generic", "ccmath_builtin"):
-        header = "kernel" if implementation == "ccmath_generic" else "builtin"
-        include = f'#include "ccmath/math/{row["family"]}/__{symbol}/{header}.hpp"\n\n'
+    elif implementation in ("ccmath_generic", "gcc_builtin"):
         arguments = ", ".join(name if CPP_TYPES[typ] == result else f"static_cast<{result}>({name})"
                               for name, typ in zip(names, row["inputs"]))
-        if implementation == "ccmath_generic":
-            call = f"ccm::_internal::gen::{symbol}_gen({arguments})"
+        if implementation == "gcc_builtin":
+            if mode != "constant-init":
+                raise ValueError("GCC builtins are only measured for constant initialization")
+
+            include = ""
+            call = f"{gcc_builtin(row)}({arguments})"
         else:
-            builtin = "ccm::_internal::builtin"
-            if mode == "runtime":
-                trait, suffix, qualifier = "runtime", "rt", "inline"
-            else:
-                trait, suffix = "constexpr", "ct"
-            requirement = f'static_assert({builtin}::has_{trait}_{symbol}<{result}>, "{BUILTIN_UNAVAILABLE}");\n\n'
-            call = f"{builtin}::{symbol}_{suffix}({arguments})"
-    else:
+            include = f'#include "ccmath/math/{row["family"]}/__{symbol}/kernel.hpp"\n\n'
+            call = f"ccm::_internal::gen::{symbol}_gen({arguments})"
+    elif implementation == "ccmath":
         include = f'#include "ccmath/math/{row["family"]}/{symbol}.hpp"\n\n'
         call = f"ccm::{symbol}({', '.join(names)})"
+    else:
+        raise ValueError(f"Unknown compiler probe implementation: {implementation}")
 
     common = f"""{include}#include <array>
 #include <cstddef>
@@ -126,7 +127,7 @@ struct Input
 using Inputs = std::array<Input, {count}>;
 using Outputs = std::array<{result}, {count}>;
 
-{requirement}{qualifier} {result} evaluate(const Input & input)
+constexpr {result} evaluate(const Input & input)
 {{
     const auto & [{', '.join(names)}] = input;
     return {call};
@@ -168,7 +169,7 @@ def compile_once(command):
     return elapsed
 
 
-def report(samples, compiler_id, inputs):
+def report(samples, compiler_id, inputs, *, gcc_builtins=False):
     timings = {case: mean(times) for case, times in samples.items()}
 
     benchmarks = {}
@@ -188,6 +189,9 @@ def report(samples, compiler_id, inputs):
             latency["std_dev"] = stdev(times)
 
         parameters = {"compiler": compiler_id, "inputs": inputs, "implementation": implementation}
+        if gcc_builtins and implementation == "ccmath_generic" and name.startswith("compile/constant-init/"):
+            parameters["gcc_builtin_supported"] = "yes" if (name, "gcc_builtin") in timings else "no"
+
         benchmarks.setdefault(name, []).append({
             "parameters": parameters,
             "measures": {"latency": latency},
@@ -196,12 +200,39 @@ def report(samples, compiler_id, inputs):
     return benchmarks
 
 
-def measure(rows, modes, compiler, compiler_id, inputs, repetitions, gcem_include, *, direct_ccmath_paths=False):
+def is_gcc(compiler):
+    banner = subprocess.check_output([compiler, "-v"], stderr=subprocess.STDOUT, text=True, env={**os.environ, "LC_ALL": "C"})
+    return any(line.startswith("gcc version ") for line in banner.splitlines())
+
+
+def supports_gcc_builtin(command_prefix, source, row):
+    command = [*command_prefix, "-fsyntax-only", "-fno-diagnostics-show-caret", "-fdiagnostics-color=never", "-fmessage-length=0", str(source)]
+    probe = subprocess.run(command, stderr=subprocess.PIPE, text=True, env={**os.environ, "LC_ALL": "C"})
+    if probe.returncode == 0:
+        return True
+
+    errors = [line for line in probe.stderr.splitlines() if "in 'constexpr' expansion of" not in line]
+    if probe.returncode == 1 and errors and all(f": error: '{gcc_builtin(row)}(" in line and
+                                              line.endswith(")' is not a constant expression") for line in errors):
+        return False
+
+    print(probe.stderr, end="", file=sys.stderr)
+    probe.check_returncode()
+
+
+def measure(rows, modes, compiler, compiler_id, inputs, repetitions, gcem_include, *, direct_ccmath_paths=False, gcc_builtins=None):
+    if gcc_builtins is not False:
+        enabled = any(mode == "constant-init" for mode, _ in modes) and is_gcc(compiler)
+        if gcc_builtins and not enabled:
+            raise ValueError("--gcc-builtins requires GCC and a constant initialization probe")
+
+        gcc_builtins = enabled
+
     command_prefix = [compiler, *FLAGS, f"-I{ROOT / 'include'}"]
     if gcem_include is not None:
         command_prefix.append(f"-I{gcem_include}")
 
-    implementations = ("ccmath_generic", "ccmath_builtin") if direct_ccmath_paths else ("ccmath",)
+    baseline = "ccmath_generic" if direct_ccmath_paths else "ccmath"
     with TemporaryDirectory(prefix="ccmath-compile-") as temp:
         directory = Path(temp)
         commands = {}
@@ -213,9 +244,16 @@ def measure(rows, modes, compiler, compiler_id, inputs, repetitions, gcem_includ
                 workload = row["name"] + ("_hard" if profile == "hard" else "")
                 name = f"compile/{mode}/{workload}"
                 peers = ("gcem",) if gcem_include and header_call(row, "gcem", CPP_TYPES)[0] else ()
-                for implementation in implementations + peers + ("control",):
+                if gcc_builtins and mode == "constant-init":
+                    peers += ("gcc_builtin",)
+
+                for implementation in (baseline, *peers, "control"):
                     source = directory / f"{workload}-{mode}-{implementation}.cpp"
                     source.write_text(render_source(row, mode, inputs, implementation, profile), encoding="utf-8")
+                    if implementation == "gcc_builtin" and not supports_gcc_builtin(command_prefix, source, row):
+                        print(f"{name} GCC builtin omitted: GCC cannot evaluate all inputs at compile time")
+                        continue
+
                     commands[name, implementation] = [*command_prefix, str(source), "-o", str(source.with_suffix(".o"))]
 
         samples = {case: [] for case in commands}
@@ -226,27 +264,20 @@ def measure(rows, modes, compiler, compiler_id, inputs, repetitions, gcem_includ
                     elapsed = compile_once(commands[case])
                 except subprocess.CalledProcessError as error:
                     name, implementation = case
-                    failures = (error.stderr or "").splitlines()
-                    unavailable = any("error: static assertion failed" in line and BUILTIN_UNAVAILABLE in line
-                                      for line in failures)
-                    constant_limit = name.startswith("compile/constant-init/") and any(
-                        "/builtin.hpp:" in line and ": error: " in line
-                        and "__builtin_" in line and "is not a constant expression" in line for line in failures)
-                    if implementation == "ccmath_builtin" and (unavailable or constant_limit):
-                        print(f"{name} CCMath Builtin omitted: unavailable for this probe")
-                    else:
-                        if error.stderr:
-                            print(error.stderr, end="", file=sys.stderr)
-                        if implementation != "gcem":
-                            raise
-                        print(f"{name} GCEM omitted: the compiler could not build the probe")
+                    if error.stderr:
+                        print(error.stderr, end="", file=sys.stderr)
+
+                    if implementation != "gcem" or index != 0 or error.returncode != 1:
+                        raise
+
+                    print(f"{name} GCEM omitted: the compiler could not build the probe")
                     del samples[case]
                     continue
 
                 if index > 0:
                     samples[case].append(elapsed)
 
-    return report(samples, compiler_id, inputs)
+    return report(samples, compiler_id, inputs, gcc_builtins=gcc_builtins)
 
 
 def positive_int(text):
@@ -277,8 +308,10 @@ def main():
     parser.add_argument("--inputs", type=positive_int, default=64)
     parser.add_argument("--repetitions", type=positive_int, default=3)
     parser.add_argument("--gcem-include", type=Path, help="Compare GCEM and CCMath for both compile modes.")
+    parser.add_argument("--gcc-builtins", action="store_true", default=None,
+                        help="Require GCC for constant initialization comparisons with its builtins.")
     parser.add_argument("--direct-ccmath-paths", action="store_true",
-                        help="Compile CCMath Generic and available CCMath Builtin paths directly.")
+                        help="Compile the CCMath generic path directly.")
     parser.add_argument("--list-functions", action="store_true")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
@@ -302,7 +335,8 @@ def main():
     compiler = args.compiler
     compiler_id = compiler_identification(compiler)
     benchmarks = measure(rows, modes, compiler, compiler_id,
-                         args.inputs, args.repetitions, args.gcem_include, direct_ccmath_paths=args.direct_ccmath_paths)
+                         args.inputs, args.repetitions, args.gcem_include,
+                         direct_ccmath_paths=args.direct_ccmath_paths, gcc_builtins=args.gcc_builtins)
 
     args.output.write_text(json.dumps(benchmarks, indent=2) + "\n", encoding="utf-8")
     variants = sum(len(entries) for entries in benchmarks.values())

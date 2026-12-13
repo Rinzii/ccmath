@@ -11,7 +11,10 @@
 #pragma once
 
 #include "ccmath/__internal/config/type_support.hpp"
-#include "ccmath/__internal/types/big_int.hpp"
+
+#ifndef CCM_TYPES_HAS_INT128
+	#include "ccmath/__internal/types/big_int.hpp"
+#endif
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::types

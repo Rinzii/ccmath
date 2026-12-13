@@ -79,7 +79,6 @@ int main(int argc, char ** argv)
 			run_ccmath(ccm::showcase::ccmath_path::path::generic_gen);
 			run_ccmath(ccm::showcase::ccmath_path::path::runtime_rt);
 			run_ccmath(ccm::showcase::ccmath_path::path::runtime_simd);
-			run_ccmath(ccm::showcase::ccmath_path::path::runtime_builtin);
 		}
 		else if (const auto path = ccm::showcase::ccmath_path::parse(path_raw))
 		{

@@ -37,7 +37,7 @@ namespace ccm::_internal::support::helpers
 	{
 		using Bits	  = fp::FPBits<T>;
 		using Storage = typename Bits::storage_type;
-		const Bits bits(x);
+		Bits bits(x);
 		if (exp == 0 || bits.is_zero() || bits.is_inf_or_nan())
 		{
 			return x;
@@ -60,6 +60,14 @@ namespace ccm::_internal::support::helpers
 			{
 				return fp::underflow_result<T>(bits.sign());
 			}
+		}
+
+		const int biased_exponent = bits.get_biased_exponent();
+		const int scaled_exponent = biased_exponent + static_cast<int>(exp);
+		if (biased_exponent != 0 && scaled_exponent > 0 && scaled_exponent < Bits::max_biased_exponent)
+		{
+			bits.set_biased_exponent(static_cast<Storage>(scaled_exponent));
+			return bits.get_val();
 		}
 
 		types::NormalizedFloat<T> normal(bits);

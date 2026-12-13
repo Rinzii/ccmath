@@ -93,7 +93,7 @@ def read_plan(directory):
 
 def normalize(block, group, case, row):
     name = case["name"]
-    require(not row.get("error_occurred") and not row.get("skipped") and not row.get("error_message"),
+    require(not row.get("error_occurred") and not row.get("skipped") and not row.get("error_message") and not row.get("skip_message"),
             f"Block {block} failed or skipped {name}")
     require(row.get("repetitions", 1) == 1 and row.get("repetition_index", 0) == 0 and
             row.get("threads", 1) == 1, f"Unexpected repetition or thread count for {name}")

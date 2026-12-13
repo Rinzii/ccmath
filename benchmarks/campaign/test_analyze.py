@@ -215,6 +215,7 @@ class AnalysisTests(unittest.TestCase):
             ("case order", lambda record: record["benchmarks"].reverse()),
             ("failed or skipped", lambda record: record["benchmarks"][0].update(error_occurred=True)),
             ("failed or skipped", lambda record: record["benchmarks"][0].update(skipped=True)),
+            ("failed or skipped", lambda record: record["benchmarks"][0].update(skip_message="unavailable")),
             ("time unit", lambda record: record["benchmarks"][0].update(time_unit="seconds")),
             ("nonfinite", lambda record: record["benchmarks"][0].update(real_time=float("nan"))),
             ("work rate", lambda record: record["benchmarks"][0].update(items_per_second=1)),

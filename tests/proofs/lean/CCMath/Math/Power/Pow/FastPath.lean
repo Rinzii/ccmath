@@ -25,6 +25,41 @@ theorem round_eq_of_bracket (rnd : R → F) (mono : ∀ a b : R, a ≤ b → rnd
 
 end RoundingTest
 
+section ScaledRounding
+
+variable {R : Type} [LE R] [LT R] [Std.LawfulOrderLT R] [Std.IsLinearOrder R]
+
+theorem scaled_nearest_of_interior (fine coarse : R → R)
+    (mono : ∀ a b, a ≤ b → fine a ≤ fine b)
+    {x lo hi : R} (fixLo : fine lo = lo) (fixHi : fine hi = hi)
+    (inside : lo < fine x ∧ fine x < hi)
+    (cell : ∀ a b, lo < a → a < hi → lo < b → b < hi → coarse a = coarse b) :
+    coarse x = coarse (fine x) := by
+  have left : lo < x := by
+    have := mono x lo
+    grind
+  have right : x < hi := by
+    have := mono hi x
+    grind
+  exact cell x (fine x) left right inside.1 inside.2
+
+omit [LT R] [Std.LawfulOrderLT R] in
+theorem scaled_directed (fine coarse : R → R)
+    (mono : ∀ a b, a ≤ b → fine a ≤ fine b)
+    (ordered : ∀ a b, a ≤ b → coarse a ≤ coarse b)
+    {x : R} (fixed : fine (coarse x) = coarse x) (idem : coarse (coarse x) = coarse x)
+    (direction : (x ≤ fine x ∧ x ≤ coarse x) ∨ (fine x ≤ x ∧ coarse x ≤ x)) :
+    coarse x = coarse (fine x) := by
+  rcases direction with ⟨hx, hc⟩ | ⟨hx, hc⟩
+  · have h := mono x (coarse x) hc
+    rw [fixed] at h
+    exact ((round_eq_of_bracket coarse ordered hx h idem.symm).trans idem).symm
+  · have h := mono (coarse x) x hc
+    rw [fixed] at h
+    exact (round_eq_of_bracket coarse ordered h hx idem).symm
+
+end ScaledRounding
+
 section Bracket
 
 variable {R : Type} [Lean.Grind.Field R] [LE R] [LT R] [Std.LawfulOrderLT R] [Std.IsLinearOrder R]
@@ -54,6 +89,10 @@ theorem fast_result_correct_neg (rnd : R → F) (mono : ∀ a b : R, a ≤ b →
 
 end Bracket
 
+theorem tangent_factor_bounds :
+    (2^24 : Nat)^10 < 2 * (2^24 - 1)^10 ∧ (2^24 + 1 : Nat)^6 < 2 * (2^24)^6 := by
+  decide +kernel
+
 section Identities
 
 variable {R : Type} [Lean.Grind.CommRing R]
@@ -77,6 +116,24 @@ theorem exponent_split (y6 H2 L2' Th Tl0 Tl hm lo6hi z zl d4 d5 : R)
     (hprod : Th + Tl0 = y6 * H2) (hTl : Tl = y6 * L2' + Tl0 + d4) (hlo6 : lo6hi = Th - hm)
     (hz : z + zl = lo6hi + Tl + d5) :
     hm + (z + zl) = y6 * (H2 + L2') + (d4 + d5) := by
+  grind
+
+theorem compensated_horner_step (x l b q c k m e t₁ t₂ h t w f g : R) :
+    h + g - ((c + k) + (x + l) * (b + q)) =
+      (g - (w + f)) + (f - (k + t₂)) + (w - (m - t)) - (t - (h - c)) +
+      (t₂ - (l * b + t₁)) + (t₁ - (x * q + e)) + (e - (x * b - m)) - l * q := by
+  grind
+
+theorem scale_pair (h l s p r : R) (hs : s * r = 1) :
+    (h * s + l * s) * (p * r) = (h + l) * p := by
+  grind
+
+theorem near_one_assembly (y6 u s l kh tail h e low a b dt di do' dn target : R)
+    (hs : s + l = y6 * u) (hh : h + e = s * kh)
+    (ht : kh + tail = target + dt)
+    (hl : low = s * tail + (l * kh + e + di) + do')
+    (hn : a + b = h + low + dn) :
+    a + b - y6 * u * target = s * dt - l * (target - kh) + di + do' + dn := by
   grind
 
 theorem exp_poly_shape (z K2 K3 K4 K5 K6 : R) :

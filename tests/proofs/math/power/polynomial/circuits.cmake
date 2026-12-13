@@ -37,11 +37,26 @@ circuit(powf [=[
     const double p = ::ccm::_internal::support::polyeval(dx2, c0, c1, c2);
 ]=])
 circuit(pow [=[
-    support::polyeval(dx2, POW_DD_LOG2P_COEFFS[0], POW_DD_LOG2P_COEFFS[1], POW_DD_LOG2P_COEFFS[2],
-                      POW_DD_LOG2P_COEFFS[3], POW_DD_LOG2P_COEFFS[4], POW_DD_LOG2P_COEFFS[5]);
+    double tail = coeffs[N - 1].hi;
+    for (std::size_t i = N - 1; i > Tail; --i)
+    {
+        tail = support::multiply_add(x.hi, tail, coeffs[i - 1].hi);
+    }
+
+    types::DoubleDouble p{tail, 0.0};
+    for (std::size_t i = Tail; i > 0; --i)
+    {
+        const auto & c = coeffs[i - 1];
+        const auto product = types::quick_mult(x, p);
+        const auto sum = types::exact_add(c.hi, product.hi);
+        p = {sum.hi, sum.lo + (c.lo + product.lo)};
+    }
+
+    return p;
 ]=])
 circuit(pow [=[
-    support::polyeval(lo6, POW_DD_EXP2_COEFFS[0], POW_DD_EXP2_COEFFS[1], POW_DD_EXP2_COEFFS[2], POW_DD_EXP2_COEFFS[3],
-                      POW_DD_EXP2_COEFFS[4], POW_DD_EXP2_COEFFS[5], POW_DD_EXP2_COEFFS[6], POW_DD_EXP2_COEFFS[7],
-                      POW_DD_EXP2_COEFFS[8], POW_DD_EXP2_COEFFS[9]);
+    pow_kernel_detail::compensated_horner<4>(dx2, POW_DD_LOG2P_COEFFS);
+]=])
+circuit(pow [=[
+    pow_kernel_detail::compensated_horner<6>(lo6, POW_DD_EXP2_COEFFS);
 ]=])

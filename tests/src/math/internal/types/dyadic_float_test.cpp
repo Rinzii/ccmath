@@ -13,6 +13,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cerrno>
 #include <cmath>
 
 namespace
@@ -54,6 +55,50 @@ TEST(CcmathInternalTypesTests, DyadicFloatGenericAsMatchesDouble)
 	const double generic = value.template generic_as<double, kNoFpExceptions>();
 	const double fast	 = to_double(value);
 	EXPECT_DOUBLE_EQ(generic, fast);
+}
+
+TEST(CcmathInternalTypesTests, DyadicFloatTininessAfterRounding)
+{
+	using namespace ccm::_internal::support::fenv;
+	using ccm::_internal::types::Sign;
+	using Mantissa					  = Float128::mantissa_type;
+	constexpr bool reports_errno	  = (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrno)) != 0;
+	constexpr bool reports_exceptions = (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0;
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+	for (int mode : ccm::test::kStdRoundingModes)
+	{
+		ccm::test::ScopedRoundingMode rounding(mode);
+		if (!rounding.active() || get_rounding_mode() != mode)
+		{
+			continue;
+		}
+
+		for (const Sign sign : {Sign::POS, Sign::NEG})
+		{
+			const bool away = mode == (sign.is_neg() ? FE_DOWNWARD : FE_UPWARD);
+			for (unsigned eighths = 1; eighths < 8; ++eighths)
+			{
+				const Float128 value{sign, -1077, (Mantissa{1} << 55U) - Mantissa{eighths}};
+				const bool normal	   = mode == FE_TONEAREST ? eighths <= 4 : away;
+				const bool tiny		   = mode == FE_TONEAREST ? eighths > 2 : !away || eighths >= 4;
+				const double magnitude = normal ? 0x1p-1022 : 0x0.fffffffffffffp-1022;
+				ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+				const int saved_errno	 = errno;
+				errno					 = EDOM;
+				const double rounded	 = value.generic_as<double, true>();
+				const int observed_errno = errno;
+				errno					 = saved_errno;
+				const int flags			 = ccm::test::CurrentFenvExceptions();
+				EXPECT_EQ(rounded, sign.is_neg() ? -magnitude : magnitude);
+				EXPECT_EQ(observed_errno, !normal && reports_errno ? ERANGE : EDOM);
+				if constexpr (reports_exceptions)
+				{
+					EXPECT_EQ(flags & (FE_INEXACT | FE_UNDERFLOW), FE_INEXACT | (tiny ? FE_UNDERFLOW : 0));
+				}
+			}
+		}
+	}
 }
 
 TEST(CcmathInternalTypesTests, DyadicIntegerTruncatesTowardZero)

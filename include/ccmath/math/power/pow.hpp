@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/power/__pow/builtin.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
@@ -86,7 +87,8 @@ namespace ccm
 			}
 
 			const T reference = _internal::gen::pow_gen(base, exp);
-			if constexpr (!std::is_same_v<T, double> && _internal::builtin::has_constexpr_pow<T>)
+			if constexpr (!std::is_same_v<T, double> && _internal::builtin::has_constexpr_pow<T> &&
+						  _internal::support::fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST)
 			{
 				if (_internal::builtin::can_fold(reference, base, exp))
 				{

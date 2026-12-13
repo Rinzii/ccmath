@@ -90,6 +90,8 @@ class PublicCoverage(unittest.TestCase):
         self.assertEqual(off_signature["references"], {})
         with self.assertRaisesRegex(ValueError, "library inventory"):
             reference_signatures([pair, peer, openlibm], None)
+        with self.assertRaisesRegex(ValueError, "library inventory"):
+            reference_signatures([{"variant": "arm_libm"}], None)
         for invalid in ([], ["mpfr", "mpfr"], "mpfr", ["ccmath_public"]):
             with self.subTest(libraries=invalid), self.assertRaisesRegex(ValueError, "library inventory"):
                 timing_libraries({"timing_references": invalid, "comparisons_enabled": True})

@@ -3,4 +3,9 @@
 p = 513*64; n = -564*64; o = 1b52;
 rp = rnd(rnd(p+o)-o); rn = rnd(rnd(n-o)+o);
 dp = rnd(p-rp); dn = rnd(n-rn);
-{ dp in [0,0] /\ dn in [0,0] /\ rnd(dp+0) in [0,0] /\ rnd(dn+0) in [0,0] }
+h = rnd(v); a = rnd(h-32768); b = rnd(h+32768);
+{ h in [-69000,69000] ->
+  dp in [0,0] /\ dn in [0,0] /\ rnd(dp+0) in [0,0] /\ rnd(dn+0) in [0,0] /\
+  (h >= 32768 -> a-(h-32768) in [0,0]) /\
+  (h <= -32768 -> b-(h+32768) in [0,0]) }
+$ h in (-65536,65536);

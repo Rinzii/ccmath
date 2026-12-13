@@ -1,6 +1,5 @@
 #pragma once
 
-#include "ccmath/__internal/predef/has_builtin.hpp"
 #include "ccmath/ccmath.hpp"
 #include "ccmath/math/power/__sqrt/kernel.hpp"
 #include "ccmath/math/power/__sqrt/policy.hpp"
@@ -22,18 +21,16 @@ namespace ccm::showcase::ccmath_path
 		generic_gen,
 		runtime_rt,
 		runtime_simd,
-		runtime_builtin,
 	};
 
 	constexpr std::string_view name(path value) noexcept
 	{
 		switch (value)
 		{
-		case path::public_default : return "public_default";
-		case path::generic_gen	  : return "generic_gen";
-		case path::runtime_rt	  : return "runtime_rt";
-		case path::runtime_simd	  : return "runtime_simd";
-		case path::runtime_builtin: return "runtime_builtin";
+		case path::public_default: return "public_default";
+		case path::generic_gen	 : return "generic_gen";
+		case path::runtime_rt	 : return "runtime_rt";
+		case path::runtime_simd	 : return "runtime_simd";
 		}
 
 		return "unknown";
@@ -61,11 +58,6 @@ namespace ccm::showcase::ccmath_path
 			return path::runtime_simd;
 		}
 
-		if (raw == "runtime_builtin" || raw == "builtin")
-		{
-			return path::runtime_builtin;
-		}
-
 		return std::nullopt;
 	}
 
@@ -83,12 +75,6 @@ namespace ccm::showcase::ccmath_path
 		case path::generic_gen:
 		case path::runtime_rt	 : return {true, {}};
 		case path::runtime_simd	 : return {false, "runtime_simd is unavailable until the SSE2 and NEON layer exists"};
-		case path::runtime_builtin:
-#if CCM_HAS_BUILTIN(__builtin_sqrt) || defined(__builtin_sqrt)
-			return {true, {}};
-#else
-			return {false, "runtime_builtin requires __builtin_sqrt"};
-#endif
 		}
 
 		return {false, "unknown path"};
@@ -102,12 +88,6 @@ namespace ccm::showcase::ccmath_path
 		case path::generic_gen:
 		case path::runtime_rt	 : return {true, {}};
 		case path::runtime_simd	 : return {false, "runtime_simd is unavailable until the SSE2 and NEON layer exists"};
-		case path::runtime_builtin:
-#if CCM_HAS_BUILTIN(__builtin_sin) || defined(__builtin_sin)
-			return {true, {}};
-#else
-			return {false, "runtime_builtin requires __builtin_sin"};
-#endif
 		}
 
 		return {false, "unknown path"};
@@ -122,12 +102,6 @@ namespace ccm::showcase::ccmath_path
 		case path::generic_gen	 : return ccm::_internal::gen::sqrt_gen<double>(input);
 		case path::runtime_rt	 : return ccm::_internal::rt::sqrt_rt<double>(input);
 		case path::runtime_simd	 : return ccm::_internal::gen::sqrt_gen<double>(input);
-		case path::runtime_builtin:
-#if CCM_HAS_BUILTIN(__builtin_sqrt) || defined(__builtin_sqrt)
-			return __builtin_sqrt(input);
-#else
-			return ccm::_internal::gen::sqrt_gen<double>(input);
-#endif
 		}
 
 		return ccm::sqrt(input);
@@ -142,12 +116,6 @@ namespace ccm::showcase::ccmath_path
 		case path::generic_gen	 : return ccm::_internal::gen::sin_gen(input);
 		case path::runtime_rt	 : return ccm::_internal::rt::sin_rt(input);
 		case path::runtime_simd	 : return ccm::_internal::gen::sin_gen(input);
-		case path::runtime_builtin:
-#if CCM_HAS_BUILTIN(__builtin_sin) || defined(__builtin_sin)
-			return __builtin_sin(input);
-#else
-			return ccm::_internal::gen::sin_gen(input);
-#endif
 		}
 
 		return ccm::sin(input);

@@ -31,13 +31,11 @@ CCMATH_PATHS = {
         ("ccmath/generic_gen", "constexpr", '#include "ccmath/math/power/__sqrt/kernel.hpp"', "ccm::_internal::gen::sqrt_gen<double>({x})"),
         ("ccmath/runtime_rt", "runtime", '#include "ccmath/math/power/__sqrt/policy.hpp"', "ccm::_internal::rt::sqrt_rt<double>({x})"),
         # TODO: add the runtime_simd row back once the SSE2 and NEON layer exists.
-        ("ccmath/runtime_builtin", "runtime", '#include <cmath>', "__builtin_sqrt({x})"),
     ],
     "sin": [
         ("ccmath/public_default", "constexpr", '#include "ccmath/math/trig/sin.hpp"', "ccm::sin({x})"),
         ("ccmath/generic_gen", "constexpr", '#include "ccmath/math/trig/__sin/kernel.hpp"', "ccm::_internal::gen::sin_gen({x})"),
         ("ccmath/runtime_rt", "runtime", '#include "ccmath/math/trig/__sin/policy.hpp"', "ccm::_internal::rt::sin_rt({x})"),
-        ("ccmath/runtime_builtin", "runtime", '#include <cmath>', "__builtin_sin({x})"),
     ],
 }
 
@@ -46,7 +44,6 @@ GCEM_BACKENDS = {
     "sin": ('gcem', 'constexpr', '#include "gcem.hpp"', "gcem::sin({x})"),
 }
 CONSTANT_BASELINE = "ccmath/public_default"
-GCEM_COMPILE_LIMIT = 1.25
 
 
 def cxx_compiler() -> str:
@@ -148,12 +145,6 @@ def run(function: str, out_dir: Path, gcem_include: Path | None) -> list[dict]:
                 **measurements[-1],
                 "compile_seconds": fmean(sample["compile_seconds"] for sample in measurements),
             }
-
-        baseline = metrics[CONSTANT_BASELINE]
-        gcem = metrics["gcem"]
-        if (not baseline["compile_ok"] or not gcem["compile_ok"]
-                or gcem["compile_seconds"] > GCEM_COMPILE_LIMIT * baseline["compile_seconds"]):
-            del probes["gcem"]
 
     rows = []
     for label, (evaluation, src, obj) in probes.items():

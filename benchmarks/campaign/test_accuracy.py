@@ -455,6 +455,9 @@ class CoverageTest(unittest.TestCase):
         self.model["timing_references"] = ["gcem"]
         with self.assertRaisesRegex(ValueError, "Undeclared"):
             self.check()
+        self.model["cases"][0]["variant"] = "arm_libm"
+        with self.assertRaisesRegex(ValueError, "Undeclared arm_libm"):
+            self.check()
         self.model.update(timing_references=[], comparisons_enabled=False)
         with self.assertRaisesRegex(ValueError, "CCMath-only"):
             self.check()

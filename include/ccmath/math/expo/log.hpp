@@ -10,10 +10,8 @@
 
 #pragma once
 
-#include "ccmath/__internal/config/compiler.hpp"
 #include "ccmath/__internal/predef/unlikely.hpp"
 #include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/fp/directional_rounding_utils.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/compare/__isnan/kernel.hpp"
 #include "ccmath/math/expo/__log/builtin.hpp"
@@ -45,16 +43,7 @@ namespace ccm
 		// If the argument is 1, exact zero is returned.
 		if (num == static_cast<T>(1))
 		{
-			if (_internal::support::is_constant_evaluated())
-			{
-				return static_cast<T>(0);
-			}
-
-#if defined(CCMATH_COMPILER_APPLE_CLANG) || (defined(_MSC_VER) && !defined(__clang__))
-			return _internal::support::fp::signed_zero_for_current_mode<T>();
-#else
 			return static_cast<T>(0);
-#endif
 		}
 
 		// If the argument is ±0, -∞ is returned.

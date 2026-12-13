@@ -21,12 +21,15 @@
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/__internal/support/type_traits.hpp"
 
-#include <array>
 #include <climits>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <type_traits>
+
+#ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT80
+	#include <array>
+#endif
 
 #if defined(_MSC_VER) && !defined(__clang__)
 	#include <cstdlib>

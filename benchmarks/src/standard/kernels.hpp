@@ -58,13 +58,13 @@ namespace ccm::bench::standard
 												 external::Provider::musl,
 												 external::Provider::llvm_libc,
 												 external::Provider::glibc_libm,
-												 external::Provider::core_math};
+												 external::Provider::core_math,
+												 external::Provider::arm_libm};
 	inline constexpr std::array header_variants{
 		"boost_math",
 	#ifdef CCM_BENCH_HAS_GCEM
 		"gcem",
 	#endif
-		"ccmath_builtin",
 		"ccmath_generic",
 	};
 #endif

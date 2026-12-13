@@ -7,12 +7,6 @@ target_include_directories(ccm_pow_bench_kernels PRIVATE "${CMAKE_CURRENT_SOURCE
 target_compile_features(ccm_pow_bench_kernels PRIVATE cxx_std_23)
 set_property(TARGET ccm_pow_bench_kernels PROPERTY INTERPROCEDURAL_OPTIMIZATION OFF)
 
-if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-  set(scalar_flags -fno-tree-vectorize -fno-tree-slp-vectorize)
-else ()
-  set(scalar_flags -fno-vectorize -fno-slp-vectorize)
-endif ()
-
 if (CCM_BENCHMARK_COMPARISONS AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
   find_library(pow_mvec mvec)
 endif ()
@@ -52,7 +46,7 @@ function(pow_kernel name category implementation)
     target_compile_definitions(${target} PRIVATE CCM_POW_NAMESPACE=${name}_batch
       CCM_POW_${implementation} $<$<BOOL:${K_RUNTIME}>:CCM_POW_RUNTIME> $<$<BOOL:${K_FIXED}>:CCM_POW_FIXED>)
     set_property(TARGET ${target} PROPERTY INTERPROCEDURAL_OPTIMIZATION OFF)
-    target_compile_options(${target} PRIVATE -O3 -fno-lto -fno-fast-math -fno-omit-frame-pointer ${scalar_flags} -ffp-contract=off)
+    target_compile_options(${target} PRIVATE ${pow_compile_options})
 
     if (K_DEPENDENCY)
       target_include_directories(${target} SYSTEM PRIVATE "${${K_DEPENDENCY}_include}")

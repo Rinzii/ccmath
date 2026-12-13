@@ -309,8 +309,16 @@ namespace ccm::_internal::types
 					}
 					else if (underflow)
 					{
-						support::fenv::set_errno_if_required(ERANGE);
-						excepts |= CCM_FE_UNDERFLOW;
+						const bool normal = FPBits(result).is_normal();
+						if (!normal)
+						{
+							support::fenv::set_errno_if_required(ERANGE);
+						}
+
+						if (!normal || !round || rounding_direction(mantissa, EXTRA_FRACTION_LEN, sign) <= 0)
+						{
+							excepts |= CCM_FE_UNDERFLOW;
+						}
 					}
 
 					support::fenv::raise_except_if_required(excepts);

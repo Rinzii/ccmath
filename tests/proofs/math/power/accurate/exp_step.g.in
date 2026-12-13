@@ -3,14 +3,16 @@
 x=rnd(xx); l=rnd(ll); b=rnd(bb); q=rnd(qq); c=rnd(cc); k=rnd(kk);
 m=rnd(x*b); e=rnd(x*b-m); t1=rnd(x*q+e); t2=rnd(l*b+t1);
 h=rnd(c+m); t=rnd(h-c); w=rnd(m-t);
-f=rnd(k+t2); g=rnd(w+f); hi=rnd(h+g); v=rnd(hi-h); lo=rnd(g-v);
+f=rnd(k+t2); g=rnd(w+f);
+fused=rnd(x*b+c); tail=(c+k)+(x+l)*b;
 P=(c+k)+(x+l)*(b+q);
 { x in [-0.501,0.501] /\ l in [-1b-52,1b-52] /\ b in [-@B@,@B@] /\ q in [-@Q@,@Q@] /\
   c in [@C@,@C@] /\ k in [@K@,@K@] ->
-  hi in [@hmin@,@H@] /\ lo in [-@L@,@L@] /\ hi+lo-P in [-@E@,@E@] }
+  h in [@hmin@,@H@] /\ g in [-@L@,@L@] /\ h+g-P in [-@E@,@E@] /\
+  fused in [@hmin@,@H@] /\ fused-tail in [-@L@,@L@] /\ h-tail in [-@L@,@L@] }
+fused-tail -> (fused-(x*b+c))-k-l*b;
+h-tail -> (h-(c+m))+(m-x*b)-k-l*b;
 h-c -> m+(h-(c+m));
 m-t -> -((h-(c+m))+(t-(h-c)));
-hi-h -> g+(hi-(h+g));
-g-v -> -((hi-(h+g))+(v-(hi-h)));
-hi+lo-P -> (lo-(g-v))-(v-(hi-h))+(g-(w+f))+(f-(k+t2))+(w-(m-t))-(t-(h-c))
+h+g-P -> (g-(w+f))+(f-(k+t2))+(w-(m-t))-(t-(h-c))
         +(t2-(l*b+t1))+(t1-(x*q+e))+(e-(x*b-m))-l*q;
