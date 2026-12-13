@@ -1,0 +1,4 @@
+sources:
+  "@VERSION@":
+    url: "https://github.com/Rinzii/ccmath/releases/download/v@VERSION@/ccmath-@VERSION@.tar.gz"
+    sha256: "@ARCHIVE_SHA256@"

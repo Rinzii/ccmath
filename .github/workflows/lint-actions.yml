@@ -24,7 +24,9 @@ jobs:
           persist-credentials: false
 
       - name: Test CI scripts
-        run: python3 -m unittest discover -s .github/ci -p 'test_*.py'
+        run: |
+          python3 -m unittest discover -s .github/ci -p 'test_*.py'
+          node --test .github/ci/test_release.cjs
 
       - name: Run actionlint
         run: |

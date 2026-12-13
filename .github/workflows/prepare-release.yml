@@ -1,0 +1,146 @@
+name: Prepare release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version, e.g. v0.4.0
+        type: string
+        required: true
+      create_draft:
+        description: Create a draft GitHub release
+        type: boolean
+        default: true
+      promote:
+        description: Promote the approved candidate and create the annotated release tag
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    if: ${{ !github.event.deleted }}
+    uses: ./.github/workflows/release-assets.yml
+    with:
+      version: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
+
+  draft:
+    needs: prepare
+    if: github.event_name == 'push' || inputs.create_draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: read
+    concurrency: ccmath-release-${{ needs.prepare.outputs.version }}
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/ci/release.cjs
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ccmath-${{ needs.prepare.outputs.version }}-assets
+          path: assets
+
+      - name: Verify downloaded archives
+        working-directory: assets
+        run: sha256sum --strict --check SHA256SUMS
+
+      - name: Prepare draft release notes and attach verified assets
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        env:
+          TAG: v${{ needs.prepare.outputs.version }}
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+          PROMOTE: ${{ inputs.promote }}
+        with:
+          script: |
+            const fs = require('node:fs')
+            const { prepareStable } = require('./.github/ci/release.cjs')
+
+            const { TAG, COMMIT } = process.env
+
+            function groupChanges(body) {
+              const lines = body.replaceAll('\r\n', '\n').split('\n')
+              const start = lines.indexOf("## What's Changed")
+              if (start < 0) return body
+
+              const types = ['New features', 'Bug fixes', 'Performance improvements']
+              const hints = [
+                ['New features', ['feat', 'feature']],
+                ['Bug fixes', ['bugfix']],
+                ['Performance improvements', ['perf', 'performance', 'optimize', 'optimise', 'speedup']],
+                ['Build system changes', ['build', 'ci', 'cmake', 'meson', 'premake', 'bazel', 'packaging']],
+                ['Benchmarks and tooling', ['benchmark', 'benchmarks', 'benchmarking', 'codspeed', 'bencher']],
+                ['Documentation', ['doc', 'docs', 'documentation', 'doxygen', 'readthedocs', 'citations']],
+                ['Tests', ['test', 'tests']],
+                ['Maintenance', ['refactor', 'cleanup', 'chore']],
+                ['Other changes', []]
+              ]
+
+              const words = new Intl.Segmenter('en', { granularity: 'word' })
+              function categoryFor(line, section) {
+                if (types.includes(section)) return section
+
+                const title = line.slice(2).split(' by @')[0].toLowerCase()
+                const terms = new Set(Array.from(words.segment(title), word => word.segment))
+                const hint = hints.find(([, keywords]) => keywords.some(keyword => terms.has(keyword)))
+                if (hint) return hint[0]
+
+                const [verb] = terms
+                if (['fix', 'fixes', 'correct', 'resolve', 'preserve', 'restore'].includes(verb)) return 'Bug fixes'
+
+                if (['add', 'implement', 'introduce'].includes(verb)) return 'New features'
+
+                return section
+              }
+
+              let section = 'Other changes'
+              let end = start + 1
+              const sections = new Map(hints.map(([name]) => [name, []]))
+              for (; end < lines.length; end++) {
+                const line = lines[end]
+                if (!line.trim()) continue
+
+                if (line.startsWith('### ')) {
+                  section = line.slice(4)
+                  if (!sections.has(section)) return body
+                } else if (line.startsWith('* ') || line.startsWith('- ')) {
+                  sections.get(categoryFor(line, section)).push(line)
+                } else {
+                  break
+                }
+              }
+
+              const grouped = [...sections]
+                .filter(([, entries]) => entries.length)
+                .map(([name, entries]) => [`### ${name}`, '', ...entries].join('\n'))
+              if (!grouped.length) return body
+
+              lines.splice(start + 1, end - start - 1, '', grouped.join('\n\n'), '')
+              return lines.join('\n')
+            }
+
+            const assets = new Map(fs.readdirSync('assets').map(name => [name, fs.readFileSync(`assets/${name}`)]))
+            const release = await prepareStable({
+              github, repo: context.repo, version: TAG.slice(1), commit: COMMIT, assets, groupChanges,
+              branch: process.env.GITHUB_REF_TYPE === 'branch' ? process.env.GITHUB_REF_NAME : '',
+              fromTag: context.eventName === 'push',
+              promote: process.env.PROMOTE === 'true'
+            })
+
+            await core.summary.addLink(`Review CCMath ${TAG}`, release.html_url).write()

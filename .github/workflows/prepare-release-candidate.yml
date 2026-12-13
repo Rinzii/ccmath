@@ -1,0 +1,74 @@
+name: Prepare release candidate
+run-name: ${{ inputs.create_refs && 'Prepare' || 'Preview' }} ${{ inputs.version }}-rc.${{ inputs.number }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Target release, e.g. v0.4.0
+        type: string
+        required: true
+      number:
+        description: Candidate number
+        type: string
+        required: true
+        default: '1'
+      create_refs:
+        description: Create branches and tag
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    uses: ./.github/workflows/release-assets.yml
+    with:
+      version: ${{ inputs.version }}
+
+  review:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: read
+    concurrency: ccmath-release-${{ needs.prepare.outputs.version }}
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/ci/release.cjs
+            /CMakeLists.txt
+
+      - name: Prepare candidate review
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+          NUMBER: ${{ inputs.number }}
+          CREATE_REFS: ${{ inputs.create_refs }}
+        with:
+          script: |
+            const { readFileSync } = require('node:fs')
+            const { prepareCandidate } = require('./.github/ci/release.cjs')
+            const { VERSION, COMMIT, NUMBER, CREATE_REFS } = process.env
+            const project = readFileSync('CMakeLists.txt', 'utf8').split('\n')
+            if (!project.includes(`set(CCMATH_BUILD_VERSION ${VERSION})`)) {
+              throw new Error(`Update the project version to ${VERSION} before cutting a candidate`)
+            }
+
+            const summary = await prepareCandidate({
+              github, repo: context.repo, version: VERSION, number: NUMBER, commit: COMMIT,
+              branch: process.env.GITHUB_REF_TYPE === 'branch' ? process.env.GITHUB_REF_NAME : '',
+              createRefs: CREATE_REFS === 'true'
+            })
+            await core.summary.addRaw(summary).write()

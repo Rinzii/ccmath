@@ -1,0 +1,20 @@
+changelog:
+  categories:
+    - title: New features
+      labels: ["T: New Feature"]
+    - title: Bug fixes
+      labels: ["T: Bugfix"]
+    - title: Performance improvements
+      labels: ["T: Performance"]
+    - title: Build system changes
+      labels: ["A: Build"]
+    - title: Benchmarks and tooling
+      labels: ["A: Tooling"]
+    - title: Documentation
+      labels: ["T: Documentation"]
+    - title: Tests
+      labels: ["T: Tests"]
+    - title: Maintenance
+      labels: ["T: Cleanup", "T: Refactor", "T: Chore"]
+    - title: Other changes
+      labels: ["*"]
