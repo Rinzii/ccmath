@@ -1,0 +1,9 @@
+{
+    "integrity": "@ARCHIVE_SRI@",
+    "strip_prefix": "ccmath-@VERSION@",
+    "url": "https://github.com/Rinzii/ccmath/releases/download/v@VERSION@/ccmath-@VERSION@.tar.gz",
+    "overlay": {
+        "BUILD.bazel": "@BUILD_SRI@",
+        "bcr_test/ccmath_test.cpp": "@TEST_SRI@"
+    }
+}
