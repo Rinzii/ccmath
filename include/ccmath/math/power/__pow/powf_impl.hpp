@@ -188,8 +188,7 @@ namespace ccm::_internal::gen::impl
 		{
 			const support::fp::FPBits<double> bits(value);
 			const double magnitude = bits.abs().get_val();
-			if (CCM_UNLIKELY(magnitude < 0x1p-126 || magnitude > 0x1.fffffep127) ||
-				(support::is_constant_evaluated() && support::fenv::constant_eval_rounding_mode() != CCM_FE_TONEAREST))
+			if (CCM_UNLIKELY(magnitude < 0x1p-126 || magnitude > 0x1.fffffep127) || pow_kernel_detail::uses_directed_constexpr_rounding())
 			{
 				return DyadicFloat<64>(value).generic_as<float, Signal>();
 			}
@@ -316,20 +315,19 @@ namespace ccm::_internal::gen::impl
 
 			if (CCM_UNLIKELY(((x_u & 0x801f'ffffU) == 0) || x_u >= 0x7f80'0000U || x_u < 0x0080'0000U))
 			{
-				const bool native_rounding = !support::is_constant_evaluated() || support::fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST;
 				switch (x_u)
 				{
 				case 0x3f80'0000: // x = 1.0f
 					return 1.0F;
 				case 0x4000'0000: // x = 2.0f
-					if (native_rounding && (y >= -126.0F || is_integer(y)))
+					if (!pow_kernel_detail::uses_directed_constexpr_rounding() && (y >= -126.0F || is_integer(y)))
 					{
 						return _internal::exp2_float(y);
 					}
 
 					break;
 				case 0x4120'0000: // x = 10.0f
-					if (native_rounding && y >= -37.0F && y <= 38.0F)
+					if (!pow_kernel_detail::uses_directed_constexpr_rounding() && y >= -37.0F && y <= 38.0F)
 					{
 						return support::helpers::exp10_float(y);
 					}

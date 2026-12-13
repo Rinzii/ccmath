@@ -116,9 +116,14 @@ namespace ccm::_internal::gen::impl
 				return p;
 			}
 
+			[[nodiscard]] constexpr bool uses_directed_constexpr_rounding() noexcept
+			{
+				return support::is_constant_evaluated() && support::fenv::constant_eval_rounding_mode() != CCM_FE_TONEAREST;
+			}
+
 			[[nodiscard]] constexpr double round_pair(const types::DoubleDouble & value) noexcept
 			{
-				if (support::is_constant_evaluated() && support::fenv::constant_eval_rounding_mode() != CCM_FE_TONEAREST)
+				if (uses_directed_constexpr_rounding())
 				{
 					return types::exact_fma(1.0, value.hi, value.lo);
 				}
@@ -494,7 +499,7 @@ namespace ccm::_internal::gen::impl
 				}
 
 				// Directed constexpr rounding needs refinement even when the low word is zero.
-				if (divisor.lo == 0.0 && (!support::is_constant_evaluated() || support::fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST))
+				if (divisor.lo == 0.0 && !pow_kernel_detail::uses_directed_constexpr_rounding())
 				{
 					return r0;
 				}
@@ -1434,7 +1439,7 @@ namespace ccm::_internal::gen::impl
 
 				// Dividing the original signed operand avoids a second rounding at the subnormal boundary.
 				double r = 1.0 / base_bits.get_val();
-				if (support::is_constant_evaluated() && support::fenv::constant_eval_rounding_mode() != CCM_FE_TONEAREST)
+				if (pow_kernel_detail::uses_directed_constexpr_rounding())
 				{
 					int mode = support::fenv::get_rounding_mode();
 					if (base_bits.is_neg() && (mode == CCM_FE_UPWARD || mode == CCM_FE_DOWNWARD))
@@ -1460,7 +1465,7 @@ namespace ccm::_internal::gen::impl
 			{
 				// Multiply on the subnormal grid rather than scaling a rounded normal product.
 				double r = base * base;
-				if (support::is_constant_evaluated() && support::fenv::constant_eval_rounding_mode() != CCM_FE_TONEAREST)
+				if (pow_kernel_detail::uses_directed_constexpr_rounding())
 				{
 					r = pow_int_detail::round_small_dyadic<2, 1>(base_bits.get_explicit_mantissa(), base_bits.get_explicit_exponent(), 2, 1, r);
 				}

@@ -20,6 +20,8 @@ int main()
 	static_assert(ccm::powf(5.0F, -2.0F) == (upward ? 0x1.47ae16p-5F : 0x1.47ae14p-5F));
 	static_assert(ccm::powf(-3.0F, -1.0F) == (downward ? -0x1.555556p-2F : -0x1.555554p-2F));
 	static_assert(ccm::powf(3.0F, 0.5F) == (upward ? 0x1.bb67bp+0F : 0x1.bb67aep+0F));
+	static_assert(ccm::powf(2.0F, 0.25F) == (upward ? 0x1.306fe2p0F : 0x1.306fep0F));
+	static_assert(ccm::powf(10.0F, 0.25F) == (upward ? 0x1.c73d52p0F : 0x1.c73d5p0F));
 	static_assert(ccm::powf(1.5F, -0x1p-100F) == (upward ? 1.0F : 0x1.fffffep-1F));
 	static_assert(ccm::powf(0x1.000002p0F, 2.0F) == (upward ? 0x1.000006p0F : 0x1.000004p0F));
 	static_assert(ccm::powf(-0x1.042f8p0F, 99.0F) == (downward ? -0x1.3ec14cp2F : -0x1.3ec14ap2F));
@@ -37,5 +39,6 @@ int main()
 	static_assert(Bits{ccm::pow(0x1.44p-854, 1.25)}.uintval() == (upward ? 0x7aU : 0x79U));
 #endif
 
-	return 0;
+	volatile float exponent = 0.25F;
+	return ccm::_internal::gen::pow_gen(2.0F, exponent) == 0x1.306fep0F && ccm::_internal::gen::pow_gen(10.0F, exponent) == 0x1.c73d52p0F ? 0 : 1;
 }
