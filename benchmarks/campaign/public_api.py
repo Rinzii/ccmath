@@ -7,6 +7,8 @@ from tempfile import TemporaryFile
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "benchmarks" / "src" / "standard"))
+from native_kernels import PROVIDERS as NATIVE_LIBRARIES
 
 
 def public_headers(include):
@@ -95,7 +97,7 @@ def check_math_scope(records):
 
 def reference_signatures(cases, libraries):
     if libraries is None:
-        if any("references" in case or case["variant"] in {"mpfr", "amd_libm", "openlibm"} for case in cases):
+        if any("references" in case or case["variant"] in ("mpfr", *NATIVE_LIBRARIES) for case in cases):
             raise ValueError("Missing timing reference library inventory")
         return None
     expected = set(libraries)

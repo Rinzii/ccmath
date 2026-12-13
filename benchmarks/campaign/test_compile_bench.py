@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from compile_bench import BUILTIN_UNAVAILABLE, FLAGS, ROOT, common_inputs, hard_inputs, main, measure, probe_modes, render_source, report, workloads
+from compile_bench import FLAGS, ROOT, common_inputs, hard_inputs, main, measure, probe_modes, render_source, report, workloads
 
 
 class CompileBenchmarks(unittest.TestCase):
@@ -132,58 +132,44 @@ class CompileBenchmarks(unittest.TestCase):
                     control,
                     gcem.removeprefix('#include "gcem.hpp"\n\n').replace("return gcem::pow(x, y);", expression))
 
-    def test_direct_probes_use_the_matching_ccmath_path_and_promote_mixed_pow(self):
+    def test_direct_probes_use_generic_and_promote_mixed_pow(self):
         row = next(row for row in workloads("ccm::pow") if row["inputs"] == ["f64", "f32"])
-        paths = (
-            ("runtime", "ccmath_generic", "kernel", "gen::pow_gen"),
-            ("constant-init", "ccmath_generic", "kernel", "gen::pow_gen"),
-            ("runtime", "ccmath_builtin", "builtin", "builtin::pow_rt"),
-            ("constant-init", "ccmath_builtin", "builtin", "builtin::pow_ct"),
-        )
-        for mode, implementation, header, call in paths:
-            with self.subTest(mode=mode, implementation=implementation):
-                source = render_source(row, mode, 8, implementation)
-                self.assertIn(f'#include "ccmath/math/power/__pow/{header}.hpp"', source)
-                self.assertIn(f"return ccm::_internal::{call}(x, static_cast<double>(y));", source)
+        for mode in ("runtime", "constant-init"):
+            with self.subTest(mode=mode):
+                source = render_source(row, mode, 8, "ccmath_generic")
+                self.assertIn('#include "ccmath/math/power/__pow/kernel.hpp"', source)
+                self.assertIn("return ccm::_internal::gen::pow_gen(x, static_cast<double>(y));", source)
                 self.assertNotIn("return ccm::pow(", source)
 
-    def test_direct_compile_report_retains_peers_and_omits_failed_builtin(self):
-        def compile_variant(command):
-            if command[-1].endswith("-constant-init-ccmath_builtin.o"):
-                diagnostic = f"probe.cpp:12: error: static assertion failed: {BUILTIN_UNAVAILABLE}"
-                raise subprocess.CalledProcessError(1, command, stderr=diagnostic)
+                with self.assertRaises(ValueError):
+                    render_source(row, mode, 8, "ccmath_builtin")
 
-            return 100
-
+    def test_direct_compile_report_alternates_generic_peer_and_control(self):
         row = next(workloads("ccm::sin"))
-        with patch("compile_bench.compile_once", side_effect=compile_variant):
+        with patch("compile_bench.compile_once", return_value=100) as compile_call:
             with redirect_stdout(StringIO()) as diagnostic:
-                benchmarks = measure([row], probe_modes("all", "common"), "c++", "c++ 1", 8, 2,
+                benchmarks = measure([row], probe_modes("all", "all"), "c++", "c++ 1", 8, 2,
                                      Path("gcem"), direct_ccmath_paths=True)
 
-        self.assertEqual(list(benchmarks), ["compile/runtime/sin", "compile/constant-init/sin"])
-        implementations = [[entry["parameters"]["implementation"] for entry in entries]
-                           for entries in benchmarks.values()]
-        self.assertEqual(implementations, [
-            ["ccmath_generic", "ccmath_builtin", "gcem", "control"],
-            ["ccmath_generic", "gcem", "control"],
-        ])
-        self.assertIn("CCMath Builtin omitted", diagnostic.getvalue())
+        self.assertEqual(list(benchmarks), ["compile/runtime/sin", "compile/constant-init/sin", "compile/constant-init/sin_hard"])
+
+        implementations = ["ccmath_generic", "gcem", "control"]
+        for entries in benchmarks.values():
+            self.assertEqual([entry["parameters"]["implementation"] for entry in entries], implementations)
+
+        probes = [f"{case}-{impl}.o" for case in ("sin-runtime", "sin-constant-init", "sin_hard-constant-init")
+                  for impl in implementations]
+        self.assertEqual([Path(call.args[0][-1]).name for call in compile_call.call_args_list], probes + probes[::-1] + probes)
         self.assertIn("CCMath Generic (1.000x", diagnostic.getvalue())
 
-    def test_unrelated_builtin_compile_failure_is_propagated(self):
-        def compile_variant(command):
-            if command[-1].endswith("-ccmath_builtin.o"):
-                diagnostic = f'probe.cpp:12: error: invalid syntax\n   | static_assert(, "{BUILTIN_UNAVAILABLE}");'
-                raise subprocess.CalledProcessError(1, command, stderr=diagnostic)
-
-            return 100
-
+    def test_generic_compile_failure_is_propagated(self):
         row = next(workloads("ccm::sin"))
-        with patch("compile_bench.compile_once", side_effect=compile_variant):
+        error = subprocess.CalledProcessError(1, ["c++"], stderr="probe.cpp:12: error: invalid syntax")
+        with patch("compile_bench.compile_once", side_effect=error):
             with redirect_stderr(StringIO()) as diagnostics, self.assertRaises(subprocess.CalledProcessError):
                 measure([row], probe_modes("runtime", "common"), "c++", "c++ 1", 8, 2, None,
                         direct_ccmath_paths=True)
+
         self.assertIn("error: invalid syntax", diagnostics.getvalue())
 
     def test_failed_gcem_compile_is_omitted_from_the_hard_report(self):
@@ -203,3 +189,22 @@ class CompileBenchmarks(unittest.TestCase):
         self.assertEqual([entry["parameters"]["implementation"] for entry in benchmarks[name]], ["ccmath", "control"])
         self.assertEqual(compile_call.call_count, 7)
         self.assertIn("GCEM omitted", diagnostic.getvalue())
+
+    def test_gcem_crash_or_failure_after_warmup_aborts_measurement(self):
+        row = next(workloads("ccm::sin"))
+        for failure, status in ((1, -9), (2, 1), (3, 1)):
+            attempts = 0
+
+            def compile_variant(command):
+                nonlocal attempts
+                if command[-1].endswith("-gcem.o"):
+                    attempts += 1
+                    if attempts == failure:
+                        raise subprocess.CalledProcessError(status, command)
+
+                return 100
+
+            with self.subTest(failure=failure), patch("compile_bench.compile_once", side_effect=compile_variant):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    measure([row], probe_modes("constant-init", "common"), "clang++-18", "clang++-18 18.1.3",
+                            64, 2, Path("gcem"), direct_ccmath_paths=True)

@@ -9,7 +9,7 @@
 #endif
 
 #if defined(CCM_BENCH_OPENLIBM_PATH) || defined(CCM_BENCH_AOCL_PATH) || defined(CCM_BENCH_INTEL_LIBM_PATH) || defined(CCM_BENCH_MUSL_PATH) ||                  \
-	defined(CCM_BENCH_LLVM_LIBC_PATH) || defined(CCM_BENCH_CORE_MATH_PATH) || defined(CCM_BENCH_USE_GLIBC_LIBM)
+	defined(CCM_BENCH_LLVM_LIBC_PATH) || defined(CCM_BENCH_CORE_MATH_PATH) || defined(CCM_BENCH_USE_GLIBC_LIBM) || defined(CCM_BENCH_ARM_LIBM_PATH)
 	#define CCM_BENCH_EXTERNAL_LIBM_LOADING
 	#include <dlfcn.h>
 	#include <sys/stat.h>
@@ -25,7 +25,8 @@ namespace ccm::bench::external
 		musl,
 		glibc_libm,
 		llvm_libc,
-		core_math
+		core_math,
+		arm_libm
 	};
 
 	inline const char * name(Provider provider)
@@ -39,6 +40,7 @@ namespace ccm::bench::external
 		case Provider::glibc_libm: return "glibc_libm";
 		case Provider::llvm_libc : return "llvm_libc";
 		case Provider::core_math : return "core_math";
+		case Provider::arm_libm	 : return "arm_libm";
 		}
 		return "";
 	}
@@ -104,6 +106,12 @@ namespace ccm::bench::external
 			if (provider == Provider::core_math)
 			{
 				m_path = CCM_BENCH_CORE_MATH_PATH;
+			}
+#endif
+#if defined(CCM_BENCH_ARM_LIBM_PATH)
+			if (provider == Provider::arm_libm)
+			{
+				m_path = CCM_BENCH_ARM_LIBM_PATH;
 			}
 #endif
 
@@ -264,6 +272,12 @@ namespace ccm::bench::external
 		{
 			static const Library core_math{Provider::core_math};
 			return core_math;
+		}
+
+		if (provider == Provider::arm_libm)
+		{
+			static const Library arm_libm{Provider::arm_libm};
+			return arm_libm;
 		}
 
 		static const Library aocl{Provider::aocl};

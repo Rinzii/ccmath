@@ -13,7 +13,6 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.colors import Normalize, SymLogNorm
 from matplotlib.text import Text
 from matplotlib.ticker import FuncFormatter, MaxNLocator
@@ -25,18 +24,18 @@ from public_api import expected_coverage
 VARIANTS = {
     "ccmath_generic": "CCMath generic (constant)", "ccmath_old": "Baseline reference (generic)",
     "ccmath_improved": "Comparison reference (generic)", "gcem": "GCEM", "boost_math": "Boost.Math",
-    "mpfr": "MPFR", "amd_libm": "AMD LibM", "openlibm": "OpenLibm",
-    "ccmath_builtin": "CCMath compiler builtin", "intel_libm": "Intel DPC++ LibM", "musl": "musl",
+    "mpfr": "MPFR", "amd_libm": "AMD LibM", "arm_libm": "Arm Optimized Routines", "openlibm": "OpenLibm",
+    "intel_libm": "Intel DPC++ LibM", "musl": "musl",
     "llvm_libc": "LLVM libc", "glibc_libm": "GNU libm", "core_math": "CORE-MATH",
-    "std": "Standard library", "builtin": "Compiler builtin",
+    "std": "Standard library",
     "libmvec_sse2": "libmvec SSE2", "libmvec_avx2": "libmvec AVX2",
     "libmvec_avx512": "libmvec AVX-512", "auto_noerrno": "Auto, no math errno",
     "auto_fast": "Auto, fast math", "add_control": "Addition control",
     "boost_integer": "Boost.Math integer", "gcem_integer": "GCEM integer",
     "multiply": "Multiplication chain",
 }
-CCMATH_PATHS = ("ccmath_builtin", "ccmath_generic")
-HIDDEN_VARIANTS = {"ccmath_public", "ccmath_improved_public"}
+CCMATH_PATHS = ("ccmath_generic",)
+HIDDEN_VARIANTS = {"ccmath_public", "ccmath_improved_public", "ccmath_builtin", "builtin"}
 WORKLOADS = {
     "ordinary": "Ordinary powers", "large_exponents": "Large exponents",
     "wide_range": "Wide range", "integer_exponents": "Runtime integer-valued exponents",
@@ -211,7 +210,7 @@ def load_campaign(directory):
     return campaign
 
 
-def frame(campaign, title, subtitle, rows=1, columns=1, **options):
+def frame(campaign, title, subtitle, rows=1, columns=1, group=None, **options):
     plan, host = campaign["plan"], campaign["host"]
     compiler = str(host["compiler"]).splitlines()[0]
     blocks = "1 block" if plan["blocks"] == 1 else f"{plan['blocks']} blocks"
@@ -219,6 +218,10 @@ def frame(campaign, title, subtitle, rows=1, columns=1, **options):
     fig.get_layout_engine().set(rect=(0.029, 0.11, 0.942, 0.75), h_pad=0.10, w_pad=0.14)
     if profile := campaign.get("input_profile"):
         title = f"{profile}: {title}"
+
+    if group is not None:
+        symbol = next((t["symbol"] for t in group["timings"] if t.get("symbol")), "")
+        fig.set_label(f"{profile}: {symbol}" if profile and symbol else symbol)
 
     fig.text(0.038, 0.935, title, fontsize=18.5, weight="bold", color=INK)
     fig.text(0.038, 0.894, subtitle, fontsize=8.5, color=MUTED)
@@ -311,10 +314,10 @@ def estimates(campaign, campaigns, group, *, slow=False):
     if slow:
         subtitle += " Times at least 10x the matching CCMath time, on a separate scale."
     elif timing_panel(group, slow=True):
-        subtitle += " Peers at 10x the CCMath time or higher appear on the next page."
+        subtitle += " Peers at 10x the CCMath time or higher appear in the next chart."
 
     contrasts = [] if slow else group["contrasts"]
-    fig, axes = frame(campaign, signature(campaign, group), subtitle, columns=2 if contrasts else 1)
+    fig, axes = frame(campaign, signature(campaign, group), subtitle, columns=2 if contrasts else 1, group=group)
     ax = axes[0, 0]
     timings = timing_panel(group, slow)
     ax.set_yticks(range(len(timings)), [variant_name(group, t["implementation"]) for t in timings])
@@ -367,7 +370,7 @@ def chronological(campaign, group):
         rows = math.ceil(len(selected) / columns)
         title = f"Measurement blocks for {signature(campaign, group)}"
         subtitle = "Lower is better. Dashed lines mark the mean across blocks."
-        fig, axes = frame(campaign, title, subtitle, rows, columns, sharex=True)
+        fig, axes = frame(campaign, title, subtitle, rows, columns, group=group, sharex=True)
         for ax, timing in zip(axes.flat, selected):
             points = campaign["series"][group["id"], timing["implementation"]]
             block_ids, elapsed = zip(*points)
@@ -911,12 +914,16 @@ def render(directories, output, workloads=(), symbols=()):
     with tempfile.TemporaryDirectory(dir=output.parent) as scratch:
         figures = Path(scratch) / "figures"
         figures.mkdir()
-        report = figures / "benchmarks.pdf"
+        report = figures / "benchmarks.md"
+        contents = []
+        sections = []
+        previous_symbol = ""
+        back_to_top = "[Back to top](#ccmath-benchmarks)"
         manifest = {"matplotlib": matplotlib.__version__, "numpy": np.__version__, "png_dpi": 180,
-                    "sources": [c["source_hashes"] for c in campaigns], "pages": []}
-        with plt.rc_context({"font.family": "DejaVu Sans", "pdf.fonttype": 42, "font.size": 10,
+                    "sources": [c["source_hashes"] for c in campaigns], "pages": [], "markdown": None}
+        with plt.rc_context({"font.family": "DejaVu Sans", "font.size": 10,
                              "text.color": INK, "axes.labelcolor": MUTED, "xtick.color": MUTED,
-                             "ytick.color": INK, "axes.titlepad": 9}), PdfPages(report) as pdf:
+                             "ytick.color": INK, "axes.titlepad": 9}):
             for index, campaign in enumerate(campaigns):
                 for kind, fig in pages(campaign, campaigns, workloads, symbols):
                     page = len(manifest["pages"]) + 1
@@ -924,20 +931,50 @@ def render(directories, output, workloads=(), symbols=()):
                     try:
                         fig.canvas.draw()
                         fig.savefig(path, dpi=180)
-                        pdf.savefig(fig)
+                        title = fig.texts[0].get_text()
+                        if kind.endswith("estimates"):
+                            title = f"{fig.axes[0].get_title(loc='left')} for {title}"
+
+                        alt = title.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
+                        symbol = fig.get_label()
+                        if previous_symbol and previous_symbol != symbol:
+                            sections.append(back_to_top)
+
+                        if not symbol or symbol != previous_symbol:
+                            anchor = f"chart-{page:03d}"
+                            name = symbol or alt
+                            if len(campaigns) > 1:
+                                name = f"Campaign {index + 1}: {name}"
+
+                            contents.append(f"- [{name}](#{anchor})")
+                            sections.append(f'<a name="{anchor}"></a>')
+
+                        previous_symbol = symbol
+                        sections.append(f"![{alt}]({path.name})")
                         labels = [t.get_text() for t in fig.findobj(Text) if t.get_visible() and t.get_text()]
                         manifest["pages"].append({"page": page, "source": index, "png": path.name,
                                                   "sha256": digest(path), "text": labels})
                     finally:
                         plt.close(fig)
 
-        manifest["pdf"] = {"file": report.name, "sha256": digest(report)} if manifest["pages"] else None
+        if previous_symbol:
+            sections.append(back_to_top)
+
+        if sections:
+            header = "# CCMath benchmarks"
+            if any(VARIANTS["ccmath_generic"] in label for page in manifest["pages"] for label in page["text"]):
+                header += ("\n\nCCMath generic is our worst-case baseline. It implements the full function in software, "
+                           "though individual operations can still use hardware instructions.")
+
+            report.write_text("\n\n".join([header, "## Index", "\n".join(contents), *sections]) + "\n", encoding="utf-8")
+            manifest["markdown"] = {"file": report.name, "sha256": digest(report)}
+
         (figures / "manifest.json").write_text(json.dumps(manifest, indent=2, allow_nan=False) + "\n")
         figures.replace(output)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Render verified benchmark campaigns to PDF and PNG figures.")
+    parser = argparse.ArgumentParser(description="Render verified benchmark campaigns to Markdown with PNG figures.")
     parser.add_argument("directories", type=Path, nargs="+")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--workload", action="append", default=[], help="Exact workload ID for detailed pages; repeatable")

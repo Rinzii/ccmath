@@ -11,6 +11,10 @@ import tempfile
 from pathlib import Path
 
 from environment import build_evidence, host_info, sha256, write_json
+from public_api import NATIVE_LIBRARIES
+
+
+EXCLUDED_VARIANTS = {"mpfr", "ccmath_builtin"}
 
 
 def now():
@@ -77,8 +81,7 @@ def options(argv):
 
 
 def contrasts(implementations):
-    peers = ("amd_libm", "openlibm", "boost_math", "ccmath_builtin",
-             "intel_libm", "musl", "llvm_libc", "glibc_libm", "core_math")
+    peers = (*NATIVE_LIBRARIES, "boost_math")
     reference = "ccmath_public"
     planned = [(reference, peer) for peer in peers]
     if "ccmath_generic" in implementations:
@@ -89,7 +92,7 @@ def contrasts(implementations):
     pairs = {(a, b): True for a, b in planned if a in implementations and b in implementations}
     if reference in implementations:
         for other in implementations:
-            if other != reference and (other, reference) not in pairs:
+            if other not in EXCLUDED_VARIANTS and other != reference and (other, reference) not in pairs:
                 pairs.setdefault((reference, other), False)
 
     if "ccmath_public" in implementations:
@@ -114,7 +117,7 @@ def group_cases(model, inputs, precisions, workloads):
     seen = set()
     for case in model["cases"]:
         precision, workload, name = case["precision"], case["workload"], case["name"]
-        if case["variant"] == "mpfr":
+        if case["variant"] in EXCLUDED_VARIANTS:
             continue
 
         if (precisions and precision not in precisions) or (workloads and workload not in workloads):
@@ -240,8 +243,7 @@ def collect(args, state):
     comparisons_enabled = model.get("comparisons_enabled", model.get("timing_references") != [])
     if args.no_comparisons and comparisons_enabled:
         raise ValueError("--no-comparisons requires a benchmark built with -DCCM_BENCHMARK_COMPARISONS=OFF")
-    native_libraries = {"amd_libm", "openlibm", "intel_libm", "musl", "llvm_libc", "glibc_libm", "core_math"}
-    libraries = {case["source_library"] for case in model["cases"] if case["variant"] in native_libraries}
+    libraries = {case["source_library"] for case in model["cases"] if case["variant"] in NATIVE_LIBRARIES}
     external_libraries = {path: sha256(Path(path)) for path in sorted(libraries)}
     fp_flags = (model["ftz"], model["daz"])
     if model["timing_backend"] != "google_benchmark" or model["rounding"] != "nearest" or any(v is True for v in fp_flags):

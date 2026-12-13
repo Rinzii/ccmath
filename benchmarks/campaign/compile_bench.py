@@ -26,7 +26,6 @@ PROFILES = ("common", "hard")
 PRECISIONS = {"f32": "f", "f64": ""}
 FLAGS = ("-std=c++20", "-O3", "-fno-fast-math", "-ffp-contract=off", "-c")
 GCEM_COMPILE_REFERENCE = 1.25
-BUILTIN_UNAVAILABLE = "CCMATH_BENCH_BUILTIN_PATH_UNAVAILABLE"
 
 
 def workloads(function, *, direct=False):
@@ -88,32 +87,23 @@ def render_source(row, mode, count, implementation="ccmath", profile="common"):
     fields = "\n".join(f"    {CPP_TYPES[typ]} {name};" for name, typ in zip(names, row["inputs"]))
     result = CPP_TYPES[row["outputs"][0]]
     symbol = row["symbol"].removeprefix("ccm::")
-    requirement = ""
-    qualifier = "constexpr"
+
     if implementation == "control":
         include = ""
         call = f"static_cast<{result}>({names[0]})"
     elif implementation == "gcem":
         include = '#include "gcem.hpp"\n\n'
         call = header_call(row, "gcem", CPP_TYPES)[1][0].removeprefix("r0 = ").removesuffix(";")
-    elif implementation in ("ccmath_generic", "ccmath_builtin"):
-        header = "kernel" if implementation == "ccmath_generic" else "builtin"
-        include = f'#include "ccmath/math/{row["family"]}/__{symbol}/{header}.hpp"\n\n'
+    elif implementation == "ccmath_generic":
+        include = f'#include "ccmath/math/{row["family"]}/__{symbol}/kernel.hpp"\n\n'
         arguments = ", ".join(name if CPP_TYPES[typ] == result else f"static_cast<{result}>({name})"
                               for name, typ in zip(names, row["inputs"]))
-        if implementation == "ccmath_generic":
-            call = f"ccm::_internal::gen::{symbol}_gen({arguments})"
-        else:
-            builtin = "ccm::_internal::builtin"
-            if mode == "runtime":
-                trait, suffix, qualifier = "runtime", "rt", "inline"
-            else:
-                trait, suffix = "constexpr", "ct"
-            requirement = f'static_assert({builtin}::has_{trait}_{symbol}<{result}>, "{BUILTIN_UNAVAILABLE}");\n\n'
-            call = f"{builtin}::{symbol}_{suffix}({arguments})"
-    else:
+        call = f"ccm::_internal::gen::{symbol}_gen({arguments})"
+    elif implementation == "ccmath":
         include = f'#include "ccmath/math/{row["family"]}/{symbol}.hpp"\n\n'
         call = f"ccm::{symbol}({', '.join(names)})"
+    else:
+        raise ValueError(f"Unknown compiler probe implementation: {implementation}")
 
     common = f"""{include}#include <array>
 #include <cstddef>
@@ -126,7 +116,7 @@ struct Input
 using Inputs = std::array<Input, {count}>;
 using Outputs = std::array<{result}, {count}>;
 
-{requirement}{qualifier} {result} evaluate(const Input & input)
+constexpr {result} evaluate(const Input & input)
 {{
     const auto & [{', '.join(names)}] = input;
     return {call};
@@ -201,7 +191,7 @@ def measure(rows, modes, compiler, compiler_id, inputs, repetitions, gcem_includ
     if gcem_include is not None:
         command_prefix.append(f"-I{gcem_include}")
 
-    implementations = ("ccmath_generic", "ccmath_builtin") if direct_ccmath_paths else ("ccmath",)
+    baseline = "ccmath_generic" if direct_ccmath_paths else "ccmath"
     with TemporaryDirectory(prefix="ccmath-compile-") as temp:
         directory = Path(temp)
         commands = {}
@@ -213,7 +203,7 @@ def measure(rows, modes, compiler, compiler_id, inputs, repetitions, gcem_includ
                 workload = row["name"] + ("_hard" if profile == "hard" else "")
                 name = f"compile/{mode}/{workload}"
                 peers = ("gcem",) if gcem_include and header_call(row, "gcem", CPP_TYPES)[0] else ()
-                for implementation in implementations + peers + ("control",):
+                for implementation in (baseline, *peers, "control"):
                     source = directory / f"{workload}-{mode}-{implementation}.cpp"
                     source.write_text(render_source(row, mode, inputs, implementation, profile), encoding="utf-8")
                     commands[name, implementation] = [*command_prefix, str(source), "-o", str(source.with_suffix(".o"))]
@@ -226,20 +216,13 @@ def measure(rows, modes, compiler, compiler_id, inputs, repetitions, gcem_includ
                     elapsed = compile_once(commands[case])
                 except subprocess.CalledProcessError as error:
                     name, implementation = case
-                    failures = (error.stderr or "").splitlines()
-                    unavailable = any("error: static assertion failed" in line and BUILTIN_UNAVAILABLE in line
-                                      for line in failures)
-                    constant_limit = name.startswith("compile/constant-init/") and any(
-                        "/builtin.hpp:" in line and ": error: " in line
-                        and "__builtin_" in line and "is not a constant expression" in line for line in failures)
-                    if implementation == "ccmath_builtin" and (unavailable or constant_limit):
-                        print(f"{name} CCMath Builtin omitted: unavailable for this probe")
-                    else:
-                        if error.stderr:
-                            print(error.stderr, end="", file=sys.stderr)
-                        if implementation != "gcem":
-                            raise
-                        print(f"{name} GCEM omitted: the compiler could not build the probe")
+                    if error.stderr:
+                        print(error.stderr, end="", file=sys.stderr)
+
+                    if implementation != "gcem" or index != 0 or error.returncode != 1:
+                        raise
+
+                    print(f"{name} GCEM omitted: the compiler could not build the probe")
                     del samples[case]
                     continue
 
@@ -278,7 +261,7 @@ def main():
     parser.add_argument("--repetitions", type=positive_int, default=3)
     parser.add_argument("--gcem-include", type=Path, help="Compare GCEM and CCMath for both compile modes.")
     parser.add_argument("--direct-ccmath-paths", action="store_true",
-                        help="Compile CCMath Generic and available CCMath Builtin paths directly.")
+                        help="Compile the CCMath generic path directly.")
     parser.add_argument("--list-functions", action="store_true")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()

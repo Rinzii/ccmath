@@ -5,18 +5,19 @@ import textwrap
 from collections import defaultdict
 from pathlib import Path
 from statistics import fmean, median
-from tempfile import TemporaryDirectory
 
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.backends.backend_pdf import PdfPages
-from matplotlib.ticker import FuncFormatter, LogLocator, MaxNLocator
-from pypdf import PdfReader, PdfWriter
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
+from matplotlib.ticker import FuncFormatter, MaxNLocator
 
 
 BASELINE = "CCMath public API"
+GENERIC = "CCMath generic"
+BUILTIN = "CCMath compiler builtin"
 CONTROL = "No-math control"
 RUNTIME_CONTROLS = {CONTROL, "Multiplication chain"}
 DIFFICULTIES = ("Common inputs", "Hard inputs")
@@ -25,18 +26,19 @@ MEASUREMENTS = ("Runtime", "Runtime compile time", "Compile-time initialization"
 PRECISIONS = {"f32": "float", "f64": "double", "ld": "long double"}
 COLORS = {
     BASELINE: "#087e72",
-    "CCMath generic": "#6153a6",
-    "CCMath compiler builtin": "#b25717",
+    GENERIC: "#0072b2",
+    "std": "#7657a1",
     CONTROL: "#6d7178",
-    "AMD LibM": "#89491b",
-    "Intel DPC++ Compiler LibM": "#245b96",
-    "OpenLibm": "#637722",
+    "AMD LibM": "#cb671c",
+    "Arm Optimized Routines": "#43758a",
+    "Intel DPC++ Compiler LibM": "#7657a1",
+    "OpenLibm": "#a27f0e",
     "musl": "#b53e5c",
-    "LLVM libc": "#475e97",
+    "LLVM libc": "#3b4b6b",
     "GNU libm": "#52763e",
     "CORE-MATH": "#9a4437",
     "Boost.Math": "#714872",
-    "GCEM": "#227b96",
+    "GCEM": "#128375",
     "GNU libmvec (SSE2)": "#648491",
     "GNU libmvec (AVX2)": "#22495b",
     "GNU libmvec (AVX-512)": "#48677c",
@@ -48,9 +50,11 @@ ALIASES = {name.casefold(): name for name in COLORS} | {
     "ccmath": BASELINE,
     "ccmath public": BASELINE,
     "ccmath_public": BASELINE,
-    "ccmath_builtin": "CCMath compiler builtin",
-    "ccmath_generic": "CCMath generic",
+    "ccmath_builtin": BUILTIN,
+    "builtin": BUILTIN,
+    "ccmath_generic": GENERIC,
     "amd_libm": "AMD LibM",
+    "arm_libm": "Arm Optimized Routines",
     "intel_libm": "Intel DPC++ Compiler LibM",
     "intel dpc++ libm": "Intel DPC++ Compiler LibM",
     "llvm_libc": "LLVM libc",
@@ -66,18 +70,13 @@ ALIASES = {name.casefold(): name for name in COLORS} | {
     "multiply": "Multiplication chain",
     "add_control": CONTROL,
 }
-CCMATH = {BASELINE, "CCMath generic", "CCMath compiler builtin"}
-CCMATH_MEDIAN_LABELS = {
-    BASELINE: "CCMath\npublic API",
-    "CCMath generic": "CCMath\ngeneric",
-    "CCMath compiler builtin": "CCMath\ncompiler\nbuiltin",
-}
+CCMATH = {BASELINE, GENERIC}
 COMPACT_LABELS = {
     BASELINE: "CCMath\npublic API",
-    "CCMath generic": "CCMath\ngeneric",
-    "CCMath compiler builtin": "CCMath\ncompiler builtin",
+    GENERIC: "CCMath\ngeneric",
     CONTROL: "No-math\ncontrol",
     "AMD LibM": "AMD\nLibM",
+    "Arm Optimized Routines": "Arm\nOptimized\nRoutines",
     "Intel DPC++ Compiler LibM": "Intel\nDPC++\nCompiler\nLibM",
     "OpenLibm": "OpenLibm",
     "LLVM libc": "LLVM\nlibc",
@@ -104,11 +103,12 @@ def library_name(value):
 
 def library_order(name):
     order = tuple(COLORS)
+    name = "std" if name.startswith("std::") else name
     return (order.index(name) if name in COLORS else len(order), name.casefold())
 
 
 def color(name):
-    return COLORS.get(name, "#536779")
+    return COLORS.get("std" if name.startswith("std::") else name, "#536779")
 
 
 def positive(value):
@@ -148,11 +148,26 @@ def report_groups(source):
             if difficulty not in difficulties:
                 raise ValueError(f"Unknown workload difficulty: {difficulty}")
 
-            variants = [dict(variant, library=library_name(variant["library"]))
-                        for variant in group["variants"] if positive(variant.get("latency"))]
+            variants = []
+            for variant in group["variants"]:
+                library = library_name(variant["library"])
+                if library != BUILTIN and positive(variant.get("latency")):
+                    variants.append(dict(variant, library=library))
+
+            reference = library_name(group.get("referenceLibrary", BASELINE))
+            if reference == BUILTIN:
+                if not any(variant["library"] == GENERIC for variant in variants):
+                    continue
+
+                reference = GENERIC
+                for variant in variants:
+                    if "matchedBaseline" in variant:
+                        variant["separateBatch"] = True
+                        variant.pop("matchedBaseline")
+
             measured = constants.get((group["precision"], group["workload"]), set())
             constant = measured & {variant["library"] for variant in variants}
-            yield name, dict(group, variants=variants, difficulty=difficulty, constant=constant)
+            yield name, dict(group, variants=variants, difficulty=difficulty, constant=constant, referenceLibrary=reference)
 
 
 def baseline_for(variants, library=BASELINE):
@@ -166,46 +181,6 @@ def matched_baseline(variant, baseline):
 
     paired = variant.get("matchedBaseline")
     return paired if positive(paired) else baseline
-
-
-def workload_panels(variants, cutoff, reference=BASELINE):
-    baseline = baseline_for(variants, reference)
-    main, separate = [], []
-    for variant in variants:
-        matched = matched_baseline(variant, baseline)
-        ratio = variant["latency"] / matched if matched is not None else None
-        scale_ratio = ratio
-        if variant.get("separateBatch") and baseline is not None:
-            scale_ratio = variant["latency"] / baseline
-
-        if variant["library"] not in (reference, CONTROL) and scale_ratio is not None and scale_ratio >= cutoff:
-            separate.append((variant, ratio))
-        else:
-            main.append(variant)
-
-    return main, separate
-
-
-def workload_log_pair(variants, cutoff, reference=BASELINE):
-    if len(variants) != 2:
-        return None
-
-    baseline = next((variant for variant in variants if variant["library"] == reference), None)
-    gcem = next((variant for variant in variants if variant["library"] in {"GCEM", "GCEM integer"}), None)
-    if baseline is None or gcem is None:
-        return None
-
-    paired = positive(gcem.get("matchedBaseline"))
-    if paired:
-        baseline = dict(baseline, latency=gcem["matchedBaseline"], latencyStdDev=gcem.get("matchedBaselineStdDev"),
-                        reportUrl=gcem.get("matchedBaselineReportUrl"))
-
-    ratio = gcem["latency"] / baseline["latency"]
-    if max(ratio, 1 / ratio) < cutoff:
-        return None
-
-    slowdowns = {} if gcem.get("separateBatch") else {gcem["library"]: (ratio, paired)}
-    return [baseline, gcem], slowdowns
 
 
 def summary_inputs(groups, difficulties):
@@ -244,48 +219,39 @@ def timing_title(measurement, unit):
     return f"Compiler wall time ({unit})"
 
 
-def compiler_label(source, compact=False):
+def compiler_label(source):
     if not source.get("compiler"):
         return ""
 
     if source["measurement"] == "Runtime":
-        role = "Harness" if compact else "Benchmark harness compiler"
+        role = "Benchmark harness compiler"
     else:
         role = "Compiler under test"
 
     return f"{role}: {plot_label(source['compiler'])}"
 
 
-def footer(fig, source, message):
+def run_details(source):
     testbed = plot_label(source.get("testbed", ""))
     collected = plot_label(source.get("collected", ""))
     revision = plot_label(source.get("commit", ""))[:12]
     metadata = " | ".join(part for part in (testbed, collected, revision) if part)
     cpus = [plot_label(cpu) for cpu in source.get("cpus", ()) if cpu]
-    details = "Guest CPU: " + " | ".join(dict.fromkeys(cpus)) if cpus else ""
-    lines = [line for text in (message, compiler_label(source), details, metadata)
-             for line in textwrap.wrap(text, width=135)]
+    cpu_label = "Guest CPU: " if testbed == "Bencher Intel v1" else "CPU: "
+    details = cpu_label + " | ".join(dict.fromkeys(cpus)) if cpus else ""
+    return compiler_label(source), details, metadata
+
+
+def footer(fig, source, message):
+    lines = [line for text in (message, *run_details(source)) for line in textwrap.wrap(text, width=135)]
     vertical = min(1, 10 / fig.get_figheight())
     if lines:
-        fig.text(.075, .033 * vertical, "\n".join(lines), color=MUTED, fontsize=7.8, va="bottom", linespacing=1.35)
-
-    runs = source.get("runs")
-    if not runs:
-        runs = [{"label": "GitHub Actions run", "url": source["runUrl"]}] if source.get("runUrl") else []
-
-    for offset, run in enumerate(reversed(runs)):
-        fig.text(.971, (.033 + offset * .016) * vertical, plot_label(run["label"]), color=color(BASELINE), fontsize=8,
-                 va="bottom", ha="right", url=run["url"])
+        fig.text(.035, .033 * vertical, "\n".join(lines), color=MUTED, fontsize=9.6, va="bottom", linespacing=1.35)
 
 
-def format_axis(axis, values, ylabel, ratio=False, lower=0):
-    if lower:
-        axis.set_yscale("log")
-        axis.yaxis.set_major_locator(LogLocator(base=10, subs=(1, 2, 5)))
-    else:
-        axis.yaxis.set_major_locator(MaxNLocator(nbins=5, min_n_ticks=3))
-
-    axis.set_ylim(lower, max(values, default=1) * 1.27)
+def format_axis(axis, values, ylabel, ratio=False):
+    axis.yaxis.set_major_locator(MaxNLocator(nbins=5, min_n_ticks=3))
+    axis.set_ylim(0, max(values, default=1) * 1.27)
     axis.set_ylabel(ylabel, fontsize=9.5, color=MUTED, labelpad=9)
     axis.yaxis.set_major_formatter(FuncFormatter(lambda value, _position: number(value)))
     axis.tick_params(axis="y", length=0, labelsize=8.5, pad=5, colors=MUTED)
@@ -300,88 +266,41 @@ def format_axis(axis, values, ylabel, ratio=False, lower=0):
         axis.axhline(1, color=MUTED, linewidth=.6, linestyle="--")
 
 
-def bars(axis, observations, ylabel, label_width, constant, ratio=False, slowdowns=None, log_scale=False):
+def bars(axis, observations, ylabel, constant, ratio=False):
     labels = []
     heights = []
-    largest = max(value for _, value, _, _, _ in observations)
-    lower = 0
-    if log_scale:
-        smallest = min(value for _, value, _, _, _ in observations)
-        lower = 10 ** math.floor(math.log10(smallest))
-        if smallest <= 1.2 * lower:
-            lower /= 10
-
-    compact = len(observations) >= 8 or label_width == 10
-    clipped = False
-    for position, (name, value, count, url, deviation) in enumerate(observations):
-        label = COMPACT_LABELS.get(name) if compact else None
-        if label is None and name in CCMATH and len(observations) >= 6:
-            label = COMPACT_LABELS[name]
-
-        if count is not None and name in CCMATH_MEDIAN_LABELS:
-            label = CCMATH_MEDIAN_LABELS[name]
-
-        if name == "CCMath generic":
-            label = "CCMath\ngeneric\n(constant)" if compact or count is not None else "CCMath\ngeneric (constant)"
-        elif name in {"GCEM", "GCEM integer"}:
-            label = f"{name}\n(constant)"
-        elif label is None:
-            display_name = f"{name} (constant)" if name in constant else name
-            label = textwrap.fill(display_name, width=label_width, break_long_words=False)
-        elif name in constant:
+    for position, (name, value, count) in enumerate(observations):
+        label = COMPACT_LABELS.get(name) or textwrap.fill(name, width=10, break_long_words=False)
+        if name in constant or name in {GENERIC, "GCEM", "GCEM integer"}:
             label += "\n(constant)"
 
         labels.append(label)
-        axis.bar(position, value - lower, width=.58, bottom=lower, color=color(name), linewidth=0)
-        annotation_height = value
-        if positive(deviation):
-            low = min(value - lower, deviation)
-            high = min(2 * largest - value, deviation)
-            annotation_height += high
-            axis.errorbar(position, value, yerr=[[low], [high]], fmt="none",
-                          ecolor=INK, elinewidth=.8, capsize=3, capthick=.8, zorder=3)
-            if high < deviation:
-                axis.plot(position, annotation_height, marker="^", markersize=3, color=INK, zorder=4)
-
-            clipped |= low < deviation or high < deviation
-
-        heights.append(annotation_height)
+        axis.bar(position, value, width=.58, color=color(name), linewidth=0)
+        heights.append(value)
         annotation = number(value)
-        if count is not None and value >= 1_000_000:
+        if value >= 1_000_000:
             annotation = f"{value / 1_000_000:.3g}M"
-        elif count is not None and value >= 1_000:
+        elif value >= 1_000:
             annotation = f"{value / 1_000:.3g}k"
 
         if ratio:
             annotation += "x"
 
-        if slowdowns is not None and name in slowdowns:
-            slowdown, paired = slowdowns[name]
-            annotation += f"\n{number(slowdown)}x" + ("*" if paired else "")
-
-        if count is not None:
-            annotation += f"\nn={count:,}"
-
-        axis.annotate(annotation, (position, annotation_height), xytext=(0, 4), textcoords="offset points",
-                      color=INK, fontsize=8.0, linespacing=1.15, va="bottom", ha="center", url=url)
+        axis.annotate(f"{annotation}\nn={count:,}", (position, value), xytext=(0, 4), textcoords="offset points",
+                      color=INK, fontsize=8.0, linespacing=1.15, va="bottom", ha="center")
 
     center = (len(labels) - 1) / 2
     axis_width = axis.get_position().width * axis.get_figure().get_figwidth()
-    narrow_summary = observations[0][2] is not None and axis_width < 2
-    half_width = max(1.1 if narrow_summary else 1.6, len(labels) / 2 + .15)
+    half_width = max(1.1 if axis_width < 2 else 1.6, len(labels) / 2 + .15)
     axis.set_xticks(range(len(labels)), labels)
     for tick, (name, *_) in zip(axis.get_xticklabels(), observations, strict=True):
         if name in CCMATH:
             tick.set_fontweight("bold")
 
     axis.set_xlim(center - half_width, center + half_width)
-    format_axis(axis, heights, ylabel, ratio, lower)
-    if compact:
-        width_per_bar = axis_width / (2 * half_width)
-        size = min(8.4, max(6.8, width_per_bar * 15))
-        axis.tick_params(axis="x", labelsize=size)
-
-    return clipped
+    format_axis(axis, heights, ylabel, ratio)
+    width_per_bar = axis_width / (2 * half_width)
+    axis.tick_params(axis="x", labelsize=min(8.4, max(6.8, width_per_bar * 15)))
 
 
 def statistic_label(source):
@@ -397,101 +316,189 @@ def statistic_label(source):
     return f"{statistic.capitalize()} of {repetitions} {noun}"
 
 
-def timing_observation(variant):
-    return variant["library"], variant["latency"], None, variant.get("reportUrl"), variant.get("latencyStdDev")
+def timing_panels(groups):
+    primary = defaultdict(list)
+    isolated = defaultdict(list)
+    for group in groups:
+        precision = PRECISIONS.get(group["precision"], group["precision"])
+        label = plot_label(group.get("label") or f"{precision} | {group['workload']}")
+        signature, _, output = label.removeprefix("ccm::").partition(" \u2192 ")
+        difficulty = group["difficulty"]
+        reference = group["referenceLibrary"]
+        variants = {}
+        for variant in sorted(group["variants"], key=lambda item: library_order(item["library"])):
+            library = variant["library"]
+            if positive(variant.get("matchedBaseline")) and not variant.get("separateBatch"):
+                matched = {"library": reference, "latency": variant["matchedBaseline"],
+                           "latencyStdDev": variant.get("matchedBaselineStdDev")}
+                heading = f"{difficulty.removesuffix(' inputs')}\n{signature}"
+                isolated[library].append((heading, reference, {reference: matched, library: variant}))
+            else:
+                variants[library] = variant
+
+        if variants:
+            primary[difficulty].append((f"{output} {signature}".strip(), reference, variants))
+
+    for difficulty in (*DIFFICULTIES, RUNTIME_COMPILE):
+        if difficulty in primary:
+            yield difficulty, primary[difficulty]
+
+    for library, cases in isolated.items():
+        yield f"{library} batch", cases
 
 
-def control_deltas(variants, unit):
-    controls = [variant["latency"] for variant in variants if variant["library"] == CONTROL]
-    if not controls:
-        return ""
+def time_change(baseline, peer):
+    if baseline is None or peer is None or peer.get("separateBatch"):
+        return "-", MUTED
 
-    control = median(controls)
-    deltas = []
-    for variant in variants:
-        if variant["library"] in (BASELINE, "GCEM"):
-            difference = variant["latency"] - control
-            sign = "+" if difference >= 0 else "-"
-            library = "CCMath" if variant["library"] == BASELINE else variant["library"]
-            deltas.append(f"{library} {sign}{number(abs(difference))} {unit}")
+    change = (baseline["latency"] / peer["latency"] - 1) * 100
+    if abs(change) < .05:
+        return "Same to 0.1%", MUTED
 
-    return ", ".join(deltas) + " vs no-math control" if deltas else ""
+    interval = peer.get("changeInterval")
+    neutral = interval is not None and interval[0] <= 0 <= interval[1]
+    if change < 0:
+        return f"{-change:.1f}% less time", MUTED if neutral else "#006C58"
+
+    return f"{change:,.1f}% more time", MUTED if neutral else "#984524"
 
 
-def page_figure(source, name, group):
+def comparison_rows(cases, unit, paired):
+    libraries = sorted({name for _, _, variants in cases for name in variants}, key=library_order)
+    if paired:
+        for library in libraries:
+            if library in CCMATH:
+                continue
+
+            label = "Arm" if library == "Arm Optimized Routines" else library
+            yield f"CCMath vs {label}", [time_change(variants.get(ref), variants.get(library))
+                                        for _, ref, variants in cases]
+
+    if CONTROL in libraries:
+        for library in libraries:
+            if library in CCMATH or library in {"GCEM", "GCEM integer"}:
+                label = "CCMath" if library in CCMATH else library
+                differences = []
+                for _, _, variants in cases:
+                    if library in variants and CONTROL in variants:
+                        difference = variants[library]["latency"] - variants[CONTROL]["latency"]
+                        differences.append((f"{difference:+.2f} {unit}", MUTED))
+                    else:
+                        differences.append(("-", MUTED))
+
+                yield f"{label} vs control", differences
+
+
+def group_width(variants):
+    return max(4, len(variants) + 1.5)
+
+
+def grouped_bars(axis, cases, divisor, ylabel):
+    centers = []
+    heights = []
+    edge = 0
+    for _, _, variants in cases:
+        span = group_width(variants)
+        center = edge + span / 2
+        centers.append(center)
+        edge += span
+        for index, (library, variant) in enumerate(variants.items()):
+            x = center + index - (len(variants) - 1) / 2
+            value = variant["latency"] / divisor
+            deviation = variant.get("latencyStdDev")
+            spread = deviation / divisor if positive(deviation) else 0
+            low, high = variant.get("interval", (max(0, value - spread), value + spread))
+            axis.bar(x, value, width=.88, color=color(library), linewidth=0)
+            if high > low:
+                axis.errorbar(x, value, yerr=[[value - low], [high - value]], fmt="none",
+                              ecolor=INK, elinewidth=.95, capsize=2, capthick=.9)
+
+            heights.append(high)
+            label = f"{value:.2f}" if .1 <= value < 1000 else number(value)
+            axis.annotate(label, (x, high), xytext=(0, 5), textcoords="offset points",
+                          ha="center", va="bottom", color=INK, fontsize=10, weight="bold")
+
+    axis.set_xlim(0, edge)
+    axis.set_xticks(centers, [label for label, _, _ in cases], weight="bold")
+    format_axis(axis, heights, ylabel)
+    axis.tick_params(axis="x", labelsize=11, colors=INK)
+    axis.tick_params(axis="y", labelsize=9.5)
+    axis.grid(axis="x", color=GRID, linewidth=.65)
+    axis.spines["bottom"].set_visible(False)
+    return [center / edge for center in centers]
+
+
+def function_figure(source, function, groups):
+    title = f"Generic {function}" if all(group["referenceLibrary"] == GENERIC for group in groups) else function
+    return grouped_figure(source, title, list(timing_panels(groups)))
+
+
+def grouped_figure(source, title, sections, recipes=()):
     measurement = source["measurement"]
     unit = source["unit"]
-    cutoff = source["cutoff"]
-    variants = sorted(group["variants"], key=lambda variant: library_order(variant["library"]))
-    constant = group["constant"]
-    reference = group.get("referenceLibrary", BASELINE)
-    log_pair = workload_log_pair(variants, cutoff, reference)
-    if log_pair is not None:
-        main, slowdowns = log_pair
-        separate = []
-    else:
-        main, separate = workload_panels(variants, cutoff, reference)
-        slowdowns = None
+    divisor = source.get("batchSize", 1)
+    ylabel = f"{unit} / call" if "batchSize" in source else source.get("timingLabel") or timing_title(measurement, unit)
+    variants = [variant for _, cases in sections for _, _, implementations in cases for variant in implementations.values()]
+    libraries = sorted({variant["library"] for variant in variants}, key=library_order)
+    paired = any("changeInterval" in variant for variant in variants)
+    panels = [(heading, cases, list(comparison_rows(cases, unit, paired))) for heading, cases in sections]
+    widest = max(sum(group_width(variants) for _, _, variants in cases) for _, cases, _ in panels)
+    width = max(15.8, .67 * widest)
+    legend_rows = math.ceil(len(libraries) / 9)
+    header = 1.38 + .32 * legend_rows + .23 * len(recipes)
+    height = header + sum(3.88 + .28 * len(rows) for _, _, rows in panels) + 1.24
+    figure = plt.figure(figsize=(width, height), facecolor="white")
+    figure.text(.035, 1 - .57 / height, title, color=INK, fontsize=23, weight="bold")
+    figure.text(.97, 1 - .56 / height, source.get("target", measurement), ha="right", color=MUTED, fontsize=16, weight="bold")
 
-    figure = plt.figure(figsize=(13 if separate else 12, 5.7), facecolor="white")
-    precision = PRECISIONS.get(group["precision"], plot_label(group["precision"]))
-    workload = plot_label(group["workload"]).replace("_", " ")
-    heading = plot_label(group.get("label") or f"{name} | {precision} | {workload}")
-    figure.text(.075, .939, heading, color=INK, fontsize=21, fontweight="bold", va="top")
-    figure.text(.075, .854, group["difficulty"], color=MUTED, fontsize=10, va="top")
-    ylabel = source.get("timingLabel") or timing_title(measurement, unit)
-    left, bottom, width, height = .085, .2175, .875, .4842
-    side_width = .785 * min(.60, max(.30, len(separate) / len(variants))) if separate else 0
-    clipped = False
-    if main:
-        main_width = width - side_width - .09 if separate else width
-        axis = figure.add_axes([left, bottom, main_width, height])
-        if log_pair is not None:
-            axis.set_title("Log scale", loc="left", fontsize=8.7, color=INK)
+    notes = [statistic_label(source), "Lower is better"]
+    if any("interval" in variant for variant in variants):
+        notes.append("Whiskers show 95% paired bootstrap intervals")
+    elif any(positive(variant.get("latencyStdDev")) for variant in variants):
+        notes.append("Whiskers show one sample standard deviation")
 
-        clipped = bars(axis, [timing_observation(variant) for variant in main], ylabel, 15, constant,
-                       slowdowns=slowdowns, log_scale=log_pair is not None)
+    notes.append("Each chart starts at zero")
+    figure.text(.035, 1 - .97 / height, "  /  ".join(filter(None, notes)), fontsize=11.3, color=MUTED)
+    figure.legend(handles=[Patch(facecolor=color(name), label=name) for name in libraries],
+                  loc="upper left", bbox_to_anchor=(.035, 1 - 1.17 / height), borderaxespad=0, borderpad=0,
+                  ncols=math.ceil(len(libraries) / legend_rows), frameon=False, fontsize=11,
+                  labelcolor=INK, handlelength=1.25, columnspacing=1.35)
 
-    if separate:
-        axis = figure.add_axes([left + width - side_width, bottom, side_width, height])
-        title = ("Separate scale | raw batch time" if any(ratio is None for _, ratio in separate)
-                 else f"Separate scale | at least {number(cutoff)}x slower")
-        axis.set_title(title, loc="left", fontsize=8.7, color=INK)
-        slowdowns = {variant["library"]: (ratio, positive(variant.get("matchedBaseline")))
-                     for variant, ratio in separate if ratio is not None}
-        clipped |= bars(axis, [timing_observation(variant) for variant, _ in separate], ylabel, 10, constant,
-                        slowdowns=slowdowns)
+    for index, recipe in enumerate(recipes):
+        figure.text(.035, 1 - (header - .23 * (len(recipes) - index)) / height, recipe, fontsize=10.8, color=MUTED)
 
-    notes = ["Lower is better", statistic_label(source)]
-    if slowdowns and any(paired for _, paired in slowdowns.values()):
-        notes.append("* vs paired CCMath")
+    left = .155 if any(rows for _, _, rows in panels) else .09
+    span = .97 - left
+    top = header
+    for heading, cases, rows in panels:
+        figure.text(.035, 1 - (top + .27) / height, heading, color=INK, fontsize=14, weight="bold")
+        bottom = top + 3.04
+        axis = figure.add_axes([left, 1 - bottom / height, span, 2.55 / height])
+        centers = grouped_bars(axis, cases, divisor, ylabel)
+        offset = .82 if "\n" in cases[0][0] else .59
+        for index, (label, changes) in enumerate(rows):
+            y = 1 - (bottom + offset + index * .28) / height
+            figure.text(.035, y, label, color=MUTED, fontsize=10.4, weight="bold")
+            for position, (text, shade) in zip(centers, changes, strict=True):
+                figure.text(left + span * position, y, text, color=shade, ha="center", fontsize=10.7, weight="bold")
 
-    if any(positive(variant.get("latencyStdDev")) for variant in variants):
-        notes.append("Whiskers +/-1 SD" + (" (clipped)" if clipped else ""))
+        top += 3.88 + .28 * len(rows)
 
-    if measurement != "Runtime":
-        notes.append(control_deltas(variants, unit))
+    note = ""
+    if paired:
+        note = "Percentages compare paired medians relative to each peer. Gray means the 95% interval includes zero."
+    elif CONTROL in libraries:
+        note = "The no-math control measures compiler overhead. Differences show the extra time for initialization."
 
-    figure.text(.085, .035, " | ".join(note for note in notes if note), color=MUTED, fontsize=8.5)
-    compiler = compiler_label(source, compact=True)
-    if compiler:
-        figure.text(.96, .035, compiler, color=MUTED, fontsize=8.5, ha="right")
-
-    if source.get("cpus"):
-        cpus = " | ".join(source.get("cpus", ()))
-        context = " | ".join(part for part in (source.get("testbed"), cpus) if part)
-        figure.text(.085, .063, plot_label(context), color=MUTED, fontsize=8.5)
-        figure.text(.96, .063, "GitHub Actions run", color=color(BASELINE), fontsize=8.5, ha="right",
-                    url=source.get("runUrl"))
-
+    footer(figure, source, note)
     return figure
 
 
 def summary_panel(figure, bounds, samples, pooled, ylabel, constant, outliers, average, ratio=False):
-    observations = [(library, average(samples[library]), len(samples[library]), None, None)
+    observations = [(library, average(samples[library]), len(samples[library]))
                     for library in sorted(samples, key=library_order) if not (ratio and library == BASELINE)]
     if pooled:
-        observations.append(("All cases", average(pooled), len(pooled), None, None))
+        observations.append(("All cases", average(pooled), len(pooled)))
 
     if not observations:
         axis = figure.add_axes(bounds)
@@ -504,17 +511,61 @@ def summary_panel(figure, bounds, samples, pooled, ylabel, constant, outliers, a
         panel.append(observation)
 
     if not main or not separate:
-        bars(figure.add_axes(bounds), observations, ylabel, 10, constant, ratio)
+        bars(figure.add_axes(bounds), observations, ylabel, constant, ratio)
         return
 
     left, bottom, width, height = bounds
     separate_fraction = min(.48, max(.22, len(separate) / len(observations)))
     main_width = width * (1 - separate_fraction) - .043
     separate_width = width * separate_fraction
-    bars(figure.add_axes([left, bottom, main_width, height]), main, ylabel, 10, constant, ratio)
+    bars(figure.add_axes([left, bottom, main_width, height]), main, ylabel, constant, ratio)
     separate_axis = figure.add_axes([left + width - separate_width, bottom, separate_width, height])
     separate_axis.set_title("Separate scale", fontsize=8.5, loc="left", color=INK)
-    bars(separate_axis, separate, "", 10, constant, ratio)
+    bars(separate_axis, separate, "", constant, ratio)
+
+
+def summary_footer(figure, source, groups, statistic, average, pooled, controls):
+    measurement = source["measurement"]
+    repetitions = source.get("repetitions")
+    if measurement == "Runtime":
+        inputs = source.get("inputLabel", f"{source.get('batchSize', 4096):,} seeded inputs")
+        method = [f"{inputs} per batch."]
+        if repetitions:
+            method.append(f"Warmup and {repetitions} interleaved repetitions.")
+    else:
+        inputs = "input types" if measurement == "Runtime compile time" else "literals"
+        method = [f"Same compiler flags and {inputs}."]
+        if repetitions:
+            method.append(f"Warmup and {repetitions} alternating compiles.")
+
+    if source.get("explicitPaths") and any(group["referenceLibrary"] == GENERIC for _, group in groups):
+        method.append("Ratios use CCMath generic, our worst-case software baseline.")
+
+    if measurement == "Runtime" and any(group["constant"] or
+                                        any(variant["library"] == GENERIC for variant in group["variants"])
+                                        for _, group in groups):
+        method.append("(constant) marks a constexpr-capable path.")
+
+    method = [line for item in method for line in textwrap.wrap(item, width=66)]
+    details = [line.rstrip(" |") for item in run_details(source) for line in textwrap.wrap(item, width=70)]
+    top = .14 + .018 * max(0, len(method) - 4, len(details) - 4)
+    figure.add_artist(Line2D([.06, .965], [top, top], color=GRID, linewidth=1, transform=figure.transFigure))
+
+    if pooled:
+        figure.text(.06, top - .018, f"{statistic} across all cases", color=INK, fontsize=11, weight="bold", va="top")
+        figure.text(.06, top - .043, f"{number(average(pooled))} {source['unit']}", color=COLORS["All cases"],
+                    fontsize=19, weight="bold", va="top")
+
+        weighting = "Equal-weight mean of case means" if statistic == "Mean" else "Median of case medians"
+        sample = f"n={len(pooled):,}" + (" | Controls excluded" if controls else "")
+        figure.text(.06, top - .082, f"{sample}\n{weighting}", color=MUTED, fontsize=9.4, va="top", linespacing=1.35)
+
+    for left, title, lines in ((.30, "Method", method), (.63, "Run details", details)):
+        if lines:
+            figure.text(left, top - .018, title, color=INK, fontsize=11, weight="bold", va="top")
+            figure.text(left, top - .046, "\n".join(lines), color=MUTED, fontsize=9.4, va="top", linespacing=1.35)
+
+    return top
 
 
 def summary_figure(source, groups):
@@ -532,6 +583,11 @@ def summary_figure(source, groups):
                                              "Lower is better for both time and ratio") if part)
     figure.text(.06, .899, subtitle, color=MUTED, fontsize=11, va="top")
 
+    controls = any(RUNTIME_CONTROLS.intersection(samples) for samples in raw.values())
+    footer_top = summary_footer(figure, source, groups, statistic_name, average, pooled, controls)
+    bottom = footer_top + .082
+    height = (.793 - bottom - .127) / 2
+
     cutoff = source["cutoff"]
     for column, difficulty in enumerate(difficulties):
         left = .070 + column * .480
@@ -544,40 +600,15 @@ def summary_figure(source, groups):
         raw_outliers = {library for library, ratios in layout[difficulty].items() if average(ratios) >= cutoff}
         ratio_outliers = {library for library, ratios in peer_ratios.items() if average(ratios) >= cutoff}
         width = .84 if runtime_compile else .415
-        raw_bounds = [left, .60 if has_comparison else .40, width, .193 if has_comparison else .39]
-        ylabel = source.get("timingLabel") or f"Time ({unit})"
+        raw_bottom = .793 - height if has_comparison else bottom
+        raw_bounds = [left, raw_bottom, width, .793 - raw_bottom]
+        ylabel = source.get("timingLabel") or timing_title(measurement, unit)
         summary_panel(figure, raw_bounds, raw[difficulty], difficulty_pool, ylabel, constant, raw_outliers, average)
+
         if has_comparison:
-            summary_panel(figure, [left, .28, width, .193], peer_ratios, (), "vs matched CCMath (x)",
+            summary_panel(figure, [left, bottom, width, height], peer_ratios, (), "vs matched CCMath (x)",
                           constant, ratio_outliers, average, ratio=True)
 
-    if pooled:
-        aggregate = f"{statistic_name} across all cases {number(average(pooled))} {unit} (n={len(pooled):,})"
-        figure.text(.075, .173, aggregate, color=INK, fontsize=10.5, va="bottom")
-
-    if measurement == "Runtime":
-        inputs = source.get("inputLabel", "4,096 seeded inputs")
-        method = f"{inputs} | warmup | {source.get('repetitions')} interleaved repetitions"
-    else:
-        inputs = "input types" if runtime_compile else "literals"
-        method = f"Same compiler flags and {inputs}. Warmup plus {source.get('repetitions')} alternating compiles."
-
-    figure.text(.075, .140, method, color=MUTED, fontsize=8.6, va="top")
-    if source.get("explicitPaths"):
-        references = {group["referenceLibrary"] for _, group in groups}
-        reference_note = ("Ratios vs CCMath compiler builtin or CCMath generic when builtin is unavailable"
-                          if len(references) > 1 else "Ratios vs " + ", ".join(references))
-        figure.text(.075, .122, reference_note, color=MUTED, fontsize=8.6, va="top")
-    notes = ["Equal-weight arithmetic mean of case means" if statistic_name == "Mean" else "Median of case medians"]
-    if measurement == "Runtime" and any(group["constant"] or
-                                        any(variant["library"] == "CCMath generic" for variant in group["variants"])
-                                        for _, group in groups):
-        notes.append("(constant) marks a constexpr-capable path")
-
-    if any(RUNTIME_CONTROLS.intersection(samples) for samples in raw.values()):
-        notes.append(f"{statistic_name} across all cases excludes controls")
-
-    footer(figure, source, " | ".join(notes))
     return figure
 
 
@@ -603,44 +634,54 @@ def render(source, output, cutoff, constants=None, detail_workloads=None):
 
     source = dict(source, measurement=measurement, unit=unit, cutoff=cutoff, constantCases=constant_cases(constants))
     groups = list(report_groups(source))
-    plt.rcParams.update({"font.family": "DejaVu Sans", "pdf.fonttype": 42, "axes.unicode_minus": False})
-    with TemporaryDirectory(dir=output.parent) as folder:
-        unmarked = Path(folder) / "unmarked.pdf"
-        marked = Path(folder) / "marked.pdf"
-        bookmarks = {}
-        with PdfPages(unmarked, metadata={
-            "Title": f"CCMath library comparisons | {measurement} | {statistic or 'median'}",
-            "Subject": plot_label(source.get("testbed", "")),
-        }) as pdf:
-            for name, group in groups:
-                if detail_workloads is not None and group["workload"] not in detail_workloads:
-                    continue
+    plt.rcParams.update({"font.family": "DejaVu Sans", "axes.unicode_minus": False})
+    prefix = measurement.lower().replace(" ", "-")
+    section = "constant-initialization" if measurement == "Compile-time initialization" else prefix
+    directory = output / section
+    directory.mkdir()
+    summary = output / f"{section}-{statistic or 'median'}s.png"
+    figure = summary_figure(source, groups)
+    figure.savefig(summary, dpi=180)
+    plt.close(figure)
 
-                if not any(variant["library"] not in CCMATH for variant in group["variants"]):
-                    continue
+    overview = [f"## {measurement}", f"![{measurement} {statistic or 'median'}s]({summary.name})"]
+    functions = {}
+    profiles = defaultdict(set)
+    batches = defaultdict(dict)
+    for name, group in groups:
+        if detail_workloads is not None and group["workload"] not in detail_workloads:
+            continue
 
-                bookmarks.setdefault(name, pdf.get_pagecount())
-                figure = page_figure(source, name, group)
-                pdf.savefig(figure)
-                plt.close(figure)
+        if not any(variant["library"] not in CCMATH for variant in group["variants"]):
+            continue
 
-            summary_page = pdf.get_pagecount()
-            figure = summary_figure(source, groups)
-            pdf.savefig(figure)
+        function = name.removeprefix("ccm::")
+        functions.setdefault(function, []).append(group)
+        profiles[function].add(group["difficulty"].removesuffix(" inputs"))
+        for variant in group["variants"]:
+            if variant.get("reportUrl"):
+                batches[function][variant["reportUrl"]] = None
+
+    index = {}
+    details = []
+    for function, cases in functions.items():
+        filename = "".join(char if char.isalnum() or char in "-_" else "-" for char in function) + ".png"
+        with (directory / filename).open("xb") as stream:
+            figure = function_figure(source, function, cases)
+            figure.savefig(stream, format="png", dpi=150)
             plt.close(figure)
 
-        writer = PdfWriter(clone_from=PdfReader(unmarked))
-        for name, page in bookmarks.items():
-            writer.add_outline_item(title=name, page_number=page)
+        label = " and ".join(sorted(profiles[function])).capitalize()
+        index[function] = f"[{label}](#{prefix}-for-{function})"
+        caption = f"{measurement} for {function}, {label.lower()} inputs by overload"
+        details.extend([f"### {measurement} for {function}", f"![{caption}]({section}/{filename})"])
+        if batches[function]:
+            links = [f"[{index}]({url})" for index, url in enumerate(batches[function], 1)]
+            details.append("Bencher batches " + ", ".join(links))
 
-        writer.add_outline_item(title=f"Benchmark {statistic or 'median'}s", page_number=summary_page)
-        writer.page_mode = "/UseOutlines"
-        with marked.open("wb") as stream:
-            writer.write(stream)
+        details.append("[Back to top](#ccmath-benchmarks)")
 
-        marked.replace(output)
-
-    return bookmarks, summary_page
+    return overview, details, index
 
 
 def main():
@@ -658,7 +699,14 @@ def main():
         source = json.load(stream)
 
     constants = json.loads(args.constant_results.read_text(encoding="utf-8")) if args.constant_results else None
-    render(source, args.output, args.cutoff, constants, args.preview_workload)
+    args.output.mkdir()
+    overview, details, index = render(source, args.output, args.cutoff, constants, args.preview_workload)
+    lines = ["# CCMath benchmarks"]
+    if index:
+        lines.extend(["## Index", "\n".join(f"- {name} {index[name]}" for name in sorted(index))])
+
+    lines.extend([*overview, *details])
+    (args.output / "README.md").write_text("\n\n".join(lines) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

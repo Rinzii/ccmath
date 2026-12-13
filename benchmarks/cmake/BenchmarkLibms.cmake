@@ -84,6 +84,28 @@ ccm_bench_add_libm(openlibm JuliaMath/openlibm
     91a8e0b21c3f2188d01a1dd57454673a1a6f2230be7e5d235e5d4878dee9424f
     1788337120 openlibm openlibm "LICENSE.md")
 
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+    set(CCMATH_BENCH_ARM_LIBM_REVISION "4be260a5117480382690c6d8c300bc784e927d76" CACHE INTERNAL "Benchmark library source revision")
+    set(CCMATH_BENCH_ARM_LIBM_ARCHIVE_SHA256 "fa645b8c252ba7cfebb6a8b59b643ce726130115df31a62376e4aedd7ec33d96" CACHE INTERNAL "Benchmark library source archive digest")
+    set(arm_prefix "${CMAKE_CURRENT_BINARY_DIR}/libms/arm_libm")
+    set(arm_library "${arm_prefix}/lib/libccm_bench_arm_libm.so")
+    ExternalProject_Add(ccm_bench_arm_libm
+        PREFIX "${arm_prefix}"
+        URL "https://codeload.github.com/ARM-software/optimized-routines/tar.gz/${CCMATH_BENCH_ARM_LIBM_REVISION}"
+        URL_HASH "SHA256=${CCMATH_BENCH_ARM_LIBM_ARCHIVE_SHA256}"
+        DOWNLOAD_EXTRACT_TIMESTAMP FALSE
+        BUILD_IN_SOURCE TRUE
+        CONFIGURE_COMMAND ""
+        BUILD_COMMAND "${CMAKE_COMMAND}" "-Dcompiler=${CMAKE_C_COMPILER}" "-Dlibrary=${arm_library}"
+            -P "${CMAKE_CURRENT_LIST_DIR}/BuildArmMath.cmake"
+        BUILD_BYPRODUCTS "${arm_library}" "${arm_prefix}/lib/LICENSE"
+        INSTALL_COMMAND ""
+        EXCLUDE_FROM_ALL TRUE)
+    ExternalProject_Add_StepDependencies(ccm_bench_arm_libm build "${CMAKE_CURRENT_LIST_DIR}/BuildArmMath.cmake")
+    add_dependencies(ccm_bench_libms ccm_bench_arm_libm)
+    target_compile_definitions(ccm_bench_libms INTERFACE "CCM_BENCH_ARM_LIBM_PATH=\"${arm_library}\"")
+endif ()
+
 if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
     set(CCM_BENCH_INTEL_LIBM "" CACHE FILEPATH "Intel compiler runtime libimf.so, with libintlc.so.5 alongside it")
     set(CCM_BENCH_LLVM_LIBC "" CACHE FILEPATH "LLVM libc benchmark math shared library override")

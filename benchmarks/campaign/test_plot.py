@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import plot
 
@@ -72,7 +73,7 @@ def fixture(directory, family=(), symbol="", variants=("ccmath_generic", "std"))
     contrasts = []
     if "std" in variants:
         contrasts = [{"candidate": path, "reference": "std", "change_pct": -20, "ci_pct": [-23, -16], "test": True}
-                     for path in ("ccmath_generic", "ccmath_public") if path in variants]
+                     for path in ("ccmath_generic", "ccmath_public", "ccmath_builtin", "builtin") if path in variants]
 
     summary_group = group | {"timings": timings, "contrasts": contrasts}
     plan_digest = plot.digest(directory / "plan.json")
@@ -156,7 +157,30 @@ class PlotTest(unittest.TestCase):
             manifest = json.loads((figures / "manifest.json").read_text())
             self.assertEqual(manifest["png_dpi"], 180)
             self.assertEqual(len(manifest["pages"]), 6)
-            self.assertEqual(manifest["pdf"]["sha256"], plot.digest(figures / "benchmarks.pdf"))
+            report = figures / "benchmarks.md"
+            self.assertEqual(manifest["markdown"], {"file": report.name, "sha256": plot.digest(report)})
+            self.assertNotIn("pdf", manifest)
+            self.assertFalse((figures / "benchmarks.pdf").exists())
+
+            markdown = report.read_text(encoding="utf-8")
+            self.assertIn("CCMath generic is our worst-case baseline.", markdown)
+            self.assertNotIn("[Back to top]", markdown)
+            index, charts = markdown.split("## Index\n\n")[1].split("\n\n", 1)
+            links = index.splitlines()
+            self.assertEqual(len(links), len(manifest["pages"]))
+            self.assertIn("Elapsed time by workload (binary64)", links[0])
+            self.assertIn("Maximum finite ULP distance (binary64)", links[3])
+            for page, link in enumerate(links, 1):
+                self.assertTrue(link.endswith(f"(#chart-{page:03d})"))
+                self.assertEqual(charts.count(f'<a name="chart-{page:03d}"></a>'), 1)
+
+            images = [line for line in markdown.splitlines() if line.startswith("![")]
+            self.assertEqual([line.partition("](")[2].removesuffix(")") for line in images],
+                             [page["png"] for page in manifest["pages"]])
+            self.assertIn("Elapsed time by workload (binary64)", images[0])
+            self.assertIn("Mean time per result", images[1])
+            self.assertIn("Maximum finite ULP distance (binary64)", images[3])
+
             for page in manifest["pages"]:
                 self.assertEqual(page["sha256"], plot.digest(figures / page["png"]))
                 self.assertTrue(any("Fixture CPU" in label for label in page["text"]))
@@ -167,18 +191,59 @@ class PlotTest(unittest.TestCase):
             rerender = directory / "rerender"
             plot.render([directory], rerender)
             self.assertEqual(manifest["pages"], json.loads((rerender / "manifest.json").read_bytes())["pages"])
+            self.assertEqual(report.read_bytes(), (rerender / report.name).read_bytes())
 
-    def test_report_hides_public_values_and_contrasts(self):
+    def test_back_to_top_follows_each_contiguous_function_block(self):
         with tempfile.TemporaryDirectory() as scratch:
             directory = Path(scratch)
-            variants = ("ccmath_generic", "std", "ccmath_builtin", "ccmath_public", "ccmath_improved_public")
+            fixture(directory, variants=("ccmath_generic",))
+            campaign = plot.load_campaign(directory)
+            group = campaign["summary"]["groups"][0]
+            timing = group["timings"][0]
+            campaign["summary"]["groups"] = [
+                group | {"timings": [timing | {"symbol": symbol}]}
+                for symbol in ("ccm::abs", "ccm::abs", "ccm::sqrt")
+            ]
+            figures = directory / "figures"
+            with patch.object(plot, "load_campaign", return_value=campaign):
+                plot.render([directory], figures)
+
+            markdown = (figures / "benchmarks.md").read_text(encoding="utf-8")
+            self.assertTrue(markdown.startswith("# CCMath benchmarks\n"))
+            index, charts = markdown.split("## Index\n\n")[1].split("\n\n", 1)
+            self.assertEqual([line for line in index.splitlines() if "ccm::" in line], [
+                "- [ccm::abs](#chart-002)",
+                "- [ccm::sqrt](#chart-006)",
+            ])
+            self.assertIn('<a name="chart-002"></a>\n\n![Mean time per result for ccm::abs]', charts)
+            self.assertIn('<a name="chart-006"></a>\n\n![Mean time per result for ccm::sqrt]', charts)
+            sections = markdown.split("[Back to top](#ccmath-benchmarks)")
+            self.assertEqual(len(sections), 3)
+            self.assertEqual(sections[0].count("Measurement blocks for ccm::abs"), 2)
+            self.assertIn("Measurement blocks for ccm::sqrt", sections[1])
+            self.assertIn("Maximum finite ULP distance", sections[2])
+
+    def test_peer_only_report_omits_generic_baseline(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            directory = Path(scratch)
+            fixture(directory, variants=("std", "ccmath_builtin"))
+            figures = directory / "figures"
+            plot.render([directory], figures)
+            markdown = (figures / "benchmarks.md").read_text(encoding="utf-8")
+            self.assertNotIn("CCMath generic", markdown)
+            self.assertIn("Mean time per result", markdown)
+
+    def test_report_hides_public_and_builtin_values_and_contrasts(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            directory = Path(scratch)
+            variants = ("ccmath_generic", "std", "ccmath_builtin", "builtin", "ccmath_public", "ccmath_improved_public")
             fixture(directory, variants=variants)
             figures = directory / "figures"
             plot.render([directory], figures)
             manifest = json.loads((figures / "manifest.json").read_text())
             labels = [label for page in manifest["pages"] for label in page["text"]]
             self.assertIn("CCMath generic (constant)", labels)
-            self.assertIn("CCMath compiler builtin", labels)
+            self.assertFalse(any("builtin" in label.lower() for label in labels))
             self.assertFalse(any("public" in label.lower() for label in labels))
 
             raw = plot.load_campaign(directory)
@@ -188,19 +253,20 @@ class PlotTest(unittest.TestCase):
             charts = plot.chart_campaign(raw)
             timings = charts["summary"]["groups"][0]["timings"]
             self.assertEqual([(t["implementation"], t["mean_ns"]) for t in timings],
-                             [("ccmath_generic", 4), ("std", 5), ("ccmath_builtin", 6)])
+                             [("ccmath_generic", 4), ("std", 5)])
+            self.assertEqual({row["variant"] for row in charts["accuracy"]["rows"]}, {"ccmath_generic", "std"})
             self.assertEqual([c["candidate"] for c in charts["summary"]["groups"][0]["contrasts"]], ["ccmath_generic"])
 
-    def test_public_only_campaign_has_evidence_manifest_without_charts(self):
+    def test_hidden_only_campaign_has_evidence_manifest_without_charts(self):
         with tempfile.TemporaryDirectory() as scratch:
             directory = Path(scratch)
-            fixture(directory, variants=("ccmath_public",))
+            fixture(directory, variants=("ccmath_public", "ccmath_builtin", "builtin"))
             figures = directory / "figures"
             plot.render([directory], figures)
             manifest = json.loads((figures / "manifest.json").read_text())
             self.assertEqual(manifest["pages"], [])
-            self.assertIsNone(manifest["pdf"])
-            self.assertFalse((figures / "benchmarks.pdf").exists())
+            self.assertIsNone(manifest["markdown"])
+            self.assertFalse((figures / "benchmarks.md").exists())
             self.assertIn("analysis/summary.json", manifest["sources"][0])
 
     def test_library_report_stays_bounded_and_allows_detail(self):
@@ -245,7 +311,6 @@ class PlotTest(unittest.TestCase):
                 plot.plt.close(figure)
 
             self.assertEqual(titles, [
-                "runtime-ccmath_builtin", "accuracy-timed-ccmath_builtin", "accuracy-edge-ccmath_builtin",
                 "runtime-ccmath_generic", "largest-changes-ccmath_generic",
                 "accuracy-timed-ccmath_generic", "accuracy-edge-ccmath_generic", "block-order",
             ])
@@ -404,7 +469,7 @@ class PlotTest(unittest.TestCase):
             campaign = plot.load_campaign(directory)
             self.assertEqual(campaign["summary"]["family_member"], "clang")
             plot.render([directory], directory / "figures")
-            self.assertTrue((directory / "figures/benchmarks.pdf").is_file())
+            self.assertTrue((directory / "figures/benchmarks.md").is_file())
             path = directory / "analysis/summary.json"
             summary = campaign["summary"]
             summary["family"]["members"] = ["gcc"]

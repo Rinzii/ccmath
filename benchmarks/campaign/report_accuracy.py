@@ -17,11 +17,11 @@ from accuracy_types import BinaryFormat, wire_format
 SAMPLES = {"ordinary": "Common", "hard": "Hard"}
 FINITE = {"normal", "subnormal", "zero"}
 LABELS = {
-    "ccmath_builtin": "CCMath Builtin",
     "ccmath_generic": "CCMath Generic (constant)",
     "glibc_libm": "GNU libm",
     "intel_libm": "Intel DPC++ LibM",
     "amd_libm": "AMD LibM",
+    "arm_libm": "Arm Optimized Routines",
     "llvm_libc": "LLVM libc",
     "openlibm": "OpenLibm",
     "musl": "musl",
@@ -30,7 +30,8 @@ LABELS = {
     "gcem": "GCEM",
 }
 TYPES = {"f32": "float", "f64": "double", "ld": "long double", "i32": "int32_t"}
-CCMATH = ("ccmath_builtin", "ccmath_generic")
+GENERIC = "ccmath_generic"
+EXCLUDED = {"mpfr", "ccmath_public", "ccmath_builtin"}
 FAMILIES = {
     "basic": "Basic operations",
     "expo": "Exponentials and logarithms",
@@ -148,7 +149,7 @@ def measure_pair(left, right, input_planes, input_formats, fmt):
 
 
 def provider_order(name):
-    return CCMATH.index(name) if name in CCMATH else len(CCMATH), LABELS.get(name, name), name
+    return name != GENERIC, LABELS.get(name, name), name
 
 
 def eligible(row, profile):
@@ -220,10 +221,10 @@ def analyze(dump, profile=None):
         input_types = dataset["input_types"]
         output_types = dataset["output_types"]
         output_planes = dataset["output_planes"]
-        if not set(CCMATH).intersection(output_planes):
+        if GENERIC not in output_planes:
             continue
 
-        names = sorted((name for name in output_planes if name not in {"mpfr", "ccmath_public"}), key=provider_order)
+        names = sorted(output_planes.keys() - EXCLUDED, key=provider_order)
         if count < 1 or not names or len(input_types) != dataset["arity"]:
             raise ValueError(f"invalid dataset: {precision}/{workload}")
 
@@ -302,7 +303,7 @@ def benchmark_matrix(report, cases, family_label, part, parts):
     from matplotlib.patches import Patch
     import numpy as np
 
-    peers = sorted({provider["id"] for case in cases for provider in case["providers"]}, key=provider_order)
+    peers = sorted({provider["id"] for case in cases for provider in case["providers"]} - EXCLUDED, key=provider_order)
     missing = "#dce2e7"
     palette = plt.get_cmap("YlOrRd").with_extremes(bad=missing)
     scale = PowerNorm(gamma=.35, vmin=0, vmax=100)
@@ -329,8 +330,6 @@ def benchmark_matrix(report, cases, family_label, part, parts):
                 fontsize=8, color="#425568")
     figure.text(.04, .65 / height, "sqrt targets 0. Color includes nonfinite class mismatches.",
                 fontsize=8, color="#425568")
-    figure.text(.04, .47 / height, "GNU libm accuracy guidance", fontsize=8, color="#1e5382",
-                url="https://sourceware.org/glibc/manual/latest/html_node/Errors-in-Math-Functions.html")
 
     values = np.full((len(cases), len(peers)), np.nan)
     rows = []
@@ -378,7 +377,7 @@ def benchmark_matrix(report, cases, family_label, part, parts):
               else fill(LABELS.get(peer, peer), width=15) for peer in peers]
     axis.set_xticks(range(len(peers)), labels, fontsize=9)
     for tick, peer in zip(axis.get_xticklabels(), peers, strict=True):
-        if peer in CCMATH:
+        if peer == GENERIC:
             tick.set_fontweight("bold")
 
     axis.set_yticks(range(len(cases)), rows, fontsize=9)
@@ -398,31 +397,49 @@ def benchmark_matrix(report, cases, family_label, part, parts):
     return figure
 
 
-def render(report, filename):
+def render(report, output):
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from matplotlib.backends.backend_pdf import PdfPages
 
     families = {}
     for case in report["cases"]:
-        families.setdefault(case["family"], []).append(case)
+        if any(provider["id"] == GENERIC for provider in case["providers"]):
+            families.setdefault(case["family"], []).append(case)
 
-    pages = {}
-    with PdfPages(filename, metadata={"Title": "ULP errors against MPFR", "Subject": report["source"]}) as pdf:
-        for family, cases in families.items():
-            family_label = FAMILIES.get(family, family.capitalize())
-            pages[family_label] = pdf.get_pagecount()
-            ordered = sorted(cases, key=lambda case: (workload_key(case), case["sample_class"] == "hard"))
-            workloads = [list(rows) for _, rows in groupby(ordered, key=workload_key)]
-            parts = (len(workloads) + 3) // 4
-            for start in range(0, len(workloads), 4):
-                rows = [case for workload in workloads[start:start + 4] for case in workload]
-                figure = benchmark_matrix(report, rows, family_label, start // 4 + 1, parts)
-                pdf.savefig(figure)
-                plt.close(figure)
-    return pages
+    if not families:
+        return [], {}
+
+    directory = output / "accuracy"
+    directory.mkdir()
+    index = {}
+    charts = []
+    for family, cases in families.items():
+        family_label = FAMILIES.get(family, family.capitalize())
+        slug = "".join(char if char.isalnum() else "-" for char in family_label.lower())
+        for case in cases:
+            index[case["function"].removeprefix("ccm::")] = f"[{family_label}](#{slug})"
+
+        charts.append(f"### {family_label}")
+
+        ordered = sorted(cases, key=lambda case: (workload_key(case), case["sample_class"] == "hard"))
+        workloads = [list(rows) for _, rows in groupby(ordered, key=workload_key)]
+        parts = (len(workloads) + 3) // 4
+        for start in range(0, len(workloads), 4):
+            rows = [case for workload in workloads[start:start + 4] for case in workload]
+            part = start // 4 + 1
+            figure = benchmark_matrix(report, rows, family_label, part, parts)
+            filename = f"{slug}-{part}.png"
+            figure.savefig(directory / filename, dpi=150)
+            plt.close(figure)
+
+            names = ", ".join(dict.fromkeys(case["function"] for case in rows))
+            charts.append(f"![P99 and maximum ULP error for {names}](accuracy/{filename})")
+
+        charts.append("[Back to top](#ccmath-benchmarks)")
+
+    return ["## MPFR accuracy", *charts], index
 
 
 def main():
@@ -436,7 +453,7 @@ def main():
         cases = json.loads(args.eligible.read_text())["cases"]
         if not isinstance(cases, list):
             raise ValueError("The benchmark registration cases must be a list")
-        print("true" if any(row["variant"] in CCMATH and eligible(row, args.profile) for row in cases) else "false")
+        print("true" if any(row["variant"] == GENERIC and eligible(row, args.profile) for row in cases) else "false")
         return 0
     if args.dump is None or args.bencher_output is None:
         parser.error("Specify a benchmark dump and --bencher-output")

@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src" / "standard"))
-from native_kernels import native_call
+from native_kernels import PROVIDERS, native_call
 from prepare_corpus import prepare
 from registry import CPP_TYPES, generate_kernels, load_families
 
@@ -27,7 +27,8 @@ class StandardRegistryTest(unittest.TestCase):
 
     def test_runtime_comparison_symbols_match_the_native_exports(self):
         prefixes = {"amd_libm": "", "openlibm": "", "intel_libm": "", "musl": "",
-                    "llvm_libc": "ccm_llvm_", "glibc_libm": "", "core_math": "cr_"}
+                    "llvm_libc": "ccm_llvm_", "glibc_libm": "", "core_math": "cr_", "arm_libm": ""}
+        self.assertEqual(tuple(prefixes), PROVIDERS)
         for provider, prefix in prefixes.items():
             for operation in ("pow", "sqrt", "sin", "cos"):
                 for workload, scalar, suffix in ((operation, "double", ""), (operation + "_f32", "float", "f")):
@@ -151,17 +152,21 @@ class StandardRegistryTest(unittest.TestCase):
         self.assertEqual(call.arguments, ["x", "y", "&r1"])
         self.assertIsNone(native_call(self.rows["hypot3"], CPP_TYPES, "openlibm", 8))
 
-    def test_comparison_generation_excludes_mpfr_and_gcem(self):
+    def test_pow_comparison_keeps_public_and_generic_kernels(self):
         with TemporaryDirectory() as directory:
             output = Path(directory)
-            generate_kernels({"trig": [self.rows["sin"]]}, output, {"f64": 8, "ld": 8})
-            source = (output / "trig.cpp").read_text() + (output / "kernel_table.inc").read_text()
-            self.assertIn("ccmath_builtin", source)
-            self.assertIn("ccmath_generic", source)
-            self.assertNotIn("mpfr", source)
-            self.assertNotIn("gcem", source)
+            generate_kernels({"power": [self.rows["pow"]]}, output, {"f64": 8, "ld": 8})
+            source = (output / "power.cpp").read_text()
+            table = (output / "kernel_table.inc").read_text()
 
-    def test_explicit_ccmath_paths_and_native_aliases_for_exp(self):
+        self.assertIn("ccm::pow(x, y)", source)
+        self.assertIn("ccm::_internal::gen::pow_gen(x, y)", source)
+        self.assertIn("measure_pow_ccmath_public", table)
+        self.assertIn("measure_pow_ccmath_generic", table)
+        for name in ("builtin", "mpfr", "gcem"):
+            self.assertNotIn(name, source + table)
+
+    def test_generic_path_and_native_aliases_for_exp(self):
         rows = [self.rows[name] for name in ("exp_f32", "exp_i32", "exp_ld")]
         with TemporaryDirectory() as directory:
             output = Path(directory)
@@ -169,14 +174,11 @@ class StandardRegistryTest(unittest.TestCase):
             source = (output / "expo.cpp").read_text()
             table = (output / "kernel_table.inc").read_text()
 
-        self.assertIn("has_runtime_exp<T>", source)
-        self.assertIn("measure_exp_f32_ccmath_builtin_impl<T>", source)
-        self.assertIn("ccm::_internal::builtin::exp_rt<T>(static_cast<double>(x))", source)
+        self.assertNotIn("builtin", source + table)
         self.assertIn("ccm::_internal::gen::exp_gen(static_cast<double>(x))", source)
-        self.assertIn("measure_exp_f32_ccmath_builtin", table)
         self.assertIn("measure_exp_f32_ccmath_generic", table)
-        self.assertNotIn("measure_exp_ld_ccmath_builtin", table)
         self.assertNotIn("measure_exp_ld_ccmath_generic", table)
+        self.assertEqual(table.count("Outside the scalar runtime comparison scope."), 1)
         self.assertEqual(native_call(rows[0], CPP_TYPES, "intel_libm", 10).symbol, "expf")
 
     def test_checkout_only_generation_has_no_reference_dependencies(self):
@@ -193,10 +195,13 @@ class StandardRegistryTest(unittest.TestCase):
         families = {"trig": [self.rows["sin"]]}
         with TemporaryDirectory() as directory:
             output = Path(directory)
-            for comparisons, enabled in ((True, False), (False, True), (True, True)):
+            for comparisons, enabled in ((False, False), (True, False), (False, True), (True, True)):
                 with self.subTest(comparisons=comparisons, enabled=enabled):
                     generate_kernels(families, output, {"f64": 8, "ld": 8}, comparisons, gcem=enabled)
                     source = (output / "trig.cpp").read_text() + (output / "kernel_table.inc").read_text()
+                    self.assertIn("measure_sin_ccmath_public", source)
+                    self.assertEqual("measure_sin_ccmath_generic" in source, comparisons)
+                    self.assertNotIn("builtin", source)
                     self.assertEqual("gcem::sin(x)" in source, comparisons and enabled)
                     self.assertEqual("CCM_BENCH_HAS_GCEM_KERNEL" in source, comparisons and enabled)
                     self.assertNotIn("mpfr", source)

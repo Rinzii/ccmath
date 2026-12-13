@@ -4,14 +4,6 @@ set -euo pipefail
 layout=$1
 bundle=$2
 gcem="$RUNNER_TEMP/gcem"
-archive="$RUNNER_TEMP/gcem.tar.gz"
-
-mkdir -p "$gcem"
-curl --fail --silent --show-error --location --retry 3 \
-  https://codeload.github.com/kthohr/gcem/tar.gz/012ae73c6d0a2cb09ffe86475f5c6fba3926e200 \
-  --output "$archive"
-printf '%s  %s\n' 34ab0ee87a9eb26d3087fa9b49c2572ea8ee03db0c9705b83648301a3a3fc172 "$archive" | sha256sum -c -
-tar --extract --gzip --file "$archive" --strip-components=1 --directory "$gcem"
 
 base=docker://docker.io/library/ubuntu@sha256:b7521181b30c566b297c6b60a0a59124213353c05552c67c76285ffef2866486
 clang_package=$(dpkg-query -W -f='${Version}' clang-18)
