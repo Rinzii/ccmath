@@ -8,6 +8,7 @@
 build/*
 /build-*/
 /out/
+/tools/sphinx/functions/
 mpfr-pow*-summary.json
 mpfr-powf*-summary.json
 mpfr-powl-summary.json

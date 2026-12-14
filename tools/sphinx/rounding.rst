@@ -6,6 +6,8 @@ Rounding functions
 .. doxygengroup:: nearest
    :desc-only:
 
+.. ccmath-index:: nearest
+
 .. list-table:: Rounding 2.5 in round-to-nearest mode with ties to even
    :header-rows: 1
 
@@ -21,6 +23,3 @@ Rounding functions
    * - :ref:`nearbyint <ccm-nearbyint>`
      - Uses the current mode without raising ``FE_INEXACT``
      - 2.0
-
-.. doxygengroup:: nearest
-   :content-only:

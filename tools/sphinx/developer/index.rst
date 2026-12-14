@@ -81,11 +81,11 @@ the public header. Put the shared behavior, special cases and examples
 in ``docs/api/``. For example, ``docs/api/pow.dox`` attaches the shared
 material to the first overload of :ref:`ccm-pow`.
 
-Sphinx groups functions by header within each Doxygen group. The first
-function supplies the section name and the first overload supplies the
-visible parameter list. Open **Additional overloads** to check the other
-signatures' requirements and return values. Rebuild both Doxygen and
-Sphinx after moving a declaration to a different header.
+Sphinx groups overloads and precision variants on one page. For example,
+``pow``, ``powf`` and ``powl`` share a page and an example. Functions in the
+same header appear together in the category index. Edit the
+header or the corresponding file in ``docs/api/`` and rebuild both Doxygen
+and Sphinx. The files under ``tools/sphinx/functions/`` are generated.
 
 To document another internal helper,
 add its header to ``INPUT`` in ``tools/sphinx/Doxyfile.internal``. Select
