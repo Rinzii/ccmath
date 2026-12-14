@@ -6,5 +6,4 @@ Exponential and logarithmic functions
 .. doxygengroup:: expo
    :desc-only:
 
-.. doxygengroup:: expo
-   :content-only:
+.. ccmath-index:: expo

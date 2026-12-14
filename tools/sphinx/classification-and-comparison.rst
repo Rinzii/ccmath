@@ -6,5 +6,4 @@ Classification and comparison
 .. doxygengroup:: compare
    :desc-only:
 
-.. doxygengroup:: compare
-   :content-only:
+.. ccmath-index:: compare

@@ -6,5 +6,6 @@ Gamma functions and interpolation
 .. doxygengroup:: misc
    :desc-only:
 
-.. doxygengroup:: misc
-   :content-only:
+.. ccmath-index:: misc
+
+   lerp  Interpolates between two values or extrapolates beyond them.

@@ -6,6 +6,10 @@ Floating-point manipulation
 .. doxygengroup:: fmanip
    :desc-only:
 
+.. ccmath-index:: fmanip
+
+   scalbn  Scales a value by an integer power of the floating-point radix.
+
 .. list-table:: Stepping to an adjacent floating-point value
    :header-rows: 1
 
@@ -24,6 +28,3 @@ Floating-point manipulation
    * - :ref:`nextdown(1.0f) <ccm-nextdown>`
      - Toward negative infinity
      - ``float``
-
-.. doxygengroup:: fmanip
-   :content-only:

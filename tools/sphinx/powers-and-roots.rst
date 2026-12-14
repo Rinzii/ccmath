@@ -6,5 +6,6 @@ Powers and roots
 .. doxygengroup:: power
    :desc-only:
 
-.. doxygengroup:: power
-   :content-only:
+.. ccmath-index:: power
+
+   hypot  Computes the distance from the origin in two or three dimensions.

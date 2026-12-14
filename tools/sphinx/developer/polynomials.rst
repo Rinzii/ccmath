@@ -42,7 +42,7 @@ The general templates in ``__internal/support/multiply_add.hpp`` evaluate
 ``(x * y) + z``. When ``CCMATH_TARGET_CPU_HAS_FMA`` is defined, overloads
 for ``float`` and ``double`` use ``multiply_add_builtin``. A kernel that
 depends on a single rounding cannot assume every call to ``multiply_add``
-has that property. The :doc:`public fma overloads <../basic-operations>`
+has that property. The :doc:`public fma overloads <../functions/fma>`
 use a separate dispatcher.
 
 Keeping a small remainder
