@@ -1,6 +1,6 @@
 # Benchmarks
 
-[x64](reports/clang-intel-v1/README.md) | [ARM64](reports/clang-arm64/README.md) | [Function index](reports/README.md#index) | [Workflow run 49157681282](https://github.com/Rinzii/ccmath/actions/runs/49157681282)
+[x64](reports/clang-intel-v1/README.md) | [ARM64](reports/clang-arm64/README.md) | [Function index](reports/README.md#index) | [Workflow run 49209327086](https://github.com/Rinzii/ccmath/actions/runs/49209327086/attempts/1)
 
 CCMath generic is our worst-case baseline. Its software kernels can still use hardware instructions like FMA.
 
