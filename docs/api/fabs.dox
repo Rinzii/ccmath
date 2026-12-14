@@ -1,0 +1,92 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn auto ccm::abs(T num)
+ * \par Absolute value
+ * For a finite real number \f$x\f$, the absolute value is its distance from zero.
+ * \f[ |x| = \begin{cases} -x & x < 0 \\ x & x \ge 0. \end{cases} \f]
+ */
+#endif
+
+/**
+ * \fn auto ccm::abs(T num)
+ * \anchor ccm_abs_special_values
+ * \par Special values
+ * The floating-point forms of ccm::abs and ccm::fabs give +0 for either signed zero and positive infinity for either infinity. A NaN gives NaN. Taking the magnitude of a floating-point number is exact in every rounding mode.
+ *
+ * \par Integer arguments
+ * Use ccm::abs to keep the signed integer result type after integral promotion. With \c CCM_CONFIG_NONSTANDARD_EXTENSIONS enabled, unsigned integers that do not promote to int are returned unchanged. The same option enables signed 128-bit arguments where supported.
+ *
+ * \par Error handling
+ * The signed integer result must be representable. For example, on a two's complement system the magnitude of the most negative int exceeds the largest int. Calling ccm::abs on that value has undefined behavior. Use ccm::fabs if a double result is appropriate. The conversion to double can round a large integer before its magnitude is taken.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/basic/fabs.hpp>
+ * #include <type_traits>
+ *
+ * static_assert(ccm::abs(-6) == 6);
+ * static_assert(ccm::abs(-2.5) == 2.5);
+ * static_assert(ccm::fabs(-6) == 6.0);
+ * static_assert(std::is_same_v<decltype(ccm::abs(-6)), int>);
+ * static_assert(std::is_same_v<decltype(ccm::fabs(-6)), double>);
+ * \endcode
+ * \see ccm::copysign, [std::abs on cppreference](https://cppreference.com/cpp/numeric/math/abs), [std::fabs on cppreference](https://cppreference.com/cpp/numeric/math/fabs).
+ */
+
+/**
+ * \fn int ccm::abs(int num)
+ * \see \ref ccm_abs_special_values "Absolute value".
+ */
+
+/**
+ * \fn long ccm::abs(long num)
+ * \see \ref ccm_abs_special_values "Absolute value".
+ */
+
+/**
+ * \fn long long ccm::abs(long long num)
+ * \see \ref ccm_abs_special_values "Absolute value".
+ */
+
+/**
+ * \fn auto ccm::abs(Unsigned num)
+ * Requires \c CCM_CONFIG_NONSTANDARD_EXTENSIONS. Smaller unsigned types that promote to int use the int overload.
+ * \see \ref ccm_abs_special_values "Absolute value".
+ */
+
+/**
+ * \fn _internal::types::int128_t ccm::abs(_internal::types::int128_t num)
+ * Requires \c CCM_CONFIG_NONSTANDARD_EXTENSIONS and a compiler with 128-bit integer support.
+ * \see \ref ccm_abs_special_values "Absolute value".
+ */
+
+/**
+ * \fn auto ccm::fabs(T num)
+ * \see \ref ccm_abs_special_values "Absolute value".
+ */
+
+/**
+ * \fn auto ccm::fabs(Integer num)
+ * The conversion to double precedes the absolute value operation.
+ * \see \ref ccm_abs_special_values "Absolute value".
+ */
+
+/**
+ * \fn float ccm::fabsf(float num)
+ * \see \ref ccm_abs_special_values "Absolute value".
+ */
+
+/**
+ * \fn long double ccm::fabsl(long double num)
+ * \see \ref ccm_abs_special_values "Absolute value".
+ */
+
+/**
+ * \fn long ccm::labs(long num)
+ * \see \ref ccm_abs_special_values "Absolute value".
+ */
+
+/**
+ * \fn long long ccm::llabs(long long num)
+ * \see \ref ccm_abs_special_values "Absolute value".
+ */

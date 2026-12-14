@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/ext/smoothstep.hpp
+ * \ingroup ext
+ * \brief Cubic Hermite interpolation between two edges.
+ */
+
 #pragma once
 
 #include "ccmath/ext/clamp.hpp"
@@ -16,14 +22,18 @@
 
 namespace ccm::ext
 {
+	/**
+	 * \addtogroup ext
+	 * \{
+	 */
 
 	/**
-	 * \brief Smooth hermite interpolation.
-	 * \tparam T Type of the input and output.
-	 * \param edge0 Lower edge.
-	 * \param edge1 Upper edge.
-	 * \param x Value to interpolate.
-	 * \return The interpolated value.
+	 * \brief Smoothly transitions from zero to one between two edges.
+	 * \tparam T Floating-point type of the arguments and result.
+	 * \param edge0 Edge where the transition starts.
+	 * \param edge1 Edge where the transition ends.
+	 * \param x Position to evaluate.
+	 * \return The cubic interpolation of the clamped position between the edges.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T smoothstep(T edge0, T edge1, T x)
@@ -33,5 +43,9 @@ namespace ccm::ext
 		// Evaluate polynomial
 		return x * x * (static_cast<T>(3) - static_cast<T>(2) * x);
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm::ext

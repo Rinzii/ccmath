@@ -1,0 +1,28 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn bool ccm::ext::approximately(T lhs, T rhs, T epsilon)
+ * \par Absolute error
+ * For finite values the test is
+ * \f[ \lvert \mathrm{lhs}-\mathrm{rhs}\rvert \leq \varepsilon. \f]
+ * The subtraction is performed in the argument type.
+ */
+#endif
+
+/**
+ * \fn bool ccm::ext::approximately(T lhs, T rhs, T epsilon)
+ * \anchor ccm_ext_approximately_details
+ * \par Tolerance and special values
+ * The tolerance is absolute. For example, a tolerance of 0.125 accepts a difference of exactly 0.125 at any scale.
+ *
+ * Either signed zero compares equal to the other with zero tolerance. A negative tolerance or a quiet NaN argument gives false. Equal infinities also give false because subtracting them produces NaN. With a finite tolerance, any infinite operand gives false.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/approximately.hpp>
+ *
+ * static_assert(ccm::ext::approximately(1.0, 1.125, 0.125));
+ * static_assert(!ccm::ext::approximately(1.0, 1.125, 0.0625));
+ * static_assert(ccm::ext::approximately(0.0, -0.0, 0.0));
+ * \endcode
+ * \see ccm::abs, ccm::isunordered.
+ */

@@ -1,0 +1,55 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::exp(T num)
+ * \par Natural exponential
+ * For finite \f$x\f$, the natural exponential is positive and satisfies
+ * \f[ \exp(x)=e^x,\qquad \ln(\exp(x))=x. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::exp(T num)
+ * To compute the change relative to 1 for a small exponent, use ccm::expm1. For example, the exponential can round to 1 even when the change is representable.
+ *
+ * \anchor ccm_exp_special_values
+ * \par Special values
+ * Both signed zeros give 1. Negative infinity gives +0 and positive infinity gives positive infinity. A quiet NaN gives NaN.
+ *
+ * \par Error handling
+ * Large positive exponents can overflow to positive infinity or the largest finite value, depending on rounding. Large negative exponents can give a subnormal result or +0.
+ *
+ * At runtime a range error may set errno to ERANGE and raise FE_OVERFLOW or FE_UNDERFLOW. Reporting depends on the platform and build settings.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/expo/exp.hpp>
+ * #include <type_traits>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::exp(0) == 1.0);
+ *     static_assert(std::is_same_v<decltype(ccm::exp(1)), double>);
+ *
+ *     constexpr double e = ccm::exp(1.0);
+ *     static_assert(2.71828 < e && e < 2.71829);
+ * }
+ * \endcode
+ * \see ccm::expm1, ccm::exp2, ccm::log, [std::exp on cppreference](https://cppreference.com/cpp/numeric/math/exp).
+ */
+
+/**
+ * \fn double ccm::exp(Integer num)
+ * The integer is converted to double before evaluation. Large integers can lose precision in the conversion.
+ * \see \ref ccm_exp_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::expf(float num)
+ * \see \ref ccm_exp_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::expl(long double num)
+ * The generic implementation uses double precision for ordinary exponents. On formats with a wider exponent range, constant evaluation can scale large or small results in long double.
+ * \see \ref ccm_exp_special_values "Special values and errors".
+ */

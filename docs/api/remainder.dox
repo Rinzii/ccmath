@@ -1,0 +1,50 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::remainder(T x, T y)
+ * \par Nearest integer quotient
+ * For finite \f$x\f$ and finite nonzero \f$y\f$, choose the integer \f$n\f$ nearest to \f$x/y\f$. If two integers are equally close, choose the even one.
+ * \f[ r=x-ny, \qquad |r| \le |y|/2. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::remainder(T x, T y)
+ * \anchor ccm_remainder_special_values
+ * \par Rounding
+ * The quotient rounds to the nearest integer with ties to even regardless of the current rounding mode. For example, the quotients 2.5 and 3.5 round to 2 and 4 respectively. The remainder can have the opposite sign to the dividend.
+ *
+ * \par Special values
+ * A zero remainder keeps the dividend's sign. An infinite divisor leaves a finite dividend unchanged. If either argument is NaN, the result is NaN.
+ *
+ * \par Error handling
+ * An infinite dividend or a zero divisor gives NaN. In the absence of a NaN input these cases can raise FE_INVALID at runtime. The runtime math library may also set errno to EDOM. Constant evaluation does not modify the runtime floating-point environment.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/basic/remainder.hpp>
+ * #include <ccmath/math/basic/fmod.hpp>
+ *
+ * static_assert(ccm::remainder(5.0, 2) == 1.0);
+ * static_assert(ccm::remainder(7.0, 2) == -1.0);
+ * static_assert(ccm::remainder(-7.0, 2) == 1.0);
+ * static_assert(ccm::fmod(7.0, 2) == 1.0);
+ * \endcode
+ * \see ccm::fmod, ccm::remquo, [std::remainder on cppreference](https://cppreference.com/cpp/numeric/math/remainder).
+ */
+
+/**
+ * \fn auto ccm::remainder(T x, U y)
+ * The remainder is calculated after converting both arguments to the result type. This conversion can round a large integer.
+ * \see \ref ccm_remainder_special_values "Nearest integer quotient".
+ */
+
+/**
+ * \fn float ccm::remainderf(float x, float y)
+ * \see \ref ccm_remainder_special_values "Nearest integer quotient".
+ */
+
+/**
+ * \fn long double ccm::remainderl(long double x, long double y)
+ * If neither a builtin nor the system math library is used, the runtime implementation reduces the arguments in double precision.
+ * \see \ref ccm_remainder_special_values "Nearest integer quotient".
+ */

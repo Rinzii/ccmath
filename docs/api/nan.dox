@@ -1,0 +1,35 @@
+/**
+ * \fn double ccm::nan(const char * arg)
+ * \anchor ccm_nan_payloads
+ * \par Payloads
+ * Pass an empty string for the default quiet NaN. Where payloads are supported, decimal digits or hexadecimal digits following 0x or 0X supply the payload. For example, "42" and "0x2a" identify the same number. Only the bits available in the destination format can be retained.
+ *
+ * \par Special values
+ * A NaN compares unequal even to itself. Use ccm::isnan to test the result. Payloads can be ignored by the implementation or lost when the value is converted to another type.
+ *
+ * \par Error handling
+ * Pass a valid null-terminated string. The functions return zero on formats that do not advertise IEC 60559 support. An unrecognized decimal string gives the default quiet NaN on supported formats.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/basic/nan.hpp>
+ * #include <ccmath/math/compare/isnan.hpp>
+ * #include <limits>
+ *
+ * static_assert(!std::numeric_limits<double>::is_iec559 || ccm::isnan(ccm::nan("")));
+ * static_assert(!std::numeric_limits<float>::is_iec559 || ccm::isnan(ccm::nanf("42")));
+ * static_assert(!std::numeric_limits<double>::is_iec559 || ccm::isnan(ccm::nan("0x2a")));
+ * \endcode
+ * \see ccm::isnan, [std::nan on cppreference](https://cppreference.com/cpp/numeric/math/nan).
+ */
+
+/**
+ * \fn float ccm::nanf(const char * arg)
+ * \see \ref ccm_nan_payloads "NaN payloads".
+ */
+
+/**
+ * \fn long double ccm::nanl(const char * arg)
+ * When long double uses the double format, ccm::nanl delegates to ccm::nan.
+ * \see \ref ccm_nan_payloads "NaN payloads".
+ */

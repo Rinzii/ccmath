@@ -1,0 +1,84 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::hypot(T x, T y)
+ * \par Euclidean length
+ * The distances in the plane and in space are
+ * \f[ \sqrt{x^2+y^2} \qquad\text{and}\qquad \sqrt{x^2+y^2+z^2}. \f]
+ * For finite \f$a=\max(|x|,|y|)>0\f$ and \f$b=\min(|x|,|y|)\f$ the equivalent expression
+ * \f[ a\sqrt{1+(b/a)^2} \f]
+ * avoids squaring the larger coordinate.
+ */
+#endif
+
+/**
+ * \fn T ccm::hypot(T x, T y)
+ * \anchor ccm_hypot_special_values
+ * \par Special values
+ * An infinite coordinate gives positive infinity even if another coordinate is a quiet NaN. Otherwise a NaN gives NaN.
+ * If only one coordinate is nonzero, the length is its magnitude. All combinations of signed zeros give +0.
+ *
+ * \par Error handling
+ * The length can overflow even when all coordinates are finite. Very small coordinates can give a subnormal length.
+ * Range reporting depends on the runtime implementation and build settings.
+ *
+ * \par Scaling
+ * For example, squaring either coordinate of a point at (3e200, 4e200) overflows a double even though its distance from the origin fits in a double.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/power/hypot.hpp>
+ * #include <ccmath/math/compare/isfinite.hpp>
+ * #include <iostream>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::hypot(3, 4) == 5.0);
+ *     static_assert(ccm::hypot(2.0, 3.0, 6.0) == 7.0);
+ *
+ *     const double distance = ccm::hypot(3e200, 4e200);
+ *     std::cout << distance << '\n';
+ *     return ccm::isfinite(distance) ? 0 : 1;
+ * }
+ * \endcode
+ * \see ccm::sqrt, ccm::fabs, [std::hypot on cppreference](https://cppreference.com/cpp/numeric/math/hypot).
+ */
+
+/**
+ * \fn auto ccm::hypot(Arithmetic1 x, Arithmetic2 y)
+ * Integer coordinates count as double when choosing the common type.
+ * \see \ref ccm_hypot_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::hypot(float x, float y, float z)
+ * \see \ref ccm_hypot_special_values "Special values and errors".
+ */
+
+/**
+ * \fn double ccm::hypot(double x, double y, double z)
+ * CCMath combines two planar distances. Rounding the intermediate distance can affect the last bit of the result.
+ * \see \ref ccm_hypot_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::hypot(long double x, long double y, long double z)
+ * The generic runtime implementation evaluates the planar distances in double precision.
+ * \see \ref ccm_hypot_special_values "Special values and errors".
+ */
+
+/**
+ * \fn auto ccm::hypot(Arithmetic1 x, Arithmetic2 y, Arithmetic3 z)
+ * CCMath converts all three coordinates before computing either planar distance.
+ * \see \ref ccm_hypot_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::hypotf(float x, float y)
+ * \see \ref ccm_hypot_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::hypotl(long double x, long double y)
+ * The generic runtime implementation converts both coordinates to double before evaluation.
+ * \see \ref ccm_hypot_special_values "Special values and errors".
+ */

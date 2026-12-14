@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/nearest/rint.hpp
+ * \ingroup nearest
+ * \brief Rounding in the current mode with optional inexact signaling.
+ */
+
 #pragma once
 
 #include "ccmath/math/nearest/__rint/policy.hpp"
@@ -24,12 +30,16 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup nearest
+	 * \{
+	 */
 
 	/**
-	 * \brief Rounds num to an integer using the current rounding mode.
-	 * \tparam T The type of the number.
-	 * \param num A floating-point or integer value.
-	 * \return The rounded value.
+	 * \brief Rounds to an integer in the current rounding mode and may raise FE_INEXACT.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Value to round.
+	 * \return The rounded value in floating-point format.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T rint(T num) noexcept
@@ -44,10 +54,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Returns the rounded value of an integer input after conversion to double.
-	 * \tparam Integer Integral type.
+	 * \brief Converts an integer to double.
+	 * \tparam Integer Integral type of the argument.
 	 * \param num Integer value.
-	 * \return num converted to double.
+	 * \return The value of num as a double.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double rint(Integer num) noexcept
@@ -56,9 +66,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Rounds a float to an integer value using the current rounding mode.
-	 * \param num Floating-point value.
-	 * \return Rounded value as float.
+	 * \brief Single-precision form of ccm::rint.
+	 * \param num Value to round.
+	 * \return The rounded value as a float.
 	 */
 	constexpr float rintf(float num) noexcept
 	{
@@ -66,15 +76,17 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Rounds a long double to an integer value using the current rounding mode.
-	 * \param num Floating-point value.
-	 * \return Rounded value as long double.
+	 * \brief Long double form of ccm::rint.
+	 * \param num Value to round.
+	 * \return The rounded value as a long double.
 	 */
 	constexpr long double rintl(long double num) noexcept
 	{
 		return ccm::rint(num);
 	}
 
-} // namespace ccm
+	/**
+	 * \}
+	 */
 
-/// \ingroup nearest
+} // namespace ccm

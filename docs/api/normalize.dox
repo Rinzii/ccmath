@@ -1,0 +1,34 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::ext::normalize(T value, T min, T max)
+ * \par Unit interval
+ * For distinct endpoints \f$a\f$ and \f$b\f$ the normalized value is
+ * \f[ \max\left(0,\min\left(\frac{x-a}{b-a},1\right)\right). \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::ext::normalize(T value, T min, T max)
+ * \anchor ccm_ext_normalize_details
+ * \par Endpoints and special values
+ * A value beyond either endpoint maps to the corresponding limit. Swapping the endpoints reverses the direction. With the default endpoints this is equivalent to clamping to [0, 1].
+ *
+ * An interval of zero length gives zero before division. If the quotient is a quiet NaN, ccm::ext::clamp selects the lower limit of zero.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/normalize.hpp>
+ *
+ * static_assert(ccm::ext::normalize(6.0, 4.0, 12.0) == 0.25);
+ * static_assert(ccm::ext::normalize(16.0, 4.0, 12.0) == 1.0);
+ * static_assert(ccm::ext::normalize(6.0, 4.0, 4.0) == 0.0);
+ * static_assert(ccm::ext::unsafe::normalize(6.0, 12.0, 4.0) == 0.75);
+ * \endcode
+ * \see ccm::ext::unlerp, ccm::ext::saturate, ccm::ext::unsafe::normalize.
+ */
+
+/**
+ * \fn T ccm::ext::unsafe::normalize(T value, T min, T max)
+ * Use a nonzero interval length. The division takes place before clamping. A zero length can raise a floating-point exception even when the clamped result is finite.
+ * \see \ref ccm_ext_normalize_details "Endpoints and special values".
+ */

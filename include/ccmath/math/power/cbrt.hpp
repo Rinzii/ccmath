@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/power/cbrt.hpp
+ * \ingroup power
+ * \brief Real cube roots of floating-point numbers and integers.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
@@ -19,14 +25,16 @@
 
 namespace ccm
 {
-	/// \addtogroup power
-	/// \{
+	/**
+	 * \addtogroup power
+	 * \{
+	 */
 
 	/**
-	 * \brief Computes the cube root of a floating-point value.
-	 * \tparam T Floating-point type.
-	 * \param num Floating-point value.
-	 * \return Cube root of num.
+	 * \brief Computes the real cube root of a floating-point value.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Value whose cube root is requested.
+	 * \return The cube root of num with the sign of num.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T cbrt(T num) noexcept
@@ -49,9 +57,21 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the cube root of a float.
-	 * \param num Floating-point value.
-	 * \return Cube root of num as float.
+	 * \brief Computes a cube root after conversion to double.
+	 * \tparam Integer Integer type of the argument.
+	 * \param num Integer radicand.
+	 * \return The real cube root of num as a double.
+	 */
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double cbrt(Integer num) noexcept
+	{
+		return ccm::cbrt(static_cast<double>(num));
+	}
+
+	/**
+	 * \brief Single-precision form of ccm::cbrt.
+	 * \param num Value whose cube root is requested.
+	 * \return The real cube root of num as a float.
 	 */
 	constexpr float cbrtf(float num) noexcept
 	{
@@ -59,15 +79,17 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the cube root of a long double.
-	 * \param num Floating-point value.
-	 * \return Cube root of num as long double.
+	 * \brief Long double form of ccm::cbrt.
+	 * \param num Value whose cube root is requested.
+	 * \return The real cube root of num as a long double.
 	 */
 	constexpr long double cbrtl(long double num) noexcept
 	{
 		return ccm::cbrt(num);
 	}
 
-	/// \}
+	/**
+	 * \}
+	 */
 
 } // namespace ccm

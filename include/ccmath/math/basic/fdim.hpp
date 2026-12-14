@@ -8,8 +8,15 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/basic/fdim.hpp
+ * \ingroup basic
+ * \brief Positive differences of floating-point numbers and integers.
+ */
+
 #pragma once
 
+#include "ccmath/__internal/support/cmath_result.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/basic/__fdim/builtin.hpp"
 #include "ccmath/math/basic/__fdim/kernel.hpp"
@@ -19,13 +26,17 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup basic
+	 * \{
+	 */
 
 	/**
-	 * \brief Computes the positive difference of two floating point values (max(0,x−y))
-	 * \tparam T A floating-point type.
-	 * \param x A floating-point or integer values
-	 * \param y A floating-point or integer values
-	 * \return If successful, returns the positive difference between x and y.
+	 * \brief Computes the positive difference between two floating-point values.
+	 * \tparam T Floating-point type of the arguments and result.
+	 * \param x Value to subtract from.
+	 * \param y Value to subtract.
+	 * \return The difference x - y if x exceeds y, +0 otherwise, or NaN if either argument is NaN.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T fdim(T x, T y)
@@ -48,39 +59,25 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the positive difference of two floating point values (max(0,x−y))
-	 * \tparam T A floating-point type.
-	 * \tparam U A floating-point type.
-	 * \param x A floating-point value.
-	 * \param y A floating-point value.
-	 * \return If successful, returns the positive difference between x and y.
+	 * \brief Computes the positive difference after conversion to a common floating-point type.
+	 * \tparam T Arithmetic type of x.
+	 * \tparam U Arithmetic type of y.
+	 * \param x Value to subtract from.
+	 * \param y Value to subtract.
+	 * \return The positive difference in the common floating-point type.
 	 */
-	template <typename T, typename U, std::enable_if_t<std::is_floating_point_v<T> && std::is_floating_point_v<U>, bool> = true>
-	constexpr auto fdim(T x, U y)
+	template <typename T, typename U, _internal::support::enable_if_arithmetic_t<T, U> = true>
+	constexpr auto fdim(T x, U y) -> _internal::support::cmath_result_t<T, U>
 	{
-		using shared_type = std::common_type_t<T, U>;
-
+		using shared_type = _internal::support::cmath_result_t<T, U>;
 		return ccm::fdim<shared_type>(static_cast<shared_type>(x), static_cast<shared_type>(y));
 	}
 
 	/**
-	 * \brief Computes the positive difference of two floating point values (max(0,x−y))
-	 * \tparam Integer An integral type.
-	 * \param x An integral value.
-	 * \param y An integral value.
-	 * \return If successful, returns the positive difference between x and y.
-	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
-	constexpr double fdim(Integer x, Integer y)
-	{
-		return ccm::fdim<double>(static_cast<double>(x), static_cast<double>(y));
-	}
-
-	/**
-	 * \brief Computes the positive difference of two floating point values (max(0,x−y))
-	 * \param x A floating-point value.
-	 * \param y A floating-point value.
-	 * \return If successful, returns the positive difference between x and y.
+	 * \brief Single-precision form of ccm::fdim.
+	 * \param x Value to subtract from.
+	 * \param y Value to subtract.
+	 * \return The positive difference as a float.
 	 */
 	constexpr float fdimf(float x, float y)
 	{
@@ -88,16 +85,18 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the positive difference of two floating point values (max(0,x−y))
-	 * \param x A floating-point value.
-	 * \param y A floating-point value.
-	 * \return If successful, returns the positive difference between x and y.
+	 * \brief Long double form of ccm::fdim.
+	 * \param x Value to subtract from.
+	 * \param y Value to subtract.
+	 * \return The positive difference as a long double.
 	 */
 	constexpr long double fdiml(long double x, long double y)
 	{
 		return ccm::fdim<long double>(x, y);
 	}
 
-} // namespace ccm
+	/**
+	 * \}
+	 */
 
-/// \ingroup basic
+} // namespace ccm

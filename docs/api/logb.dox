@@ -1,0 +1,54 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::logb(T num)
+ * \par Binary exponent
+ * For finite nonzero \f$x\f$, the result is
+ * \f[ \left\lfloor \log_2 |x| \right\rfloor. \f]
+ * For example, \f$12 = 1.5 \times 2^3\f$ gives 3. The same value written as \f$0.75 \times 2^4\f$ gives an exponent of 4 with ccm::frexp.
+ */
+#endif
+
+/**
+ * \fn T ccm::logb(T num)
+ * \anchor ccm_logb_special_values
+ * \par Special values
+ * Either signed zero gives negative infinity. Either infinity gives positive infinity. NaN gives NaN.
+ * A subnormal input gives the exponent it would have after normalization.
+ *
+ * \par Error handling
+ * A zero argument is a pole. The generic implementation can raise FE_DIVBYZERO at runtime. Builtins follow the platform's error reporting.
+ * For any finite nonzero input the exponent is exact and independent of rounding.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/fmanip/frexp.hpp>
+ * #include <ccmath/math/fmanip/logb.hpp>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::logb(-12) == 3.0);
+ *     static_assert(ccm::logb(0.75) == -1.0);
+ *
+ *     int exponent{};
+ *     ccm::frexp(12.0, exponent);
+ *     return ccm::logb(12.0) == exponent - 1 ? 0 : 1;
+ * }
+ * \endcode
+ * \see ccm::ilogb, ccm::frexp, ccm::log2, [std::logb on cppreference](https://cppreference.com/cpp/numeric/math/logb).
+ */
+
+/**
+ * \fn double ccm::logb(Integer num)
+ * Rounding a large integer to a power of two during conversion to double can increase the exponent by one.
+ * \see \ref ccm_logb_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::logbf(float num)
+ * \see \ref ccm_logb_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::logbl(long double num)
+ * \see \ref ccm_logb_special_values "Special values and errors".
+ */

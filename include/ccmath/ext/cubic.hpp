@@ -8,22 +8,32 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/ext/cubic.hpp
+ * \ingroup ext
+ * \brief Cubic interpolation between adjacent samples.
+ */
+
 #pragma once
 
 #include <type_traits>
 
 namespace ccm::ext
 {
+	/**
+	 * \addtogroup ext
+	 * \{
+	 */
 
 	/**
-	 * \brief Cubic interpolation.
-	 * \tparam T Type of the input and output.
-	 * \param y0 The first value.
-	 * \param y1 The second value.
-	 * \param y2 The third value.
-	 * \param y3 The fourth value.
-	 * \param t The interpolation value.
-	 * \return The interpolated value.
+	 * \brief Interpolates between the middle two of four samples.
+	 * \tparam T Floating-point type of the arguments and result.
+	 * \param y0 Sample before the interval.
+	 * \param y1 Value at the start of the interval.
+	 * \param y2 Value at the end of the interval.
+	 * \param y3 Sample after the interval.
+	 * \param t Interpolation parameter.
+	 * \return The cubic polynomial evaluated at t.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T cubic(T y0, T y1, T y2, T y3, T t)
@@ -37,5 +47,9 @@ namespace ccm::ext
 
 		return (a0 * t * t2) + (a1 * t2) + (a2 * t) + a3;
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm::ext

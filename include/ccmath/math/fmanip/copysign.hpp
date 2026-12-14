@@ -8,8 +8,15 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/fmanip/copysign.hpp
+ * \ingroup fmanip
+ * \brief Sign transfer for floating-point values and integers.
+ */
+
 #pragma once
 
+#include "ccmath/__internal/support/cmath_result.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/fmanip/__copysign/builtin.hpp"
 #include "ccmath/math/fmanip/__copysign/kernel.hpp"
@@ -19,15 +26,19 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup fmanip
+	 * \{
+	 */
 
 	/**
-	 * \brief Copies the sign of a floating point or integer value.
-	 * \tparam T Type of the floating-point or integer value.
-	 * \param mag A floating-point or integer value
-	 * \param sgn A floating-point or integer value
-	 * \return If no errors occur, the floating point value with the magnitude of mag and the sign of sgn is returned.
+	 * \brief Copies the sign of one floating-point value to another.
+	 * \tparam T Floating-point type of both arguments and the result.
+	 * \param mag Value that supplies the magnitude.
+	 * \param sgn Value that supplies the sign.
+	 * \return The magnitude of mag with the sign of sgn.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T copysign(T mag, T sgn)
 	{
 		if constexpr (_internal::builtin::has_constexpr_copysign<T>)
@@ -46,23 +57,25 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Copies the sign of an integer value.
-	 * \tparam Integer Type of the integer value.
-	 * \param mag A integer value
-	 * \param sgn A integer value
-	 * \return If no errors occur, the floating point value with the magnitude of mag and the sign of sgn is returned.
+	 * \brief Copies the sign after converting both arguments to a common floating-point type.
+	 * \tparam Arithmetic1 Arithmetic type of the magnitude.
+	 * \tparam Arithmetic2 Arithmetic type of the sign source.
+	 * \param mag Value that supplies the magnitude.
+	 * \param sgn Value that supplies the sign.
+	 * \return The magnitude of mag with the sign of sgn in the common floating-point type.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
-	constexpr double copysign(Integer mag, Integer sgn)
+	template <typename Arithmetic1, typename Arithmetic2, _internal::support::enable_if_arithmetic_t<Arithmetic1, Arithmetic2> = true>
+	constexpr auto copysign(Arithmetic1 mag, Arithmetic2 sgn) -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>
 	{
-		return ccm::copysign<double>(static_cast<double>(mag), static_cast<double>(sgn));
+		using result_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
+		return ccm::copysign(static_cast<result_type>(mag), static_cast<result_type>(sgn));
 	}
 
 	/**
-	 * \brief Copies the sign of a floating point value.
-	 * \param mag A floating-point.
-	 * \param sgn A floating-point.
-	 * \return If no errors occur, the floating point value with the magnitude of mag and the sign of sgn is returned.
+	 * \brief Single-precision form of ccm::copysign.
+	 * \param mag Value that supplies the magnitude.
+	 * \param sgn Value that supplies the sign.
+	 * \return The magnitude of mag with the sign of sgn as a float.
 	 */
 	constexpr float copysignf(float mag, float sgn)
 	{
@@ -70,14 +83,18 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Copies the sign of a floating point value.
-	 * \param mag A floating-point.
-	 * \param sgn A floating-point.
-	 * \return If no errors occur, the floating point value with the magnitude of mag and the sign of sgn is returned.
+	 * \brief Long double form of ccm::copysign.
+	 * \param mag Value that supplies the magnitude.
+	 * \param sgn Value that supplies the sign.
+	 * \return The magnitude of mag with the sign of sgn as a long double.
 	 */
 	constexpr long double copysignl(long double mag, long double sgn)
 	{
 		return ccm::copysign<long double>(mag, sgn);
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm

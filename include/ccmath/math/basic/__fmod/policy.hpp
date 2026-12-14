@@ -67,12 +67,6 @@ namespace ccm::_internal::impl
 		return gen::fmod_gen(x, y);
 	}
 
-	template <typename T, typename U, typename TC = std::common_type_t<T, U>>
-	constexpr TC fmod_impl_type_check(T x, U y) noexcept
-	{
-		return fmod_impl_check(static_cast<TC>(x), static_cast<TC>(y));
-	}
-
 } // namespace ccm::_internal::impl
 
 /// \endcond

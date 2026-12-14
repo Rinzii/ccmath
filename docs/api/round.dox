@@ -1,0 +1,51 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::round(T num)
+ * \par Nearest integer
+ * For finite \f$x\f$, the mathematical rounding rule is
+ * \f[ \operatorname{round}(x) = \operatorname{sgn}(x)\left\lfloor |x| + \tfrac{1}{2}\right\rfloor. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::round(T num)
+ * \anchor ccm_round_special_values
+ * \par Special values
+ * Halfway cases go away from zero. For example, 2.5 gives 3 and -2.5 gives -3. With FE_TONEAREST, ccm::nearbyint rounds the same values to 2 and -2.
+ *
+ * Signed zeros and infinities retain their signs and values. A quiet NaN gives NaN.
+ *
+ * \par Error handling
+ * The current rounding mode does not affect this operation. Rounding a finite noninteger can raise FE_INEXACT at runtime. The result stays in floating-point format, so check the range before converting it to an integer type.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/nearest/round.hpp>
+ * #include <iostream>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::round(-2.5) == -3.0);
+ *     static_assert(ccm::round(2.5) == 3.0);
+ *
+ *     std::cout << ccm::round(2.49) << ' ' << ccm::round(2.51) << '\n';
+ * }
+ * \endcode
+ * \see ccm::nearbyint, ccm::rint, [std::round on cppreference](https://cppreference.com/cpp/numeric/math/round).
+ */
+
+/**
+ * \fn double ccm::round(Integer num)
+ * An integer input needs no rounding. The conversion to double can still lose precision for a large integer.
+ * \see \ref ccm_round_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::roundf(float num)
+ * \see \ref ccm_round_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::roundl(long double num)
+ * \see \ref ccm_round_special_values "Special values and errors".
+ */

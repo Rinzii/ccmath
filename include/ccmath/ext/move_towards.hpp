@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/ext/move_towards.hpp
+ * \ingroup ext
+ * \brief Motion toward a target with a bounded step.
+ */
+
 #pragma once
 
 #include "ccmath/math/basic/fabs.hpp"
@@ -16,14 +22,18 @@
 
 namespace ccm::ext
 {
+	/**
+	 * \addtogroup ext
+	 * \{
+	 */
 
 	/**
-	 * \brief Move a value toward a target without overshooting.
-	 * \tparam T Type of the input and output.
-	 * \param current The current value.
-	 * \param target The target value.
-	 * \param max_delta The maximum change to apply.
-	 * \return The moved value.
+	 * \brief Moves a value toward a target without overshooting it.
+	 * \tparam T Floating-point type of the arguments and result.
+	 * \param current Starting value.
+	 * \param target Target value.
+	 * \param max_delta Maximum nonnegative change.
+	 * \return The target if it is within reach or the value after one full step.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T move_towards(T current, T target, T max_delta) noexcept
@@ -37,5 +47,9 @@ namespace ccm::ext
 
 		return current + ((delta > T(0)) ? max_delta : -max_delta);
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm::ext

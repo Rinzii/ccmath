@@ -1,0 +1,79 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::frexp(T x, int * exp)
+ * \par Binary decomposition
+ * For each finite nonzero \f$x\f$, the returned fraction \f$f\f$ and the stored exponent \f$e\f$ satisfy
+ * \f[ x = f\,2^e,\qquad \frac{1}{2} \leq |f| < 1. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::frexp(T x, int * exp)
+ * \anchor ccm_frexp_special_values
+ * \par Special values
+ * Either signed zero gives the same zero and sets the exponent to zero.
+ * Infinity and NaN pass through. The exponent is unspecified in those cases.
+ *
+ * \par Error handling
+ * For binary values the decomposition is exact, including for subnormal inputs.
+ * The pointer overloads require a writable integer. The reference overloads write the same exponent directly to that integer.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/fmanip/frexp.hpp>
+ * #include <ccmath/math/fmanip/ldexp.hpp>
+ *
+ * int main()
+ * {
+ *     int exponent{};
+ *     const double fraction = ccm::frexp(-12, &exponent);
+ *     if (fraction != -0.75 || exponent != 4)
+ *     {
+ *         return 1;
+ *     }
+ *
+ *     const double value = ccm::ldexp(fraction, exponent);
+ *     return ccm::frexp(value, exponent) == fraction && exponent == 4 ? 0 : 1;
+ * }
+ * \endcode
+ * \see ccm::ldexp, ccm::ilogb, [std::frexp on cppreference](https://cppreference.com/cpp/numeric/math/frexp).
+ */
+
+/**
+ * \fn T ccm::frexp(T x, int & exp)
+ * \see \ref ccm_frexp_special_values "Special values and errors".
+ */
+
+/**
+ * \fn double ccm::frexp(Integer x, int * exp)
+ * Both the fraction and exponent describe the converted double. Conversion can round a large integer to a power of two.
+ * \see \ref ccm_frexp_special_values "Special values and errors".
+ */
+
+/**
+ * \fn double ccm::frexp(Integer x, int & exp)
+ * The reference receives the same exponent as the integer overload with a pointer.
+ * \see \ref ccm_frexp_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::frexpf(float x, int * exp)
+ * \see \ref ccm_frexp_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::frexpf(float x, int & exp)
+ * \see \ref ccm_frexp_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::frexpl(long double x, int * exp)
+ * Without a constexpr builtin, constant evaluation converts the input to double first. On wider formats this can change both the fraction and the exponent.
+ * \see \ref ccm_frexp_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::frexpl(long double x, int & exp)
+ * The reference overload uses the same conversion as the pointer overload during constant evaluation.
+ * \see \ref ccm_frexp_special_values "Special values and errors".
+ */

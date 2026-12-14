@@ -1,0 +1,27 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::ext::move_towards(T current, T target, T max_delta)
+ * \par Bounded motion
+ * For current value \f$x\f$, target \f$y\f$, and step limit \f$m\geq 0\f$, the new value is
+ * \f[ x+\max(-m,\min(y-x,m)). \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::ext::move_towards(T current, T target, T max_delta)
+ * \anchor ccm_ext_move_towards_details
+ * \par Step size
+ * Use finite values and a nonnegative step. If the remaining distance is at most max_delta, the result is the target itself. Otherwise the step is added when the target is larger and subtracted when the target is smaller.
+ *
+ * A zero step leaves the value in place. Negative steps reverse the direction of motion for distinct values.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/move_towards.hpp>
+ *
+ * static_assert(ccm::ext::move_towards(3.0, 8.0, 2.0) == 5.0);
+ * static_assert(ccm::ext::move_towards(9.0, 8.0, 2.0) == 8.0);
+ * static_assert(ccm::ext::move_towards(9.0, 2.0, 2.0) == 7.0);
+ * \endcode
+ * \see ccm::ext::move_towards_angle, ccm::ext::lerp_smooth.
+ */

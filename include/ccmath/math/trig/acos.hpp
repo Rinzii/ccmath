@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/trig/acos.hpp
+ * \ingroup trig
+ * \brief Inverse cosine in radians.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
@@ -15,18 +21,20 @@
 #include "ccmath/math/trig/__acos/builtin.hpp"
 #include "ccmath/math/trig/__acos/policy.hpp"
 
-#include <cerrno>
-#include <limits>
 #include <type_traits>
 
 namespace ccm
 {
+	/**
+	 * \addtogroup trig
+	 * \{
+	 */
 
 	/**
-	 * \brief Computes the principal value of the inverse cosine in radians.
-	 * \tparam T Floating-point type.
-	 * \param num Floating-point value, typically in [-1, 1].
-	 * \return Inverse cosine of num in radians.
+	 * \brief Computes the principal inverse cosine.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Cosine in the interval [-1, 1].
+	 * \return An angle in [0, π] radians, or NaN for a value outside the domain.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T acos(T num)
@@ -48,13 +56,7 @@ namespace ccm
 		else
 		{
 			// Check the original argument before narrowing can round it to an endpoint.
-			if (num < T(-1) || num > T(1))
-			{
-				_internal::support::fenv::set_errno_if_required(EDOM);
-				return std::numeric_limits<T>::quiet_NaN();
-			}
-
-			reference = static_cast<long double>(_internal::impl::acos_double(static_cast<double>(num)));
+			reference = _internal::impl::asin_acos_long_double<_internal::impl::acos_double>(num);
 		}
 
 		if constexpr (_internal::builtin::has_constexpr_acos<T>)
@@ -69,10 +71,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes inverse cosine of an integer input after promotion to double.
-	 * \tparam Integer Integral type.
-	 * \param num Input value.
-	 * \return Inverse cosine in radians as double.
+	 * \brief Computes the inverse cosine after converting the argument to double.
+	 * \tparam Integer Integral type of the argument.
+	 * \param num Integer in the interval [-1, 1].
+	 * \return The principal angle in radians as a double.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double acos(Integer num)
@@ -81,9 +83,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes inverse cosine for float.
-	 * \param num Input value.
-	 * \return Inverse cosine in radians as float.
+	 * \brief Single-precision form of ccm::acos.
+	 * \param num Cosine in the interval [-1, 1].
+	 * \return The principal angle in radians as a float.
 	 */
 	constexpr float acosf(float num)
 	{
@@ -91,15 +93,17 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes inverse cosine for long double.
-	 * \param num Input value.
-	 * \return Inverse cosine in radians as long double.
+	 * \brief Long double form of ccm::acos.
+	 * \param num Cosine in the interval [-1, 1].
+	 * \return The principal angle in radians as a long double.
 	 */
 	constexpr long double acosl(long double num)
 	{
 		return ccm::acos<long double>(num);
 	}
 
-} // namespace ccm
+	/**
+	 * \}
+	 */
 
-/// \ingroup trig
+} // namespace ccm

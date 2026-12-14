@@ -1,0 +1,17 @@
+/**
+ * \addtogroup version
+ * Include \c ccmath/version.hpp from the build or installation include directory.
+ * The source checkout contains the template for this header.
+ *
+ * \par Version comparisons
+ * CCMATH_TO_VERSION gives the major number a weight of one million and the minor number a weight of one thousand.
+ * For example, version 1.10.0 follows version 1.9.999.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/version.hpp>
+ *
+ * static_assert(CCMATH_TO_VERSION(1, 10, 0) > CCMATH_TO_VERSION(1, 9, 999));
+ * static_assert(CCMATH_VERSION == CCMATH_TO_VERSION(CCMATH_VERSION_MAJOR, CCMATH_VERSION_MINOR, CCMATH_VERSION_PATCH));
+ * \endcode
+ */

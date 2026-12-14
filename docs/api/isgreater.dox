@@ -1,0 +1,25 @@
+/**
+ * \fn bool ccm::isgreater(T x, T y)
+ * \anchor ccm_isgreater_special_values
+ * \par Special values
+ * Both infinities compare equal to themselves. Positive infinity is greater than every finite number. Neither sign of zero is greater than the other.
+ *
+ * \par Error handling
+ * A quiet NaN makes the operands unordered. The comparison returns false without raising FE_INVALID for that quiet NaN.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/compare/isgreater.hpp>
+ * #include <limits>
+ *
+ * static_assert(ccm::isgreater(4, 3.5f));
+ * static_assert(!ccm::isgreater(std::numeric_limits<double>::quiet_NaN(), 0.0));
+ * \endcode
+ * \see ccm::isgreaterequal, ccm::isunordered, [std::isgreater on cppreference](https://cppreference.com/cpp/numeric/math/isgreater).
+ */
+
+/**
+ * \fn bool ccm::isgreater(Arithmetic1 x, Arithmetic2 y)
+ * Two floats are compared as floats. Otherwise the common type is long double if either operand is long double or double if neither is. An integer outside the exact range of that type can round to the same value as a neighboring integer.
+ * \see \ref ccm_isgreater_special_values "Special values and errors".
+ */

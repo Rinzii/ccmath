@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/nearest/round.hpp
+ * \ingroup nearest
+ * \brief Rounding to the nearest integer with ties away from zero.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/support/fp/directional_rounding_utils.hpp"
@@ -21,12 +27,16 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup nearest
+	 * \{
+	 */
 
 	/**
-	 * \brief Rounds num to the nearest integer, with halfway cases away from zero.
-	 * \tparam T The type of the number.
-	 * \param num A floating-point or integer value.
-	 * \return The rounded value.
+	 * \brief Rounds to the nearest integer regardless of the current rounding mode.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Value to round.
+	 * \return The nearest integer in floating-point format, with halfway cases rounded away from zero.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T round(T num) noexcept
@@ -57,10 +67,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Returns the rounded value of an integer input after conversion to double.
-	 * \tparam Integer Integral type.
+	 * \brief Converts an integer to double.
+	 * \tparam Integer Integral type of the argument.
 	 * \param num Integer value.
-	 * \return num converted to double.
+	 * \return The value of num as a double.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double round(Integer num) noexcept
@@ -69,9 +79,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Rounds a float to the nearest integer value, halfway cases away from zero.
-	 * \param num Floating-point value.
-	 * \return Rounded value as float.
+	 * \brief Single-precision form of ccm::round.
+	 * \param num Value to round.
+	 * \return The nearest integer as a float.
 	 */
 	constexpr float roundf(float num) noexcept
 	{
@@ -79,15 +89,17 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Rounds a double to the nearest integer value, halfway cases away from zero.
-	 * \param num Floating-point value.
-	 * \return Rounded value as double.
+	 * \brief Long double form of ccm::round.
+	 * \param num Value to round.
+	 * \return The nearest integer as a long double.
 	 */
 	constexpr long double roundl(long double num) noexcept
 	{
 		return ccm::round<long double>(num);
 	}
 
-} // namespace ccm
+	/**
+	 * \}
+	 */
 
-/// \ingroup nearest
+} // namespace ccm

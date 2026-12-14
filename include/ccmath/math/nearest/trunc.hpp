@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/nearest/trunc.hpp
+ * \ingroup nearest
+ * \brief Rounding toward zero.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
@@ -19,12 +25,16 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup nearest
+	 * \{
+	 */
 
 	/**
-	 * \brief Returns the integral value nearest to x with the magnitude of the integral value always less than or equal to x.
-	 * \tparam T The type of the input.
-	 * \param num The value to truncate.
-	 * \return Returns a truncated value.
+	 * \brief Discards the fractional part of a value.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Value to truncate.
+	 * \return The integer part of num in floating-point format, with its sign preserved.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T trunc(T num) noexcept
@@ -48,10 +58,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Returns the integral value nearest to x with the magnitude of the integral value always less than or equal to x.
-	 * \tparam Integer The type of the input.
-	 * \param num The value to truncate.
-	 * \return Returns a truncated value.
+	 * \brief Converts an integer to double.
+	 * \tparam Integer Integral type of the argument.
+	 * \param num Integer value.
+	 * \return The value of num as a double.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double trunc(Integer num) noexcept
@@ -60,9 +70,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Specialization for float that returns the integral value nearest to x with the magnitude of the integral value always less than or equal to x.
-	 * \param num The float to truncate.
-	 * \return Returns a truncated float.
+	 * \brief Single-precision form of ccm::trunc.
+	 * \param num Value to truncate.
+	 * \return The truncated value as a float.
 	 */
 	constexpr float truncf(float num) noexcept
 	{
@@ -70,14 +80,17 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Specialization for long double that returns the integral value nearest to x with the magnitude of the integral value always less than or equal to
-	 * x.
-	 * \param num The long double to truncate.
-	 * \return Returns a truncated long double.
+	 * \brief Long double form of ccm::trunc.
+	 * \param num Value to truncate.
+	 * \return The truncated value as a long double.
 	 */
 	constexpr long double truncl(long double num) noexcept
 	{
 		return ccm::trunc<long double>(num);
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm

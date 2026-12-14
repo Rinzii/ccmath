@@ -1,0 +1,18 @@
+/**
+ * \fn T ccm::ext::sign(T value)
+ * \anchor ccm_ext_sign_details
+ * \par Zeros, infinities, and NaNs
+ * Both signs of zero give zero. Negative infinity gives -1 and positive infinity gives 1. A quiet NaN compares neither greater nor less than zero so the result is zero.
+ *
+ * Use ccm::signbit to distinguish negative zero from positive zero or to inspect the sign of a NaN.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/sign.hpp>
+ *
+ * static_assert(ccm::ext::sign(-8) == -1);
+ * static_assert(ccm::ext::sign(-0.0) == 0.0);
+ * static_assert(ccm::ext::sign(8u) == 1u);
+ * \endcode
+ * \see ccm::signbit, ccm::ext::step, [std::signbit on cppreference](https://cppreference.com/cpp/numeric/math/signbit).
+ */

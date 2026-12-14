@@ -8,7 +8,20 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/trig.hpp
+ * \brief Trigonometric functions and their inverses with angles in radians.
+ * \see ccm::sin, ccm::cos, ccm::tan, ccm::atan2
+ */
+
 #pragma once
+
+/**
+ * \defgroup trig Trigonometric functions
+ * \brief Trigonometric functions and their inverses with angles in radians.
+ *
+ * Include \c ccmath/math/trig.hpp for the whole family.
+ */
 
 #include "trig/acos.hpp"
 #include "trig/asin.hpp"

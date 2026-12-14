@@ -1,0 +1,53 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::floor(T num)
+ * \par Floor
+ * For finite \f$x\f$, the floor is the integer \f$n\f$ such that
+ * \f[ n \le x < n+1. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::floor(T num)
+ * \anchor ccm_floor_special_values
+ * \par Special values
+ * A value strictly between -1 and 0 gives -1. For example, the floor of -2.75 is -3. Discarding the fractional part with ccm::trunc would give -2.
+ *
+ * Signed zeros and infinities retain their signs and values. A quiet NaN gives NaN.
+ *
+ * \par Error handling
+ * The current rounding mode does not affect this operation. Rounding a finite noninteger can raise FE_INEXACT at runtime. The result stays in floating-point format, so check the range before converting it to an integer type.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/nearest/floor.hpp>
+ * #include <iostream>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::floor(-2.75) == -3.0);
+ *     static_assert(ccm::floor(2.75) == 2.0);
+ *
+ *     constexpr double position = -0.25;
+ *     constexpr double cell = ccm::floor(position);
+ *     std::cout << cell << ' ' << position - cell << '\n';
+ * }
+ * \endcode
+ * \see ccm::ceil, ccm::trunc, [std::floor on cppreference](https://cppreference.com/cpp/numeric/math/floor).
+ */
+
+/**
+ * \fn double ccm::floor(Integer num)
+ * An integer input needs no rounding. The conversion to double can still lose precision for a large integer.
+ * \see \ref ccm_floor_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::floorf(float num)
+ * \see \ref ccm_floor_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::floorl(long double num)
+ * \see \ref ccm_floor_special_values "Special values and errors".
+ */

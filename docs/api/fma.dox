@@ -1,0 +1,53 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::fma(T x, T y, T z)
+ * \par Fused multiply-add
+ * For finite arguments let \f$\operatorname{round}_T\f$ denote rounding to the result type in the selected rounding mode. The mathematical operation is
+ * \f[ \operatorname{fma}(x,y,z) = \operatorname{round}_T(xy + z). \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::fma(T x, T y, T z)
+ * \anchor ccm_fma_special_values
+ * \par Rounding
+ * The product keeps its full precision until after the addition. For example, in binary64 with rounding to nearest, multiplying 1 + 2^-27 by 1 - 2^-27 rounds to 1. Subtracting 1 after rounding gives zero. A fused multiply-add retains the difference of -2^-54.
+ *
+ * \par Special values
+ * A quiet NaN argument gives NaN. Multiplying zero by infinity gives NaN as does adding an infinity to an infinite product of the opposite sign. Otherwise, an infinite factor or addend gives the corresponding signed infinity.
+ *
+ * \par Error handling
+ * An invalid product or sum can raise FE_INVALID at runtime. Overflow and underflow depend on the final sum. For example, twice the largest finite value minus that same value is representable. Runtime exception flags depend on the implementation and build settings. Constant evaluation does not set runtime flags.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/basic/fma.hpp>
+ * #include <type_traits>
+ *
+ * static_assert(ccm::fma(1.0 + 0x1p-27, 1.0 - 0x1p-27, -1.0) == -0x1p-54);
+ * static_assert(ccm::fma(65536, 65536, -1) == 4294967295.0);
+ * static_assert(std::is_same_v<decltype(ccm::fma(2.0F, 3, 4.0F)), double>);
+ * \endcode
+ * \see ccm::fdim, [std::fma on cppreference](https://cppreference.com/cpp/numeric/math/fma).
+ */
+
+/**
+ * \fn auto ccm::fma(T x, U y, V z)
+ * All three arguments are converted to the result type before multiplication. Converting a large integer can lose precision even when the fused operation itself is exact.
+ * \see \ref ccm_fma_special_values "Fused multiply-add".
+ */
+
+/**
+ * \fn double ccm::fma(double x, double y, double z)
+ * \see \ref ccm_fma_special_values "Fused multiply-add".
+ */
+
+/**
+ * \fn float ccm::fmaf(float x, float y, float z)
+ * \see \ref ccm_fma_special_values "Fused multiply-add".
+ */
+
+/**
+ * \fn long double ccm::fmal(long double x, long double y, long double z)
+ * \see \ref ccm_fma_special_values "Fused multiply-add".
+ */

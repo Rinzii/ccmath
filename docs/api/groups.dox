@@ -1,0 +1,25 @@
+/**
+ * \defgroup misc Gamma functions and interpolation
+ * \brief Gamma, the logarithm of its absolute value, and linear interpolation.
+ *
+ * Include the individual headers under \c ccmath/math/misc.
+ */
+
+/**
+ * \defgroup ext Experimental extensions
+ * \brief Additional arithmetic, interpolation, and angle functions in ccm::ext.
+ *
+ * Include the individual headers under \c ccmath/ext.
+ */
+
+/**
+ * \defgroup ext_unsafe Unchecked extensions
+ * \ingroup ext
+ * \brief Functions in ccm::ext::unsafe that require a nonzero interval length.
+ */
+
+/**
+ * \defgroup ext_alignment Alignment direction
+ * \ingroup ext
+ * \brief Rounding directions in ccm::ext::AlignmentRounding, also available as ccm::ext::AR.
+ */

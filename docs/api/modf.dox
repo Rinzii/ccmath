@@ -1,0 +1,61 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::modf(T x, T * iptr)
+ * \par Integral and fractional parts
+ * For finite \f$x\f$, the stored integral part \f$i\f$ and the returned fraction \f$f\f$ satisfy
+ * \f[ i = \operatorname{trunc}(x),\qquad f = x-i,\qquad |f|<1. \f]
+ * Both parts take the sign of \f$x\f$, even when one is zero.
+ */
+#endif
+
+/**
+ * \fn T ccm::modf(T x, T * iptr)
+ * \anchor ccm_modf_special_values
+ * \par Special values
+ * | Argument | Stored integral part | Returned fraction |
+ * |----------|----------------------|-------------------|
+ * | Signed zero | Same zero | Same zero |
+ * | Signed infinity | Same infinity | Zero of the same sign |
+ * | NaN | NaN | NaN |
+ *
+ * \par Error handling
+ * The split rounds the integral part toward zero regardless of the current rounding mode.
+ * The output pointer must refer to a writable value of the result type. There is no domain or range error for the split itself.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/compare/signbit.hpp>
+ * #include <ccmath/math/fmanip/modf.hpp>
+ *
+ * int main()
+ * {
+ *     double whole{};
+ *     const double fraction = ccm::modf(-3.75, &whole);
+ *     if (whole != -3.0 || fraction != -0.75)
+ *     {
+ *         return 1;
+ *     }
+ *
+ *     const double zero = ccm::modf(-3, &whole);
+ *     return zero == 0.0 && ccm::signbit(zero) ? 0 : 1;
+ * }
+ * \endcode
+ * \see ccm::trunc, ccm::frexp, [std::modf on cppreference](https://cppreference.com/cpp/numeric/math/modf).
+ */
+
+/**
+ * \fn double ccm::modf(Integer x, double * iptr)
+ * A large integer can lose low bits when converted to double. The stored value reflects that conversion.
+ * \see \ref ccm_modf_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::modff(float x, float * iptr)
+ * \see \ref ccm_modf_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::modfl(long double x, long double * iptr)
+ * Without a constexpr builtin, constant evaluation splits the value after conversion to double. This may lose precision or range on wider formats.
+ * \see \ref ccm_modf_special_values "Special values and errors".
+ */

@@ -16,6 +16,7 @@
 
 #include <cmath>
 #include <limits>
+#include <type_traits>
 
 TEST(CcmathFmanipTests, LogbMatchesStdDouble)
 {
@@ -33,6 +34,15 @@ TEST(CcmathFmanipTests, LogbSpecialValues)
 	ccm::test::ExpectSameAsStd(ccm::logb(-std::numeric_limits<double>::infinity()), std::logb(-std::numeric_limits<double>::infinity()));
 	ccm::test::ExpectSameAsStd(ccm::logb(0.0), std::logb(0.0));
 	ccm::test::ExpectSameAsStd(ccm::logb(-0.0), std::logb(-0.0));
+}
+
+TEST(CcmathFmanipTests, LogbInteger)
+{
+	static_assert(std::is_same_v<decltype(ccm::logb(-12)), double>);
+	static_assert(ccm::logb(-12) == 3.0);
+
+	const auto largest = std::numeric_limits<unsigned long long>::max();
+	EXPECT_EQ(ccm::logb(largest), ccm::logb(static_cast<double>(largest)));
 }
 
 TEST(CcmathFmanipTests, LogbTypedAliases)

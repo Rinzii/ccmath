@@ -1,0 +1,28 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::ext::move_towards_angle(T current, T target, T max_delta)
+ * \par Bounded rotation
+ * For current angle \f$a\f$, shortest rotation \f$\Delta\f$, and step limit \f$m\geq 0\f$, the new angle is
+ * \f[ a+\max(-m,\min(\Delta,m)). \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::ext::move_towards_angle(T current, T target, T max_delta)
+ * \anchor ccm_ext_move_towards_angle_details
+ * \par Direction and step size
+ * The shortest rotation from ccm::ext::delta_angle determines the direction. Use a nonnegative step in radians. A half-turn tie takes the positive direction.
+ *
+ * When the target is within reach the result is the current angle plus the shortest rotation. For example, a move from zero to three quarters of a turn can finish at minus one quarter of a turn.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/move_towards_angle.hpp>
+ * #include <ccmath/math/numbers.hpp>
+ *
+ * constexpr double pi = ccm::numbers::pi_v<double>;
+ * static_assert(ccm::ext::move_towards_angle(0.0, 1.5 * pi, pi / 4) == -pi / 4);
+ * static_assert(ccm::ext::move_towards_angle(0.0, 1.5 * pi, pi) == -pi / 2);
+ * \endcode
+ * \see ccm::ext::delta_angle, ccm::ext::move_towards, ccm::ext::lerp_angle.
+ */

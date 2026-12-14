@@ -8,14 +8,55 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file
+ * \ingroup version
+ * \brief Version macros for the generated ccmath/version.hpp header.
+ */
+
 #ifndef CCMATH_VERSION_HPP
 #define CCMATH_VERSION_HPP
 
+/**
+ * \defgroup version Version macros
+ * \{
+ */
+
+/**
+ * \brief Major version number.
+ * \hideinitializer
+ */
 #define CCMATH_VERSION_MAJOR @CCMATH_VERSION_MAJOR@
+
+/**
+ * \brief Minor version number.
+ * \hideinitializer
+ */
 #define CCMATH_VERSION_MINOR @CCMATH_VERSION_MINOR@
+
+/**
+ * \brief Patch version number.
+ * \hideinitializer
+ */
 #define CCMATH_VERSION_PATCH @CCMATH_VERSION_PATCH@
+
+/**
+ * \brief Packs a version into an integer for comparison.
+ * \param MAJOR Major version number.
+ * \param MINOR Minor version number from 0 to 999.
+ * \param PATCH Patch version number from 0 to 999.
+ * \return The packed version number.
+ */
 // MAJOR.MINOR.PATCH packed into one integer, up to 3 digits (0 to 999) per component.
 #define CCMATH_TO_VERSION(MAJOR, MINOR, PATCH) ((MAJOR) * 1000000 + (MINOR) * 1000 + (PATCH))
+
+/**
+ * \brief Packed version number from the generated header.
+ */
 #define CCMATH_VERSION CCMATH_TO_VERSION(CCMATH_VERSION_MAJOR, CCMATH_VERSION_MINOR, CCMATH_VERSION_PATCH)
+
+/**
+ * \}
+ */
 
 #endif // CCMATH_VERSION_HPP

@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/nearest/nearbyint.hpp
+ * \ingroup nearest
+ * \brief Rounding in the current mode without raising FE_INEXACT.
+ */
+
 #pragma once
 
 #include "ccmath/math/nearest/__nearbyint/policy.hpp"
@@ -24,12 +30,16 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup nearest
+	 * \{
+	 */
 
 	/**
-	 * \brief The nearest integer value to num, according to the rounding mode FE_TONEAREST, is returned.
-	 * \tparam T The type of the number.
-	 * \param num A floating-point value.
-	 * \return If no errors occur, the rounded floating point value. Otherwise, returns the input floating point value unmodified.
+	 * \brief Rounds to an integer in the current rounding mode without raising FE_INEXACT.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Value to round.
+	 * \return The rounded value in floating-point format.
 	 */
 	template <class T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T nearbyint(T num) noexcept
@@ -44,10 +54,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief The nearest integer value to num, according to the rounding mode FE_TONEAREST, is returned.
-	 * \tparam Integer The type of the number.
-	 * \param num An integral value.
-	 * \return If no errors occur, the rounded floating point value. Otherwise, returns the input integer value unmodified.
+	 * \brief Converts an integer to double.
+	 * \tparam Integer Integral type of the argument.
+	 * \param num Integer value.
+	 * \return The value of num as a double.
 	 */
 	template <class Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double nearbyint(Integer num) noexcept
@@ -56,9 +66,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief The nearest integer value to num, according to the rounding mode FE_TONEAREST, is returned.
-	 * \param num A float value.
-	 * \return If no errors occur, the rounded floating point value. Otherwise, returns the input integer value unmodified.
+	 * \brief Single-precision form of ccm::nearbyint.
+	 * \param num Value to round.
+	 * \return The rounded value as a float.
 	 */
 	constexpr float nearbyintf(float num) noexcept
 	{
@@ -66,13 +76,17 @@ namespace ccm
 	}
 
 	/**
-	 * \brief The nearest integer value to num, according to the rounding mode FE_TONEAREST, is returned.
-	 * \param num A long double value.
-	 * \return If no errors occur, the rounded floating point value. Otherwise, returns the input integer value unmodified.
+	 * \brief Long double form of ccm::nearbyint.
+	 * \param num Value to round.
+	 * \return The rounded value as a long double.
 	 */
 	constexpr long double nearbyintl(long double num) noexcept
 	{
 		return ccm::nearbyint(num);
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm

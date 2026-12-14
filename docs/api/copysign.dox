@@ -1,0 +1,53 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::copysign(T mag, T sgn)
+ * \par Sign and magnitude
+ * For real \f$x\f$ and a sign bit \f$s\f$ taken from the second argument, the result is
+ * \f[ (-1)^s |x|. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::copysign(T mag, T sgn)
+ * \anchor ccm_copysign_special_values
+ * \par Special values
+ * A negative zero sign argument gives a negative result. This also works if the magnitude is zero or infinite.
+ * A NaN in the first argument gives a NaN with the requested sign. Only the sign bit of the second argument matters, even for a NaN.
+ *
+ * \par Error handling
+ * Copying a sign is exact and independent of the rounding mode. It causes no domain or range error.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/compare/signbit.hpp>
+ * #include <ccmath/math/fmanip/copysign.hpp>
+ * #include <limits>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::copysign(3U, -1) == -3.0);
+ *     static_assert(ccm::copysign(1.5, -0.0) == -1.5);
+ *
+ *     constexpr double nan = std::numeric_limits<double>::quiet_NaN();
+ *     return ccm::signbit(ccm::copysign(nan, -1.0)) ? 0 : 1;
+ * }
+ * \endcode
+ * \see ccm::signbit, ccm::fabs, [std::copysign on cppreference](https://cppreference.com/cpp/numeric/math/copysign).
+ */
+
+/**
+ * \fn auto ccm::copysign(Arithmetic1 mag, Arithmetic2 sgn)
+ * Each integer counts as a double when choosing the result type. A long double argument takes precedence.
+ * Conversion to the result type may round a large integer before the sign is copied.
+ * \see \ref ccm_copysign_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::copysignf(float mag, float sgn)
+ * \see \ref ccm_copysign_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::copysignl(long double mag, long double sgn)
+ * \see \ref ccm_copysign_special_values "Special values and errors".
+ */

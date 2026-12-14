@@ -17,6 +17,7 @@
 
 #include <cmath>
 #include <limits>
+#include <type_traits>
 
 TEST(CcmathPowerTests, HypotMatchesStdGrid)
 {
@@ -56,6 +57,19 @@ TEST(CcmathPowerTests, HypotTypedAliases)
 {
 	EXPECT_DOUBLE_EQ(ccm::hypotf(3.0F, 4.0F), ccm::hypot(3.0F, 4.0F));
 	EXPECT_EQ(ccm::hypotl(3.0L, 4.0L), ccm::hypot(3.0L, 4.0L));
+}
+
+TEST(CcmathPowerTests, HypotArithmeticOverloads)
+{
+	static_assert(std::is_same_v<decltype(ccm::hypot(3, 4.0F)), double>);
+	static_assert(std::is_same_v<decltype(ccm::hypot(3.0L, 4)), long double>);
+	static_assert(std::is_same_v<decltype(ccm::hypot(2.0F, 3.0F, 6)), double>);
+	static_assert(std::is_same_v<decltype(ccm::hypot(2, 3.0L, 6.0)), long double>);
+
+	static_assert(ccm::hypot(3, 4) == 5.0);
+	static_assert(ccm::hypot(2, 3, 6) == 7.0);
+	EXPECT_DOUBLE_EQ(ccm::hypot(3.0F, 4), 5.0);
+	EXPECT_DOUBLE_EQ(ccm::hypot(2, 3.0, 6.0F), 7.0);
 }
 
 TEST(CcmathPowerTests, HypotThreeArgsMatchesStd)
@@ -102,4 +116,6 @@ TEST(CcmathPowerTests, HypotCbrtCompileTime)
 	static_assert(ccm::hypot(3.0, 0.0) == 3.0);
 	static_assert(ccm::hypot(2.0, 3.0, 6.0) == 7.0);
 	static_assert(ccm::cbrt(8.0) == 2.0);
+	static_assert(std::is_same_v<decltype(ccm::cbrt(8U)), double>);
+	static_assert(ccm::cbrt(-8) == -2.0);
 }

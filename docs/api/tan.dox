@@ -1,0 +1,55 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::tan(T num)
+ * \par Tangent and its poles
+ * Where the cosine is nonzero, the tangent is
+ * \f[ \tan x = \frac{\sin x}{\cos x}. \f]
+ * The poles are at \f$x = \pi/2 + k\pi\f$ for integer \f$k\f$.
+ */
+#endif
+
+/**
+ * \fn T ccm::tan(T num)
+ * \anchor ccm_tan_special_values
+ * \par Special values
+ * Both +0 and -0 retain their sign. Either infinity gives NaN. A quiet NaN gives NaN.
+ *
+ * No finite binary floating-point number is exactly an odd multiple of π/2. For example, the tangent of the nearest double to π/2 is large and finite. Moving just past π/2 reverses its sign.
+ *
+ * \par Error handling
+ * An infinite angle can set errno to EDOM and raise FE_INVALID at runtime. For very small angles, the result can be subnormal. Error reporting depends on the platform and build settings. Constant evaluation leaves runtime errno and exception flags unchanged.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/numbers.hpp>
+ * #include <ccmath/math/trig/tan.hpp>
+ * #include <iostream>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::tan(0.0) == 0.0);
+ *
+ *     constexpr double half_pi = ccm::numbers::pi / 2;
+ *     std::cout << ccm::tan(half_pi - 0.001) << '\n';
+ *     std::cout << ccm::tan(half_pi + 0.001) << '\n';
+ * }
+ * \endcode
+ * \see ccm::atan, ccm::sin, ccm::cos, [std::tan on cppreference](https://cppreference.com/cpp/numeric/math/tan).
+ */
+
+/**
+ * \fn double ccm::tan(Integer num)
+ * An integer too large to represent exactly as a double can lose precision before evaluation.
+ * \see \ref ccm_tan_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::tanf(float num)
+ * \see \ref ccm_tan_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::tanl(long double num)
+ * The generic implementation evaluates the sine and cosine in double precision. Near a pole, a small change in the angle can change the sign of the tangent.
+ * \see \ref ccm_tan_special_values "Special values and errors".
+ */

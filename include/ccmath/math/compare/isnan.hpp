@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/compare/isnan.hpp
+ * \ingroup compare
+ * \brief Detection of NaNs.
+ */
+
 #pragma once
 
 #include "ccmath/math/compare/__isnan/kernel.hpp"
@@ -16,12 +22,16 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup compare
+	 * \{
+	 */
 
 	/**
-	 * \brief Check if the given number is NaN.
-	 * \tparam T The type of the number to check.
-	 * \param num The number to check.
-	 * \return True if the number is NaN, false otherwise.
+	 * \brief Tests whether a value is a NaN.
+	 * \tparam T Floating-point type of the argument.
+	 * \param num Value to classify.
+	 * \return true for a NaN of either sign, false otherwise.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr bool isnan(T num) noexcept
@@ -30,16 +40,19 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Check if the given number is NaN.
-	 * \tparam Integer The type of the number to check.
-	 * \return False, as integers can never be NaN.
+	 * \brief Tests an integer for NaN.
+	 * \tparam Integer Integer type of the argument.
+	 * \param num Integer to test.
+	 * \return false for every integer.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
-	constexpr bool isnan(Integer /* num */)
+	constexpr bool isnan([[maybe_unused]] Integer num)
 	{
 		return false; // Integers can never be NaN.
 	}
 
-} // namespace ccm
+	/**
+	 * \}
+	 */
 
-/// \ingroup compare
+} // namespace ccm

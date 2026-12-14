@@ -1,0 +1,53 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::log2(T num)
+ * \par Binary logarithm
+ * For \f$x>0\f$, the binary logarithm gives the exponent in a power of two.
+ * \f[ y=\log_2 x \quad\Longleftrightarrow\quad 2^y=x. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::log2(T num)
+ * For a power of two the mathematical result is an integer. To extract just the integer exponent of a floating-point value, use ccm::ilogb. Rounding a logarithm near a power of two can change its integer part.
+ *
+ * \anchor ccm_log2_special_values
+ * \par Special values
+ * One gives +0. Either signed zero gives negative infinity. Negative values including negative infinity give NaN. Positive infinity and quiet NaN pass through as positive infinity and NaN respectively.
+ *
+ * \par Error handling
+ * Zero is a pole. Negative arguments are outside the real domain. At runtime the pole can set errno to ERANGE and raise FE_DIVBYZERO. A domain error can set errno to EDOM and raise FE_INVALID.
+ *
+ * These reports depend on the build settings. With strict constexpr errno handling, a pole or domain error prevents constant evaluation.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/expo/log2.hpp>
+ * #include <type_traits>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::log2(1024) == 10.0);
+ *     static_assert(ccm::log2f(0.125F) == -3.0F);
+ *     static_assert(std::is_same_v<decltype(ccm::log2(8)), double>);
+ * }
+ * \endcode
+ * \see ccm::exp2, ccm::ilogb, ccm::log, [std::log2 on cppreference](https://cppreference.com/cpp/numeric/math/log2).
+ */
+
+/**
+ * \fn double ccm::log2(Integer num)
+ * The integer is converted to double before evaluation. Large integers can lose precision in the conversion.
+ * \see \ref ccm_log2_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::log2f(float num)
+ * \see \ref ccm_log2_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::log2l(long double num)
+ * The generic implementation converts the argument to double before evaluating the logarithm. On wider formats this can lose precision or turn a finite positive value into zero or infinity.
+ * \see \ref ccm_log2_special_values "Special values and errors".
+ */

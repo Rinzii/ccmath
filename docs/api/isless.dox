@@ -1,0 +1,25 @@
+/**
+ * \fn bool ccm::isless(T x, T y)
+ * \anchor ccm_isless_special_values
+ * \par Special values
+ * Negative infinity is less than every finite number. Two negative infinities compare equal. Neither sign of zero is less than the other.
+ *
+ * \par Error handling
+ * A quiet NaN makes the operands unordered. The comparison returns false without raising FE_INVALID for that quiet NaN.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/compare/isless.hpp>
+ * #include <limits>
+ *
+ * static_assert(ccm::isless(-1, 0.0f));
+ * static_assert(!ccm::isless(std::numeric_limits<double>::quiet_NaN(), 0.0));
+ * \endcode
+ * \see ccm::islessequal, ccm::isunordered, [std::isless on cppreference](https://cppreference.com/cpp/numeric/math/isless).
+ */
+
+/**
+ * \fn bool ccm::isless(Arithmetic1 x, Arithmetic2 y)
+ * Two floats are compared as floats. Otherwise the common type is long double if either operand is long double or double if neither is. An integer outside the exact range of that type can round to the same value as a neighboring integer.
+ * \see \ref ccm_isless_special_values "Special values and errors".
+ */

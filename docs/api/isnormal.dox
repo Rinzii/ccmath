@@ -1,0 +1,25 @@
+/**
+ * \fn bool ccm::isnormal(T num)
+ * \anchor ccm_isnormal_special_values
+ * \par Special values
+ * For a floating-point type T, the smallest positive normal value is given by std::numeric_limits<T>::min().
+ * A nonzero finite value below that magnitude is subnormal. Both signed zeros, infinities, and NaNs give false.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/compare/isnormal.hpp>
+ * #include <limits>
+ *
+ * constexpr double smallest = std::numeric_limits<double>::min();
+ * static_assert(ccm::isnormal(-smallest));
+ * static_assert(!ccm::isnormal(smallest / 2));
+ * static_assert(!ccm::isnormal(0));
+ * \endcode
+ * \see ccm::fpclassify, ccm::isfinite, [std::isnormal on cppreference](https://cppreference.com/cpp/numeric/math/isnormal).
+ */
+
+/**
+ * \fn bool ccm::isnormal(Integer num)
+ * Every nonzero integer is normal when converted to double.
+ * \see \ref ccm_isnormal_special_values "Special values".
+ */

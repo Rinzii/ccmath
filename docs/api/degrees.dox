@@ -1,0 +1,27 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::ext::degrees(T radians)
+ * \par Angle conversion
+ * For an angle \f$r\f$ in radians the number of degrees is
+ * \f[ d=\frac{180r}{\pi}. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::ext::degrees(T radians)
+ * \anchor ccm_ext_degrees_details
+ * \par Range and special values
+ * The conversion preserves whole turns. For example, two complete turns give 720 degrees. Signed zero, infinity, and quiet NaN retain their usual floating-point values.
+ *
+ * The multiplication by 180 precedes division by pi. For a sufficiently large finite angle that product can overflow even when the angle in degrees would fit.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/degrees.hpp>
+ * #include <ccmath/math/numbers.hpp>
+ *
+ * static_assert(ccm::ext::degrees(ccm::numbers::pi_v<double>) == 180.0);
+ * static_assert(ccm::ext::degrees(-ccm::numbers::pi_v<double> / 2) == -90.0);
+ * \endcode
+ * \see ccm::ext::radians, ccm::numbers::pi_v, [Mathematical constants on cppreference](https://cppreference.com/cpp/numeric/constants).
+ */

@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/fmanip/logb.hpp
+ * \ingroup fmanip
+ * \brief Binary exponents as floating-point values.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
@@ -19,12 +25,16 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup fmanip
+	 * \{
+	 */
 
 	/**
-	 * \brief Extracts the unbiased exponent of a floating-point value as a floating-point result.
-	 * \tparam T Floating-point type.
-	 * \param num Floating-point value.
-	 * \return Unbiased exponent of num in the return type T.
+	 * \brief Extracts the binary exponent as a floating-point value.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Value to decompose.
+	 * \return For finite nonzero num, the unbiased exponent in the same type as num.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T logb(T num) noexcept
@@ -47,9 +57,21 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Extracts the unbiased exponent of a float.
-	 * \param num Floating-point value.
-	 * \return Unbiased exponent as float.
+	 * \brief Extracts the binary exponent after converting an integer to double.
+	 * \tparam Integer Integer type of the input.
+	 * \param num Integer to decompose.
+	 * \return The exponent of the converted value as a double or negative infinity for zero.
+	 */
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr double logb(Integer num) noexcept
+	{
+		return ccm::logb(static_cast<double>(num));
+	}
+
+	/**
+	 * \brief Single-precision form of ccm::logb.
+	 * \param num Value to decompose.
+	 * \return For finite nonzero num, the unbiased exponent as a float.
 	 */
 	constexpr float logbf(float num) noexcept
 	{
@@ -57,13 +79,17 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Extracts the unbiased exponent of a long double.
-	 * \param num Floating-point value.
-	 * \return Unbiased exponent as long double.
+	 * \brief Long double form of ccm::logb.
+	 * \param num Value to decompose.
+	 * \return For finite nonzero num, the unbiased exponent as a long double.
 	 */
 	constexpr long double logbl(long double num) noexcept
 	{
 		return logb(num);
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm

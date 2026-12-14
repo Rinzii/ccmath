@@ -1,0 +1,25 @@
+/**
+ * \fn bool ccm::ext::is_power_of_two(T n)
+ * \anchor ccm_ext_is_power_of_two_details
+ * \par Signed and unsigned integers
+ * One is the smallest power of two. Zero and all negative integers give false. The sign check also rejects the most negative signed value even if only its sign bit is set.
+ *
+ * For unsigned integers the test corresponds to C++20's std::has_single_bit. CCMath also accepts signed integers.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/is_power_of_two.hpp>
+ *
+ * static_assert(ccm::ext::is_power_of_two(1u));
+ * static_assert(!ccm::ext::is_power_of_two(0u));
+ * static_assert(!ccm::ext::is_power_of_two(-8));
+ * static_assert(ccm::ext::ispow2(8));
+ * \endcode
+ * \see ccm::ext::ispow2, ccm::ext::align, [std::has_single_bit on cppreference](https://cppreference.com/cpp/numeric/has_single_bit).
+ */
+
+/**
+ * \fn bool ccm::ext::ispow2(T n)
+ * This calls ccm::ext::is_power_of_two with the same argument.
+ * \see \ref ccm_ext_is_power_of_two_details "Signed and unsigned integers".
+ */

@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/expo/log.hpp
+ * \ingroup expo
+ * \brief Natural logarithms.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/predef/unlikely.hpp"
@@ -30,12 +36,16 @@ CCM_DISABLE_MSVC_WARNING(4702)
 
 namespace ccm
 {
+	/**
+	 * \addtogroup expo
+	 * \{
+	 */
 
 	/**
-	 * \brief Computes the natural (base e) logarithm (lnx) of a number.
-	 * \tparam T The type of the number.
-	 * \param num A floating-point or integer value to find the natural logarithm of.
-	 * \return If no errors occur, the natural (base-e) logarithm of num (ln(num) or loge(num)) is returned.
+	 * \brief Computes the natural logarithm.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Argument of the logarithm.
+	 * \return The natural logarithm of num. Negative arguments give NaN and either signed zero gives negative infinity.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T log(const T num) noexcept
@@ -92,10 +102,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the natural (base e) logarithm (lnx) of a number.
-	 * \tparam Integer The type of the integer.
-	 * \param num An integer value to find the natural logarithm of.
-	 * \return If no errors occur, the natural (base-e) logarithm of num (ln(num) or loge(num)) is returned.
+	 * \brief Computes the natural logarithm after converting an integer to double.
+	 * \tparam Integer Integer type of the argument.
+	 * \param num Integer argument of the logarithm.
+	 * \return The natural logarithm of num as a double.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double log(const Integer num) noexcept
@@ -104,9 +114,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the natural (base e) logarithm (lnx) of a number.
-	 * \param num A floating-point value to find the natural logarithm of.
-	 * \return If no errors occur, the natural (base-e) logarithm of num (ln(num) or loge(num)) is returned.
+	 * \brief Single-precision form of ccm::log.
+	 * \param num Argument of the logarithm.
+	 * \return The natural logarithm of num as a float.
 	 */
 	constexpr float logf(const float num) noexcept
 	{
@@ -114,14 +124,18 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the natural (base e) logarithm (lnx) of a number.
-	 * \param num A floating-point value to find the natural logarithm of.
-	 * \return If no errors occur, the natural (base-e) logarithm of num (ln(num) or loge(num)) is returned.
+	 * \brief Long double form of ccm::log.
+	 * \param num Argument of the logarithm.
+	 * \return The natural logarithm of num as a long double.
 	 */
 	constexpr long double logl(long double num) noexcept
 	{
 		return ccm::log<long double>(num);
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm
 

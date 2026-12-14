@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/fmanip/nexttoward.hpp
+ * \ingroup fmanip
+ * \brief Adjacent floating-point values in a direction given as a long double.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
@@ -19,13 +25,17 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup fmanip
+	 * \{
+	 */
 
 	/**
-	 * \brief Returns the next representable value from from toward to using long double direction precision.
-	 * \tparam T Floating-point type for the return value and first argument.
+	 * \brief Steps toward a long double target in the precision of the starting value.
+	 * \tparam T Floating-point type of the argument and result.
 	 * \param from Starting value.
-	 * \param to Direction target as long double.
-	 * \return Next representable value after from toward to.
+	 * \param to Long double target that determines the direction.
+	 * \return The next value of type T in the given direction. Equal arguments give the target.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T nexttoward(T from, long double to) noexcept
@@ -48,23 +58,23 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Integer overload for stepping toward a long double target.
-	 * \tparam Integer Integral type.
-	 * \param from Starting integer value.
-	 * \param to Direction target as long double.
-	 * \return Next representable double value after converting from to floating-point.
+	 * \brief Steps toward a long double target after converting the starting integer to double.
+	 * \tparam Integer Integer type of the input.
+	 * \param from Starting value.
+	 * \param to Long double target that determines the direction.
+	 * \return The next double in the given direction. Equal arguments give the target.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double nexttoward(Integer from, long double to) noexcept
 	{
-		return _internal::gen::nextafter_with_errno(from, to);
+		return ccm::nexttoward(static_cast<double>(from), to);
 	}
 
 	/**
-	 * \brief Returns the next representable float from from toward to.
+	 * \brief Single-precision form of ccm::nexttoward.
 	 * \param from Starting value.
-	 * \param to Direction target as long double.
-	 * \return Next representable float value.
+	 * \param to Long double target that determines the direction.
+	 * \return The next float in the given direction. Equal arguments give the target.
 	 */
 	constexpr float nexttowardf(float from, long double to) noexcept
 	{
@@ -72,14 +82,18 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Returns the next representable long double from from toward to.
+	 * \brief Long double form of ccm::nexttoward.
 	 * \param from Starting value.
-	 * \param to Direction target as long double.
-	 * \return Next representable long double value.
+	 * \param to Long double target that determines the direction.
+	 * \return The next long double in the given direction. Equal arguments give the target.
 	 */
 	constexpr long double nexttowardl(long double from, long double to) noexcept
 	{
 		return _internal::gen::nextafter_with_errno(from, to);
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm

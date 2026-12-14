@@ -16,6 +16,7 @@
 
 #include <cmath>
 #include <limits>
+#include <type_traits>
 
 constexpr double get_ccm_rem(double x, double y)
 {
@@ -47,6 +48,15 @@ TEST(CcmathBasicTests, Remquo)
 	constexpr double sa_remainder = get_ccm_rem(sa_x, sa_y); // remainder = 1
 	static_assert(sa_quotient == -4, "sa_quotient == -4");
 	static_assert(sa_remainder == 1, "sa_quotient == 1");
+	static_assert(std::is_same_v<decltype(ccm::remquo(7, 2, nullptr)), double>);
+	static_assert(std::is_same_v<decltype(ccm::remquo(7.0F, 2, nullptr)), double>);
+	static_assert(std::is_same_v<decltype(ccm::remquo(7, 2.0L, nullptr)), long double>);
+
+	int quotient = 0;
+	EXPECT_EQ(ccm::remquo(7, 2, &quotient), -1.0);
+	EXPECT_EQ(quotient, 4);
+	EXPECT_EQ(ccm::remquo(16777217, 2.0F, &quotient), 1.0);
+	EXPECT_EQ(quotient, 0);
 
 	// abs(x / y) well above 2^53 must reduce exactly at compile time. remquo coarse-reduces with
 	// ccm::fmod, so this locks in that the exact fmod reduction propagates through remquo.

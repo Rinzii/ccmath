@@ -1,0 +1,54 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::cos(T num)
+ * \par Cosine on the unit circle
+ * For an angle \f$x\f$ in radians, the horizontal coordinate on the unit circle is
+ * \f[ \cos x = \frac{e^{ix} + e^{-ix}}{2}. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::cos(T num)
+ * \anchor ccm_cos_special_values
+ * \par Special values
+ * Both +0 and -0 give 1. Either infinity gives NaN. A quiet NaN gives NaN.
+ *
+ * Cosine is even. For example, angles of π/3 and -π/3 radians both give a horizontal coordinate of 1/2 on the unit circle.
+ *
+ * \par Error handling
+ * An infinite angle can set errno to EDOM and raise FE_INVALID at runtime. Error reporting depends on the platform and build settings. Constant evaluation leaves runtime errno and exception flags unchanged.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/numbers.hpp>
+ * #include <ccmath/math/trig/cos.hpp>
+ * #include <iostream>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::cos(-0.0) == 1.0);
+ *
+ *     constexpr double angle = ccm::numbers::pi / 3;
+ *     std::cout << ccm::cos(angle) << '\n';
+ *     std::cout << ccm::cos(-angle) << '\n';
+ * }
+ * \endcode
+ * \see ccm::sin, ccm::acos, [std::cos on cppreference](https://cppreference.com/cpp/numeric/math/cos).
+ */
+
+/**
+ * \fn double ccm::cos(Integer num)
+ * An integer too large to represent exactly as a double can lose precision before evaluation.
+ * \see \ref ccm_cos_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::cosf(float num)
+ * \see \ref ccm_cos_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::cosl(long double num)
+ * The generic implementation converts the angle to double before range reduction. For a large angle, this can change the phase appreciably.
+ * \see \ref ccm_cos_special_values "Special values and errors".
+ */
