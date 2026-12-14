@@ -16,6 +16,8 @@ individual headers listed by family.
    trigonometry
    gamma-and-interpolation
 
+.. _ccm-common-type:
+
 Common floating-point type
 --------------------------
 
