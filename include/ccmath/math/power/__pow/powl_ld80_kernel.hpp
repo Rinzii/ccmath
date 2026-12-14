@@ -12,17 +12,16 @@
 
 #ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT80
 
-	#include "ccmath/__internal/predef/has_builtin.hpp"
-	#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-	#include "ccmath/__internal/support/fp/fp_bits.hpp"
-	#include "ccmath/__internal/support/helpers/internal_ldexp.hpp"
-	#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-	#include "ccmath/__internal/support/multiply_add.hpp"
-	#include "ccmath/__internal/support/poly_eval.hpp"
-	#include "ccmath/__internal/types/number_pair.hpp"
-	#include "ccmath/math/power/__pow/powl_ld80_tables.hpp"
+	#include "../../../__internal/math/fmanip/ldexp_impl.hpp"
+	#include "../../../__internal/predef/has_builtin.hpp"
+	#include "../../../__internal/support/fenv/fenv_support.hpp"
+	#include "../../../__internal/support/fp/fp_bits.hpp"
+	#include "../../../__internal/support/is_constant_evaluated.hpp"
+	#include "../../../__internal/support/multiply_add.hpp"
+	#include "../../../__internal/support/poly_eval.hpp"
+	#include "../../../__internal/types/number_pair.hpp"
+	#include "powl_ld80_tables.hpp"
 
-	#include <array>
 	#include <cfloat>
 	#include <cstddef>
 	#include <cstdint>
@@ -96,34 +95,41 @@ namespace ccm::_internal::gen::internal::impl::bit80
 
 		inline constexpr long double kScaleStep = 512.0L * 64.0L;
 
-		inline constexpr auto kLog2NearOneCoefficients = []
+		struct Log2NearOneCoefficients
 		{
-			constexpr long double log2_e	= 0x1.71547652b82fe178p0L;
-			constexpr long double log2_e_lo = -0x8.2f0025f2dc582eep-68L;
-			std::array<LongDoublePair, 13> coefficients{};
-			for (std::size_t i = 0; i < coefficients.size(); ++i)
-			{
-				const auto denominator		 = static_cast<long double>(i + 1);
-				const long double hi		 = log2_e / denominator;
-				const LongDoublePair product = exact_mult(hi, denominator);
-				coefficients[i]				 = {hi, ((log2_e - product.hi) - product.lo + log2_e_lo) / denominator};
-			}
+			static constexpr std::size_t count = 13;
+			LongDoublePair values[count]{};
 
-			return coefficients;
-		}();
+			constexpr Log2NearOneCoefficients()
+			{
+				constexpr long double log2_e	= 0x1.71547652b82fe178p0L;
+				constexpr long double log2_e_lo = -0x8.2f0025f2dc582eep-68L;
+				for (std::size_t i = 0; i < count; ++i)
+				{
+					const auto denominator		 = static_cast<long double>(i + 1);
+					const long double hi		 = log2_e / denominator;
+					const LongDoublePair product = exact_mult(hi, denominator);
+					values[i]					 = {hi, ((log2_e - product.hi) - product.lo + log2_e_lo) / denominator};
+				}
+			}
+		};
+
+		inline constexpr Log2NearOneCoefficients kLog2NearOneCoefficients{};
 
 		[[nodiscard]] constexpr LongDoublePair log2_near_one(long double delta) noexcept
 		{
-			long double tail = kLog2NearOneCoefficients.back().hi;
-			for (std::size_t i = kLog2NearOneCoefficients.size() - 1; i > 3; --i)
+			constexpr auto & coefficients = kLog2NearOneCoefficients.values;
+			constexpr auto last			  = Log2NearOneCoefficients::count - 1;
+			long double tail			  = coefficients[last].hi;
+			for (std::size_t i = last; i > 3; --i)
 			{
-				tail = kLog2NearOneCoefficients[i - 1].hi - delta * tail;
+				tail = coefficients[i - 1].hi - delta * tail;
 			}
 
 			LongDoublePair factor{tail, 0.0L};
 			for (std::size_t i = 3; i > 0; --i)
 			{
-				const auto & coefficient	 = kLog2NearOneCoefficients[i - 1];
+				const auto & coefficient	 = coefficients[i - 1];
 				const LongDoublePair product = exact_mult(-delta, factor.hi);
 				const LongDoublePair sum	 = exact_add(coefficient.hi, product.hi);
 				factor						 = exact_add(sum.hi, sum.lo + coefficient.lo + (product.lo - delta * factor.lo));
@@ -160,7 +166,7 @@ namespace ccm::_internal::gen::internal::impl::bit80
 
 			if (base_bits.is_subnormal())
 			{
-				base			= support::helpers::internal_ldexp(base, LDBL_MANT_DIG - 1);
+				base			= _internal::impl::ldexp_impl(base, LDBL_MANT_DIG - 1);
 				base_bits		= FPBits_t(base);
 				exponent_adjust = -(LDBL_MANT_DIG - 1);
 			}
@@ -182,10 +188,10 @@ namespace ccm::_internal::gen::internal::impl::bit80
 				FPBits_t::fraction_mask & ~((static_cast<typename FPBits_t::storage_type>(1) << (FPBits_t::fraction_length - 7)) - 1);
 			const typename FPBits_t::storage_type c_sig = (FPBits_t(m_x).get_mantissa() & frac_mask_high) | FPBits_t::EXPLICIT_BIT_MASK;
 			const long double c							= FPBits_t::create_value(types::Sign::POS, FPBits_t::exponent_bias, c_sig).get_val();
-			const long double dx						= support::multiply_add(tables::RD.at(idx_x), m_x - c, tables::CD.at(idx_x));
-			const long double log2_r_hi					= tables::LOG2_R_HI.at(idx_x);
-			const long double log2_r_mid				= tables::LOG2_R_MID.at(idx_x);
-			const long double log2_r_lo					= tables::LOG2_R_LO.at(idx_x);
+			const long double dx						= support::multiply_add(tables::RD[idx_x], m_x - c, tables::CD[idx_x]);
+			const long double log2_r_hi					= tables::LOG2_R_HI[idx_x];
+			const long double log2_r_mid				= tables::LOG2_R_MID[idx_x];
+			const long double log2_r_lo					= tables::LOG2_R_LO[idx_x];
 			if (FPBits_t(exp).abs().get_val() > 64.0L)
 			{
 				const LongDoublePair reduced = log2_near_one(dx);
@@ -285,12 +291,12 @@ namespace ccm::_internal::gen::internal::impl::bit80
 			const long double unit		  = sign.is_neg() ? -1.0L : 1.0L;
 			if (forced_overflow)
 			{
-				return support::helpers::internal_ldexp(unit, kOverflowShift);
+				return _internal::impl::ldexp_impl(unit, kOverflowShift);
 			}
 
 			if (forced_underflow)
 			{
-				return support::helpers::internal_ldexp(unit, kUnderflowShift);
+				return _internal::impl::ldexp_impl(unit, kUnderflowShift);
 			}
 
 			// Extract the integer part from the high limb only: hm is near y6_log2_x.hi, so (hi - hm) is exact (Sterbenz) and the low limb is added separately.
@@ -304,9 +310,9 @@ namespace ccm::_internal::gen::internal::impl::bit80
 			const unsigned idx_y								= static_cast<unsigned>(hm_i) & 0x3fU;
 			const typename FPBits_t::storage_type exp2_hi_i		= static_cast<typename FPBits_t::storage_type>(static_cast<std::int64_t>(hm_i >> 6))
 																  << FPBits_t::significand_length;
-			const typename FPBits_t::storage_type exp2_mid_hi_i = FPBits_t(tables::EXP2_HI.at(static_cast<std::size_t>(idx_y))).uintval();
+			const typename FPBits_t::storage_type exp2_mid_hi_i = FPBits_t(tables::EXP2_HI[static_cast<std::size_t>(idx_y)]).uintval();
 			const typename FPBits_t::storage_type exp2_mid_lo_i =
-				idx_y != 0U ? FPBits_t(tables::EXP2_MID.at(static_cast<std::size_t>(idx_y))).uintval() : typename FPBits_t::storage_type{};
+				idx_y != 0U ? FPBits_t(tables::EXP2_MID[static_cast<std::size_t>(idx_y)]).uintval() : typename FPBits_t::storage_type{};
 
 			const typename FPBits_t::storage_type exp2_hm_hi_i = exp2_hi_i + exp2_mid_hi_i;
 			const typename FPBits_t::storage_type exp2_hm_lo_i = idx_y != 0U ? exp2_hi_i + exp2_mid_lo_i : typename FPBits_t::storage_type{};
@@ -330,7 +336,7 @@ namespace ccm::_internal::gen::internal::impl::bit80
 			const LongDoublePair unscaled = exact_add(exp2_hm_hi, result);
 			const int exponent			  = FPBits_t(unscaled.hi).get_explicit_exponent() + scale_exp512;
 			const long double magnitude	  = exponent <= LDBL_MIN_EXP - 3 ? round_to_odd(unscaled) : unscaled.hi;
-			return support::helpers::internal_ldexp(sign.is_neg() ? -magnitude : magnitude, scale_exp512);
+			return _internal::impl::ldexp_impl(sign.is_neg() ? -magnitude : magnitude, scale_exp512);
 		}
 
 	} // namespace powl_ld80_detail

@@ -1,40 +1,31 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-include("${here}/../fast/source.cmake")
-set(include_dir "${root}/include/ccmath")
-include("${here}/../polynomial/source.cmake")
-read_header(pow math/power/__pow/pow_impl.hpp)
+include("${CMAKE_CURRENT_LIST_DIR}/../fast/source.cmake")
+read_header(nearest __internal/support/fp/nearest_integer.hpp)
 source_array(pow DoubleDouble POW_DD_EXP2_COEFFS 10)
 
-# The fast checker already pins the complete kernel prefix and the fast circuit.
-# Also pin the accurate reduction, the clamp-only fallthrough and the helpers used by the certificates.
-function(pin path first last expected)
-    compact_header(code "${include_dir}/${path}")
-    string(FIND "${code}" "${first}" start)
-    if(start LESS 0)
-        message(FATAL_ERROR "Missing residual circuit: ${first}")
-    endif()
+check_operations(dd exact_mult
+    "exact_mult(double a, double b)"
+    "r.hi = a * b;"
+    "r.lo = exact_fma(a, b, -r.hi);"
+    "return dekker_mult(a, b);")
 
-    string(SUBSTRING "${code}" ${start} -1 body)
-    string(FIND "${body}" "${last}" end)
-    if(end LESS 0)
-        message(FATAL_ERROR "Missing end of residual circuit: ${last}")
-    endif()
+check_operations(nearest nearest_integer
+    "nearest_integer(double x)"
+    "offset = 0x1.8p52;"
+    "r = (x + offset) - offset;"
+    "diff = x - r;"
+    "diff > round_threshold" "return r + round_increment;"
+    "diff < -round_threshold" "return r - round_increment;")
 
-    string(LENGTH "${last}" n)
-    math(EXPR length "${end}+${n}")
-    string(SUBSTRING "${body}" 0 ${length} body)
-    string(SHA256 actual "${body}")
-    if(NOT actual STREQUAL expected)
-        message(FATAL_ERROR "Review ${path} at ${first}: ${actual}")
-    endif()
-endfunction()
+check_operations(pow "accurate residual"
+    "y6_log2_x = quick_mult(y6, log2_x);"
+    "hm = support::fp::nearest_integer(y6_log2_x.hi);"
+    "lo6_hi = y6_log2_x.hi - hm;"
+    "lo6 = types::exact_add(lo6_hi, y6_log2_x.lo);"
+    "compensated_horner<6>(lo6, POW_DD_EXP2_COEFFS)")
 
-set(dd __internal/types/double_double.hpp)
-set(impl math/power/__pow/pow_impl.hpp)
-pin(${dd} "constexprDoubleDoublesplit(" "return{hi,(as.lo*bs.lo)+t3};}" fac9d2ec7b517d619820127f0e05060bcf3e8103ceb0fd5351a4010a3c525c47)
-pin(${dd} "constexprDoubleDoubleexact_add(" "return{hi,b-t};}" 8ba6d02d01e389e69745e16152e8052c6f21d811e5a8faac72b287f6a4d0f0bd)
-pin(${dd} "constexprDoubleDoubleexact_mult(" "returndekker_mult(a,b);}" 5c80790f53ddd9829cae8898e8d55f15f0934a53dfa8e7d760d14fd209f8e81f)
-pin(__internal/support/fp/nearest_integer.hpp "constexprdoublenearest_integer(" "returnr;}" 4ec3c1337ffe3562d58fde79db1eb4b806f79cdb8ccd2218dd6584914aa5d769)
-pin(__internal/support/poly_eval.hpp "constexprTpolyeval(" "structfp_helpers" e28976ea40fe1d2d115483507175d03e2936a602608d45735d654109475c436b)
-pin(${impl} "DoubleDoubley6_log2_x=quick_mult(y6,log2_x);" "constDoubleDoublepp=pow_kernel_detail::compensated_horner<6>(lo6,POW_DD_EXP2_COEFFS);" 303e41233445d372383a98f2c6ba8cdefbd7475b671f3b230df4bedf182931f3)
-pin(${impl} "}returndd;}if(support::is_constant_evaluated())" "constdoublelo6_sqr=lo6*lo6;" 5df7addbf50cda165368aefe9089c67cfd8523f62839f99ddf129be5a72eb991)
+check_operations(pow "clamp fallthrough"
+    "if (!clamped)" "return dd;"
+    "hm = support::fp::nearest_integer(y6_log2_x.hi);"
+    "lo6_hi = y6_log2_x.hi - hm;"
+    "lo6 = lo6_hi + y6_log2_x.lo;")

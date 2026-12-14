@@ -10,8 +10,8 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
-#include "ccmath/math/trig/__acos/builtin.hpp"
+#include "../../../__internal/math/trig/inv_trig_impl.hpp"
+#include "builtin.hpp"
 
 #include <type_traits>
 

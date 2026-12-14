@@ -25,5 +25,5 @@ export COMPILER_FLAGS="-target x86_64-apple-macos10.15 -isysroot \"$sdk\""
 python3 .github/ci/compiler-check.py apple 12.0.0 "$cxx" --run-consumer
 
 cmake -S . -B "$stage/build" -G Ninja -DCMAKE_CXX_COMPILER="$cxx" -DCMAKE_OSX_SYSROOT="$sdk" \
-    -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15 -DCCMATH_BUILD_TESTS=OFF
+    -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15 -DCCMATH_BUILD_EXAMPLES=ON
 cmake --build "$stage/build" --parallel 4

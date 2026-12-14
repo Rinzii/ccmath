@@ -13,12 +13,11 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
-#include "ccmath/__internal/support/unreachable.hpp"
-#include "ccmath/__internal/types/big_int.hpp"
-#include "ccmath/__internal/types/int128_types.hpp"
+#include "../predef/compiler_suppression/msvc_compiler_suppression.hpp"
+#include "../types/big_int.hpp"
+#include "../types/int128_types.hpp"
+#include "unreachable.hpp"
 
-#include <array>
 #include <climits>
 #include <cstddef>
 #include <cstdint>
@@ -99,8 +98,8 @@ namespace ccm::_internal::support
 			static constexpr std::size_t MAX_DIGITS		= sizeof(T) * CHAR_BIT / BITS_PER_DIGIT;
 			static constexpr std::uint8_t INVALID_DIGIT = 255;
 
-			std::array<std::uint8_t, MAX_DIGITS> digits = {};
-			std::size_t size							= 0;
+			std::uint8_t digits[MAX_DIGITS]{};
+			std::size_t size = 0;
 
 			constexpr explicit DigitBuffer(std::string_view str)
 			{
@@ -152,7 +151,7 @@ namespace ccm::_internal::support
 				}
 
 				const std::uint8_t value = get_digit_value(c);
-				if (value == INVALID_DIGIT || size >= MAX_DIGITS)
+				if (value >= base || size >= MAX_DIGITS)
 				{
 					// During constant evaluation ccm::_internal::support::unreachable() will halt the
 					// compiler as it is not executable. This is preferable over assert that
@@ -161,7 +160,7 @@ namespace ccm::_internal::support
 					_internal::support::unreachable(); // invalid or too many characters.
 				}
 
-				digits.at(size) = value;
+				digits[size] = value;
 				++size;
 			}
 		};
@@ -175,7 +174,7 @@ namespace ccm::_internal::support
 			static constexpr T parse(std::string_view str)
 			{
 				const DigitBuffer<T, base> buffer(str);
-				return accumulate<T>(base, buffer.digits.data(), buffer.size);
+				return accumulate<T>(base, buffer.digits, buffer.size);
 			}
 		};
 
@@ -196,28 +195,27 @@ namespace ccm::_internal::support
 				if constexpr (base == 10)
 				{
 					// Slow path, we sum and multiply BigInt for each digit.
-					return accumulate<UIntT>(base, buffer.digits.data(), buffer.size);
+					return accumulate<UIntT>(base, buffer.digits, buffer.size);
 				}
 				else
 				{
 					// Fast path, we consume blocks of WordType and create the BigInt's
 					// internal representation directly.
-					using WordArrayT	= decltype(UIntT::val);
-					using WordType		= typename WordArrayT::value_type;
-					WordArrayT array	= {};
+					using WordType = typename UIntT::word_type;
+					UIntT value{};
 					size_t size			= buffer.size;
 					const auto & digits = buffer.digits;
 
-					for (size_t i = 0; i < array.size(); ++i)
+					for (size_t i = 0; i < UIntT::WORD_COUNT; ++i)
 					{
 						constexpr size_t DIGITS = DigitBuffer<WordType, base>::MAX_DIGITS;
 						const size_t chunk		= size > DIGITS ? DIGITS : size;
 						size_t const start		= size - chunk;
-						array.at(i)				= accumulate<WordType>(base, &digits.at(start), chunk);
+						value[i]				= accumulate<WordType>(base, &digits[start], chunk);
 						size -= chunk;
 					}
 
-					return UIntT(array);
+					return value;
 				}
 			}
 		};
@@ -228,17 +226,17 @@ namespace ccm::_internal::support
 		{
 			using P = Parser<T>;
 
-			if (view.size() >= 2 && view[0] == '0' && view[1] == 'b')
+			if (view.size() >= 2 && view[0] == '0' && (view[1] == 'b' || view[1] == 'B'))
 			{
-				return P::template parse<2>(view.substr(2).data()); // NOLINT(bugprone-suspicious-stringview-data-usage)
+				return P::template parse<2>(view.substr(2)); // NOLINT(bugprone-suspicious-stringview-data-usage)
 			}
 
-			if (view.size() >= 2 && view[0] == '0' && view[1] == 'x')
+			if (view.size() >= 2 && view[0] == '0' && (view[1] == 'x' || view[1] == 'X'))
 			{
-				return P::template parse<16>(view.substr(2).data()); // NOLINT(bugprone-suspicious-stringview-data-usage)
+				return P::template parse<16>(view.substr(2)); // NOLINT(bugprone-suspicious-stringview-data-usage)
 			}
 
-			return P::template parse<10>(view.data()); // NOLINT(bugprone-suspicious-stringview-data-usage)
+			return P::template parse<10>(view); // NOLINT(bugprone-suspicious-stringview-data-usage)
 		}
 
 		template <typename T>
@@ -272,13 +270,13 @@ namespace ccm::_internal::support
 	template <typename T>
 	constexpr T parse_bigint_internal(std::string_view view)
 	{
-		if (view[0] == '-' || view[0] == '+')
+		if (!view.empty() && (view[0] == '-' || view[0] == '+'))
 		{
-			auto positive = internal::parse_with_prefix<T>(view.substr(1).data());
+			auto positive = internal::parse_with_prefix_internal<T>(view.substr(1));
 			return view[0] == '-' ? -positive : positive;
 		}
 
-		return internal::parse_with_prefix<T>(view);
+		return internal::parse_with_prefix_internal<T>(view);
 	}
 
 	template <typename T>

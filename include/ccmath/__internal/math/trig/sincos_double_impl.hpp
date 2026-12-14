@@ -12,17 +12,17 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/trig/sincos_double_data.hpp"
-#include "ccmath/__internal/math/trig/sincos_payne_hanek.hpp"
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/bits.hpp"
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/fenv/host_fenv.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/support/fp/nearest_integer.hpp"
-#include "ccmath/__internal/support/fp/range_result.hpp"
-#include "ccmath/__internal/support/multiply_add.hpp"
-#include "ccmath/__internal/types/double_double.hpp"
+#include "../../predef/unlikely.hpp"
+#include "../../support/bits.hpp"
+#include "../../support/fenv/fenv_support.hpp"
+#include "../../support/fenv/host_fenv.hpp"
+#include "../../support/fp/fp_bits.hpp"
+#include "../../support/fp/nearest_integer.hpp"
+#include "../../support/fp/range_result.hpp"
+#include "../../support/multiply_add.hpp"
+#include "../../types/double_double.hpp"
+#include "sincos_double_data.hpp"
+#include "sincos_payne_hanek.hpp"
 
 #include <cerrno>
 #include <cstdint>

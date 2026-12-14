@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/multiply_add.hpp"
+#include "multiply_add.hpp"
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::support

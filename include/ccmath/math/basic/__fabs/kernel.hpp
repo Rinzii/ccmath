@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
 
 #include <type_traits>
 

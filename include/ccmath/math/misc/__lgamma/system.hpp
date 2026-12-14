@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/accel/system/system_math.hpp"
+#include "../../../__internal/math/accel/system/system_math.hpp"
 
 #if defined(CCM_CONFIG_SYSTEM_MATH)
 

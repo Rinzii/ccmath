@@ -1,0 +1,14 @@
+<Project>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>common</AdditionalIncludeDirectories>
+      <LanguageStandard>$(ConsumerStandard)</LanguageStandard>
+      <PreprocessorDefinitions>CONSUMER</PreprocessorDefinitions>
+      <AdditionalOptions>/W3</AdditionalOptions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <Import Project="subprojects\ccmath\ccmath.props" />
+  <ItemGroup>
+    <ClCompile Include="main.cpp" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,7 @@
+{% for option in options %}
+option('[[ option.inverse or option.name ]]',
+       type : 'boolean',
+       value : [[ "true" if option.inverse else "false" ]],
+       description : '[[ (option.inverse_help or option.help) | replace("'", "\\'") ]]',
+)
+{% endfor %}

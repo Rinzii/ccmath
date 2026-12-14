@@ -1,5 +1,6 @@
 # CMake tooling
 
-The [registries](config/) list tests, fuzzers, benchmarks, and examples. The [helpers](helpers/) turn those entries into targets. Put sources that need special compile definitions or glob exclusions in the corresponding CMakeLists.txt.
+The [library target](../CMakeLists.txt) uses the headers directly. [Regenerate it](../CONTRIBUTING.md#library-build-files) with the other library build files.
 
-See [project options](config/UserOptions.cmake), [library options](config/BuildManifest.cmake), and [build presets](../CMakePresets.json) for configuration.
+The [test project](../tests/README.md) builds independently. The [developer targets](config/DeveloperTargets.cmake) also expose it from the repository root.
+Each optional project owns its build rules. See [adding files](../CONTRIBUTING.md#adding-files) for the naming conventions.

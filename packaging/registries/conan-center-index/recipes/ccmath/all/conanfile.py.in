@@ -1,0 +1,44 @@
+import os
+
+from conan import ConanFile
+from conan.tools.build import check_min_cppstd
+from conan.tools.files import copy, get, save
+
+required_conan_version = ">=2.0"
+
+
+class CCMathConan(ConanFile):
+    name = "ccmath"
+    description = "Header-only C++[[ cpp_standard ]] constexpr math library"
+    license = "Apache-2.0 WITH LLVM-exception"
+    url = "https://github.com/conan-io/conan-center-index"
+    homepage = "https://github.com/Rinzii/ccmath"
+    topics = ("constexpr", "cmath", "math", "header-only")
+    package_type = "header-library"
+    settings = "os", "arch", "compiler", "build_type"
+    no_copy_source = True
+    _cmake_features = "lib/cmake/ccmath/conan-ccmath-features.cmake"
+
+    def package_id(self):
+        self.info.clear()
+
+    def validate(self):
+        check_min_cppstd(self, [[ cpp_standard ]])
+
+    def source(self):
+        get(self, **self.conan_data["sources"][self.version], strip_root=True)
+
+    def package(self):
+        copy(self, "*.hpp", os.path.join(self.source_folder, "[[ include_dir ]]"), os.path.join(self.package_folder, "include"))
+        save(
+            self,
+            os.path.join(self.package_folder, self._cmake_features),
+            "target_compile_features(ccmath::ccmath INTERFACE cxx_std_[[ cpp_standard ]])\n",
+        )
+
+        copy(self, "LICENSE", self.source_folder, os.path.join(self.package_folder, "licenses"))
+
+    def package_info(self):
+        self.cpp_info.bindirs = []
+        self.cpp_info.libdirs = []
+        self.cpp_info.set_property("cmake_build_modules", [self._cmake_features])

@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/fmanip/frexp_impl.hpp"
+#include "../../../__internal/math/fmanip/frexp_impl.hpp"
 
 #include <type_traits>
 

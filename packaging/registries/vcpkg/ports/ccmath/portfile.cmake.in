@@ -1,0 +1,14 @@
+vcpkg_download_distfile(archive
+    URLS "[[ archive_url('${VERSION}') ]]"
+    FILENAME "ccmath-${VERSION}.tar.gz"
+    SHA512 [[ archive_sha512 ]]
+)
+vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${archive}")
+
+set(VCPKG_BUILD_TYPE release)
+vcpkg_cmake_configure(SOURCE_PATH "${SOURCE_PATH}")
+vcpkg_cmake_install()
+vcpkg_cmake_config_fixup(CONFIG_PATH lib/cmake/ccmath)
+
+file(REMOVE_RECURSE "${CURRENT_PACKAGES_DIR}/lib")
+vcpkg_install_copyright(FILE_LIST "${SOURCE_PATH}/LICENSE")

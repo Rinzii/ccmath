@@ -1,0 +1,19 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)[[ include_dir ]];%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <LanguageStandard Condition="'%(LanguageStandard)' == '' Or '%(LanguageStandard)' == 'Default' Or '%(LanguageStandard)' == 'stdcpp14'">stdcpp[[ cpp_standard ]]</LanguageStandard>
+    </ClCompile>
+  </ItemDefinitionGroup>
+{% for option in options %}
+  <ItemDefinitionGroup Condition="'$(CCMATH_[[ option.name | upper ]])' == 'true'">
+    <ClCompile>
+      <PreprocessorDefinitions>CCM_CONFIG_[[ option.definition ]];%(PreprocessorDefinitions)</PreprocessorDefinitions>
+{% if option.non_msvc_flag %}
+      <AdditionalOptions Condition="'$(PlatformToolset)' == 'ClangCL'">%(AdditionalOptions) /clang:[[ option.non_msvc_flag ]]</AdditionalOptions>
+      <FloatingPointModel Condition="'$(PlatformToolset)' != 'ClangCL'">Strict</FloatingPointModel>
+{% endif %}
+    </ClCompile>
+  </ItemDefinitionGroup>
+{% endfor %}
+</Project>

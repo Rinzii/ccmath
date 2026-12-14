@@ -1,0 +1,4 @@
+sources:
+  "[[ version ]]":
+    url: "[[ archive_url(version) ]]"
+    sha256: "[[ archive_sha256 ]]"

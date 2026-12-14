@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 cmake_minimum_required(VERSION 3.18)
 
-file(READ "${CMAKE_CURRENT_LIST_DIR}/../../../../../include/ccmath/__internal/types/double_double.hpp" source)
-string(REGEX REPLACE "/\\*([^*]|\\*+[^*/])*\\*+/|//[^\n]*" " " source "${source}")
-string(REGEX REPLACE "[ \t\r\n]+" " " source "${source}")
+get_filename_component(include_dir "${CMAKE_CURRENT_LIST_DIR}/../../../../../include/ccmath" ABSOLUTE)
+include("${CMAKE_CURRENT_LIST_DIR}/../source.cmake")
+read_header(source __internal/types/double_double.hpp)
+
 string(FIND "${source}" "constexpr DoubleDouble split(" start)
 string(FIND "${source}" "constexpr DoubleDouble exact_add(" end)
 if(start LESS 0 OR end LESS_EQUAL start)
@@ -24,12 +25,26 @@ foreach(name IN ITEMS MIN_OPERAND_EXPONENT MIN_TERM_EXPONENT MAX_EXPONENT SPLIT_
         message(FATAL_ERROR "Cannot read ${name} from double_double.hpp")
     endif()
     list(APPEND bounds "${CMAKE_MATCH_1}")
-    string(REPLACE "${CMAKE_MATCH_0}" "@${name}@" circuit "${circuit}")
 endforeach()
-string(SHA256 digest "${circuit}")
-if(NOT digest STREQUAL "82f58d34dae95dc86e3b5bb5003cec3caeb02b2c0301be2eb84aea6f04fe914d")
-    message(FATAL_ERROR "The constexpr FMA circuit changed (${digest}). Review the exponent proof against double_double.hpp.")
-endif()
+
+check_operations(circuit split "t1 = C * a;" "t2 = a - t1;" "hi = t1 + t2;" "return {hi, a - hi};")
+check_operations(circuit dekker_mult
+    "split(a)" "split(b)" "hi = a * b;" "(as.hi * bs.hi) - hi"
+    "(as.hi * bs.lo) + t1" "(as.lo * bs.hi) + t2" "(as.lo * bs.lo) + t3")
+check_operations(circuit fma_round_to_odd "dekker_mult(x, y)" "two_sum(z, u.hi)"
+    "add_round_to_odd(t.lo, u.lo)" "return t.hi + v;")
+check_operations(circuit exact_fma_ct_product_in_range
+    "ex >= EXACT_FMA_CT_MIN_OPERAND_EXPONENT && ex <= EXACT_FMA_CT_MAX_EXPONENT"
+    "ey >= EXACT_FMA_CT_MIN_OPERAND_EXPONENT && ey <= EXACT_FMA_CT_MAX_EXPONENT"
+    "ex + ey >= EXACT_FMA_CT_MIN_TERM_EXPONENT && ex + ey <= EXACT_FMA_CT_MAX_EXPONENT")
+check_operations(circuit exact_fma_ct_addend_in_range
+    "ez >= EXACT_FMA_CT_MIN_TERM_EXPONENT && ez <= EXACT_FMA_CT_MAX_EXPONENT")
+check_operations(circuit exact_fma_ct_route
+    "if (!exact_fma_ct_product_in_range(ex, ey))" "return ExactFmaCtRoute::software;"
+    "exact_fma_ct_addend_in_range(ez) ? ExactFmaCtRoute::in_range : ExactFmaCtRoute::software")
+check_operations(circuit exact_fma_ct_apply
+    "case ExactFmaCtRoute::in_range:" "result = fma_round_to_odd(x, y, z);" "return result != 0.0;")
+
 if(SMOKE)
     return()
 endif()

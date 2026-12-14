@@ -10,19 +10,20 @@
 
 #pragma once
 
-#include "ccmath/__internal/config/powl_policy.hpp"
-#include "ccmath/__internal/config/type_support.hpp"
-#include "ccmath/math/power/__pow/pow_impl.hpp"
+#include "../../../__internal/config/powl_policy.hpp"
+#include "../../../__internal/config/type_support.hpp"
+#include "../../../__internal/math/fmanip/ldexp_impl.hpp"
+#include "pow_impl.hpp"
 #ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT80
-	#include "ccmath/math/power/__pow/powl_ld80_kernel.hpp"
+	#include "powl_ld80_kernel.hpp"
 #endif
-#include "ccmath/__internal/support/bits.hpp"
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/support/fp/range_result.hpp"
-#include "ccmath/__internal/types/sign.hpp"
-#include "ccmath/math/compare/__isinf/kernel.hpp"
-#include "ccmath/math/compare/__isnan/kernel.hpp"
+#include "../../../__internal/support/bits.hpp"
+#include "../../../__internal/support/fenv/fenv_support.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/fp/range_result.hpp"
+#include "../../../__internal/types/sign.hpp"
+#include "../../compare/__isinf/kernel.hpp"
+#include "../../compare/__isnan/kernel.hpp"
 
 #include <cfloat>
 #include <cstdint>
@@ -446,7 +447,7 @@ namespace ccm::_internal::gen
 								return support::fp::underflow_result<long double>(sign);
 							}
 
-							return support::helpers::internal_ldexp(result_is_neg ? -1.0L : 1.0L, static_cast<int>(scale));
+							return _internal::impl::ldexp_impl(result_is_neg ? -1.0L : 1.0L, static_cast<int>(scale));
 						}
 
 						if (int_exp == -1)

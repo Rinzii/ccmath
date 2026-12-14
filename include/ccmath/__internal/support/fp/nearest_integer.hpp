@@ -15,8 +15,8 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "../../predef/unlikely.hpp"
+#include "../is_constant_evaluated.hpp"
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::support::fp

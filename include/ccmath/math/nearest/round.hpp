@@ -16,12 +16,12 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/fp/directional_rounding_utils.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/compare/__isinf/kernel.hpp"
-#include "ccmath/math/compare/__isnan/kernel.hpp"
-#include "ccmath/math/nearest/__round/builtin.hpp"
-#include "ccmath/math/nearest/__round/policy.hpp"
+#include "../../__internal/support/fp/directional_rounding_utils.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "../compare/__isinf/kernel.hpp"
+#include "../compare/__isnan/kernel.hpp"
+#include "__round/builtin.hpp"
+#include "__round/policy.hpp"
 
 #include <type_traits>
 

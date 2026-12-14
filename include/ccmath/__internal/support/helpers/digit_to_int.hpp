@@ -31,7 +31,7 @@ namespace ccm::_internal::support::helpers
 			return (c - 'a' + 10);
 		}
 
-		return 0;
+		return -1;
 	}
 
 } // namespace ccm::_internal::support::helpers

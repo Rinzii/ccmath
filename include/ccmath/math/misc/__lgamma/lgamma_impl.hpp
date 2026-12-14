@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "ccmath/math/misc/__lgamma/lgamma_double_impl.hpp"
+#include "lgamma_double_impl.hpp"
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal

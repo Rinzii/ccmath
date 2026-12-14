@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "utils/fenv_fixture.hpp"
 #include "utils/std_compare.hpp"
 
 #include <gtest/gtest.h>
@@ -84,6 +85,27 @@ TEST(CcmathBasicTests, RemainderSignOfZero)
 	EXPECT_EQ(negf, 0.0F);
 	EXPECT_FALSE(std::signbit(posf));
 	EXPECT_TRUE(std::signbit(negf));
+}
+
+TEST(CcmathBasicTests, RemainderExactMultipleWithSubnormalDivisor)
+{
+	ccm::test::ForEachRoundingModeOrSkip(
+		[](int)
+		{
+			const volatile double x = 0x1.f00dfffff003dp-912;
+			const volatile double y = 0x0.000000000018p-1022;
+			for (const double dividend : {x, -x})
+			{
+				int quotient		= 0;
+				const double rem	= ccm::remainder(dividend, y);
+				const double remquo = ccm::remquo(dividend, y, &quotient);
+				EXPECT_EQ(rem, 0.0);
+				EXPECT_EQ(remquo, 0.0);
+				EXPECT_EQ(std::signbit(rem), std::signbit(dividend));
+				EXPECT_EQ(std::signbit(remquo), std::signbit(dividend));
+				EXPECT_EQ(quotient % 8, 0);
+			}
+		});
 }
 
 TEST(CcmathBasicTests, RemainderSpecialPropagation)

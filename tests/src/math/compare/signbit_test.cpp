@@ -8,12 +8,30 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "ccmath/__internal/support/fp/fp_bits.hpp"
+#include "ccmath/math/compare/signbit.hpp"
+#include "utils/fenv_fixture.hpp"
+
 #include <gtest/gtest.h>
 
-#include <ccmath/ccmath.hpp>
-
+#include <cfenv>
 #include <cmath>
 #include <limits>
+
+TEST(CcmathCompareTests, SignbitOfSignalingNaN)
+{
+	using Bits				  = ccm::_internal::support::fp::FPBits<double>;
+	constexpr double negative = Bits::signaling_nan(ccm::_internal::types::Sign::NEG, 1).get_val();
+	static_assert(ccm::signbit(negative));
+
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+	volatile double input = negative;
+	ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+	const bool sign = ccm::signbit(input);
+	EXPECT_EQ(ccm::test::CurrentFenvExceptions() & FE_INVALID, 0);
+	EXPECT_TRUE(sign);
+}
 
 TEST(CcmathCompareTests, Signbit)
 {

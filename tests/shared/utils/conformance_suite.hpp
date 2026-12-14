@@ -14,6 +14,7 @@
 #include "utils/fp_matcher.hpp"
 #include "utils/ulp_suite.hpp"
 
+#include <array>
 #include <cmath>
 #include <type_traits>
 

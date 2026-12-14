@@ -10,11 +10,11 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
-#include "ccmath/__internal/support/bits.hpp"
-#include "ccmath/__internal/types/fp_types.hpp"
-#include "ccmath/math/basic/__max/kernel.hpp"
-#include "ccmath/math/basic/__min/kernel.hpp"
+#include "../../../__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
+#include "../../../__internal/support/bits.hpp"
+#include "../../../__internal/types/fp_types.hpp"
+#include "../../basic/__max/kernel.hpp"
+#include "../../basic/__min/kernel.hpp"
 
 #include <cstdint>
 CCM_DISABLE_MSVC_WARNING(4756) // 4756: overflow in constant arithmetic

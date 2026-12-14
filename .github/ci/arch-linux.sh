@@ -15,7 +15,7 @@ test "$("$compiler" -dumpmachine)" = "$target"
 
 gtest=/usr/src/googletest/googletest
 prefix="$RUNNER_TEMP/ccmath-$target"
-flags=(-std=c++17 -pthread -Iinclude -I"$gtest" -I"$gtest/include")
+flags=(-std=c++17 -pthread -Iinclude -Itests/shared -I"$gtest" -I"$gtest/include")
 "$compiler" "${flags[@]}" -c "$gtest/src/gtest-all.cc" -o "$prefix-gtest.o"
 "$compiler" "${flags[@]}" -c "$gtest/src/gtest_main.cc" -o "$prefix-main.o"
 

@@ -10,15 +10,15 @@
 
 #pragma once
 
-#include "ccmath/__internal/config/type_support.hpp"
-#include "ccmath/__internal/predef/simd_vectorize.hpp"
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/bits.hpp"
-#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/__internal/types/int128_types.hpp"
-#include "ccmath/__internal/types/sign.hpp"
+#include "../../../__internal/config/type_support.hpp"
+#include "../../../__internal/predef/simd_vectorize.hpp"
+#include "../../../__internal/predef/unlikely.hpp"
+#include "../../../__internal/support/bits.hpp"
+#include "../../../__internal/support/fenv/rounding_mode.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/is_constant_evaluated.hpp"
+#include "../../../__internal/types/int128_types.hpp"
+#include "../../../__internal/types/sign.hpp"
 
 #include <cstdint>
 #include <type_traits>

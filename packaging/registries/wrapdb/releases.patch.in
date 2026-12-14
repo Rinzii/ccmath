@@ -1,0 +1,18 @@
+diff --git a/releases.json b/releases.json
+--- a/releases.json
++++ b/releases.json
+@@ -496,6 +496,14 @@
+       "1.1.5-1"
+     ]
+   },
++  "ccmath": {
++    "dependency_names": [
++      "ccmath"
++    ],
++    "versions": [
++      "[[ version ]]-1"
++    ]
++  },
+   "centurion": {
+     "dependency_names": [
+       "centurion"

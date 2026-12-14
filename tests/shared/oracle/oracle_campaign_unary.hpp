@@ -14,7 +14,7 @@ namespace ccm::test::oracle
 	{
 		for (const auto & event : events)
 		{
-			if (event.event_kind == "mpfr_hard_failure")
+			if (is_hard_oracle_failure(event))
 			{
 				return true;
 			}
@@ -60,7 +60,7 @@ namespace ccm::test::oracle
 	{
 		for (const auto & event : events)
 		{
-			if (event.event_kind != "mpfr_hard_failure")
+			if (!is_hard_oracle_failure(event))
 			{
 				continue;
 			}

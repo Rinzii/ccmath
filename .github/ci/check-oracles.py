@@ -1,13 +1,12 @@
 import argparse
 import json
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 from native_cmake import executable_path, test_executables
 from oracle_failures import mismatch_signatures, write_report
-
 
 PREFIX = "ccmath-rigorous-"
 
@@ -20,6 +19,7 @@ def campaigns(no_builtin, coremath, cross_libm):
 
     path = "runtime_no_builtin,generic_modeled_domain" if no_builtin else "public_default"
     double_suffix = "nobuiltin" if no_builtin else "public_default"
+    add("mpfr-references")
     add("mpfr-big-int")
     add("mpfr-pow-nobuiltin" if no_builtin else "mpfr-pow",
         f"--mode=quick --path={path} --log-output=mpfr-pow-double-{double_suffix}.json", target="mpfr-pow")
@@ -37,7 +37,7 @@ def campaigns(no_builtin, coremath, cross_libm):
         add("cross-libm-pow-smoke", "--corpus=quick --format=json --output=cross-libm-pow-quick.json", target="cross-libm-pow")
     for precision, functions in (
         ("double", "exp exp2 expm1 log log1p log2 log10 sin cos tan asin acos atan cbrt sqrt tgamma lgamma"),
-        ("float", "exp log sin sqrt tgamma"),
+        ("float", "exp log sin sqrt tgamma lgamma"),
     ):
         for fn in functions.split():
             add(f"mpfr-unary-{fn}-{precision}", f"--function={fn} --type={precision} --mode=quick --count=20000 --rounding-modes=all", target="mpfr-unary")
@@ -75,8 +75,8 @@ def run_direct(build, executables, name, target, args, failed_targets, signature
     print(f"{name}: {executable} {' '.join(args)} (log {output})", flush=True)
     try:
         with output.open("w") as stream:
-            run = subprocess.run([executable, *args], cwd=directory, stdout=stream, stderr=subprocess.STDOUT, timeout=1800)
-        if run.returncode:
+            run = subprocess.run([executable, *args], cwd=directory, stdout=stream, stderr=subprocess.STDOUT, timeout=1800, check=False)
+        if run.returncode and not (target == "pow-search" and run.returncode == 1):
             print(f"{name}: exit {run.returncode}", file=sys.stderr)
             if signatures is not None and run.returncode == 1:
                 with output.open(encoding="utf-8") as stream:
@@ -89,11 +89,11 @@ def run_direct(build, executables, name, target, args, failed_targets, signature
                     return False
         if target == "pow-search":
             events = json.loads((directory / "pow-search-results.json").read_text())
-            failures = sum(event["event_kind"] == "mpfr_hard_failure" for event in events)
+            hard = [event for event in events if event["event_kind"] in ("mpfr_hard_failure", "no_majority")]
+            failures = len(hard)
             if failures:
-                print(f"{name}: {failures} MPFR hard failures", file=sys.stderr)
-                if signatures is not None:
-                    hard = [e for e in events if e["event_kind"] == "mpfr_hard_failure"]
+                print(f"{name}: {failures} oracle hard failures", file=sys.stderr)
+                if signatures is not None and all(e["event_kind"] == "mpfr_hard_failure" for e in hard):
                     required = ("base_bits", "exponent_bits", "actual_bits", "expected_bits", "rounding_mode")
                     if all(all(e.get(key) for key in required) for e in hard):
                         signatures.extend(name + " " + json.dumps({k: v for k, v in e.items() if k != "timestamp"}, sort_keys=True)
@@ -102,7 +102,7 @@ def run_direct(build, executables, name, target, args, failed_targets, signature
     except (OSError, subprocess.TimeoutExpired, ValueError, KeyError) as error:
         print(f"{name}: {error}", file=sys.stderr)
         return False
-    return True
+    return run.returncode == 0
 
 
 def main():

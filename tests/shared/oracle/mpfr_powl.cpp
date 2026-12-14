@@ -2,6 +2,9 @@
 #include "mpfr_pow_common.hpp"
 #include "oracle/powl_path_reporting.hpp"
 
+#include <algorithm>
+#include <array>
+#include <cfenv>
 #include <fstream>
 #include <iostream>
 #include <random>
@@ -196,8 +199,10 @@ namespace
 		pow_case<long double> test_case;
 		PowlImplementationPath path		  = PowlImplementationPath::UnknownUnsupported;
 		powl_case_disposition disposition = powl_case_disposition::skipped_unsupported;
+		int rounding_mode				  = std::fegetround();
 		std::uint64_t ulp_distance		  = 0;
 		bool above_target				  = false;
+		std::string_view independent_source;
 		std::string notes;
 	};
 
@@ -205,6 +210,7 @@ namespace
 	{
 		ccm::_internal::config::LongDoubleFormat format = ccm::_internal::config::LongDoubleFormat::eUnknown;
 		std::string corpus;
+		std::string_view independent_source;
 		bool fallback_enabled						= false;
 		std::size_t case_count						= 0;
 		std::size_t validated_native_count			= 0;
@@ -240,14 +246,23 @@ namespace
 		const mpfr_rnd_t rounding  = ccm::test::oracle::current_mpfr_rounding_mode();
 		const long double actual   = ccm::_internal::gen::pow_gen(test_case.base, test_case.exponent);
 		const long double mpfr_ref = ccm::test::oracle::mpfr_pow_reference(test_case.base, test_case.exponent, precision, rounding);
-		const long double std_ref  = std::pow(test_case.base, test_case.exponent);
+		const auto independent	   = ccm::test::oracle::independent_reference("pow", test_case.base, test_case.exponent, 0.0L, std::fegetround());
+		result.independent_source  = independent.source;
+		const auto vote =
+			ccm::test::oracle::compare_references("powl", actual, mpfr_ref, independent, test_case.base, test_case.exponent, 0.0L, std::fegetround());
+		if (!vote.expected)
+		{
+			result.disposition = powl_case_disposition::failed;
+			result.notes	   = "no majority";
+			return result;
+		}
 
 		if (ccm::test::oracle::powl_exceptional_case(test_case.base, test_case.exponent) || result.path == PowlImplementationPath::Ld80SpecialCase)
 		{
-			if (!ccm::test::oracle::exceptional_or_zero_match(actual, std_ref))
+			if (!ccm::test::oracle::same_value(actual, *vote.expected))
 			{
 				result.disposition = powl_case_disposition::failed;
-				result.notes	   = "exceptional mismatch vs std::pow";
+				result.notes	   = "exceptional mismatch vs majority";
 				return result;
 			}
 
@@ -257,7 +272,7 @@ namespace
 
 		std::uint64_t distance = 0;
 		std::string notes;
-		const bool pass		= ccm::test::oracle::oracle_match(actual, mpfr_ref, max_ulp, distance, notes);
+		const bool pass		= ccm::test::oracle::oracle_match(actual, *vote.expected, max_ulp, distance, notes);
 		result.ulp_distance = distance;
 		if (!pass)
 		{
@@ -274,15 +289,17 @@ namespace
 	void accumulate_report(powl_campaign_report & report, const powl_case_result & result)
 	{
 		report.case_results.push_back(result);
+		report.max_observed_ulp = std::max(report.max_observed_ulp, result.ulp_distance);
+		if (!result.independent_source.empty())
+		{
+			report.independent_source = result.independent_source;
+		}
+
 		switch (result.disposition)
 		{
 		case powl_case_disposition::validated_native:
 			++report.validated_native_count;
 			++report.case_count;
-			if (result.ulp_distance >= report.max_observed_ulp)
-			{
-				report.max_observed_ulp = result.ulp_distance;
-			}
 
 			if (result.above_target)
 			{
@@ -336,6 +353,7 @@ namespace
 			const auto & report = reports[i];
 			out << "    {\n";
 			out << "      \"corpus\": \"" << ccm::test::oracle::json_escape(report.corpus) << "\",\n";
+			out << "      \"independent_source\": \"" << report.independent_source << "\",\n";
 			out << "      \"validated_native_count\": " << report.validated_native_count << ",\n";
 			out << "      \"validated_exceptional_count\": " << report.validated_exceptional_count << ",\n";
 			out << "      \"skipped_unsupported_count\": " << report.skipped_unsupported_count << ",\n";
@@ -352,6 +370,7 @@ namespace
 				out << "          \"base_bits\": \"" << ccm::test::oracle::bits_hex(item.test_case.base) << "\",\n";
 				out << "          \"exponent_bits\": \"" << ccm::test::oracle::bits_hex(item.test_case.exponent) << "\",\n";
 				out << "          \"path\": \"" << powl_path_name(item.path) << "\",\n";
+				out << "          \"rounding_mode\": \"" << ccm::test::RoundingModeName(item.rounding_mode) << "\",\n";
 				out << "          \"reduced_precision\": " << (powl_path_is_reduced_precision(item.path) ? "true" : "false") << ",\n";
 				out << "          \"native_phase1\": " << (powl_path_is_native_phase1(item.path) ? "true" : "false") << ",\n";
 				out << "          \"disposition\": \"" << disposition_name(item.disposition) << "\",\n";
@@ -391,13 +410,13 @@ namespace
 		}
 
 		std::cout << "powl corpus=" << corpus_name << " format=" << ccm::_internal::config::long_double_format_name(format)
-				  << " rounding_modes=" << rounding_modes.size() << " fallback_enabled=" << (report.fallback_enabled ? "yes" : "no")
-				  << " validated_native=" << report.validated_native_count << " validated_exceptional=" << report.validated_exceptional_count
-				  << " skipped_unsupported=" << report.skipped_unsupported_count << " skipped_reduced_precision=" << report.skipped_reduced_precision_count
-				  << " failures=" << report.failure_count << " max_ulp=" << report.max_observed_ulp << " target_ulp=" << target_ulp
-				  << " above_target=" << report.above_target_count << " oracle_precision=" << precision
-				  << " configuration=" << ccm::test::oracle::configuration_name() << " compiler=" << ccm::test::oracle::compiler_id()
-				  << " platform=" << ccm::test::oracle::platform_id() << '\n';
+				  << " independent=" << report.independent_source << " rounding_modes=" << rounding_modes.size()
+				  << " fallback_enabled=" << (report.fallback_enabled ? "yes" : "no") << " validated_native=" << report.validated_native_count
+				  << " validated_exceptional=" << report.validated_exceptional_count << " skipped_unsupported=" << report.skipped_unsupported_count
+				  << " skipped_reduced_precision=" << report.skipped_reduced_precision_count << " failures=" << report.failure_count
+				  << " max_ulp=" << report.max_observed_ulp << " target_ulp=" << target_ulp << " above_target=" << report.above_target_count
+				  << " oracle_precision=" << precision << " configuration=" << ccm::test::oracle::configuration_name()
+				  << " compiler=" << ccm::test::oracle::compiler_id() << " platform=" << ccm::test::oracle::platform_id() << '\n';
 
 		for (const auto & item : report.case_results)
 		{
@@ -408,6 +427,7 @@ namespace
 
 			std::cout << "  FAIL base_bits=" << ccm::test::oracle::bits_hex(item.test_case.base)
 					  << " exp_bits=" << ccm::test::oracle::bits_hex(item.test_case.exponent) << " path=" << powl_path_name(item.path)
+					  << " rounding=" << ccm::test::RoundingModeName(item.rounding_mode) << " ulp=" << item.ulp_distance
 					  << " disposition=" << disposition_name(item.disposition) << " notes=" << item.notes << '\n';
 		}
 
@@ -448,6 +468,11 @@ int main(int argc, char ** argv)
 		0);
 
 	const auto rounding_modes = ccm::test::oracle::parse_rounding_modes(argc, argv);
+	if (rounding_modes.empty())
+	{
+		return 2;
+	}
+
 	mpfr_set_default_rounding_mode(MPFR_RNDN);
 
 	std::cout << "powl MPFR harness format=" << ccm::_internal::config::long_double_format_name(format)

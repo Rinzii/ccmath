@@ -8,6 +8,33 @@ include("${here}/domain.cmake")
 
 # first_reduction certifies the rounded dx entering fast_log for all mantissa buckets.
 replay_run("${CMAKE_COMMAND}" -P "${here}/../first_reduction/check.cmake")
+
+# Observe the polynomial operands without replacing branches or changing their results.
+file(READ "${include_dir}/${pow_dir}/pow_impl.hpp" observed)
+function(observe before action)
+    string(FIND "${observed}" "${before}" pos)
+    if(pos LESS 0)
+        message(FATAL_ERROR "Missing observation point ${before}")
+    endif()
+
+    string(REPLACE "${before}" "if (!support::is_constant_evaluated()) { ${action} } ${before}" observed "${observed}")
+    set(observed "${observed}" PARENT_SCOPE)
+endfunction()
+
+observe("const DoubleDouble dx_c0" "observed_dx = dx;")
+observe("const double z2" "fast_z = z;")
+observe("return upper * exp2_hi_val;" "accepted_fast = accepted;")
+observe("const DoubleDouble pp =" "accurate_hi = lo6.hi; accurate_lo = lo6.lo;")
+file(WRITE "${work}/observed.hpp" "${observed}")
+replay_run(${cxx} -frounding-math -ffp-contract=off "-I${work}" "-I${include_dir}/${pow_dir}" "${here}/witness.cpp" -o "${work}/witness")
+replay_run("${work}/witness")
+message(STATUS "First reduction samples and fast and accurate residual witnesses passed")
+
+if(QUICK)
+    file(REMOVE_RECURSE "${work}")
+    return()
+endif()
+
 list(JOIN POW_LOG2_COEFFS "," coeffs)
 list(JOIN LOG2_R_TD "," log_table)
 replay_run(sollya --noprompt --warnonstderr "${here}/domain.sollya" --args
@@ -57,22 +84,4 @@ if(false_goal STREQUAL witness OR NOT status STREQUAL "1" OR NOT reason MATCHES 
     message(FATAL_ERROR "False half-interval witness was not rejected as expected: ${status} ${reason}")
 endif()
 
-# Observe the polynomial operands without replacing branches or changing their results.
-file(READ "${include_dir}/math/power/__pow/pow_impl.hpp" observed)
-function(observe before action)
-    string(FIND "${observed}" "${before}" pos)
-    if(pos LESS 0)
-        message(FATAL_ERROR "Missing observation point ${before}")
-    endif()
-
-    string(REPLACE "${before}" "if (!support::is_constant_evaluated()) { ${action} } ${before}" observed "${observed}")
-    set(observed "${observed}" PARENT_SCOPE)
-endfunction()
-observe("const double z2 = z * z;" "fast_z = z;")
-observe("return upper * exp2_hi_val;" "accepted_fast = accepted;")
-observe("const DoubleDouble pp = pow_kernel_detail::compensated_horner<6>(lo6," "accurate_hi = lo6.hi; accurate_lo = lo6.lo;")
-file(WRITE "${work}/observed.hpp" "inline double fast_z=0, accurate_hi=0, accurate_lo=0; inline bool accepted_fast=false;\n${observed}")
-replay_run(${cxx} "-I${work}" "${here}/witness.cpp" -o "${work}/witness")
-replay_run("${work}/witness")
-message(STATUS "Fast residual and tail, both clamps, and conditional accurate residual: PASS; both half-interval counterexamples reached")
 file(REMOVE_RECURSE "${work}")

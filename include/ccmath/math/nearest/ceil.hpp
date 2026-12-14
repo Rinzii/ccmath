@@ -16,12 +16,12 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/compare/__isinf/kernel.hpp"
-#include "ccmath/math/compare/__isnan/kernel.hpp"
-#include "ccmath/math/nearest/__ceil/builtin.hpp"
-#include "ccmath/math/nearest/__ceil/policy.hpp"
-#include "ccmath/math/nearest/__trunc/kernel.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "../compare/__isinf/kernel.hpp"
+#include "../compare/__isnan/kernel.hpp"
+#include "__ceil/builtin.hpp"
+#include "__ceil/policy.hpp"
+#include "__trunc/kernel.hpp"
 
 #include <limits>
 #include <type_traits>

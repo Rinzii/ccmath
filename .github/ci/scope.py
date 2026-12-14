@@ -12,27 +12,27 @@ CPP_SUFFIXES = {
 }
 BUILD_FILES = {
     "CMakeLists.txt", "CMakePresets.json", "CMakeUserPresets.json",
-    "compile_flags.txt", "meson.build", "meson.options", "meson_options.txt",
-    "premake5.lua", "vcpkg.json", "vcpkg-configuration.json",
+    "compile_flags.txt", "ccmath.props", "meson.build", "meson.options", "meson_options.txt",
+    "premake5.lua", "BUILD.bazel", "MODULE.bazel", "ccmath.bzl", "vcpkg.json", "vcpkg-configuration.json",
 }
 NATIVE_WORKFLOWS = {
     "architectures.yml", "ci-extended.yml", "ci-integration.yml", "ci-linux.yml", "ci-macos.yml",
     "ci-rigorous.yml", "ci-windows.yml", "compiler-coverage.yml", "deterministic.yml", "fuzz.yml",
     "native.yml",
 }
-BUILD_SCRIPTS = {
+BUILD_PATHS = {
     ".github/ci/arch-linux.sh", ".github/ci/build-programs.sh", ".github/ci/check-oracles.py",
     ".github/ci/compare-main.py", ".github/ci/quality-fuzz.py", ".github/ci/vm-consumer.sh",
-    "fuzzing/scripts/generate_seeds.py",
+    "fuzzing/scripts/generate_seeds.py", "pyproject.toml", "uv.lock",
 }
 BUILD_PATH_PREFIXES = (
-    "include/", "cmake/", "thirdparty/", "tools/coremath/",
+    "include/", "cmake/", "thirdparty/", "tools/coremath/", "packaging/",
     ".github/ci/compiler-", ".github/ci/native-", ".github/ci/native_",
     ".github/ci/quality-consumer",
 )
 LINT_INPUTS = {
     ".clang-format", ".clang-tidy", ".github/workflows/lint.yml",
-    ".github/ci/quality-llvm.sh", ".github/ci/quality-tidy.sh",
+    ".github/ci/quality-llvm.sh", "tools/run_clang_tidy.sh",
     "tools/clang_format_version", "tools/clang_tidy_version", "tools/ensure_format.sh",
 }
 
@@ -73,7 +73,7 @@ def cpp_build_input(path):
         suffix in CPP_SUFFIXES
         or suffix == ".cmake"
         or file.name in BUILD_FILES
-        or path in BUILD_SCRIPTS
+        or path in BUILD_PATHS
         or (file.parent == PurePosixPath(".github/workflows") and file.name in NATIVE_WORKFLOWS)
         or (path.startswith(BUILD_PATH_PREFIXES) and suffix not in {".md", ".rst", ".png", ".svg"})
     )
@@ -94,7 +94,7 @@ def classify(paths):
     build_changes = [path for path in changes if cpp_build_input(path)]
     proofs = ("tests/proofs/", "tools/proofs/", "docs/proofs/")
     numerical = ("include/", "tests/", "fuzzing/", *proofs)
-    scoped = numerical + ("integration/", "examples/", "benchmarks/", "showcase/")
+    scoped = numerical + ("examples/", "benchmarks/", "showcase/")
 
     full = paths is None or any(not path.startswith(scoped) for path in build_changes)
 
@@ -119,7 +119,7 @@ def classify(paths):
         "math": math,
         "proofs": math or any(path.startswith(proofs) for path in changes),
         "compilers": affected("include/"),
-        "native": affected(*numerical, "integration/"),
+        "native": math,
         "examples": affected("include/", "examples/"),
         "benchmarks": affected("include/", "benchmarks/"),
         "showcase": affected("include/", "showcase/", "benchmarks/shared/", "tests/shared/"),

@@ -15,33 +15,30 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/expo/exp2_float_impl.hpp"
-#include "ccmath/__internal/predef/attributes/const.hpp"
-#include "ccmath/__internal/predef/likely.hpp"
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/bits.hpp"
-#include "ccmath/__internal/support/common_math_constants.hpp"
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/support/fp/nearest_integer.hpp"
-#include "ccmath/__internal/support/fp/ops/add.hpp"
-#include "ccmath/__internal/support/fp/ops/mul.hpp"
-#include "ccmath/__internal/support/fp/range_result.hpp"
-#include "ccmath/__internal/support/helpers/exp10.hpp"
-#include "ccmath/__internal/support/multiply_add.hpp"
-#include "ccmath/__internal/support/poly_eval.hpp"
-#include "ccmath/__internal/types/double_double.hpp"
-#include "ccmath/__internal/types/dyadic_float.hpp"
-#include "ccmath/__internal/types/optional.hpp"
-#include "ccmath/__internal/types/sign.hpp"
-#include "ccmath/__internal/types/triple_double.hpp"
-#include "ccmath/math/basic/__fma/builtin.hpp"
-#include "ccmath/math/power/__pow/pow_impl.hpp"
-#include "ccmath/math/power/__pow/powf_data.hpp"
-#include "ccmath/math/power/__sqrt/kernel.hpp"
-#include "ccmath/math/power/__sqrt/policy.hpp"
+#include "../../../__internal/math/expo/exp2_float_impl.hpp"
+#include "../../../__internal/predef/attributes/const.hpp"
+#include "../../../__internal/predef/likely.hpp"
+#include "../../../__internal/predef/unlikely.hpp"
+#include "../../../__internal/support/bits.hpp"
+#include "../../../__internal/support/common_math_constants.hpp"
+#include "../../../__internal/support/fenv/fenv_support.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/fp/nearest_integer.hpp"
+#include "../../../__internal/support/fp/range_result.hpp"
+#include "../../../__internal/support/helpers/exp10.hpp"
+#include "../../../__internal/support/multiply_add.hpp"
+#include "../../../__internal/support/poly_eval.hpp"
+#include "../../../__internal/types/double_double.hpp"
+#include "../../../__internal/types/dyadic_float.hpp"
+#include "../../../__internal/types/optional.hpp"
+#include "../../../__internal/types/sign.hpp"
+#include "../../../__internal/types/triple_double.hpp"
+#include "../../basic/__fma/builtin.hpp"
+#include "../__sqrt/kernel.hpp"
+#include "../__sqrt/policy.hpp"
+#include "pow_impl.hpp"
+#include "powf_data.hpp"
 
-#include <array>
 #include <cerrno>
 #include <cstddef>
 #include <cstdint>
@@ -95,7 +92,7 @@ namespace ccm::_internal::gen::impl
 			//   - The output range of dx2 is bounded by:
 			//     -0x1.3ffcp-15 <= dx2 <= 0x1.3e3dp-15
 			const int idx2	 = static_cast<int>(support::fp::nearest_integer(support::multiply_add(dx, 0x1.0p14, 0x1.0p6)));
-			const double dx2 = support::multiply_add(1.0 + dx, support::constants::R2.at(static_cast<std::size_t>(idx2)), -1.0); // Exact
+			const double dx2 = support::multiply_add(1.0 + dx, support::constants::R2[static_cast<std::size_t>(idx2)], -1.0); // Exact
 
 			// Degree-5 polynomial approximation for log2(1 + x)/x in double-double precision:
 			//   - Generated using Sollya with the command:
@@ -103,7 +100,7 @@ namespace ccm::_internal::gen::impl
 			//   - The maximum error between log2(1 + x)/x and the polynomial approximation is:
 			//     dirtyinfnorm(log2(1 + x)/x - P, [-0x1.3ffcp-15, 0x1.3e3dp-15]) = 0x1.8be5...p-96
 			//   - The coefficients for the polynomial are stored in the array COEFFS.
-			constexpr std::array<DoubleDouble, 6> COEFFS = {
+			constexpr DoubleDouble COEFFS[6] = {
 				DoubleDouble{0x1.71547652b82fep0, 0x1.777d0ffda25ep-56},
 				DoubleDouble{-0x1.71547652b82fep-1, -0x1.777d101cf0a84p-57},
 				DoubleDouble{0x1.ec709dc3a03fdp-2, 0x1.ce04b5140d867p-56},
@@ -119,10 +116,10 @@ namespace ccm::_internal::gen::impl
 			const DoubleDouble log2_x_lo = quick_mult(dx2, p);
 
 			// Lower parts of (e_x - log2(r1)) of the first range reduction constant
-			const DoubleDouble log2_x_mid({LOG2_R_TD.at(static_cast<std::size_t>(idx_x)).mid, LOG2_R_TD.at(static_cast<std::size_t>(idx_x)).lo});
+			const DoubleDouble log2_x_mid({LOG2_R_TD[static_cast<std::size_t>(idx_x)].mid, LOG2_R_TD[static_cast<std::size_t>(idx_x)].lo});
 
 			// -log2(r2) + lower part of (e_x - log2(r1))
-			const DoubleDouble log2_r2_dd({LOG2_R2_DD.at(static_cast<std::size_t>(idx2)).lo, LOG2_R2_DD.at(static_cast<std::size_t>(idx2)).hi});
+			const DoubleDouble log2_r2_dd({LOG2_R2_DD[static_cast<std::size_t>(idx2)].lo, LOG2_R2_DD[static_cast<std::size_t>(idx2)].hi});
 			const DoubleDouble log2_x_m = add(log2_r2_dd, log2_x_mid);
 
 			// log2(1 + dx2) - log2(r2) + lower part of (e_x - log2(r1))
@@ -135,8 +132,8 @@ namespace ccm::_internal::gen::impl
 			const DoubleDouble prod = quick_mult(y6, log2_x);
 
 			// 2^6 * (y * log2(x) - (hi + mid)) = 2^6 * lo
-			DoubleDouble const lo6							   = larger_exponent(prod.hi, lo6_hi) ? add(prod, lo6_hi_dd) : add(lo6_hi_dd, prod);
-			constexpr std::array<DoubleDouble, 10> EXP2_COEFFS = {
+			DoubleDouble const lo6				   = larger_exponent(prod.hi, lo6_hi) ? add(prod, lo6_hi_dd) : add(lo6_hi_dd, prod);
+			constexpr DoubleDouble EXP2_COEFFS[10] = {
 				DoubleDouble{0x1p0, 0},
 				DoubleDouble{0x1.62e42fefa39efp-7, 0x1.abc9e3b398024p-62},
 				DoubleDouble{0x1.ebfbdff82c58fp-15, -0x1.5e43a5429bddbp-69},
@@ -482,14 +479,14 @@ namespace ccm::_internal::gen::impl
 			//             = log2(1 + dx) - log2(r).
 			const double dx = [&]()
 			{
-				if (builtin::target_cpu_has_fma && !support::is_constant_evaluated())
+				if (pow_uses_runtime_fma())
 				{
-					return static_cast<double>(support::multiply_add(m_x, support::constants::R.at(static_cast<std::size_t>(idx_x)), -1.0F));
+					return static_cast<double>(support::multiply_add(m_x, support::constants::R[static_cast<std::size_t>(idx_x)], -1.0F));
 				}
 				else
 				{
 					// The 24-bit mantissa times the 8-bit table factor is exact in double, saving a float FMA.
-					return pow_madd(static_cast<double>(m_x), support::constants::RD.at(static_cast<std::size_t>(idx_x)), -1.0);
+					return pow_madd(static_cast<double>(m_x), support::constants::RD[static_cast<std::size_t>(idx_x)], -1.0);
 				}
 			}();
 
@@ -499,15 +496,11 @@ namespace ccm::_internal::gen::impl
 			// > P = fpminimax(log2(1 + x)/x, 5, [|D...|], [-2^-8, 2^-7]);
 			// > dirtyinfnorm(log2(1 + x)/x - P, [-2^-8, 2^-7]);
 			//   0x1.653...p-52
-			constexpr std::array<double, 6> COEFFS = {
+			constexpr double COEFFS[6] = {
 				0x1.71547652b82fep0, -0x1.71547652b7a07p-1, 0x1.ec709dc458db1p-2, -0x1.715479c2266c9p-2, 0x1.2776ae1ddf8fp-2, -0x1.e7b2178870157p-3};
 
 			const double dx2 = dx * dx; // Exact
-			const double c0	 = pow_madd(dx, COEFFS[1], COEFFS[0]);
-			const double c1	 = pow_madd(dx, COEFFS[3], COEFFS[2]);
-			const double c2	 = pow_madd(dx, COEFFS[5], COEFFS[4]);
-
-			const double p = pow_quadratic(dx2, c0, c1, c2);
+			const double p	 = pow_quintic(dx, dx2, COEFFS);
 
 			// s = e_x - log2(r) + dx * P(dx)
 			// Approximation errors:
@@ -515,7 +508,7 @@ namespace ccm::_internal::gen::impl
 			//                 = ulp(e_x) + 2^-7 * 2^-51
 			//                 < 2^8 * 2^-52 + 2^-7 * 2^-43
 			//                 ~ 2^-44 + 2^-50
-			const double s = pow_madd(dx, p, support::constants::LOG2_R.at(static_cast<std::size_t>(idx_x)) + e_x);
+			const double s = pow_madd(dx, p, support::constants::LOG2_R[static_cast<std::size_t>(idx_x)] + e_x);
 
 			// To compute 2^(y * log2(x)), we break the exponent into 3 parts:
 			//   y * log(2) = hi + mid + lo, where
@@ -540,11 +533,11 @@ namespace ccm::_internal::gen::impl
 			const auto y6	= static_cast<double>(y * 0x1.0p6F); // Exact.
 			const double hm = support::fp::nearest_integer(s * y6);
 			// lo6 = 2^6 * lo.
-			const double lo6_hi = pow_madd(y6, e_x + LOG2_R_TD.at(static_cast<std::size_t>(idx_x)).hi, -hm); // Exact
+			const double lo6_hi = pow_madd(y6, e_x + LOG2_R_TD[static_cast<std::size_t>(idx_x)].hi, -hm); // Exact
 			// Error bounds:
 			//   | (y*log2(x) - hm * 2^-6 - lo) / y| < err(dx * p) + err(LOG2_R_TD.mid)
 			//                                       < 2^-51 + 2^-75
-			const double lo6 = pow_madd(y6, pow_madd(dx, p, LOG2_R_TD.at(static_cast<std::size_t>(idx_x)).mid), lo6_hi);
+			const double lo6 = pow_madd(y6, pow_madd(dx, p, LOG2_R_TD[static_cast<std::size_t>(idx_x)].mid), lo6_hi);
 
 			// |2^(hi + mid) - exp2_hi_mid| <= ulp(exp2_hi_mid) / 2
 			// Clamp the exponent part into a smaller range that fits double precision.
@@ -563,7 +556,7 @@ namespace ccm::_internal::gen::impl
 			// 2^mid
 			// NOLINTNEXTLINE(bugprone-narrowing-conversions,cppcoreguidelines-narrowing-conversions)
 			const std::int64_t exp_mid_i =
-				static_cast<std::int64_t>(support::bit_cast<std::uint64_t>(support::constants::EXP2_MID1.at(static_cast<std::size_t>(idx_y)).hi));
+				static_cast<std::int64_t>(support::bit_cast<std::uint64_t>(support::constants::EXP2_MID1[static_cast<std::size_t>(idx_y)].hi));
 
 			// (-1)^sign * 2^hi * 2^mid
 			// Error <= 2^hi * 2^-53
@@ -575,14 +568,8 @@ namespace ccm::_internal::gen::impl
 			// > P = fpminimax(2^(x/64), 5, [|1, D...|], [-2^-1, 2^-1]);
 			// > dirtyinfnorm(2^(x/64) - P, [-0.5, 0.5]);
 			// 0x1.a2b77e618f5c4c176fd11b7659016cde5de83cb72p-60
-			constexpr std::array<double, 6> EXP2_COEFFS = {
-				0x1p0, 0x1.62e42fefa39efp-7, 0x1.ebfbdff82a23ap-15, 0x1.c6b08d7076268p-23, 0x1.3b2ad33f8b48bp-31, 0x1.5d870c4d84445p-40};
-
 			const double lo6_sqr = lo6 * lo6;
-			const double d0		 = pow_madd(lo6, EXP2_COEFFS[1], EXP2_COEFFS[0]);
-			const double d1		 = pow_madd(lo6, EXP2_COEFFS[3], EXP2_COEFFS[2]);
-			const double d2		 = pow_madd(lo6, EXP2_COEFFS[5], EXP2_COEFFS[4]);
-			const double pp		 = pow_quadratic(lo6_sqr, d0, d1, d2);
+			const double pp		 = pow_quintic(lo6, lo6_sqr, POW_EXP2_COEFFS);
 
 			const double r = pp * exp2_hi_mid;
 
@@ -606,7 +593,7 @@ namespace ccm::_internal::gen::impl
 			DoubleDouble exp2_hi_mid_dd{};
 			if (idx_y != 0)
 			{
-				const auto mid	  = support::bit_cast<std::uint64_t>(support::constants::EXP2_MID1.at(static_cast<std::size_t>(idx_y)).mid);
+				const auto mid	  = support::bit_cast<std::uint64_t>(support::constants::EXP2_MID1[static_cast<std::size_t>(idx_y)].mid);
 				exp2_hi_mid_dd.lo = support::bit_cast<double>(static_cast<std::uint64_t>(exp_hi_i) + mid + sign);
 			}
 

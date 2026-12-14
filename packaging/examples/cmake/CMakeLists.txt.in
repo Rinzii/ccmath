@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.18)
+project([[ example ]] LANGUAGES CXX)
+
+add_subdirectory(subprojects/ccmath)
+
+add_executable([[ example ]] [[ example ]].cpp)
+target_include_directories([[ example ]] PRIVATE common)
+target_link_libraries([[ example ]] PRIVATE ccmath::ccmath)

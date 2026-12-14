@@ -47,7 +47,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /.github/ci/release.cjs
-            /CMakeLists.txt
+            /include/ccmath/version.hpp
 
       - name: Prepare candidate review
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
@@ -61,8 +61,9 @@ jobs:
             const { readFileSync } = require('node:fs')
             const { prepareCandidate } = require('./.github/ci/release.cjs')
             const { VERSION, COMMIT, NUMBER, CREATE_REFS } = process.env
-            const project = readFileSync('CMakeLists.txt', 'utf8').split('\n')
-            if (!project.includes(`set(CCMATH_BUILD_VERSION ${VERSION})`)) {
+            const header = readFileSync('include/ccmath/version.hpp', 'utf8').split('\n')
+            const parts = VERSION.split('.')
+            if (!['MAJOR', 'MINOR', 'PATCH'].every((part, i) => header.includes(`#define CCMATH_VERSION_${part} ${parts[i]}`))) {
               throw new Error(`Update the project version to ${VERSION} before cutting a candidate`)
             }
 

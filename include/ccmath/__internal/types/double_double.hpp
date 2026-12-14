@@ -10,13 +10,13 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/has_builtin.hpp"
-#include "ccmath/__internal/support/bits.hpp"
-#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
-#include "ccmath/__internal/support/fp/fma.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/__internal/types/number_pair.hpp"
-#include "ccmath/math/basic/__fma/builtin.hpp"
+#include "../../math/basic/__fma/builtin.hpp"
+#include "../predef/has_builtin.hpp"
+#include "../support/bits.hpp"
+#include "../support/fenv/rounding_mode.hpp"
+#include "../support/fp/fma.hpp"
+#include "../support/is_constant_evaluated.hpp"
+#include "number_pair.hpp"
 
 #include <cstdint>
 

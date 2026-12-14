@@ -10,18 +10,18 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/bits.hpp"
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/fenv/host_fenv.hpp"
-#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/__internal/support/unreachable.hpp"
-#include "ccmath/__internal/types/big_int.hpp"
-#include "ccmath/__internal/types/dyadic_float.hpp"
-#include "ccmath/__internal/types/sign.hpp"
-#include "ccmath/math/basic/__fma/builtin.hpp"
+#include "../../../math/basic/__fma/builtin.hpp"
+#include "../../predef/unlikely.hpp"
+#include "../../types/big_int.hpp"
+#include "../../types/dyadic_float.hpp"
+#include "../../types/sign.hpp"
+#include "../bits.hpp"
+#include "../fenv/fenv_support.hpp"
+#include "../fenv/host_fenv.hpp"
+#include "../fenv/rounding_mode.hpp"
+#include "../is_constant_evaluated.hpp"
+#include "../unreachable.hpp"
+#include "fp_bits.hpp"
 
 #include <cerrno>
 #include <cstddef>
@@ -629,7 +629,7 @@ namespace ccm::_internal::support::fp
 			int z_exp = 0;
 
 			const StorageType implicit_mask = static_cast<StorageType>(FPBits::significand_mask - FPBits::fraction_mask);
-			const T denormal_scaling =
+			T denormal_scaling =
 				FPBits::create_value(Sign::POS, static_cast<StorageType>(static_cast<int>(FPBits::fraction_length) + FPBits::exponent_bias), implicit_mask)
 					.get_val();
 

@@ -8,11 +8,17 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "ccmath/__internal/support/bits.hpp"
+#include "ccmath/__internal/support/fp/cast.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/__internal/support/fp/nearest_integer.hpp"
+#include "ccmath/__internal/support/fp/ops/add.hpp"
+#include "ccmath/__internal/support/fp/ops/mul.hpp"
+#include "ccmath/__internal/support/fp/ops/sub.hpp"
 #include "ccmath/__internal/support/math_support.hpp"
 #include "ccmath/__internal/support/multiply_add.hpp"
 #include "ccmath/__internal/support/poly_eval.hpp"
+#include "ccmath/__internal/support/type_traits.hpp"
 
 #include <gtest/gtest.h>
 
@@ -66,6 +72,73 @@ namespace
 		}
 	}
 } // namespace
+
+TEST(CcmathInternalSupportTests, ArithmeticTraits)
+{
+	namespace traits = ccm::_internal::support::traits;
+
+	static_assert(!traits::ccm_is_unsigned_v<void>);
+	static_assert(!traits::ccm_is_unsigned_v<std::false_type>);
+	static_assert(!traits::ccm_is_unsigned_v<double>);
+	static_assert(traits::ccm_is_signed_v<const double>);
+	static_assert(traits::ccm_is_signed_v<volatile int>);
+	static_assert(traits::ccm_is_unsigned_v<const unsigned char>);
+	static_assert(traits::ccm_is_unsigned_v<bool>);
+	static_assert(std::is_same_v<traits::ccm_make_unsigned_t<long>, unsigned long>);
+	static_assert(std::is_same_v<traits::ccm_make_signed_t<unsigned long>, long>);
+#ifdef CCM_TYPES_HAS_INT128
+	static_assert(traits::ccm_is_integral_v<const __int128_t>);
+	static_assert(traits::ccm_is_signed_v<__int128_t>);
+	static_assert(traits::ccm_is_unsigned_v<volatile __uint128_t>);
+	static_assert(std::is_same_v<traits::ccm_make_unsigned_t<__int128_t>, __uint128_t>);
+	static_assert(std::is_same_v<traits::ccm_make_signed_t<__uint128_t>, __int128_t>);
+#endif
+}
+
+TEST(CcmathInternalSupportTests, BitCountsRespectWordWidth)
+{
+	namespace support = ccm::_internal::support;
+	static_assert(support::countl_zero(std::uint8_t{0}) == 8);
+	static_assert(support::countr_zero(std::uint8_t{0}) == 8);
+	static_assert(support::countl_one(std::uint8_t{0xff}) == 8);
+	static_assert(support::countr_one(std::uint8_t{0xff}) == 8);
+	static_assert(support::countl_one(std::uint8_t{0xc7}) == 2);
+	static_assert(support::countr_one(std::uint8_t{0xc7}) == 3);
+	static_assert(support::popcount(std::uint8_t{0xc7}) == 5);
+	static_assert(support::popcount(0x8000000000000001ULL) == 2);
+	static_assert(support::rotl(std::uint8_t{0x81}, 9) == 0x03);
+	static_assert(support::rotr(std::uint8_t{0x81}, -1) == 0x03);
+	static_assert(support::rotr(std::uint64_t{1}, 65) == (std::uint64_t{1} << 63));
+	static_assert(support::rotl(1U, std::numeric_limits<int>::min()) == 1U);
+}
+
+TEST(CcmathInternalSupportTests, FloatingPointConversionsAndArithmetic)
+{
+	namespace fp = ccm::_internal::support::fp;
+	static_assert(fp::cast<float>(1.25) == 1.25F);
+	static_assert(fp::cast<double>(1.5F) == 1.5);
+	static_assert(fp::op::add<float>(1.25, 0.5) == 1.75F);
+	static_assert(fp::op::sub<float>(1.25, 0.5) == 0.75F);
+	static_assert(fp::op::mul<float>(1.25, -0.5) == -0.625F);
+	static_assert(fp::op::sub<double>(1.0, -2.0) == 3.0);
+	static_assert(fp::op::add<double>(-1.0, 2.0) == 1.0);
+	static_assert(fp::op::add<float>(2.0, 0.0) == 2.0F);
+	static_assert(fp::op::sub<float>(0.0, 2.0) == -2.0F);
+	static_assert(fp::op::sub<double>(1.0, std::numeric_limits<double>::infinity()) == -std::numeric_limits<double>::infinity());
+
+	constexpr double denorm = std::numeric_limits<double>::denorm_min();
+	constexpr double normal = std::numeric_limits<double>::min();
+	static_assert(fp::op::add<double>(denorm, denorm) == 2 * denorm);
+	static_assert(fp::op::sub<double>(normal, denorm) == normal - denorm);
+
+	volatile double zero = -0.0;
+	EXPECT_TRUE(std::signbit(fp::cast<float>(zero)));
+	EXPECT_TRUE(std::signbit(fp::op::add<double>(zero, -0.0)));
+	EXPECT_FALSE(std::signbit(fp::op::sub<double>(0.0, zero)));
+	EXPECT_TRUE(std::signbit(fp::op::mul<float>(zero, 2.0)));
+	EXPECT_EQ(fp::op::sub<double>(zero, 1.0), -1.0);
+	EXPECT_EQ(fp::op::add<double>(zero, 1.0), 1.0);
+}
 
 TEST(CcmathInternalSupportTests, NearestIntegerAtOffsetBoundaries)
 {
@@ -267,6 +340,22 @@ TEST(CcmathInternalSupportTests, MaskHelpersMatchReferenceForAllCounts)
 	expect_masks_for_all_counts<std::uint16_t>();
 	expect_masks_for_all_counts<std::uint32_t>();
 	expect_masks_for_all_counts<std::uint64_t>();
+}
+
+TEST(CcmathInternalSupportTests, FPBitsMagnitudeAndExponent)
+{
+	using ccm::_internal::support::fp::FPBits;
+	static_assert(FPBits<float>::abs_value(-1.5F) == 1.5F);
+	static_assert(FPBits<long double>::abs_value(-1.5L) == 1.5L);
+	static_assert(FPBits<long double>{8.0L}.get_exponent() == 3);
+
+	FPBits<long double> extended{-1.5L};
+	extended.set_biased_exponent(FPBits<long double>::exponent_bias + 2);
+	EXPECT_EQ(extended.get_val(), -6.0L);
+
+	FPBits<double> binary64{1.0};
+	binary64.set_biased_exponent(FPBits<double>::exponent_bias - 2);
+	EXPECT_EQ(binary64.get_val(), 0.25);
 }
 
 TEST(CcmathInternalSupportTests, FPBitsPreserveSignAndFractionAcrossExponents)

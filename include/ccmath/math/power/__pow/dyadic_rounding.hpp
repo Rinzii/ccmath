@@ -10,10 +10,10 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/bits.hpp"
-#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/types/big_int.hpp"
+#include "../../../__internal/support/bits.hpp"
+#include "../../../__internal/support/fenv/rounding_mode.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/types/big_int.hpp"
 
 #include <cstdint>
 

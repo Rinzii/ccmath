@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/has_attribute.hpp"
+#include "../has_attribute.hpp"
 
 #ifndef CCM_ATTR_HOT
 	#if CCM_HAS_ATTR(__hot__)

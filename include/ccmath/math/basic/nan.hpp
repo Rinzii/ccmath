@@ -16,9 +16,8 @@
 
 #pragma once
 
-#include "ccmath/math/basic/__nan/nan_double_impl.hpp"
-#include "ccmath/math/basic/__nan/nan_float_impl.hpp"
-#include "ccmath/math/basic/__nan/nan_ldouble_impl.hpp"
+#include "../../__internal/config/type_support.hpp" // IWYU pragma: keep
+#include "__nan/kernel.hpp"
 
 namespace ccm
 {
@@ -34,7 +33,7 @@ namespace ccm
 	 */
 	constexpr double nan(const char * arg) noexcept
 	{
-		return _internal::impl::nan_double_impl(arg);
+		return _internal::gen::nan_gen<double>(arg);
 	}
 
 	/**
@@ -44,7 +43,7 @@ namespace ccm
 	 */
 	constexpr float nanf(const char * arg) noexcept
 	{
-		return _internal::impl::nan_float_impl(arg);
+		return _internal::gen::nan_gen<float>(arg);
 	}
 
 	/**
@@ -58,7 +57,7 @@ namespace ccm
 		// ReSharper disable once CppRedundantCastExpression
 		return static_cast<long double>(nan(arg));
 #else
-		return _internal::impl::nan_ldouble_impl(arg);
+		return _internal::gen::nan_gen<long double>(arg);
 #endif
 	}
 

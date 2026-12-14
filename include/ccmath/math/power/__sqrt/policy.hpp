@@ -10,14 +10,14 @@
 
 #pragma once
 
-#include "ccmath/__internal/config/arch/check_arch_support.hpp"
-#include "ccmath/__internal/config/arch/check_simd_support.hpp"
-#include "ccmath/__internal/config/compiler.hpp"
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/math/power/__sqrt/builtin.hpp"
-#include "ccmath/math/power/__sqrt/kernel.hpp"
+#include "../../../__internal/config/arch/check_simd_support.hpp"
+#include "../../../__internal/config/arch/targets/arm.hpp"
+#include "../../../__internal/config/compiler/msvc.hpp"
+#include "../../../__internal/predef/unlikely.hpp"
+#include "../../../__internal/support/fenv/fenv_support.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
+#include "builtin.hpp"
+#include "kernel.hpp"
 
 #include <cerrno>
 #include <type_traits>

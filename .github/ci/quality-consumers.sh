@@ -5,42 +5,45 @@ mode=${1:?expected consumer mode}
 workspace=${2:?expected absolute work directory}
 root=$(git rev-parse --show-toplevel)
 consumer="$workspace/consumer"
-vendor="$consumer/subprojects/ccmath"
+library="$consumer/subprojects/ccmath"
+ccmath=(uv run --locked --no-dev --project "$root" ccmath)
 
 case "$mode" in
     prepare)
-        mkdir -p "$vendor" "$workspace/expected/cmake/in"
+        mkdir -p "$library"
         cp "$root"/.github/ci/quality-consumer/* "$consumer/"
-        cp "$root/integration/vendored-consumer/main.cpp" "$consumer/"
         cp "$root/tests/src/math/basic/abs_nonstandard_extensions_config_test.cpp" "$consumer/"
-        cp -R "$root/include" "$root/cmake" "$vendor/"
-        cp "$root"/{CMakeLists.txt,meson.build,meson_options.txt,premake5.lua} "$vendor/"
-
-        cmake -S "$root" -B "$workspace/library" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCCMATH_INSTALL=ON -DCCMATH_BUILD_TESTS=OFF -DCCMATH_BUILD_EXAMPLES=OFF
+        cp -R "$root/include" "$root/LICENSE" "$library/"
+        "${ccmath[@]}" generate --all --output-dir "$library"
         ;;
-    drift)
-        cp "$root/cmake/in/version.hpp.in" "$workspace/expected/cmake/in/"
-        python3 "$root/tools/gen_secondary_builds.py" --manifest "$workspace/library/ccmath-build-manifest.json" \
-            --source-dir "$workspace/expected" --output-dir "$workspace/generated" --update-root
-
-        status=0
-        for file in meson.build meson_options.txt premake5.lua cmake/gen/meson.build cmake/gen/ccmath/meson.build; do
-            diff -u "$root/$file" "$workspace/expected/$file" || status=1
-        done
-
-        exit "$status"
+    headers)
+        cd "$workspace"
+        mkdir -p mathlib
+        cp -R "$library/include/ccmath/." mathlib/
+        cp "$consumer/standalone.cpp" .
+        "${CXX:-c++}" -std=c++17 standalone.cpp -o standalone
+        ./standalone
+        ;;
+    tests)
+        mkdir -p "$workspace/isolated"
+        cp -R "$root/tests" "$library/include" "$workspace/isolated/"
+        cmake -S "$workspace/isolated/tests" -B "$workspace/tests" -G Ninja \
+            -DCCMATH_FIND_GTEST_PACKAGE=ON -DCCMATH_ENABLE_DETERMINISTIC=ON
+        cmake --build "$workspace/tests" --parallel 4 --target ccmath-ctest-simple
+        "$workspace/tests/unit/ccmath-simple-power" --gtest_list_tests --gtest_filter='PowDeterministic.*' |
+            grep -F 'DoubleRuntimeMatchesGenericKernel'
         ;;
     installed)
+        cmake -S "${3:-$root}" -B "$workspace/library" -G Ninja -DCCMATH_INSTALL=ON
         cmake --install "$workspace/library" --prefix "$workspace/prefix"
         cmake -S "$consumer" -B "$workspace/installed" -G Ninja -DCCMATH_PACKAGE_PREFIX="$workspace/prefix"
         cmake --build "$workspace/installed"
         "$workspace/installed/consumer"
         ;;
-    vendored)
-        cmake -S "$consumer" -B "$workspace/vendored" -G Ninja
-        cmake --build "$workspace/vendored" --target consumer
-        "$workspace/vendored/consumer"
+    cmake)
+        cmake -S "$consumer" -B "$workspace/cmake" -G Ninja
+        cmake --build "$workspace/cmake" --target consumer
+        "$workspace/cmake/consumer"
         ;;
     freestanding)
         cmake -S "$consumer" -B "$workspace/freestanding" -G Ninja -DCCMATH_FREESTANDING=ON
@@ -50,6 +53,9 @@ case "$mode" in
         cmake -S "$consumer" -B "$workspace/extensions" -G Ninja -DCCMATH_ENABLE_NONSTANDARD_EXTENSIONS=ON
         cmake --build "$workspace/extensions" --target extension-consumer
         "$workspace/extensions/extension-consumer"
+        ;;
+    bazel|msbuild)
+        "${ccmath[@]}" verify "--$mode-consumer" "$consumer"
         ;;
     meson)
         meson setup --wrap-mode=forcefallback "$workspace/meson" "$consumer"

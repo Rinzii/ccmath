@@ -16,13 +16,13 @@
 
 #pragma once
 
-#include "ccmath/__internal/config/type_support.hpp" // IWYU pragma: keep
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/__internal/support/type_traits.hpp" // IWYU pragma: keep
-#include "ccmath/__internal/types/int128_types.hpp"	 // IWYU pragma: keep
-#include "ccmath/math/basic/__fabs/builtin.hpp"
-#include "ccmath/math/basic/__fabs/kernel.hpp"
-#include "ccmath/math/basic/__fabs/policy.hpp"
+#include "../../__internal/config/type_support.hpp" // IWYU pragma: keep
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "../../__internal/support/type_traits.hpp" // IWYU pragma: keep
+#include "../../__internal/types/int128_types.hpp"	// IWYU pragma: keep
+#include "__fabs/builtin.hpp"
+#include "__fabs/kernel.hpp"
+#include "__fabs/policy.hpp"
 
 #include <type_traits>
 
@@ -97,7 +97,7 @@ namespace ccm
 	 */
 	template <typename Unsigned>
 	constexpr auto abs(Unsigned num)
-		-> std::enable_if_t<_internal::support::traits::is_unsigned_integer_v<Unsigned> && !std::is_same_v<decltype(+num), int>, Unsigned>
+		-> std::enable_if_t<_internal::support::traits::ccm_is_unsigned_v<Unsigned> && !std::is_same_v<decltype(+num), int>, Unsigned>
 	{
 		return num;
 	}

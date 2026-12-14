@@ -1,0 +1,14 @@
+diff --git a/versions/baseline.json b/versions/baseline.json
+--- a/versions/baseline.json
++++ b/versions/baseline.json
+@@ -1692,6 +1692,10 @@
+       "baseline": "2.7",
+       "port-version": 0
+     },
++    "ccmath": {
++      "baseline": "[[ version ]]",
++      "port-version": 0
++    },
+     "cctag": {
+       "baseline": "1.0.4",
+       "port-version": 2

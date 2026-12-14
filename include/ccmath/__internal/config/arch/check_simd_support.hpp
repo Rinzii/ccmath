@@ -22,6 +22,14 @@
 
 #pragma once
 
+#include "../freestanding.hpp"
+
+#if defined(CCM_CONFIG_DISABLE_RUNTIME_SIMD) || defined(CCM_CONFIG_DETERMINISTIC) || defined(CCM_CONFIG_FREESTANDING)
+	#undef CCM_CONFIG_USE_RT_SIMD
+#elif !defined(CCM_CONFIG_USE_RT_SIMD)
+	#define CCM_CONFIG_USE_RT_SIMD 1
+#endif
+
 #ifdef CCM_CONFIG_USE_RT_SIMD
 
 // Streaming SIMD Extensions 2 (SSE2)

@@ -10,14 +10,14 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/__internal/types/normalized_float.hpp"
-#include "ccmath/math/fmanip/__copysign/kernel.hpp"
-#include "ccmath/math/fmanip/__copysign/policy.hpp"
-#include "ccmath/math/fmanip/__scalbn/kernel.hpp"
-#include "ccmath/math/fmanip/__scalbn/policy.hpp"
+#include "../../../__internal/predef/unlikely.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/is_constant_evaluated.hpp"
+#include "../../../__internal/types/normalized_float.hpp"
+#include "../../fmanip/__copysign/kernel.hpp"
+#include "../../fmanip/__copysign/policy.hpp"
+#include "../../fmanip/__scalbn/kernel.hpp"
+#include "../../fmanip/__scalbn/policy.hpp"
 
 #include <cstdint>
 #include <limits>
@@ -87,9 +87,6 @@ namespace ccm::_internal
 		constexpr T fmod_impl(T x, T y) noexcept
 		{
 			static_assert(std::is_floating_point_v<T>, "fmod_impl requires a floating-point type");
-			// The reduction lifts the significand into a uint64_t and shifts it by chunk = 63 - mant_bits
-			// bits, so it only supports types up to binary64. Wider types (80-bit or 128-bit long double)
-			// would give a non-positive chunk and must reduce through the double kernel at the call site.
 			static_assert(std::numeric_limits<T>::digits <= 53, "fmod_impl only supports types up to binary64");
 			using FPBits_t = support::fp::FPBits<T>;
 
@@ -149,9 +146,6 @@ namespace ccm::_internal
 		}
 	} // namespace impl
 
-	// Thin wrapper so the public dispatch reads the same as the other basic functions. float and
-	// double evaluate natively. long double is reduced through the double kernel by the caller,
-	// matching the existing fmodl and remquol convention.
 	template <typename T>
 	constexpr T fmod(T x, T y) noexcept
 	{

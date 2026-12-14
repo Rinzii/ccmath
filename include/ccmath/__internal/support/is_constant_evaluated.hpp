@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/has_builtin.hpp"
+#include "../predef/has_builtin.hpp"
 
 #if CCM_HAS_BUILTIN(__builtin_is_constant_evaluated)
 	#define CCMATH_HAS_BUILTIN_IS_CONSTANT_EVALUATED

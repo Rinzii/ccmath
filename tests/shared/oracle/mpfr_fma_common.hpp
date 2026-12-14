@@ -54,35 +54,6 @@ namespace ccm::test::oracle::fma_oracle
 		return std::nullopt;
 	}
 
-	inline std::vector<validation_path> parse_paths(int argc, char ** argv)
-	{
-		std::vector<validation_path> paths;
-		const auto raw = option_value(argc, argv, "--path=");
-		if (raw.has_value())
-		{
-			std::string_view view = *raw;
-			while (!view.empty())
-			{
-				const std::size_t comma		 = view.find(',');
-				const std::string_view token = view.substr(0, comma);
-				if (auto parsed = parse_path(token))
-				{
-					paths.push_back(*parsed);
-				}
-				if (comma == std::string_view::npos)
-				{
-					break;
-				}
-				view.remove_prefix(comma + 1);
-			}
-		}
-		if (paths.empty())
-		{
-			paths.push_back(validation_path::public_default);
-		}
-		return paths;
-	}
-
 	template <typename T>
 	inline T invoke(validation_path path, T x, T y, T z)
 	{
@@ -103,44 +74,6 @@ namespace ccm::test::oracle::fma_oracle
 			return ccm::_internal::support::fp::generic_fma(ccm::test::runtime_value(x), ccm::test::runtime_value(y), ccm::test::runtime_value(z));
 		}
 		return ccm::_internal::support::fp::public_fma(ccm::test::runtime_value(x), ccm::test::runtime_value(y), ccm::test::runtime_value(z));
-	}
-
-	template <typename T>
-	inline T std_fma_reference(T x, T y, T z)
-	{
-		if constexpr (std::is_same_v<T, float>)
-		{
-			return std::fmaf(x, y, z);
-		}
-		else
-		{
-			return std::fma(x, y, z);
-		}
-	}
-
-	template <typename T>
-	inline T mpfr_fma_reference(T x, T y, T z, mpfr_prec_t precision, mpfr_rnd_t rounding)
-	{
-		mpfr_t x_mpfr;
-		mpfr_t y_mpfr;
-		mpfr_t z_mpfr;
-		mpfr_t result_mpfr;
-		mpfr_init2(x_mpfr, precision);
-		mpfr_init2(y_mpfr, precision);
-		mpfr_init2(z_mpfr, precision);
-		mpfr_init2(result_mpfr, precision);
-
-		mpfr_set_scalar(x_mpfr, x);
-		mpfr_set_scalar(y_mpfr, y);
-		mpfr_set_scalar(z_mpfr, z);
-		mpfr_fma(result_mpfr, x_mpfr, y_mpfr, z_mpfr, rounding);
-
-		const T result = mpfr_get_scalar<T>(result_mpfr, rounding);
-		mpfr_clear(x_mpfr);
-		mpfr_clear(y_mpfr);
-		mpfr_clear(z_mpfr);
-		mpfr_clear(result_mpfr);
-		return result;
 	}
 
 	template <typename T>
@@ -281,12 +214,17 @@ namespace ccm::test::oracle::fma_oracle
 			},
 			default_precision);
 
-		const auto paths		  = parse_paths(argc, argv);
 		const auto rounding_modes = parse_rounding_modes(argc, argv);
-		auto cases				  = build_cases<T>(mode, seed);
+		const auto paths		  = parse_paths(argc, argv, parse_path);
+		if (!mode || paths.empty() || rounding_modes.empty())
+		{
+			return 2;
+		}
+
+		const auto cases = build_cases<T>(*mode, seed);
 		std::vector<ternary_failure_record<T>> events;
 
-		std::cout << "mpfr " << function_name << " campaign mode=" << mode_name(mode) << " fma=" << fma_status()
+		std::cout << "mpfr " << function_name << " campaign mode=" << mode_name(*mode) << " fma=" << fma_status()
 				  << " configuration=" << fma_configuration_name() << " rounding_modes=" << rounding_modes.size() << " cases=" << cases.size() << '\n';
 
 		for (validation_path path : paths)
@@ -311,19 +249,18 @@ namespace ccm::test::oracle::fma_oracle
 							{
 								return invoke(path, x, y, z);
 							},
-							[](T x, T y, T z, mpfr_prec_t oracle_precision, mpfr_rnd_t rounding)
+							[](T x, T y, T z, mpfr_prec_t oracle_precision, mpfr_rnd_t)
 							{
-								return mpfr_fma_reference(x, y, z, oracle_precision, rounding);
+								return mpfr_reference("fma", x, y, z, std::fegetround(), 0, oracle_precision);
 							},
 							[](T x, T y, T z)
 							{
-								return std_fma_reference(x, y, z);
+								return independent_reference("fma", x, y, z, std::fegetround());
 							},
 							precision,
 							max_ulp,
 							seed,
-							summary,
-							"exceptional mismatch vs std::fma fallback"))
+							summary))
 					{
 						events.push_back(*failure);
 					}
@@ -332,7 +269,7 @@ namespace ccm::test::oracle::fma_oracle
 
 			const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started);
 			std::cout << "path=" << path_name(path) << " configuration=" << fma_configuration_name() << " rounding_modes=" << rounding_modes.size()
-					  << " cases=" << summary.case_count << " mpfr_policy_mismatches=" << summary.mpfr_policy_mismatch_count
+					  << " references=MPFR,SoftFloat cases=" << summary.case_count << " mpfr_policy_mismatches=" << summary.mpfr_policy_mismatch_count
 					  << " max_ulp=" << summary.max_observed_ulp << " failures=" << summary.failure_count << " elapsed_ms=" << elapsed.count() << '\n';
 		}
 

@@ -17,3 +17,6 @@ indent_size = 2
 [CMakeLists.txt]
 indent_style = space
 indent_size = 2
+
+[*.{cc,cpp,cxx,h,hh,hpp,hxx}]
+resharper_cpp_use_designated_initializers_highlighting = none

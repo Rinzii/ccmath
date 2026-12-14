@@ -15,12 +15,12 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/bits.hpp"
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/fenv/host_fenv.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/support/type_traits.hpp"
-#include "ccmath/__internal/types/dyadic_float.hpp"
+#include "../../types/dyadic_float.hpp"
+#include "../bits.hpp"
+#include "../fenv/fenv_support.hpp"
+#include "../fenv/host_fenv.hpp"
+#include "../type_traits.hpp"
+#include "fp_bits.hpp"
 
 #include <cstddef>
 #include <type_traits>
@@ -57,7 +57,7 @@ namespace ccm::_internal::support::fp
 				}
 
 				InStorage x_mant = x_bits.get_mantissa();
-				if (InFPBits::fraction_length > OutFPBits::fraction_length)
+				if constexpr (InFPBits::fraction_length > OutFPBits::fraction_length)
 				{
 					x_mant >>= InFPBits::fraction_length - OutFPBits::fraction_length;
 				}

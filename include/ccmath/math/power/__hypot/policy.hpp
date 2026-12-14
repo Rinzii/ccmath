@@ -10,9 +10,9 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/policy/type_split.hpp"
-#include "ccmath/math/power/__hypot/builtin.hpp"
-#include "ccmath/math/power/__hypot/kernel.hpp"
+#include "../../../__internal/math/policy/type_split.hpp"
+#include "builtin.hpp"
+#include "kernel.hpp"
 
 #include <type_traits>
 

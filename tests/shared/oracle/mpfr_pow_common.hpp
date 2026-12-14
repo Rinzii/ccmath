@@ -103,23 +103,15 @@ namespace ccm::test::oracle
 			},
 			[](T base, T exponent)
 			{
-				return static_cast<T>(std::pow(base, exponent));
+				return independent_reference("pow", base, exponent, T{}, std::fegetround());
 			},
-			[](ccm::test::pow_path::validation_path candidate_path)
-			{
-				return uses_public_mpfr_oracle(candidate_path);
-			},
-			[](ccm::test::pow_path::validation_path candidate_path, T base, T exponent)
-			{
-				return kernel_path_skip_reason(candidate_path, base, exponent);
-			},
+			skip_pow_case<T>,
 			oracle_precision,
 			max_ulp,
 			summary,
 			target_ulp,
 			seed,
 			search_mode,
-			"exceptional mismatch vs std::pow",
 			event_log);
 	}
 } // namespace ccm::test::oracle

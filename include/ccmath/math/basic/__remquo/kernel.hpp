@@ -10,52 +10,145 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/math/basic/__fmod/fmod_impl.hpp"
-#include "ccmath/math/basic/__remquo/remquo_double_impl.hpp"
-#include "ccmath/math/basic/__remquo/remquo_float_impl.hpp"
+#include "../../../__internal/config/platform/darwin.hpp"
+#include "../../../__internal/config/type_support.hpp"
+#include "../../../__internal/predef/unlikely.hpp" // IWYU pragma: keep
+#include "../../../__internal/support/fenv/fenv_support.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../__fmod/fmod_impl.hpp"
+#include "../__fmod/policy.hpp"
 
+#include <limits>
 #include <type_traits>
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::gen
 {
 
+	template <typename T>
+	constexpr bool use_builtin_remainder([[maybe_unused]] T x, [[maybe_unused]] T y) noexcept
+	{
+#if defined(CCM_TARGET_PLATFORM_APPLE) && defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80)
+		if constexpr (std::is_same_v<T, long double>)
+		{
+			using Bits = support::fp::FPBits<T>;
+			const Bits dividend(x);
+			const Bits divisor(y);
+			if (dividend.is_finite() && !divisor.is_zero())
+			{
+				return !divisor.is_subnormal() && dividend.get_exponent() - divisor.get_exponent() < Bits::fraction_length;
+			}
+		}
+#endif
+
+		return true;
+	}
+
+	template <typename T>
+	constexpr T preserve_remainder_zero(T remainder, T dividend)
+	{
+		using Bits = support::fp::FPBits<T>;
+		return Bits(remainder).is_zero() ? Bits::zero(Bits(dividend).sign()).get_val() : remainder;
+	}
+
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T remquo_gen(T x, T y, int * quo)
 	{
-		if (support::is_constant_evaluated())
+		using Bits = support::fp::FPBits<T>;
+		const Bits x_bits{x};
+		const Bits y_bits{y};
+		if (CCM_UNLIKELY(!x_bits.is_finite() || y_bits.is_nan() || y_bits.is_zero()))
 		{
-			using Bits = support::fp::FPBits<T>;
-			const Bits x_bits(x);
-			const Bits y_bits(y);
-			if (x_bits.is_nan() || y_bits.is_nan())
+			if (!support::is_constant_evaluated())
 			{
-				return Bits::quiet_nan().get_val();
+				return (x * y) / (x * y);
 			}
 
-			if (x_bits.is_inf() || y_bits.is_zero())
+			if (!x_bits.is_nan() && !y_bits.is_nan())
 			{
 				support::fenv::set_errno_if_required(EDOM);
-				return Bits::quiet_nan().get_val();
 			}
 
-			if constexpr (std::numeric_limits<T>::digits > std::numeric_limits<double>::digits)
-			{
-				// ReSharper disable once CppRedundantQualifier
-				return _internal::impl::wide_remainder(x, y, quo);
-			}
+			return Bits::quiet_nan().get_val();
 		}
 
-		if constexpr (std::is_same_v<T, float>)
+		if constexpr (std::numeric_limits<T>::digits > std::numeric_limits<double>::digits)
 		{
-			return remquo_float(x, y, quo);
+			return _internal::impl::wide_remainder(x, y, quo);
 		}
 		else
 		{
-			// long double delegates to the double kernel.
-			return static_cast<T>(remquo_double(static_cast<double>(x), static_cast<double>(y), quo));
+			const bool negative_quotient = x_bits.is_neg() != y_bits.is_neg();
+			x							 = x_bits.abs().get_val();
+			y							 = y_bits.abs().get_val();
+			if (CCM_UNLIKELY(x == y))
+			{
+				*quo = negative_quotient ? -1 : 1;
+				return Bits::zero(x_bits.sign()).get_val();
+			}
+
+			if (y <= std::numeric_limits<T>::max() / 8)
+			{
+				x = _internal::impl::fmod_impl_check(x, 8 * y);
+			}
+
+			int computed_quotient = 0;
+			if (y <= std::numeric_limits<T>::max() / 4 && x >= 4 * y)
+			{
+				x -= 4 * y;
+				computed_quotient += 4;
+			}
+
+			if (y <= std::numeric_limits<T>::max() / 2 && x >= 2 * y)
+			{
+				x -= 2 * y;
+				computed_quotient += 2;
+			}
+
+			if (y < 2 * std::numeric_limits<T>::min())
+			{
+				if (x + x > y)
+				{
+					x -= y;
+					++computed_quotient;
+
+					if (x + x >= y)
+					{
+						x -= y;
+						++computed_quotient;
+					}
+				}
+			}
+			else
+			{
+				const T y_half = y / 2;
+				if (x > y_half)
+				{
+					x -= y;
+					++computed_quotient;
+
+					if (x >= y_half)
+					{
+						x -= y;
+						++computed_quotient;
+					}
+				}
+			}
+
+			*quo = negative_quotient ? -computed_quotient : computed_quotient;
+
+			// Make sure that the correct sign of zero results in round down mode.
+			if (x == 0)
+			{
+				x = 0;
+			}
+
+			if (x_bits.is_neg())
+			{
+				x = -x;
+			}
+
+			return x;
 		}
 	}
 

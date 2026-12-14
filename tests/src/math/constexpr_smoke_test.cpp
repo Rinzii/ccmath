@@ -69,6 +69,9 @@ TEST(CcmathMathConstexprSmokeTest, ArithmeticFunctionPointers)
 	static_assert(static_cast<Binary>(ccm::fmax)(1.0, 2.0) == 2.0);
 	static_assert(static_cast<Binary>(ccm::nextafter<double>)(1.0, 2.0) > 1.0);
 
+	using Predicate = bool (*)(double, double) noexcept;
+	static_assert(static_cast<Predicate>(ccm::isless<double>)(1.0, 2.0));
+
 	using Ternary = float (*)(float, float, float) noexcept;
 	static_assert(static_cast<Ternary>(ccm::fma<float>)(2.0F, 3.0F, 1.0F) == 7.0F);
 	static_assert(static_cast<Ternary>(ccm::lerp)(1.0F, 3.0F, 0.5F) == 2.0F);

@@ -40,9 +40,3 @@
  * The arguments are converted before interpolation. An integer argument counts as double when selecting the common type.
  * \see \ref ccm_lerp_special_values "Special values and errors".
  */
-
-/**
- * \fn T ccm::old_lerp(T a, T b, T t)
- * This version uses the argument type throughout. It lacks the explicit NaN check in ccm::lerp.
- * \see ccm::lerp.
- */

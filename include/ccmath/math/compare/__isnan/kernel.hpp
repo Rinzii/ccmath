@@ -10,8 +10,8 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/math/compare/__isnan/builtin.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
+#include "builtin.hpp"
 
 #include <type_traits>
 

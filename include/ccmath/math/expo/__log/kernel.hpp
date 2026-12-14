@@ -10,8 +10,8 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/expo/log_double_impl.hpp"
-#include "ccmath/__internal/math/expo/log_float_impl.hpp"
+#include "../../../__internal/math/expo/log_double_impl.hpp"
+#include "../../../__internal/math/expo/log_float_impl.hpp"
 
 #include <type_traits>
 

@@ -1,6 +1,8 @@
 #pragma once
 
+#include "mpfr_scalar.hpp"
 #include "oracle_campaign_common.hpp"
+#include "references.hpp"
 #include "utils/fenv_fixture.hpp"
 #include "utils/ulp_distance.hpp"
 
@@ -15,18 +17,6 @@
 
 namespace ccm::test::oracle
 {
-	inline mpfr_rnd_t fe_to_mpfr_rounding(int fe_mode)
-	{
-		switch (fe_mode)
-		{
-		case FE_UPWARD	  : return MPFR_RNDU;
-		case FE_DOWNWARD  : return MPFR_RNDD;
-		case FE_TOWARDZERO: return MPFR_RNDZ;
-		case FE_TONEAREST :
-		default			  : return MPFR_RNDN;
-		}
-	}
-
 	// The reference rounds to the MPFR default rounding mode, which the sweep keeps in
 	// lockstep with the active hardware mode. Reading the default here means the oracle and
 	// the function under test always agree on the mode being measured.
@@ -66,40 +56,6 @@ namespace ccm::test::oracle
 		ccm::test::ForceRoundingMode guard_;
 		mpfr_rnd_t previous_;
 	};
-
-	template <typename T>
-	inline void mpfr_set_scalar(mpfr_t value, T input)
-	{
-		if constexpr (std::is_same_v<T, float>)
-		{
-			mpfr_set_flt(value, input, MPFR_RNDN);
-		}
-		else if constexpr (std::is_same_v<T, double>)
-		{
-			mpfr_set_d(value, input, MPFR_RNDN);
-		}
-		else if constexpr (std::is_same_v<T, long double>)
-		{
-			mpfr_set_ld(value, input, MPFR_RNDN);
-		}
-	}
-
-	template <typename T>
-	inline T mpfr_get_scalar(const mpfr_t value, mpfr_rnd_t rounding)
-	{
-		if constexpr (std::is_same_v<T, float>)
-		{
-			return mpfr_get_flt(value, rounding);
-		}
-		else if constexpr (std::is_same_v<T, double>)
-		{
-			return mpfr_get_d(value, rounding);
-		}
-		else if constexpr (std::is_same_v<T, long double>)
-		{
-			return mpfr_get_ld(value, rounding);
-		}
-	}
 
 	template <typename T>
 	inline bool oracle_match(T actual, T expected, std::uint64_t max_ulp, std::uint64_t & ulp_distance, std::string & notes)
@@ -150,19 +106,7 @@ namespace ccm::test::oracle
 	template <typename T>
 	inline bool exceptional_or_zero_match(T actual, T reference)
 	{
-		if (std::isnan(actual))
-		{
-			return std::isnan(reference);
-		}
-		if (std::isinf(actual))
-		{
-			return actual == reference;
-		}
-		if (actual == T{} && reference == T{})
-		{
-			return std::signbit(actual) == std::signbit(reference);
-		}
-		return actual == reference;
+		return same_value(actual, reference);
 	}
 
 	template <typename T>
@@ -171,16 +115,14 @@ namespace ccm::test::oracle
 		return std::isnan(value) || std::isinf(value) || value == T{};
 	}
 
-	template <typename T, typename ActualFn, typename ReferenceFn, typename ExceptionalReferenceFn, typename UsesFullOracleFn, typename SkipReasonFn>
+	template <typename T, typename ActualFn, typename ReferenceFn, typename IndependentFn, typename SkipFn>
 	inline std::optional<failure_record<T>>
 	evaluate_binary_mpfr_case(const pow_case<T> & test_case, std::string_view function_name, std::string_view path_name,
-							  ccm::test::pow_path::validation_path path, ActualFn actual_fn, ReferenceFn reference_fn,
-							  ExceptionalReferenceFn exceptional_reference_fn, UsesFullOracleFn uses_full_oracle_fn, SkipReasonFn skip_reason_fn,
-							  mpfr_prec_t oracle_precision, std::uint64_t max_ulp, run_summary<T> & summary, std::uint64_t target_ulp = 0,
-							  std::uint64_t seed = 0, std::string_view search_mode = {},
-							  std::string_view mismatch_note = "exceptional mismatch vs std reference", std::vector<failure_record<T>> * event_log = nullptr)
+							  ccm::test::pow_path::validation_path path, ActualFn actual_fn, ReferenceFn reference_fn, IndependentFn independent_fn,
+							  SkipFn skip_case, mpfr_prec_t oracle_precision, std::uint64_t max_ulp, run_summary<T> & summary, std::uint64_t target_ulp = 0,
+							  std::uint64_t seed = 0, std::string_view search_mode = {}, std::vector<failure_record<T>> * event_log = nullptr)
 	{
-		if (const auto skip = skip_reason_fn(path, test_case.base, test_case.exponent))
+		if (skip_case(path, test_case.base, test_case.exponent))
 		{
 			++summary.skipped_count;
 			return std::nullopt;
@@ -191,109 +133,79 @@ namespace ccm::test::oracle
 		const mpfr_rnd_t rounding = current_mpfr_rounding_mode();
 		const T actual			  = actual_fn(test_case.base, test_case.exponent);
 
-		const auto finish_case = [&](T expected) -> std::optional<failure_record<T>>
+		const T mpfr		   = reference_fn(test_case.base, test_case.exponent, oracle_precision, rounding);
+		const auto independent = independent_fn(test_case.base, test_case.exponent);
+		const auto vote		   = compare_references(function_name, actual, mpfr, independent, test_case.base, test_case.exponent, T{}, std::fegetround());
+
+		summary.independent_source = independent.source;
+		if (vote.agreement == Agreement::with_independent)
 		{
-			std::uint64_t distance = 0;
-			std::string notes;
-			const bool pass = oracle_match(actual, expected, max_ulp, distance, notes);
-			record_worst_case(summary, distance, test_case.base, test_case.exponent, actual, expected);
-			if (pass)
-			{
-				if (distance > target_ulp)
-				{
-					++summary.above_target_count;
-					if (event_log != nullptr)
-					{
-						event_log->push_back(make_failure_record(function_name,
-																 path_name,
-																 test_case.provenance,
-																 test_case.base,
-																 test_case.exponent,
-																 actual,
-																 expected,
-																 distance,
-																 current_rounding_mode_name(),
-																 static_cast<unsigned long>(oracle_precision),
-																 seed,
-																 search_mode,
-																 "above correctly-rounded target",
-																 "mpfr_above_target"));
-					}
-				}
-				return std::nullopt;
-			}
-
-			++summary.failure_count;
-			auto record = make_failure_record(function_name,
-											  path_name,
-											  test_case.provenance,
-											  test_case.base,
-											  test_case.exponent,
-											  actual,
-											  expected,
-											  distance,
-											  current_rounding_mode_name(),
-											  static_cast<unsigned long>(oracle_precision),
-											  seed,
-											  search_mode,
-											  notes,
-											  "mpfr_hard_failure");
-			if (event_log != nullptr)
-			{
-				event_log->push_back(record);
-			}
-			return record;
-		};
-
-		if (!uses_full_oracle_fn(path))
+			++summary.mpfr_policy_mismatch_count;
+		}
+		else if (vote.agreement == Agreement::with_mpfr)
 		{
-			const T fallback_expected = exceptional_reference_fn(test_case.base, test_case.exponent);
-			const T mpfr_expected	  = reference_fn(test_case.base, test_case.exponent, oracle_precision, rounding);
-
-			if (is_exceptional_or_zero_result(actual) || is_exceptional_or_zero_result(fallback_expected))
-			{
-				// MPFR is the correctly-rounded oracle. std::pow is only the fallback for IEEE
-				// special-case conventions MPFR may not model (signed zeros, inf/NaN from C rules).
-				// A result that matches the correctly-rounded MPFR value is never a failure, even
-				// when the platform std::pow disagrees: e.g. pow(2, -1074) is exactly the smallest
-				// subnormal, which some libm builds flush to zero under directed rounding.
-				const bool matches_std	= exceptional_or_zero_match(actual, fallback_expected);
-				const bool matches_mpfr = exceptional_or_zero_match(actual, mpfr_expected);
-				if (matches_std || matches_mpfr)
-				{
-					if (matches_std && !matches_mpfr)
-					{
-						++summary.mpfr_policy_mismatch_count;
-					}
-					return std::nullopt;
-				}
-
-				++summary.failure_count;
-				auto record = make_failure_record(function_name,
-												  path_name,
-												  test_case.provenance,
-												  test_case.base,
-												  test_case.exponent,
-												  actual,
-												  fallback_expected,
-												  0,
-												  current_rounding_mode_name(),
-												  static_cast<unsigned long>(oracle_precision),
-												  seed,
-												  search_mode,
-												  mismatch_note,
-												  "mpfr_hard_failure");
-				if (event_log != nullptr)
-				{
-					event_log->push_back(record);
-				}
-				return record;
-			}
-
-			return finish_case(mpfr_expected);
+			++summary.oracle_corrected_count;
 		}
 
-		return finish_case(reference_fn(test_case.base, test_case.exponent, oracle_precision, rounding));
+		std::uint64_t distance = 0;
+		std::string notes;
+		bool pass = false;
+		if (vote.expected)
+		{
+			pass = oracle_match(actual, *vote.expected, max_ulp, distance, notes);
+			record_worst_case(summary, distance, test_case.base, test_case.exponent, actual, *vote.expected);
+		}
+		else
+		{
+			notes = "no majority, reported reference is MPFR";
+		}
+
+		if (pass)
+		{
+			if (distance > target_ulp)
+			{
+				++summary.above_target_count;
+				if (event_log != nullptr)
+				{
+					event_log->push_back(make_failure_record(function_name,
+															 path_name,
+															 test_case.provenance,
+															 test_case.base,
+															 test_case.exponent,
+															 actual,
+															 *vote.expected,
+															 distance,
+															 current_rounding_mode_name(),
+															 static_cast<unsigned long>(oracle_precision),
+															 seed,
+															 search_mode,
+															 "above correctly-rounded target",
+															 "mpfr_above_target"));
+				}
+			}
+			return std::nullopt;
+		}
+
+		++summary.failure_count;
+		auto record = make_failure_record(function_name,
+										  path_name,
+										  test_case.provenance,
+										  test_case.base,
+										  test_case.exponent,
+										  actual,
+										  vote.expected.value_or(mpfr),
+										  distance,
+										  current_rounding_mode_name(),
+										  static_cast<unsigned long>(oracle_precision),
+										  seed,
+										  search_mode,
+										  notes,
+										  vote.expected ? "mpfr_hard_failure" : "no_majority");
+		if (event_log != nullptr)
+		{
+			event_log->push_back(record);
+		}
+		return record;
 	}
 
 	template <typename T>
@@ -401,51 +313,37 @@ namespace ccm::test::oracle
 		};
 	}
 
-	template <typename T, typename ActualFn, typename ReferenceFn, typename ExceptionalReferenceFn>
-	inline std::optional<ternary_failure_record<T>>
-	evaluate_ternary_mpfr_case(const ternary_case<T> & test_case, std::string_view function_name, std::string_view path_name, ActualFn actual_fn,
-							   ReferenceFn reference_fn, ExceptionalReferenceFn exceptional_reference_fn, mpfr_prec_t oracle_precision, std::uint64_t max_ulp,
-							   std::uint64_t seed, ternary_run_summary<T> & summary, std::string_view mismatch_note = "exceptional mismatch vs std reference")
+	template <typename T, typename ActualFn, typename ReferenceFn, typename IndependentFn>
+	inline std::optional<ternary_failure_record<T>> evaluate_ternary_mpfr_case(const ternary_case<T> & test_case, std::string_view function_name,
+																			   std::string_view path_name, ActualFn actual_fn, ReferenceFn reference_fn,
+																			   IndependentFn independent_fn, mpfr_prec_t oracle_precision,
+																			   std::uint64_t max_ulp, std::uint64_t seed, ternary_run_summary<T> & summary)
 	{
 		++summary.case_count;
 
 		const mpfr_rnd_t rounding = current_mpfr_rounding_mode();
 		const T actual			  = actual_fn(test_case.x, test_case.y, test_case.z);
-		const T std_expected	  = exceptional_reference_fn(test_case.x, test_case.y, test_case.z);
-		const T mpfr_expected	  = reference_fn(test_case.x, test_case.y, test_case.z, oracle_precision, rounding);
-
-		if (is_exceptional_or_zero_result(actual) || is_exceptional_or_zero_result(std_expected))
+		const T mpfr			  = reference_fn(test_case.x, test_case.y, test_case.z, oracle_precision, rounding);
+		const auto independent	  = independent_fn(test_case.x, test_case.y, test_case.z);
+		const auto vote			  = compare_references(function_name, actual, mpfr, independent, test_case.x, test_case.y, test_case.z, std::fegetround());
+		if (vote.agreement == Agreement::with_independent)
 		{
-			const bool matches_std	= exceptional_or_zero_match(actual, std_expected);
-			const bool matches_mpfr = exceptional_or_zero_match(actual, mpfr_expected);
-			if (matches_std || matches_mpfr)
-			{
-				if (matches_std && !matches_mpfr)
-				{
-					++summary.mpfr_policy_mismatch_count;
-				}
-				return std::nullopt;
-			}
-
-			++summary.failure_count;
-			return make_ternary_failure_record(function_name,
-											   path_name,
-											   test_case.provenance,
-											   test_case.x,
-											   test_case.y,
-											   test_case.z,
-											   actual,
-											   std_expected,
-											   0,
-											   static_cast<unsigned long>(oracle_precision),
-											   seed,
-											   mismatch_note);
+			++summary.mpfr_policy_mismatch_count;
 		}
 
 		std::uint64_t distance = 0;
 		std::string notes;
-		const bool pass = oracle_match(actual, mpfr_expected, max_ulp, distance, notes);
-		record_worst_ternary_case(summary, distance, test_case, actual, mpfr_expected);
+		bool pass = false;
+		if (vote.expected)
+		{
+			pass = oracle_match(actual, *vote.expected, max_ulp, distance, notes);
+			record_worst_ternary_case(summary, distance, test_case, actual, *vote.expected);
+		}
+		else
+		{
+			notes = "no majority, reported reference is MPFR";
+		}
+
 		if (pass)
 		{
 			return std::nullopt;
@@ -459,11 +357,12 @@ namespace ccm::test::oracle
 										   test_case.y,
 										   test_case.z,
 										   actual,
-										   mpfr_expected,
+										   vote.expected.value_or(mpfr),
 										   distance,
 										   static_cast<unsigned long>(oracle_precision),
 										   seed,
-										   notes.empty() ? "ULP threshold exceeded" : notes);
+										   notes.empty() ? "ULP threshold exceeded" : notes,
+										   vote.expected ? "mpfr_hard_failure" : "no_majority");
 	}
 
 	template <typename T>
@@ -503,6 +402,7 @@ namespace ccm::test::oracle
 	template <typename T>
 	struct unary_run_summary
 	{
+		std::string_view independent_source;
 		std::size_t case_count				   = 0;
 		std::size_t failure_count			   = 0;
 		std::size_t mpfr_policy_mismatch_count = 0;
@@ -556,99 +456,77 @@ namespace ccm::test::oracle
 		};
 	}
 
-	template <typename T, typename ActualFn, typename ReferenceFn, typename ExceptionalReferenceFn>
+	template <typename T, typename ActualFn>
 	inline std::optional<unary_failure_record<T>>
 	evaluate_unary_mpfr_case(const unary_case<T> & test_case, std::string_view function_name, std::string_view path_name, ActualFn actual_fn,
-							 ReferenceFn reference_fn, ExceptionalReferenceFn exceptional_reference_fn, mpfr_prec_t oracle_precision, std::uint64_t max_ulp,
-							 std::uint64_t seed, unary_run_summary<T> & summary, std::uint64_t target_ulp = 0,
-							 std::string_view mismatch_note					  = "exceptional mismatch vs std reference",
-							 std::vector<unary_failure_record<T>> * event_log = nullptr)
+							 mpfr_prec_t oracle_precision, std::uint64_t max_ulp, std::uint64_t seed, unary_run_summary<T> & summary,
+							 std::uint64_t target_ulp = 0, std::vector<unary_failure_record<T>> * event_log = nullptr)
 	{
 		++summary.case_count;
 
-		const mpfr_rnd_t rounding = current_mpfr_rounding_mode();
-		const T actual			  = actual_fn(test_case.input);
-		const T std_expected	  = exceptional_reference_fn(test_case.input);
-		const T mpfr_expected	  = reference_fn(test_case.input, oracle_precision, rounding);
-
-		const auto finish_case = [&](T expected) -> std::optional<unary_failure_record<T>>
+		const int rounding		   = std::fegetround();
+		const T actual			   = actual_fn(test_case.input);
+		const T mpfr			   = mpfr_reference(function_name, test_case.input, T{}, T{}, rounding, 0, oracle_precision);
+		const auto independent	   = independent_reference(function_name, test_case.input, T{}, T{}, rounding);
+		summary.independent_source = independent.source;
+		const auto vote			   = compare_references(function_name, actual, mpfr, independent, test_case.input, T{}, T{}, rounding);
+		if (vote.agreement == Agreement::with_independent)
 		{
-			std::uint64_t distance = 0;
-			std::string notes;
-			const bool pass = oracle_match(actual, expected, max_ulp, distance, notes);
-			record_worst_unary_case(summary, distance, test_case, actual, expected);
-			if (pass)
-			{
-				if (distance > target_ulp)
-				{
-					++summary.above_target_count;
-					if (event_log != nullptr)
-					{
-						event_log->push_back(make_unary_failure_record(function_name,
-																	   path_name,
-																	   test_case.provenance,
-																	   test_case.input,
-																	   actual,
-																	   expected,
-																	   distance,
-																	   static_cast<unsigned long>(oracle_precision),
-																	   seed,
-																	   "above correctly-rounded target",
-																	   "mpfr_above_target"));
-					}
-				}
-				return std::nullopt;
-			}
-
-			++summary.failure_count;
-			auto record = make_unary_failure_record(function_name,
-													path_name,
-													test_case.provenance,
-													test_case.input,
-													actual,
-													expected,
-													distance,
-													static_cast<unsigned long>(oracle_precision),
-													seed,
-													notes.empty() ? "ULP threshold exceeded" : notes);
-			if (event_log != nullptr)
-			{
-				event_log->push_back(record);
-			}
-			return record;
-		};
-
-		if (is_exceptional_or_zero_result(actual) || is_exceptional_or_zero_result(std_expected))
-		{
-			const bool matches_std	= exceptional_or_zero_match(actual, std_expected);
-			const bool matches_mpfr = exceptional_or_zero_match(actual, mpfr_expected);
-			if (matches_std || matches_mpfr)
-			{
-				if (matches_std && !matches_mpfr)
-				{
-					++summary.mpfr_policy_mismatch_count;
-				}
-				return std::nullopt;
-			}
-
-			++summary.failure_count;
-			auto record = make_unary_failure_record(function_name,
-													path_name,
-													test_case.provenance,
-													test_case.input,
-													actual,
-													std_expected,
-													0,
-													static_cast<unsigned long>(oracle_precision),
-													seed,
-													mismatch_note);
-			if (event_log != nullptr)
-			{
-				event_log->push_back(record);
-			}
-			return record;
+			++summary.mpfr_policy_mismatch_count;
 		}
 
-		return finish_case(mpfr_expected);
+		std::uint64_t distance = 0;
+		std::string notes;
+		bool pass = false;
+		if (vote.expected)
+		{
+			pass = oracle_match(actual, *vote.expected, max_ulp, distance, notes);
+			record_worst_unary_case(summary, distance, test_case, actual, *vote.expected);
+		}
+		else
+		{
+			notes = "no majority, reported reference is MPFR";
+		}
+
+		if (pass)
+		{
+			if (distance > target_ulp)
+			{
+				++summary.above_target_count;
+				if (event_log != nullptr)
+				{
+					event_log->push_back(make_unary_failure_record(function_name,
+																   path_name,
+																   test_case.provenance,
+																   test_case.input,
+																   actual,
+																   *vote.expected,
+																   distance,
+																   static_cast<unsigned long>(oracle_precision),
+																   seed,
+																   "above correctly-rounded target",
+																   "mpfr_above_target"));
+				}
+			}
+			return std::nullopt;
+		}
+
+		++summary.failure_count;
+		auto record = make_unary_failure_record(function_name,
+												path_name,
+												test_case.provenance,
+												test_case.input,
+												actual,
+												vote.expected.value_or(mpfr),
+												distance,
+												static_cast<unsigned long>(oracle_precision),
+												seed,
+												notes.empty() ? "ULP threshold exceeded" : notes,
+												vote.expected ? "mpfr_hard_failure" : "no_majority");
+		if (event_log != nullptr)
+		{
+			event_log->push_back(record);
+		}
+		return record;
 	}
 } // namespace ccm::test::oracle

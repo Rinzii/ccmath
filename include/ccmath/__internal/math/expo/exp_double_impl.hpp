@@ -10,17 +10,18 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/bits.hpp"
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/fenv/host_fenv.hpp"
-#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
-#include "ccmath/__internal/support/fp/range_result.hpp"
-#include "ccmath/__internal/support/helpers/exp_helpers.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/__internal/types/fp_types.hpp"
-#include "ccmath/math/compare/__isnan/kernel.hpp"
-#include "ccmath/math/expo/__exp/exp_data.hpp"
+#include "../../../math/compare/__isnan/kernel.hpp"
+#include "../../predef/unlikely.hpp" // IWYU pragma: keep
+#include "../../support/bits.hpp"
+#include "../../support/fenv/fenv_support.hpp"
+#include "../../support/fenv/host_fenv.hpp"
+#include "../../support/fenv/rounding_mode.hpp"
+#include "../../support/fp/fp_bits.hpp"
+#include "../../support/fp/range_result.hpp"
+#include "../../support/is_constant_evaluated.hpp"
+#include "../../types/fp_types.hpp"
+#include "exp_data.hpp"
+#include "exp_helpers.hpp"
 
 #include <cstdint>
 #include <limits>
@@ -29,17 +30,17 @@
 namespace ccm::_internal::impl
 {
 
-	constexpr auto internal_exp_data_dbl	= _internal::exp_data<double>();
-	constexpr auto exp_invLn2N_dbl			= internal_exp_data_dbl.invln2N;
-	constexpr auto exp_negLn2HiN_dbl		= internal_exp_data_dbl.negln2hiN;
-	constexpr auto exp_negLn2LoN_dbl		= internal_exp_data_dbl.negln2loN;
-	constexpr auto exp_shift_dbl			= internal_exp_data_dbl.shift;
-	constexpr auto exp_tab_dbl				= internal_exp_data_dbl.tab;
-	constexpr auto exp_poly_coeff_one_dbl	= internal_exp_data_dbl.poly[5 - k_exp_poly_order_dbl];
-	constexpr auto exp_poly_coeff_two_dbl	= internal_exp_data_dbl.poly[6 - k_exp_poly_order_dbl];
-	constexpr auto exp_poly_coeff_three_dbl = internal_exp_data_dbl.poly[7 - k_exp_poly_order_dbl];
-	constexpr auto exp_poly_coeff_four_dbl	= internal_exp_data_dbl.poly[8 - k_exp_poly_order_dbl];
-	constexpr auto k_exp_table_n_dbl		= (1 << _internal::k_exp_table_bits_dbl);
+	inline constexpr auto internal_exp_data_dbl = _internal::exp_data<double>();
+	constexpr auto exp_invLn2N_dbl				= internal_exp_data_dbl.invln2N;
+	constexpr auto exp_negLn2HiN_dbl			= internal_exp_data_dbl.negln2hiN;
+	constexpr auto exp_negLn2LoN_dbl			= internal_exp_data_dbl.negln2loN;
+	constexpr auto exp_shift_dbl				= internal_exp_data_dbl.shift;
+	inline constexpr auto & exp_tab_dbl			= internal_exp_data_dbl.tab;
+	constexpr auto exp_poly_coeff_one_dbl		= internal_exp_data_dbl.poly[5 - k_exp_poly_order_dbl];
+	constexpr auto exp_poly_coeff_two_dbl		= internal_exp_data_dbl.poly[6 - k_exp_poly_order_dbl];
+	constexpr auto exp_poly_coeff_three_dbl		= internal_exp_data_dbl.poly[7 - k_exp_poly_order_dbl];
+	constexpr auto exp_poly_coeff_four_dbl		= internal_exp_data_dbl.poly[8 - k_exp_poly_order_dbl];
+	constexpr auto k_exp_table_n_dbl			= (1 << _internal::k_exp_table_bits_dbl);
 
 	constexpr double handle_special_case(ccm::double_t tmp, std::uint64_t sign_bits, std::uint64_t exponent_int64) // NOLINT
 	{
@@ -50,14 +51,14 @@ namespace ccm::_internal::impl
 		{
 			// If k > 0 then the exponent of scale might have overflowed by <= 460.
 			sign_bits -= 1009ULL << 52;
-			scale  = support::uint64_to_double(sign_bits);
+			scale  = support::bit_cast<double>(sign_bits);
 			result = 0x1p1009 * (scale + scale * tmp);
 			return result;
 		}
 
 		// If k < 0 then we need special care in the subnormal range.
 		sign_bits += 1022ULL << 52;
-		scale  = support::uint64_to_double(sign_bits);
+		scale  = support::bit_cast<double>(sign_bits);
 		result = scale + scale * tmp;
 		if (result < 1.0)
 		{
@@ -69,7 +70,7 @@ namespace ccm::_internal::impl
 			lo	   = scale - result + scale * tmp;
 			hi	   = 1.0 + result;
 			lo	   = 1.0 - hi + result + lo;
-			result = support::helpers::narrow_eval(hi + lo) - 1.0;
+			result = narrow_eval(hi + lo) - 1.0;
 			// Prevent -0.0 with downward rounding.
 			if (result == 0.0)
 			{
@@ -85,12 +86,11 @@ namespace ccm::_internal::impl
 	constexpr double exp_double_impl(double x)
 	{
 		double special{};
-		if (support::is_constant_evaluated() && support::helpers::constant_exp_special<false>(x, special))
+		if (support::is_constant_evaluated() && constant_exp_special<false>(x, special))
 		{
 			return special;
 		}
 
-		std::uint32_t abs_top{};
 		std::uint64_t expo_int64{};
 		std::uint64_t index{};
 		std::uint64_t top{};
@@ -104,29 +104,30 @@ namespace ccm::_internal::impl
 		ccm::double_t tail{};
 		ccm::double_t tmp{};
 
-		abs_top = support::top12_bits_of_double(x) & 0x7ff;
-		if (CCM_UNLIKELY(abs_top - support::top12_bits_of_double(0x1p-54) >= support::top12_bits_of_double(512.0) - support::top12_bits_of_double(0x1p-54)))
+		const support::fp::FPBits<double> bits{x};
+		const int exponent = bits.get_exponent();
+		if (CCM_UNLIKELY(exponent < -54 || exponent >= 9))
 		{
 			// Avoid raising underflow for tiny x. 0 is a common input.
-			if (abs_top - support::top12_bits_of_double(0x1p-54) >= 0x80000000)
+			if (exponent < -54)
 			{
 				return 1.0 + x;
 			}
 
-			if (abs_top >= support::top12_bits_of_double(1024.0))
+			if (exponent >= 10)
 			{
-				if (support::double_to_uint64(x) == support::double_to_uint64(-std::numeric_limits<double>::infinity()))
+				if (bits.is_inf() && bits.is_neg())
 				{
 					return 0.0;
 				}
 
-				if (abs_top >= support::top12_bits_of_double(std::numeric_limits<double>::infinity()))
+				if (!bits.is_finite())
 				{
 					return 1.0 + x;
 				}
 
 				// Handle underflow
-				if ((support::double_to_uint64(x) >> 63) != 0U)
+				if (bits.is_neg())
 				{
 					return support::fp::underflow_result<double>();
 				}
@@ -134,9 +135,6 @@ namespace ccm::_internal::impl
 				// Handle Overflow
 				return support::fp::overflow_result<double>();
 			}
-
-			// A large x is handled below.
-			abs_top = 0;
 		}
 
 		// exp(x) = 2^(expo/N) * exp(r), with exp(rem) in [2^(-1/2N),2^(1/2N)].
@@ -144,8 +142,8 @@ namespace ccm::_internal::impl
 		scaled_input = exp_invLn2N_dbl * x;
 
 		// scaled_input - expo is in [-1, 1] in non-nearest rounding modes.
-		expo	   = support::helpers::narrow_eval(scaled_input + exp_shift_dbl);
-		expo_int64 = support::double_to_uint64(expo);
+		expo	   = narrow_eval(scaled_input + exp_shift_dbl);
+		expo_int64 = support::bit_cast<std::uint64_t>(static_cast<double>(expo));
 		expo -= exp_shift_dbl;
 
 		rem = x + expo * exp_negLn2HiN_dbl + expo * exp_negLn2LoN_dbl;
@@ -153,10 +151,10 @@ namespace ccm::_internal::impl
 		// 2^(expo/N) ~= scale * (1 + tail).
 		index = 2 * (expo_int64 % k_exp_table_n_dbl);
 		top	  = expo_int64 << (52 - k_exp_table_bits_dbl);
-		tail  = support::uint64_to_double(exp_tab_dbl.at(index));
+		tail  = support::bit_cast<double>(exp_tab_dbl[index]);
 
 		// This is only a valid scale when -1023*N < expo < 1024*N.
-		sign_bits = exp_tab_dbl.at(index + 1) + top;
+		sign_bits = exp_tab_dbl[index + 1] + top;
 
 		// exp(x) = 2^(expo/N) * exp(rem) ~= scale + scale * (tail + exp(rem) - 1).
 		// This evaluation is optimized assuming super scalar pipelined execution.
@@ -165,12 +163,13 @@ namespace ccm::_internal::impl
 		// Worst case error is less than (0.5+1.11/N+(abs poly error * 2^53))+0.25/N ulp.
 		tmp = tail + rem + remSqr * (exp_poly_coeff_one_dbl + rem * exp_poly_coeff_two_dbl) +
 			  remSqr * remSqr * (exp_poly_coeff_three_dbl + rem * exp_poly_coeff_four_dbl);
-		if (CCM_UNLIKELY(abs_top == 0.0))
+		// A large x is handled below.
+		if (CCM_UNLIKELY(exponent >= 9))
 		{
 			return handle_special_case(tmp, sign_bits, expo_int64);
 		}
 
-		scale = support::uint64_to_double(sign_bits);
+		scale = support::bit_cast<double>(sign_bits);
 
 		// Note: tmp == 0 or |tmp| > 2^-65 and scale > 2^-739, so there is no spurious underflow here.
 		return scale + scale * tmp;
@@ -203,7 +202,6 @@ namespace ccm::_internal::impl
 
 	constexpr double expm1_kernel(double x)
 	{
-		std::uint32_t abs_top{};
 		std::uint64_t expo_int64{};
 		std::uint64_t index{};
 		std::uint64_t top{};
@@ -217,63 +215,62 @@ namespace ccm::_internal::impl
 		ccm::double_t tail{};
 		ccm::double_t tmp{};
 
-		abs_top = support::top12_bits_of_double(x) & 0x7ff;
-		if (CCM_UNLIKELY(abs_top - support::top12_bits_of_double(0x1p-54) >= support::top12_bits_of_double(512.0) - support::top12_bits_of_double(0x1p-54)))
+		const support::fp::FPBits<double> bits{x};
+		const int exponent = bits.get_exponent();
+		if (CCM_UNLIKELY(exponent < -54 || exponent >= 9))
 		{
-			if (abs_top - support::top12_bits_of_double(0x1p-54) >= 0x80000000)
+			if (exponent < -54)
 			{
 				return x;
 			}
 
-			if (abs_top >= support::top12_bits_of_double(1024.0))
+			if (exponent >= 10)
 			{
-				if (support::double_to_uint64(x) == support::double_to_uint64(-std::numeric_limits<double>::infinity()))
+				if (bits.is_inf() && bits.is_neg())
 				{
 					return -1.0;
 				}
 
-				if (abs_top >= support::top12_bits_of_double(std::numeric_limits<double>::infinity()))
+				if (!bits.is_finite())
 				{
 					return x + x;
 				}
 
-				if ((support::double_to_uint64(x) >> 63) == 0U)
+				if (bits.is_pos())
 				{
 					return support::fp::overflow_result<double>();
 				}
 			}
 
-			if ((support::double_to_uint64(x) >> 63) != 0U)
+			if (bits.is_neg())
 			{
 				return expm1_large_negative<double>();
 			}
-
-			abs_top = 0;
 		}
 
 		scaled_input = exp_invLn2N_dbl * x;
-		expo		 = support::helpers::narrow_eval(scaled_input + exp_shift_dbl);
-		expo_int64	 = support::double_to_uint64(expo);
+		expo		 = narrow_eval(scaled_input + exp_shift_dbl);
+		expo_int64	 = support::bit_cast<std::uint64_t>(static_cast<double>(expo));
 		expo -= exp_shift_dbl;
 
 		rem = x + expo * exp_negLn2HiN_dbl + expo * exp_negLn2LoN_dbl;
 
 		index = 2 * (expo_int64 % k_exp_table_n_dbl);
 		top	  = expo_int64 << (52 - k_exp_table_bits_dbl);
-		tail  = support::uint64_to_double(exp_tab_dbl.at(index));
+		tail  = support::bit_cast<double>(exp_tab_dbl[index]);
 
-		sign_bits = exp_tab_dbl.at(index + 1) + top;
+		sign_bits = exp_tab_dbl[index + 1] + top;
 
 		remSqr = rem * rem;
 
 		tmp = tail + rem + remSqr * (exp_poly_coeff_one_dbl + rem * exp_poly_coeff_two_dbl) +
 			  remSqr * remSqr * (exp_poly_coeff_three_dbl + rem * exp_poly_coeff_four_dbl);
-		if (CCM_UNLIKELY(abs_top == 0.0))
+		if (CCM_UNLIKELY(exponent >= 9))
 		{
 			return handle_special_case(tmp, sign_bits, expo_int64);
 		}
 
-		scale = support::uint64_to_double(sign_bits);
+		scale = support::bit_cast<double>(sign_bits);
 
 		return scale + scale * tmp - 1.0;
 	}
@@ -281,7 +278,7 @@ namespace ccm::_internal::impl
 	constexpr double expm1_double_impl(double x)
 	{
 		double special{};
-		if (support::is_constant_evaluated() && support::helpers::constant_exp_special<true>(x, special))
+		if (support::is_constant_evaluated() && constant_exp_special<true>(x, special))
 		{
 			return special;
 		}

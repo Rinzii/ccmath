@@ -16,8 +16,8 @@
 
 #pragma once
 
-#include "ccmath/math/basic/max.hpp"
-#include "ccmath/math/basic/min.hpp"
+#include "../math/basic/max.hpp"
+#include "../math/basic/min.hpp"
 
 #include <type_traits>
 

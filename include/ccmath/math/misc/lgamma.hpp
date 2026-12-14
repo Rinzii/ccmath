@@ -16,10 +16,10 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/misc/__lgamma/builtin.hpp"
-#include "ccmath/math/misc/__lgamma/lgamma_impl.hpp"
-#include "ccmath/math/misc/__lgamma/policy.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__lgamma/builtin.hpp"
+#include "__lgamma/lgamma_impl.hpp"
+#include "__lgamma/policy.hpp"
 
 #include <type_traits>
 

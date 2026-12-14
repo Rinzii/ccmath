@@ -16,7 +16,7 @@
 
 #pragma once
 
-#include "ccmath/ext/clamp.hpp"
+#include "clamp.hpp"
 
 #include <type_traits>
 

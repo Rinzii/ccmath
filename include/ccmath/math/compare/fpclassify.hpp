@@ -16,14 +16,9 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/helpers/fpclassify_helper.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/basic/__fabs/kernel.hpp"
-#include "ccmath/math/basic/__fabs/policy.hpp"
-#include "ccmath/math/compare/__isinf/kernel.hpp"
-#include "ccmath/math/compare/__isnan/kernel.hpp"
+#include "../../__internal/support/fp/fp_bits.hpp"
+#include "__fpclassify/platform_codes.hpp"
 
-#include <limits>
 #include <type_traits>
 
 namespace ccm
@@ -42,28 +37,19 @@ namespace ccm
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr int fpclassify(T num)
 	{
-		if (_internal::gen::isnan_gen(num))
+		using Codes = _internal::impl::floating_point_defines;
+		const _internal::support::fp::FPBits<T> bits(num);
+		if (bits.is_normal())
 		{
-			return _internal::support::helpers::floating_point_defines::eFP_NAN;
+			return Codes::eFP_NORMAL;
 		}
 
-		if (_internal::gen::isinf_gen(num))
+		if (!bits.is_finite())
 		{
-			return _internal::support::helpers::floating_point_defines::eFP_INFINITE;
+			return bits.is_inf() ? Codes::eFP_INFINITE : Codes::eFP_NAN;
 		}
 
-		if (num == static_cast<T>(0))
-		{
-			return _internal::support::helpers::floating_point_defines::eFP_ZERO;
-		}
-
-		const T magnitude = _internal::support::is_constant_evaluated() ? _internal::gen::abs(num) : _internal::rt::fabs_rt(num);
-		if (magnitude < std::numeric_limits<T>::min() && magnitude > 0)
-		{
-			return _internal::support::helpers::floating_point_defines::eFP_SUBNORMAL;
-		}
-
-		return _internal::support::helpers::floating_point_defines::eFP_NORMAL;
+		return bits.is_zero() ? Codes::eFP_ZERO : Codes::eFP_SUBNORMAL;
 	}
 
 	/**

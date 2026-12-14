@@ -148,10 +148,21 @@ TEST(CcmathRoundingConformanceTests, Log2OneReturnsPositiveZeroAllModes)
 		});
 }
 
-TEST(CcmathRoundingConformanceTests, Log1pZeroMatchesStdAllModes)
+TEST(CcmathRoundingConformanceTests, Log1pPreservesSignedZeroAllModes)
 {
-	ccm::test::ExpectFpUnaryMatchesStdAllModes(0.0, ccm::log1p<double>, static_cast<double (*)(double)>(std::log1p));
-	ccm::test::ExpectFpUnaryMatchesStdAllModes(-0.0, ccm::log1p<double>, static_cast<double (*)(double)>(std::log1p));
+	ccm::test::ForEachRoundingModeOrSkip(
+		[](int)
+		{
+			const auto check = [](auto zero)
+			{
+				ccm::test::ExpectFpEq(ccm::log1p(runtime_value(zero)), zero);
+				ccm::test::ExpectFpEq(ccm::log1p(runtime_value(-zero)), -zero);
+			};
+
+			check(0.0F);
+			check(0.0);
+			check(0.0L);
+		});
 }
 
 TEST(CcmathRoundingConformanceTests, Expm1ZeroMatchesStdAllModes)

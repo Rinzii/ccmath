@@ -16,11 +16,11 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
-#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/trig/__atan/builtin.hpp"
-#include "ccmath/math/trig/__atan/policy.hpp"
+#include "../../__internal/math/trig/inv_trig_impl.hpp"
+#include "../../__internal/support/fenv/rounding_mode.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__atan/builtin.hpp"
+#include "__atan/policy.hpp"
 
 #include <type_traits>
 

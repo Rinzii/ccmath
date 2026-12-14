@@ -16,11 +16,11 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/cmath_result.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/fmanip/__copysign/builtin.hpp"
-#include "ccmath/math/fmanip/__copysign/kernel.hpp"
-#include "ccmath/math/fmanip/__copysign/policy.hpp"
+#include "../../__internal/support/cmath_result.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__copysign/builtin.hpp"
+#include "__copysign/kernel.hpp"
+#include "__copysign/policy.hpp"
 
 #include <type_traits>
 
@@ -64,7 +64,7 @@ namespace ccm
 	 * \param sgn Value that supplies the sign.
 	 * \return The magnitude of mag with the sign of sgn in the common floating-point type.
 	 */
-	template <typename Arithmetic1, typename Arithmetic2, _internal::support::enable_if_arithmetic_t<Arithmetic1, Arithmetic2> = true>
+	template <typename Arithmetic1, typename Arithmetic2>
 	constexpr auto copysign(Arithmetic1 mag, Arithmetic2 sgn) -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>
 	{
 		using result_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
