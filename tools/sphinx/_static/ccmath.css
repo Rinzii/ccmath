@@ -46,6 +46,36 @@ article .sig.cpp .pre {
 article dt.sig.cpp { position: relative; overflow-wrap: anywhere; }
 article dt.sig.cpp > .target:empty { position: absolute; top: 0; }
 
+.api-header {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: .5rem 1rem;
+}
+.api-header code { min-width: 0; }
+.api-standard { color: var(--pst-color-text-muted); font-size: .9rem; }
+
+article .function-family > :is(h2, h3) { overflow-wrap: anywhere; }
+article :where(.function-family) > dl.cpp > dt.sig {
+	background: var(--pst-color-surface);
+	border-left: 3px solid var(--pst-color-border);
+	padding: .35rem .75rem;
+	font-size: .95rem;
+	line-height: 1.55;
+}
+article .function-family > dl.cpp > dt.sig + dt.sig {
+	border-top: 1px solid var(--pst-color-border);
+}
+article .function-family > dl.cpp > dd { margin: 1rem 0; }
+article .overload-name {
+	font-family: var(--pst-font-family-monospace);
+	overflow-wrap: anywhere;
+}
+article .overload-name:not(:first-child) {
+	border-top: 1px solid var(--pst-color-border);
+	padding-top: 1rem;
+}
+
 article .sig.cpp:target,
 article .sig.cpp:has(> :target) {
 	background-color: color-mix(in srgb, var(--pst-color-target) 50%, var(--pst-color-background));
