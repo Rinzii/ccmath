@@ -8,36 +8,25 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/ccmath.hpp
+ * \brief Includes the public math functions in namespace ccm.
+ *
+ * Include \c ccmath/math/numbers.hpp separately for mathematical constants.
+ * The extension headers are under \c ccmath/ext.
+ */
+
 #pragma once
 
-/// Basic math func
 #include "math/basic.hpp"
-
-/// Comparison func
 #include "math/compare.hpp"
-
-/// Exponential func
 #include "math/expo.hpp"
-
-/// Float manipulation func
 #include "math/fmanip.hpp"
-
-/// Hyperbolic func
 #include "math/hyper.hpp"
-
-/// Nearest func
+#include "math/misc/gamma.hpp"
+#include "math/misc/lerp.hpp"
+#include "math/misc/lgamma.hpp"
 #include "math/nearest.hpp"
-
-/// Power func
 #include "math/power.hpp"
-
-/// Special func
 #include "math/special.hpp"
-
-/// Trigonometric func
-#include "ccmath/math/misc/gamma.hpp"
-#include "ccmath/math/misc/lerp.hpp"
-#include "ccmath/math/misc/lgamma.hpp"
 #include "math/trig.hpp"
-
-/// Uncategorized func

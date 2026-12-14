@@ -16,6 +16,7 @@
 
 #include <cmath>
 #include <limits>
+#include <type_traits>
 
 namespace
 {
@@ -176,4 +177,8 @@ TEST(CcmathBasicTests, FdimCanBeEvaluatedAtCompileTime)
 
 	// Assert
 	static_assert(fdim == 0.0, "fdim has failed testing that it is static_assert-able!");
+	static_assert(std::is_same_v<decltype(ccm::fdim(1.0F, 1)), double>);
+	static_assert(std::is_same_v<decltype(ccm::fdim(1, 1.0L)), long double>);
+	static_assert(ccm::fdim(16777217, 16777216.0F) == 1.0);
+	static_assert(ccm::fdim(2U, -1L) == 3.0);
 }

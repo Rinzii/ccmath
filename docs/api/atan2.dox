@@ -1,0 +1,72 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::atan2(T y, T x)
+ * \par Quadrant selection
+ * For finite nonzero coordinates, the principal angle in radians is
+ * \f[
+ * \operatorname{atan2}(y,x) =
+ * \begin{cases}
+ * \arctan(y/x) & x > 0, \\
+ * \arctan(y/x) + \pi & x < 0,\ y > 0, \\
+ * \arctan(y/x) - \pi & x < 0,\ y < 0.
+ * \end{cases}
+ * \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::atan2(T y, T x)
+ * \anchor ccm_atan2_special_values
+ * \par Special values
+ * Pass the vertical coordinate first. The result has the sign of y, including when y is -0. A quiet NaN in either coordinate gives NaN.
+ *
+ * | y | x | Magnitude of the angle |
+ * |---|---|------------------------|
+ * | Either zero | Positive or +0 | 0 |
+ * | Either zero | Negative or -0 | π |
+ * | Nonzero finite | Either zero | π/2 |
+ * | Finite | Positive infinity | 0 |
+ * | Finite | Negative infinity | π |
+ * | Either infinity | Finite | π/2 |
+ * | Either infinity | Positive infinity | π/4 |
+ * | Either infinity | Negative infinity | 3π/4 |
+ *
+ * \par Error handling
+ * A zero horizontal coordinate does not cause a pole. Signed zeros select the angle even at the origin. For positive x and a much smaller nonzero y, the angle can underflow. Error reporting depends on the platform and build settings. Constant evaluation leaves runtime errno and exception flags unchanged.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/trig/atan2.hpp>
+ * #include <iostream>
+ * #include <type_traits>
+ *
+ * int main()
+ * {
+ *     static_assert(std::is_same_v<decltype(ccm::atan2(1.0f, -1)), double>);
+ *     static_assert(ccm::atan2(-0.0, -1) < 0.0);
+ *
+ *     std::cout << ccm::atan2(1, 1) << '\n';
+ *     std::cout << ccm::atan2(-1, -1) << '\n';
+ *     std::cout << ccm::atan2(+0.0, -0.0) << '\n';
+ *     std::cout << ccm::atan2(-0.0, -0.0) << '\n';
+ * }
+ * \endcode
+ * \see ccm::atan, ccm::tan, [std::atan2 on cppreference](https://cppreference.com/cpp/numeric/math/atan2).
+ */
+
+/**
+ * \fn auto ccm::atan2(Arithmetic1 y, Arithmetic2 x)
+ * Integer coordinates count as double when selecting the common type. For example, a float paired with an integer gives a double result.
+ * \see \ref ccm_atan2_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::atan2f(float y, float x)
+ * \see \ref ccm_atan2_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::atan2l(long double y, long double x)
+ * The generic runtime implementation converts both coordinates to double before selecting the quadrant.
+ * \see \ref ccm_atan2_special_values "Special values and errors".
+ */

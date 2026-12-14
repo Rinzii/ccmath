@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/compare/fpclassify.hpp
+ * \ingroup compare
+ * \brief Classification by floating-point category.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/support/helpers/fpclassify_helper.hpp"
@@ -22,13 +28,16 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup compare
+	 * \{
+	 */
 
 	/**
-	 * \brief Classify the floating point number
-	 * \attention This function is heavily implementation defined and may not work as expected on unknown compilers
-	 * \tparam T The type of the floating point number
-	 * \param num The number to classify
-	 * \return The classification of the number as an integer
+	 * \brief Identifies the floating-point category of a value.
+	 * \tparam T Floating-point type of the argument.
+	 * \param num Value to classify.
+	 * \return The platform code for zero, a subnormal, a normal value, infinity, or NaN.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr int fpclassify(T num)
@@ -56,5 +65,21 @@ namespace ccm
 
 		return _internal::support::helpers::floating_point_defines::eFP_NORMAL;
 	}
+
+	/**
+	 * \brief Classifies an integer after conversion to double.
+	 * \tparam Integer Integer type of the argument.
+	 * \param num Integer to classify.
+	 * \return The code for zero if num is zero or the code for a normal value otherwise.
+	 */
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr int fpclassify(Integer num)
+	{
+		return ccm::fpclassify(static_cast<double>(num));
+	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm

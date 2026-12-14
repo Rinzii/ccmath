@@ -23,6 +23,7 @@
 #include <cfenv>
 #include <cmath>
 #include <cstdint>
+#include <type_traits>
 
 namespace
 {
@@ -48,9 +49,13 @@ namespace
 	constexpr double kDoubleResidual = ccm::fma(0x1.ffffffffffep-1, 0x1.ffffffffffep-1, -(0x1.ffffffffffep-1 * 0x1.ffffffffffep-1));
 #endif
 
-	static_assert(ccm::fma(1, 2, 3) == 5, "ccm::fma must be usable in constant evaluation");
+	static_assert(std::is_same_v<decltype(ccm::fma(1, 2, 3)), double>);
+	static_assert(std::is_same_v<decltype(ccm::fma(1.0F, 2, 3.0F)), double>);
+	static_assert(std::is_same_v<decltype(ccm::fma(1.0F, 2, 3.0L)), long double>);
+
 	static_assert(same_bits(kFloatResidual, 0x1p-32F), "constexpr ccm::fmaf must preserve fused residuals");
 #if CCMATH_TEST_CONSTEXPR_MULTIWORD_MUL
+	static_assert(ccm::fma(1, 2, 3) == 5, "ccm::fma must be usable in constant evaluation");
 	static_assert(same_bits(kDoubleResidual, 0x1p-88), "constexpr ccm::fma must preserve fused residuals");
 #endif
 
@@ -86,6 +91,12 @@ TEST(CcmathBasicTests, FmaDoubleFusedResidualRuntime)
 	EXPECT_TRUE(same_bits(ccm::fma(0x1.ffffffffffep-1, 0x1.ffffffffffep-1, -(0x1.ffffffffffep-1 * 0x1.ffffffffffep-1)), 0x1p-88));
 }
 #endif
+
+TEST(CcmathBasicTests, FmaPromotesIntegersBeforeMultiplication)
+{
+	EXPECT_EQ(ccm::fma(65536, 65536L, -1), 4294967295.0);
+	EXPECT_EQ(ccm::fma(16777217, 1.0F, -16777216.0F), 1.0);
+}
 
 TEST(CcmathBasicTests, FmaMatchesStdStructuredFloatCases)
 {

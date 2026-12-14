@@ -1,0 +1,53 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::trunc(T num)
+ * \par Integer part
+ * For finite \f$x\f$, truncation selects the integer closest to zero among the two adjacent integers.
+ * \f[ \operatorname{trunc}(x) = \operatorname{sgn}(x)\lfloor |x| \rfloor. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::trunc(T num)
+ * \anchor ccm_trunc_special_values
+ * \par Special values
+ * If the magnitude of the input is less than 1, the result is zero with the same sign. For negative inputs with a fractional part, ccm::trunc agrees with ccm::ceil. For positive inputs it agrees with ccm::floor.
+ *
+ * Signed zeros and infinities retain their signs and values. A quiet NaN gives NaN.
+ *
+ * \par Error handling
+ * The current rounding mode does not affect this operation. Rounding a finite noninteger can raise FE_INEXACT at runtime. The result stays in floating-point format, so check the range before converting it to an integer type.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/nearest/trunc.hpp>
+ * #include <iostream>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::trunc(-2.75) == -2.0);
+ *     static_assert(ccm::trunc(2.75) == 2.0);
+ *
+ *     constexpr double value = -3.25;
+ *     constexpr double whole = ccm::trunc(value);
+ *     std::cout << whole << ' ' << value - whole << '\n';
+ * }
+ * \endcode
+ * \see ccm::floor, ccm::ceil, ccm::modf, [std::trunc on cppreference](https://cppreference.com/cpp/numeric/math/trunc).
+ */
+
+/**
+ * \fn double ccm::trunc(Integer num)
+ * An integer input needs no rounding. The conversion to double can still lose precision for a large integer.
+ * \see \ref ccm_trunc_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::truncf(float num)
+ * \see \ref ccm_trunc_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::truncl(long double num)
+ * \see \ref ccm_trunc_special_values "Special values and errors".
+ */

@@ -16,11 +16,17 @@
 
 #include <cmath>
 #include <limits>
+#include <type_traits>
 
 TEST(CcmathBasicTests, Fmax)
 {
 	// Test that fmax works with static_assert
 	static_assert(ccm::max(1.0, 2.0) == 2, "max has failed testing that it is static_assert-able!");
+	static_assert(std::is_same_v<decltype(ccm::max(1.0F, 2)), float>);
+	static_assert(std::is_same_v<decltype(ccm::fmax(1.0F, 2)), double>);
+	static_assert(std::is_same_v<decltype(ccm::fmax(1, 2)), double>);
+	static_assert(ccm::fmax(1, 2) == 2.0);
+	static_assert(ccm::fmax(16777216.0F, 16777217) == 16777217.0);
 
 	const auto ccm_fmax_double = [](double x, double y)
 	{

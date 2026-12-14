@@ -19,6 +19,9 @@ TEST(CcmathCompareTests, IsLessGreater)
 {
 	// Test that islessgreater is static_assert-able
 	static_assert(ccm::islessgreater(1.0, 0.0) == true, "islessgreater has failed testing that it is static_assert-able!");
+	static_assert(ccm::islessgreater(1, 2));
+	static_assert(ccm::islessgreater(16777217, 16777216.0F));
+	static_assert(!ccm::islessgreater(std::numeric_limits<double>::quiet_NaN(), 1));
 
 	EXPECT_EQ(ccm::islessgreater(1.0, 1.0), std::islessgreater(1.0, 1.0));
 	EXPECT_EQ(ccm::islessgreater(1.0, 0.0), std::islessgreater(1.0, 0.0));

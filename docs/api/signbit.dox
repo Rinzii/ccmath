@@ -1,0 +1,32 @@
+/**
+ * \fn bool ccm::signbit(T num)
+ * \anchor ccm_signbit_special_values
+ * \par Special values
+ * A comparison with zero cannot distinguish -0 from +0. The sign bit distinguishes them even though they compare equal.
+ * It also distinguishes the two infinities and reports the stored sign of a NaN.
+ *
+ * When a compiler lacks a constant expression sign test, CCMath needs a constant expression bit cast to inspect signed zeros and NaNs at compile time.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/compare/signbit.hpp>
+ * #include <limits>
+ *
+ * static_assert(ccm::signbit(-0.0));
+ * static_assert(!ccm::signbit(+0.0));
+ * static_assert(ccm::signbit(-std::numeric_limits<double>::infinity()));
+ * \endcode
+ * \see ccm::copysign, ccm::isless, [std::signbit on cppreference](https://cppreference.com/cpp/numeric/math/signbit).
+ */
+
+/**
+ * \fn bool ccm::signbit(Integer num)
+ * The signed integer overload compares num with zero.
+ * \see \ref ccm_signbit_special_values "Special values".
+ */
+
+/**
+ * \fn bool ccm::signbit(Unsigned num)
+ * Unsigned integers have no negative values.
+ * \see \ref ccm_signbit_special_values "Special values".
+ */

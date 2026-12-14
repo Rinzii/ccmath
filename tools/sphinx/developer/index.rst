@@ -1,15 +1,31 @@
-CCMath Developer Guide (internal)
-=================================
+CCMath Developer Guide
+======================
 
-This section is for contributors working on CCMath itself. The headers and
-symbols described here are implementation details, not supported application
-interfaces. For code that uses CCMath, see the :doc:`public API <../api>`.
+This guide covers the implementation details of CCMath. The headers and
+symbols in ``ccm::_internal`` can change between releases. For code that
+uses CCMath, see the :doc:`public API <../api>`.
 
-Finding an implementation
--------------------------
+Source layout
+-------------
 
-Function-specific code lives beside its public header. Helpers shared across
-families live under ``ccmath/__internal/``. See :doc:`dispatch` for a worked example.
+Start with the overload in ``include/ccmath/math/``. For example,
+``power/sqrt.hpp`` handles the argument type and chooses how to evaluate
+the square root. Its builtin checks, runtime policy, and generic algorithm
+live beside it in ``power/__sqrt/``.
+
+Look under ``include/ccmath/__internal/`` for code shared across functions.
+``math/`` contains algorithms shared by a family, ``support/`` contains
+operations such as rounding and polynomial evaluation, and ``types/`` holds
+numeric types such as ``DoubleDouble``.
+
+.. toctree::
+   :maxdepth: 1
+
+   overloads
+   dispatch
+   floating-point
+   polynomials
+   errors
 
 Testing a change
 ----------------
@@ -19,18 +35,30 @@ test for the behavior you expect. For example, a test for the sign of
 ``sqrt(-0.0)`` should check the sign bit: comparing the result to zero
 cannot distinguish positive and negative zero.
 
-Keep these tests under ``tests/src/``. Put oracle comparisons and expensive
-conformance checks under ``tests/rigorous/``. A comparison with the platform
-math library checks agreement, not correct rounding. See the
-`test guide <https://github.com/Rinzii/ccmath/blob/main/tests/README.md>`_
-and the `contributor guide <https://github.com/Rinzii/ccmath/blob/main/CONTRIBUTING.md>`_
-for the build and test presets.
+Add a file ending in ``_test.cpp`` under ``tests/src/math/`` in the matching family.
+Tests for shared types and helpers go in ``internal/types/`` and
+``internal/support/`` under that directory. Reconfigure after adding a file.
+Run these commands from the repository root to build and run the unit tests.
+
+.. code-block:: console
+
+   $ cmake -S . -B out/dev -DCMAKE_BUILD_TYPE=Debug -DCCMATH_BUILD_TESTS=ON
+   $ cmake --build out/dev --config Debug
+   $ ctest --test-dir out/dev -C Debug -L simple --output-on-failure
+
+A comparison with the platform math library checks agreement with that
+implementation. For independent reference values, see the
+`rigorous tests <https://github.com/Rinzii/ccmath/blob/main/tests/rigorous/README.md>`_.
+The `test guide <https://github.com/Rinzii/ccmath/blob/main/tests/README.md>`_
+explains how to register a new family. The
+`contributor guide <https://github.com/Rinzii/ccmath/blob/main/CONTRIBUTING.md>`_
+lists the build and test presets.
 
 Building this site
 ------------------
 
-From the repository root, with Doxygen on your path and a Python virtual
-environment active, run:
+Install Doxygen and activate a Python virtual environment. Run the following
+commands from the repository root.
 
 .. code-block:: console
 
@@ -39,12 +67,16 @@ environment active, run:
    $ doxygen tools/sphinx/Doxyfile.internal
    $ python -m sphinx -W -b html tools/sphinx out/sphinx-html
 
-Open ``out/sphinx-html/index.html``. Edit the public header comments to update
-API entries. The internal reference uses a separate Doxygen input list so
-adding contributor notes does not expose internal symbols in the public API.
+Open ``out/sphinx-html/index.html``. To document another internal helper,
+add its header to ``INPUT`` in ``tools/sphinx/Doxyfile.internal``. Select
+the ``CCMath-internal`` project in the guide page that describes the helper.
+For example, :doc:`dispatch` uses this directive to include the runtime policy.
 
-.. toctree::
-   :hidden:
-   :maxdepth: 1
+.. code-block:: rst
 
-   dispatch
+   .. doxygenfunction:: ccm::_internal::rt::sqrt_rt
+      :project: CCMath-internal
+
+Rerun the internal Doxygen command after a header change. Sphinx reads
+the resulting XML from ``out/doxygen-internal-xml/``. The public reference
+uses ``out/doxygen-xml/`` from the root ``Doxyfile``.

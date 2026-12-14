@@ -8,23 +8,37 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/ext/rcp.hpp
+ * \ingroup ext
+ * \brief Floating-point reciprocals.
+ */
+
 #pragma once
 
 #include <type_traits>
 
 namespace ccm::ext
 {
+	/**
+	 * \addtogroup ext
+	 * \{
+	 */
 
 	/**
-	 * \brief Calculates a fast, approximate, reciprocal.
-	 * \tparam T Type of the input and output.
-	 * \param x Value to get the reciprocal of.
-	 * \return The reciprocal of the input.
+	 * \brief Computes the reciprocal by floating-point division.
+	 * \tparam T Floating-point type of the divisor and result.
+	 * \param x Divisor.
+	 * \return One divided by x.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T rcp(T x) noexcept
 	{
 		return static_cast<T>(1) / x;
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm::ext

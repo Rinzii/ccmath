@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/power/sqrt.hpp
+ * \ingroup power
+ * \brief Principal square roots of floating-point numbers and integers.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/support/fenv/fenv_support.hpp"
@@ -20,14 +26,16 @@
 
 namespace ccm
 {
-	/// \addtogroup power
-	/// \{
+	/**
+	 * \addtogroup power
+	 * \{
+	 */
 
 	/**
-	 * \brief Calculates the square root of a number.
-	 * \tparam T Floating-point type.
+	 * \brief Computes the principal square root of a floating-point value.
+	 * \tparam T Floating-point type of the argument and result.
 	 * \param num Value whose square root is requested.
-	 * \return The square root of \p num on success.
+	 * \return The square root of num or NaN if num is negative.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T sqrt(T num)
@@ -55,9 +63,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Calculates the square root of a number.
-	 * \tparam Integer Non-floating-point type convertible to double by explicit cast.
-	 * \param num Value converted to double before taking the square root.
+	 * \brief Computes a square root after conversion to double.
+	 * \tparam Integer Non-floating-point type explicitly convertible to double.
+	 * \param num Value to convert to double.
 	 * \return The result of the double overload.
 	 */
 	template <typename Integer, std::enable_if_t<!std::is_floating_point_v<Integer>, bool> = true>
@@ -67,9 +75,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Calculates the square root of a number.
-	 * \param num Floating-point number.
-	 * \return If no errors occur, square root of num (√num), is returned.
+	 * \brief Single-precision form of ccm::sqrt.
+	 * \param num Value whose square root is requested.
+	 * \return The principal square root of num as a float.
 	 */
 	constexpr float sqrtf(float num)
 	{
@@ -77,15 +85,17 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Calculates the square root of a number.
-	 * \param num Floating-point number.
-	 * \return If no errors occur, square root of num (√num), is returned.
+	 * \brief Long double form of ccm::sqrt.
+	 * \param num Value whose square root is requested.
+	 * \return The principal square root of num as a long double.
 	 */
 	constexpr long double sqrtl(long double num)
 	{
 		return ccm::sqrt<long double>(num);
 	}
 
-	/// \}
+	/**
+	 * \}
+	 */
 
 } // namespace ccm

@@ -1,0 +1,48 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::lerp(T a, T b, T t)
+ * \par Linear interpolation
+ * For real endpoints \f$a\f$ and \f$b\f$, the two expressions
+ * \f[ a+t(b-a)=(1-t)a+tb \f]
+ * describe the same line. When the endpoints have opposite signs the difference \f$b-a\f$ can overflow even if the interpolated value fits.
+ */
+#endif
+
+/**
+ * \fn T ccm::lerp(T a, T b, T t)
+ * A factor between 0 and 1 selects a point between the endpoints. A factor outside that interval extends the line beyond them. For example, a factor of 1.5 takes an extra half step past the second endpoint.
+ *
+ * \anchor ccm_lerp_special_values
+ * \par Special values
+ * For finite endpoints, a factor of 0 gives the first endpoint and a factor of 1 gives the second. If any argument is NaN, the runtime result is NaN.
+ *
+ * \par Error handling
+ * Extrapolation can overflow. Infinite arguments can also produce invalid operations such as multiplying zero by infinity. The function uses floating-point arithmetic without explicitly setting errno.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/misc/lerp.hpp>
+ * #include <type_traits>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::lerp(1e8F, 1.0F, 1.0F) == 1.0F);
+ *     static_assert(ccm::lerp(2, 6, 0.5F) == 4.0);
+ *     static_assert(ccm::lerp(2, 6, 1.5) == 8.0);
+ *     static_assert(std::is_same_v<decltype(ccm::lerp(2, 6, 1)), double>);
+ * }
+ * \endcode
+ * \see [std::lerp on cppreference](https://cppreference.com/cpp/numeric/lerp).
+ */
+
+/**
+ * \fn auto ccm::lerp(T a, U b, V t)
+ * The arguments are converted before interpolation. An integer argument counts as double when selecting the common type.
+ * \see \ref ccm_lerp_special_values "Special values and errors".
+ */
+
+/**
+ * \fn T ccm::old_lerp(T a, T b, T t)
+ * This version uses the argument type throughout. It lacks the explicit NaN check in ccm::lerp.
+ * \see ccm::lerp.
+ */

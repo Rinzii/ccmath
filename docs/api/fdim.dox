@@ -1,0 +1,59 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::fdim(T x, T y)
+ * \par Positive difference
+ * For finite arguments the mathematical result is
+ * \f[ \operatorname{fdim}(x,y) = \max(x-y,0). \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::fdim(T x, T y)
+ * \anchor ccm_fdim_special_values
+ * \par Special values
+ * The order of the arguments matters. For example, the positive difference of 3 and 5 is +0 while the positive difference of 5 and 3 is 2.
+ *
+ * | Arguments | Result |
+ * |-----------|--------|
+ * | Either argument is NaN | NaN |
+ * | Equal values, including equal infinities and either sign of zero | +0 |
+ * | Positive infinity minus a smaller number | Positive infinity |
+ * | A larger number minus negative infinity | Positive infinity |
+ *
+ * For ordered inputs with x less than y the result is +0. Replacing ccm::fdim with ccm::fmax(x - y, 0) would discard a single NaN.
+ *
+ * \par Error handling
+ * Subtracting a large negative number from a large positive number can overflow. The result can be positive infinity or the largest finite value depending on rounding and the implementation. A runtime builtin can set errno to ERANGE or raise FE_OVERFLOW. Constant evaluation leaves the runtime environment unchanged.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/basic/fdim.hpp>
+ * #include <limits>
+ * #include <type_traits>
+ *
+ * static_assert(ccm::fdim(3, 5) == 0.0);
+ * static_assert(ccm::fdim(5, 3) == 2.0);
+ * static_assert(ccm::fdim(-1.5F, -2) == 0.5);
+ * static_assert(std::is_same_v<decltype(ccm::fdim(3.0F, 5)), double>);
+ *
+ * constexpr double infinity = std::numeric_limits<double>::infinity();
+ * static_assert(ccm::fdim(infinity, infinity) == 0.0);
+ * \endcode
+ * \see ccm::fabs, ccm::fmax, [std::fdim on cppreference](https://cppreference.com/cpp/numeric/math/fdim).
+ */
+
+/**
+ * \fn auto ccm::fdim(T x, U y)
+ * Integer arguments are treated as double before subtraction. Two large integers can become equal in that conversion.
+ * \see \ref ccm_fdim_special_values "Positive difference".
+ */
+
+/**
+ * \fn float ccm::fdimf(float x, float y)
+ * \see \ref ccm_fdim_special_values "Positive difference".
+ */
+
+/**
+ * \fn long double ccm::fdiml(long double x, long double y)
+ * \see \ref ccm_fdim_special_values "Positive difference".
+ */

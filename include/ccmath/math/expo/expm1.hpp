@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/expo/expm1.hpp
+ * \ingroup expo
+ * \brief Natural exponentials minus one.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/support/fenv/rounding_mode.hpp"
@@ -25,12 +31,16 @@ CCM_DISABLE_MSVC_WARNING(4702)
 
 namespace ccm
 {
+	/**
+	 * \addtogroup expo
+	 * \{
+	 */
 
 	/**
-	 * \brief Computes exp(num) - 1 with improved accuracy near zero.
-	 * \tparam T Floating-point type.
-	 * \param num Floating-point value.
-	 * \return exp(num) - 1.
+	 * \brief Computes the natural exponential minus one accurately near zero.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Exponent.
+	 * \return The difference between the natural exponential of num and one.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T expm1(T num)
@@ -54,10 +64,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes exp(num) - 1 after promoting an integer input to double.
-	 * \tparam Integer Integral type.
-	 * \param num Integer value.
-	 * \return exp(num) - 1 as double.
+	 * \brief Computes the natural exponential minus one after converting an integer to double.
+	 * \tparam Integer Integer type of the argument.
+	 * \param num Integer exponent.
+	 * \return The difference between the natural exponential of num and one as a double.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double expm1(Integer num)
@@ -66,9 +76,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes exp(num) - 1 for float.
-	 * \param num Floating-point value.
-	 * \return exp(num) - 1 as float.
+	 * \brief Single-precision form of ccm::expm1.
+	 * \param num Exponent.
+	 * \return The difference between the natural exponential of num and one as a float.
 	 */
 	constexpr float expm1f(float num)
 	{
@@ -76,13 +86,17 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes exp(num) - 1 for long double.
-	 * \param num Floating-point value.
-	 * \return exp(num) - 1 as long double.
+	 * \brief Long double form of ccm::expm1.
+	 * \param num Exponent.
+	 * \return The difference between the natural exponential of num and one as a long double.
 	 */
 	constexpr long double expm1l(long double num)
 	{
 		return ccm::expm1<long double>(num);
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm

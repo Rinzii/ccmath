@@ -1,0 +1,45 @@
+/**
+ * \fn T ccm::min(const T x, const T y)
+ * \anchor ccm_min_special_values
+ * \par Argument conversions
+ * For arguments of different types ccm::min compares and returns values in their common type. For example, an int and a float give a float. The corresponding call to ccm::fmin treats the integer as a double so both arguments are compared as doubles.
+ *
+ * \par Special values
+ * If just one operand is a quiet NaN, both functions return the other operand. Two quiet NaNs give NaN. Negative infinity is the minimum when both operands are numbers and one is negative infinity.
+ *
+ * For zeros of opposite sign, the generic comparison selects -0. A runtime builtin can choose either sign for equal zeros.
+ *
+ * \par Error handling
+ * Selecting the minimum is exact once both values have the same type. A conversion before comparison can lose precision or change the ordering of signed and unsigned integers.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/basic/min.hpp>
+ * #include <limits>
+ * #include <type_traits>
+ *
+ * constexpr double missing = std::numeric_limits<double>::quiet_NaN();
+ * static_assert(ccm::min(2, 1.5) == 1.5);
+ * static_assert(ccm::fmin(2.0, missing) == 2.0);
+ * static_assert(std::is_same_v<decltype(ccm::min(1, 2.0F)), float>);
+ * static_assert(std::is_same_v<decltype(ccm::fmin(1, 2.0F)), double>);
+ * \endcode
+ * \see ccm::max, ccm::fmax, [std::fmin on cppreference](https://cppreference.com/cpp/numeric/math/fmin).
+ */
+
+/**
+ * \fn auto ccm::min(const T x, const U y)
+ * The result is a copy in the common type of x and y.
+ * \see \ref ccm_min_special_values "Minimum and conversions".
+ */
+
+/**
+ * \fn Real ccm::fmin(const Real x, const Real y)
+ * \see \ref ccm_min_special_values "Minimum and conversions".
+ */
+
+/**
+ * \fn auto ccm::fmin(const T x, const U y)
+ * An integer argument is treated as double. If either argument is long double, the comparison uses long double.
+ * \see \ref ccm_min_special_values "Minimum and conversions".
+ */

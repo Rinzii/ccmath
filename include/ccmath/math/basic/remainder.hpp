@@ -8,8 +8,15 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/basic/remainder.hpp
+ * \ingroup basic
+ * \brief Floating-point remainders with the quotient rounded to the nearest integer.
+ */
+
 #pragma once
 
+#include "ccmath/__internal/support/cmath_result.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/basic/__remainder/policy.hpp"
 #include "ccmath/math/basic/__remquo/kernel.hpp"
@@ -18,15 +25,19 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup basic
+	 * \{
+	 */
 
 	/**
-	 * \brief Returns the remainder of the division of x by y.
-	 * \tparam T Type of the values to compare.
+	 * \brief Computes the remainder using the nearest integer quotient with ties to even.
+	 * \tparam T Floating-point type of the arguments and result.
 	 * \param x Dividend.
 	 * \param y Divisor.
-	 * \return The remainder of the division of x by y.
+	 * \return The signed remainder or NaN for an infinite dividend or zero divisor.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T remainder(T x, T y)
 	{
 		if (!_internal::support::is_constant_evaluated())
@@ -40,23 +51,25 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Returns the remainder of the division of x by y.
-	 * \tparam Integer Type of the values to compare.
+	 * \brief Computes the nearest-quotient remainder after conversion to a common floating-point type.
+	 * \tparam T Arithmetic type of x.
+	 * \tparam U Arithmetic type of y.
 	 * \param x Dividend.
 	 * \param y Divisor.
-	 * \return The remainder of the division of x by y as a double.
+	 * \return The remainder in the common floating-point type.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
-	constexpr double remainder(Integer x, Integer y)
+	template <typename T, typename U, _internal::support::enable_if_arithmetic_t<T, U> = true>
+	constexpr auto remainder(T x, U y) -> _internal::support::cmath_result_t<T, U>
 	{
-		return ccm::remainder<double>(static_cast<double>(x), static_cast<double>(y));
+		using shared_type = _internal::support::cmath_result_t<T, U>;
+		return ccm::remainder<shared_type>(static_cast<shared_type>(x), static_cast<shared_type>(y));
 	}
 
 	/**
-	 * \brief Returns the remainder of the division of x by y.
+	 * \brief Single-precision form of ccm::remainder.
 	 * \param x Dividend.
 	 * \param y Divisor.
-	 * \return The remainder of the division of x by y.
+	 * \return The nearest-quotient remainder as a float.
 	 */
 	constexpr float remainderf(float x, float y)
 	{
@@ -64,16 +77,18 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Returns the remainder of the division of x by y.
+	 * \brief Long double form of ccm::remainder.
 	 * \param x Dividend.
 	 * \param y Divisor.
-	 * \return The remainder of the division of x by y.
+	 * \return The nearest-quotient remainder as a long double.
 	 */
 	constexpr long double remainderl(long double x, long double y)
 	{
 		return ccm::remainder<long double>(x, y);
 	}
 
-} // namespace ccm
+	/**
+	 * \}
+	 */
 
-/// \ingroup basic
+} // namespace ccm

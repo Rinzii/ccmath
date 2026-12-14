@@ -1,0 +1,50 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn Real ccm::fmod(Real x, Real y)
+ * \par Truncating remainder
+ * For finite \f$x\f$ and finite nonzero \f$y\f$, the mathematical result is
+ * \f[ r = x - y \operatorname{trunc}(x/y), \qquad |r| < |y|. \f]
+ */
+#endif
+
+/**
+ * \fn Real ccm::fmod(Real x, Real y)
+ * \anchor ccm_fmod_special_values
+ * \par Quotient
+ * Truncation discards the fractional part of the exact quotient. Computing the division in the result type first can lose quotient bits and change the remainder. For example, 7 divided by 2 gives a truncated quotient of 3 so ccm::fmod returns 1. The same arguments give -1 with ccm::remainder.
+ *
+ * \par Special values
+ * The remainder has the sign of the dividend even when it is zero. A finite dividend and an infinite divisor give the dividend unchanged. A NaN argument gives NaN.
+ *
+ * \par Error handling
+ * With no NaN argument, an infinite dividend or a zero divisor gives NaN. A runtime math library can set errno to EDOM or raise FE_INVALID for either case. Constant evaluation does not set runtime errno or exception flags.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/basic/fmod.hpp>
+ * #include <ccmath/math/basic/remainder.hpp>
+ *
+ * static_assert(ccm::fmod(7, 2) == 1.0);
+ * static_assert(ccm::remainder(7, 2) == -1.0);
+ * static_assert(ccm::fmod(-7.5, 2) == -1.5);
+ * static_assert(ccm::fmod(7.5, -2.0) == 1.5);
+ * \endcode
+ * \see ccm::remainder, ccm::remquo, [std::fmod on cppreference](https://cppreference.com/cpp/numeric/math/fmod).
+ */
+
+/**
+ * \fn auto ccm::fmod(T x, U y)
+ * Both operands are converted before reduction. Integer arguments have at least double precision.
+ * \see \ref ccm_fmod_special_values "Truncating remainder".
+ */
+
+/**
+ * \fn float ccm::fmodf(float x, float y)
+ * \see \ref ccm_fmod_special_values "Truncating remainder".
+ */
+
+/**
+ * \fn long double ccm::fmodl(long double x, long double y)
+ * The generic runtime implementation converts both operands to double. Wider inputs can lose range or precision in that conversion.
+ * \see \ref ccm_fmod_special_values "Truncating remainder".
+ */

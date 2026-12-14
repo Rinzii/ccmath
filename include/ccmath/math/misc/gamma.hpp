@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/misc/gamma.hpp
+ * \ingroup misc
+ * \brief The gamma function and its ccm::gamma aliases.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
@@ -20,12 +26,16 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup misc
+	 * \{
+	 */
 
 	/**
-	 * \brief Computes the gamma function using the standard std::tgamma entry point.
-	 * \tparam T floating-point or integer type
-	 * \param num floating-point or integer value
-	 * \return If no errors occur, the gamma function value of num is returned.
+	 * \brief Evaluates the gamma function.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Argument of the gamma function.
+	 * \return The value of the gamma function at num. Negative integers give NaN.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T tgamma(T num)
@@ -65,10 +75,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the gamma function after promoting an integer input to double.
-	 * \tparam Integer Integral type.
-	 * \param num Integer value.
-	 * \return Gamma function value of num as double.
+	 * \brief Evaluates the gamma function after converting an integer to double.
+	 * \tparam Integer Integer type of the argument.
+	 * \param num Integer argument of the gamma function.
+	 * \return The value of the gamma function at num as a double.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double tgamma(Integer num)
@@ -76,12 +86,24 @@ namespace ccm
 		return ccm::tgamma<double>(static_cast<double>(num));
 	}
 
+	/**
+	 * \brief Alias for the floating-point overload of ccm::tgamma.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Argument of the gamma function.
+	 * \return The value of the gamma function at num.
+	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T gamma(T num)
 	{
 		return ccm::tgamma(num);
 	}
 
+	/**
+	 * \brief Alias for the integer overload of ccm::tgamma.
+	 * \tparam Integer Integer type of the argument.
+	 * \param num Integer argument of the gamma function.
+	 * \return The value of the gamma function at num as a double.
+	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double gamma(Integer num)
 	{
@@ -89,9 +111,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the gamma function for float.
-	 * \param num Floating-point value.
-	 * \return Gamma function value of num as float.
+	 * \brief Single-precision form of ccm::tgamma.
+	 * \param num Argument of the gamma function.
+	 * \return The value of the gamma function at num as a float.
 	 */
 	constexpr float tgammaf(float num)
 	{
@@ -99,13 +121,17 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the gamma function for long double.
-	 * \param num Floating-point value.
-	 * \return Gamma function value of num as long double.
+	 * \brief Long double form of ccm::tgamma.
+	 * \param num Argument of the gamma function.
+	 * \return The value of the gamma function at num as a long double.
 	 */
 	constexpr long double tgammal(long double num)
 	{
 		return ccm::tgamma<long double>(num);
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm

@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/misc/lgamma.hpp
+ * \ingroup misc
+ * \brief Logarithms of absolute values of the gamma function.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
@@ -19,12 +25,16 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup misc
+	 * \{
+	 */
 
 	/**
 	 * \brief Computes the natural logarithm of the absolute value of the gamma function.
-	 * \tparam T floating-point or integer type
-	 * \param num floating-point or integer value
-	 * \return If no errors occur, the natural logarithm of the absolute value of the gamma function at num is returned.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Argument of the gamma function.
+	 * \return The natural logarithm of the absolute value of ccm::tgamma(num). Nonpositive integers give positive infinity.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T lgamma(T num)
@@ -53,10 +63,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes log-gamma after promoting an integer input to double.
-	 * \tparam Integer Integral type.
-	 * \param num Integer value.
-	 * \return Natural logarithm of |gamma(num)| as double.
+	 * \brief Computes the log of the absolute value of gamma after converting an integer to double.
+	 * \tparam Integer Integer type of the argument.
+	 * \param num Integer argument of the gamma function.
+	 * \return The natural logarithm of the absolute value of ccm::tgamma(num) as a double.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double lgamma(Integer num)
@@ -65,9 +75,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes log-gamma for float.
-	 * \param num Floating-point value.
-	 * \return Natural logarithm of |gamma(num)| as float.
+	 * \brief Single-precision form of ccm::lgamma.
+	 * \param num Argument of the gamma function.
+	 * \return The natural logarithm of the absolute value of ccm::tgamma(num) as a float.
 	 */
 	constexpr float lgammaf(float num)
 	{
@@ -75,13 +85,17 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes log-gamma for long double.
-	 * \param num Floating-point value.
-	 * \return Natural logarithm of |gamma(num)| as long double.
+	 * \brief Long double form of ccm::lgamma.
+	 * \param num Argument of the gamma function.
+	 * \return The natural logarithm of the absolute value of ccm::tgamma(num) as a long double.
 	 */
 	constexpr long double lgammal(long double num)
 	{
 		return ccm::lgamma<long double>(num);
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm

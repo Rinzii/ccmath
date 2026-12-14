@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/fmanip/scalbn.hpp
+ * \ingroup fmanip
+ * \brief Scaling by a power of the floating-point radix.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/support/helpers/internal_ldexp.hpp"
@@ -28,13 +34,17 @@ CCM_DISABLE_MSVC_WARNING(4702) // 4702: unreachable code
 
 namespace ccm
 {
+	/**
+	 * \addtogroup fmanip
+	 * \{
+	 */
 
 	/**
-	 * \brief Multiplies a number by FLT_RADIX raised to a power
-	 * \tparam T Floating-point or integer type.
-	 * \param num Floating-point or integer value.
-	 * \param exp Integer value.
-	 * \return If no errors occur, num multiplied by FLT_RADIX to the power of exp (num×FLT_RADIX^exp) is returned.
+	 * \brief Scales a floating-point value by a power of the radix with an int exponent.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Value to scale.
+	 * \param exp Power of the radix to scale by.
+	 * \return The product of num and the floating-point radix raised to exp.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T scalbn(T num, int exp) noexcept
@@ -57,11 +67,11 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Multiplies a number by FLT_RADIX raised to a power
-	 * \tparam T Floating-point or integer type.
-	 * \param num Floating-point or integer value.
-	 * \param exp Integer value.
-	 * \return If no errors occur, num multiplied by FLT_RADIX to the power of exp (num×FLT_RADIX^exp) is returned.
+	 * \brief Scales a floating-point value by a power of the radix with a long exponent.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Value to scale.
+	 * \param exp Power of the radix to scale by.
+	 * \return The product of num and the floating-point radix raised to exp.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T scalbn(T num, long exp) noexcept
@@ -85,11 +95,11 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Multiplies a number by FLT_RADIX raised to a power
-	 * \tparam Integer Integer type.
-	 * \param num Integer value.
-	 * \param exp Integer value.
-	 * \return If no errors occur, num multiplied by FLT_RADIX to the power of exp (num×FLT_RADIX^exp) is returned as a double.
+	 * \brief Converts an integer to double and scales it with an int exponent.
+	 * \tparam Integer Integer type of the input.
+	 * \param num Integer to convert to double before scaling.
+	 * \param exp Power of the radix to scale by.
+	 * \return The product of the converted value and the floating-point radix raised to exp as a double.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double scalbn(Integer num, int exp) noexcept
@@ -98,11 +108,11 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Multiplies a number by FLT_RADIX raised to a power
-	 * \tparam Integer Integer type.
-	 * \param num Integer value.
-	 * \param exp Integer value.
-	 * \return If no errors occur, num multiplied by FLT_RADIX to the power of exp (num×FLT_RADIX^exp) is returned as a double.
+	 * \brief Converts an integer to double and scales it with a long exponent.
+	 * \tparam Integer Integer type of the input.
+	 * \param num Integer to convert to double before scaling.
+	 * \param exp Power of the radix to scale by.
+	 * \return The product of the converted value and the floating-point radix raised to exp as a double.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double scalbn(Integer num, long exp) noexcept
@@ -110,12 +120,26 @@ namespace ccm
 		return ccm::scalbn<double>(static_cast<double>(num), exp);
 	}
 
+	/**
+	 * \brief Scales a floating-point value by a power of the radix using a long exponent.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Value to scale.
+	 * \param exp Power of the radix to scale by.
+	 * \return The product of num and the floating-point radix raised to exp.
+	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T scalbln(T num, long int exp) noexcept
 	{
 		return ccm::scalbn(num, exp);
 	}
 
+	/**
+	 * \brief Converts an integer to double and scales it using a long exponent.
+	 * \tparam Integer Integer type of the input.
+	 * \param num Integer to convert to double before scaling.
+	 * \param exp Power of the radix to scale by.
+	 * \return The product of the converted value and the floating-point radix raised to exp as a double.
+	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double scalbln(Integer num, long int exp) noexcept
 	{
@@ -123,10 +147,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Multiplies a number by FLT_RADIX raised to a power
-	 * \param num Floating-point value.
-	 * \param exp Integer value.
-	 * \return If no errors occur, num multiplied by FLT_RADIX to the power of exp (num×FLT_RADIX^exp) is returned as a float.
+	 * \brief Single-precision form of ccm::scalbn with an int exponent.
+	 * \param num Value to scale.
+	 * \param exp Power of the radix to scale by.
+	 * \return The product of num and the floating-point radix raised to exp as a float.
 	 */
 	constexpr float scalbnf(float num, int exp) noexcept
 	{
@@ -134,10 +158,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Multiplies a number by FLT_RADIX raised to a power
-	 * \param num Floating-point value.
-	 * \param exp Integer value.
-	 * \return If no errors occur, num multiplied by FLT_RADIX to the power of exp (num×FLT_RADIX^exp) is returned as a float.
+	 * \brief Single-precision form of ccm::scalbn with a long exponent.
+	 * \param num Value to scale.
+	 * \param exp Power of the radix to scale by.
+	 * \return The product of num and the floating-point radix raised to exp as a float.
 	 */
 	constexpr float scalbnf(float num, long exp) noexcept
 	{
@@ -145,10 +169,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Multiplies a number by FLT_RADIX raised to a power
-	 * \param num Floating-point value.
-	 * \param exp Integer value.
-	 * \return If no errors occur, num multiplied by FLT_RADIX to the power of exp (num×FLT_RADIX^exp) is returned as a long double.
+	 * \brief Long double form of ccm::scalbn with an int exponent.
+	 * \param num Value to scale.
+	 * \param exp Power of the radix to scale by.
+	 * \return The product of num and the floating-point radix raised to exp as a long double.
 	 */
 	constexpr long double scalbnl(long double num, int exp) noexcept
 	{
@@ -156,25 +180,41 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Multiplies a number by FLT_RADIX raised to a power
-	 * \param num Floating-point value.
-	 * \param exp Integer value.
-	 * \return If no errors occur, num multiplied by FLT_RADIX to the power of exp (num×FLT_RADIX^exp) is returned as a long double.
+	 * \brief Long double form of ccm::scalbn with a long exponent.
+	 * \param num Value to scale.
+	 * \param exp Power of the radix to scale by.
+	 * \return The product of num and the floating-point radix raised to exp as a long double.
 	 */
 	constexpr long double scalbnl(long double num, long exp) noexcept
 	{
 		return ccm::scalbn<long double>(num, exp);
 	}
 
+	/**
+	 * \brief Single-precision form of ccm::scalbln.
+	 * \param num Value to scale.
+	 * \param exp Power of the radix to scale by.
+	 * \return The product of num and the floating-point radix raised to exp as a float.
+	 */
 	constexpr float scalblnf(float num, long int exp) noexcept
 	{
 		return ccm::scalbln<float>(num, exp);
 	}
 
+	/**
+	 * \brief Long double form of ccm::scalbln.
+	 * \param num Value to scale.
+	 * \param exp Power of the radix to scale by.
+	 * \return The product of num and the floating-point radix raised to exp as a long double.
+	 */
 	constexpr long double scalblnl(long double num, long int exp) noexcept
 	{
 		return ccm::scalbln<long double>(num, exp);
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm
 

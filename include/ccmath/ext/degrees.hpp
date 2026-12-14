@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/ext/degrees.hpp
+ * \ingroup ext
+ * \brief Conversion from radians to degrees.
+ */
+
 #pragma once
 
 #include "ccmath/math/numbers.hpp"
@@ -16,17 +22,25 @@
 
 namespace ccm::ext
 {
+	/**
+	 * \addtogroup ext
+	 * \{
+	 */
 
 	/**
-	 * \brief Converts an angle in radians to degrees.
-	 * \tparam T Floating-point type.
+	 * \brief Converts an angle from radians to degrees.
+	 * \tparam T Floating-point type of the angle.
 	 * \param radians Angle in radians.
-	 * \return Angle in degrees.
+	 * \return The equivalent angle in degrees.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T degrees(T radians) noexcept
 	{
 		return (static_cast<T>(180) * radians) / numbers::pi_v<T>;
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm::ext

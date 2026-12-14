@@ -1,0 +1,27 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::ext::lerp_smooth(T a, T b, T t, T h)
+ * \par Exponential decay
+ * For elapsed time \f$t\f$ and half-life \f$h>0\f$ the value is
+ * \f[ b+(a-b)2^{-t/h}. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::ext::lerp_smooth(T a, T b, T t, T h)
+ * \anchor ccm_ext_lerp_smooth_details
+ * \par Time and half-life
+ * For a fixed target, each half-life halves the remaining distance. For example, a value starting at zero with a target of eight reaches four after one half-life and six after two.
+ *
+ * Use floating-point arguments with a positive half-life. Negative elapsed time increases the distance. Integer division truncates the exponent and unsigned arithmetic can wrap when negating the elapsed time.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/lerp_smooth.hpp>
+ *
+ * static_assert(ccm::ext::lerp_smooth(0.0, 8.0, 0.0, 2.0) == 0.0);
+ * static_assert(ccm::ext::lerp_smooth(0.0, 8.0, 2.0, 2.0) == 4.0);
+ * static_assert(ccm::ext::lerp_smooth(0.0, 8.0, 4.0, 2.0) == 6.0);
+ * \endcode
+ * \see ccm::exp2, ccm::ext::move_towards, [std::exp2 on cppreference](https://cppreference.com/cpp/numeric/math/exp2).
+ */

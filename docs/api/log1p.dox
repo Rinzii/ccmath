@@ -1,0 +1,56 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::log1p(T num)
+ * \par Logarithm of one plus the argument
+ * For \f$x>-1\f$, the result is \f$\ln(1+x)\f$. Near zero the series starts with the increment itself.
+ * \f[ \ln(1+x)=x-\frac{x^2}{2}+\frac{x^3}{3}-\cdots,\qquad |x|<1. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::log1p(T num)
+ * Pass the increment directly. For example, if adding it to 1 rounds back to 1, taking the logarithm of that rounded sum gives zero.
+ *
+ * \anchor ccm_log1p_special_values
+ * \par Special values
+ * Either signed zero retains its sign. An argument of -1 gives negative infinity. Smaller arguments including negative infinity give NaN. Positive infinity gives positive infinity and a quiet NaN gives NaN.
+ *
+ * \par Error handling
+ * The pole at -1 can set errno to ERANGE and raise FE_DIVBYZERO. An argument below -1 can set errno to EDOM and raise FE_INVALID. A tiny result can underflow.
+ *
+ * Runtime reporting depends on the platform and build settings. With strict constexpr errno handling, a pole or domain error prevents constant evaluation.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/expo/log1p.hpp>
+ * #include <ccmath/math/expo/log.hpp>
+ * #include <iostream>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::log1p(0) == 0.0);
+ *
+ *     const double increment = 1e-18;
+ *     std::cout << ccm::log(1.0 + increment) << '\n';
+ *     std::cout << ccm::log1p(increment) << '\n';
+ * }
+ * \endcode
+ * \see ccm::log, ccm::expm1, [std::log1p on cppreference](https://cppreference.com/cpp/numeric/math/log1p).
+ */
+
+/**
+ * \fn double ccm::log1p(Integer num)
+ * The integer is converted to double before evaluation. Large integers can lose precision in the conversion.
+ * \see \ref ccm_log1p_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::log1pf(float num)
+ * \see \ref ccm_log1p_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::log1pl(long double num)
+ * The generic implementation can round the increment to double before evaluation. In particular, an increment just above -1 can round to -1 on a wider format.
+ * \see \ref ccm_log1p_special_values "Special values and errors".
+ */

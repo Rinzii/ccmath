@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <limits>
+#include <type_traits>
 
 TEST(CcmathFmanipTests, ILogbMatchesStdDouble)
 {
@@ -44,6 +45,15 @@ TEST(CcmathFmanipTests, ILogbSpecialValues)
 	EXPECT_EQ(ccm::ilogb(-std::numeric_limits<double>::infinity()), std::ilogb(-std::numeric_limits<double>::infinity()));
 	EXPECT_EQ(ccm::ilogb(0.0), std::ilogb(0.0));
 	EXPECT_EQ(ccm::ilogb(-0.0), std::ilogb(-0.0));
+}
+
+TEST(CcmathFmanipTests, ILogbInteger)
+{
+	static_assert(std::is_same_v<decltype(ccm::ilogb(-12)), int>);
+	static_assert(ccm::ilogb(-12) == 3);
+
+	const auto largest = std::numeric_limits<unsigned long long>::max();
+	EXPECT_EQ(ccm::ilogb(largest), ccm::ilogb(static_cast<double>(largest)));
 }
 
 TEST(CcmathFmanipTests, ILogbTypedAliases)

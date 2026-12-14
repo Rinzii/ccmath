@@ -1,0 +1,56 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::remquo(T x, T y, int * quo)
+ * \par Remainder and quotient bits
+ * For finite \f$x\f$ and finite nonzero \f$y\f$, let \f$n\f$ be the nearest integer to \f$x/y\f$ with ties to even. The remainder \f$r\f$ and stored quotient bits \f$q\f$ satisfy
+ * \f[ r = x - ny, \qquad |q| \equiv |n| \pmod{8}. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::remquo(T x, T y, int * quo)
+ * \anchor ccm_remquo_special_values
+ * \par Quotient bits
+ * Pass a pointer to a writable int. The stored magnitude preserves at least the low three bits of the rounded quotient. A nonzero stored value has the sign of the quotient. For example, dividing 7 by -2 rounds the quotient to -4 and leaves a remainder of -1. For larger quotients the stored value need not be the full quotient.
+ *
+ * \par Special values
+ * A zero remainder keeps the sign of x. With a finite dividend and an infinite divisor the remainder is x and the stored quotient is zero. Either argument being NaN gives NaN.
+ *
+ * \par Error handling
+ * An infinite dividend or a zero divisor gives NaN and may raise FE_INVALID at runtime if neither argument is NaN. Ignore the quotient whenever the remainder is NaN.
+ *
+ * \par Constant evaluation
+ * Declare the quotient inside the constant expression so the call can write to it.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/basic/remquo.hpp>
+ *
+ * constexpr bool check_quotient()
+ * {
+ *     int quotient = 0;
+ *     const double remainder = ccm::remquo(7, -2, &quotient);
+ *     return remainder == -1.0 && quotient == -4;
+ * }
+ *
+ * static_assert(check_quotient());
+ * \endcode
+ * \see ccm::remainder, ccm::fmod, [std::remquo on cppreference](https://cppreference.com/cpp/numeric/math/remquo).
+ */
+
+/**
+ * \fn auto ccm::remquo(Arithmetic1 x, Arithmetic2 y, int * quo)
+ * The dividend and divisor are converted to the result type before computing the quotient. An integral operand is treated as double.
+ * \see \ref ccm_remquo_special_values "Remainder and quotient bits".
+ */
+
+/**
+ * \fn float ccm::remquof(float x, float y, int * quo)
+ * \see \ref ccm_remquo_special_values "Remainder and quotient bits".
+ */
+
+/**
+ * \fn long double ccm::remquol(long double x, long double y, int * quo)
+ * Runtime evaluation converts both operands to double. On wider formats that conversion can change both the remainder and the quotient bits.
+ * \see \ref ccm_remquo_special_values "Remainder and quotient bits".
+ */

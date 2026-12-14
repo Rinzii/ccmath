@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/trig/cos.hpp
+ * \ingroup trig
+ * \brief Cosine of an angle in radians.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
@@ -19,12 +25,16 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup trig
+	 * \{
+	 */
 
 	/**
-	 * \brief Computes the cosine of an angle in radians.
-	 * \tparam T Floating-point type.
+	 * \brief Computes the cosine of an angle.
+	 * \tparam T Floating-point type of the argument and result.
 	 * \param num Angle in radians.
-	 * \return Cosine of num.
+	 * \return The cosine in [-1, 1], or NaN for an infinite angle.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T cos(T num)
@@ -47,10 +57,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the cosine of an integral angle value after promotion to double.
-	 * \tparam Integer Integral type.
+	 * \brief Computes the cosine after converting the argument to double.
+	 * \tparam Integer Integral type of the argument.
 	 * \param num Angle in radians.
-	 * \return Cosine of num as double.
+	 * \return The cosine as a double.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double cos(Integer num)
@@ -59,9 +69,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the cosine of a float angle in radians.
+	 * \brief Single-precision form of ccm::cos.
 	 * \param num Angle in radians.
-	 * \return Cosine as float.
+	 * \return The cosine as a float.
 	 */
 	constexpr float cosf(float num)
 	{
@@ -69,15 +79,17 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the cosine of a long double angle in radians.
+	 * \brief Long double form of ccm::cos.
 	 * \param num Angle in radians.
-	 * \return Cosine as long double.
+	 * \return The cosine as a long double.
 	 */
 	constexpr long double cosl(long double num)
 	{
 		return ccm::cos<long double>(num);
 	}
 
-} // namespace ccm
+	/**
+	 * \}
+	 */
 
-/// \ingroup trig
+} // namespace ccm

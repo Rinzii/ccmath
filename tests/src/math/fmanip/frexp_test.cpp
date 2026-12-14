@@ -15,6 +15,7 @@
 
 #include <cmath>
 #include <limits>
+#include <type_traits>
 
 TEST(CcmathFmanipTests, FrexpBasic)
 {
@@ -46,6 +47,19 @@ TEST(CcmathFmanipTests, FrexpPointerOverloadMatchesStd)
 
 	EXPECT_EQ(ccm_value, std_value);
 	EXPECT_EQ(exp, std_exp);
+}
+
+TEST(CcmathFmanipTests, FrexpInteger)
+{
+	int exp{};
+	static_assert(std::is_same_v<decltype(ccm::frexp(12, &exp)), double>);
+	static_assert(std::is_same_v<decltype(ccm::frexp(12U, exp)), double>);
+
+	EXPECT_EQ(ccm::frexp(-12, &exp), -0.75);
+	EXPECT_EQ(exp, 4);
+
+	EXPECT_EQ(ccm::frexp(1U, exp), 0.5);
+	EXPECT_EQ(exp, 1);
 }
 
 TEST(CcmathFmanipTests, FrexpFloat)

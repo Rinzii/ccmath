@@ -1,0 +1,66 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::tgamma(T num)
+ * \par Gamma function
+ * For \f$x>0\f$ the gamma function is defined by
+ * \f[ \Gamma(x)=\int_0^\infty t^{x-1}e^{-t}\,dt. \f]
+ * The recurrence \f$\Gamma(x+1)=x\Gamma(x)\f$ extends the function to negative nonintegers.
+ */
+#endif
+
+/**
+ * \fn T ccm::tgamma(T num)
+ * For a positive integer n, the gamma function gives the factorial of n - 1. For example, ccm::tgamma(5) gives 24. To compute the logarithm of the magnitude without first forming a potentially overflowing factorial, use ccm::lgamma.
+ *
+ * \anchor ccm_tgamma_special_values
+ * \par Special values
+ * Signed zero gives infinity of the same sign. Negative integers and negative infinity give NaN. Positive infinity gives positive infinity and a quiet NaN gives NaN.
+ *
+ * \par Error handling
+ * At runtime a pole at zero can set errno to ERANGE and raise FE_DIVBYZERO. A negative integer or negative infinity can set errno to EDOM and raise FE_INVALID.
+ *
+ * The result can overflow for large positive arguments or arguments close to zero. Large negative nonintegers can give a subnormal result or signed zero. A range error may set errno to ERANGE and raise FE_OVERFLOW or FE_UNDERFLOW. Reporting depends on the platform and build settings.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/misc/gamma.hpp>
+ * #include <type_traits>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::tgamma(5) == 24.0);
+ *     static_assert(ccm::gamma(5.0) == ccm::tgamma(5.0));
+ *     static_assert(std::is_same_v<decltype(ccm::tgamma(5)), double>);
+ * }
+ * \endcode
+ * \see ccm::lgamma, [std::tgamma on cppreference](https://cppreference.com/cpp/numeric/math/tgamma).
+ */
+
+/**
+ * \fn double ccm::tgamma(Integer num)
+ * The integer is converted to double before evaluation. Large integers can lose precision in the conversion.
+ * \see \ref ccm_tgamma_special_values "Special values and errors".
+ */
+
+/**
+ * \fn T ccm::gamma(T num)
+ * This alias returns ccm::tgamma(num). For the logarithm of the magnitude use ccm::lgamma.
+ * \see \ref ccm_tgamma_special_values "Special values and errors".
+ */
+
+/**
+ * \fn double ccm::gamma(Integer num)
+ * This alias forwards the integer to ccm::tgamma.
+ * \see \ref ccm_tgamma_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::tgammaf(float num)
+ * \see \ref ccm_tgamma_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::tgammal(long double num)
+ * The generic runtime implementation evaluates in double precision. On wider formats constant evaluation can use the extra exponent range of long double.
+ * \see \ref ccm_tgamma_special_values "Special values and errors".
+ */

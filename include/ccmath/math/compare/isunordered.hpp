@@ -8,54 +8,69 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/compare/isunordered.hpp
+ * \ingroup compare
+ * \brief Detection of unordered comparisons.
+ */
+
 #pragma once
 
+#include "ccmath/__internal/support/cmath_result.hpp"
 #include "ccmath/math/compare/__isunordered/kernel.hpp"
 
 #include <type_traits>
 
 namespace ccm
 {
+	/**
+	 * \addtogroup compare
+	 * \{
+	 */
 
 	/**
-	 * \brief Checks if the given number is unordered, that is, one or both are NaN and thus cannot be meaningfully compared with each other.
-	 * \tparam T The type of the number.
-	 * \param x A floating-point or integer value
-	 * \param y A floating-point or integer value
-	 * \return true if either x or y is NaN, false otherwise.
+	 * \brief Tests whether either operand is a NaN.
+	 * \tparam T Floating-point type of both operands.
+	 * \param x Left operand.
+	 * \param y Right operand.
+	 * \return true if x or y is a NaN, false otherwise.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr bool isunordered(T x, T y) noexcept
 	{
 		return _internal::gen::isunordered_gen(x, y);
 	}
 
 	/**
-	 * \brief Checks if the given number is unordered, that is, one or both are NaN and thus cannot be meaningfully compared with each other.
-	 * \tparam Integer The type of the integer.
-	 * \return false, as all integers are ordered.
+	 * \brief Tests two integers for an unordered comparison.
+	 * \tparam Integer Integer type of both operands.
+	 * \param x Left integer operand.
+	 * \param y Right integer operand.
+	 * \return false because any two integers are ordered.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
-	constexpr bool isunordered(Integer /* x */, Integer /* y */) noexcept
+	constexpr bool isunordered([[maybe_unused]] Integer x, [[maybe_unused]] Integer y) noexcept
 	{
 		return false; // All integers are ordered
 	}
 
 	/**
-	 * \brief Checks if the given number is unordered, that is, one or both are NaN and thus cannot be meaningfully compared with each other.
-	 * \tparam T Type of the left-hand side.
-	 * \tparam U Type of the right-hand side.
-	 * \param x Value of the left-hand side of the comparison.
-	 * \param y Value of the right-hand side of the comparison.
-	 * \return true if either x or y is NaN, false otherwise.
+	 * \brief Tests arithmetic operands for an unordered comparison.
+	 * \tparam T Arithmetic type of x.
+	 * \tparam U Arithmetic type of y.
+	 * \param x Left operand.
+	 * \param y Right operand.
+	 * \return true if either operand is a NaN after conversion to the common type.
 	 */
-	template <typename T, typename U>
+	template <typename T, typename U, _internal::support::enable_if_arithmetic_t<T, U> = true>
 	constexpr bool isunordered(T x, U y) noexcept
 	{
-		using shared_type = std::common_type_t<T, U>;
-		return static_cast<shared_type>(isunordered<shared_type>(static_cast<shared_type>(x), static_cast<shared_type>(y)));
+		using shared_type = _internal::support::cmath_result_t<T, U>;
+		return ccm::isunordered(static_cast<shared_type>(x), static_cast<shared_type>(y));
 	}
 
-} // namespace ccm
+	/**
+	 * \}
+	 */
 
-/// \ingroup compare
+} // namespace ccm

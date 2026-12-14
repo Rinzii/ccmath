@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "ccmath/__internal/support/cmath_result.hpp"
 #include "ccmath/__internal/support/fenv/rounding_mode.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/power/__pow/builtin.hpp"
@@ -23,34 +24,6 @@
 #include "ccmath/math/power/__pow/policy.hpp"
 
 #include <type_traits>
-
-/**
- * \cond CCMATH_INTERNAL
- */
-namespace ccm::_internal::detail
-{
-
-	template <typename T>
-	using cmath_pow_argument_t = std::conditional_t<std::is_integral_v<std::remove_cv_t<T>>, double, std::remove_cv_t<T>>;
-
-	template <typename T, typename U>
-	struct cmath_pow_result
-	{
-		using left_type	 = cmath_pow_argument_t<T>;
-		using right_type = cmath_pow_argument_t<U>;
-
-		using type = std::conditional_t<std::is_same_v<left_type, long double> || std::is_same_v<right_type, long double>, long double,
-										std::conditional_t<std::is_same_v<left_type, double> || std::is_same_v<right_type, double>, double, float>>;
-	};
-
-	template <typename T, typename U>
-	using cmath_pow_result_t = typename cmath_pow_result<T, U>::type;
-
-} // namespace ccm::_internal::detail
-
-/**
- * \endcond
- */
 
 namespace ccm
 {
@@ -106,15 +79,12 @@ namespace ccm
 	 * \tparam Arithmetic2 Arithmetic type of the exponent.
 	 * \param base Integer or floating-point base.
 	 * \param exp Integer or floating-point exponent.
-	 * \return The power as long double if either argument is long double, or as double otherwise.
+	 * \return The power in the common floating-point type.
 	 */
-	template <typename Arithmetic1, typename Arithmetic2,
-			  std::enable_if_t<std::is_arithmetic_v<Arithmetic1> && std::is_arithmetic_v<Arithmetic2> &&
-								   !(std::is_floating_point_v<Arithmetic1> && std::is_same_v<std::remove_cv_t<Arithmetic1>, std::remove_cv_t<Arithmetic2>>),
-							   bool> = true>
-	constexpr auto pow(Arithmetic1 base, Arithmetic2 exp)
+	template <typename Arithmetic1, typename Arithmetic2, _internal::support::enable_if_arithmetic_t<Arithmetic1, Arithmetic2> = true>
+	constexpr auto pow(Arithmetic1 base, Arithmetic2 exp) -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>
 	{
-		using result_type = _internal::detail::cmath_pow_result_t<Arithmetic1, Arithmetic2>;
+		using result_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
 		return ccm::pow<result_type>(static_cast<result_type>(base), static_cast<result_type>(exp));
 	}
 

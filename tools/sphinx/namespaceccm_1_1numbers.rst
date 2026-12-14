@@ -1,5 +1,10 @@
 Mathematical constants
 ======================
 
-.. doxygennamespace:: ccm::numbers
+.. cpp:namespace:: ccm::numbers
+
+.. doxygengroup:: numbers
+   :desc-only:
+
+.. doxygengroup:: numbers
    :content-only:

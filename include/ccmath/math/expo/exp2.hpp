@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/expo/exp2.hpp
+ * \ingroup expo
+ * \brief Powers of two.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/predef/has_const_builtin.hpp"
@@ -25,12 +31,16 @@ CCM_DISABLE_MSVC_WARNING(4702) // 4702: unreachable code
 
 namespace ccm
 {
+	/**
+	 * \addtogroup expo
+	 * \{
+	 */
 
 	/**
-	 * \brief Returns 2 raised to the given power (2^x)
-	 * \tparam T Floating-point or integer type
-	 * \param num Floating-point or integer value
-	 * \return If no errors occur, the base-2 exponential of num (2^num) is returned.
+	 * \brief Raises two to a real exponent.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Exponent.
+	 * \return Two raised to num.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T exp2(T num)
@@ -53,10 +63,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Returns 2 raised to the given power (2^x)
-	 * \tparam Integer Integer type
-	 * \param num Integer value
-	 * \return If no errors occur, the base-2 exponential of num (2^num) is returned as a double.
+	 * \brief Raises two to an integer exponent converted to double.
+	 * \tparam Integer Integer type of the argument.
+	 * \param num Integer exponent.
+	 * \return Two raised to num as a double.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double exp2(Integer num)
@@ -65,9 +75,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Returns 2 raised to the given power (2^x)
-	 * \param num Floating-point value
-	 * \return If no errors occur, the base-2 exponential of num (2^num) is returned as a float.
+	 * \brief Single-precision form of ccm::exp2.
+	 * \param num Exponent.
+	 * \return Two raised to num as a float.
 	 */
 	constexpr float exp2f(float num)
 	{
@@ -75,14 +85,18 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Returns 2 raised to the given power (2^x)
-	 * \param num Floating-point value
-	 * \return If no errors occur, the base-2 exponential of num (2^num) is returned as a double.
+	 * \brief Long double form of ccm::exp2.
+	 * \param num Exponent.
+	 * \return Two raised to num as a long double.
 	 */
 	constexpr long double exp2l(long double num)
 	{
 		return ccm::exp2<long double>(num);
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm
 

@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/compare/signbit.hpp
+ * \ingroup compare
+ * \brief Sign tests for floating-point numbers and integers.
+ */
+
 #pragma once
 
 #include "ccmath/math/compare/__signbit/kernel.hpp"
@@ -16,19 +22,16 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup compare
+	 * \{
+	 */
 
 	/**
-	 * \brief Detects the sign bit of zeroes, infinities, and NaNs.
-	 * \tparam T A floating-point type.
-	 * \param num A floating-point number.
-	 * \return true if \p x is negative, false otherwise.
-	 *
-	 * \note This function has multiple implementations based on the compiler and the version of the compiler used.
-	 * With nearly all implementations, this function is fully constexpr and will return
-	 * the same values as std::signbit along with being static_assert-able.
-	 *
-	 * \warning ccm::signbit may fail
-	 * to compile if you are not using the cmake build for ccmath or do not have access to __builtin_bit_cast.
+	 * \brief Reads the sign bit of a floating-point value.
+	 * \tparam T Floating-point type of the argument.
+	 * \param num Value whose sign is tested.
+	 * \return true if the sign bit is set, including for negative zero.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr bool signbit(T num) noexcept
@@ -37,12 +40,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Detects the sign bit of a number.
-	 * \tparam Integer An integral type.
-	 * \param num An integral number.
-	 * \return true if \p x is negative, false otherwise.
-	 *
-	 * \note This function is constexpr and will return the same values as std::signbit along with being static_assert-able.
+	 * \brief Tests whether a signed integer is negative.
+	 * \tparam Integer Signed integer type.
+	 * \param num Integer to test.
+	 * \return true if num is less than zero, false otherwise.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer> && std::is_signed_v<Integer>, bool> = true>
 	constexpr bool signbit(Integer num) noexcept
@@ -52,17 +53,20 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Detects the sign bit of a number.
-	 * \tparam Integer An integral type.
-	 * \return false as an unsigned number can't be negative.
-	 *
-	 * \note This function is constexpr and will return the same values as std::signbit along with being static_assert-able.
+	 * \brief Tests the sign of an unsigned integer.
+	 * \tparam Unsigned Unsigned integer type.
+	 * \param num Integer to test.
+	 * \return false for every unsigned integer.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer> && !std::is_signed_v<Integer>, bool> = true>
-	constexpr bool signbit(Integer /* num */) noexcept
+	template <typename Unsigned, std::enable_if_t<std::is_integral_v<Unsigned> && !std::is_signed_v<Unsigned>, bool> = true>
+	constexpr bool signbit([[maybe_unused]] Unsigned num) noexcept
 	{
 		// If the number is unsigned, then it can't be negative.
 		return false;
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm

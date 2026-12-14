@@ -1,0 +1,34 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::ext::unlerp(T start, T end, T value)
+ * \par Interpolation parameter
+ * For distinct endpoints \f$a\f$ and \f$b\f$, the parameter at \f$x\f$ is
+ * \f[ t=\frac{x-a}{b-a}. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::ext::unlerp(T start, T end, T value)
+ * \anchor ccm_ext_unlerp_details
+ * \par Endpoints and extrapolation
+ * The first endpoint corresponds to zero and the second to one. Reversing the endpoints reverses this mapping. Values outside the interval give parameters below zero or above one. Use ccm::ext::normalize to clamp the parameter.
+ *
+ * If the computed interval length is zero, the result is zero even when value is a quiet NaN.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/unlerp.hpp>
+ *
+ * static_assert(ccm::ext::unlerp(4.0, 12.0, 6.0) == 0.25);
+ * static_assert(ccm::ext::unlerp(4.0, 12.0, 2.0) == -0.25);
+ * static_assert(ccm::ext::unlerp(4.0, 4.0, 6.0) == 0.0);
+ * static_assert(ccm::ext::unsafe::unlerp(12.0, 4.0, 6.0) == 0.75);
+ * \endcode
+ * \see ccm::ext::inverse_lerp, ccm::ext::unsafe::unlerp, ccm::lerp, [std::lerp on cppreference](https://cppreference.com/cpp/numeric/lerp).
+ */
+
+/**
+ * \fn T ccm::ext::unsafe::unlerp(T start, T end, T value)
+ * Use distinct endpoints. A zero interval length can give infinity or NaN on IEEE systems.
+ * \see \ref ccm_ext_unlerp_details "Endpoints and extrapolation".
+ */

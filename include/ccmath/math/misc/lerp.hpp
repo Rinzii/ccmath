@@ -8,24 +8,35 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/misc/lerp.hpp
+ * \ingroup misc
+ * \brief Linear interpolation and extrapolation.
+ */
+
 #pragma once
 
+#include "ccmath/__internal/support/cmath_result.hpp"
 #include "ccmath/math/compare/__isnan/kernel.hpp"
 
 #include <type_traits>
 
 namespace ccm
 {
+	/**
+	 * \addtogroup misc
+	 * \{
+	 */
 
 	/**
-	 * \brief Performs linear interpolation between a and b using t.
-	 * \tparam T Arithmetic type.
-	 * \param a Start value.
-	 * \param b End value.
-	 * \param t Interpolation factor.
-	 * \return Interpolated value equivalent to a + t * (b - a) with stability handling for edge cases.
+	 * \brief Interpolates linearly between two floating-point values.
+	 * \tparam T Floating-point type of the arguments and result.
+	 * \param a Value at t = 0.
+	 * \param b Value at t = 1.
+	 * \param t Interpolation factor. Values outside [0, 1] extrapolate.
+	 * \return The interpolated or extrapolated value at t.
 	 */
-	template <typename T>
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T lerp(T a, T b, T t) noexcept
 	{
 		if (_internal::gen::isnan_gen(a) || _internal::gen::isnan_gen(b) || _internal::gen::isnan_gen(t))
@@ -53,31 +64,29 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Performs linear interpolation after promoting arguments to a common arithmetic type.
+	 * \brief Interpolates after converting all arguments to a common floating-point type.
 	 * \tparam T Arithmetic type of a.
 	 * \tparam U Arithmetic type of b.
 	 * \tparam V Arithmetic type of t.
-	 * \param a Start value.
-	 * \param b End value.
-	 * \param t Interpolation factor.
-	 * \return Interpolated value in the common type of T, U, and V.
+	 * \param a Value at t = 0.
+	 * \param b Value at t = 1.
+	 * \param t Interpolation factor. Values outside [0, 1] extrapolate.
+	 * \return The value at t in the common floating-point type.
 	 */
-	template <typename T, typename U, typename V>
-	constexpr auto lerp(T a, U b, V t) noexcept
-		-> std::enable_if_t<std::is_arithmetic_v<T> && std::is_arithmetic_v<U> && std::is_arithmetic_v<V> && !(std::is_same_v<T, U> && std::is_same_v<T, V>),
-							std::common_type_t<T, U, V>>
+	template <typename T, typename U, typename V, _internal::support::enable_if_arithmetic_t<T, U, V> = true>
+	constexpr auto lerp(T a, U b, V t) noexcept -> _internal::support::cmath_result_t<T, U, V>
 	{
-		using result_type = std::common_type_t<T, U, V>;
+		using result_type = _internal::support::cmath_result_t<T, U, V>;
 		return lerp(static_cast<result_type>(a), static_cast<result_type>(b), static_cast<result_type>(t));
 	}
 
 	/**
-	 * \brief Deprecated fallback implementation of linear interpolation.
-	 * \tparam T Arithmetic type.
-	 * \param a Start value.
-	 * \param b End value.
-	 * \param t Interpolation factor.
-	 * \return Interpolated value from the previous implementation.
+	 * \brief Interpolates using the original CCMath implementation.
+	 * \tparam T Arithmetic type of the arguments and result.
+	 * \param a Value at t = 0.
+	 * \param b Value at t = 1.
+	 * \param t Interpolation factor. Values outside [0, 1] extrapolate.
+	 * \return The value at t in the argument type.
 	 * \deprecated Use ccm::lerp instead.
 	 */
 	template <typename T>
@@ -103,5 +112,9 @@ namespace ccm
 
 		return x < b ? x : b;
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm

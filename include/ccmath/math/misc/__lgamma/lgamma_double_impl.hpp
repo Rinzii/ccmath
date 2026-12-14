@@ -107,19 +107,6 @@ namespace ccm::_internal::impl
 
 		if (CCM_UNLIKELY(xbits.is_inf()))
 		{
-			if (xbits.is_neg() && !support::is_constant_evaluated())
-			{
-				support::fenv::raise_except_if_required(CCM_FE_INVALID);
-				support::fenv::set_errno_if_required(EDOM);
-			}
-
-			return fp_bits::inf().get_val();
-		}
-
-		if (CCM_UNLIKELY(xbits.is_zero()))
-		{
-			support::fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
-			support::fenv::set_errno_if_required(ERANGE);
 			return fp_bits::inf().get_val();
 		}
 
@@ -135,12 +122,12 @@ namespace ccm::_internal::impl
 			return x * (gen::log_gen(x) - 1.0);
 		}
 
-		if (CCM_UNLIKELY(detail::is_integer(x)))
+		if (CCM_UNLIKELY(xbits.is_zero() || detail::is_integer(x)))
 		{
 			if (x <= 0.0)
 			{
-				support::fenv::raise_except_if_required(CCM_FE_INVALID);
-				support::fenv::set_errno_if_required(EDOM);
+				support::fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
+				support::fenv::set_errno_if_required(ERANGE);
 				return fp_bits::inf().get_val();
 			}
 

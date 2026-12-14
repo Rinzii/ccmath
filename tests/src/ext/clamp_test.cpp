@@ -25,3 +25,11 @@ TEST(CcmathExtClampTest, Smoke)
 	EXPECT_DOUBLE_EQ((ccm::ext::clamp(1.5f, 0.0f, 1.0f)), 1.0f);
 	EXPECT_EQ((ccm::ext::clamp<int>(3, 0, 10)), 3);
 }
+
+TEST(CcmathExtClampTest, ComparesAllArgumentsInTheirCommonType)
+{
+	static_assert(ccm::ext::clamp(2, 0, 1.5) == 1.5);
+	static_assert(ccm::ext::clamp(-1, 0U, 1.5) == 0.0);
+
+	EXPECT_DOUBLE_EQ(ccm::ext::clamp(-1, 0U, 1.5), 0.0);
+}

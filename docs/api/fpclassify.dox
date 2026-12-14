@@ -1,0 +1,31 @@
+/**
+ * \fn int ccm::fpclassify(T num)
+ * \anchor ccm_fpclassify_special_values
+ * \par Return values
+ * The sign does not affect the category. Compare the result with the macros from the system math header because their integer values depend on the platform.
+ *
+ * | Category | Values |
+ * |----------|--------|
+ * | FP_ZERO | +0 and -0 |
+ * | FP_SUBNORMAL | Nonzero finite values smaller in magnitude than the smallest normal value |
+ * | FP_NORMAL | All other finite nonzero values |
+ * | FP_INFINITE | Positive and negative infinity |
+ * | FP_NAN | NaNs of either sign |
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/compare/fpclassify.hpp>
+ * #include <cmath>
+ * #include <limits>
+ *
+ * static_assert(ccm::fpclassify(-0.0) == FP_ZERO);
+ * static_assert(ccm::fpclassify(std::numeric_limits<float>::min()) == FP_NORMAL);
+ * static_assert(ccm::fpclassify(std::numeric_limits<float>::infinity()) == FP_INFINITE);
+ * \endcode
+ * \see ccm::isfinite, ccm::isnormal, ccm::isinf, ccm::isnan, [std::fpclassify on cppreference](https://cppreference.com/cpp/numeric/math/fpclassify).
+ */
+
+/**
+ * \fn int ccm::fpclassify(Integer num)
+ * \see \ref ccm_fpclassify_special_values "Return values".
+ */

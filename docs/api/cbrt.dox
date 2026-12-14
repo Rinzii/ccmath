@@ -1,0 +1,46 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::cbrt(T num)
+ * \par Real cube roots
+ * Every real number has one real cube root. For positive \f$x\f$,
+ * \f[ \sqrt[3]{-x}=-\sqrt[3]{x}. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::cbrt(T num)
+ * \anchor ccm_cbrt_special_values
+ * \par Special values
+ * Both signed zeros and both infinities keep their signs. A NaN gives NaN.
+ *
+ * \par Error handling
+ * Negative inputs are in the domain. For example, the cube root of -8 is -2. Passing -8 and an approximation to one third to ccm::pow gives NaN because the exponent is nonintegral.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/power/cbrt.hpp>
+ * #include <type_traits>
+ *
+ * static_assert(ccm::cbrt(-8.0) == -2.0);
+ * static_assert(ccm::cbrt(8) == 2.0);
+ * static_assert(std::is_same_v<decltype(ccm::cbrt(8)), double>);
+ * \endcode
+ * \see ccm::pow, ccm::sqrt, [std::cbrt on cppreference](https://cppreference.com/cpp/numeric/math/cbrt).
+ */
+
+/**
+ * \fn double ccm::cbrt(Integer num)
+ * Converting a large integer to double can round the input before the root is taken.
+ * \see \ref ccm_cbrt_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::cbrtf(float num)
+ * \see \ref ccm_cbrt_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::cbrtl(long double num)
+ * Constant evaluation and the generic runtime implementation evaluate the cube root in double precision. A wider input can lose precision or range.
+ * \see \ref ccm_cbrt_special_values "Special values and errors".
+ */

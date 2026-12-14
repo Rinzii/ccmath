@@ -13,6 +13,29 @@
 #include <ccmath/ext/is_power_of_two.hpp>
 
 #include <limits>
+#include <type_traits>
+
+namespace
+{
+	template <typename T, typename = void>
+	struct IsPowerOfTwoAccepts : std::false_type
+	{};
+
+	template <typename T>
+	struct IsPowerOfTwoAccepts<T, std::void_t<decltype(ccm::ext::is_power_of_two(T{}))>> : std::true_type
+	{};
+} // namespace
+
+TEST(CcmathExtIsPowerOfTwoTest, AcceptsIntegersExceptBool)
+{
+	static_assert(IsPowerOfTwoAccepts<int>::value);
+	static_assert(!IsPowerOfTwoAccepts<double>::value);
+	static_assert(!IsPowerOfTwoAccepts<bool>::value);
+
+	static_assert(ccm::ext::is_power_of_two(static_cast<unsigned char>(128)));
+	static_assert(!ccm::ext::is_power_of_two(static_cast<signed char>(-8)));
+	static_assert(ccm::ext::ispow2(static_cast<char16_t>(32)));
+}
 
 TEST(CcmathExtIsPowerOfTwoTest, Smoke)
 {

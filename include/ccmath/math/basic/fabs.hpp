@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/basic/fabs.hpp
+ * \ingroup basic
+ * \brief Absolute values of floating-point numbers and integers.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/config/type_support.hpp" // IWYU pragma: keep
@@ -22,12 +28,16 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup basic
+	 * \{
+	 */
 
 	/**
-	 * \brief Computes the absolute value of a number.
-	 * \tparam T Numeric type.
-	 * \param num Floating-point or integer value.
-	 * \return If successful, returns the absolute value of arg (|arg|). The value returned is exact and does not depend on any rounding modes.
+	 * \brief Computes the absolute value of a floating-point number.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Floating-point value.
+	 * \return The magnitude of num, with either signed zero mapped to +0.
 	 */
 	template <typename T>
 	constexpr auto abs(T num) -> std::enable_if_t<std::is_floating_point_v<T> && std::is_signed_v<T>, T>
@@ -48,9 +58,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the absolute value of a number.
-	 * \param num Integer value. Types narrower than int arrive here by integral promotion.
-	 * \return The absolute value of num. The behavior is undefined if the result cannot be represented.
+	 * \brief Computes the absolute value of an int.
+	 * \param num Integer value after any integral promotion.
+	 * \return The magnitude of num. The behavior is undefined if it does not fit in int.
 	 */
 	constexpr int abs(int num)
 	{
@@ -58,9 +68,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the absolute value of a number.
+	 * \brief Computes the absolute value of a long.
 	 * \param num Integer value.
-	 * \return The absolute value of num. The behavior is undefined if the result cannot be represented.
+	 * \return The magnitude of num. The behavior is undefined if it does not fit in long.
 	 */
 	constexpr long abs(long num)
 	{
@@ -68,9 +78,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the absolute value of a number.
+	 * \brief Computes the absolute value of a long long.
 	 * \param num Integer value.
-	 * \return The absolute value of num. The behavior is undefined if the result cannot be represented.
+	 * \return The magnitude of num. The behavior is undefined if it does not fit in long long.
 	 */
 	constexpr long long abs(long long num)
 	{
@@ -80,13 +90,14 @@ namespace ccm
 #ifdef CCM_CONFIG_NONSTANDARD_EXTENSIONS
 
 	/**
-	 * \brief Non-standard extension. Returns an unsigned value unchanged where the standard makes the call ill-formed.
-	 * \tparam T Unsigned integer type that integral promotion does not convert to int.
+	 * \brief Accepts unsigned integers when nonstandard extensions are enabled.
+	 * \tparam Unsigned Unsigned integer type that does not promote to int.
 	 * \param num Unsigned value.
-	 * \return num unchanged.
+	 * \return The value of num unchanged.
 	 */
-	template <typename T>
-	constexpr auto abs(T num) -> std::enable_if_t<_internal::support::traits::is_unsigned_integer_v<T> && !std::is_same_v<decltype(+num), int>, T>
+	template <typename Unsigned>
+	constexpr auto abs(Unsigned num)
+		-> std::enable_if_t<_internal::support::traits::is_unsigned_integer_v<Unsigned> && !std::is_same_v<decltype(+num), int>, Unsigned>
 	{
 		return num;
 	}
@@ -94,9 +105,9 @@ namespace ccm
 	#ifdef CCM_TYPES_HAS_INT128
 
 	/**
-	 * \brief Non-standard extension. Computes the absolute value of a 128-bit integer.
+	 * \brief Computes the absolute value of a signed 128-bit integer when supported.
 	 * \param num Integer value.
-	 * \return The absolute value of num. The behavior is undefined if the result cannot be represented.
+	 * \return The magnitude of num. The behavior is undefined if it does not fit in the signed type.
 	 */
 	constexpr _internal::types::int128_t abs(_internal::types::int128_t num)
 	{
@@ -108,10 +119,10 @@ namespace ccm
 #endif
 
 	/**
-	 * \brief Computes the absolute value of a number.
-	 * \tparam T Floating-point type.
+	 * \brief Computes the absolute value of a floating-point number.
+	 * \tparam T Floating-point type of the argument and result.
 	 * \param num Floating-point value.
-	 * \return If successful, returns the absolute value of arg (|arg|). The value returned is exact and does not depend on any rounding modes.
+	 * \return The magnitude of num in the original type.
 	 */
 	template <typename T>
 	constexpr auto fabs(T num) -> std::enable_if_t<std::is_floating_point_v<T>, T>
@@ -120,10 +131,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the absolute value of a number.
-	 * \tparam Integer Integer type.
+	 * \brief Converts an integer to double before taking its absolute value.
+	 * \tparam Integer Type of the integer argument.
 	 * \param num Integer value.
-	 * \return If successful, returns the absolute value of arg (|arg|). The value returned is exact and does not depend on any rounding modes.
+	 * \return The magnitude of the converted value as a double.
 	 */
 	template <typename Integer>
 	constexpr auto fabs(Integer num) -> std::enable_if_t<std::is_integral_v<Integer>, double>
@@ -132,9 +143,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the absolute value of a number.
+	 * \brief Single-precision form of ccm::fabs.
 	 * \param num Floating-point value.
-	 * \return If successful, returns the absolute value of arg (|arg|). The value returned is exact and does not depend on any rounding modes.
+	 * \return The magnitude of num as a float.
 	 */
 	constexpr float fabsf(float num)
 	{
@@ -142,9 +153,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the absolute value of a number.
+	 * \brief Long double form of ccm::fabs.
 	 * \param num Floating-point value.
-	 * \return If successful, returns the absolute value of arg (|arg|). The value returned is exact and does not depend on any rounding modes.
+	 * \return The magnitude of num as a long double.
 	 */
 	constexpr long double fabsl(long double num)
 	{
@@ -152,9 +163,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the absolute value of a number.
+	 * \brief Long integer form of ccm::abs.
 	 * \param num Integer value.
-	 * \return If successful, returns the absolute value of arg (|arg|). The value returned is exact and does not depend on any rounding modes.
+	 * \return The magnitude of num. The behavior is undefined if it does not fit in long.
 	 */
 	constexpr long labs(long num)
 	{
@@ -162,15 +173,17 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the absolute value of a number.
+	 * \brief Long long integer form of ccm::abs.
 	 * \param num Integer value.
-	 * \return If successful, returns the absolute value of arg (|arg|). The value returned is exact and does not depend on any rounding modes.
+	 * \return The magnitude of num. The behavior is undefined if it does not fit in long long.
 	 */
 	constexpr long long llabs(long long num)
 	{
 		return ccm::abs(num);
 	}
 
-} // namespace ccm
+	/**
+	 * \}
+	 */
 
-/// \ingroup basic
+} // namespace ccm

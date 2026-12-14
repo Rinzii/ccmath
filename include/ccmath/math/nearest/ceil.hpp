@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/nearest/ceil.hpp
+ * \ingroup nearest
+ * \brief Rounding toward positive infinity.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
@@ -22,12 +28,16 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup nearest
+	 * \{
+	 */
 
 	/**
-	 * \brief Computes the smallest integer value not less than num.
-	 * \tparam T The type of the number.
-	 * \param num A floating-point or integer value.
-	 * \return The smallest integer value not less than num.
+	 * \brief Rounds toward positive infinity.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Value to round.
+	 * \return The least integer greater than or equal to num, in floating-point format.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T ceil(T num) noexcept
@@ -64,10 +74,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Returns the ceiling of an integer input after conversion to double.
-	 * \tparam Integer Integral type.
+	 * \brief Converts an integer to double.
+	 * \tparam Integer Integral type of the argument.
 	 * \param num Integer value.
-	 * \return num converted to double.
+	 * \return The value of num as a double.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double ceil(Integer num) noexcept
@@ -76,9 +86,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the ceiling of a float value.
-	 * \param num Floating-point value.
-	 * \return Smallest integer value not less than num, as float.
+	 * \brief Single-precision form of ccm::ceil.
+	 * \param num Value to round.
+	 * \return The ceiling as a float.
 	 */
 	constexpr float ceilf(float num) noexcept
 	{
@@ -86,15 +96,17 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the ceiling of a double value.
-	 * \param num Floating-point value.
-	 * \return Smallest integer value not less than num, as double.
+	 * \brief Long double form of ccm::ceil.
+	 * \param num Value to round.
+	 * \return The ceiling as a long double.
 	 */
 	constexpr long double ceill(long double num) noexcept
 	{
 		return ccm::ceil<long double>(num);
 	}
 
-} // namespace ccm
+	/**
+	 * \}
+	 */
 
-/// \ingroup nearest
+} // namespace ccm

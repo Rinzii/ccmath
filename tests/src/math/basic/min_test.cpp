@@ -16,11 +16,17 @@
 
 #include <cmath>
 #include <limits>
+#include <type_traits>
 
 TEST(CcmathBasicTests, Min)
 {
 	// Verify that ccm::min works with static_assert
 	static_assert(ccm::min(1, 2) == 1, "min has failed testing that it is static_assert-able!");
+	static_assert(std::is_same_v<decltype(ccm::min(2, 1.5F)), float>);
+	static_assert(std::is_same_v<decltype(ccm::fmin(2, 1.5F)), double>);
+	static_assert(std::is_same_v<decltype(ccm::fmin(1, 2)), double>);
+	static_assert(ccm::min(2, 1.5) == 1.5);
+	static_assert(ccm::fmin(16777217, 16777218.0F) == 16777217.0);
 
 	// Test the ccm::abs function against std::abs
 	ccm::test::ExpectSameAsStd(ccm::min(1, 2), std::min(1, 2));

@@ -8,8 +8,15 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/power/hypot.hpp
+ * \ingroup power
+ * \brief Euclidean length in two or three dimensions.
+ */
+
 #pragma once
 
+#include "ccmath/__internal/support/cmath_result.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/power/__hypot/builtin.hpp"
 #include "ccmath/math/power/__hypot/kernel.hpp"
@@ -19,15 +26,17 @@
 
 namespace ccm
 {
-	/// \addtogroup power
-	/// \{
+	/**
+	 * \addtogroup power
+	 * \{
+	 */
 
 	/**
-	 * \brief Computes the length of the hypotenuse from two coordinates.
-	 * \tparam T Floating-point type.
-	 * \param x First value.
-	 * \param y Second value.
-	 * \return sqrt(x*x + y*y) computed with scaling behavior suitable for floating-point range.
+	 * \brief Computes the distance from the origin to a point in the plane.
+	 * \tparam T Floating-point type of both coordinates and the result.
+	 * \param x First coordinate.
+	 * \param y Second coordinate.
+	 * \return The square root of the sum of the squared coordinates.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T hypot(T x, T y) noexcept
@@ -54,6 +63,24 @@ namespace ccm
 		return reference;
 	}
 
+	/**
+	 * \brief Computes a planar distance after conversion to a common floating-point type.
+	 * \tparam Arithmetic1 Arithmetic type of x.
+	 * \tparam Arithmetic2 Arithmetic type of y.
+	 * \param x First coordinate.
+	 * \param y Second coordinate.
+	 * \return The length in the common floating-point type.
+	 */
+	template <typename Arithmetic1, typename Arithmetic2, _internal::support::enable_if_arithmetic_t<Arithmetic1, Arithmetic2> = true>
+	constexpr auto hypot(Arithmetic1 x, Arithmetic2 y) noexcept -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>
+	{
+		using shared_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
+		return ccm::hypot(static_cast<shared_type>(x), static_cast<shared_type>(y));
+	}
+
+	/**
+	 * \cond CCMATH_INTERNAL
+	 */
 	namespace _internal::impl
 	{
 		template <typename T>
@@ -77,40 +104,68 @@ namespace ccm
 	} // namespace _internal::impl
 
 	/**
-	 * \brief Computes the length of the three-dimensional hypotenuse.
-	 * \param x First value.
-	 * \param y Second value.
-	 * \param z Third value.
-	 * \return sqrt(x*x + y*y + z*z) computed with the same scaling behavior as the 2-argument overload.
+	 * \endcond
+	 */
+
+	/**
+	 * \brief Computes the distance from the origin to a point in three dimensions.
+	 * \param x First coordinate.
+	 * \param y Second coordinate.
+	 * \param z Third coordinate.
+	 * \return The Euclidean length as a float.
 	 */
 	constexpr float hypot(float x, float y, float z) noexcept
 	{
 		return _internal::impl::hypot3(x, y, z);
 	}
 
+	/**
+	 * \brief Computes the distance from the origin to a point in three dimensions.
+	 * \param x First coordinate.
+	 * \param y Second coordinate.
+	 * \param z Third coordinate.
+	 * \return The Euclidean length as a double.
+	 */
 	constexpr double hypot(double x, double y, double z) noexcept
 	{
 		return _internal::impl::hypot3(x, y, z);
 	}
 
+	/**
+	 * \brief Computes the distance from the origin to a point in three dimensions.
+	 * \param x First coordinate.
+	 * \param y Second coordinate.
+	 * \param z Third coordinate.
+	 * \return The Euclidean length as a long double.
+	 */
 	constexpr long double hypot(long double x, long double y, long double z) noexcept
 	{
 		return _internal::impl::hypot3(x, y, z);
 	}
 
+	/**
+	 * \brief Computes a three-dimensional distance after conversion to a common floating-point type.
+	 * \tparam Arithmetic1 Arithmetic type of x.
+	 * \tparam Arithmetic2 Arithmetic type of y.
+	 * \tparam Arithmetic3 Arithmetic type of z.
+	 * \param x First coordinate.
+	 * \param y Second coordinate.
+	 * \param z Third coordinate.
+	 * \return The length in the common floating-point type.
+	 */
 	template <typename Arithmetic1, typename Arithmetic2, typename Arithmetic3,
-			  std::enable_if_t<std::is_arithmetic_v<Arithmetic1> && std::is_arithmetic_v<Arithmetic2> && std::is_arithmetic_v<Arithmetic3>, bool> = true>
-	constexpr auto hypot(Arithmetic1 x, Arithmetic2 y, Arithmetic3 z) noexcept
+			  _internal::support::enable_if_arithmetic_t<Arithmetic1, Arithmetic2, Arithmetic3> = true>
+	constexpr auto hypot(Arithmetic1 x, Arithmetic2 y, Arithmetic3 z) noexcept -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2, Arithmetic3>
 	{
-		using shared_type = std::common_type_t<Arithmetic1, Arithmetic2, Arithmetic3>;
+		using shared_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2, Arithmetic3>;
 		return ccm::hypot(static_cast<shared_type>(x), static_cast<shared_type>(y), static_cast<shared_type>(z));
 	}
 
 	/**
-	 * \brief Computes the hypotenuse for float values.
-	 * \param x First value.
-	 * \param y Second value.
-	 * \return Hypotenuse length as float.
+	 * \brief Single-precision form of the two-argument ccm::hypot.
+	 * \param x First coordinate.
+	 * \param y Second coordinate.
+	 * \return The Euclidean length as a float.
 	 */
 	constexpr float hypotf(float x, float y) noexcept
 	{
@@ -118,16 +173,18 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the hypotenuse for long double values.
-	 * \param x First value.
-	 * \param y Second value.
-	 * \return Hypotenuse length as long double.
+	 * \brief Long double form of the two-argument ccm::hypot.
+	 * \param x First coordinate.
+	 * \param y Second coordinate.
+	 * \return The Euclidean length as a long double.
 	 */
 	constexpr long double hypotl(long double x, long double y) noexcept
 	{
 		return ccm::hypot(x, y);
 	}
 
-	/// \}
+	/**
+	 * \}
+	 */
 
 } // namespace ccm

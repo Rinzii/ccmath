@@ -16,6 +16,7 @@
 
 #include <cmath>
 #include <limits>
+#include <type_traits>
 
 namespace
 {
@@ -112,6 +113,10 @@ TEST(CcmathBasicTests, RemainderLargeQuotient)
 TEST(CcmathBasicTests, Remainder)
 {
 	static_assert(ccm::remainder(1.0, 1.0) == 0.0, "remainder has failed testing that it is static_assert-able!");
+	static_assert(std::is_same_v<decltype(ccm::remainder(7.0F, 2)), double>);
+	static_assert(std::is_same_v<decltype(ccm::remainder(7, 2.0L)), long double>);
+	static_assert(ccm::remainder(16777217, 2.0F) == 1.0);
+	static_assert(ccm::remainder(7, 2U) == -1.0);
 
 	using double_fn = double (*)(double, double);
 	using float_fn	= float (*)(float, float);

@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/ext/align.hpp
+ * \ingroup ext
+ * \brief Integer alignment to a power of two.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/support/bits.hpp"
@@ -17,25 +23,33 @@
 
 namespace ccm::ext
 {
+	/**
+	 * \addtogroup ext
+	 * \{
+	 */
 
 	namespace AlignmentRounding
 	{
+		/**
+		 * \ingroup ext_alignment
+		 * \brief Selects the alignment boundary above or below a value.
+		 */
 		enum class Direction : char
 		{
-			eUp,
-			eDown,
+			eUp,   ///< Round toward positive infinity.
+			eDown, ///< Round toward negative infinity.
 		};
 	} // namespace AlignmentRounding
 
 	namespace AR = AlignmentRounding;
 
 	/**
-	 * \brief Aligns a value to the nearest multiple of the alignment.
-	 * \tparam T The type of the value to align.
-	 * \tparam alignment Alignment boundary as a compile-time constant.
-	 * \tparam mode Alignment direction (eUp or eDown).
-	 * \param value Value to align.
-	 * \return value rounded to the nearest aligned multiple according to mode.
+	 * \brief Rounds an integer to a multiple of the alignment.
+	 * \tparam T Integer type of the value and result.
+	 * \tparam alignment Nonzero power of two.
+	 * \tparam mode Rounding direction, either eUp or eDown.
+	 * \param value Integer to align.
+	 * \return The first aligned value at or beyond value in the requested direction.
 	 */
 	template <typename T, std::size_t alignment, AR::Direction mode, std::enable_if_t<std::is_integral_v<T>, bool> = true>
 	constexpr T align(T value) noexcept
@@ -87,11 +101,11 @@ namespace ccm::ext
 	}
 
 	/**
-	 * \brief Aligns a value upward to the next multiple of alignment.
-	 * \tparam T Integral type.
-	 * \tparam alignment Alignment boundary as a compile-time constant.
-	 * \param value Value to align.
-	 * \return value rounded up to the alignment boundary.
+	 * \brief Rounds an integer up to an alignment boundary.
+	 * \tparam T Integer type of the value and result.
+	 * \tparam alignment Nonzero power of two.
+	 * \param value Integer to align.
+	 * \return The smallest multiple of alignment greater than or equal to value.
 	 */
 	template <typename T, std::size_t alignment, std::enable_if_t<std::is_integral_v<T>, bool> = true>
 	constexpr T align_up(T value) noexcept
@@ -100,16 +114,20 @@ namespace ccm::ext
 	}
 
 	/**
-	 * \brief Aligns a value downward to the previous multiple of alignment.
-	 * \tparam T Integral type.
-	 * \tparam alignment Alignment boundary as a compile-time constant.
-	 * \param value Value to align.
-	 * \return value rounded down to the alignment boundary.
+	 * \brief Rounds an integer down to an alignment boundary.
+	 * \tparam T Integer type of the value and result.
+	 * \tparam alignment Nonzero power of two.
+	 * \param value Integer to align.
+	 * \return The largest multiple of alignment less than or equal to value.
 	 */
 	template <typename T, std::size_t alignment, std::enable_if_t<std::is_integral_v<T>, bool> = true>
 	constexpr T align_down(T value) noexcept
 	{
 		return align<T, alignment, AR::Direction::eDown>(value);
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm::ext

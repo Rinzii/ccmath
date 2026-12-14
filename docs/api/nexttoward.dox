@@ -1,0 +1,54 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::nexttoward(T from, long double to)
+ * \par Direction and precision
+ * If a target \f$y\f$ lies strictly between a representable value \f$x\f$ and its successor \f$x^+\f$, the result is
+ * \f[ \operatorname{nexttoward}(x,y)=x^+,\qquad x < y < x^+. \f]
+ * Rounding the target to the type of the starting value before the comparison could instead give \f$x\f$.
+ */
+#endif
+
+/**
+ * \fn T ccm::nexttoward(T from, long double to)
+ * \anchor ccm_nexttoward_special_values
+ * \par Special values
+ * A target equal to the starting value gives the target converted to the return type. For opposite signed zeros the target supplies the sign.
+ * From zero, a nonzero target selects the smallest subnormal of the result type with the target's sign.
+ * Either infinity steps inward to the largest finite value of the same sign. If either argument is NaN, the result is NaN.
+ *
+ * \par Error handling
+ * A step from a finite value to infinity can raise FE_OVERFLOW with FE_INEXACT.
+ * A step into the subnormal range or to zero can raise FE_UNDERFLOW with FE_INEXACT.
+ * Runtime reporting depends on the platform and build settings. The step itself is independent of rounding.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/fmanip/nexttoward.hpp>
+ * #include <limits>
+ *
+ * int main()
+ * {
+ *     constexpr long double target = 1.0L + std::numeric_limits<long double>::epsilon();
+ *     static_assert(ccm::nexttoward(1.0F, target) == 1.0F + std::numeric_limits<float>::epsilon());
+ *
+ *     return ccm::nexttoward(1, 2.0L) == 1.0 + std::numeric_limits<double>::epsilon() ? 0 : 1;
+ * }
+ * \endcode
+ * \see ccm::nextafter, [std::nexttoward on cppreference](https://cppreference.com/cpp/numeric/math/nextafter).
+ */
+
+/**
+ * \fn double ccm::nexttoward(Integer from, long double to)
+ * The integer is converted to double. The target retains long double precision.
+ * \see \ref ccm_nexttoward_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::nexttowardf(float from, long double to)
+ * \see \ref ccm_nexttoward_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::nexttowardl(long double from, long double to)
+ * \see \ref ccm_nexttoward_special_values "Special values and errors".
+ */

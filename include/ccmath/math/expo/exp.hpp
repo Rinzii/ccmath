@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/expo/exp.hpp
+ * \ingroup expo
+ * \brief Natural exponentials.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
@@ -25,12 +31,16 @@ CCM_DISABLE_MSVC_WARNING(4702) // 4702: unreachable code
 
 namespace ccm
 {
+	/**
+	 * \addtogroup expo
+	 * \{
+	 */
 
 	/**
-	 * \brief Computes e raised to the given power
-	 * \tparam T floating-point or integer type
-	 * \param num floating-point or integer value
-	 * \return If no errors occur, the base-e exponential of num (e^num) is returned.
+	 * \brief Raises e to a real exponent.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Exponent.
+	 * \return e raised to num.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T exp(T num)
@@ -53,10 +63,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes e raised to the given power
-	 * \tparam Integer integer type
-	 * \param num integer value
-	 * \return If no errors occur, the base-e exponential of num (e^num) is returned as double.
+	 * \brief Computes the natural exponential after converting an integer to double.
+	 * \tparam Integer Integer type of the argument.
+	 * \param num Integer exponent.
+	 * \return e raised to num as a double.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double exp(Integer num)
@@ -65,9 +75,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes e raised to the given power
-	 * \param num floating-point value
-	 * \return If no errors occur, the base-e exponential of num (e^num) is returned as float.
+	 * \brief Single-precision form of ccm::exp.
+	 * \param num Exponent.
+	 * \return e raised to num as a float.
 	 */
 	constexpr float expf(float num)
 	{
@@ -75,14 +85,18 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes e raised to the given power
-	 * \param num floating-point value
-	 * \return If no errors occur, the base-e exponential of num (e^num) is returned as double.
+	 * \brief Long double form of ccm::exp.
+	 * \param num Exponent.
+	 * \return e raised to num as a long double.
 	 */
 	constexpr long double expl(long double num)
 	{
 		return ccm::exp<long double>(num);
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm
 

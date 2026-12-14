@@ -1,0 +1,53 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::atan(T num)
+ * \par Principal angle
+ * For a finite slope \f$x\f$, the inverse tangent selects the unique angle
+ * \f[ \theta = \arctan x,\qquad \tan\theta = x,\qquad -\pi/2 < \theta < \pi/2. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::atan(T num)
+ * \anchor ccm_atan_special_values
+ * \par Special values
+ * Both signed zeros retain their sign. Positive infinity gives π/2 and negative infinity gives -π/2. A quiet NaN gives NaN.
+ *
+ * The slope alone cannot distinguish opposite directions. For example, the points (1, 1) and (-1, -1) both have slope 1. Use ccm::atan2 when the quadrant matters.
+ *
+ * \par Error handling
+ * Every real input is in the domain. For very small slopes, the angle can underflow. Error reporting depends on the platform and build settings. Constant evaluation leaves runtime errno and exception flags unchanged.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/trig/atan.hpp>
+ * #include <iostream>
+ * #include <limits>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::atan(0) == 0.0);
+ *
+ *     std::cout << ccm::atan(1.0) << '\n';
+ *     std::cout << ccm::atan(std::numeric_limits<double>::infinity()) << '\n';
+ * }
+ * \endcode
+ * \see ccm::tan, ccm::atan2, [std::atan on cppreference](https://cppreference.com/cpp/numeric/math/atan).
+ */
+
+/**
+ * \fn double ccm::atan(Integer num)
+ * An integer too large to represent exactly as a double can lose precision before evaluation.
+ * \see \ref ccm_atan_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::atanf(float num)
+ * \see \ref ccm_atan_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::atanl(long double num)
+ * Except for very small arguments, the generic implementation evaluates the inverse tangent in double precision.
+ * \see \ref ccm_atan_special_values "Special values and errors".
+ */

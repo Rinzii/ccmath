@@ -1,0 +1,64 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::nearbyint(T num)
+ * \par Halfway cases
+ * In round-to-nearest mode, both halfway values adjacent to an even integer round to that integer. For integer \f$k\f$,
+ * \f[ \operatorname{nearbyint}(2k \pm \tfrac{1}{2}) = 2k. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::nearbyint(T num)
+ * \anchor ccm_nearbyint_rounding_modes
+ * \par Rounding modes
+ * The result follows the current rounding mode. For example, under FE_TONEAREST, 2.5 and 3.5 round to 2 and 4. Under FE_DOWNWARD, they round to 2 and 3.
+ *
+ * | Mode | -2.5 | +2.5 |
+ * |------|------|------|
+ * | FE_TONEAREST | -2 | 2 |
+ * | FE_DOWNWARD | -3 | 2 |
+ * | FE_UPWARD | -2 | 3 |
+ * | FE_TOWARDZERO | -2 | 2 |
+ *
+ * \par Special values
+ * Signed zeros and infinities retain their signs and values. A quiet NaN gives NaN.
+ *
+ * \par Error handling
+ * Rounding a floating-point input does not raise FE_INEXACT. An earlier inexact flag stays set until cleared. Constant evaluation uses \c CCM_CONSTEXPR_ROUNDING_MODE, which defaults to nearest with ties to even. Without host rounding mode support, the generic runtime implementation also uses nearest with ties to even.
+ *
+ * \par Example
+ * This example uses the default constant evaluation mode and a host with floating-point exception support.
+ * \code{.cpp}
+ * #include <ccmath/math/nearest/nearbyint.hpp>
+ * #include <cfenv>
+ * #include <iostream>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::nearbyint(2.5) == 2.0);
+ *
+ *     volatile double value = 3.5;
+ *     std::feclearexcept(FE_INEXACT);
+ *     const double rounded = ccm::nearbyint(value);
+ *     const bool inexact = std::fetestexcept(FE_INEXACT) != 0;
+ *     std::cout << rounded << ' ' << std::boolalpha << inexact << '\n';
+ * }
+ * \endcode
+ * \see ccm::rint, ccm::round, [std::nearbyint on cppreference](https://cppreference.com/cpp/numeric/math/nearbyint).
+ */
+
+/**
+ * \fn double ccm::nearbyint(Integer num)
+ * An integer input needs no rounding. The conversion to double can still lose precision for a large integer.
+ * \see \ref ccm_nearbyint_rounding_modes "Rounding modes and exceptions".
+ */
+
+/**
+ * \fn float ccm::nearbyintf(float num)
+ * \see \ref ccm_nearbyint_rounding_modes "Rounding modes and exceptions".
+ */
+
+/**
+ * \fn long double ccm::nearbyintl(long double num)
+ * \see \ref ccm_nearbyint_rounding_modes "Rounding modes and exceptions".
+ */

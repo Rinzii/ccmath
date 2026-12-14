@@ -8,8 +8,15 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/compare/isgreater.hpp
+ * \ingroup compare
+ * \brief Strict greater-than comparison for arithmetic arguments.
+ */
+
 #pragma once
 
+#include "ccmath/__internal/support/cmath_result.hpp"
 #include "ccmath/math/compare/__isgreater/builtin.hpp"
 #include "ccmath/math/compare/__isunordered/kernel.hpp"
 
@@ -17,13 +24,17 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup compare
+	 * \{
+	 */
 
 	/**
-	 * \brief Checks if the first argument is greater than the second.
-	 * \tparam T Type of the values to compare.
-	 * \param x A floating-point or integer value.
-	 * \param y A floating-point or integer value.
-	 * \return true if the first argument is greater than the second, false otherwise.
+	 * \brief Tests whether x is greater than y.
+	 * \tparam T Floating-point type of both operands.
+	 * \param x Left operand.
+	 * \param y Right operand.
+	 * \return true if x is greater than y, false otherwise.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr bool isgreater(T x, T y) noexcept
@@ -39,20 +50,22 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Checks if the first argument is greater than the second.
-	 * \tparam Arithmetic1 Arithmetic type of the left-hand side.
-	 * \tparam Arithmetic2 Arithmetic type of the right-hand side.
-	 * \param x Value of the left-hand side of the comparison.
-	 * \param y Value of the right-hand side of the comparison.
-	 * \return true if the first argument is greater than the second, false otherwise.
+	 * \brief Compares the operands after conversion to a common floating-point type.
+	 * \tparam Arithmetic1 Arithmetic type of x.
+	 * \tparam Arithmetic2 Arithmetic type of y.
+	 * \param x Left operand.
+	 * \param y Right operand.
+	 * \return true if x is greater than y after conversion, false otherwise.
 	 */
-	template <typename Arithmetic1, typename Arithmetic2, std::enable_if_t<std::is_arithmetic_v<Arithmetic1> && std::is_arithmetic_v<Arithmetic2>, bool> = true>
+	template <typename Arithmetic1, typename Arithmetic2, _internal::support::enable_if_arithmetic_t<Arithmetic1, Arithmetic2> = true>
 	constexpr bool isgreater(Arithmetic1 x, Arithmetic2 y) noexcept
 	{
-		using shared_type = std::common_type_t<Arithmetic1, Arithmetic2>;
-		return static_cast<shared_type>(isgreater<shared_type>(static_cast<shared_type>(x), static_cast<shared_type>(y)));
+		using shared_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
+		return ccm::isgreater(static_cast<shared_type>(x), static_cast<shared_type>(y));
 	}
 
-} // namespace ccm
+	/**
+	 * \}
+	 */
 
-/// \ingroup compare
+} // namespace ccm

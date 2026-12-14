@@ -14,10 +14,6 @@
  * \see ccm::pow, ccm::sqrt, ccm::cbrt, ccm::hypot
  */
 
-/**
- * \defgroup power Powers and roots
- */
-
 #pragma once
 
 /**

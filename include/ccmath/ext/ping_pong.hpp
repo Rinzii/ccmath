@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/ext/ping_pong.hpp
+ * \ingroup ext
+ * \brief Triangular waves with a specified amplitude.
+ */
+
 #pragma once
 
 #include "ccmath/ext/fract.hpp"
@@ -17,13 +23,17 @@
 
 namespace ccm::ext
 {
+	/**
+	 * \addtogroup ext
+	 * \{
+	 */
 
 	/**
-	 * \brief Ping-pong a value between 0 and a specified range.
-	 * \tparam T Type of the input.
-	 * \param a Value to ping-pong.
-	 * \param b Range to ping-pong within.
-	 * \return The ping-ponged value.
+	 * \brief Reflects a value back and forth between zero and a peak.
+	 * \tparam T Floating-point type of the arguments and result.
+	 * \param a Position along the wave.
+	 * \param b Peak height.
+	 * \return The height at a or zero if b is zero.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T ping_pong(T a, T b) noexcept
@@ -35,5 +45,9 @@ namespace ccm::ext
 
 		return ccm::abs((ext::fract((a - b) / (b * 2.0)) * b * 2.0) - b);
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm::ext

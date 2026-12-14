@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/basic/nan.hpp
+ * \ingroup basic
+ * \brief Quiet NaNs with optional numeric payloads.
+ */
+
 #pragma once
 
 #include "ccmath/math/basic/__nan/nan_double_impl.hpp"
@@ -16,11 +22,15 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup basic
+	 * \{
+	 */
 
 	/**
-	 * \brief not-a-number (NaN) function
-	 * \param arg Narrow character string identifying the contents of a NaN
-	 * \return The quiet NaN value that corresponds to the identifying string arg or zero if the implementation does not support quiet NaNs.
+	 * \brief Constructs a quiet NaN of type double.
+	 * \param arg Null-terminated string specifying a NaN payload.
+	 * \return A quiet NaN or zero if double does not conform to IEC 60559.
 	 */
 	constexpr double nan(const char * arg) noexcept
 	{
@@ -28,9 +38,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief not-a-number (NaN) function
-	 * \param arg Narrow character string identifying the contents of a NaN
-	 * \return The quiet NaN value that corresponds to the identifying string arg or zero if the implementation does not support quiet NaNs.
+	 * \brief Single-precision form of ccm::nan.
+	 * \param arg Null-terminated string specifying a NaN payload.
+	 * \return A quiet NaN or zero if float does not conform to IEC 60559.
 	 */
 	constexpr float nanf(const char * arg) noexcept
 	{
@@ -38,10 +48,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief not-a-number (NaN) function
-	 * \param arg Narrow character string identifying the contents of a NaN
-	 * \return The quiet NaN value that corresponds to the identifying string arg or zero if the implementation does not support quiet NaNs.
-	 * \note This function is not yet supported for long double and can only return either 0.0 or a quiet NaN based on if quiet NaNs are supported.
+	 * \brief Long double form of ccm::nan.
+	 * \param arg Null-terminated string specifying a NaN payload.
+	 * \return A quiet NaN or zero if long double does not conform to IEC 60559.
 	 */
 	constexpr long double nanl(const char * arg) noexcept
 	{
@@ -52,5 +61,9 @@ namespace ccm
 		return _internal::impl::nan_ldouble_impl(arg);
 #endif
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm

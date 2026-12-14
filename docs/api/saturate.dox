@@ -1,0 +1,20 @@
+/**
+ * \fn T ccm::ext::saturate(T value)
+ * \anchor ccm_ext_saturate_details
+ * \par Bounds and special values
+ * Values below zero give zero and values above one give one. This also maps negative infinity to zero and positive infinity to one.
+ *
+ * The lower bound is applied first with ccm::max. A quiet NaN input therefore gives zero.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/saturate.hpp>
+ * #include <limits>
+ *
+ * static_assert(ccm::ext::saturate(-0.25) == 0.0);
+ * static_assert(ccm::ext::saturate(0.25) == 0.25);
+ * static_assert(ccm::ext::saturate(1.25) == 1.0);
+ * static_assert(ccm::ext::saturate(std::numeric_limits<double>::quiet_NaN()) == 0.0);
+ * \endcode
+ * \see ccm::ext::clamp, ccm::ext::normalize, [std::fmax on cppreference](https://cppreference.com/cpp/numeric/math/fmax).
+ */

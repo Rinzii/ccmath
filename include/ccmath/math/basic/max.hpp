@@ -8,9 +8,16 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/basic/max.hpp
+ * \ingroup basic
+ * \brief Selection of the larger of two values.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/predef/unlikely.hpp"
+#include "ccmath/__internal/support/cmath_result.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/basic/__max/builtin.hpp"
@@ -22,13 +29,17 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup basic
+	 * \{
+	 */
 
 	/**
-	 * \brief Computes the larger of the two values.
-	 * \tparam T Type of the values to compare.
-	 * \param x Left-hand side of the comparison.
-	 * \param y Right-hand side of the comparison.
-	 * \return If successful, returns the larger of two floating point values. The value returned is exact and does not depend on any rounding modes.
+	 * \brief Selects the larger of two values of the same type.
+	 * \tparam T Type of both arguments and the result.
+	 * \param x First value.
+	 * \param y Second value.
+	 * \return The larger value or the numeric value if exactly one argument is NaN.
 	 */
 	template <typename T>
 	constexpr T max(T x, T y) noexcept
@@ -58,15 +69,15 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the larger of the two values.
-	 * \tparam T Type of left-hand side of the comparison.
-	 * \tparam U Type of right-hand side of the comparison.
-	 * \param x Left-hand side of the comparison.
-	 * \param y Right-hand side of the comparison.
-	 * \return Larger of x and y after converting both values to their common type.
+	 * \brief Compares two values after converting them to their common type.
+	 * \tparam T Type of x.
+	 * \tparam U Type of y.
+	 * \param x First value.
+	 * \param y Second value.
+	 * \return The larger value in the common type.
 	 */
 	template <typename T, typename U>
-	constexpr auto max(T x, U y) noexcept
+	constexpr auto max(T x, U y) noexcept -> std::common_type_t<T, U>
 	{
 		// Find the common type of the two arguments
 		using shared_type = std::common_type_t<T, U>;
@@ -76,53 +87,41 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the larger of the two floating point values.
-	 * \tparam T Type of the values to compare.
-	 * \param x Left-hand side of the comparison.
-	 * \param y Right-hand side of the comparison.
-	 * \return If successful, returns the larger of two floating point values. The value returned is exact and does not depend on any rounding modes.
+	 * \brief Selects the larger of two floating-point values.
+	 * \tparam T Floating-point type of both arguments and the result.
+	 * \param x First value.
+	 * \param y Second value.
+	 * \return The larger value or the numeric value if exactly one argument is NaN.
 	 */
-	template <typename T>
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T fmax(T x, T y) noexcept
 	{
 		return max<T>(x, y);
 	}
 
 	/**
-	 * \brief Computes the larger of the two values.
-	 * \tparam T Type of left-hand side of the comparison.
-	 * \tparam U Type of right-hand side of the comparison.
-	 * \param x Left-hand side of the comparison.
-	 * \param y Right-hand side of the comparison.
-	 * \return If successful, returns the larger of two floating point values. The value returned is exact and does not depend on any rounding modes.
+	 * \brief Selects the larger value after conversion to a common floating-point type.
+	 * \tparam T Arithmetic type of x.
+	 * \tparam U Arithmetic type of y.
+	 * \param x First value.
+	 * \param y Second value.
+	 * \return The maximum in the common floating-point type.
 	 */
-	template <typename T, typename U>
-	constexpr auto fmax(T x, U y) noexcept
+	template <typename T, typename U, _internal::support::enable_if_arithmetic_t<T, U> = true>
+	constexpr auto fmax(T x, U y) noexcept -> _internal::support::cmath_result_t<T, U>
 	{
 		// Find the common type of the two arguments
-		using shared_type = std::common_type_t<T, U>;
+		using shared_type = _internal::support::cmath_result_t<T, U>;
 
 		// Then cast the arguments to the common type and call the single argument version
-		return static_cast<shared_type>(max<shared_type>(static_cast<shared_type>(x), static_cast<shared_type>(y)));
+		return max<shared_type>(static_cast<shared_type>(x), static_cast<shared_type>(y));
 	}
 
 	/**
-	 * \brief Computes the larger of the two floating point values.
-	 * \param x Left-hand side of the comparison.
-	 * \param y Right-hand side of the comparison.
-	 * \return If successful, returns the larger of two floating point values. The value returned is exact and does not depend on any rounding modes.
-	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
-	constexpr double fmax(Integer x, Integer y) noexcept
-	{
-		return max<double>(static_cast<double>(x), static_cast<double>(y));
-	}
-
-	/**
-	 * \brief Computes the larger of the two floating point values.
-	 * \param x Left-hand side of the comparison.
-	 * \param y Right-hand side of the comparison.
-	 * \return If successful, returns the larger of two floating point values. The value returned is exact and does not depend on any rounding modes.
+	 * \brief Single-precision form of ccm::fmax.
+	 * \param x First value.
+	 * \param y Second value.
+	 * \return The maximum as a float.
 	 */
 	constexpr float fmaxf(float x, float y) noexcept
 	{
@@ -130,16 +129,18 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the larger of the two floating point values.
-	 * \param x Left-hand side of the comparison.
-	 * \param y Right-hand side of the comparison.
-	 * \return If successful, returns the larger of two floating point values. The value returned is exact and does not depend on any rounding modes.
+	 * \brief Long double form of ccm::fmax.
+	 * \param x First value.
+	 * \param y Second value.
+	 * \return The maximum as a long double.
 	 */
 	constexpr long double fmaxl(long double x, long double y) noexcept
 	{
 		return fmax<long double>(x, y);
 	}
 
-} // namespace ccm
+	/**
+	 * \}
+	 */
 
-/// \ingroup basic
+} // namespace ccm

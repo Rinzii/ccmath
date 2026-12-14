@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/compare/isfinite.hpp
+ * \ingroup compare
+ * \brief Finiteness of floating-point and integer values.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
@@ -17,12 +23,16 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup compare
+	 * \{
+	 */
 
 	/**
-	 * \brief Checks if the given number has a finite value.
-	 * \tparam T The type of the number.
-	 * \param num A floating-point or integer value
-	 * \return true if the number has a finite value, false otherwise.
+	 * \brief Tests whether a value is finite.
+	 * \tparam T Floating-point type of the argument.
+	 * \param num Value to classify.
+	 * \return true for zero, subnormal, and normal values, false for infinities and NaNs.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr bool isfinite(T num)
@@ -40,14 +50,19 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Checks if the given number has a finite value.
-	 * \tparam Integer The type of the integer.
-	 * \return true if the number has a finite value, false otherwise.
+	 * \brief Tests an integer for finiteness.
+	 * \tparam Integer Integer type of the argument.
+	 * \param num Integer to test.
+	 * \return true for every integer.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
-	constexpr bool isfinite(Integer /* x */)
+	constexpr bool isfinite([[maybe_unused]] Integer num)
 	{
 		return true; // All integers are finite
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm

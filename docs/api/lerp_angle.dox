@@ -1,0 +1,28 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::ext::lerp_angle(T start, T end, T t)
+ * \par Angular interpolation
+ * For starting angle \f$a\f$ and shortest signed rotation \f$\Delta\f$, the interpolated angle is
+ * \f[ \theta(t)=a+t\Delta. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::ext::lerp_angle(T start, T end, T t)
+ * \anchor ccm_ext_lerp_angle_details
+ * \par Wrapping and extrapolation
+ * The interpolation follows ccm::ext::delta_angle. A half-turn tie takes the positive direction. The result is left unwrapped so at t equal to one it can differ from the specified end angle by a whole number of turns.
+ *
+ * A parameter below zero continues the arc backward. A parameter above one continues past the target.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/lerp_angle.hpp>
+ * #include <ccmath/math/numbers.hpp>
+ *
+ * constexpr double pi = ccm::numbers::pi_v<double>;
+ * static_assert(ccm::ext::lerp_angle(0.0, 1.5 * pi, 0.5) == -pi / 4);
+ * static_assert(ccm::ext::lerp_angle(0.0, 1.5 * pi, 1.0) == -pi / 2);
+ * \endcode
+ * \see ccm::ext::delta_angle, ccm::ext::move_towards_angle, ccm::lerp, [std::lerp on cppreference](https://cppreference.com/cpp/numeric/lerp).
+ */

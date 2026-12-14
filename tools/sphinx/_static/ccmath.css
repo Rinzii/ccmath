@@ -4,12 +4,26 @@ html[data-theme="light"] {
 	--pst-color-primary: #11557c;
 	--pst-color-link: #0f4b70;
 	--pst-color-text-base: #333;
+	--cpp-keyword: #7235a5;
+	--cpp-type: #006960;
+	--cpp-function: #8a4800;
+	--cpp-name: #145997;
+	--cpp-number: #a33325;
+	--cpp-string: #39651e;
+	--cpp-punctuation: #505f71;
 }
 
 html[data-theme="dark"] {
 	--pst-color-primary: #4698c6;
 	--pst-color-link: #b1d3e7;
 	--pst-color-text-base: #fafafa;
+	--cpp-keyword: #c9a7ff;
+	--cpp-type: #73daca;
+	--cpp-function: #ffda85;
+	--cpp-name: #a3d1ff;
+	--cpp-number: #ffac90;
+	--cpp-string: #b3db91;
+	--cpp-punctuation: #bbc7d6;
 }
 
 .navbar-brand .logo__image {
@@ -22,7 +36,36 @@ html[data-theme="dark"] {
 .gallery-preview img { display: block; width: 100%; max-width: 13rem; }
 article .sd-card ul { padding-inline-start: 0; list-style: none; }
 article .sd-card li + li { margin-top: .3rem; }
-article dl.cpp > dt { overflow-wrap: anywhere; }
+
+article code.literal .pre,
+article .sig.cpp .pre {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+article dt.sig.cpp { position: relative; overflow-wrap: anywhere; }
+article dt.sig.cpp > .target:empty { position: absolute; top: 0; }
+
+article .sig.cpp:target,
+article .sig.cpp:has(> :target) {
+	background-color: color-mix(in srgb, var(--pst-color-target) 50%, var(--pst-color-background));
+}
+
+article dl.cpp > dt.sig .sig-name,
+article .highlight-cpp .highlight .nf { color: var(--cpp-function); }
+
+article :is(.sig.cpp, .highlight-cpp .highlight) :is(.k, .cp) { color: var(--cpp-keyword); }
+article :is(.sig.cpp, .highlight-cpp .highlight) :is(.p, .o, .sig-paren) { color: var(--cpp-punctuation); }
+article :is(.sig.cpp, .highlight-cpp .highlight) :is(.m, .mf, .mi, .mh) { color: var(--cpp-number); }
+article .highlight-cpp .highlight :is(.cpf, .s, .sc, .se) { color: var(--cpp-string); }
+
+article .sig.cpp .sig-param,
+article .highlight-cpp .highlight .n { color: var(--cpp-name); }
+
+article :is(.sig.cpp, .highlight-cpp .highlight) .kt,
+article .sig.cpp > .n:not(.sig-param),
+article .sig.cpp .reference:not(:hover),
+article .sig.cpp .sig-name:has(+ .p) { color: var(--cpp-type); }
 
 .example-card { text-align: center; }
 .example-card .sd-card-img-top {

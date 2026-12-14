@@ -1,0 +1,54 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::sqrt(T num)
+ * \par Principal square root
+ * For \f$x \geq 0\f$, the principal square root is the unique nonnegative \f$y\f$ such that
+ * \f[ y^2=x. \f]
+ * In particular, \f$\sqrt{x^2}=|x|\f$ for real \f$x\f$.
+ */
+#endif
+
+/**
+ * \fn T ccm::sqrt(T num)
+ * \anchor ccm_sqrt_special_values
+ * \par Special values
+ * Positive infinity and both signed zeros are returned unchanged. A NaN gives NaN.
+ *
+ * \par Error handling
+ * An argument less than zero, including negative infinity, gives NaN. At runtime a platform square root can also set errno to EDOM or raise FE_INVALID.
+ * The generic runtime implementation returns a quiet NaN without setting these indicators.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/power/sqrt.hpp>
+ * #include <ccmath/math/compare/isnan.hpp>
+ * #include <ccmath/math/compare/signbit.hpp>
+ * #include <type_traits>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::sqrt(81) == 9.0);
+ *     static_assert(std::is_same_v<decltype(ccm::sqrt(81)), double>);
+ *     static_assert(ccm::signbit(ccm::sqrt(-0.0)));
+ *
+ *     return ccm::isnan(ccm::sqrt(-1.0)) ? 0 : 1;
+ * }
+ * \endcode
+ * \see ccm::cbrt, ccm::hypot, ccm::pow, [std::sqrt on cppreference](https://cppreference.com/cpp/numeric/math/sqrt).
+ */
+
+/**
+ * \fn double ccm::sqrt(Integer num)
+ * An integer larger than the exact integer range of double can lose low bits before evaluation.
+ * \see \ref ccm_sqrt_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::sqrtf(float num)
+ * \see \ref ccm_sqrt_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::sqrtl(long double num)
+ * \see \ref ccm_sqrt_special_values "Special values and errors".
+ */
