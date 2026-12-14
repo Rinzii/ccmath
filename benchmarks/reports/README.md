@@ -1,6 +1,6 @@
 # CCMath benchmarks
 
-ian/optimize-generic-constexpr-pow | cf07725c08b2 | [GitHub Actions run](https://github.com/Rinzii/ccmath/actions/runs/49157681282/attempts/1)
+main | f9bb0b7b33fb | [GitHub Actions run](https://github.com/Rinzii/ccmath/actions/runs/49209327086/attempts/1)
 
 [x64](clang-intel-v1/README.md) | [ARM64](clang-arm64/README.md)
 
