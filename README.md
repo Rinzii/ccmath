@@ -9,7 +9,6 @@
 [![CI](https://github.com/Rinzii/ccmath/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Rinzii/ccmath/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/Rinzii/ccmath/badge)](https://securityscorecards.dev/viewer/?uri=github.com/Rinzii/ccmath)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/9402/badge)](https://www.bestpractices.dev/projects/9402)
-[![Discord](https://img.shields.io/discord/1286067628456284244?label=Discord)](https://discord.gg/p3mVxAbdmc)
 
 CCMath is a header-only, `constexpr` drop-in replacement for the C++ standard mathematics library (`<cmath>`), supporting C++17 and later. It is designed with
 an emphasis on numerical accuracy, runtime performance, standards conformance, and portability.
@@ -91,21 +90,21 @@ See [Meson](meson.build) and [Premake](premake5.lua) for consumer integration. C
 
 |               | x86-64 | ARM64 |
 |---------------|:------:|:-----:|
-| Windows       |   ✓   |  ✓   |
-| Ubuntu Linux  |   ✓   |  ✓   |
-| macOS         |   ✓   |  ✓   |
-| iOS Simulator |        |  ✓   |
+| Windows       |   ✓    |   ✓   |
+| Ubuntu Linux  |   ✓    |   ✓   |
+| macOS         |   ✓    |   ✓   |
+| iOS Simulator |        |   ✓   |
 
 ### QEMU
 
 |                  | x86-64 | Arm32 (hard-float) | RISC-V 64 | s390x | PowerPC64 (BE) | PowerPC64 (LE) |
 |------------------|:------:|:------------------:|:---------:|:-----:|:--------------:|:--------------:|
-| Linux            |        |         ✓         |    ✓     |  ✓   |                |                |
-| Debian 13        |   ✓   |                    |           |       |                |       ✓       |
-| FreeBSD 14.4     |   ✓   |                    |           |       |       ✓       |                |
-| OpenBSD 8.0      |   ✓   |                    |           |       |                |                |
-| NetBSD 11.1      |   ✓   |                    |           |       |                |                |
-| Android (API 24) |   ✓   |                    |           |       |                |                |
+| Linux            |        |         ✓          |    ✓      |  ✓    |                |                |
+| Debian 13        |   ✓    |                    |           |       |                |       ✓        |
+| FreeBSD 14.4     |   ✓    |                    |           |       |       ✓        |                |
+| OpenBSD 8.0      |   ✓    |                    |           |       |                |                |
+| NetBSD 11.1      |   ✓    |                    |           |       |                |                |
+| Android (API 24) |   ✓    |                    |           |       |                |                |
 
 On Debian PowerPC64LE, CI uses GCC's -mabi=ieeelongdouble option. The default IBM double-double ABI is unsupported at this time.
 
