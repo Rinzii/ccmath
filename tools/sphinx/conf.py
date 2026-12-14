@@ -1,7 +1,10 @@
+import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).parent))
+
 project = "CCMath"
-extensions = ["breathe", "sphinx.ext.mathjax", "sphinx_design"]
+extensions = ["breathe", "sphinx.ext.mathjax", "sphinx_design", "ccmath_api"]
 output = Path(__file__).resolve().parents[2] / "out"
 breathe_projects = {
     "CCMath": str(output / "doxygen-xml"),

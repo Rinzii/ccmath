@@ -66,8 +66,28 @@ commands from the repository root.
    $ doxygen Doxyfile
    $ doxygen tools/sphinx/Doxyfile.internal
    $ python -m sphinx -W -b html tools/sphinx out/sphinx-html
+   $ cmake -S . -B out/docs-build -DCCMATH_BUILD_TESTS=OFF -DCCMATH_BUILD_EXAMPLES=OFF
+   $ python tools/check_documentation.py out/sphinx-html out/docs-build
 
-Open ``out/sphinx-html/index.html``. To document another internal helper,
+Open ``out/sphinx-html/index.html``. The last two commands generate the version
+header, check local links and compile the complete C++17 examples without
+running them. Set ``CXX`` to select the compiler.
+
+Documenting a function
+----------------------
+
+Keep each overload's brief description, parameters and return value in
+the public header. Put the shared behavior, special cases and examples
+in ``docs/api/``. For example, ``docs/api/pow.dox`` attaches the shared
+material to the first overload of :ref:`ccm-pow`.
+
+Sphinx groups functions by header within each Doxygen group. The first
+function supplies the section name and the first overload supplies the
+visible parameter list. Open **Overload details** to check the other
+signatures' requirements and return values. Rebuild both Doxygen and
+Sphinx after moving a declaration to a different header.
+
+To document another internal helper,
 add its header to ``INPUT`` in ``tools/sphinx/Doxyfile.internal``. Select
 the ``CCMath-internal`` project in the guide page that describes the helper.
 For example, :doc:`dispatch` uses this directive to include the runtime policy.

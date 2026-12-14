@@ -1,0 +1,54 @@
+name: Documentation
+
+on:
+  push:
+    branches: [main, 'release/**']
+  pull_request:
+    branches: [main, 'release/**']
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: documentation-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  documentation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        with:
+          egress-policy: audit
+
+      - name: Check out the repository
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+
+      - name: Install documentation dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y doxygen
+          python -m pip install -r tools/sphinx/requirements.txt
+
+      - name: Build public and internal documentation
+        run: |
+          for config in Doxyfile tools/sphinx/Doxyfile.internal; do
+            printf '@INCLUDE = %s\nGENERATE_LATEX = NO\nWARN_AS_ERROR = FAIL_ON_WARNINGS\n' "$config" | doxygen -
+          done
+          sphinx-build -W -b html tools/sphinx out/sphinx-html
+
+      - name: Check local links and compile C++17 examples
+        run: |
+          cmake -S . -B out/build -DCCMATH_BUILD_TESTS=OFF -DCCMATH_BUILD_EXAMPLES=OFF
+          python tools/check_documentation.py out/sphinx-html out/build
