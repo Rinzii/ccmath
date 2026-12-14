@@ -63,6 +63,6 @@ Otherwise the policy uses ``gen::sqrt_gen``.
 
 For a regression that appears only at runtime, check which branch the
 policy selects on the failing target. A test of the
-:doc:`public overload <../powers-and-roots>` can exercise the builtin
+:doc:`public overload <../functions/sqrt>` can exercise the builtin
 without reaching the generic kernel. See ``tests/src/math/power/sqrt_test.cpp``
 for constant expressions and signed zeros.

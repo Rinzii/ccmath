@@ -6,5 +6,4 @@ Trigonometric functions
 .. doxygengroup:: trig
    :desc-only:
 
-.. doxygengroup:: trig
-   :content-only:
+.. ccmath-index:: trig

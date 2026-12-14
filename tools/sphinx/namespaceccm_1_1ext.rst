@@ -6,8 +6,7 @@ Experimental extensions
 .. doxygengroup:: ext
    :desc-only:
 
-.. doxygengroup:: ext
-   :content-only:
+.. ccmath-index:: ext
 
 Alignment direction
 -------------------
@@ -28,5 +27,4 @@ Unchecked extensions
 .. doxygengroup:: ext_unsafe
    :desc-only:
 
-.. doxygengroup:: ext_unsafe
-   :content-only:
+.. ccmath-index:: ext_unsafe

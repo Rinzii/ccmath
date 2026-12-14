@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 project = "CCMath"
-extensions = ["breathe", "sphinx.ext.mathjax", "sphinx_design", "ccmath_api"]
+extensions = ["breathe", "sphinx.ext.mathjax", "sphinx_design", "ccmath_api", "ccmath_godbolt"]
 output = Path(__file__).resolve().parents[2] / "out"
 breathe_projects = {
     "CCMath": str(output / "doxygen-xml"),
@@ -14,15 +14,22 @@ breathe_default_project = "CCMath"
 
 html_theme = "pydata_sphinx_theme"
 html_title = "CCMath"
+html_show_sourcelink = False
+html_copy_source = False
 html_logo = "_static/ccmath-header-light.png"
 templates_path = ["_templates"]
 html_sidebars = {"index": ["gallery-preview.html"]}
 html_static_path = ["_static"]
 html_css_files = ["ccmath.css"]
+html_js_files = ["ccmath-api.js", "ccmath-run.js"]
 html_theme_options = {
     "logo": {"image_dark": "_static/ccmath-header-dark.png", "alt_text": "CCMath home"},
     "github_url": "https://github.com/Rinzii/ccmath",
     "navbar_align": "content",
+    "header_links_before_dropdown": 2,
+    "collapse_navigation": True,
+    "footer_start": [],
+    "footer_end": [],
     "navbar_persistent": ["search-button"],
     "secondary_sidebar_items": ["page-toc"],
 }

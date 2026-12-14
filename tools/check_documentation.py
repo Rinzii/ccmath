@@ -2,23 +2,47 @@ import argparse
 import os
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
+from xml.etree import ElementTree
 
 from bs4 import BeautifulSoup
+
+
+def public_functions(root):
+    index = ElementTree.parse(root.parent / "doxygen-xml" / "index.xml")
+    overloads = {}
+    for namespace in index.findall("compound[@kind='namespace']"):
+        parts = namespace.findtext("name").split("::")
+        if parts[0] != "ccm":
+            continue
+
+        directory = root.joinpath("functions", *parts[1:])
+        names = Counter(member.text for member in namespace.findall("member[@kind='function']/name"))
+        for name, count in names.items():
+            base = name[:-1] if name.endswith(("f", "l")) and name[:-1] in names else name
+            overloads.setdefault(directory / (base + ".html"), Counter())[name] = count
+
+    return overloads
+
+
+def link_target(root, page, url):
+    if url.scheme or url.netloc:
+        return None
+
+    base = root if url.path.startswith("/") else page.parent
+    target = (base / unquote(url.path).lstrip("/")).resolve() if url.path else page
+    return target / "index.html" if target.is_dir() else target
 
 
 def check_links(root, anchors, links):
     failures = 0
     for page, href in links:
         url = urlsplit(href)
-        if url.scheme or url.netloc:
+        target = link_target(root, page, url)
+        if target is None:
             continue
-
-        base = root if url.path.startswith("/") else page.parent
-        target = (base / unquote(url.path).lstrip("/")).resolve() if url.path else page
-        if target.is_dir():
-            target /= "index.html"
 
         if not target.is_relative_to(root) or not target.is_file():
             print(f"{page.relative_to(root)}: missing file {href}", file=sys.stderr)
@@ -32,7 +56,7 @@ def check_links(root, anchors, links):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("html", type=Path, help="Sphinx HTML output directory")
+    parser.add_argument("html", type=Path, help="Sphinx HTML output directory alongside doxygen-xml")
     parser.add_argument("build", type=Path, help="CMake build directory containing include/ccmath/version.hpp")
     args = parser.parse_args()
     root = args.html.resolve()
@@ -41,6 +65,11 @@ def main():
         "-fsyntax-only", "-x", "c++", "-",
     ]
 
+    functions = public_functions(root)
+    indexed = set()
+    variants = set()
+    shared_examples = {}
+    example_pages = set()
     anchors = {}
     links = []
     examples = 0
@@ -62,16 +91,44 @@ def main():
         for tag in doc.select("a[href], link[href], script[src], img[src]"):
             links.append((page, tag.get("href", tag.get("src"))))
 
-        for family in doc.select("section.function-family"):
-            anchor = family["id"]
-            for sidebar in (".bd-docs-nav", ".bd-toc-nav"):
-                if not doc.select_one(f'{sidebar} a[href="#{anchor}"]'):
-                    print(f"{page.relative_to(root)}: missing {sidebar} link to #{anchor}", file=sys.stderr)
+        for link in doc.select(".function-index a[href]"):
+            url = urlsplit(link["href"])
+            target = link_target(root, page, url)
+            if url.fragment:
+                variants.add((target, unquote(url.fragment)))
+            else:
+                indexed.add(target)
+
+        families = doc.select("section.function-family")
+        if page not in functions and (families or page.is_relative_to(root / "functions")):
+            print(f"{page.relative_to(root)}: unexpected function page", file=sys.stderr)
+            failures += 1
+        elif page in functions and len(families) != 1:
+            print(f"{page.relative_to(root)}: expected one function section", file=sys.stderr)
+            failures += 1
+        elif families:
+            family = families[0]
+            signatures = family.select("dl.cpp.function > dt.sig")
+            names = [signature.select(".sig-name") for signature in signatures]
+            actual = Counter(name[-1].text if name else "" for name in names)
+            if actual != functions[page]:
+                print(f"{page.relative_to(root)}: expected {dict(functions[page])} signatures, found {dict(actual)}", file=sys.stderr)
+                failures += 1
+
+            if not doc.select_one('.bd-docs-nav a.current[href="#"]'):
+                print(f"{page.relative_to(root)}: missing current sidebar link", file=sys.stderr)
+                failures += 1
+
+            for section in family.select(":scope > section[id]"):
+                if not doc.select_one(f'.bd-toc-nav a[href="#{section["id"]}"]'):
+                    print(f"{page.relative_to(root)}: missing on-page link to #{section['id']}", file=sys.stderr)
                     failures += 1
 
-            if not anchor.startswith("unsafe-") and not family.select_one(".highlight-cpp pre"):
-                print(f"{page.relative_to(root)}: missing example for {anchor}", file=sys.stderr)
-                failures += 1
+            if family.select_one(".highlight-cpp pre"):
+                example_pages.add(page)
+            elif not page.is_relative_to(root / "functions/ext/unsafe"):
+                link = family.select_one("a.shared-example[href]")
+                shared_examples[page] = link_target(root, page, urlsplit(link["href"])) if link else None
 
         for block in doc.select(".highlight-cpp pre"):
             source = block.get_text()
@@ -85,12 +142,31 @@ def main():
                 print(f"{page.relative_to(root)}:{block.sourceline}: C++ example failed", file=sys.stderr)
                 failures += 1
 
+    for page in sorted(functions.keys() - anchors.keys()):
+        print(f"{page.relative_to(root)}: missing function page", file=sys.stderr)
+        failures += 1
+
+    for page in sorted(functions.keys() - indexed):
+        print(f"{page.relative_to(root)}: missing function index link", file=sys.stderr)
+        failures += 1
+
+    for page, names in functions.items():
+        for variant in names.keys() - {page.stem}:
+            if (page, variant) not in variants:
+                print(f"{page.relative_to(root)}: missing index link to #{variant}", file=sys.stderr)
+                failures += 1
+
+    for page, target in shared_examples.items():
+        if target not in example_pages:
+            print(f"{page.relative_to(root)}: missing example or link to a shared example", file=sys.stderr)
+            failures += 1
+
     failures += check_links(root, anchors, links)
     if not function_examples:
         print("No public API function examples found", file=sys.stderr)
         failures += 1
 
-    print(f"Checked {len(anchors)} pages and {examples} C++17 examples ({function_examples} from function docs)")
+    print(f"Checked {len(anchors)} pages, {len(functions)} function pages and {examples} C++17 examples ({function_examples} from function docs)")
     return int(failures != 0)
 
 

@@ -97,10 +97,10 @@ on the library itself, start with the :doc:`developer guide <developer/index>`.
    :hidden:
    :maxdepth: 1
 
-   Examples <gallery/index>
    api
    Accuracy <accuracy>
-   get-started
+   Examples <gallery/index>
+   Build options <get-started>
 
 .. toctree::
    :hidden:

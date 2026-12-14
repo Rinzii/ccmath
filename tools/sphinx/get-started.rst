@@ -22,5 +22,5 @@ For example, to compile a source file named ``main.cpp`` with Clang or GCC:
    $ c++ -std=c++17 -Ivendor/ccmath/include -c main.cpp
 
 Include ``<ccmath/ccmath.hpp>`` for the main math functions. If you only
-need one family, use its header instead. For example, :doc:`powers-and-roots`
-lists the header for ``sqrt`` and ``hypot``.
+need one function, see the header listed on its page, for example
+:doc:`functions/sqrt` or :doc:`functions/hypot`.
