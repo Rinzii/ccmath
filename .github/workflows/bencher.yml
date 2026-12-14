@@ -201,3 +201,58 @@ jobs:
           path: ${{ runner.temp }}/ccmath-benchmarks/
           if-no-files-found: error
           retention-days: 30
+
+  pull-request:
+    name: Open benchmark report PR
+    needs: report
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Check out the benchmarked commit
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+
+      - name: Download the full report from this attempt
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ccmath-benchmarks-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ccmath-benchmarks
+
+      - name: Prepare both reports and update the workflow link
+        run: |
+          python3 benchmarks/campaign/report_files.py "$RUNNER_TEMP/ccmath-benchmarks"
+          git add --all -- benchmarks/README.md benchmarks/reports
+          git diff --cached --check
+
+      - name: Open a pull request against main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$main" != "$GITHUB_SHA" ]]; then
+            echo "::error::Main changed during the run. Run all benchmarks again on main."
+            exit 1
+          fi
+
+          branch="benchmarks/report-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          title="Update the x64 and ARM64 benchmark reports"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "$title"
+          git -c credential.helper='!gh auth git-credential' push origin "HEAD:refs/heads/$branch"
+
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
+          gh pr create --base main --head "$branch" --repo "$GITHUB_REPOSITORY" --title "$title" --body-file - <<EOF
+          ## Summary
+
+          Update the x64 and ARM64 reports for ${GITHUB_SHA:0:12}.
+
+          ## How tested
+
+          [Full benchmark run]($run) on both architectures.
+          EOF

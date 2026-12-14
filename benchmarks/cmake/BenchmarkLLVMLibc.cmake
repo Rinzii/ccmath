@@ -38,7 +38,7 @@ set(llvm_libc_directory "${llvm_libc_prefix}/lib")
 set(CCM_BENCH_LLVM_LIBC_BUILT_PATH "${llvm_libc_directory}/libccm_bench_llvm_libc.so")
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-set(llvm_libc_registry "${CMAKE_CURRENT_LIST_DIR}/../src/standard")
+get_filename_component(llvm_libc_registry "${CMAKE_CURRENT_LIST_DIR}/../src/standard" ABSOLUTE)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${llvm_libc_registry}/registry.py")
 execute_process(
     COMMAND "${Python3_EXECUTABLE}" -B -c "from registry import CCMATH_PATH_ARITIES; print(';'.join(CCMATH_PATH_ARITIES))"

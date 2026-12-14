@@ -1,6 +1,5 @@
 import argparse
 import json
-import os
 from collections import defaultdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,6 +8,7 @@ import report_accuracy
 import report_profiles
 import report_timing
 from bencher_report import check_timings, compile_registry, compile_rows, dataset, read_evidence, runtime_rows, source_name
+from report_files import REPORT_FOLDERS, replace_report, workflow_identity
 
 
 def add_timing(summaries, details, index, work, source):
@@ -157,15 +157,6 @@ def render_sections(captures, registration, batch_size, paired, work):
     return summaries, methods, details, index
 
 
-def workflow_identity():
-    required = ("GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "GITHUB_SHA", "GITHUB_REF_NAME")
-    if os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch" or not all(os.environ.get(key) for key in required):
-        raise ValueError("A complete manual GitHub Actions run is required")
-
-    server, repository, run, attempt, commit, branch = (os.environ[key] for key in required)
-    return commit, branch, f"{server}/{repository}/actions/runs/{run}/attempts/{attempt}"
-
-
 def registration_cases(registry):
     size = registry.get("batch_size")
     if type(size) is not int or size <= 0:
@@ -243,24 +234,6 @@ def check_index(index, functions):
             raise ValueError(f"Incomplete {section} chart index")
 
 
-def replace_report(staged, output):
-    if not output.exists() and not output.is_symlink():
-        staged.rename(output)
-        return
-
-    if (output.is_symlink() or not (output / "clang-intel-v1" / "README.md").is_file()
-            or any(path.name not in {"README.md", "clang-intel-v1", "clang-arm64"} for path in output.iterdir())):
-        raise FileExistsError(output)
-
-    previous = staged.with_name("previous")
-    output.rename(previous)
-    try:
-        staged.rename(output)
-    except BaseException:
-        previous.rename(output)
-        raise
-
-
 def generate(directories, output):
     if len(directories) != 2:
         raise ValueError("A full report requires both x64 and ARM64 evidence")
@@ -271,15 +244,14 @@ def generate(directories, output):
         captures, registration, batch_size, paired = read_campaign(directory, identity)
         campaigns[paired["architecture"]] = captures, registration, batch_size, paired
 
-    targets = {"x64": "clang-intel-v1", "arm64": "clang-arm64"}
-    if campaigns.keys() != targets.keys():
+    if campaigns.keys() != REPORT_FOLDERS.keys():
         raise ValueError("A full report requires both x64 and ARM64 evidence")
 
     with TemporaryDirectory(dir=output.parent, ignore_cleanup_errors=True) as directory:
         staged = Path(directory) / "report"
         staged.mkdir()
         links = {}
-        for architecture, folder in targets.items():
+        for architecture, folder in REPORT_FOLDERS.items():
             captures, registration, batch_size, paired = campaigns[architecture]
             work = staged / folder
             work.mkdir()
