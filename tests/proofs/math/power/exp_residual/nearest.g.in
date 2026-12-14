@@ -4,8 +4,7 @@ o = @offset@;
 x = rnd(xx); t = rnd(x+o); r = rnd(t-o); d = rnd(x-r);
 plus = rnd(x-rnd(r+1)); minus = rnd(x-rnd(r-1));
 
-# The offset has the sign of the input. At runtime the strict comparisons select
-# plus or minus; a tie is left alone, including ties in a directed mode.
+# The centered offset keeps both signs in the unit-spaced range. Strict corrections leave ties unchanged.
 { x in [@lower@,@upper@] -> r in [@lower@,@upper@] /\ @FIX(rnd(r+1),0) /\ @FIX(rnd(r-1),0) /\ @FIX(r,0) /\ d in [@dmin@,@dmax@] /\
   (not d <= 0.5 -> plus in [-0.5,0.5]) /\ (not d >= -0.5 -> minus in [-0.5,0.5]) }
 

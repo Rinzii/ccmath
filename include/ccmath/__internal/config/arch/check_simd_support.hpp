@@ -25,7 +25,8 @@
 #ifdef CCM_CONFIG_USE_RT_SIMD
 
 // Streaming SIMD Extensions 2 (SSE2)
-	#if defined(__SSE2__) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2) || defined(CCM_CONFIG_RT_SIMD_HAS_SSE2)
+	#if defined(__SSE2__) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2) || defined(CCM_CONFIG_RT_SIMD_HAS_SSE2) ||                                               \
+		(defined(_M_X64) && !defined(__clang__) && !defined(_M_ARM64EC))
 		#ifndef CCMATH_HAS_SIMD
 			#define CCMATH_HAS_SIMD 1
 		#endif
@@ -82,7 +83,8 @@
 	#endif
 
 // ARM Advanced SIMD (NEON)
-	#if defined(__ARM_NEON) || defined(__ARM_NEON__) || defined(CCM_CONFIG_RT_SIMD_HAS_NEON)
+	#if defined(__ARM_NEON) || defined(__ARM_NEON__) || defined(CCM_CONFIG_RT_SIMD_HAS_NEON) ||                                                                \
+		(defined(_M_ARM64) && !defined(__clang__) && !defined(_M_ARM64EC))
 		#ifndef CCMATH_HAS_SIMD
 			#define CCMATH_HAS_SIMD 1
 		#endif

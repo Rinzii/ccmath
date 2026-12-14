@@ -21,7 +21,7 @@ namespace ccm::_internal::gen
 	template <typename T>
 	constexpr auto abs(T num) -> std::enable_if_t<std::is_floating_point_v<T> && std::is_signed_v<T>, T>
 	{
-		return support::fp::FPBits<T>(num).abs().get_val();
+		return support::fp::FPBits<T>::abs_value(num);
 	}
 
 } // namespace ccm::_internal::gen

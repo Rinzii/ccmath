@@ -14,6 +14,10 @@ int main()
 	static_assert(ccm::pow(1.5, -2.0) == (upward ? 0x1.c71c71c71c71dp-2 : 0x1.c71c71c71c71cp-2));
 	static_assert(ccm::pow(-1.5, -3.0) == (downward ? -0x1.2f684bda12f69p-2 : -0x1.2f684bda12f68p-2));
 	static_assert(ccm::pow(0.7, 1.5) == (upward ? 0x1.2bdbe460916e1p-1 : 0x1.2bdbe460916e0p-1));
+	static_assert(ccm::pow(2.0, 0.5) == (upward ? 0x1.6a09e667f3bcdp+0 : 0x1.6a09e667f3bccp+0));
+	static_assert(ccm::pow(2.0, -0.5) == (upward ? 0x1.6a09e667f3bcdp-1 : 0x1.6a09e667f3bccp-1));
+	static_assert(ccm::pow(0x1.8p-1073, -0.5) == (upward ? 0x1.279a74590331dp+536 : 0x1.279a74590331cp+536));
+	static_assert(ccm::pow(0x1p-1074, 0.5) == 0x1p-537);
 	static_assert(ccm::pow(1.1, 0.1) == (upward ? 0x1.02739c65d58c0p+0 : 0x1.02739c65d58bfp+0));
 	static_assert(ccm::pow(0x1.0000000000008p+0, -0x1.0000000000005p-2) == (upward ? 0x1.ffffffffffffdp-1 : 0x1.ffffffffffffcp-1));
 

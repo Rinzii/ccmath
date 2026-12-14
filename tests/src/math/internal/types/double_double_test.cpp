@@ -233,6 +233,16 @@ TEST(CcmathInternalTypesTests, ExactFmaRouteSelection)
 	SUCCEED();
 }
 
+TEST(CcmathInternalTypesTests, ExactFmaSingleResidual)
+{
+	constexpr double x = 1.0 + 0x1p-27;
+	constexpr double y = 1.0 - 0x1p-27;
+	static_assert(same_bits(types::fma_round_to_odd(0.5, 2.0, 0x1p-53), 1.0));
+	static_assert(same_bits(types::fma_round_to_odd(x, y, -1.0), -0x1p-54));
+	static_assert(same_bits(types::fma_round_to_odd(x, y, 0x1p-53), 1.0));
+	SUCCEED();
+}
+
 TEST(CcmathInternalTypesTests, AddRoundToOdd)
 {
 	constexpr double above_one = 1.0 + 0x1.0p-52;

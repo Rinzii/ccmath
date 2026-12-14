@@ -764,6 +764,12 @@ namespace ccm::_internal::support::fp
 		template <typename XType>
 		constexpr explicit FPBits(XType) = delete;
 
+		// A value-only sign mask avoids constructing two FPBits objects during constant evaluation.
+		[[nodiscard]] static constexpr T abs_value(T x)
+		{
+			return bit_cast<T>(bit_cast<storage_type>(x) & BASE::exponent_significand_mask);
+		}
+
 		constexpr T get_val() const
 		{
 			return bit_cast<T>(BASE::bits);

@@ -28,29 +28,27 @@ namespace ccm::_internal::types
 	// Veltkamp split. See Boldo on the exponent limits: https://doi.org/10.1007/11814771_6
 	constexpr DoubleDouble split(double a)
 	{
-		DoubleDouble r{0.0, 0.0};
-
 		// Splitting constant = 2^ceil(prec(double)/2) + 1 = 2^27 + 1.
 		constexpr double C = 0x1.0p27 + 1.0;
 		const double t1	   = C * a;
 		const double t2	   = a - t1;
-		r.hi			   = t1 + t2;
-		r.lo			   = a - r.hi;
-		return r;
+		const double hi	   = t1 + t2;
+
+		// Construct each pair once to avoid extra member writes during constant evaluation.
+		return {hi, a - hi};
 	}
 
 	// Dekker recovers the product error in round to nearest if the splits stay finite and the error is representable: https://doi.org/10.1007/BF01397083
 	[[nodiscard]] constexpr DoubleDouble dekker_mult(double a, double b)
 	{
-		DoubleDouble r{0.0, 0.0};
 		const DoubleDouble as = split(a);
 		const DoubleDouble bs = split(b);
-		r.hi				  = a * b;
-		const double t1		  = (as.hi * bs.hi) - r.hi;
+		const double hi		  = a * b;
+		const double t1		  = (as.hi * bs.hi) - hi;
 		const double t2		  = (as.hi * bs.lo) + t1;
 		const double t3		  = (as.lo * bs.hi) + t2;
-		r.lo				  = (as.lo * bs.lo) + t3;
-		return r;
+
+		return {hi, (as.lo * bs.lo) + t3};
 	}
 
 	// The smallest split has spacing 2^(-990 - 52). At the upper limit even the split intermediates fit (990 + 32 <= 1023).
@@ -63,16 +61,15 @@ namespace ccm::_internal::types
 	// Knuth's 2Sum gives the exact residual in either operand order for a finite sum in round to nearest (TAOCP vol. 2 section 4.2.2).
 	[[nodiscard]] constexpr DoubleDouble two_sum(double a, double b)
 	{
-		DoubleDouble r{0.0, 0.0};
-		r.hi = a + b;
+		const double hi = a + b;
 
 		// Error analysis for 2Sum: https://doi.org/10.1145/3054947
-		const double a1 = r.hi - b;
-		const double b1 = r.hi - a1;
+		const double a1 = hi - b;
+		const double b1 = hi - a1;
 		const double da = a - a1;
 		const double db = b - b1;
-		r.lo			= da + db;
-		return r;
+
+		return {hi, da + db};
 	}
 
 	// Listing 1 of Boldo and Melquiond uses 2Sum because either operand can be larger: https://doi.org/10.1109/TC.2007.70819
@@ -99,8 +96,19 @@ namespace ccm::_internal::types
 	[[nodiscard]] constexpr double fma_round_to_odd(double x, double y, double z)
 	{
 		const DoubleDouble u = dekker_mult(x, y);
+		// With only one nonzero error term, the final addition already rounds once.
+		if (u.lo == 0.0)
+		{
+			return u.hi + z;
+		}
+
 		const DoubleDouble t = two_sum(z, u.hi);
-		const double v		 = add_round_to_odd(t.lo, u.lo);
+		if (t.lo == 0.0)
+		{
+			return t.hi + u.lo;
+		}
+
+		const double v = add_round_to_odd(t.lo, u.lo);
 		return t.hi + v;
 	}
 
@@ -222,11 +230,10 @@ namespace ccm::_internal::types
 	// Zimmermann, https://doi.org/10.1109/ARITH64983.2025.00030).
 	constexpr DoubleDouble exact_add(double a, double b)
 	{
-		DoubleDouble r{0.0, 0.0};
-		r.hi		   = a + b;
-		const double t = r.hi - a;
-		r.lo		   = b - t;
-		return r;
+		const double hi = a + b;
+		const double t	= hi - a;
+
+		return {hi, b - t};
 	}
 
 	// Assumption: |a.hi| >= |b.hi|

@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include "ccmath/__internal/predef/attributes/always_inline.hpp"
 #include "ccmath/__internal/predef/attributes/const.hpp"
 #include "ccmath/__internal/predef/attributes/never_inline.hpp"
 #include "ccmath/__internal/predef/has_builtin.hpp"
@@ -244,11 +245,8 @@ namespace ccm::_internal::gen::impl
 					return value;
 				}
 
-				auto root = std::uint64_t{1} << ((support::bit_width(value) + 1) / 2);
-				for (auto next = (root + value / root) / 2; next < root; next = (root + value / root) / 2)
-				{
-					root = next;
-				}
+				const auto upper = std::uint64_t{1} << ((support::bit_width(value) + 1) / 2);
+				const auto root	 = gen::internal::impl::integer_sqrt(value, upper);
 
 				return root * root == value ? root : 0;
 			}
@@ -357,17 +355,28 @@ namespace ccm::_internal::gen::impl
 						}
 					}
 
-					significand					   = root;
-					constexpr auto max_significand = (std::uint64_t{1} << (fraction_bits + 2)) - 1;
-					const auto limit			   = max_significand / root;
-					for (unsigned i = 1; i < n; ++i)
+					significand = root;
+					if (n > 1)
 					{
-						if (significand > limit)
+						// Pair factors only when the square fits the 54-bit midpoint significand.
+						constexpr auto max_significand = (std::uint64_t{1} << (fraction_bits + 2)) - 1;
+						if (root >= (std::uint64_t{1} << ((fraction_bits + 2) / 2)))
 						{
 							return {};
 						}
 
-						significand *= root;
+						const auto square = root * root;
+						const auto limit  = max_significand / square;
+						significand		  = (n & 1U) != 0 ? root : square;
+						for (unsigned i = 2; i < n; i += 2)
+						{
+							if (significand > limit)
+							{
+								return {};
+							}
+
+							significand *= square;
+						}
 					}
 				}
 
@@ -424,6 +433,12 @@ namespace ccm::_internal::gen::impl
 
 			constexpr DoubleDouble mul(const DoubleDouble & a, const DoubleDouble & b) noexcept
 			{
+				// The first set bit only needs to normalize the factor.
+				if (support::is_constant_evaluated() && support::fenv::configured_rounding_mode == CCM_FE_TONEAREST && a.hi == 1.0 && a.lo == 0.0)
+				{
+					return types::exact_add(b.hi, b.lo);
+				}
+
 				const DoubleDouble p = two_prod(a.hi, b.hi);
 				// ReSharper disable CppRedundantQualifier
 				const double t1 = types::exact_fma(a.hi, b.lo, p.lo);
@@ -431,6 +446,23 @@ namespace ccm::_internal::gen::impl
 
 				return types::exact_add(p.hi, t2);
 				// ReSharper enable CppRedundantQualifier
+			}
+
+			constexpr DoubleDouble square(const DoubleDouble & factor) noexcept
+			{
+				// Combining the two cross terms saves a software FMA but slows the hardware loop.
+				if (!support::is_constant_evaluated() || support::fenv::configured_rounding_mode != CCM_FE_TONEAREST)
+				{
+					return mul(factor, factor);
+				}
+
+				const DoubleDouble p = two_prod(factor.hi, factor.hi);
+				if (factor.lo == 0.0)
+				{
+					return p;
+				}
+
+				return types::exact_add(p.hi, types::exact_fma(2.0 * factor.hi, factor.lo, p.lo));
 			}
 
 			constexpr DoubleDouble ipow(DoubleDouble factor, std::uint64_t e) noexcept
@@ -559,7 +591,7 @@ namespace ccm::_internal::gen::impl
 						break;
 					}
 
-					factor.mantissa = mul(factor.mantissa, factor.mantissa);
+					factor.mantissa = square(factor.mantissa);
 					factor.exp2 += factor.exp2;
 					if (++squarings == 8)
 					{
@@ -680,144 +712,13 @@ namespace ccm::_internal::gen::impl
 				return reconstruct_scaled(q.mantissa, q.exp2 - power.exp2, support::fenv::get_rounding_mode());
 			}
 
-			// The scaled reciprocal-square-root residual terms range from about 2^-160 to 1. They fit in a 256-bit accumulator with 230 fractional bits.
-			inline constexpr int kSumScale = 230;
-
-			constexpr int exact_sign_of_sum(const double * terms, int n) noexcept
-			{
-				using FPBits_t = support::fp::FPBits<double>;
-				using Wide	   = types::UInt<256>;
-				Wide pos(0);
-				Wide neg(0);
-				for (int i = 0; i < n; ++i)
-				{
-					const FPBits_t b(terms[i]);
-					if (b.is_zero())
-					{
-						continue;
-					}
-
-					// ReSharper disable once CppRedundantCastExpression
-					const std::uint64_t significand = static_cast<std::uint64_t>(b.get_explicit_mantissa());
-					const int shift					= (b.get_explicit_exponent() - static_cast<int>(FPBits_t::fraction_length)) + kSumScale;
-
-					// The scaled residual terms all fit above this cutoff.
-					if (shift < 0)
-					{
-						continue;
-					}
-
-					const Wide term = Wide(significand) << static_cast<std::size_t>(shift);
-					if (b.sign().is_neg())
-					{
-						neg += term;
-					}
-					else
-					{
-						pos += term;
-					}
-				}
-
-				if (pos > neg)
-				{
-					return 1;
-				}
-
-				if (pos < neg)
-				{
-					return -1;
-				}
-
-				return 0;
-			}
-
-			// The sign of (ch + cl)^2*x - 1 compares the candidate with 1/sqrt(x). At a midpoint cl is a power of two. Both ch*cl and cl^2 are exact.
-			constexpr int rsqrt_residual_sign(double ch, double cl, double x) noexcept
-			{
-				// Scaling c by 2^-k and x by 2^(2k) preserves c^2*x and keeps the square in range.
-				const int k = static_cast<int>(support::fp::FPBits<double>(ch).get_biased_exponent()) - support::fp::FPBits<double>::exponent_bias;
-				ch			= support::helpers::internal_ldexp(ch, -k);
-				cl			= support::helpers::internal_ldexp(cl, -k);
-				x			= support::helpers::internal_ldexp(x, 2 * k);
-
-				const DoubleDouble chh			  = two_prod(ch, ch);
-				const double cross				  = 2.0 * (ch * cl);
-				const double clsq				  = cl * cl;
-				const DoubleDouble t0			  = two_prod(chh.hi, x);
-				const DoubleDouble t1			  = two_prod(chh.lo, x);
-				const DoubleDouble t2			  = two_prod(cross, x);
-				const DoubleDouble t3			  = two_prod(clsq, x);
-				const std::array<double, 9> terms = {t0.hi, t0.lo, t1.hi, t1.lo, t2.hi, t2.lo, t3.hi, t3.lo, -1.0};
-
-				return exact_sign_of_sum(terms.data(), static_cast<int>(terms.size()));
-			}
-
-			// The sign of c^2*x - 1 brackets 1/sqrt(x) between adjacent doubles. Testing the midpoint resolves round to nearest.
+			// Comparing x times each squared rounding boundary with one takes at most 161 bits.
 			constexpr double cr_rsqrt(double x, int mode) noexcept
 			{
-				using FPBits_t = support::fp::FPBits<double>;
-				double r	   = 1.0 / positive_sqrt(x);
-				if (const FPBits_t rb(r); !rb.is_finite() || rb.is_zero() || rb.is_subnormal())
-				{
-					return r;
-				}
+				const support::fp::FPBits<double> bits(x);
+				const double seed = 1.0 / positive_sqrt(x);
 
-				const auto next_up = [](double v)
-				{
-					return FPBits_t(FPBits_t(v).uintval() + 1U).get_val();
-				};
-
-				const auto next_down = [](double v)
-				{
-					return FPBits_t(FPBits_t(v).uintval() - 1U).get_val();
-				};
-
-				int const s = rsqrt_residual_sign(r, 0.0, x);
-				if (s > 0)
-				{
-					do
-					{
-						r = next_down(r);
-					} while (rsqrt_residual_sign(r, 0.0, x) > 0); // NOLINT(cppcoreguidelines-avoid-do-while)
-				}
-				else if (s < 0)
-				{
-					while (rsqrt_residual_sign(next_up(r), 0.0, x) <= 0)
-					{
-						r = next_up(r);
-					}
-				}
-
-				if (rsqrt_residual_sign(r, 0.0, x) == 0)
-				{
-					return r;
-				}
-
-				const double rp = next_up(r); // r < 1/sqrt(x) < rp
-				if (mode == CCM_FE_UPWARD)
-				{
-					return rp;
-				}
-
-				if (mode != CCM_FE_TONEAREST)
-				{
-					return r;
-				}
-
-				const double half = 0.5 * (rp - r); // half ulp, a power of two
-				const int sm	  = rsqrt_residual_sign(r, half, x);
-
-				if (sm > 0)
-				{
-					return r;
-				}
-
-				if (sm < 0)
-				{
-					return rp;
-				}
-
-				return (FPBits_t(r).uintval() & 1U) == 0U ? r : rp; // exact midpoint -> ties to even
+				return round_small_dyadic<1, 2>(bits.get_explicit_mantissa(), bits.get_explicit_exponent(), -1, 2, seed, mode);
 			}
 		} // namespace pow_int_detail
 
@@ -976,10 +877,25 @@ namespace ccm::_internal::gen::impl
 			return result;
 		}
 
+		// The bounds allow separate roundings here, avoiding software FMA in constant expressions.
+		[[nodiscard]] constexpr double pow_madd(double x, double y, double z) noexcept
+		{
+			return support::is_constant_evaluated() && support::fenv::configured_rounding_mode == CCM_FE_TONEAREST ? (x * y) + z
+																												   : support::multiply_add(x, y, z);
+		}
+
+		// Choose the rounding path once for both Horner steps.
+		[[nodiscard]] constexpr double pow_quadratic(double x, double c0, double c1, double c2) noexcept
+		{
+			return support::is_constant_evaluated() && support::fenv::configured_rounding_mode == CCM_FE_TONEAREST ? x * (x * c2 + c1) + c0
+																												   : support::polyeval(x, c0, c1, c2);
+		}
+
 		// LLVM libc pow uses the same table reduction and interval test:
 		// https://github.com/llvm/llvm-project/blob/4357c461a92e2dbd2eb73bd70421d5c983166dfd/libc/src/__support/math/pow.h
-		constexpr double pow_fast_reconstruct(const DoubleDouble & y6_log2_x, double eps, std::uint64_t sign, bool & accepted) noexcept
+		CCM_ALWAYS_INLINE constexpr double pow_fast_reconstruct(const DoubleDouble & y6_log2_x, double eps, std::uint64_t sign, bool & accepted) noexcept
 		{
+			// Inlining lets the caller branch directly on the interval test.
 			using FPBits_t = support::fp::FPBits<double>;
 
 			const double hm		= support::fp::nearest_integer(y6_log2_x.hi);
@@ -987,8 +903,8 @@ namespace ccm::_internal::gen::impl
 			const double z		= lo6_hi + y6_log2_x.lo;
 			const double z_lo	= (lo6_hi - z) + y6_log2_x.lo;
 
-			// The polynomial can underflow for tiny nonzero z even when the result is normal.
-			if (const double z_abs = FPBits_t(z).abs().get_val(); CCM_UNLIKELY(z_abs < 0x1.0p-200 && z_abs != 0.0))
+			// Mask the unpredictable sign before testing for polynomial underflow at tiny nonzero z.
+			if (const double z_abs = FPBits_t::abs_value(z); CCM_UNLIKELY(z_abs < 0x1.0p-200 && z_abs != 0.0))
 			{
 				accepted = false;
 				return 0.0;
@@ -1001,27 +917,27 @@ namespace ccm::_internal::gen::impl
 
 			// Apply the sign before rounding because rounding upward or downward depends on it.
 			const auto & exp2_mid	 = support::constants::EXP2_MID1.at(static_cast<std::size_t>(idx_y));
-			const double e_hi		 = FPBits_t(FPBits_t(exp2_mid.hi).uintval() ^ sign).get_val();
-			const double e_lo		 = FPBits_t(FPBits_t(exp2_mid.mid).uintval() ^ sign).get_val();
+			const double e_hi		 = support::bit_cast<double>(support::bit_cast<std::uint64_t>(exp2_mid.hi) ^ sign);
+			const double e_lo		 = support::bit_cast<double>(support::bit_cast<std::uint64_t>(exp2_mid.mid) ^ sign);
 			const auto exp2_biased	 = static_cast<std::uint64_t>(static_cast<std::int64_t>(hm_i >> 6) + FPBits_t::exponent_bias);
-			const double exp2_hi_val = FPBits_t(exp2_biased << FPBits_t::fraction_length).get_val();
+			const double exp2_hi_val = support::bit_cast<double>(exp2_biased << FPBits_t::fraction_length);
 
 			DoubleDouble w = types::exact_mult(POW_FAST_EXP2_C1.hi, z);
-			w.lo		   = support::multiply_add(POW_FAST_EXP2_C1.hi, z_lo, support::multiply_add(POW_FAST_EXP2_C1.lo, z, w.lo));
+			w.lo		   = pow_madd(POW_FAST_EXP2_C1.hi, z_lo, pow_madd(POW_FAST_EXP2_C1.lo, z, w.lo));
 
 			const double z2 = z * z;
-			const double a	= support::multiply_add(z, POW_FAST_EXP2_COEFFS[1], POW_FAST_EXP2_COEFFS[0]);
-			const double b	= support::multiply_add(z, POW_FAST_EXP2_COEFFS[3], POW_FAST_EXP2_COEFFS[2]);
-			const double c	= support::multiply_add(z2, POW_FAST_EXP2_COEFFS[4], b);
-			const double pv = support::multiply_add(z2, c, a);
-			const double s	= support::multiply_add(z2, pv, w.lo);
+			const double a	= pow_madd(z, POW_FAST_EXP2_COEFFS[1], POW_FAST_EXP2_COEFFS[0]);
+			const double b	= pow_madd(z, POW_FAST_EXP2_COEFFS[3], POW_FAST_EXP2_COEFFS[2]);
+			const double c	= pow_madd(z2, POW_FAST_EXP2_COEFFS[4], b);
+			const double pv = pow_madd(z2, c, a);
+			const double s	= pow_madd(z2, pv, w.lo);
 
 			// (e_hi + e_lo) * (1 + w.hi + s)
 			const DoubleDouble prod = types::exact_mult(e_hi, w.hi);
 
 			// Fast2Sum requires |e_hi| >= |prod.hi| (Dekker: https://doi.org/10.1007/BF01397083).
 			const DoubleDouble sum = types::exact_add(e_hi, prod.hi);
-			const double tail	   = support::multiply_add(e_hi, s, prod.lo) + support::multiply_add(e_lo, w.hi, e_lo);
+			const double tail	   = pow_madd(e_hi, s, prod.lo) + pow_madd(e_lo, w.hi, e_lo);
 			const double r_hi	   = sum.hi;
 			const double r_lo	   = sum.lo + tail;
 
@@ -1042,33 +958,40 @@ namespace ccm::_internal::gen::impl
 #endif
 		constexpr double pow_near_one(double u, double y6, std::uint64_t sign, bool & accepted) noexcept
 		{
-			using Bits				  = support::fp::FPBits<double>;
 			const DoubleDouble scaled = types::exact_mult(y6, u);
-			if (Bits(scaled.hi).abs().get_val() > 0x1.6p15)
+			if (scaled.hi < -0x1.6p15 || scaled.hi > 0x1.6p15)
 			{
 				accepted = false;
 				return 0.0;
 			}
 
 			const auto & c			= POW_DD_LOG2P_COEFFS;
-			const double p			= support::polyeval(u, c[1].hi, c[2].hi, c[3].hi, c[4].hi, c[5].hi);
-			const double tail		= support::multiply_add(u, p, c[0].lo);
+			const double p			= pow_quadratic(u, c[1].hi, c[2].hi, pow_quadratic(u, c[3].hi, c[4].hi, c[5].hi));
+			const double tail		= pow_madd(u, p, c[0].lo);
 			const DoubleDouble head = types::exact_mult(scaled.hi, c[0].hi);
-			const double low		= support::multiply_add(scaled.hi, tail, support::multiply_add(scaled.lo, c[0].hi, head.lo));
-			const double eps		= support::multiply_add(Bits(scaled.hi * u).abs().get_val(), 0x1p-54, 0x1p-63);
+			const double low		= pow_madd(scaled.hi, tail, pow_madd(scaled.lo, c[0].hi, head.lo));
+
+			const double second_order = support::fp::FPBits<double>::abs_value(scaled.hi * u);
+			const double eps		  = pow_madd(second_order, 0x1p-54, 0x1p-63);
 			return pow_fast_reconstruct(types::exact_add(head.hi, low), eps, sign, accepted);
 		}
 
 		[[nodiscard]] CCM_ATTR_CONST constexpr bool is_pow_near_one(double base, double exp) noexcept
 		{
-			using Bits			 = support::fp::FPBits<double>;
-			const auto magnitude = Bits(base).abs().uintval();
-			const auto exponent	 = Bits(exp).abs();
-			return exponent.is_finite() && exponent.uintval() >= Bits(POW_FAST_Y6_LIMIT * 0x1p-6).uintval() && magnitude >= Bits(1.0 - 0x1.1p-10).uintval() &&
-				   magnitude <= Bits(1.0 + 0x1.1p-10).uintval();
+			using Bits			= support::fp::FPBits<double>;
+			const auto exponent = support::bit_cast<std::uint64_t>(exp) & ~Bits::sign_mask;
+			if (exponent >= Bits::exponent_mask || exponent < support::bit_cast<std::uint64_t>(POW_FAST_Y6_LIMIT * 0x1p-6))
+			{
+				return false;
+			}
+
+			const auto magnitude = support::bit_cast<std::uint64_t>(base) & ~Bits::sign_mask;
+			return magnitude >= support::bit_cast<std::uint64_t>(1.0 - 0x1.1p-10) && magnitude <= support::bit_cast<std::uint64_t>(1.0 + 0x1.1p-10);
 		}
 
-		constexpr double pow_kernel(double base, double exp, std::uint64_t sign) noexcept // NOLINT(bugprone-exception-escape)
+		template <bool FastOnly = false>
+		constexpr std::conditional_t<FastOnly, types::Optional<double>, double> pow_kernel(double base, double exp,
+																						   std::uint64_t sign) noexcept // NOLINT(bugprone-exception-escape)
 		{
 			using FPBits_t = support::fp::FPBits<double>;
 
@@ -1096,62 +1019,53 @@ namespace ccm::_internal::gen::impl
 			const int e_x				   = static_cast<int>(base_bits.get_biased_exponent()) - FPBits_t::exponent_bias + exponent_adjust;
 			const std::uint64_t x_mantissa = base_bits.uintval() & FPBits_t::fraction_mask;
 			const unsigned idx_x		   = static_cast<unsigned>(x_mantissa >> (FPBits_t::fraction_length - 7));
-			const double m_x			   = FPBits_t(x_mantissa | FPBits_t::one().uintval()).get_val();
+			const double m_x			   = support::bit_cast<double>(x_mantissa | support::bit_cast<std::uint64_t>(1.0));
 
 			double dx = 0.0;
-			DoubleDouble dx_c0{0.0, 0.0};
-
-			if (support::is_constant_evaluated())
+			// Powers of two have an exact integer logarithm, including normalized subnormals.
+			DoubleDouble log2_x{static_cast<double>(e_x), 0.0};
+			if (!support::is_constant_evaluated() || x_mantissa != 0)
 			{
-				const typename FPBits_t::storage_type masked_mantissa =
-					static_cast<FPBits_t::storage_type>(FPBits_t(m_x).uintval() & static_cast<FPBits_t::storage_type>(0x3fff'e000'0000'0000ULL));
-				const double c = FPBits_t(masked_mantissa).get_val();
-				dx			   = support::multiply_add(
-					support::constants::RD.at(static_cast<std::size_t>(idx_x)), m_x - c, support::constants::CD.at(static_cast<std::size_t>(idx_x)));
-				dx_c0 = types::exact_mult(POW_LOG2_COEFFS[0], dx);
-			}
-			else
-			{
-				if constexpr (builtin::target_cpu_has_fma)
+				const double r = support::constants::RD.at(static_cast<std::size_t>(idx_x));
+				if (builtin::target_cpu_has_fma && !support::is_constant_evaluated())
 				{
-					dx	  = pow_kernel_detail::fma_dx(support::constants::RD.at(static_cast<std::size_t>(idx_x)), m_x, -1.0);
-					dx_c0 = types::exact_mult(POW_LOG2_COEFFS[0], dx);
+					dx = pow_kernel_detail::fma_dx(r, m_x, -1.0);
 				}
 				else
 				{
-					const typename FPBits_t::storage_type masked_mantissa =
-						static_cast<FPBits_t::storage_type>(FPBits_t(m_x).uintval() & static_cast<FPBits_t::storage_type>(0x3fff'e000'0000'0000ULL));
-					const double c = FPBits_t(masked_mantissa).get_val();
-					dx			   = support::multiply_add(
-						support::constants::RD.at(static_cast<std::size_t>(idx_x)), m_x - c, support::constants::CD.at(static_cast<std::size_t>(idx_x)));
-					dx_c0 = types::exact_mult(POW_LOG2_COEFFS[0], dx);
+					// The reciprocal is a multiple of 2^-8, so the residual in units of 2^-60 fits in 53 bits.
+					const auto m		= static_cast<std::int64_t>(x_mantissa | (std::uint64_t{1} << FPBits_t::fraction_length));
+					const auto residual = m * static_cast<std::int64_t>(r * 0x1p8) - (std::int64_t{1} << 60);
+					dx					= static_cast<double>(residual) * 0x1p-60;
 				}
+
+				const DoubleDouble dx_c0 = types::exact_mult(POW_LOG2_COEFFS[0], dx);
+
+				const double dx2 = dx * dx;
+				const double c0	 = pow_madd(dx, POW_LOG2_COEFFS[2], POW_LOG2_COEFFS[1]);
+				const double c1	 = pow_madd(dx, POW_LOG2_COEFFS[4], POW_LOG2_COEFFS[3]);
+				const double c2	 = pow_madd(dx, POW_LOG2_COEFFS[6], POW_LOG2_COEFFS[5]);
+				const double p	 = pow_quadratic(dx2, c0, c1, c2);
+
+				const auto & log2_r			= LOG2_R_TD.at(static_cast<std::size_t>(idx_x));
+				const double log2_x_hi_part = static_cast<double>(e_x) + log2_r.hi;
+				DoubleDouble log2_x_hi		= types::exact_add(log2_x_hi_part, dx_c0.hi);
+				const double log2_x_lo		= pow_madd(dx2, p, dx_c0.lo + log2_r.mid);
+
+				log2_x = types::exact_add(log2_x_hi.hi, log2_x_lo);
+				log2_x.lo += log2_x_hi.lo + log2_r.lo;
 			}
 
-			const double dx2 = dx * dx;
-			const double c0	 = support::multiply_add(dx, POW_LOG2_COEFFS[2], POW_LOG2_COEFFS[1]);
-			const double c1	 = support::multiply_add(dx, POW_LOG2_COEFFS[4], POW_LOG2_COEFFS[3]);
-			const double c2	 = support::multiply_add(dx, POW_LOG2_COEFFS[6], POW_LOG2_COEFFS[5]);
-			const double p	 = support::polyeval(dx2, c0, c1, c2);
-
-			const auto & log2_r			= LOG2_R_TD.at(static_cast<std::size_t>(idx_x));
-			const double log2_x_hi_part = static_cast<double>(e_x) + log2_r.hi;
-			DoubleDouble log2_x_hi		= types::exact_add(log2_x_hi_part, dx_c0.hi);
-			const double log2_x_lo		= support::multiply_add(dx2, p, dx_c0.lo + log2_r.mid);
-
-			DoubleDouble log2_x = types::exact_add(log2_x_hi.hi, log2_x_lo);
-			log2_x.lo += log2_x_hi.lo + log2_r.lo;
-
 			DoubleDouble y6_log2_x = types::exact_mult(y6, log2_x.hi);
-			y6_log2_x.lo		   = support::multiply_add(y6, log2_x.lo, y6_log2_x.lo);
+			y6_log2_x.lo		   = pow_madd(y6, log2_x.lo, y6_log2_x.lo);
 
 			double scale					 = 1.0;
 			bool clamped					 = false;
 			constexpr double upper_exp_bound = 512.0 * 0x1.0p6;
 
-			if (FPBits_t(y6_log2_x.hi).abs().get_val() >= upper_exp_bound)
+			if (y6_log2_x.hi <= -upper_exp_bound || y6_log2_x.hi >= upper_exp_bound)
 			{
-				if (FPBits_t(y6_log2_x.hi).sign().is_pos())
+				if (y6_log2_x.hi > 0.0)
 				{
 					scale = 0x1.0p512;
 					y6_log2_x.hi -= 512.0 * 64.0;
@@ -1181,11 +1095,13 @@ namespace ccm::_internal::gen::impl
 			// Recheck subnormal midpoints and possible overflow before accepting a scaled result.
 			if (!clamped)
 			{
-				const double eps = support::multiply_add(FPBits_t(y6).abs().get_val(), POW_FAST_ERR_PER_Y6, POW_FAST_ERR_BASE);
-				double dd		 = 0.0;
+				const auto y6_abs = FPBits_t::abs_value(y6);
+				const double eps  = pow_madd(y6_abs, POW_FAST_ERR_PER_Y6, POW_FAST_ERR_BASE);
+
+				double dd = 0.0;
 
 				// Dekker splitting requires round to nearest when runtime FMA is unavailable.
-				if (FPBits_t(y6).abs().get_val() < POW_FAST_Y6_LIMIT &&
+				if (y6_abs < POW_FAST_Y6_LIMIT &&
 					((builtin::target_cpu_has_fma && !support::is_constant_evaluated()) || support::fenv::get_rounding_mode() == CCM_FE_TONEAREST))
 				{
 					bool accepted	  = false;
@@ -1209,6 +1125,15 @@ namespace ccm::_internal::gen::impl
 						{
 							dd = fast * scale;
 						}
+					}
+				}
+
+				// Retry ambiguous powers with the specialized routines before spending constexpr steps on pow_wide.
+				if constexpr (FastOnly)
+				{
+					if (dd == 0.0)
+					{
+						return {};
 					}
 				}
 
@@ -1271,6 +1196,12 @@ namespace ccm::_internal::gen::impl
 				return dd;
 			}
 
+			// The clamped exponent is beyond the overflow threshold or below half the least subnormal.
+			if (support::is_constant_evaluated())
+			{
+				return pow_kernel_detail::constexpr_range_result<double>(scale > 1.0, sign != 0 ? types::Sign::NEG : types::Sign::POS);
+			}
+
 			const double hm		= support::fp::nearest_integer(y6_log2_x.hi);
 			const double lo6_hi = y6_log2_x.hi - hm;
 			const double lo6	= lo6_hi + y6_log2_x.lo;
@@ -1299,12 +1230,6 @@ namespace ccm::_internal::gen::impl
 			double result = support::multiply_add(exp2_hm_hi * lo6, pp, exp2_hm_lo);
 			result += exp2_hm_hi;
 
-			// The clamped exponent is beyond the overflow threshold or below half the least subnormal.
-			if (support::is_constant_evaluated())
-			{
-				return pow_kernel_detail::constexpr_range_result<double>(scale > 1.0, sign != 0 ? types::Sign::NEG : types::Sign::POS);
-			}
-
 			support::fenv::set_errno_if_required(ERANGE);
 			return result * scale;
 		}
@@ -1317,16 +1242,20 @@ namespace ccm::_internal::gen::impl
 			FPBits_t const base_bits(base);
 			FPBits_t const exp_bits(exp);
 
+			const auto base_abs = base_bits.uintval() & ~FPBits_t::sign_mask;
+			const auto exp_abs	= exp_bits.uintval() & ~FPBits_t::sign_mask;
+			const bool has_nan	= base_abs > FPBits_t::exponent_mask || exp_abs > FPBits_t::exponent_mask;
+
 			// Inspect the bits to avoid a floating-point comparison on a signaling NaN. UCRT returns quietly while glibc and Apple libm raise invalid.
 #ifndef _WIN32
-			if (base_bits.is_signaling_nan() || exp_bits.is_signaling_nan())
+			if (has_nan && (base_bits.is_signaling_nan() || exp_bits.is_signaling_nan()))
 			{
 				support::fenv::raise_except_if_required(CCM_FE_INVALID);
 			}
 #endif
 
 			// pow(x, +/-0) = 1 even for NaN x.
-			if (exp_bits.is_zero())
+			if (exp_abs == 0)
 			{
 				return 1.0;
 			}
@@ -1339,12 +1268,12 @@ namespace ccm::_internal::gen::impl
 				return 1.0;
 			}
 
-			if (base_bits.is_nan() || exp_bits.is_nan())
+			if (has_nan)
 			{
 				return std::numeric_limits<double>::quiet_NaN();
 			}
 
-			if (base_bits.is_zero())
+			if (base_abs == 0)
 			{
 				const bool out_is_neg = base_bits.sign().is_neg() && is_odd_integer(exp);
 
@@ -1356,7 +1285,7 @@ namespace ccm::_internal::gen::impl
 				return out_is_neg ? -0.0 : 0.0;
 			}
 
-			if (base_bits.is_inf())
+			if (base_abs == FPBits_t::exponent_mask)
 			{
 				// pow(-inf, y) has a negative result only for odd integer y.
 				const bool out_is_neg = base_bits.sign().is_neg() && is_odd_integer(exp);
@@ -1368,10 +1297,8 @@ namespace ccm::_internal::gen::impl
 				return FPBits_t::inf(out_is_neg ? Sign::NEG : Sign::POS).get_val();
 			}
 
-			if (exp_bits.is_inf())
+			if (exp_abs == FPBits_t::exponent_mask)
 			{
-				const std::uint64_t base_abs = base_bits.abs().uintval();
-
 				if (base_abs == one_bits)
 				{
 					return 1.0;
@@ -1404,7 +1331,7 @@ namespace ccm::_internal::gen::impl
 			}
 
 			// |log2(base)| <= 1074. For |exp| <= 2^-66 the result stays strictly between the two midpoints around one.
-			if (exp_bits.abs().get_val() <= 0x1p-66)
+			if (exp_abs <= support::bit_cast<std::uint64_t>(0x1p-66))
 			{
 				const bool above = (base > 1.0) != exp_bits.is_neg();
 				support::fenv::raise_except_if_required(CCM_FE_INEXACT);
@@ -1516,7 +1443,7 @@ namespace ccm::_internal::gen::impl
 			if (fraction_bits >= 2 || CCM_UNLIKELY((base_bits.uintval() & 0x1ffffU) == 0))
 			{
 				const int k			   = fraction_bits > 0 ? fraction_bits : 0;
-				const double numerator = exp_bits.abs().get_val() * static_cast<double>(1 << k);
+				const double numerator = support::bit_cast<double>(exp_abs) * static_cast<double>(1 << k);
 				if (numerator <= 1075.0)
 				{
 					if (const auto exact = pow_int_detail::exact_dyadic_power(base_bits, exp_bits.is_neg(), static_cast<unsigned>(numerator), k, sign))
@@ -1526,7 +1453,17 @@ namespace ccm::_internal::gen::impl
 				}
 			}
 
-			if (is_integer(exp) && FPBits_t(exp).abs().get_val() <= 1024.0)
+			// At |exp| <= 128 the relative error allowance stays below 2^-55, limiting retries.
+			if (support::is_constant_evaluated() && support::fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST && fraction_bits <= 1 && exp != 0.5 &&
+				exp >= -128.0 && exp <= 128.0)
+			{
+				if (const auto fast = pow_kernel<true>(base, exp, sign))
+				{
+					return *fast;
+				}
+			}
+
+			if (fraction_bits <= 0 && exp_abs <= support::bit_cast<std::uint64_t>(1024.0))
 			{
 				const auto exp_i		= static_cast<std::int64_t>(exp);
 				const std::uint64_t mag = exp_i < 0 ? static_cast<std::uint64_t>(-(exp_i + 1)) + 1U : static_cast<std::uint64_t>(exp_i);
@@ -1538,7 +1475,8 @@ namespace ccm::_internal::gen::impl
 						return sign == 0 ? p : DoubleDouble{-p.hi, -p.lo};
 					};
 
-					if (!support::is_constant_evaluated() && mag <= 16 && base >= 0x1p-8 && base <= 0x1p8)
+					// With |log2(base)| <= 8, powers through 64 stay within [2^-512, 2^512] and leave room for the residual.
+					if (!support::is_constant_evaluated() && mag <= 64 && base >= 0x1p-8 && base <= 0x1p8)
 					{
 						const auto p = signed_power(pow_int_detail::ipow(base, mag));
 						return exp_i < 0 ? pow_int_detail::reciprocal(p) : p.hi + p.lo;
@@ -1572,7 +1510,7 @@ namespace ccm::_internal::gen::impl
 			}
 
 			// x^(k + 1/2) = sqrt(x)^(2k + 1). Check the exponent range before doubling to keep the product finite.
-			if (FPBits_t(exp).abs().get_val() <= 1024.0 && !is_integer(exp) && is_integer(exp * 2.0))
+			if (fraction_bits == 1 && exp_abs <= support::bit_cast<std::uint64_t>(1024.0))
 			{
 				const double two_exp = exp * 2.0;
 

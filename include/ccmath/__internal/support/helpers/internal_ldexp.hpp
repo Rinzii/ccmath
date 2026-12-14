@@ -33,14 +33,13 @@ namespace ccm::_internal::support::helpers
 {
 
 	template <typename T, typename U>
-	constexpr std::enable_if_t<std::is_floating_point_v<T> && std::is_integral_v<U>, T> internal_ldexp(T x, U exp)
+	constexpr T ldexp_range(fp::FPBits<T> bits, U exp)
 	{
 		using Bits	  = fp::FPBits<T>;
 		using Storage = typename Bits::storage_type;
-		Bits bits(x);
-		if (exp == 0 || bits.is_zero() || bits.is_inf_or_nan())
+		if (exp == 0 || bits.is_inf_or_nan())
 		{
-			return x;
+			return bits.get_val();
 		}
 
 		// Beyond this distance even the smallest or largest finite input is out of range.
@@ -60,14 +59,6 @@ namespace ccm::_internal::support::helpers
 			{
 				return fp::underflow_result<T>(bits.sign());
 			}
-		}
-
-		const int biased_exponent = bits.get_biased_exponent();
-		const int scaled_exponent = biased_exponent + static_cast<int>(exp);
-		if (biased_exponent != 0 && scaled_exponent > 0 && scaled_exponent < Bits::max_biased_exponent)
-		{
-			bits.set_biased_exponent(static_cast<Storage>(scaled_exponent));
-			return bits.get_val();
 		}
 
 		types::NormalizedFloat<T> normal(bits);
@@ -112,6 +103,30 @@ namespace ccm::_internal::support::helpers
 		fenv::set_errno_if_required(ERANGE);
 		fenv::raise_except_if_required(CCM_FE_UNDERFLOW | CCM_FE_INEXACT);
 		return Bits::create_value(normal.sign, 0, units).get_val();
+	}
+
+	template <typename T, typename U>
+	constexpr std::enable_if_t<std::is_floating_point_v<T> && std::is_integral_v<U>, T> internal_ldexp(T x, U exp)
+	{
+		using Bits	= fp::FPBits<T>;
+		using Shift = std::common_type_t<int, U>;
+		Bits bits(x);
+		if (bits.is_zero())
+		{
+			return x;
+		}
+
+		// Bound the shift before narrowing so normal scaling needs only an exponent edit.
+		const int biased = bits.get_biased_exponent();
+		const auto lower = static_cast<Shift>(std::is_signed_v<U> ? 1 - biased : 0);
+		const auto upper = static_cast<Shift>(Bits::max_biased_exponent - biased);
+		if (bits.is_normal() && exp >= lower && exp < upper)
+		{
+			bits.set_biased_exponent(static_cast<typename Bits::storage_type>(biased + static_cast<int>(exp)));
+			return bits.get_val();
+		}
+
+		return ldexp_range(bits, exp);
 	}
 
 	template <typename T, typename U>

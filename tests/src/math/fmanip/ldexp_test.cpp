@@ -98,6 +98,9 @@ TYPED_TEST(CcmathFmanipTests, LdexpNormalBoundaries)
 		const ccm::test::ScopedRoundingMode rounding(mode);
 		ASSERT_TRUE(rounding.active());
 		EXPECT_EQ(internal_ldexp(-high, 1), -Limits::max());
+		EXPECT_EQ(internal_ldexp(-high, 1ULL), -Limits::max());
+		EXPECT_EQ(internal_ldexp(-low, static_cast<signed char>(1)), -low * 2);
+		EXPECT_EQ(internal_ldexp(-high, -1LL), -high / 2);
 		EXPECT_EQ(internal_ldexp(static_cast<TypeParam>(-1.5), Limits::min_exponent - 1), -low);
 		EXPECT_EQ(internal_ldexp(Limits::denorm_min(), Limits::digits - 1), Limits::min());
 		EXPECT_EQ(internal_ldexp(-Limits::min(), 1 - Limits::digits), -Limits::denorm_min());
@@ -123,6 +126,11 @@ TYPED_TEST(CcmathFmanipTests, LdexpRangeRounding)
 
 			const TypeParam large = mode == FE_TONEAREST || away ? Limits::infinity() : Limits::max();
 			EXPECT_EQ(internal_ldexp(unit, Limits::max_exponent), std::copysign(large, unit));
+			EXPECT_EQ(internal_ldexp(unit, std::numeric_limits<unsigned long long>::max()), std::copysign(large, unit));
+			EXPECT_EQ(internal_ldexp(unit, std::numeric_limits<long long>::max()), std::copysign(large, unit));
+			const auto smallest = internal_ldexp(unit, std::numeric_limits<long long>::min());
+			EXPECT_EQ(smallest, tiny);
+			EXPECT_EQ(std::signbit(smallest), negative);
 		}
 	}
 }

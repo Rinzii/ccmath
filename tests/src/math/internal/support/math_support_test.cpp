@@ -9,8 +9,10 @@
  */
 
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
+#include "ccmath/__internal/support/fp/nearest_integer.hpp"
 #include "ccmath/__internal/support/math_support.hpp"
 #include "ccmath/__internal/support/multiply_add.hpp"
+#include "ccmath/__internal/support/poly_eval.hpp"
 
 #include <gtest/gtest.h>
 
@@ -64,6 +66,24 @@ namespace
 		}
 	}
 } // namespace
+
+TEST(CcmathInternalSupportTests, NearestIntegerAtOffsetBoundaries)
+{
+	using ccm::_internal::support::fp::nearest_integer;
+
+	static_assert(nearest_integer(0x1p23F + 1.0F) == 0x1p23F + 1.0F);
+	static_assert(nearest_integer(-0x1p52 - 1.0) == -0x1p52 - 1.0);
+	static_assert(nearest_integer(-0x1p22F - 0.5F) == -0x1p22F);
+	static_assert(nearest_integer(0x1p51 + 1.5) == 0x1p51 + 2.0);
+
+	for (const double sign : {-1.0, 1.0})
+	{
+		volatile double x = sign * (0x1p51 - 0.25);
+		volatile float y  = static_cast<float>(sign) * (0x1p22F - 0.25F);
+		EXPECT_EQ(nearest_integer(x), sign * 0x1p51);
+		EXPECT_EQ(nearest_integer(y), static_cast<float>(sign) * 0x1p22F);
+	}
+}
 
 TEST(CcmathInternalSupportTests, AddOverflowUint8MatchesReferenceExhaustively)
 {
@@ -321,12 +341,42 @@ TEST(CcmathInternalSupportTests, FPBitsRespectX87IntegerBit)
 	static_assert(Bits{Bits::exponent_mask | integer_bit}.is_inf());
 }
 
+TEST(CcmathInternalSupportTests, FloatMultiplyAddAtMidpoints)
+{
+	using Fma		  = ccm::_internal::support::multiply_add_builtin<float, false>;
+	constexpr float x = 1.0F + 0x1p-12F;
+	static_assert(Fma::call(x, x, 0x1p-53F) == 0x1.002002p0F);
+	static_assert(Fma::call(x, x, -0x1p-53F) == 0x1.002p0F);
+	static_assert(Fma::call(-x, x, -0x1p-53F) == -0x1.002002p0F);
+	static_assert(Fma::call(x, x, 0.0F) == 0x1.002p0F);
+	static_assert(Fma::call(0x1p-126F, 0.5F, 0.0F) == 0x1p-127F);
+	static_assert(Fma::call(1.0F, 2.0F, -2.0F) == 0.0F);
+	SUCCEED();
+}
+
+TEST(CcmathInternalSupportTests, PolynomialHornerOrder)
+{
+	using ccm::_internal::support::polyeval;
+	static_assert(polyeval(2.0, 3.0) == 3.0);
+	static_assert(polyeval(2.0F, 3.0F, 5.0F) == 13.0F);
+	static_assert(polyeval(2.0, 3.0, 5.0, 7.0) == 41.0);
+	static_assert(polyeval(2.0L, 3.0L, 5.0L, 7.0L, 11.0L) == 129.0L);
+	static_assert(polyeval(2.0, 3.0, 5.0, 7.0, 11.0, 13.0) == 337.0);
+
+	using ccm::_internal::types::DoubleDouble;
+	constexpr DoubleDouble one{1.0, 0.0};
+	constexpr auto sum = polyeval(DoubleDouble{0.5, 0.0}, one, one, one, one, one, one);
+	static_assert(sum.hi == 1.96875 && sum.lo == 0.0);
+	SUCCEED();
+}
+
 #ifdef CCMATH_TARGET_CPU_HAS_FMA
 TEST(CcmathInternalSupportTests, MultiplyAddPreservesProductResidual)
 {
 	volatile double x = 1.0 + 0x1p-27;
 	volatile double y = 1.0 - 0x1p-27;
 	EXPECT_EQ(ccm::_internal::support::multiply_add(x, y, -1.0), -0x1p-54);
+	EXPECT_EQ(ccm::_internal::support::polyeval(x, -1.0, y, 0.0), -0x1p-54);
 
 	volatile float xf = 1.0F + 0x1p-13F;
 	volatile float yf = 1.0F - 0x1p-13F;

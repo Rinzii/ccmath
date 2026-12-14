@@ -31,12 +31,12 @@ function(circuit first last expected)
         message(FATAL_ERROR "Review the changed circuit: ${first}")
     endif()
 endfunction()
-circuit("constexpr double pow_fast_reconstruct (" "return upper * exp2_hi_val ; }"
-        fa5670f9603d3e257b672d056a517878265ef00e6f799741a61b2ccc24594350)
+circuit("constexpr double pow_madd (" "return upper * exp2_hi_val ; }"
+        c942415337fbb3e4384371436a6c81a3dc49ecd0b74f1fd711410bfc6293cd4d)
 circuit("constexpr double pow_near_one (" "return pow_fast_reconstruct ( types :: exact_add ( head . hi , low ) , eps , sign , accepted ) ; }"
-        5b115030a606198396c4a978311841225780a22d309a7a00700b8aa4cd543def)
+        b665c4aaf5ea33576b08ec8931fbec91c931dcfc845bbe596f22ef46e91642b8)
 circuit("constexpr bool is_pow_near_one (" "const bool small_fraction = k >= 2 && k <= 5 && n <= 63 ;"
-        511ce3399ecc13f4e77dea6a92623d81e2037f70fa79b67ca91b4d08f707f146)
+        bcdeb9955fcef136ad150f598266fc5c92e3395f9d31a9037360c88723c2d83d)
 
 # Only C++ numeric literals may reach a proof template or Sollya's parse().
 set(literal "[+-]?(0x[0-9a-fA-F]+(\\.[0-9a-fA-F]*)?[pP][+-]?[0-9]+|(0|[1-9][0-9]*)(\\.0+)?)")

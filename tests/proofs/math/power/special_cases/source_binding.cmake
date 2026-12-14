@@ -36,7 +36,7 @@ check_region(impl "constexprTnegative_power_of_zero(" "returnsupport::fp::FPBits
     7fa0fa1d7cba624ae0b084bda4ae722e219dfa1bd06259786d7c2cbb802a5b5b)
 # Stop at sign selection; changes to the subsequent arithmetic must not invalidate this proof.
 check_region(impl "constexprdoublepow_impl(doublebase,doubleexp)noexcept{using" "base=base_bits.abs().get_val();}"
-    ea19fdf045546e1701578f2d9473ab8565049d1afa385d38c837a8b8bcf2aa17)
+    baa8e41a2093d885a944e35329530ef8e8924b254f66a4c1a4cae046621ebc3d)
 check_region(bits "#defineINTERNAL_CCM_ADD_CTZ_SPECIALIZATION" "#ifCCM_HAS_BUILTIN(__builtin_clzg)"
     e86d46a95b10659faa3619c9dacf19421f39c7cdf879b671264c378de21f2096)
 check_region(fp "[[nodiscard]]CCM_ATTR_PUREconstexprboolis_zero()const" "[[nodiscard]]CCM_ATTR_PUREconstexprboolis_finite()const"

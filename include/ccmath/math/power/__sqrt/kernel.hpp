@@ -16,6 +16,8 @@
 #include "ccmath/__internal/support/bits.hpp"
 #include "ccmath/__internal/support/fenv/rounding_mode.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "ccmath/__internal/types/int128_types.hpp"
 #include "ccmath/__internal/types/sign.hpp"
 
 #include <cstdint>
@@ -191,6 +193,17 @@ namespace ccm::_internal::gen
 #endif
 			} // namespace bit80
 
+			template <typename UInt>
+			[[nodiscard]] constexpr UInt integer_sqrt(UInt value, UInt root) noexcept
+			{
+				for (auto next = (root + value / root) / 2; next < root; next = (root + value / root) / 2)
+				{
+					root = next;
+				}
+
+				return root;
+			}
+
 			template <typename T>
 			static constexpr std::enable_if_t<std::is_floating_point_v<T>, T> sqrt_calc_bits(const support::fp::FPBits<T> & bits)
 			{
@@ -222,7 +235,23 @@ namespace ccm::_internal::gen
 				storage_type y = one;
 				storage_type r = x_mant - one;
 
-				for (storage_type current_bit = one >> 1; current_bit; current_bit >>= 1)
+				storage_type current_bit = one >> 1;
+
+				// A double-width integer gives Newton iteration the exact remainder needed for rounding.
+				using Wide = std::conditional_t<sizeof(storage_type) <= 4, std::uint64_t, types::uint128_t>;
+				if constexpr (std::is_integral_v<Wide> && sizeof(Wide) >= 2 * sizeof(storage_type))
+				{
+					if (support::is_constant_evaluated())
+					{
+						const auto radicand = static_cast<Wide>(x_mant) << FPBits_t::fraction_length;
+						const auto root		= integer_sqrt(radicand, static_cast<Wide>(one << 1));
+						y					= static_cast<storage_type>(root);
+						r					= static_cast<storage_type>(radicand - root * root);
+						current_bit			= 0;
+					}
+				}
+
+				for (; current_bit; current_bit >>= 1)
 				{
 					r <<= 1;
 					const storage_type tmp = (y << 1) + current_bit; // 2*y(n - 1) + 2^(-n-1)
