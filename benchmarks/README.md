@@ -17,7 +17,8 @@ For x64, set the BENCHER_PROJECT variable to the public project slug and the BEN
 
 Both jobs must pass on the same commit in one attempt. On failure, the previous report stays intact. Rerun all jobs.
 
-Extract the ccmath-benchmarks artifact and open README.md.
+On main, a successful run opens a PR with both reports. If main changes during the run, start a new run.
+On any branch, download the ccmath-benchmarks artifact and open README.md.
 
 ## Testing methodology
 

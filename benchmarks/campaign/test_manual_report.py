@@ -14,8 +14,9 @@ from matplotlib.text import Text
 from bencher_report import compile_registry, read_evidence
 import paired_profiles
 from registry import CCMATH_PATH_ARITIES, ccmath_path_operation, load_families, metadata
-from report import check_accuracy, check_index, function_index, generate, replace_report
+from report import check_accuracy, check_index, function_index, generate
 from report_accuracy import eligible
+from report_files import prepare_pull_request, replace_report
 from report_profiles import check_campaign, expected_corpora, expected_schedule, load, read_timings, render
 from test_bencher_report import BRANCH, CLANG, COMMIT, GCC, REPORT, entry, evidence
 
@@ -316,6 +317,50 @@ class ManualReportTests(unittest.TestCase):
                     timings = f"profiles/{operation}/timings.csv"
                     self.assertIn(f"({timings}) | [Input mixes](#input-mixes)", details)
                     self.assertEqual((output / timings).read_bytes(), (directory / timings).read_bytes())
+
+    def test_report_pr_replaces_both_reports_and_links_the_exact_attempt(self):
+        benchmarks = self.root / "benchmarks"
+        benchmarks.mkdir()
+        self.prior_report()
+        self.output.rename(benchmarks / "reports")
+        obsolete = benchmarks / "reports" / "clang-arm64" / "old.png"
+        obsolete.touch()
+
+        readme = benchmarks / "README.md"
+        readme.write_text("Index | [Workflow run 1](old)\n\nMethods\n")
+
+        def save(figure, path, **kwargs):
+            if isinstance(path, Path):
+                path.touch()
+
+        with patch.object(Figure, "savefig", save):
+            generate([self.campaign("x64"), self.campaign("arm64")], self.output)
+
+        with patch.dict(os.environ, GITHUB_RUN_ATTEMPT="2"), self.assertRaisesRegex(ValueError, "index"):
+            prepare_pull_request(self.output, benchmarks)
+
+        native = self.output / "clang-arm64" / "README.md"
+        current = native.read_text()
+        native.write_text(current.replace(COMMIT[:12], "0" * 12))
+        with self.assertRaisesRegex(ValueError, "clang-arm64"):
+            prepare_pull_request(self.output, benchmarks)
+        native.write_text(current)
+
+        chart = self.output / "clang-intel-v1" / "runtime-means.png"
+        missing = chart.rename(self.root / chart.name)
+        with self.assertRaisesRegex(ValueError, "runtime-means"):
+            prepare_pull_request(self.output, benchmarks)
+        missing.rename(chart)
+
+        self.assertTrue(obsolete.exists())
+        self.assertEqual(readme.read_text(), "Index | [Workflow run 1](old)\n\nMethods\n")
+
+        prepare_pull_request(self.output, benchmarks)
+        self.assertFalse(obsolete.exists())
+        self.assertEqual(readme.read_text(), f"Index | [Workflow run 48858433480]({self.host['runUrl']})\n\nMethods\n")
+
+        for folder in ("clang-intel-v1", "clang-arm64"):
+            self.assertIn(self.host["runUrl"], (benchmarks / "reports" / folder / "README.md").read_text())
 
     def test_corrupt_final_timings_leave_both_previous_reports_intact(self):
         x64 = self.campaign("x64")
