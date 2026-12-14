@@ -215,6 +215,7 @@ jobs:
       - name: Check out the benchmarked commit
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Download the full report from this attempt
@@ -233,12 +234,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
-          if [[ "$main" != "$GITHUB_SHA" ]]; then
-            echo "::error::Main changed during the run. Run all benchmarks again on main."
-            exit 1
-          fi
-
           branch="benchmarks/report-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           title="Update the x64 and ARM64 benchmark reports"
           git config user.name 'github-actions[bot]'
