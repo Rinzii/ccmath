@@ -1,0 +1,25 @@
+/**
+ * \fn bool ccm::islessequal(T x, T y)
+ * \anchor ccm_islessequal_special_values
+ * \par Special values
+ * Both signs of zero compare equal. The result is also true for two infinities of the same sign. If either value is NaN, both ccm::islessequal and ccm::isgreater return false.
+ *
+ * \par Error handling
+ * A quiet NaN makes the operands unordered. The comparison returns false without raising FE_INVALID for that quiet NaN.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/compare/islessequal.hpp>
+ * #include <limits>
+ *
+ * static_assert(ccm::islessequal(+0.0, -0.0));
+ * static_assert(!ccm::islessequal(std::numeric_limits<double>::quiet_NaN(), 0.0));
+ * \endcode
+ * \see ccm::isgreater, ccm::isunordered, [std::islessequal on cppreference](https://cppreference.com/cpp/numeric/math/islessequal).
+ */
+
+/**
+ * \fn bool ccm::islessequal(Arithmetic1 x, Arithmetic2 y)
+ * Two floats are compared as floats. Otherwise the common type is long double if either operand is long double or double if neither is. An integer outside the exact range of that type can round to the same value as a neighboring integer.
+ * \see \ref ccm_islessequal_special_values "Special values and errors".
+ */

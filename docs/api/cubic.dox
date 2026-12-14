@@ -1,0 +1,28 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::ext::cubic(T y0, T y1, T y2, T y3, T t)
+ * \par Interpolating polynomial
+ * Let \f$a=y_3-y_2-y_0+y_1\f$. The interpolant is
+ * \f[ p(t)=at^3+(y_0-y_1-a)t^2+(y_2-y_0)t+y_1. \f]
+ * Its slopes at zero and one are \f$y_2-y_0\f$ and \f$y_3-y_1\f$ respectively.
+ */
+#endif
+
+/**
+ * \fn T ccm::ext::cubic(T y0, T y1, T y2, T y3, T t)
+ * \anchor ccm_ext_cubic_details
+ * \par Endpoints and extrapolation
+ * The curve starts at y1 and ends at y2. The outer samples determine the slopes at these endpoints. Even for t in [0, 1] the curve can overshoot the interval between y1 and y2.
+ *
+ * Values of t outside [0, 1] evaluate the same polynomial beyond the endpoints. The arithmetic does not special-case the endpoints so a NaN sample can affect either one.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/cubic.hpp>
+ *
+ * static_assert(ccm::ext::cubic(0.0, 1.0, 4.0, 9.0, 0.0) == 1.0);
+ * static_assert(ccm::ext::cubic(0.0, 1.0, 4.0, 9.0, 0.5) == 2.0);
+ * static_assert(ccm::ext::cubic(0.0, 1.0, 4.0, 9.0, 1.0) == 4.0);
+ * \endcode
+ * \see ccm::lerp, ccm::ext::smoothstep.
+ */

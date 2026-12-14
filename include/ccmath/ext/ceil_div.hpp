@@ -8,25 +8,29 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/ext/ceil_div.hpp
+ * \ingroup ext
+ * \brief Integer division rounded toward positive infinity.
+ */
+
 #pragma once
 
 #include <type_traits>
 
 namespace ccm::ext
 {
+	/**
+	 * \addtogroup ext
+	 * \{
+	 */
 
 	/**
-	 * \brief Divide two integral values and round the quotient toward positive infinity.
-	 *
-	 * If divisor is zero, this function returns 0. Otherwise it works for signed
-	 * and unsigned types and rounds correctly for negative operands. The behavior
-	 * is still undefined if the exact quotient is not representable in T, for
-	 * example the most negative value divided by minus one.
-	 *
-	 * \tparam T Integral type of the inputs and output.
-	 * \param value The dividend.
-	 * \param divisor The divisor.
-	 * \return The ceiling of value divided by divisor.
+	 * \brief Rounds an integer quotient toward positive infinity.
+	 * \tparam T Integer type other than bool.
+	 * \param value Dividend.
+	 * \param divisor Divisor.
+	 * \return The ceiling of the quotient or zero if divisor is zero.
 	 */
 	template <typename T, std::enable_if_t<std::is_integral_v<T> && !std::is_same_v<std::remove_cv_t<T>, bool>, bool> = true>
 	constexpr T ceil_div(T value, T divisor) noexcept
@@ -47,5 +51,9 @@ namespace ccm::ext
 			return static_cast<T>(value / divisor + (value % divisor != 0));
 		}
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm::ext

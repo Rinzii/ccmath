@@ -1,0 +1,51 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::asin(T num)
+ * \par Principal angle
+ * For \f$-1 \le x \le 1\f$, the inverse sine selects the unique angle
+ * \f[ \theta = \arcsin x,\qquad \sin\theta = x,\qquad -\pi/2 \le \theta \le \pi/2. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::asin(T num)
+ * \anchor ccm_asin_special_values
+ * \par Special values
+ * The endpoints -1 and +1 give -π/2 and +π/2, respectively. Both signed zeros retain their sign. A quiet NaN gives NaN.
+ *
+ * \par Error handling
+ * An argument below -1 or above 1, including either infinity, gives NaN. At runtime this domain error can set errno to EDOM and raise FE_INVALID. For very small inputs the angle can be subnormal. Error reporting depends on the platform and build settings. Constant evaluation leaves runtime errno and exception flags unchanged.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/trig/asin.hpp>
+ * #include <iostream>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::asin(0) == 0.0);
+ *
+ *     std::cout << ccm::asin(-0.5) << '\n';
+ *     std::cout << ccm::asin(1.0) << '\n';
+ *     std::cout << ccm::asin(1.5) << '\n';
+ * }
+ * \endcode
+ * \see ccm::sin, ccm::acos, [std::asin on cppreference](https://cppreference.com/cpp/numeric/math/asin).
+ */
+
+/**
+ * \fn double ccm::asin(Integer num)
+ * The only integers in the domain are -1, 0 and 1.
+ * \see \ref ccm_asin_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::asinf(float num)
+ * \see \ref ccm_asin_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::asinl(long double num)
+ * The generic implementation checks the original long double argument against both endpoints before evaluating in double precision.
+ * \see \ref ccm_asin_special_values "Special values and errors".
+ */

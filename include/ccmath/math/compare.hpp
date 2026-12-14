@@ -8,7 +8,20 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/compare.hpp
+ * \brief Floating-point categories, signs, and ordered and unordered comparisons.
+ * \see ccm::fpclassify, ccm::signbit, ccm::isless, ccm::isunordered
+ */
+
 #pragma once
+
+/**
+ * \defgroup compare Classification and comparison
+ * \brief Floating-point categories, signs, and ordered and unordered comparisons.
+ *
+ * Include \c ccmath/math/compare.hpp for the whole family.
+ */
 
 #include "compare/fpclassify.hpp"
 #include "compare/isfinite.hpp"

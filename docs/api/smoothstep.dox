@@ -1,0 +1,28 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::ext::smoothstep(T edge0, T edge1, T x)
+ * \par Hermite polynomial
+ * Let \f$t=(x-a)/(b-a)\f$ clamped to \f$[0,1]\f$ for distinct edges \f$a,b\f$. The transition is
+ * \f[ s(t)=t^2(3-2t). \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::ext::smoothstep(T edge0, T edge1, T x)
+ * \anchor ccm_ext_smoothstep_details
+ * \par Edges and special values
+ * For increasing edges the result is zero at or below the first edge and one at or above the second. The slope is zero at both ends. Reversing the edges gives a decreasing transition.
+ *
+ * Use distinct edges. Equal edges cause division by zero before clamping. On IEEE systems a quiet NaN quotient is clamped to zero.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/smoothstep.hpp>
+ *
+ * static_assert(ccm::ext::smoothstep(0.0, 4.0, -1.0) == 0.0);
+ * static_assert(ccm::ext::smoothstep(0.0, 4.0, 1.0) == 0.15625);
+ * static_assert(ccm::ext::smoothstep(0.0, 4.0, 2.0) == 0.5);
+ * static_assert(ccm::ext::smoothstep(0.0, 4.0, 5.0) == 1.0);
+ * \endcode
+ * \see ccm::ext::step, ccm::ext::cubic, ccm::ext::normalize.
+ */

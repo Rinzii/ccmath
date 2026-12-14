@@ -1,0 +1,28 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::ext::ping_pong(T a, T b)
+ * \par Triangle wave
+ * For \f$b>0\f$, let \f$r=a-2b\lfloor a/(2b)\rfloor\f$. The wave height is
+ * \f[ b-\lvert r-b\rvert. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::ext::ping_pong(T a, T b)
+ * \anchor ccm_ext_ping_pong_details
+ * \par Period and turning points
+ * For a positive peak b, the value rises from zero to b then falls to zero over the next interval of the same length. The wave repeats every 2b. Negative positions mirror the corresponding positive positions.
+ *
+ * A zero peak gives zero before division. An infinite position with a finite positive peak gives NaN on IEEE systems.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/ping_pong.hpp>
+ *
+ * static_assert(ccm::ext::ping_pong(3.0, 4.0) == 3.0);
+ * static_assert(ccm::ext::ping_pong(5.0, 4.0) == 3.0);
+ * static_assert(ccm::ext::ping_pong(8.0, 4.0) == 0.0);
+ * static_assert(ccm::ext::ping_pong(-1.0, 4.0) == 1.0);
+ * \endcode
+ * \see ccm::ext::fract, ccm::ext::repeat.
+ */

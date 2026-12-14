@@ -1,0 +1,41 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::ext::align(T value)
+ * \par Alignment boundaries
+ * For alignment \f$a=2^k\f$ and integer \f$x\f$, the lower and upper multiples are
+ * \f[ a\left\lfloor\frac{x}{a}\right\rfloor \quad\text{and}\quad a\left\lceil\frac{x}{a}\right\rceil. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::ext::align(T value)
+ * \anchor ccm_ext_align_details
+ * \par Alignment requirements
+ * The alignment is a template argument. Zero and values that are not powers of two give a compile-time error. An aligned value is unchanged in either direction.
+ *
+ * Use a type that can hold the alignment mask and the result. Rounding up adds the mask to the value before clearing the low bits. Signed overflow in that addition is undefined. Unsigned arithmetic can wrap to zero.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/align.hpp>
+ *
+ * using ccm::ext::AR::Direction;
+ *
+ * static_assert(ccm::ext::align<unsigned, 8, Direction::eUp>(13) == 16);
+ * static_assert(ccm::ext::align_down<unsigned, 8>(13) == 8);
+ * static_assert(ccm::ext::align_up<unsigned, 8>(16) == 16);
+ * \endcode
+ * \see ccm::ext::align_up, ccm::ext::align_down, ccm::ext::is_power_of_two.
+ */
+
+/**
+ * \fn T ccm::ext::align_up(T value)
+ * Equivalent to selecting \c AR::Direction::eUp.
+ * \see \ref ccm_ext_align_details "Alignment requirements".
+ */
+
+/**
+ * \fn T ccm::ext::align_down(T value)
+ * Equivalent to selecting \c AR::Direction::eDown.
+ * \see \ref ccm_ext_align_details "Alignment requirements".
+ */

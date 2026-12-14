@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/ext/lerp_angle.hpp
+ * \ingroup ext
+ * \brief Linear interpolation along the shortest arc.
+ */
+
 #pragma once
 
 #include "ccmath/ext/delta_angle.hpp"
@@ -16,22 +22,27 @@
 
 namespace ccm::ext
 {
+	/**
+	 * \addtogroup ext
+	 * \{
+	 */
 
 	/**
-	 * \brief Linearly interpolate between two angles in radians along the shortest arc.
-	 *
-	 * This function does not clamp t. Values of t outside [0, 1] extrapolate.
-	 *
-	 * \tparam T Type of the input and output.
-	 * \param start The start angle, in radians.
-	 * \param end The end angle, in radians.
-	 * \param t The interpolation parameter.
-	 * \return The interpolated angle, in radians.
+	 * \brief Interpolates between angles along the shortest arc.
+	 * \tparam T Floating-point type of the arguments and result.
+	 * \param start Starting angle in radians.
+	 * \param end Target angle in radians.
+	 * \param t Unclamped interpolation parameter.
+	 * \return The angle in radians relative to the same origin as start.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T lerp_angle(T start, T end, T t) noexcept
 	{
 		return start + (ext::delta_angle(start, end) * t);
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm::ext

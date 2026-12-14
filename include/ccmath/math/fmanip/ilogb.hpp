@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/fmanip/ilogb.hpp
+ * \ingroup fmanip
+ * \brief Binary exponents as integers.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/support/is_constant_evaluated.hpp"
@@ -19,12 +25,16 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup fmanip
+	 * \{
+	 */
 
 	/**
-	 * \brief Extracts the unbiased integer exponent of a floating-point value.
-	 * \tparam T Floating-point type.
-	 * \param num Floating-point value.
-	 * \return Unbiased base-2 exponent as int (or implementation-defined special values for zero/NaN).
+	 * \brief Extracts the binary exponent as an integer.
+	 * \tparam T Floating-point type of the argument.
+	 * \param num Value to decompose.
+	 * \return For finite nonzero num, the unbiased exponent as an int.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr int ilogb(T num) noexcept
@@ -46,9 +56,21 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Extracts the unbiased integer exponent of a float.
-	 * \param num Floating-point value.
-	 * \return Unbiased base-2 exponent as int.
+	 * \brief Extracts the binary exponent after converting an integer to double.
+	 * \tparam Integer Integer type of the input.
+	 * \param num Integer to decompose.
+	 * \return The exponent of the converted value as an int or \c FP_ILOGB0 for zero.
+	 */
+	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	constexpr int ilogb(Integer num) noexcept
+	{
+		return ccm::ilogb(static_cast<double>(num));
+	}
+
+	/**
+	 * \brief Single-precision form of ccm::ilogb.
+	 * \param num Value to decompose.
+	 * \return For finite nonzero num, the unbiased exponent as an int.
 	 */
 	constexpr int ilogbf(float num) noexcept
 	{
@@ -56,13 +78,17 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Extracts the unbiased integer exponent of a long double.
-	 * \param num Floating-point value.
-	 * \return Unbiased base-2 exponent as int.
+	 * \brief Long double form of ccm::ilogb.
+	 * \param num Value to decompose.
+	 * \return For finite nonzero num, the unbiased exponent as an int.
 	 */
 	constexpr int ilogbl(long double num) noexcept
 	{
 		return ilogb(num);
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm

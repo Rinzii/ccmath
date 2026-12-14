@@ -1,0 +1,56 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::expm1(T num)
+ * \par Exponential minus one
+ * The linear term dominates for small \f$x\f$.
+ * \f[ e^x-1=x+\frac{x^2}{2!}+\frac{x^3}{3!}+\cdots. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::expm1(T num)
+ * If ccm::exp rounds to 1, subtracting 1 loses the entire difference. Use ccm::expm1 to compute that difference directly. For example, it gives the fractional growth for a continuously compounded rate over one period.
+ *
+ * \anchor ccm_expm1_special_values
+ * \par Special values
+ * Either signed zero retains its sign. Negative infinity gives -1. Positive infinity gives positive infinity and a quiet NaN gives NaN.
+ *
+ * \par Error handling
+ * A large positive argument can overflow. Underflow is possible near zero when the difference is tiny. For a large negative argument, a result rounded to -1 need not indicate a range error.
+ *
+ * At runtime a range error may set errno to ERANGE and raise FE_OVERFLOW or FE_UNDERFLOW. Reporting depends on the platform and build settings.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/expo/expm1.hpp>
+ * #include <ccmath/math/expo/exp.hpp>
+ * #include <iostream>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::expm1(0) == 0.0);
+ *
+ *     const double rate = 1e-18;
+ *     std::cout << ccm::exp(rate) - 1.0 << '\n';
+ *     std::cout << ccm::expm1(rate) << '\n';
+ * }
+ * \endcode
+ * \see ccm::exp, ccm::log1p, [std::expm1 on cppreference](https://cppreference.com/cpp/numeric/math/expm1).
+ */
+
+/**
+ * \fn double ccm::expm1(Integer num)
+ * The integer is converted to double before evaluation. Large integers can lose precision in the conversion.
+ * \see \ref ccm_expm1_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::expm1f(float num)
+ * \see \ref ccm_expm1_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::expm1l(long double num)
+ * The generic implementation usually evaluates in double precision. Constant evaluation handles some very large and very small arguments directly in long double on wider formats.
+ * \see \ref ccm_expm1_special_values "Special values and errors".
+ */

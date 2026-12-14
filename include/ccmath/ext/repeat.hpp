@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/ext/repeat.hpp
+ * \ingroup ext
+ * \brief Periodic wrapping with a floor-based remainder.
+ */
+
 #pragma once
 
 #include "ccmath/math/nearest/floor.hpp"
@@ -16,19 +22,20 @@
 
 namespace ccm::ext
 {
+	/**
+	 * \addtogroup ext
+	 * \{
+	 */
 
 	namespace unsafe
 	{
 		/**
-		 * \brief Repeat a value within the range [0, length) without guarding the length.
-		 *
-		 * This is the raw form with no zero check. If length is zero the result
-		 * follows normal floating-point division semantics and may be NaN.
-		 *
-		 * \tparam T Type of the input and output.
-		 * \param value The value to repeat.
-		 * \param length The length of the repeating interval.
-		 * \return The repeated value in the range [0, length).
+		 * \ingroup ext_unsafe
+		 * \brief Wraps a value without checking for a zero period.
+		 * \tparam T Floating-point type of the arguments and result.
+		 * \param value Value to wrap.
+		 * \param length Period of the interval.
+		 * \return The remainder after rounding the quotient down.
 		 */
 		template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 		constexpr T repeat(T value, T length) noexcept
@@ -38,15 +45,11 @@ namespace ccm::ext
 	} // namespace unsafe
 
 	/**
-	 * \brief Repeat a value within the range [0, length).
-	 *
-	 * If length is zero, this function returns 0 to avoid division by zero and
-	 * NaN propagation. For the unguarded form see ccm::ext::unsafe::repeat.
-	 *
-	 * \tparam T Type of the input and output.
-	 * \param value The value to repeat.
-	 * \param length The length of the repeating interval.
-	 * \return The repeated value in the range [0, length).
+	 * \brief Wraps a value into a repeating interval.
+	 * \tparam T Floating-point type of the arguments and result.
+	 * \param value Value to wrap.
+	 * \param length Period of the interval.
+	 * \return The floor-based remainder or zero if length is zero.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T repeat(T value, T length) noexcept
@@ -58,5 +61,9 @@ namespace ccm::ext
 
 		return ext::unsafe::repeat(value, length);
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm::ext

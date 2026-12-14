@@ -1,0 +1,54 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::log10(T num)
+ * \par Decimal logarithm
+ * For \f$x>0\f$, the decimal logarithm satisfies
+ * \f[ \log_{10} x=\frac{\ln x}{\ln 10},\qquad \log_{10}(10x)=1+\log_{10}x. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::log10(T num)
+ * For example, multiplying a power ratio by ten adds 10 decibels to its level. A power ratio below one has a negative level.
+ *
+ * \anchor ccm_log10_special_values
+ * \par Special values
+ * One gives +0. Either signed zero gives negative infinity. Negative values including negative infinity give NaN. Positive infinity and quiet NaN pass through as positive infinity and NaN respectively.
+ *
+ * \par Error handling
+ * Zero is a pole. Negative arguments are outside the real domain. At runtime the pole can set errno to ERANGE and raise FE_DIVBYZERO. A domain error can set errno to EDOM and raise FE_INVALID.
+ *
+ * These reports depend on the build settings. With strict constexpr errno handling, a pole or domain error prevents constant evaluation.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/expo/log10.hpp>
+ * #include <iostream>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::log10(100) == 2.0);
+ *
+ *     const double power_ratio = 0.5;
+ *     std::cout << 10.0 * ccm::log10(power_ratio) << " dB\n";
+ * }
+ * \endcode
+ * \see ccm::log, ccm::log2, ccm::pow, [std::log10 on cppreference](https://cppreference.com/cpp/numeric/math/log10).
+ */
+
+/**
+ * \fn double ccm::log10(Integer num)
+ * The integer is converted to double before evaluation. Large integers can lose precision in the conversion.
+ * \see \ref ccm_log10_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::log10f(float num)
+ * \see \ref ccm_log10_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::log10l(long double num)
+ * The generic implementation converts the argument to double before evaluating the logarithm. On wider formats this can lose precision or turn a finite positive value into zero or infinity.
+ * \see \ref ccm_log10_special_values "Special values and errors".
+ */

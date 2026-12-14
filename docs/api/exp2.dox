@@ -1,0 +1,53 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::exp2(T num)
+ * \par Binary exponential
+ * Separating the integer part \f$n\f$ from the fractional part \f$r\f$ gives
+ * \f[ 2^{n+r}=2^n \exp(r\ln 2). \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::exp2(T num)
+ * For example, an exponent of -3 gives one eighth. To multiply a value by an integer power of two, use ccm::ldexp. It takes the value and exponent separately so the power need not fit on its own.
+ *
+ * \anchor ccm_exp2_special_values
+ * \par Special values
+ * Both signed zeros give 1. Negative infinity gives +0 and positive infinity gives positive infinity. A quiet NaN gives NaN.
+ *
+ * \par Error handling
+ * Large positive exponents can overflow to positive infinity or the largest finite value, depending on rounding. Large negative exponents can give a subnormal result or +0.
+ *
+ * At runtime a range error may set errno to ERANGE and raise FE_OVERFLOW or FE_UNDERFLOW. Reporting depends on the platform and build settings.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/expo/exp2.hpp>
+ * #include <type_traits>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::exp2(-3) == 0.125);
+ *     static_assert(ccm::exp2f(10.0F) == 1024.0F);
+ *     static_assert(std::is_same_v<decltype(ccm::exp2(10)), double>);
+ * }
+ * \endcode
+ * \see ccm::log2, ccm::ldexp, ccm::pow, [std::exp2 on cppreference](https://cppreference.com/cpp/numeric/math/exp2).
+ */
+
+/**
+ * \fn double ccm::exp2(Integer num)
+ * The integer is converted to double before evaluation. Large integers can lose precision in the conversion.
+ * \see \ref ccm_exp2_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::exp2f(float num)
+ * \see \ref ccm_exp2_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::exp2l(long double num)
+ * The generic implementation uses the double approximation for fractional powers. During constant evaluation it can scale by integer powers of two in long double when the exponent lies outside the normal double range.
+ * \see \ref ccm_exp2_special_values "Special values and errors".
+ */

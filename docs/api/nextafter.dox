@@ -1,0 +1,56 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::nextafter(T from, T to)
+ * \par Spacing at a power of two
+ * For a binary format with \f$p\f$ bits of precision, the values on either side of 1 are
+ * \f[ 1-2^{-p}\qquad\text{and}\qquad 1+2^{1-p}. \f]
+ * The gap above 1 is twice the gap below it.
+ */
+#endif
+
+/**
+ * \fn T ccm::nextafter(T from, T to)
+ * \anchor ccm_nextafter_special_values
+ * \par Special values
+ * If the arguments compare equal, the result is the target. For example, starting at -0 with a target of +0 gives +0.
+ * From either zero, a nonzero target selects the smallest subnormal with the target's sign.
+ * A step from either infinity toward a finite value gives the largest finite magnitude of that sign. A NaN in either argument gives NaN.
+ *
+ * \par Error handling
+ * A step from a finite value to infinity can raise FE_OVERFLOW with FE_INEXACT.
+ * A step into the subnormal range or to zero can raise FE_UNDERFLOW with FE_INEXACT.
+ * Runtime reporting depends on the platform and build settings. The step itself is independent of rounding.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/compare/signbit.hpp>
+ * #include <ccmath/math/fmanip/nextafter.hpp>
+ * #include <limits>
+ *
+ * int main()
+ * {
+ *     constexpr double gap = std::numeric_limits<double>::epsilon();
+ *     static_assert(ccm::nextafter(1.0, 0.0) == 1.0 - gap / 2);
+ *     static_assert(ccm::nextafter(1.0F, 2) == 1.0 + gap);
+ *
+ *     return ccm::signbit(ccm::nextafter(0.0, -0.0)) ? 0 : 1;
+ * }
+ * \endcode
+ * \see ccm::nexttoward, ccm::nextup, ccm::nextdown, [std::nextafter on cppreference](https://cppreference.com/cpp/numeric/math/nextafter).
+ */
+
+/**
+ * \fn auto ccm::nextafter(Arithmetic1 from, Arithmetic2 to)
+ * An integer counts as a double when choosing the common type. A long double argument takes precedence. The conversion can make distinct inputs compare equal.
+ * \see \ref ccm_nextafter_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::nextafterf(float from, float to)
+ * \see \ref ccm_nextafter_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::nextafterl(long double from, long double to)
+ * \see \ref ccm_nextafter_special_values "Special values and errors".
+ */

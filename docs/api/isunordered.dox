@@ -1,0 +1,31 @@
+/**
+ * \fn bool ccm::isunordered(T x, T y)
+ * \anchor ccm_isunordered_special_values
+ * \par Special values
+ * If either operand is a NaN, the operands are unordered even if both NaNs have the same bit pattern.
+ * The two signed zeros are ordered and compare equal. Infinities are ordered with respect to each other and every finite number.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/compare/isunordered.hpp>
+ * #include <limits>
+ *
+ * constexpr double missing = std::numeric_limits<double>::quiet_NaN();
+ * static_assert(ccm::isunordered(missing, missing));
+ * static_assert(ccm::isunordered(1, missing));
+ * static_assert(!ccm::isunordered(-0.0, +0.0));
+ * \endcode
+ * \see ccm::isnan, ccm::islessgreater, [std::isunordered on cppreference](https://cppreference.com/cpp/numeric/math/isunordered).
+ */
+
+/**
+ * \fn bool ccm::isunordered(Integer x, Integer y)
+ * Neither integer can be a NaN.
+ * \see \ref ccm_isunordered_special_values "Special values".
+ */
+
+/**
+ * \fn bool ccm::isunordered(T x, U y)
+ * Two floats are compared as floats. Otherwise the common type is long double if either operand is long double or double if neither is.
+ * \see \ref ccm_isunordered_special_values "Special values".
+ */

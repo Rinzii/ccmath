@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/expo/log10.hpp
+ * \ingroup expo
+ * \brief Decimal logarithms.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/predef/unlikely.hpp"
@@ -29,12 +35,16 @@ CCM_DISABLE_MSVC_WARNING(4702)
 
 namespace ccm
 {
+	/**
+	 * \addtogroup expo
+	 * \{
+	 */
 
 	/**
-	 * \brief Computes the base-10 logarithm of a floating-point value.
-	 * \tparam T Floating-point type.
-	 * \param num Floating-point value.
-	 * \return Base-10 logarithm of num. Returns -inf for zero and NaN for negative inputs.
+	 * \brief Computes the base-10 logarithm.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Argument of the logarithm.
+	 * \return The base-10 logarithm of num. Negative arguments give NaN and either signed zero gives negative infinity.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T log10(T num)
@@ -86,10 +96,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes base-10 logarithm after promoting an integer input to double.
-	 * \tparam Integer Integral type.
-	 * \param num Integer value.
-	 * \return Base-10 logarithm of num as double.
+	 * \brief Computes the base-10 logarithm after converting an integer to double.
+	 * \tparam Integer Integer type of the argument.
+	 * \param num Integer argument of the logarithm.
+	 * \return The base-10 logarithm of num as a double.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double log10(Integer num)
@@ -98,9 +108,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the base-10 logarithm of a float.
-	 * \param num Floating-point value.
-	 * \return Base-10 logarithm as float.
+	 * \brief Single-precision form of ccm::log10.
+	 * \param num Argument of the logarithm.
+	 * \return The base-10 logarithm of num as a float.
 	 */
 	constexpr float log10f(float num)
 	{
@@ -108,13 +118,17 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the base-10 logarithm of a long double.
-	 * \param num Floating-point value.
-	 * \return Base-10 logarithm as long double.
+	 * \brief Long double form of ccm::log10.
+	 * \param num Argument of the logarithm.
+	 * \return The base-10 logarithm of num as a long double.
 	 */
 	constexpr long double log10l(long double num)
 	{
 		return ccm::log10<long double>(num);
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm

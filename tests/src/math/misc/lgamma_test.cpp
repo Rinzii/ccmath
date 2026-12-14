@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "utils/fenv_fixture.hpp"
 #include "utils/math_samples.hpp"
 #include "utils/ulp_suite.hpp"
 
@@ -15,6 +16,8 @@
 
 #include <ccmath/ccmath.hpp>
 
+#include <cerrno>
+#include <cfenv>
 #include <cmath>
 #include <limits>
 
@@ -62,6 +65,32 @@ TEST(CcmathMiscTests, LgammaEdgeCases)
 	EXPECT_EQ(ccm::lgamma(-2.0), std::numeric_limits<double>::infinity());
 	EXPECT_EQ(ccm::lgamma(1.0), 0.0);
 	EXPECT_EQ(ccm::lgamma(2.0), 0.0);
+}
+
+TEST(CcmathMiscTests, LgammaGenericPoleErrors)
+{
+	using namespace ccm::_internal::support::fenv;
+	constexpr bool reports_errno	  = (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrno)) != 0;
+	constexpr bool reports_exceptions = (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0;
+	constexpr double infinity		  = std::numeric_limits<double>::infinity();
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+
+	for (double x : {-infinity, -2.0, -1.0, -0.0, 0.0, infinity})
+	{
+		SCOPED_TRACE(x);
+		const bool pole = std::isfinite(x);
+		ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+		const int saved_errno	 = errno;
+		errno					 = 0;
+		const double logarithm	 = ccm::_internal::lgamma_double(x);
+		const int observed_errno = errno;
+		errno					 = saved_errno;
+		const int flags			 = ccm::test::CurrentFenvExceptions();
+		EXPECT_EQ(logarithm, infinity);
+		EXPECT_EQ(observed_errno, pole && reports_errno ? ERANGE : 0);
+		EXPECT_EQ(flags & (FE_DIVBYZERO | FE_INVALID), pole && reports_exceptions ? FE_DIVBYZERO : 0);
+	}
 }
 
 TEST(CcmathMiscTests, LgammaDoubleReferenceValues)

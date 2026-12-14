@@ -1,0 +1,22 @@
+/**
+ * \fn std::make_unsigned_t<T> ccm::ext::abs_diff(T lhs, T rhs)
+ * \anchor ccm_ext_abs_diff_details
+ * \par Range of the difference
+ * Subtracting the endpoints of a signed integer type can overflow that type. The corresponding unsigned type can represent the entire distance. For example, the distance from -128 to 127 is 255.
+ *
+ * The arguments are compared before conversion. This also works for the most negative signed integer because neither operand needs to be negated.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/abs_diff.hpp>
+ * #include <limits>
+ * #include <type_traits>
+ *
+ * static_assert(ccm::ext::abs_diff(-4, 7) == 11u);
+ * static_assert(std::is_same_v<decltype(ccm::ext::abs_diff(3, 8)), unsigned>);
+ *
+ * constexpr int lowest = std::numeric_limits<int>::lowest();
+ * static_assert(ccm::ext::abs_diff(lowest, 0) == 0u - static_cast<unsigned>(lowest));
+ * \endcode
+ * \see ccm::abs, [std::make_unsigned on cppreference](https://cppreference.com/cpp/types/make_unsigned).
+ */

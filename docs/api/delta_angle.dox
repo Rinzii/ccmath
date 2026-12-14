@@ -1,0 +1,28 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::ext::delta_angle(T current, T target)
+ * \par Shortest rotation
+ * Let \f$d=\mathrm{target}-\mathrm{current}\f$ and \f$r=d-2\pi\lfloor d/(2\pi)\rfloor\f$. The signed rotation is
+ * \f[ \Delta=\begin{cases}r & r\leq\pi, \\ r-2\pi & r>\pi.\end{cases} \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::ext::delta_angle(T current, T target)
+ * \anchor ccm_ext_delta_angle_details
+ * \par Direction and half turns
+ * A positive result increases the current angle. For example, from zero to three quarters of a turn the shorter rotation is a negative quarter turn.
+ *
+ * The difference is wrapped to one turn before comparison with pi. A wrapped difference equal to pi stays positive, even if the original difference was negative. Large angles can lose precision in the subtraction or wrapping step.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/delta_angle.hpp>
+ * #include <ccmath/math/numbers.hpp>
+ *
+ * constexpr double pi = ccm::numbers::pi_v<double>;
+ * static_assert(ccm::ext::delta_angle(0.0, 1.5 * pi) == -pi / 2);
+ * static_assert(ccm::ext::delta_angle(0.0, -pi) == pi);
+ * \endcode
+ * \see ccm::ext::repeat, ccm::ext::lerp_angle, ccm::ext::move_towards_angle.
+ */

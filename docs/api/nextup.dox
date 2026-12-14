@@ -1,0 +1,51 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::nextup(T x)
+ * \par Successor
+ * For finite \f$x\f$ below the largest finite value, let \f$F\f$ be the finite values of the result type. The successor is
+ * \f[ \min\{y\in F : y>x\}. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::nextup(T x)
+ * \anchor ccm_nextup_special_values
+ * \par Special values
+ * Both signed zeros give the smallest positive subnormal. The negative subnormal nearest zero steps to -0.
+ * The largest finite value steps to positive infinity. Positive infinity stays there while negative infinity steps to the lowest finite value.
+ * NaN gives NaN.
+ *
+ * \par Error handling
+ * CCMath steps toward positive infinity as in ccm::nextafter. At runtime a step to infinity can raise FE_OVERFLOW.
+ * A step to a subnormal or zero can raise FE_UNDERFLOW. Either can also raise FE_INEXACT depending on platform and build settings.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/fmanip/nextup.hpp>
+ * #include <limits>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::nextup(1) == 1.0 + std::numeric_limits<double>::epsilon());
+ *
+ *     return ccm::nextup(-0.0) == std::numeric_limits<double>::denorm_min() ? 0 : 1;
+ * }
+ * \endcode
+ * \see ccm::nextdown, ccm::nextafter, [std::nextafter on cppreference](https://cppreference.com/cpp/numeric/math/nextafter).
+ */
+
+/**
+ * \fn double ccm::nextup(Integer x)
+ * The step starts at the converted double. For large integers the conversion can round first.
+ * \see \ref ccm_nextup_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::nextupf(float x)
+ * \see \ref ccm_nextup_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::nextupl(long double x)
+ * \see \ref ccm_nextup_special_values "Special values and errors".
+ */

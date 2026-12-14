@@ -1,0 +1,98 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::scalbn(T num, int exp)
+ * \par Scaling by the radix
+ * For a finite value \f$x\f$, radix \f$b\f$, and integer exponent \f$n\f$, the mathematical result is
+ * \f[ x\,b^n. \f]
+ * CCMath uses binary floating-point formats so \f$b=2\f$ and ccm::ldexp scales by the same factor.
+ */
+#endif
+
+/**
+ * \fn T ccm::scalbn(T num, int exp)
+ * \anchor ccm_scalbn_special_values
+ * \par Special values
+ * An exponent of zero returns the input. Scaling either zero or infinity preserves its sign.
+ * A NaN argument gives NaN.
+ *
+ * \par Error handling
+ * A representable product is exact. Overflow can give infinity or the largest finite magnitude of the appropriate sign.
+ * Underflow can give a subnormal or signed zero. Range errors may set errno to ERANGE and raise FE_OVERFLOW or FE_UNDERFLOW at runtime.
+ * The platform and build settings determine which errors are reported. Constant evaluation does not change runtime errno or exception flags.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/fmanip/scalbn.hpp>
+ * #include <limits>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::scalbn(3, -2) == 0.75);
+ *     static_assert(ccm::scalbln(1.5, 3L) == 12.0);
+ *
+ *     constexpr int exponent = std::numeric_limits<float>::min_exponent - 1;
+ *     return ccm::scalbnf(1.0F, exponent) == std::numeric_limits<float>::min() ? 0 : 1;
+ * }
+ * \endcode
+ * \see ccm::ldexp, ccm::frexp, [std::scalbn on cppreference](https://cppreference.com/cpp/numeric/math/scalbn).
+ */
+
+/**
+ * \fn T ccm::scalbn(T num, long exp)
+ * The long exponent overload also serves ccm::scalbln. At runtime CCMath limits the exponent to the range of int before scaling. Larger shifts already exceed the range of the supported binary formats for every finite nonzero input.
+ * \see \ref ccm_scalbn_special_values "Special values and errors".
+ */
+
+/**
+ * \fn double ccm::scalbn(Integer num, int exp)
+ * Conversion to double can round an integer before scaling.
+ * \see \ref ccm_scalbn_special_values "Special values and errors".
+ */
+
+/**
+ * \fn double ccm::scalbn(Integer num, long exp)
+ * Conversion to double can round an integer before scaling.
+ * \see \ref ccm_scalbn_special_values "Special values and errors".
+ */
+
+/**
+ * \fn T ccm::scalbln(T num, long int exp)
+ * Equivalent to ccm::scalbn with a long exponent.
+ * \see \ref ccm_scalbn_special_values "Special values and errors".
+ */
+
+/**
+ * \fn double ccm::scalbln(Integer num, long int exp)
+ * Equivalent to ccm::scalbn after converting the integer to double.
+ * \see \ref ccm_scalbn_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::scalbnf(float num, int exp)
+ * \see \ref ccm_scalbn_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::scalbnf(float num, long exp)
+ * \see \ref ccm_scalbn_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::scalbnl(long double num, int exp)
+ * \see \ref ccm_scalbn_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::scalbnl(long double num, long exp)
+ * \see \ref ccm_scalbn_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::scalblnf(float num, long int exp)
+ * \see \ref ccm_scalbn_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::scalblnl(long double num, long int exp)
+ * \see \ref ccm_scalbn_special_values "Special values and errors".
+ */

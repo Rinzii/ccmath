@@ -8,9 +8,16 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/trig/atan2.hpp
+ * \ingroup trig
+ * \brief Angles from Cartesian coordinates.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
+#include "ccmath/__internal/support/cmath_result.hpp"
 #include "ccmath/__internal/support/fenv/fenv_support.hpp"
 #include "ccmath/__internal/support/fenv/rounding_mode.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
@@ -23,15 +30,19 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup trig
+	 * \{
+	 */
 
 	/**
-	 * \brief Computes the principal value of the arc tangent of y/x, using signs to determine quadrant.
-	 * \tparam T Floating-point type.
-	 * \param y Numerator component.
-	 * \param x Denominator component.
-	 * \return Angle in radians in the correct quadrant.
+	 * \brief Computes the angle from the positive x-axis to the point (x, y).
+	 * \tparam T Floating-point type of the arguments and result.
+	 * \param y Vertical coordinate.
+	 * \param x Horizontal coordinate.
+	 * \return An angle in [-π, π] radians, with the quadrant determined by both signs.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T atan2(T y, T x)
 	{
 		if (!_internal::support::is_constant_evaluated())
@@ -59,10 +70,25 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes two-argument arc tangent for float inputs.
-	 * \param y Numerator component.
-	 * \param x Denominator component.
-	 * \return Angle in radians as float.
+	 * \brief Computes the angle after converting both coordinates to a common floating-point type.
+	 * \tparam Arithmetic1 Arithmetic type of the vertical coordinate.
+	 * \tparam Arithmetic2 Arithmetic type of the horizontal coordinate.
+	 * \param y Vertical coordinate.
+	 * \param x Horizontal coordinate.
+	 * \return The angle in radians in the common floating-point type.
+	 */
+	template <typename Arithmetic1, typename Arithmetic2, _internal::support::enable_if_arithmetic_t<Arithmetic1, Arithmetic2> = true>
+	constexpr auto atan2(Arithmetic1 y, Arithmetic2 x) -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>
+	{
+		using result_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
+		return ccm::atan2<result_type>(static_cast<result_type>(y), static_cast<result_type>(x));
+	}
+
+	/**
+	 * \brief Single-precision form of ccm::atan2.
+	 * \param y Vertical coordinate.
+	 * \param x Horizontal coordinate.
+	 * \return The angle in radians as a float.
 	 */
 	constexpr float atan2f(float y, float x)
 	{
@@ -70,16 +96,18 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes two-argument arc tangent for long double inputs.
-	 * \param y Numerator component.
-	 * \param x Denominator component.
-	 * \return Angle in radians as long double.
+	 * \brief Long double form of ccm::atan2.
+	 * \param y Vertical coordinate.
+	 * \param x Horizontal coordinate.
+	 * \return The angle in radians as a long double.
 	 */
 	constexpr long double atan2l(long double y, long double x)
 	{
 		return ccm::atan2<long double>(y, x);
 	}
 
-} // namespace ccm
+	/**
+	 * \}
+	 */
 
-/// \ingroup trig
+} // namespace ccm

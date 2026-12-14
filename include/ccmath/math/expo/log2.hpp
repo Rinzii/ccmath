@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/expo/log2.hpp
+ * \ingroup expo
+ * \brief Binary logarithms.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/config/compiler.hpp"
@@ -29,12 +35,16 @@ CCM_DISABLE_MSVC_WARNING(4702)
 
 namespace ccm
 {
+	/**
+	 * \addtogroup expo
+	 * \{
+	 */
 
 	/**
-	 * \brief Returns the base 2 logarithm of a number.
-	 * \tparam T The type of the number.
-	 * \param num The number to calculate the base 2 logarithm of.
-	 * \return The base 2 logarithm of the number.
+	 * \brief Computes the base-2 logarithm.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Argument of the logarithm.
+	 * \return The base-2 logarithm of num. Negative arguments give NaN and either signed zero gives negative infinity.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T log2(T num) noexcept
@@ -97,10 +107,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Returns the base 2 logarithm of a number.
-	 * \tparam Integer The type of the integer.
-	 * \param num The number to calculate the base 2 logarithm of.
-	 * \return The base 2 logarithm of the number as a double.
+	 * \brief Computes the base-2 logarithm after converting an integer to double.
+	 * \tparam Integer Integer type of the argument.
+	 * \param num Integer argument of the logarithm.
+	 * \return The base-2 logarithm of num as a double.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double log2(Integer num) noexcept
@@ -109,9 +119,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Returns the base 2 logarithm of a number.
-	 * \param num The number to calculate the base 2 logarithm of.
-	 * \return The base 2 logarithm of the number as a float.
+	 * \brief Single-precision form of ccm::log2.
+	 * \param num Argument of the logarithm.
+	 * \return The base-2 logarithm of num as a float.
 	 */
 	constexpr float log2f(float num)
 	{
@@ -119,14 +129,18 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Returns the base 2 logarithm of a number.
-	 * \param num The number to calculate the base 2 logarithm of.
-	 * \return The base 2 logarithm of the number as a double.
+	 * \brief Long double form of ccm::log2.
+	 * \param num Argument of the logarithm.
+	 * \return The base-2 logarithm of num as a long double.
 	 */
 	constexpr long double log2l(long double num)
 	{
 		return ccm::log2<long double>(num);
 	}
+
+	/**
+	 * \}
+	 */
 
 } // namespace ccm
 

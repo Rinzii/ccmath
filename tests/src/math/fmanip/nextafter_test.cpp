@@ -14,12 +14,24 @@
 
 #include <cmath>
 #include <limits>
+#include <type_traits>
 
 TEST(CcmathFmanipTests, Nextafter)
 {
 	EXPECT_EQ(ccm::nextafter(1.0, 2.0), std::nextafter(1.0, 2.0));
 	EXPECT_EQ(ccm::nextafter(-0.0, 1.0), std::nextafter(-0.0, 1.0));
 	EXPECT_TRUE(std::isnan(ccm::nextafter(std::numeric_limits<double>::quiet_NaN(), 1.0)));
+}
+
+TEST(CcmathFmanipTests, NextafterPromotesBothArguments)
+{
+	static_assert(std::is_same_v<decltype(ccm::nextafter(1.0F, 2.0)), double>);
+	static_assert(std::is_same_v<decltype(ccm::nextafter(1, 2.0L)), long double>);
+	static_assert(ccm::nextafter(1, 2) == 1.0 + std::numeric_limits<double>::epsilon());
+	static_assert(ccm::nextafter(1.0F, 2.0) == ccm::nextafter(1.0, 2.0F));
+
+	EXPECT_EQ(ccm::nextafter(1.0F, 2), std::nextafter(1.0, 2.0));
+	EXPECT_EQ(ccm::nextafter(1.0, 0.0F), std::nextafter(1.0, 0.0));
 }
 
 TEST(CcmathFmanipTests, NextupMatchesStdNextafterInfinity)

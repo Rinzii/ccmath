@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/trig/sin.hpp
+ * \ingroup trig
+ * \brief Sine of an angle in radians.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/support/fp/range_result.hpp"
@@ -20,12 +26,16 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup trig
+	 * \{
+	 */
 
 	/**
-	 * \brief Computes the sine of an angle in radians.
-	 * \tparam T Floating-point type.
+	 * \brief Computes the sine of an angle.
+	 * \tparam T Floating-point type of the argument and result.
 	 * \param num Angle in radians.
-	 * \return Sine of num.
+	 * \return The sine in [-1, 1], or NaN for an infinite angle.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T sin(T num)
@@ -53,10 +63,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the sine of an integral angle value after promotion to double.
-	 * \tparam Integer Integral type.
+	 * \brief Computes the sine after converting the argument to double.
+	 * \tparam Integer Integral type of the argument.
 	 * \param num Angle in radians.
-	 * \return Sine of num as double.
+	 * \return The sine as a double.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double sin(Integer num)
@@ -65,9 +75,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the sine of a float angle in radians.
+	 * \brief Single-precision form of ccm::sin.
 	 * \param num Angle in radians.
-	 * \return Sine as float.
+	 * \return The sine as a float.
 	 */
 	constexpr float sinf(float num)
 	{
@@ -75,15 +85,17 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the sine of a long double angle in radians.
+	 * \brief Long double form of ccm::sin.
 	 * \param num Angle in radians.
-	 * \return Sine as long double.
+	 * \return The sine as a long double.
 	 */
 	constexpr long double sinl(long double num)
 	{
 		return ccm::sin<long double>(num);
 	}
 
-} // namespace ccm
+	/**
+	 * \}
+	 */
 
-/// \ingroup trig
+} // namespace ccm

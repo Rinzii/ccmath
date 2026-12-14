@@ -10,7 +10,6 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/policy/type_split.hpp"
 #include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
 #include "ccmath/math/trig/__acos/builtin.hpp"
 
@@ -27,13 +26,13 @@ namespace ccm::_internal::rt
 		{
 			return builtin::acos_rt(num);
 		}
+		else if constexpr (std::is_same_v<T, long double>)
+		{
+			return impl::asin_acos_long_double<impl::acos_double>(num);
+		}
 		else
 		{
-			const auto scalar = [](T value)
-			{
-				return detail::dispatch_float_double(value, impl::acos_float, impl::acos_double);
-			};
-			return scalar(num);
+			return impl::acos_impl(num);
 		}
 	}
 

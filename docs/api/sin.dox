@@ -1,0 +1,54 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::sin(T num)
+ * \par Sine on the unit circle
+ * For an angle \f$x\f$ in radians, the vertical coordinate on the unit circle is
+ * \f[ \sin x = \frac{e^{ix} - e^{-ix}}{2i}. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::sin(T num)
+ * \anchor ccm_sin_special_values
+ * \par Special values
+ * Both +0 and -0 retain their sign. Either infinity gives NaN. A quiet NaN gives NaN.
+ *
+ * The argument is in radians. For example, the sine of π is zero, but the nearest double to π differs slightly from the exact angle. Its sine is usually a small nonzero number.
+ *
+ * \par Error handling
+ * An infinite angle can set errno to EDOM and raise FE_INVALID at runtime. For very small angles, the result can be subnormal. Error reporting depends on the platform and build settings. Constant evaluation leaves runtime errno and exception flags unchanged.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/numbers.hpp>
+ * #include <ccmath/math/trig/sin.hpp>
+ * #include <iostream>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::sin(0) == 0.0);
+ *
+ *     constexpr double angle = ccm::numbers::pi / 6;
+ *     std::cout << ccm::sin(angle) << '\n';
+ *     std::cout << ccm::sin(ccm::numbers::pi) << '\n';
+ * }
+ * \endcode
+ * \see ccm::cos, ccm::asin, [std::sin on cppreference](https://cppreference.com/cpp/numeric/math/sin).
+ */
+
+/**
+ * \fn double ccm::sin(Integer num)
+ * An integer too large to represent exactly as a double can lose precision before evaluation.
+ * \see \ref ccm_sin_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::sinf(float num)
+ * \see \ref ccm_sin_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::sinl(long double num)
+ * The generic implementation converts the angle to double before range reduction. For a large angle, this can change the phase appreciably.
+ * \see \ref ccm_sin_special_values "Special values and errors".
+ */

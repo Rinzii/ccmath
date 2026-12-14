@@ -1,0 +1,25 @@
+/**
+ * \fn bool ccm::isnan(T num)
+ * \anchor ccm_isnan_special_values
+ * \par Special values
+ * The sign and payload of a NaN do not affect the result. Both infinities give false.
+ * Use this predicate to recognize a NaN. Comparing a NaN for equality with another NaN gives false.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/compare/isnan.hpp>
+ * #include <limits>
+ *
+ * constexpr double missing = std::numeric_limits<double>::quiet_NaN();
+ * static_assert(ccm::isnan(missing));
+ * static_assert(!ccm::isnan(std::numeric_limits<double>::infinity()));
+ * static_assert(!ccm::isnan(0));
+ * \endcode
+ * \see ccm::isunordered, ccm::isfinite, ccm::isinf, [std::isnan on cppreference](https://cppreference.com/cpp/numeric/math/isnan).
+ */
+
+/**
+ * \fn bool ccm::isnan(Integer num)
+ * False for every integer.
+ * \see \ref ccm_isnan_special_values "Special values".
+ */

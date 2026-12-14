@@ -91,7 +91,7 @@ Community and contributing
 
 Ask a usage question on `Discord <https://discord.gg/p3mVxAbdmc>`_ or report
 a bug in the `issue tracker <https://github.com/Rinzii/ccmath/issues>`_. To work
-on the library itself, start with the :doc:`developer guide (internal) <developer/index>`.
+on the library itself, start with the :doc:`developer guide <developer/index>`.
 
 .. toctree::
    :hidden:
@@ -107,4 +107,4 @@ on the library itself, start with the :doc:`developer guide (internal) <develope
    :caption: For contributors
    :maxdepth: 1
 
-   Developer guide (internal) <developer/index>
+   Developer guide <developer/index>

@@ -15,6 +15,7 @@
 
 #include <cmath>
 #include <limits>
+#include <type_traits>
 
 TEST(CcmathFmanipTests, ModfBasic)
 {
@@ -47,6 +48,16 @@ TEST(CcmathFmanipTests, ModfIntegerValue)
 	EXPECT_DOUBLE_EQ(iptr, 4.0);
 	EXPECT_EQ(ccm::modf(4.0, &iptr), 0.0);
 	ccm::test::ExpectModfMatchesStd(-4.0);
+}
+
+TEST(CcmathFmanipTests, ModfIntegerArgument)
+{
+	double whole{};
+	static_assert(std::is_same_v<decltype(ccm::modf(5U, &whole)), double>);
+	const double fraction = ccm::modf(-5, &whole);
+	EXPECT_DOUBLE_EQ(whole, -5.0);
+	EXPECT_DOUBLE_EQ(fraction, 0.0);
+	EXPECT_TRUE(ccm::signbit(fraction));
 }
 
 TEST(CcmathFmanipTests, ModfSpecialValues)

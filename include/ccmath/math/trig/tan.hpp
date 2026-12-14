@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/trig/tan.hpp
+ * \ingroup trig
+ * \brief Tangent of an angle in radians.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/support/fp/range_result.hpp"
@@ -20,12 +26,16 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup trig
+	 * \{
+	 */
 
 	/**
-	 * \brief Computes the tangent of an angle in radians.
-	 * \tparam T Floating-point type.
+	 * \brief Computes the tangent of an angle.
+	 * \tparam T Floating-point type of the argument and result.
 	 * \param num Angle in radians.
-	 * \return Tangent of num.
+	 * \return The tangent of num, or NaN for an infinite angle.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T tan(T num)
@@ -53,10 +63,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the tangent of an integral angle value after promotion to double.
-	 * \tparam Integer Integral type.
+	 * \brief Computes the tangent after converting the argument to double.
+	 * \tparam Integer Integral type of the argument.
 	 * \param num Angle in radians.
-	 * \return Tangent of num as double.
+	 * \return The tangent as a double.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double tan(Integer num)
@@ -65,9 +75,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the tangent of a float angle in radians.
+	 * \brief Single-precision form of ccm::tan.
 	 * \param num Angle in radians.
-	 * \return Tangent as float.
+	 * \return The tangent as a float.
 	 */
 	constexpr float tanf(float num)
 	{
@@ -75,15 +85,17 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes the tangent of a long double angle in radians.
+	 * \brief Long double form of ccm::tan.
 	 * \param num Angle in radians.
-	 * \return Tangent as long double.
+	 * \return The tangent as a long double.
 	 */
 	constexpr long double tanl(long double num)
 	{
 		return ccm::tan<long double>(num);
 	}
 
-} // namespace ccm
+	/**
+	 * \}
+	 */
 
-/// \ingroup trig
+} // namespace ccm

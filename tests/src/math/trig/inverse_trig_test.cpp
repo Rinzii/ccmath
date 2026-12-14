@@ -19,6 +19,7 @@
 
 #include <cmath>
 #include <limits>
+#include <type_traits>
 
 TEST(CcmathTrigonometricTests, InverseTrigConstexprSmoke)
 {
@@ -45,7 +46,22 @@ TEST(CcmathTrigonometricTests, InverseTrigIntegralPromotion)
 	EXPECT_DOUBLE_EQ(ccm::acos(0), std::acos(0.0));
 	EXPECT_DOUBLE_EQ(ccm::asin(0), std::asin(0.0));
 	EXPECT_DOUBLE_EQ(ccm::atan(1), std::atan(1.0));
-	EXPECT_DOUBLE_EQ(ccm::atan2(1.0, 1.0), std::atan2(1.0, 1.0));
+	EXPECT_DOUBLE_EQ(ccm::atan2(1, 1), std::atan2(1.0, 1.0));
+}
+
+TEST(CcmathTrigonometricTests, Atan2ArithmeticPromotion)
+{
+	static_assert(std::is_same_v<decltype(ccm::atan2(1, 0)), double>);
+	static_assert(std::is_same_v<decltype(ccm::atan2(1.0F, 0)), double>);
+	static_assert(std::is_same_v<decltype(ccm::atan2(1, 0.0F)), double>);
+	static_assert(std::is_same_v<decltype(ccm::atan2(1.0F, 0.0F)), float>);
+	static_assert(std::is_same_v<decltype(ccm::atan2(1.0F, 0.0)), double>);
+	static_assert(std::is_same_v<decltype(ccm::atan2(1.0, 0.0L)), long double>);
+	static_assert(std::is_same_v<decltype(ccm::atan2(1.0L, 0)), long double>);
+	static_assert(ccm::atan2(-0.0F, -1) == -ccm::numbers::pi_v<double>);
+
+	EXPECT_DOUBLE_EQ(ccm::atan2(1.0F, -2), std::atan2(1.0, -2.0));
+	EXPECT_DOUBLE_EQ(ccm::atan2(-2, 1.0F), std::atan2(-2.0, 1.0));
 }
 
 TEST(CcmathTrigonometricTests, AsinAcosUnitDomainGridDouble)
@@ -66,6 +82,22 @@ TEST(CcmathTrigonometricTests, AsinAcosUnitDomainGridFloat)
 		ccm::test::ExpectUlpUnaryVsStd(input, ccm::asin<float>, static_cast<float (*)(float)>(std::asin));
 		ccm::test::ExpectUlpUnaryVsStd(input, ccm::acos<float>, static_cast<float (*)(float)>(std::acos));
 	}
+}
+
+TEST(CcmathTrigonometricTests, AsinAcosLongDoubleDomain)
+{
+	const long double outside = ccm::test::runtime_value(1.0L + std::numeric_limits<long double>::epsilon());
+	EXPECT_TRUE(std::isnan(ccm::asinl(outside)));
+	EXPECT_TRUE(std::isnan(ccm::asinl(-outside)));
+	EXPECT_TRUE(std::isnan(ccm::acosl(outside)));
+	EXPECT_TRUE(std::isnan(ccm::acosl(-outside)));
+
+	const long double nan = ccm::test::runtime_value(std::numeric_limits<long double>::quiet_NaN());
+	EXPECT_TRUE(std::isnan(ccm::asinl(nan)));
+	EXPECT_TRUE(std::isnan(ccm::acosl(nan)));
+
+	EXPECT_EQ(ccm::acosl(1.0L), 0.0L);
+	EXPECT_EQ(ccm::asinl(0.0L), 0.0L);
 }
 
 TEST(CcmathTrigonometricTests, AtanGridDouble)

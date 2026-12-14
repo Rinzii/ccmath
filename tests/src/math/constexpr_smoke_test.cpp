@@ -22,6 +22,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <type_traits>
 
 namespace
 {
@@ -46,6 +47,32 @@ namespace
 	}
 
 } // namespace
+
+TEST(CcmathMathConstexprSmokeTest, ExplicitArithmeticArguments)
+{
+	static_assert(ccm::hypot<double>(2.0, 3.0, 6.0) == 7.0);
+	static_assert(ccm::isless<double, double>(2.0, 3.0));
+	static_assert(!ccm::isunordered<int, int>(1, 2));
+	static_assert(ccm::fdim<double, double>(3.0, 1.0) == 2.0);
+	static_assert(ccm::fma<double, double, double>(1.0, 2.0, 3.0) == 5.0);
+	static_assert(std::is_same_v<decltype(ccm::nextafter<float, float>(1.0F, 2.0F)), float>);
+}
+
+TEST(CcmathMathConstexprSmokeTest, ArithmeticFunctionPointers)
+{
+	using Binary = double (*)(double, double);
+	static_assert(static_cast<Binary>(ccm::pow<double>)(2.0, 3.0) == 8.0);
+	static_assert(static_cast<Binary>(ccm::hypot<double>)(3.0, 4.0) == 5.0);
+	static_assert(static_cast<Binary>(ccm::remainder)(7.0, 3.0) == 1.0);
+	static_assert(static_cast<Binary>(ccm::atan2<double>)(0.0, 1.0) == 0.0);
+	static_assert(static_cast<Binary>(ccm::min)(1.0, 2.0) == 1.0);
+	static_assert(static_cast<Binary>(ccm::fmax)(1.0, 2.0) == 2.0);
+	static_assert(static_cast<Binary>(ccm::nextafter<double>)(1.0, 2.0) > 1.0);
+
+	using Ternary = float (*)(float, float, float) noexcept;
+	static_assert(static_cast<Ternary>(ccm::fma<float>)(2.0F, 3.0F, 1.0F) == 7.0F);
+	static_assert(static_cast<Ternary>(ccm::lerp)(1.0F, 3.0F, 0.5F) == 2.0F);
+}
 
 TEST(CcmathMathConstexprSmokeTest, AllImplementedFunctions)
 {
@@ -122,7 +149,14 @@ TEST(CcmathMathConstexprSmokeTest, AllImplementedFunctions)
 	static_assert(ccm::tgamma(5.0) == 24.0);
 	static_assert(ccm::gamma(5.0) == 24.0);
 	static_assert(ccm::lgamma(1.0) == 0.0);
+
 	static_assert(ccm::lerp(0.0, 10.0, 0.5) == 5.0);
+	static_assert(ccm::lerp(1, 2, 3) == 4.0);
+	static_assert(ccm::lerp(16777216, 16777218, 0.5F) == 16777217.0);
+	static_assert(std::is_same_v<decltype(ccm::lerp(1, 2, 0)), double>);
+	static_assert(std::is_same_v<decltype(ccm::lerp(1.0F, 2.0F, 0)), double>);
+	static_assert(std::is_same_v<decltype(ccm::lerp(1.0F, 2.0F, 0.5F)), float>);
+	static_assert(std::is_same_v<decltype(ccm::lerp(1.0L, 2, 0.5F)), long double>);
 }
 
 TEST(CcmathMathConstexprSmokeTest, DomainAndSpecialInputs)

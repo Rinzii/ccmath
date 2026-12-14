@@ -369,6 +369,24 @@ namespace ccm::_internal::impl
 		return angle;
 	}
 
+	template <auto Evaluate>
+	constexpr long double asin_acos_long_double(long double x) noexcept
+	{
+		if (gen::isnan_gen(x))
+		{
+			return x;
+		}
+
+		if (x < -1.0L || x > 1.0L)
+		{
+			support::fenv::set_errno_if_required(EDOM);
+			support::fenv::raise_except_if_required(CCM_FE_INVALID);
+			return std::numeric_limits<long double>::quiet_NaN();
+		}
+
+		return static_cast<long double>(Evaluate(static_cast<double>(x)));
+	}
+
 	inline constexpr float acos_float(float x) noexcept
 	{
 		return acos_impl(x);

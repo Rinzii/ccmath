@@ -1,0 +1,53 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::lgamma(T num)
+ * \par Logarithm of the gamma magnitude
+ * For real \f$x\f$ away from the poles, the result is \f$\ln|\Gamma(x)|\f$. For a positive integer \f$n\f$ this gives
+ * \f[ \ln|\Gamma(n+1)|=\ln(n!)=\sum_{k=1}^n \ln k. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::lgamma(T num)
+ * The sign of the gamma function is discarded before taking the logarithm. For example, the gamma function is negative at -0.5 but its log magnitude is finite. The logarithm can also fit when the gamma value itself would overflow.
+ *
+ * \anchor ccm_lgamma_special_values
+ * \par Special values
+ * Both 1 and 2 give +0. Either signed zero, a negative integer, or either infinity gives positive infinity. A quiet NaN gives NaN.
+ *
+ * \par Error handling
+ * Zero and negative integers are poles. At runtime they can set errno to ERANGE and raise FE_DIVBYZERO. A sufficiently large positive argument can overflow the logarithm itself and raise FE_OVERFLOW. Error reporting depends on the platform and build settings.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/misc/lgamma.hpp>
+ * #include <iostream>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::lgamma(1) == 0.0);
+ *     static_assert(ccm::lgamma(2.0) == 0.0);
+ *
+ *     const int n = 200;
+ *     std::cout << ccm::lgamma(n + 1) << '\n';
+ * }
+ * \endcode
+ * \see ccm::tgamma, ccm::log, [std::lgamma on cppreference](https://cppreference.com/cpp/numeric/math/lgamma).
+ */
+
+/**
+ * \fn double ccm::lgamma(Integer num)
+ * The integer is converted to double before evaluation. Large integers can lose precision in the conversion.
+ * \see \ref ccm_lgamma_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::lgammaf(float num)
+ * \see \ref ccm_lgamma_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::lgammal(long double num)
+ * Constant evaluation and the generic runtime implementation convert the argument to double. On wider formats a value near a negative integer can round to a pole.
+ * \see \ref ccm_lgamma_special_values "Special values and errors".
+ */

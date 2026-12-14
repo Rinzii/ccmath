@@ -20,6 +20,7 @@
 #include <cstring>
 #include <limits>
 #include <random>
+#include <type_traits>
 
 using ccm::test::runtime_value;
 
@@ -186,6 +187,10 @@ TEST(CcmathBasicTests, FmodTypesAndOverloads)
 	// Integer overload promotes to double.
 	ccm::test::ExpectFpEq(ccm::fmod(10, 3), std::fmod(10, 3));
 	static_assert(std::is_same_v<decltype(ccm::fmod(10, 3)), double>, "integer fmod must return double");
+	static_assert(std::is_same_v<decltype(ccm::fmod(7.0F, 2)), double>);
+	static_assert(std::is_same_v<decltype(ccm::fmod(7, 2.0L)), long double>);
+	static_assert(ccm::fmod(16777217, 2.0F) == 1.0);
+	EXPECT_EQ(ccm::fmod(-7, 2U), -1.0);
 
 	// fmodf / fmodl wrappers. long double delegates to the double kernel by design, so use values that
 	// are exact through double.

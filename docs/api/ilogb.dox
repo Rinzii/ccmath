@@ -1,0 +1,60 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn int ccm::ilogb(T num)
+ * \par Binary exponent
+ * For finite nonzero \f$x\f$, the integer exponent \f$e\f$ satisfies
+ * \f[ 2^e \leq |x| < 2^{e+1}. \f]
+ */
+#endif
+
+/**
+ * \fn int ccm::ilogb(T num)
+ * \anchor ccm_ilogb_special_values
+ * \par Special values
+ * Subnormal values are normalized before extracting the exponent.
+ *
+ * | Argument | Integer result |
+ * |----------|----------------|
+ * | Either zero | \c FP_ILOGB0 |
+ * | Either infinity | \c INT_MAX |
+ * | NaN | \c FP_ILOGBNAN |
+ *
+ * The values for zero and NaN depend on the platform. They may coincide.
+ *
+ * \par Error handling
+ * Zero, infinity, and NaN can raise FE_INVALID and set errno to EDOM at runtime.
+ * The generic implementation honors the build settings for each. Builtins follow the platform.
+ * For finite nonzero inputs the result is exact in every rounding mode.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/fmanip/ilogb.hpp>
+ * #include <limits>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::ilogb(-12) == 3);
+ *     static_assert(ccm::ilogb(0.75) == -1);
+ *
+ *     const double smallest = std::numeric_limits<double>::min();
+ *     return ccm::ilogb(smallest) == std::numeric_limits<double>::min_exponent - 1 ? 0 : 1;
+ * }
+ * \endcode
+ * \see ccm::logb, ccm::frexp, [std::ilogb on cppreference](https://cppreference.com/cpp/numeric/math/ilogb).
+ */
+
+/**
+ * \fn int ccm::ilogb(Integer num)
+ * Rounding a large integer to a power of two during conversion to double can increase the exponent by one.
+ * \see \ref ccm_ilogb_special_values "Special values and errors".
+ */
+
+/**
+ * \fn int ccm::ilogbf(float num)
+ * \see \ref ccm_ilogb_special_values "Special values and errors".
+ */
+
+/**
+ * \fn int ccm::ilogbl(long double num)
+ * \see \ref ccm_ilogb_special_values "Special values and errors".
+ */

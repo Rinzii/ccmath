@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/trig/atan.hpp
+ * \ingroup trig
+ * \brief Inverse tangent in radians.
+ */
+
 #pragma once
 
 #include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
@@ -20,12 +26,16 @@
 
 namespace ccm
 {
+	/**
+	 * \addtogroup trig
+	 * \{
+	 */
 
 	/**
-	 * \brief Computes the principal value of the inverse tangent in radians.
-	 * \tparam T Floating-point type.
-	 * \param num Floating-point value.
-	 * \return Inverse tangent of num in radians.
+	 * \brief Computes the principal inverse tangent.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Tangent of the angle.
+	 * \return An angle in [-π/2, π/2] radians.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T atan(T num)
@@ -48,10 +58,10 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes inverse tangent of an integer input after promotion to double.
-	 * \tparam Integer Integral type.
-	 * \param num Input value.
-	 * \return Inverse tangent in radians as double.
+	 * \brief Computes the inverse tangent after converting the argument to double.
+	 * \tparam Integer Integral type of the argument.
+	 * \param num Tangent of the angle.
+	 * \return The principal angle in radians as a double.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr double atan(Integer num)
@@ -60,9 +70,9 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes inverse tangent for float.
-	 * \param num Input value.
-	 * \return Inverse tangent in radians as float.
+	 * \brief Single-precision form of ccm::atan.
+	 * \param num Tangent of the angle.
+	 * \return The principal angle in radians as a float.
 	 */
 	constexpr float atanf(float num)
 	{
@@ -70,15 +80,17 @@ namespace ccm
 	}
 
 	/**
-	 * \brief Computes inverse tangent for long double.
-	 * \param num Input value.
-	 * \return Inverse tangent in radians as long double.
+	 * \brief Long double form of ccm::atan.
+	 * \param num Tangent of the angle.
+	 * \return The principal angle in radians as a long double.
 	 */
 	constexpr long double atanl(long double num)
 	{
 		return ccm::atan<long double>(num);
 	}
 
-} // namespace ccm
+	/**
+	 * \}
+	 */
 
-/// \ingroup trig
+} // namespace ccm
