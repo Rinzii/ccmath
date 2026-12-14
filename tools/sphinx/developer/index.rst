@@ -83,7 +83,7 @@ material to the first overload of :ref:`ccm-pow`.
 
 Sphinx groups functions by header within each Doxygen group. The first
 function supplies the section name and the first overload supplies the
-visible parameter list. Open **Overload details** to check the other
+visible parameter list. Open **Additional overloads** to check the other
 signatures' requirements and return values. Rebuild both Doxygen and
 Sphinx after moving a declaration to a different header.
 

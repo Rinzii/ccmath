@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 project = "CCMath"
-extensions = ["breathe", "sphinx.ext.mathjax", "sphinx_design", "ccmath_api"]
+extensions = ["breathe", "sphinx.ext.mathjax", "sphinx_design", "ccmath_api", "ccmath_godbolt"]
 output = Path(__file__).resolve().parents[2] / "out"
 breathe_projects = {
     "CCMath": str(output / "doxygen-xml"),
@@ -19,6 +19,7 @@ templates_path = ["_templates"]
 html_sidebars = {"index": ["gallery-preview.html"]}
 html_static_path = ["_static"]
 html_css_files = ["ccmath.css"]
+html_js_files = ["ccmath-run.js"]
 html_theme_options = {
     "logo": {"image_dark": "_static/ccmath-header-dark.png", "alt_text": "CCMath home"},
     "github_url": "https://github.com/Rinzii/ccmath",

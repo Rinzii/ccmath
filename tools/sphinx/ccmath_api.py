@@ -20,23 +20,62 @@ def simplify_template(signature):
             break
 
 
-def simplify_signature(signature):
+def simplify_signature(signature, content):
+    original = signature.astext()
     simplify_template(signature)
     declaration = signature[-1]
     name = next(declaration.findall(addnodes.desc_name))
     end = declaration.index(name) - 1
+    params = next(declaration.findall(addnodes.desc_parameterlist))
+    common = "cmath_result_t" in declaration.astext()
+    floating = (
+        ("std::is_floating_point_v" in original and "!std::is_floating_point_v" not in original)
+        or "!std::is_integral_v" in original
+    ) and "=" not in params.astext()
+
     if "enable_if_t" in declaration.astext():
         start = next(i for i, token in enumerate(declaration) if token.astext() == "std")
         declaration[start:end] = [declaration[end - 2]]
-    elif "cmath_result_t" in declaration.astext():
+    elif common:
         start = next(i for i, token in enumerate(declaration) if token.astext() == "_internal")
-        declaration[start:end] = [addnodes.desc_sig_keyword("", "auto")]
+        link = addnodes.pending_xref(refdomain="std", reftype="ref", reftarget="ccm-common-type", refexplicit=True)
+        link += nodes.inline("", "common-floating-point-type")
+        declaration[start:end] = [
+            nodes.emphasis("", "", nodes.Text("/* "), link, nodes.Text(" */"), classes=["cpp-type-comment"])
+        ]
     elif "int128_t" in declaration.astext():
         for token in list(declaration.findall(addnodes.pending_xref)):
             if token.astext() == "int128_t":
                 parent = token.parent
                 start = next(i for i, name in enumerate(parent) if name.astext() == "_internal")
                 parent[start:parent.index(token) + 1] = [addnodes.desc_sig_keyword_type("", "__int128_t")]
+
+    if floating:
+        type_name = next(signature[0].findall(addnodes.desc_name)).astext()
+        signature.remove(signature[0])
+        for token in list(declaration.findall(addnodes.pending_xref)):
+            if token.get("reftarget") == type_name:
+                token.replace_self(nodes.emphasis("", "/* floating-point-type */", classes=["cpp-type-comment"]))
+
+        for field in list(content.findall(nodes.field)):
+            if field[0].astext() == "Template Parameters":
+                field.parent.remove(field)
+
+    declaration += addnodes.desc_sig_punctuation("", ";")
+    if floating or common:
+        split = declaration.index(name)
+        prefix = addnodes.desc_signature_line()
+        prefix.extend(declaration[:split - 1])
+        signature.insert(-1, prefix)
+        del declaration[:split]
+        name["classes"].append("api-call")
+
+    if floating and len(params) > 1:
+        for param in params[1:]:
+            param[0:1] = [nodes.inline("", "", param[0], classes=["api-continuation"])]
+
+        start = declaration.index(params)
+        declaration[start:] = [nodes.inline("", "", *declaration[start:], classes=["api-args"])]
 
 
 def show_deprecation(signature, content):
@@ -56,11 +95,28 @@ def show_deprecation(signature, content):
         notice.parent.remove(notice)
 
 
-def overload_label(signature):
-    params = next(signature.findall(addnodes.desc_parameterlist))
-    name = next(params.parent.findall(addnodes.desc_name)).astext()
-    label = nodes.reference("", name + params.astext(), refid=signature["ids"][0])
-    return nodes.paragraph("", "", label, classes=["overload-name"])
+def number_overload(signature, content, number):
+    text = f"({number})"
+    label = nodes.reference("", text, refid=signature["ids"][0], classes=["overload-number"])
+    signature[0].insert(0, label)
+    content[0].insert(0, nodes.Text(" "))
+    content[0].insert(0, nodes.reference("", text, refid=signature["ids"][0], classes=["overload-link"]))
+
+
+def restore_example_indentation(section, xml):
+    examples = {}
+    for listing in xml.findall(".//programlisting"):
+        for space in listing.iter("sp"):
+            space.text = " "
+
+        lines = ["".join(line.itertext()) for line in listing.findall("codeline")]
+        examples[tuple(line.lstrip() for line in lines)] = "\n".join(lines)
+
+    for block in section.findall(nodes.literal_block):
+        key = tuple(line.lstrip() for line in block.astext().splitlines())
+        if key in examples:
+            block.rawsource = examples[key]
+            block[:] = [nodes.Text(block.rawsource)]
 
 
 def overload_details(functions):
@@ -68,14 +124,12 @@ def overload_details(functions):
         "dropdown", has_title=True, opened=False, chevron="right-down", icon=None,
         container_classes=["sd-mb-3"], title_classes=[], body_classes=[],
     )
-    details += nodes.rubric("", "Overload details")
+    details += nodes.rubric("", "Additional overloads")
 
     shared = functions[0][1]
     targets = {target["ids"][0] for target in shared.findall(nodes.target)}
     fields = {field.astext() for field in shared.findall(nodes.field)}
-    for signature, content in functions[1:]:
-        details += overload_label(signature)
-
+    for _, content in functions[1:]:
         for see in list(content.findall(addnodes.seealso)):
             refs = list(see.findall(addnodes.pending_xref))
             if len(refs) == 1 and refs[0]["reftarget"] in targets:
@@ -95,12 +149,15 @@ def function_family(document, header, functions, unsafe):
     aliases = [name for name in names if not (name.endswith(("f", "l")) and name[:-1] in names)]
     ids = ["unsafe-" + name if unsafe else name for name in names]
     section = nodes.section(ids=ids[:1], names=["ccm-" + ids[0]], classes=["function-family"])
+    if header.startswith("ccmath/ext/"):
+        section["classes"].append("extension")
+
     section += nodes.title("", ("unsafe::" if unsafe else "") + ", ".join(aliases))
     document.note_explicit_target(section)
     section["ids"].extend(ids[1:])
 
-    include = nodes.paragraph(classes=["api-header"])
-    include += nodes.literal("", f"#include <{header}>")
+    include = nodes.paragraph("", "Defined in header ", classes=["api-header"])
+    include += nodes.literal("", f"<{header}>")
     include += nodes.inline("", "C++17", classes=["api-standard"])
     section += include
 
@@ -110,17 +167,16 @@ def function_family(document, header, functions, unsafe):
         availability += nodes.Text(". The 128-bit overload also requires compiler support.")
         section += availability
 
-    if any("cmath_result_t" in fn[0].astext() for fn in functions):
-        note = nodes.paragraph("", "", nodes.literal("", "auto"), nodes.Text(" denotes the "))
-        link = addnodes.pending_xref(refdomain="std", reftype="ref", reftarget="ccm-common-type", refexplicit=True)
-        link += nodes.inline("", "common floating-point type")
-        note += link
-        note += nodes.Text(".")
-        section += note
-
-    for signature, content in functions:
-        simplify_signature(signature)
+    for number, (signature, content) in enumerate(functions, 1):
+        simplify_signature(signature, content)
         show_deprecation(signature, content)
+
+        if len(functions) > 1:
+            number_overload(signature, content, number)
+
+        for field in content.findall(nodes.field_name):
+            if field.astext() == "Returns":
+                field[0] = nodes.Text("Return value")
 
     primary = functions[0]
     primary["no-contents-entry"] = True
@@ -135,7 +191,6 @@ def function_family(document, header, functions, unsafe):
 
     if len(functions) > 1:
         content.insert(2, overload_details(functions))
-        content.insert(0, overload_label(primary[0]))
 
     for fn in functions[1:]:
         primary.insert(-1, fn[0])
@@ -166,9 +221,12 @@ class PublicAPI(SphinxTransform):
         target = next(group[0].findall(nodes.target))
         source = xml / (target["ids"][0] + ".xml")
         self.env.note_dependency(str(source))
+        definitions = ElementTree.parse(source)
+        restore_example_indentation(group.parent, definitions)
+
         headers = {
             member.get("id"): member.find("location").get("file")
-            for member in ElementTree.parse(source).findall(".//memberdef[@kind='function']")
+            for member in definitions.findall(".//memberdef[@kind='function']")
         }
 
         families = {}
