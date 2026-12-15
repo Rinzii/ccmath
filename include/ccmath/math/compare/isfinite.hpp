@@ -16,8 +16,8 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/math/compare/__isfinite/builtin.hpp"
+#include "../../__internal/support/fp/fp_bits.hpp"
+#include "__isfinite/builtin.hpp"
 
 #include <type_traits>
 

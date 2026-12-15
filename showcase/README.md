@@ -8,4 +8,6 @@ cmake --build --preset build-ninja-clang-release-showcase
 python3 showcase/tools/showcase.py
 ```
 
-The suite writes to showcase/reports/. The [function list](config/functions.json) names the comparisons. The [path selector](common/ccmath_paths.hpp) skips the SIMD comparison until the SSE2 and NEON implementations are available.
+The suite writes to showcase/reports/. The [function list](config/functions.json) names the comparisons.
+For sqrt, runtime_rt uses SSE2 or AArch64 NEON when enabled. The [accuracy selector](common/ccmath_paths.hpp)
+accepts runtime_simd for that same implementation and skips it when unavailable.

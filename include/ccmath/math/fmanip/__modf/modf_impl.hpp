@@ -10,13 +10,13 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/compare/__isinf/kernel.hpp"
-#include "ccmath/math/compare/__isnan/kernel.hpp"
-#include "ccmath/math/nearest/__trunc/kernel.hpp"
-#include "ccmath/math/nearest/__trunc/policy.hpp"
+#include "../../../__internal/predef/unlikely.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/is_constant_evaluated.hpp"
+#include "../../compare/__isinf/kernel.hpp"
+#include "../../compare/__isnan/kernel.hpp"
+#include "../../nearest/__trunc/kernel.hpp"
+#include "../../nearest/__trunc/policy.hpp"
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::impl

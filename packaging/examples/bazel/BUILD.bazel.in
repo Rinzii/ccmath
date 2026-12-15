@@ -1,0 +1,9 @@
+load("@ccmath//:ccmath.bzl", "ccmath")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+
+ccmath(
+    cc_binary,
+    name = "[[ example ]]",
+    srcs = ["[[ example ]].cpp"] + glob(["common/**/*.hpp"]),
+    includes = ["common"],
+)

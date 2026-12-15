@@ -16,13 +16,13 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/cmath_result.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/basic/__min/builtin.hpp"
-#include "ccmath/math/basic/__min/kernel.hpp"
-#include "ccmath/math/basic/__min/policy.hpp"
+#include "../../__internal/predef/unlikely.hpp"
+#include "../../__internal/support/cmath_result.hpp"
+#include "../../__internal/support/fp/fp_bits.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__min/builtin.hpp"
+#include "__min/kernel.hpp"
+#include "__min/policy.hpp"
 
 #include <type_traits>
 
@@ -106,7 +106,7 @@ namespace ccm
 	 * \param y Second value.
 	 * \return The minimum in the common floating-point type.
 	 */
-	template <typename T, typename U, _internal::support::enable_if_arithmetic_t<T, U> = true>
+	template <typename T, typename U>
 	constexpr auto fmin(const T x, const U y) noexcept -> _internal::support::cmath_result_t<T, U>
 	{
 		// Find the common type of the two arguments

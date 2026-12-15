@@ -10,31 +10,23 @@
 
 from __future__ import annotations
 
-import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 OUT = ROOT / "include/ccmath/math/power/__pow/powl_ld80_tables.hpp"
-POW_IMPL = ROOT / "include/ccmath/math/power/__pow/pow_impl.hpp"
 POWF_DATA = ROOT / "include/ccmath/math/power/__pow/powf_data.hpp"
 COMMON = ROOT / "include/ccmath/__internal/support/common_math_constants.hpp"
 
 
 def extract_braced_array(text: str, name: str) -> list[str]:
-    start = text.find(f"{name} = {{")
-    if start < 0:
+    text = "\n".join(line.partition("//")[0] for line in text.splitlines())
+    _, declaration, tail = text.partition(f" {name}[")
+    count, bracket, tail = tail.partition("]")
+    prefix, opening, tail = tail.partition("{")
+    body, closing, _ = tail.partition("};")
+    if not (declaration and bracket and opening and closing) or prefix.strip() != "=":
         raise RuntimeError(f"missing array {name}")
-    i = start + len(name) + 4
-    depth = 1
-    while i < len(text) and depth:
-        if text[i] == "{":
-            depth += 1
-        elif text[i] == "}":
-            depth -= 1
-        i += 1
-    body = text[start + len(name) + 4 : i - 1]
-    body = re.sub(r"//.*", "", body)
     tokens: list[str] = []
     depth = 0
     cur = ""
@@ -56,6 +48,8 @@ def extract_braced_array(text: str, name: str) -> list[str]:
             cur += ch
     if cur.strip():
         tokens.append(cur.strip())
+    if len(tokens) != int(count):
+        raise RuntimeError(f"expected {count} entries for {name}, got {len(tokens)}")
     return tokens
 
 
@@ -77,11 +71,10 @@ def parse_triple_fields(token: str) -> tuple[str, str, str]:
 
 
 def cpp_array(name: str, rows: list[str]) -> list[str]:
-    return [f"\tinline constexpr std::array<long double, {len(rows)}> {name} = {{", *rows, "\t};", ""]
+    return [f"\tinline constexpr long double {name}[{len(rows)}] = {{", *rows, "\t};", ""]
 
 
 def main() -> int:
-    pow_impl = POW_IMPL.read_text(encoding="utf-8")
     powf_data = POWF_DATA.read_text(encoding="utf-8")
     common = COMMON.read_text(encoding="utf-8")
 
@@ -144,22 +137,13 @@ def main() -> int:
         "",
         "#ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT80",
         "",
-        "\t#include <array>",
-        "",
         "/// \\cond CCMATH_INTERNAL",
         "namespace ccm::_internal::gen::impl::internal::impl::powl_ld80_tables",
         "{",
         "",
-        "\tinline constexpr std::array<long double, 8> POW_LOG2_COEFFS = {",
     ]
-    lines.extend(f"\t\t{to_ld(t)}," for t in log2)
-    lines.extend(["\t};", "", "\tinline constexpr std::array<long double, 7> POW_EXP2_COEFFS = {"])
-    lines.extend(f"\t\t{to_ld(t)}," for t in exp2)
-    lines.extend(["\t};", "", "\tinline constexpr std::array<long double, 128> RD = {"])
-    lines.extend(f"\t\t{to_ld(t)}," for t in rd)
-    lines.extend(["\t};", "", "\tinline constexpr std::array<long double, 128> CD = {"])
-    lines.extend(f"\t\t{to_ld(t)}," for t in cd)
-    lines.extend(["\t};", ""])
+    for name, values in (("POW_LOG2_COEFFS", log2), ("POW_EXP2_COEFFS", exp2), ("RD", rd), ("CD", cd)):
+        lines.extend(cpp_array(name, [f"\t\t{to_ld(value)}," for value in values]))
     lines.extend(cpp_array("EXP2_HI", exp2_hi))
     lines.extend(cpp_array("EXP2_MID", exp2_mid))
     lines.extend(cpp_array("LOG2_R_HI", log2_hi))

@@ -9,18 +9,31 @@ from function_inputs import uniform_samples
 
 
 SOURCE = Path(__file__).resolve().parents[1] / "src" / "math" / "power" / "pow"
-COMMON = ("repository", "generic", "ordinary", "rare", "grouped", "shuffled", "square", "sqrt", "stock", "wide", "large", "integers")
-HARD = ("difficult", "near_one", "subnormal", "ties", "midpoints")
-PROFILES = {"all": COMMON + HARD, "common": COMMON, "hard": HARD}
-HARD_INPUTS = {
-    "near_one": ("near_one", "e86513f44d76df347e1e4b9adc9c59fe37a5d961ba90c32b1e61a2edb00f76f2"),
-    "subnormal": ("subnormal", "d7d492fb732b13101df2f634125594c975752bbeb408b7fe2164dd09f4df284f"),
-    "ties": ("exact_tie", "c544c93adc54cc0f32bf44759aa493d15f49bbaf01fd77d4ddc2d02651c99eec"),
-    "midpoints": ("near_midpoint", "d4dd69e47a478b2093f08b26a36efa6ff3cbc9551698582b3ee3b28dee330ace"),
+RUNTIME = {
+    "repository": "Repository mix",
+    "generic": "Noninteger mix",
+    "ordinary": "Fresh ordinary",
+    "rare": "2% squares or roots",
 }
+CONTROLS = {"grouped": "Grouped control", "shuffled": "Shuffled control"}
+FIXED = {"square": ("Squares only", 2.0), "sqrt": ("Square roots", 0.5)}
+REPOSITORY = {
+    "stock": ("Ordinary", "ordinary"),
+    "wide": ("Wide range", "wide_range"),
+    "large": ("Large exponents", "large_exponents"),
+    "integers": ("Integer exponents", "integer_exponents"),
+}
+HARD_INPUTS = {
+    "near_one": ("Bases near one", "near_one", "e86513f44d76df347e1e4b9adc9c59fe37a5d961ba90c32b1e61a2edb00f76f2"),
+    "subnormal": ("Subnormal outputs", "subnormal", "d7d492fb732b13101df2f634125594c975752bbeb408b7fe2164dd09f4df284f"),
+    "ties": ("Exact ties", "exact_tie", "c544c93adc54cc0f32bf44759aa493d15f49bbaf01fd77d4ddc2d02651c99eec"),
+    "midpoints": ("Near midpoints", "near_midpoint", "d4dd69e47a478b2093f08b26a36efa6ff3cbc9551698582b3ee3b28dee330ace"),
+}
+COMMON = (*RUNTIME, *CONTROLS, *FIXED, *REPOSITORY)
+HARD = ("difficult", *HARD_INPUTS)
+PROFILES = {"all": COMMON + HARD, "common": COMMON, "hard": HARD}
+SCHEDULE_ORDER = (*RUNTIME, "difficult", *CONTROLS, *REPOSITORY, *FIXED, *HARD_INPUTS)
 DATASETS = 12
-SCHEDULE_ORDER = ("repository", "generic", "ordinary", "rare", "difficult", "grouped", "shuffled", "stock",
-                  "wide", "large", "integers", "square", "sqrt", "near_one", "subnormal", "ties", "midpoints")
 
 
 def verified(archive, name, digest):
@@ -39,7 +52,7 @@ def corpora(input_profile):
     if input_profile != "common":
         with ZipFile(SOURCE / "hard" / "corpus.zip") as archive:
             hard = {name: verified(archive, file + ".pairs", digest).reshape(-1, 2)
-                    for name, (file, digest) in HARD_INPUTS.items()}
+                    for name, (_, file, digest) in HARD_INPUTS.items()}
         yield from hard.items()
         yield "difficult", np.concatenate(list(hard.values()))
 
@@ -50,16 +63,18 @@ def corpora(input_profile):
     entries = {row["profile"]: row for row in manifest["datasets"] if row["precision"] == "f64"}
 
     with ZipFile(SOURCE / "corpus.zip") as archive:
-        original = []
-        for profile in ("ordinary", "wide_range", "large_exponents", "integer_exponents"):
+        original = {}
+        for name, (_, profile) in REPOSITORY.items():
             row = entries[profile]
-            original.append(verified(archive, row["binary_file"], row["binary_sha256"]).reshape(2, 4096).T)
+            values = verified(archive, row["binary_file"], row["binary_sha256"])
+            original[name] = values.reshape(2, row["n"]).T
 
-    yield "repository", np.concatenate(original)
-    yield from zip(("stock", "wide", "large", "integers"), original, strict=True)
+    yield "repository", np.concatenate(list(original.values()))
+    yield from original.items()
 
-    for name, exponent in (("square", 2.0), ("sqrt", 0.5)):
-        yield name, np.column_stack((original[0][:, 0], np.full(4096, exponent)))
+    bases = original["stock"][:, 0]
+    for name, (_, exponent) in FIXED.items():
+        yield name, np.column_stack((bases, np.full_like(bases, exponent)))
 
     engine = np.random.default_rng(0x155FACED)
     holdout = np.random.default_rng(0xCEC41673)

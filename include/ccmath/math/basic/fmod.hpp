@@ -16,8 +16,8 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/cmath_result.hpp"
-#include "ccmath/math/basic/__fmod/policy.hpp"
+#include "../../__internal/support/cmath_result.hpp"
+#include "__fmod/policy.hpp"
 
 #include <type_traits>
 
@@ -49,7 +49,7 @@ namespace ccm
 	 * \param y Divisor.
 	 * \return The remainder in the common floating-point type.
 	 */
-	template <typename T, typename U, _internal::support::enable_if_arithmetic_t<T, U> = true>
+	template <typename T, typename U>
 	constexpr auto fmod(T x, U y) -> _internal::support::cmath_result_t<T, U>
 	{
 		using shared_type = _internal::support::cmath_result_t<T, U>;

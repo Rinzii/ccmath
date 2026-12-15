@@ -10,9 +10,9 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/expo/exp2_float_impl.hpp"
-#include "ccmath/__internal/support/helpers/internal_ldexp.hpp"
-#include "ccmath/math/expo/__exp2/exp2_double_impl.hpp"
+#include "../../../__internal/math/expo/exp2_double_impl.hpp"
+#include "../../../__internal/math/expo/exp2_float_impl.hpp"
+#include "../../../__internal/math/fmanip/ldexp_impl.hpp"
 
 #include <limits>
 #include <type_traits>
@@ -54,7 +54,7 @@ namespace ccm::_internal::gen
 					const auto exponent = static_cast<int>(num);
 					const T fraction	= num - static_cast<T>(exponent);
 					const T factor		= fraction == T(0) ? T(1) : static_cast<T>(_internal::exp2_double(static_cast<double>(fraction)));
-					const T result		= support::helpers::constexpr_ldexp(factor, exponent);
+					const T result		= _internal::impl::ldexp_impl(factor, exponent);
 					if (fraction != T(0) && support::fp::FPBits<T>(result).is_subnormal())
 					{
 						support::fenv::set_errno_if_required(ERANGE);

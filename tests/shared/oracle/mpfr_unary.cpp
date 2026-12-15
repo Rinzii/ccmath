@@ -72,10 +72,9 @@ namespace
 	// measured: the generic kernel (default), the public ccmath path, or the system libm. The MPFR
 	// reference and the exceptional libm cross-check are unaffected by the choice.
 	template <typename T, typename GenFn, typename PublicFn, typename StdFn>
-	int run_standard(int argc, char ** argv, std::string_view name, GenFn gen_scalar, PublicFn public_scalar, oracle::mpfr_unary_op op, StdFn std_scalar,
-					 domain dom, oracle::function_family family)
+	int run_standard(int argc, char ** argv, oracle::impl_kind impl, std::string_view name, GenFn gen_scalar, PublicFn public_scalar, oracle::mpfr_unary_op op,
+					 StdFn std_scalar, domain dom, oracle::function_family family)
 	{
-		const oracle::impl_kind impl = oracle::parse_impl(argc, argv);
 		return oracle::run_campaign<T, 1>(
 			argc,
 			argv,
@@ -91,10 +90,6 @@ namespace
 				return gen_scalar(inputs[0]);
 			},
 			oracle::make_unary_ref<T>(op),
-			[std_scalar](const std::array<T, 1> & inputs)
-			{
-				return std_scalar(inputs[0]);
-			},
 			[dom](std::uint64_t seed, std::size_t count)
 			{
 				return oracle::build_unary_corpus<T>(dom, seed, count);
@@ -105,13 +100,14 @@ namespace
 	}
 
 	template <typename T>
-	int dispatch(std::string_view function, int argc, char ** argv)
+	int dispatch(std::string_view function, oracle::impl_kind impl, int argc, char ** argv)
 	{
 		if (function == "exp")
 		{
 			return run_standard<T>(
 				argc,
 				argv,
+				impl,
 				"ccm::exp",
 				[](T x)
 				{
@@ -134,6 +130,7 @@ namespace
 			return run_standard<T>(
 				argc,
 				argv,
+				impl,
 				"ccm::exp2",
 				[](T x)
 				{
@@ -156,6 +153,7 @@ namespace
 			return run_standard<T>(
 				argc,
 				argv,
+				impl,
 				"ccm::expm1",
 				[](T x)
 				{
@@ -178,6 +176,7 @@ namespace
 			return run_standard<T>(
 				argc,
 				argv,
+				impl,
 				"ccm::log",
 				[](T x)
 				{
@@ -200,6 +199,7 @@ namespace
 			return run_standard<T>(
 				argc,
 				argv,
+				impl,
 				"ccm::log1p",
 				[](T x)
 				{
@@ -222,6 +222,7 @@ namespace
 			return run_standard<T>(
 				argc,
 				argv,
+				impl,
 				"ccm::log2",
 				[](T x)
 				{
@@ -244,6 +245,7 @@ namespace
 			return run_standard<T>(
 				argc,
 				argv,
+				impl,
 				"ccm::log10",
 				[](T x)
 				{
@@ -266,6 +268,7 @@ namespace
 			return run_standard<T>(
 				argc,
 				argv,
+				impl,
 				"ccm::sin",
 				[](T x)
 				{
@@ -288,6 +291,7 @@ namespace
 			return run_standard<T>(
 				argc,
 				argv,
+				impl,
 				"ccm::cos",
 				[](T x)
 				{
@@ -310,6 +314,7 @@ namespace
 			return run_standard<T>(
 				argc,
 				argv,
+				impl,
 				"ccm::tan",
 				[](T x)
 				{
@@ -332,6 +337,7 @@ namespace
 			return run_standard<T>(
 				argc,
 				argv,
+				impl,
 				"ccm::asin",
 				[](T x) -> T
 				{
@@ -361,6 +367,7 @@ namespace
 			return run_standard<T>(
 				argc,
 				argv,
+				impl,
 				"ccm::acos",
 				[](T x) -> T
 				{
@@ -390,6 +397,7 @@ namespace
 			return run_standard<T>(
 				argc,
 				argv,
+				impl,
 				"ccm::atan",
 				[](T x) -> T
 				{
@@ -419,6 +427,7 @@ namespace
 			return run_standard<T>(
 				argc,
 				argv,
+				impl,
 				"ccm::cbrt",
 				[](T x)
 				{
@@ -441,6 +450,7 @@ namespace
 			return run_standard<T>(
 				argc,
 				argv,
+				impl,
 				"ccm::sqrt",
 				[](T x)
 				{
@@ -463,6 +473,7 @@ namespace
 			return run_standard<T>(
 				argc,
 				argv,
+				impl,
 				"ccm::tgamma",
 				[](T x) -> T
 				{
@@ -489,7 +500,6 @@ namespace
 		}
 		if (function == "lgamma")
 		{
-			const oracle::impl_kind impl = oracle::parse_impl(argc, argv);
 			return oracle::run_campaign<T, 1>(
 				argc,
 				argv,
@@ -512,10 +522,6 @@ namespace
 					}
 				},
 				oracle::make_lgamma_ref<T>(),
-				[](const std::array<T, 1> & inputs)
-				{
-					return std::lgamma(inputs[0]);
-				},
 				[](std::uint64_t seed, std::size_t count)
 				{
 					return oracle::build_unary_corpus<T>(domain{-50.0, kInf, true}, seed, count);
@@ -531,7 +537,6 @@ namespace
 		}
 		if (function == "pow")
 		{
-			const oracle::impl_kind impl = oracle::parse_impl(argc, argv);
 			return oracle::run_campaign<T, 2>(
 				argc,
 				argv,
@@ -547,10 +552,6 @@ namespace
 					return ccm::_internal::gen::pow_gen(ccm::test::runtime_value(inputs[0]), ccm::test::runtime_value(inputs[1]));
 				},
 				oracle::make_pow_ref<T>(),
-				[](const std::array<T, 2> & inputs)
-				{
-					return std::pow(inputs[0], inputs[1]);
-				},
 				[](std::uint64_t seed, std::size_t count)
 				{
 					return oracle::build_pow_corpus<T>(seed, count);
@@ -567,28 +568,22 @@ namespace
 
 int main(int argc, char ** argv)
 {
-	std::string function = "exp";
-	std::string type	 = "double";
-	for (int i = 1; i < argc; ++i)
+	const auto function = ccm::test::oracle::option_value(argc, argv, "--function=").value_or("exp");
+	const auto type		= ccm::test::oracle::option_value(argc, argv, "--type=").value_or("double");
+	const auto impl		= oracle::parse_impl(argc, argv);
+	if (!impl)
 	{
-		const std::string_view arg(argv[i]);
-		if (arg.rfind("--function=", 0) == 0)
-		{
-			function = std::string(arg.substr(std::string_view("--function=").size()));
-		}
-		else if (arg.rfind("--type=", 0) == 0)
-		{
-			type = std::string(arg.substr(std::string_view("--type=").size()));
-		}
+		return 2;
 	}
 
 	if (type == "float")
 	{
-		return dispatch<float>(function, argc, argv);
+		return dispatch<float>(function, *impl, argc, argv);
 	}
+
 	if (type == "double")
 	{
-		return dispatch<double>(function, argc, argv);
+		return dispatch<double>(function, *impl, argc, argv);
 	}
 
 	std::cerr << "unknown --type=" << type << " (expected float or double)\n";

@@ -10,9 +10,7 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/multiply_add.hpp"
-
-#include <type_traits>
+#include "multiply_add.hpp"
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::support
@@ -28,27 +26,28 @@ namespace ccm::_internal::support
 	// Code borrowed from LLVM
 
 	template <typename T>
-	constexpr std::enable_if_t<(sizeof(T) > sizeof(void *)), T> polyeval(const T & /*unused*/, const T & a0)
+	constexpr T polyeval(T /*unused*/, T a0)
 	{
 		return a0;
 	}
 
 	template <typename T>
-	constexpr std::enable_if_t<(sizeof(T) <= sizeof(void *)), T> polyeval(T /*unused*/, T a0)
+	constexpr T polyeval(T x, T a0, T a1)
 	{
-		return a0;
+		return multiply_add(x, a1, a0);
 	}
 
-	template <typename T, typename... Ts>
-	constexpr std::enable_if_t<(sizeof(T) > sizeof(void *)), T> polyeval(const T & x, const T & a0, const Ts &... a)
+	template <typename T>
+	constexpr T polyeval(T x, T a0, T a1, T a2)
 	{
-		return multiply_add(x, polyeval(x, a...), a0);
+		return multiply_add(x, multiply_add(x, a2, a1), a0);
 	}
 
+	// Peel three Horner steps per call to pass the remaining coefficients fewer times.
 	template <typename T, typename... Ts>
-	constexpr std::enable_if_t<(sizeof(T) <= sizeof(void *)), T> polyeval(T x, T a0, Ts... a)
+	constexpr T polyeval(T x, T a0, T a1, T a2, T a3, Ts... tail)
 	{
-		return multiply_add(x, polyeval(x, a...), a0);
+		return multiply_add(x, multiply_add(x, multiply_add(x, polyeval(x, a3, tail...), a2), a1), a0);
 	}
 
 	struct fp_helpers

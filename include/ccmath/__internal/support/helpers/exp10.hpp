@@ -10,14 +10,12 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/expo/exp2_float_impl.hpp"
-#include "ccmath/__internal/support/multiply_add.hpp"
-#include "ccmath/__internal/support/poly_eval.hpp"
-#include "ccmath/__internal/types/double_double.hpp"
-#include "ccmath/math/expo/__exp2/exp2_double_impl.hpp"
-#include "ccmath/math/expo/__log2/kernel.hpp"
-
-#include <array>
+#include "../../../math/expo/__log2/kernel.hpp"
+#include "../../math/expo/exp2_double_impl.hpp"
+#include "../../math/expo/exp2_float_impl.hpp"
+#include "../../types/double_double.hpp"
+#include "../multiply_add.hpp"
+#include "../poly_eval.hpp"
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::support::helpers
@@ -64,7 +62,7 @@ namespace ccm::_internal::support::helpers
 		constexpr DoubleDouble polynomial_approx_dd(DoubleDouble x)
 		{
 			// Taylor polynomial.
-			constexpr std::array<DoubleDouble, 7> COEFFS = {
+			constexpr DoubleDouble COEFFS[7] = {
 				DoubleDouble{0, 0x1p0},
 				DoubleDouble{-0x1.f48ad494e927bp-53, 0x1.26bb1bbb55516p1},
 				DoubleDouble{-0x1.e2bfab3191cd2p-53, 0x1.53524c73cea69p1},

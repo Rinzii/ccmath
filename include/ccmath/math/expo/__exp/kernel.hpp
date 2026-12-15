@@ -10,10 +10,10 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/expo/exp_double_impl.hpp"
-#include "ccmath/__internal/math/expo/exp_float_impl.hpp"
-#include "ccmath/__internal/support/helpers/internal_ldexp.hpp"
-#include "ccmath/math/numbers.hpp"
+#include "../../../__internal/math/expo/exp_double_impl.hpp"
+#include "../../../__internal/math/expo/exp_float_impl.hpp"
+#include "../../../__internal/math/fmanip/ldexp_impl.hpp"
+#include "../../numbers.hpp"
 
 #include <limits>
 #include <type_traits>
@@ -50,7 +50,7 @@ namespace ccm::_internal::gen
 			factor = T(1) + r * factor / T(n);
 		}
 
-		const T result = support::helpers::constexpr_ldexp(factor, k);
+		const T result = _internal::impl::ldexp_impl(factor, k);
 		if (support::fp::FPBits<T>(result).is_subnormal())
 		{
 			support::fenv::set_errno_if_required(ERANGE);

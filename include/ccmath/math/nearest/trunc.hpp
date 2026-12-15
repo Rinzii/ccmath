@@ -16,10 +16,10 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/nearest/__trunc/builtin.hpp"
-#include "ccmath/math/nearest/__trunc/kernel.hpp"
-#include "ccmath/math/nearest/__trunc/policy.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__trunc/builtin.hpp"
+#include "__trunc/kernel.hpp"
+#include "__trunc/policy.hpp"
 
 #include <type_traits>
 
@@ -51,10 +51,8 @@ namespace ccm
 		{
 			return _internal::gen::trunc_gen(num);
 		}
-		else
-		{
-			return _internal::rt::trunc_rt(num);
-		}
+
+		return _internal::rt::trunc_rt(num);
 	}
 
 	/**

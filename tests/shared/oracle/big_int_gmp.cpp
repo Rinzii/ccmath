@@ -2,6 +2,7 @@
 
 #include <gmp.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdlib>
@@ -56,7 +57,9 @@ namespace
 	template <typename Big>
 	[[nodiscard]] Big make_big(const std::array<std::uint64_t, Big::WORD_COUNT> & words)
 	{
-		return Big(words);
+		Big value{};
+		std::copy(words.begin(), words.end(), value.val);
+		return value;
 	}
 
 	// GMP bit counts are mp_bitcnt_t (32-bit unsigned long on Windows). Every count we pass is

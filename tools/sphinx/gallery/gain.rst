@@ -14,4 +14,4 @@ power is proportional to the square of the amplitude.
 Doubling the power gives about 3.01 dB. Doubling the amplitude under the
 same conditions gives about 6.02 dB. A ratio of one gives 0 dB in either case.
 
-:download:`Full example: decibel_gain.cpp <../../../examples/src/decibel_gain.cpp>`
+:example:`decibel_gain.cpp`

@@ -16,7 +16,7 @@
 
 #pragma once
 
-#include "ccmath/math/numbers.hpp"
+#include "../math/numbers.hpp"
 
 #include <type_traits>
 

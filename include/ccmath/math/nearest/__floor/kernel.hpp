@@ -10,9 +10,9 @@
 
 #pragma once
 
-#include "ccmath/math/compare/__isinf/kernel.hpp"
-#include "ccmath/math/compare/__isnan/kernel.hpp"
-#include "ccmath/math/nearest/__trunc/kernel.hpp"
+#include "../../compare/__isinf/kernel.hpp"
+#include "../../compare/__isnan/kernel.hpp"
+#include "../__trunc/kernel.hpp"
 
 #include <type_traits>
 

@@ -10,10 +10,8 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/bits.hpp"
-#include "ccmath/__internal/support/floating_point_traits.hpp"
-#include "ccmath/math/compare/__isnan/kernel.hpp"
-#include "ccmath/math/compare/__signbit/builtin.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
+#include "builtin.hpp"
 
 #include <type_traits>
 
@@ -31,13 +29,7 @@ namespace ccm::_internal::gen
 		else
 		{
 			// Check for the sign of +0.0 and -0.0 with bit_cast
-			if (num == static_cast<T>(0) || isnan_gen(num))
-			{
-				const auto bits = support::bit_cast<support::float_bits_t<T>>(num);
-				return (bits & support::sign_mask_v<T>) != 0;
-			}
-
-			return num < static_cast<T>(0);
+			return support::fp::FPBits<T>(num).is_neg();
 		}
 	}
 

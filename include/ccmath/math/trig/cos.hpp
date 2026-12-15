@@ -16,10 +16,10 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/trig/__cos/builtin.hpp"
-#include "ccmath/math/trig/__cos/kernel.hpp"
-#include "ccmath/math/trig/__cos/policy.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__cos/builtin.hpp"
+#include "__cos/kernel.hpp"
+#include "__cos/policy.hpp"
 
 #include <type_traits>
 

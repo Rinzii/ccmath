@@ -10,8 +10,8 @@
 
 #pragma once
 
-#include "ccmath/math/compare/__isnan/kernel.hpp"
-#include "ccmath/math/compare/__isunordered/builtin.hpp"
+#include "../__isnan/kernel.hpp"
+#include "builtin.hpp"
 
 #include <type_traits>
 

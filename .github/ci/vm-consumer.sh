@@ -12,5 +12,5 @@ else
 fi
 
 c++ --version
-c++ -std=c++17 "$@" -Iinclude .github/ci/builtin_bit_cast_floor.cpp integration/vendored-consumer/main.cpp -o /tmp/ccmath-consumer
+c++ -std=c++17 "$@" -Iinclude .github/ci/builtin_bit_cast_floor.cpp .github/ci/quality-consumer/main.cpp -o /tmp/ccmath-consumer
 /tmp/ccmath-consumer

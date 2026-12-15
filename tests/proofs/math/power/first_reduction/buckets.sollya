@@ -9,6 +9,13 @@ for i from 0 to 127 do {
     if !(1/2 <= r && r <= 1 && r*256 == floor(r*256)) then { print("FAIL reciprocal grid at", i); quit; };
     if !(round(cd[i], D, RN) == r*c-1) then { print("FAIL compensation at", i); quit; };
     if !(r*c-1 >= -2^-8 && r*last-1 <= 2^-7-2^-60) then { print("FAIL residual range at", i); quit; };
+    if !(i != 0 || r == 1) then { print("FAIL power of two reduction"); quit; };
+    for m in [| c*2^52, last*2^52 |] do {
+        product = m * (r*256);
+        residual = product - 2^60;
+        if !(0 <= product && product < 2^61 && -2^52 <= residual && residual < 2^53 && round(residual,D,RN) == residual
+            && residual*2^-60 == r*(m*2^-52)-1) then { print("FAIL integer reduction at", i); quit; };
+    };
 };
 print("PASS binary64 reduction grids");
 quit;

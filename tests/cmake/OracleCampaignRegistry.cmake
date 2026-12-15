@@ -1,0 +1,75 @@
+# Declarative rigorous oracle registry.
+
+if (CCMATH_ENABLE_MPFR_TESTS AND TARGET ccmath::mpfr_oracle)
+    ccmath_oracle_target(mpfr mpfr-references references_test.cpp)
+    ccmath_oracle_test(mpfr-references TIMEOUT 60)
+
+    ccmath_oracle_target(mpfr mpfr-big-int big_int_gmp.cpp)
+    ccmath_oracle_test(mpfr-big-int TIMEOUT 180 WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+
+    ccmath_oracle_target(mpfr mpfr-pow mpfr_pow_double.cpp)
+    if (CCMATH_TEST_DISABLE_RUNTIME_BUILTIN)
+        ccmath_oracle_test(mpfr-pow-nobuiltin TARGET mpfr-pow TIMEOUT 600
+                --mode=quick --path=runtime_no_builtin,generic_modeled_domain --log-output=mpfr-pow-double-nobuiltin.json)
+    else ()
+        ccmath_oracle_test(mpfr-pow TIMEOUT 600
+                --mode=quick --path=public_default --log-output=mpfr-pow-double-public_default.json)
+    endif ()
+
+    ccmath_oracle_target(mpfr mpfr-powf mpfr_pow_float.cpp)
+    ccmath_oracle_test(mpfr-powf TIMEOUT 900
+            --mode=quick --path=public_default --log-output=mpfr-powf-public_default.json)
+    ccmath_oracle_test(mpfr-powf-reduced TARGET mpfr-powf TIMEOUT 900
+            --mode=quick --path=public_default --domain=mantissa-sweep,subnormal-x --log-output=mpfr-powf-reduced-domains.json)
+    if (CCMATH_TEST_DISABLE_RUNTIME_BUILTIN)
+        ccmath_oracle_test(mpfr-powf-nobuiltin TARGET mpfr-powf TIMEOUT 900
+                --mode=quick --path=runtime_no_builtin,generic_modeled_domain --log-output=mpfr-powf-nobuiltin.json)
+    endif ()
+
+    ccmath_oracle_target(mpfr mpfr-fma mpfr_fma_double.cpp)
+    ccmath_oracle_target(mpfr mpfr-fmaf mpfr_fma_float.cpp)
+    set(fma_args --mode=quick --path=public_default,software_fallback,quiet_generic --rounding-modes=all)
+    ccmath_oracle_test(mpfr-fma TIMEOUT 600 ${fma_args} --log-output=mpfr-fma-double.json)
+    ccmath_oracle_test(mpfr-fmaf TIMEOUT 600 ${fma_args} --log-output=mpfr-fmaf.json)
+
+    ccmath_oracle_target(mpfr mpfr-powl mpfr_powl.cpp)
+    ccmath_oracle_test(mpfr-powl TIMEOUT 300 --mode=quick --json-output=mpfr-powl.json)
+    ccmath_oracle_target(mpfr powl-characterization powl_platform_characterization.cpp)
+    ccmath_oracle_test(powl-characterization TIMEOUT 120 --json-output=powl-platform.json)
+
+    ccmath_oracle_target(mpfr pow-search pow_adversarial_search.cpp)
+    if (CCMATH_ENABLE_SEARCH_TOOLS)
+        ccmath_oracle_test(pow-search-smoke TARGET pow-search TIMEOUT 60
+                --mode=near-one --count=256 --path=public_default)
+    endif ()
+
+    ccmath_oracle_target(mpfr cross-libm-pow cross_libm_pow.cpp)
+    if (CCMATH_ENABLE_CROSS_LIBM_TESTS)
+        ccmath_oracle_test(cross-libm-pow-smoke TARGET cross-libm-pow TIMEOUT 60
+                --corpus=quick --format=json --output=cross-libm-pow-quick.json)
+    endif ()
+
+    ccmath_oracle_target(mpfr mpfr-unary mpfr_unary.cpp)
+
+    # Sampled, CI-friendly smoke per unary function. The doc-quality numbers (large sampled binary64
+    # and exhaustive binary32) come from tools/measure_ulp.sh, not from these ctests, so these stay
+    # bounded and do not write the canonical summary JSON the doc generator consumes.
+    set(double_functions exp exp2 expm1 log log1p log2 log10 sin cos tan asin acos atan cbrt sqrt tgamma lgamma)
+    set(float_functions exp log sin sqrt tgamma lgamma)
+    foreach (precision IN ITEMS double float)
+        foreach (fn IN LISTS ${precision}_functions)
+            ccmath_oracle_test(mpfr-unary-${fn}-${precision} TARGET mpfr-unary TIMEOUT 300
+                    --function=${fn} --type=${precision} --mode=quick --count=20000 --rounding-modes=all)
+        endforeach ()
+    endforeach ()
+endif ()
+
+if (CCMATH_ENABLE_COREMATH_TESTS AND TARGET ccmath::coremath_oracle)
+    ccmath_oracle_target(coremath coremath-pow coremath_pow_double.cpp)
+    ccmath_oracle_target(coremath coremath-powf coremath_pow_float.cpp)
+    set(coremath_args --mode=quick --path=generic_runtime --rounding-modes=all)
+    ccmath_oracle_test(coremath-pow TIMEOUT 900 ${coremath_args} --log-output=coremath-pow-double-generic_runtime.json)
+    ccmath_oracle_test(coremath-powf TIMEOUT 1200 ${coremath_args} --log-output=coremath-powf-generic_runtime.json)
+    ccmath_oracle_test(coremath-powf-reduced TARGET coremath-powf TIMEOUT 1200
+            ${coremath_args} --domain=mantissa-sweep,subnormal-x --log-output=coremath-powf-reduced-domains.json)
+endif ()

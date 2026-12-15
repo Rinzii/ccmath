@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "ccmath/math/power/__cbrt/cbrt_impl.hpp"
+#include "cbrt_impl.hpp"
 
 #include <type_traits>
 

@@ -12,22 +12,22 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/trig/inv_trig_data.hpp"
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/fenv/host_fenv.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/support/fp/range_result.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/__internal/support/multiply_add.hpp"
-#include "ccmath/__internal/support/poly_eval.hpp"
-#include "ccmath/math/basic/__fabs/kernel.hpp"
-#include "ccmath/math/basic/__fabs/policy.hpp"
-#include "ccmath/math/compare/__isinf/kernel.hpp"
-#include "ccmath/math/compare/__isnan/kernel.hpp"
-#include "ccmath/math/numbers.hpp"
-#include "ccmath/math/power/__sqrt/kernel.hpp"
-#include "ccmath/math/power/__sqrt/policy.hpp"
+#include "../../../math/basic/__fabs/kernel.hpp"
+#include "../../../math/basic/__fabs/policy.hpp"
+#include "../../../math/compare/__isinf/kernel.hpp"
+#include "../../../math/compare/__isnan/kernel.hpp"
+#include "../../../math/numbers.hpp"
+#include "../../../math/power/__sqrt/kernel.hpp"
+#include "../../../math/power/__sqrt/policy.hpp"
+#include "../../predef/unlikely.hpp"
+#include "../../support/fenv/fenv_support.hpp"
+#include "../../support/fenv/host_fenv.hpp"
+#include "../../support/fp/fp_bits.hpp"
+#include "../../support/fp/range_result.hpp"
+#include "../../support/is_constant_evaluated.hpp"
+#include "../../support/multiply_add.hpp"
+#include "../../support/poly_eval.hpp"
+#include "inv_trig_data.hpp"
 
 #include <cerrno>
 #include <limits>

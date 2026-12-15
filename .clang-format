@@ -52,7 +52,7 @@ IncludeCategories:
   - Regex: '"[-A-Za-z0-9_/]+\.h"'
     Priority: 10
   # Headers in "" with .hpp extension.
-  - Regex: '"[-A-Za-z0-9_/]+\.hpp"'
+  - Regex: '"[-.A-Za-z0-9_/]+\.hpp"'
     Priority: 20
   # Headers in <> with .h extension.
   - Regex: '<[-A-Za-z0-9_/]+\.h>'

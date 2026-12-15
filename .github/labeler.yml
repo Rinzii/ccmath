@@ -1,5 +1,4 @@
-# Path-based labels applied by .github/workflows/labeler-pr.yml (actions/labeler).
-# Helper file for that workflow. Does nothing on its own.
+# Path rules for labeler-pr.yml.
 
 "A: Basic":
     - changed-files:
@@ -63,14 +62,15 @@
 "A: SIMD":
     - changed-files:
           - any-glob-to-any-file:
-                - "**/runtime/simd/**"
-                - "**/runtime/pp/**"
-                - "**/intrin/**"
+              - "include/ccmath/__internal/config/arch/check_simd_support.hpp"
+              - "include/ccmath/__internal/predef/simd_vectorize.hpp"
+              - "include/ccmath/math/power/__sqrt/policy.hpp"
 
 "A: Runtime Kernel":
     - changed-files:
           - any-glob-to-any-file:
-                - "**/internal/math/runtime/**"
+              - "include/ccmath/__internal/math/accel/**"
+              - "include/ccmath/math/**/policy.hpp"
 
 "A: Build":
     - changed-files:
@@ -82,6 +82,13 @@
                 - "meson.build"
                 - "meson_options.txt"
                 - "premake5.lua"
+                - "ccmath.props"
+                - "BUILD.bazel"
+                - "MODULE.bazel"
+                - "ccmath.bzl"
+                - "pyproject.toml"
+                - "uv.lock"
+                - "packaging/**"
 
 "A: Tooling":
     - changed-files:
@@ -89,7 +96,6 @@
                 - "tools/**"
                 - "benchmarks/**"
                 - "fuzzing/**"
-                - "integration/**"
                 - "examples/**"
                 - "showcase/**"
 
@@ -118,4 +124,3 @@
                 - "include/ccmath/math/*.hpp"
                 - "include/ccmath/math/*/*.hpp"
                 - "include/ccmath/ext/*.hpp"
-                - "cmake/in/version.hpp.in"

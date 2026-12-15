@@ -16,19 +16,19 @@ int main()
 	struct
 	{
 		int mode;
-		const char* name;
+		const char * name;
 	} modes[] = {
-		{ FE_TONEAREST, "FE_TONEAREST " },
-		{ FE_UPWARD, "FE_UPWARD    " },
-		{ FE_DOWNWARD, "FE_DOWNWARD  " },
-		{ FE_TOWARDZERO, "FE_TOWARDZERO" },
+		{FE_TONEAREST, "FE_TONEAREST "},
+		{FE_UPWARD, "FE_UPWARD    "},
+		{FE_DOWNWARD, "FE_DOWNWARD  "},
+		{FE_TOWARDZERO, "FE_TOWARDZERO"},
 	};
 
 	volatile double one	  = 1.0;
 	volatile double three = 3.0;
 	volatile double tenth = 0.1;
 
-	for (const auto& m : modes)
+	for (const auto & m : modes)
 	{
 		std::fesetround(m.mode);
 		const double third = one / three;

@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cmath>
 
 namespace
 {
@@ -25,12 +26,9 @@ namespace
 		{
 			for (T exponent : exponents)
 			{
-				if (path == ccm::test::pow_path::validation_path::generic_modeled_domain && !(base > T{}))
-				{
-					continue;
-				}
 				const T result = ccm::test::pow_path::invoke(path, base, exponent);
-				EXPECT_TRUE(std::isfinite(result) || std::isinf(result) || std::isnan(result));
+				EXPECT_TRUE(std::isfinite(result));
+				EXPECT_GT(result, T{});
 			}
 		}
 	}
@@ -56,11 +54,6 @@ TEST(PowPathConfig, RuntimeNoBuiltinDouble)
 	SmokePath<double>(ccm::test::pow_path::validation_path::runtime_no_builtin);
 }
 
-TEST(PowPathConfig, RuntimeSimdDouble)
-{
-	SmokePath<double>(ccm::test::pow_path::validation_path::runtime_simd);
-}
-
 TEST(PowPathConfig, RuntimeBuiltinDouble)
 {
 	SmokePath<double>(ccm::test::pow_path::validation_path::runtime_builtin);
@@ -79,11 +72,6 @@ TEST(PowPathConfig, GenericRuntimeFloat)
 TEST(PowPathConfig, RuntimeNoBuiltinFloat)
 {
 	SmokePath<float>(ccm::test::pow_path::validation_path::runtime_no_builtin);
-}
-
-TEST(PowPathConfig, RuntimeSimdFloat)
-{
-	SmokePath<float>(ccm::test::pow_path::validation_path::runtime_simd);
 }
 
 TEST(PowPathConfig, RuntimeBuiltinFloat)

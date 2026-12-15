@@ -16,7 +16,7 @@
 
 #pragma once
 
-#include "ccmath/ext/delta_angle.hpp"
+#include "delta_angle.hpp"
 
 #include <type_traits>
 

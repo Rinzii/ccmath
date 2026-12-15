@@ -16,8 +16,8 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/cmath_result.hpp"
-#include "ccmath/__internal/support/fp/fma.hpp"
+#include "../../__internal/support/cmath_result.hpp"
+#include "../../__internal/support/fp/fma.hpp"
 
 #include <type_traits>
 
@@ -52,7 +52,7 @@ namespace ccm
 	 * \param z Addend.
 	 * \return The fused result in the common floating-point type.
 	 */
-	template <typename T, typename U, typename V, _internal::support::enable_if_arithmetic_t<T, U, V> = true>
+	template <typename T, typename U, typename V>
 	constexpr auto fma(T x, U y, V z) noexcept -> _internal::support::cmath_result_t<T, U, V>
 	{
 		using shared_type = _internal::support::cmath_result_t<T, U, V>;

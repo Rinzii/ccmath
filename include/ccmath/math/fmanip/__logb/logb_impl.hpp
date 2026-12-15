@@ -10,11 +10,11 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/fmanip/ilogb_impl.hpp"
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/fenv/host_fenv.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/math/fmanip/ilogb_impl.hpp"
+#include "../../../__internal/predef/unlikely.hpp"
+#include "../../../__internal/support/fenv/fenv_support.hpp"
+#include "../../../__internal/support/fenv/host_fenv.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::impl

@@ -41,18 +41,14 @@
 // Forced off: leave CCM_CONFIG_HAS_FENV undefined so the no-fenv tier below is selected.
 #elif !defined(__has_include)
 	// A pre-C++17 compiler with no __has_include. Assume the standard <cfenv> header is present.
-	#define CCM_CONFIG_HAS_FENV		  1
 	#define CCM_CONFIG_FENV_USE_CFENV 1
 #elif defined(CCM_CONFIG_FORCE_FENV_H)
 	#if __has_include(<fenv.h>)
-		#define CCM_CONFIG_HAS_FENV		   1
 		#define CCM_CONFIG_FENV_USE_FENV_H 1
 	#endif
 #elif __has_include(<cfenv>)
-	#define CCM_CONFIG_HAS_FENV		  1
 	#define CCM_CONFIG_FENV_USE_CFENV 1
 #elif __has_include(<fenv.h>)
-	#define CCM_CONFIG_HAS_FENV		   1
 	#define CCM_CONFIG_FENV_USE_FENV_H 1
 #endif
 
@@ -62,7 +58,10 @@
 	#include <fenv.h>
 #endif
 
-#if defined(CCM_CONFIG_HAS_FENV)
+#if (defined(CCM_CONFIG_FENV_USE_CFENV) || defined(CCM_CONFIG_FENV_USE_FENV_H)) && defined(FE_TONEAREST) && defined(FE_DOWNWARD) && defined(FE_UPWARD) &&      \
+	defined(FE_TOWARDZERO) && defined(FE_INVALID) && defined(FE_DIVBYZERO) && defined(FE_OVERFLOW) && defined(FE_UNDERFLOW) && defined(FE_INEXACT)
+	#define CCM_CONFIG_HAS_FENV 1
+
 	#define CCM_FE_TONEAREST  FE_TONEAREST
 	#define CCM_FE_DOWNWARD	  FE_DOWNWARD
 	#define CCM_FE_UPWARD	  FE_UPWARD

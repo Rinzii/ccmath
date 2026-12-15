@@ -1,9 +1,0 @@
-load("@rules_cc//cc:cc_library.bzl", "cc_library")
-
-cc_library(
-    name = "ccmath",
-    hdrs = glob(["include/ccmath/**/*.hpp"]),
-    defines = ["CCM_CONFIG_USE_RT_SIMD"],
-    strip_include_prefix = "include",
-    visibility = ["//visibility:public"],
-)

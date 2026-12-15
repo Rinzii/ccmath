@@ -16,10 +16,10 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/trig/__acos/builtin.hpp"
-#include "ccmath/math/trig/__acos/policy.hpp"
+#include "../../__internal/math/trig/inv_trig_impl.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__acos/builtin.hpp"
+#include "__acos/policy.hpp"
 
 #include <type_traits>
 

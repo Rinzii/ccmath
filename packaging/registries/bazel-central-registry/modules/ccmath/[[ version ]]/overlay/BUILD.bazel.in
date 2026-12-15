@@ -1,0 +1,12 @@
+load(":ccmath.bzl", "ccmath")
+load("@rules_cc//cc:cc_test.bzl", "cc_test")
+
+{% include "templates/bazel/BUILD.bazel.in" %}
+
+ccmath(
+    cc_test,
+    name = "ccmath_test",
+    size = "small",
+    srcs = ["bcr_test/ccmath_test.cpp"],
+    local_defines = ["EXPECTED_CCMATH_VERSION=[[ packed_version ]]"],
+)

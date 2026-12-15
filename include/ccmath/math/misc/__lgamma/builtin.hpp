@@ -10,8 +10,8 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/accel/builtins/builtin_helpers.hpp"
-#include "ccmath/__internal/support/always_false.hpp"
+#include "../../../__internal/math/accel/builtins/builtin_helpers.hpp"
+#include "../../../__internal/support/always_false.hpp"
 
 #include <type_traits>
 

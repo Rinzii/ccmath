@@ -16,11 +16,11 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/cmath_result.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/fmanip/__nextafter/builtin.hpp"
-#include "ccmath/math/fmanip/__nextafter/kernel.hpp"
-#include "ccmath/math/fmanip/__nextafter/policy.hpp"
+#include "../../__internal/support/cmath_result.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__nextafter/builtin.hpp"
+#include "__nextafter/kernel.hpp"
+#include "__nextafter/policy.hpp"
 
 #include <type_traits>
 
@@ -66,7 +66,7 @@ namespace ccm
 	 * \param to Target that determines the direction.
 	 * \return The adjacent value in the common floating-point type. Equal arguments give the target.
 	 */
-	template <typename Arithmetic1, typename Arithmetic2, _internal::support::enable_if_arithmetic_t<Arithmetic1, Arithmetic2> = true>
+	template <typename Arithmetic1, typename Arithmetic2>
 	constexpr auto nextafter(Arithmetic1 from, Arithmetic2 to) noexcept -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>
 	{
 		using result_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;

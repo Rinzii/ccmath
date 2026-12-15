@@ -1,0 +1,16 @@
+load("@ccmath//:ccmath.bzl", "ccmath")
+load("@rules_cc//cc:cc_test.bzl", "cc_test")
+
+ccmath(
+    cc_test,
+    name = "consumer",
+    size = "small",
+    srcs = ["main.cpp"],
+)
+
+cc_test(
+    name = "direct",
+    size = "small",
+    srcs = ["main.cpp"],
+    deps = ["@ccmath"],
+)

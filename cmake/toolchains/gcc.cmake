@@ -1,0 +1,36 @@
+if (CMAKE_CXX_COMPILER AND CMAKE_C_COMPILER)
+    return()
+endif ()
+
+if (NOT CMAKE_HOST_APPLE)
+    set(CMAKE_C_COMPILER gcc CACHE STRING "GNU C compiler")
+    set(CMAKE_CXX_COMPILER g++ CACHE STRING "GNU C++ compiler")
+    return()
+endif ()
+
+file(TO_CMAKE_PATH "$ENV{PATH}" compiler_dirs)
+foreach (dir IN LISTS compiler_dirs)
+    if (dir STREQUAL "")
+        continue()
+    endif ()
+
+    file(GLOB drivers LIST_DIRECTORIES false "${dir}/g++" "${dir}/g++-[0-9]*" "${dir}/g++-mp-[0-9]*")
+    list(SORT drivers COMPARE NATURAL ORDER DESCENDING)
+
+    foreach (driver IN LISTS drivers)
+        get_filename_component(name "${driver}" NAME)
+        string(REPLACE "g++" "gcc" cc "${name}")
+        if (NOT EXISTS "${dir}/${cc}")
+            continue()
+        endif ()
+
+        execute_process(COMMAND "${driver}" -dumpfullversion RESULT_VARIABLE status OUTPUT_QUIET ERROR_QUIET)
+        if (status EQUAL 0)
+            set(CMAKE_C_COMPILER "${dir}/${cc}" CACHE FILEPATH "GNU C compiler")
+            set(CMAKE_CXX_COMPILER "${driver}" CACHE FILEPATH "GNU C++ compiler")
+            return()
+        endif ()
+    endforeach ()
+endforeach ()
+
+message(FATAL_ERROR "The GCC preset requires GNU gcc and g++ on PATH. Set CMAKE_C_COMPILER and CMAKE_CXX_COMPILER to select them explicitly.")

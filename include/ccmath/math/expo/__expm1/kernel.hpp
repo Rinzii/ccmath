@@ -10,8 +10,8 @@
 
 #pragma once
 
-#include "ccmath/math/expo/__exp/kernel.hpp"
-#include "ccmath/math/expo/__expm1/expm1_impl.hpp"
+#include "../__exp/kernel.hpp"
+#include "expm1_impl.hpp"
 
 #include <type_traits>
 

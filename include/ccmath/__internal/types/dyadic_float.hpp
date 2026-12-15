@@ -15,15 +15,15 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/fenv/host_fenv.hpp"
-#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/support/type_traits.hpp"
-#include "ccmath/__internal/support/unreachable.hpp"
-#include "ccmath/__internal/types/big_int.hpp"
-#include "ccmath/__internal/types/sign.hpp"
+#include "../predef/unlikely.hpp"
+#include "../support/fenv/fenv_support.hpp"
+#include "../support/fenv/host_fenv.hpp"
+#include "../support/fenv/rounding_mode.hpp"
+#include "../support/fp/fp_bits.hpp"
+#include "../support/type_traits.hpp"
+#include "../support/unreachable.hpp"
+#include "big_int.hpp"
+#include "sign.hpp"
 
 #include <cerrno>
 #include <cstddef>
@@ -357,9 +357,12 @@ namespace ccm::_internal::types
 				// TODO(IanP): decide whether rounding the absolute value down to max_normal
 				//		should also raise FE_OVERFLOW and set ERANGE. The current behavior matches Clang.
 				// TODO(IanP): check what MSVC does here and match it under MSVC.
-				if constexpr (ShouldSignalExceptions && support::fp::FPBits<T>(r).is_inf())
+				if constexpr (ShouldSignalExceptions)
 				{
-					support::fenv::set_errno_if_required(ERANGE);
+					if (support::fp::FPBits<T>(r).is_inf())
+					{
+						support::fenv::set_errno_if_required(ERANGE);
+					}
 				}
 
 				return r;
@@ -431,10 +434,13 @@ namespace ccm::_internal::types
 					// TODO(IanP): IEEE Std 754-2019 lets implementers check for tininess before or
 					// after rounding for base-2 formats, as long as the same choice holds for all
 					// operations. We check after rounding, which might not match the hardware.
-					if constexpr (ShouldSignalExceptions && round_and_sticky)
+					if constexpr (ShouldSignalExceptions)
 					{
-						support::fenv::set_errno_if_required(ERANGE);
-						support::fenv::raise_except_if_required(CCM_FE_UNDERFLOW);
+						if (round_and_sticky != 0)
+						{
+							support::fenv::set_errno_if_required(ERANGE);
+							support::fenv::raise_except_if_required(CCM_FE_UNDERFLOW);
+						}
 					}
 				}
 

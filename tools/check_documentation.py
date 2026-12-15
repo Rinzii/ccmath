@@ -57,11 +57,10 @@ def check_links(root, anchors, links):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("html", type=Path, help="Sphinx HTML output directory alongside doxygen-xml")
-    parser.add_argument("build", type=Path, help="CMake build directory containing include/ccmath/version.hpp")
     args = parser.parse_args()
     root = args.html.resolve()
     compiler = [
-        os.environ.get("CXX", "c++"), "-std=c++17", "-Iinclude", "-I", args.build / "include",
+        os.environ.get("CXX", "c++"), "-std=c++17", "-Iinclude",
         "-fsyntax-only", "-x", "c++", "-",
     ]
 
@@ -75,6 +74,11 @@ def main():
     examples = 0
     function_examples = 0
     failures = 0
+    for directory in ("_downloads", "_sources"):
+        if any(path.is_file() for path in (root / directory).rglob("*")):
+            print(f"Unexpected source files in {directory}", file=sys.stderr)
+            failures += 1
+
     for page in sorted(root.rglob("*.html")):
         if page.is_relative_to(root / "_static"):
             continue
@@ -88,8 +92,17 @@ def main():
 
             anchors[page].add(tag["id"])
 
-        for tag in doc.select("a[href], link[href], script[src], img[src]"):
-            links.append((page, tag.get("href", tag.get("src"))))
+        for tag in doc.select("a[href], link[href], [src], object[data]"):
+            href = tag.get("src", tag.get("href", tag.get("data")))
+            url = urlsplit(href)
+            if tag.has_attr("download") or "_downloads" in Path(unquote(url.path)).parts:
+                print(f"{page.relative_to(root)}: download link {href}", file=sys.stderr)
+                failures += 1
+            elif tag.name != "a" and (url.netloc or url.scheme not in ("", "data")):
+                print(f"{page.relative_to(root)}: external resource {href}", file=sys.stderr)
+                failures += 1
+            else:
+                links.append((page, href))
 
         for link in doc.select(".function-index a[href]"):
             url = urlsplit(link["href"])

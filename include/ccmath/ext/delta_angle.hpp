@@ -16,8 +16,8 @@
 
 #pragma once
 
-#include "ccmath/ext/repeat.hpp"
-#include "ccmath/math/numbers.hpp"
+#include "../math/numbers.hpp"
+#include "repeat.hpp"
 
 #include <type_traits>
 

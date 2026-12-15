@@ -29,7 +29,7 @@ def add_run_links(app, doctree, docname):
             continue
 
         source = block.astext().rstrip()
-        if "#include <ccmath/" not in source or "ccmath/version.hpp" in source:
+        if not any(prefix in source for prefix in ('#include "ccmath/', '#include <ccmath/')) or "ccmath/version.hpp" in source:
             continue
 
         if "int main(" not in source:
@@ -38,7 +38,10 @@ def add_run_links(app, doctree, docname):
 
             source += "\n\nint main() {}"
 
-        link = nodes.reference("", "Run this code", refuri=godbolt_url(source), classes=["run-example"])
+        link = nodes.reference(
+            "", "Open in Compiler Explorer", refuri=godbolt_url(source),
+            classes=["run-example"], target="_blank", rel="noopener noreferrer",
+        )
         actions = nodes.paragraph("", "", link, classes=["run-example-actions"])
         block.parent.insert(block.parent.index(block), actions)
 

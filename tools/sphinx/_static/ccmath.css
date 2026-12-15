@@ -225,9 +225,8 @@ article .sig.cpp .cpp-type-comment .reference:not(:hover) {
 }
 
 article .run-example-actions { margin: .3rem 0 .4rem; }
-.ccmath-run-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; margin-bottom: .5rem; }
-article a.run-example,
-.ccmath-run-toolbar :is(button, select) {
+
+article a.run-example {
 	display: inline-block;
 	padding: .22rem .5rem;
 	border: 1px solid var(--pst-color-border);
@@ -239,62 +238,11 @@ article a.run-example,
 	line-height: 1.45;
 	text-decoration: none;
 }
-article a.run-example:hover,
-.ccmath-run-toolbar :is(button, select):enabled:hover { border-color: var(--pst-color-primary); color: var(--pst-color-primary); }
-.ccmath-run-toolbar button:disabled { opacity: .6; }
-.ccmath-run-credit { margin-left: auto; font-size: .8rem; }
-.ccmath-run-editor {
-	display: grid;
-	grid-template-columns: auto minmax(0, 1fr);
-	background: var(--cpp-background);
-	border: 1px solid var(--pst-color-border);
-	border-radius: .35rem;
-	overflow: hidden;
+
+article a.run-example:hover {
+    border-color: var(--pst-color-primary);
+    color: var(--pst-color-primary);
 }
-.ccmath-run-editor :is(pre, textarea), .ccmath-run-output {
-	margin: 0;
-	border: 0;
-	padding: .75rem;
-	background: var(--cpp-background);
-	color: var(--pst-color-text-base);
-	font: .9rem/1.5 var(--pst-font-family-monospace);
-	white-space: pre;
-	tab-size: 4;
-}
-.ccmath-run-code { position: relative; }
-.ccmath-run-code pre {
-	position: absolute;
-	inset: 0;
-	overflow: hidden;
-	pointer-events: none;
-}
-.ccmath-run-code textarea {
-	position: relative;
-	display: block;
-	width: 100%;
-	resize: vertical;
-	min-height: 6rem;
-	color: transparent;
-	background: transparent;
-	caret-color: var(--pst-color-text-base);
-}
-.ccmath-run-code textarea::selection { background: Highlight; color: HighlightText; }
-@media (forced-colors: active) {
-	.ccmath-run-code pre { display: none; }
-	.ccmath-run-code textarea { color: CanvasText; }
-}
-.ccmath-run-editor:focus-within { border-color: var(--pst-color-primary); }
-.ccmath-run-editor .ccmath-run-lines {
-	overflow: hidden;
-	height: 0;
-	min-height: 100%;
-	text-align: right;
-	color: var(--pst-color-text-muted);
-	background: var(--pst-color-surface);
-	user-select: none;
-}
-.ccmath-run-status { font-size: .9rem; padding: .4rem 0; }
-.ccmath-run-output { max-height: 20rem; overflow: auto; }
 
 @media (max-width: 575px) {
 	article .math-directory .toctree-l2 { display: block; }

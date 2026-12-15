@@ -1,0 +1,8 @@
+[wrap-file]
+directory = ccmath-[[ version ]]
+source_url = [[ archive_url(version) ]]
+source_filename = ccmath-[[ version ]].tar.gz
+source_hash = [[ archive_sha256 ]]
+
+[provide]
+dependency_names = ccmath

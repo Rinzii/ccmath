@@ -11,10 +11,10 @@
 #pragma once
 
 #if LDBL_MANT_DIG == 53 && LDBL_MAX_EXP == 1024
-	#include "ccmath/math/fmanip/__scalbn/scalbn_double_impl.hpp"
+	#include "scalbn_double_impl.hpp"
 #elif (LDBL_MANT_DIG == 64 || LDBL_MANT_DIG == 113) && LDBL_MAX_EXP == 16384
-	#include "ccmath/math/compare/__isinf/kernel.hpp"
-	#include "ccmath/math/compare/__isnan/kernel.hpp"
+	#include "../../compare/__isinf/kernel.hpp"
+	#include "../../compare/__isnan/kernel.hpp"
 
 	#include <limits>
 #endif

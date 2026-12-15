@@ -10,8 +10,6 @@
 
 #pragma once
 
-#include <array>
-
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::sincos_double_data
 {
@@ -21,7 +19,7 @@ namespace ccm::_internal::sincos_double_data
 	// Sollya at 250-bit precision.
 
 	// sin(k * pi/8) for k = 0..15, correctly rounded to double.
-	constexpr std::array<double, 16> SIN_K_PI_OVER_8 = {
+	constexpr double SIN_K_PI_OVER_8[16] = {
 		0.0,
 		0x1.87de2a6aea963p-2,
 		0x1.6a09e667f3bcdp-1,
@@ -40,34 +38,34 @@ namespace ccm::_internal::sincos_double_data
 		-0x1.87de2a6aea963p-2,
 	};
 
-	constexpr std::array<double, 16> SIN_K_PI_OVER_8_LO = {0.0,
-														   -0x1.72cedd3d5a610p-57,
-														   -0x1.bdd3413b26456p-55,
-														   0x1.457e610231ac2p-56,
-														   0.0,
-														   0x1.457e610231ac2p-56,
-														   -0x1.bdd3413b26456p-55,
-														   -0x1.72cedd3d5a610p-57,
-														   0.0,
-														   0x1.72cedd3d5a610p-57,
-														   0x1.bdd3413b26456p-55,
-														   -0x1.457e610231ac2p-56,
-														   0.0,
-														   -0x1.457e610231ac2p-56,
-														   0x1.bdd3413b26456p-55,
-														   0x1.72cedd3d5a610p-57};
+	constexpr double SIN_K_PI_OVER_8_LO[16] = {0.0,
+											   -0x1.72cedd3d5a610p-57,
+											   -0x1.bdd3413b26456p-55,
+											   0x1.457e610231ac2p-56,
+											   0.0,
+											   0x1.457e610231ac2p-56,
+											   -0x1.bdd3413b26456p-55,
+											   -0x1.72cedd3d5a610p-57,
+											   0.0,
+											   0x1.72cedd3d5a610p-57,
+											   0x1.bdd3413b26456p-55,
+											   -0x1.457e610231ac2p-56,
+											   0.0,
+											   -0x1.457e610231ac2p-56,
+											   0x1.bdd3413b26456p-55,
+											   0x1.72cedd3d5a610p-57};
 
 	// Cody-Waite three-part -pi/8 for the small-range reduction. The high part has 31 significant
 	// bits so k * MPI[0] is exact for |k| < 2^22, which covers the small-range threshold (|x| < 2^20,
 	// |k| < 2^21.4). The lower parts carry pi/8 to ~115 bits total.
-	constexpr std::array<double, 3> MPI = {-0x1.921fb544p-2, -0x1.0b4611a8p-36, 0x1.d9cceba3f91f2p-68};
+	constexpr double MPI[3] = {-0x1.921fb544p-2, -0x1.0b4611a8p-36, 0x1.d9cceba3f91f2p-68};
 
 	// Reciprocal of pi/8. The reduction computes k = round(x * 8/pi) from it.
 	constexpr double EIGHT_OVER_PI = 0x1.45f306dc9c883p+1;
 
 	// sin(y)/y on [-pi/16, pi/16] = SIN_POLY[0] + y^2 (SIN_POLY[1] + y^2 (...)). Taylor coefficients
 	// rounded to double (realized error ~2^-63, well within the 4-ULP contract). sin(y) = y * poly.
-	constexpr std::array<double, 6> SIN_POLY = {
+	constexpr double SIN_POLY[6] = {
 		0x1.0p0,				// 1
 		-0x1.5555555555555p-3,	// -1/6
 		0x1.1111111111111p-7,	// 1/120
@@ -77,7 +75,7 @@ namespace ccm::_internal::sincos_double_data
 	};
 
 	// cos(y) on [-pi/16, pi/16] = COS_POLY[0] + y^2 (COS_POLY[1] + ...). Sollya minimax, error ~2^-68.
-	constexpr std::array<double, 6> COS_POLY = {
+	constexpr double COS_POLY[6] = {
 		0x1.0p0,
 		-0x1.0p-1,
 		0x1.55555555554fp-5,

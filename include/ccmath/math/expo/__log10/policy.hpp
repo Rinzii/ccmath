@@ -10,12 +10,12 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/policy/type_split.hpp"
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
-#include "ccmath/math/expo/__log10/builtin.hpp"
-#include "ccmath/math/expo/__log10/log10_impl.hpp"
-#include "ccmath/math/expo/__log10/system.hpp"
+#include "../../../__internal/math/policy/type_split.hpp"
+#include "../../../__internal/predef/unlikely.hpp"
+#include "../../../__internal/support/fenv/rounding_mode.hpp"
+#include "builtin.hpp"
+#include "log10_impl.hpp"
+#include "system.hpp"
 
 #include <type_traits>
 

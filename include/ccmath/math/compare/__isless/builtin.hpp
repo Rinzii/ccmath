@@ -11,7 +11,7 @@
 #pragma once
 
 // ReSharper disable once CppUnusedIncludeDirective
-#include "ccmath/__internal/math/accel/builtins/builtin_helpers.hpp"
+#include "../../../__internal/math/accel/builtins/builtin_helpers.hpp"
 
 #include <type_traits>
 

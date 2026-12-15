@@ -21,4 +21,4 @@ The program computes that second distance using ``fma`` and ``sqrt``.
    :end-at: Vec3 const kTarget
    :dedent: 1
 
-:download:`Full example: hypot_distance.cpp <../../../examples/src/hypot_distance.cpp>`
+:example:`hypot_distance.cpp`

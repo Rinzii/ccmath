@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/has_attribute.hpp"
+#include "../has_attribute.hpp"
 
 #ifndef CCM_NODEBUG
 	#if defined(__GNUC__) || defined(__clang__)

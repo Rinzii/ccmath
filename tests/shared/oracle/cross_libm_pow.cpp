@@ -1,53 +1,38 @@
 #include "cross_libm_common.hpp"
 #include "mpfr_pow_common.hpp"
-#include "utils/worst_case_samples.hpp"
+#include "pow_cases.hpp"
+#include "utils/pow_path_dispatch.hpp"
 
+#include <cfenv>
 #include <cmath>
 #include <fstream>
-#include <functional>
+#include <iomanip>
 #include <iostream>
-#include <map>
+#include <limits>
+#include <string>
 #include <vector>
 
 namespace
 {
-	using ccm::test::oracle::cross_libm::backend_info;
+	namespace cross_libm = ccm::test::oracle::cross_libm;
+	namespace pow_cases	 = ccm::test::oracle::pow_cases;
 	using ccm::test::oracle::cross_libm::disagreement_kind;
 
-	struct case_record
+	std::vector<ccm::test::oracle::pow_case<double>> build_corpus(ccm::test::oracle::campaign_mode mode)
 	{
-		double base;
-		double exponent;
-		std::map<std::string, double> results;
-	};
-
-	std::vector<case_record> build_corpus(const std::string & corpus)
-	{
-		std::vector<case_record> cases;
-		for (const auto & hard : ccm::test::worst_case::kPowDoubleHard)
-		{
-			cases.push_back({hard.base, hard.exponent, {}});
-		}
-		if (corpus == "extended")
+		auto cases = pow_cases::build_double_cases(pow_cases::corpus::structured, mode, pow_cases::default_seed<double>);
+		if (mode == ccm::test::oracle::campaign_mode::extended)
 		{
 			for (double base : {0.5, 1.0, 2.0, -2.0, 1e-300, 1e300})
 			{
 				for (double exponent : {-3.0, -0.5, 0.0, 0.5, 2.0, 10.0})
 				{
-					cases.push_back({base, exponent, {}});
+					cases.push_back({base, exponent, "extended cross-libm matrix"});
 				}
 			}
 		}
-		return cases;
-	}
 
-	double eval_backend(const backend_info & backend, double base, double exponent)
-	{
-		if (backend.id == "std_pow" || backend.id == "platform_libm")
-		{
-			return std::pow(base, exponent);
-		}
-		return std::pow(base, exponent);
+		return cases;
 	}
 } // namespace
 
@@ -58,75 +43,103 @@ int main(int argc, char ** argv)
 	const std::string output		= ccm::test::oracle::option_value(argc, argv, "--output=").value_or("cross-libm-pow.json");
 	const bool fail_on_disagreement = ccm::test::oracle::has_flag(argc, argv, "--fail-on-disagreement");
 
-	auto backends = ccm::test::oracle::cross_libm::detect_backends();
-	std::vector<backend_info> active;
-	for (const auto & backend : backends)
+	if (corpus != "quick" && corpus != "extended")
 	{
-		if (backend.available)
-		{
-			active.push_back(backend);
-		}
+		std::cerr << "Invalid --corpus value '" << corpus << "'\n";
+		return 2;
 	}
 
-	auto cases					   = build_corpus(corpus);
+	if (format != "json" && format != "csv")
+	{
+		std::cerr << "Invalid --format value '" << format << "'\n";
+		return 2;
+	}
+
+	const auto mode				   = corpus == "quick" ? ccm::test::oracle::campaign_mode::quick : ccm::test::oracle::campaign_mode::extended;
+	const auto cases			   = build_corpus(mode);
 	std::size_t disagreement_count = 0;
+	std::size_t unresolved_count   = 0;
+	std::size_t record_count	   = 0;
 
 	std::ofstream out(output, std::ios::trunc);
 	if (format == "csv")
 	{
-		out << "base,exponent,backend_a,backend_b,kind,result_a,result_b\n";
+		out << std::setprecision(std::numeric_limits<double>::max_digits10);
+		out << "base,exponent,backend_a,backend_b,kind,result_a,result_b,mpfr,independent_source,independent,majority\n";
 	}
 	else
 	{
 		out << "[\n";
 	}
 
-	bool first_json = true;
-	for (auto & test_case : cases)
+	for (const auto & sample : cases)
 	{
-		for (const auto & backend : active)
+		const double base	  = sample.base;
+		const double exponent = sample.exponent;
+
+		const auto system  = std::pow(base, exponent);
+		const auto generic = ccm::test::pow_path::invoke(ccm::test::pow_path::validation_path::generic_runtime, base, exponent);
+
+		const int rounding	   = std::fegetround();
+		const double mpfr	   = ccm::test::oracle::mpfr_reference("pow", base, exponent, 0.0, rounding);
+		const auto independent = ccm::test::oracle::independent_reference("pow", base, exponent, 0.0, rounding);
+		const auto vote		   = ccm::test::oracle::compare_references("pow", generic, mpfr, independent, base, exponent, 0.0, rounding);
+		if (!vote.expected)
 		{
-			test_case.results[backend.id] = eval_backend(backend, test_case.base, test_case.exponent);
+			++unresolved_count;
 		}
 
-		const double mpfr_ref = ccm::test::oracle::mpfr_pow_reference(test_case.base, test_case.exponent, 256, ccm::test::oracle::current_mpfr_rounding_mode());
-
-		for (std::size_t i = 0; i < active.size(); ++i)
+		const auto kind = cross_libm::classify(system, generic);
+		if (kind != disagreement_kind::exact_match)
 		{
-			for (std::size_t j = i + 1; j < active.size(); ++j)
+			++disagreement_count;
+		}
+		else if (vote.agreement == ccm::test::oracle::Agreement::unanimous)
+		{
+			continue;
+		}
+
+		++record_count;
+		if (format == "csv")
+		{
+			out << base << ',' << exponent << ",std_pow,ccmath_generic," << cross_libm::disagreement_name(kind) << ',' << system << ',' << generic << ','
+				<< mpfr << ',' << independent.source << ',' << independent.value << ',';
+			if (vote.expected)
 			{
-				const auto kind = ccm::test::oracle::cross_libm::classify(test_case.results[active[i].id], test_case.results[active[j].id]);
-				if (kind == disagreement_kind::exact_match)
-				{
-					continue;
-				}
-				++disagreement_count;
-				if (format == "csv")
-				{
-					out << test_case.base << ',' << test_case.exponent << ',' << active[i].id << ',' << active[j].id << ','
-						<< ccm::test::oracle::cross_libm::disagreement_name(kind) << ',' << test_case.results[active[i].id] << ','
-						<< test_case.results[active[j].id] << '\n';
-				}
-				else
-				{
-					if (!first_json)
-					{
-						out << ",\n";
-					}
-					first_json = false;
-					out << "  {\n";
-					out << "    \"base_bits\": \"" << ccm::test::oracle::bits_hex(test_case.base) << "\",\n";
-					out << "    \"exponent_bits\": \"" << ccm::test::oracle::bits_hex(test_case.exponent) << "\",\n";
-					out << "    \"backend_a\": \"" << active[i].id << "\",\n";
-					out << "    \"backend_b\": \"" << active[j].id << "\",\n";
-					out << "    \"kind\": \"" << ccm::test::oracle::cross_libm::disagreement_name(kind) << "\",\n";
-					out << "    \"result_a_bits\": \"" << ccm::test::oracle::bits_hex(test_case.results[active[i].id]) << "\",\n";
-					out << "    \"result_b_bits\": \"" << ccm::test::oracle::bits_hex(test_case.results[active[j].id]) << "\",\n";
-					out << "    \"mpfr_bits\": \"" << ccm::test::oracle::bits_hex(mpfr_ref) << "\"\n";
-					out << "  }";
-				}
+				out << *vote.expected;
 			}
+
+			out << '\n';
+			continue;
 		}
+
+		if (record_count > 1)
+		{
+			out << ",\n";
+		}
+
+		out << "  {\n";
+		out << "    \"base_bits\": \"" << ccm::test::oracle::bits_hex(base) << "\",\n";
+		out << "    \"exponent_bits\": \"" << ccm::test::oracle::bits_hex(exponent) << "\",\n";
+		out << "    \"backend_a\": \"std_pow\",\n";
+		out << "    \"backend_b\": \"ccmath_generic\",\n";
+		out << "    \"kind\": \"" << cross_libm::disagreement_name(kind) << "\",\n";
+		out << "    \"result_a_bits\": \"" << ccm::test::oracle::bits_hex(system) << "\",\n";
+		out << "    \"result_b_bits\": \"" << ccm::test::oracle::bits_hex(generic) << "\",\n";
+		out << "    \"mpfr_bits\": \"" << ccm::test::oracle::bits_hex(mpfr) << "\",\n";
+		out << "    \"independent_source\": \"" << independent.source << "\",\n";
+		out << "    \"independent_bits\": \"" << ccm::test::oracle::bits_hex(independent.value) << "\",\n";
+		out << "    \"majority_bits\": ";
+		if (vote.expected)
+		{
+			out << '"' << ccm::test::oracle::bits_hex(*vote.expected) << "\"\n";
+		}
+		else
+		{
+			out << "null\n";
+		}
+
+		out << "  }";
 	}
 
 	if (format != "csv")
@@ -134,16 +147,14 @@ int main(int argc, char ** argv)
 		out << "\n]\n";
 	}
 
-	std::cout << "cross-libm pow corpus=" << corpus << " active_backends=" << active.size() << " disagreements=" << disagreement_count << " output=" << output
-			  << '\n';
-	for (const auto & backend : backends)
+	out.close();
+	if (!out)
 	{
-		std::cout << "  backend " << backend.id << " available=" << (backend.available ? "yes" : "no") << " label=" << backend.label << '\n';
-	}
-
-	if (fail_on_disagreement && disagreement_count > 0)
-	{
+		std::cerr << "Could not write " << output << '\n';
 		return 1;
 	}
-	return 0;
+
+	std::cout << "cross-libm pow corpus=" << corpus << " backends=std_pow,ccmath_generic cases=" << cases.size() << " disagreements=" << disagreement_count
+			  << " unresolved=" << unresolved_count << " output=" << output << '\n';
+	return unresolved_count > 0 || (fail_on_disagreement && disagreement_count > 0) ? 1 : 0;
 }

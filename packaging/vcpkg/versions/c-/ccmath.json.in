@@ -1,9 +1,0 @@
-{
-  "versions": [
-    {
-      "git-tree": "@VCPKG_TREE@",
-      "version": "@VERSION@",
-      "port-version": 0
-    }
-  ]
-}

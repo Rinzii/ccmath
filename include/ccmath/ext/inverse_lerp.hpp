@@ -16,7 +16,7 @@
 
 #pragma once
 
-#include "ccmath/ext/unlerp.hpp"
+#include "unlerp.hpp"
 
 #include <type_traits>
 

@@ -10,11 +10,13 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/policy/type_split.hpp"
-#include "ccmath/math/misc/__lgamma/builtin.hpp"
-#include "ccmath/math/misc/__lgamma/lgamma_impl.hpp"
-#include "ccmath/math/misc/__lgamma/system.hpp"
+#include "../../../__internal/math/policy/type_split.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
+#include "builtin.hpp"
+#include "lgamma_impl.hpp"
+#include "system.hpp"
 
+#include <limits>
 #include <type_traits>
 
 /// \cond CCMATH_INTERNAL
@@ -29,15 +31,19 @@ namespace ccm::_internal::rt
 #else
 		if constexpr (builtin::has_runtime_lgamma<T>)
 		{
+			if constexpr (std::numeric_limits<T>::digits == std::numeric_limits<double>::digits)
+			{
+				if (support::fp::FPBits<T>(num).is_neg())
+				{
+					return static_cast<T>(_internal::lgamma_double(static_cast<double>(num)));
+				}
+			}
+
 			return builtin::lgamma_rt(num);
 		}
 		else
 		{
-			const auto scalar = [](T value)
-			{
-				return detail::dispatch_float_double(value, _internal::lgamma_float, _internal::lgamma_double);
-			};
-			return scalar(num);
+			return detail::dispatch_float_double(num, _internal::lgamma_float, _internal::lgamma_double);
 		}
 #endif
 	}

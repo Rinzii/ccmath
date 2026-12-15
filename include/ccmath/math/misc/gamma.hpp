@@ -16,10 +16,10 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/misc/__gamma/builtin.hpp"
-#include "ccmath/math/misc/__gamma/gamma_impl.hpp"
-#include "ccmath/math/misc/__gamma/policy.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__gamma/builtin.hpp"
+#include "__gamma/gamma_impl.hpp"
+#include "__gamma/policy.hpp"
 
 #include <limits>
 #include <type_traits>

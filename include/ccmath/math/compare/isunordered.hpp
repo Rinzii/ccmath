@@ -16,8 +16,8 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/cmath_result.hpp"
-#include "ccmath/math/compare/__isunordered/kernel.hpp"
+#include "../../__internal/support/cmath_result.hpp"
+#include "__isunordered/kernel.hpp"
 
 #include <type_traits>
 
@@ -62,8 +62,8 @@ namespace ccm
 	 * \param y Right operand.
 	 * \return true if either operand is a NaN after conversion to the common type.
 	 */
-	template <typename T, typename U, _internal::support::enable_if_arithmetic_t<T, U> = true>
-	constexpr bool isunordered(T x, U y) noexcept
+	template <typename T, typename U>
+	constexpr auto isunordered(T x, U y) noexcept -> _internal::support::enable_if_arithmetic_t<bool, T, U>
 	{
 		using shared_type = _internal::support::cmath_result_t<T, U>;
 		return ccm::isunordered(static_cast<shared_type>(x), static_cast<shared_type>(y));

@@ -28,18 +28,8 @@ namespace
 			return;
 		}
 
-		ccm::fuzz::fuzz_unary_vs_std(in.x,
-									 ccm::fuzz::calls::sqrt<T>,
-									 [](T v)
-									 {
-										 return std::sqrt(v);
-									 });
-		ccm::fuzz::fuzz_unary_vs_std(in.x,
-									 ccm::fuzz::calls::cbrt<T>,
-									 [](T v)
-									 {
-										 return std::cbrt(v);
-									 });
+		ccm::fuzz::check_numeric("sqrt", ccm::fuzz::calls::sqrt(in.x), in.x);
+		ccm::fuzz::check_numeric("cbrt", ccm::fuzz::calls::cbrt(in.x), in.x);
 
 		// TODO(IanP): drop the overflow-region guard once hypot rounds up to inf at the
 		// overflow boundary instead of returning the largest finite value (chip).
@@ -53,22 +43,10 @@ namespace
 #endif
 		if (!skip_hypot)
 		{
-			ccm::fuzz::fuzz_binary_vs_std(in.x,
-										  in.y,
-										  ccm::fuzz::calls::hypot<T>,
-										  [](T a, T b)
-										  {
-											  return std::hypot(a, b);
-										  });
+			ccm::fuzz::check_numeric("hypot", ccm::fuzz::calls::hypot(in.x, in.y), in.x, in.y);
 		}
 
-		ccm::fuzz::fuzz_binary_vs_std(in.x,
-									  in.y,
-									  ccm::fuzz::calls::pow<T>,
-									  [](T a, T b)
-									  {
-										  return std::pow(a, b);
-									  });
+		ccm::fuzz::check_numeric("pow", ccm::fuzz::calls::pow(in.x, in.y), in.x, in.y);
 	}
 
 	// Dedicated long double lane for pow only: powl has a native extended kernel, while the
@@ -92,13 +70,7 @@ namespace
 			return;
 		}
 
-		ccm::fuzz::fuzz_binary_vs_std(in.x,
-									  in.y,
-									  ccm::fuzz::calls::pow<long double>,
-									  [](long double a, long double b)
-									  {
-										  return std::pow(a, b);
-									  });
+		ccm::fuzz::check_numeric("pow", ccm::fuzz::calls::pow(in.x, in.y), in.x, in.y);
 #endif
 	}
 } // namespace

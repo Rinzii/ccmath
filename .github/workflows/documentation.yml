@@ -49,6 +49,4 @@ jobs:
           sphinx-build -W -b html tools/sphinx out/sphinx-html
 
       - name: Check local links and compile C++17 examples
-        run: |
-          cmake -S . -B out/build -DCCMATH_BUILD_TESTS=OFF -DCCMATH_BUILD_EXAMPLES=OFF
-          python tools/check_documentation.py out/sphinx-html out/build
+        run: python tools/check_documentation.py out/sphinx-html

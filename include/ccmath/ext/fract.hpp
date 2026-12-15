@@ -16,7 +16,7 @@
 
 #pragma once
 
-#include "ccmath/math/nearest/floor.hpp"
+#include "../math/nearest/floor.hpp"
 
 #include <type_traits>
 

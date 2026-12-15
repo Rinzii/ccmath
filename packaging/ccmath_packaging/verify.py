@@ -1,0 +1,144 @@
+import json
+import os
+import shutil
+import subprocess
+import tarfile
+import zipfile
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import TYPE_CHECKING
+
+from .generate_builds import SYSTEMS, render_template
+from .library import CPP_STANDARD, INCLUDE, OPTIONS, PACKAGING, ROOT, release_version
+
+if not TYPE_CHECKING and not hasattr(tarfile, "data_filter"):
+    from backports import tarfile
+
+CI = ROOT / ".github/ci"
+CONSUMER = CI / "quality-consumer"
+BAZEL = ["bazel", "--batch", "--ignore_all_rc_files"]
+BAZEL_OPTIONS = [f"--cxxopt=-std=c++{CPP_STANDARD}"]
+FP_FLAG = OPTIONS["deterministic"].non_msvc_flag
+
+
+def run_consumer(mode: str, workspace: Path, *args: Path) -> None:
+    subprocess.run(["bash", CI / "quality-consumers.sh", mode, workspace, *args], cwd=ROOT, check=True)
+
+
+def verify_msbuild(consumer: Path) -> None:
+    project = ["dotnet", "msbuild", "msbuild.proj", "-nologo", "-getItem:ClCompile"]
+    include = consumer / "subprojects/ccmath" / INCLUDE
+    cases = (
+        ("v143", "", False),
+        ("v143", "stdcpp14", True),
+        ("ClangCL", "Default", False),
+        ("ClangCL", "stdcpp20", True),
+    )
+    for toolset, standard, deterministic in cases:
+        options = [f"-p:PlatformToolset={toolset}", f"-p:ConsumerStandard={standard}"]
+        if deterministic:
+            options.append("-p:CCMATH_DETERMINISTIC=true")
+
+        (item,) = json.loads(subprocess.check_output([*project, *options], cwd=consumer))["Items"]["ClCompile"]
+        directory, inherited = item["AdditionalIncludeDirectories"].split(";")
+        if not include.samefile(directory) or inherited != "common":
+            raise ValueError(f"{toolset} did not preserve the include directories")
+
+        expected = {
+            "LanguageStandard": "stdcpp20" if standard == "stdcpp20" else f"stdcpp{CPP_STANDARD}",
+            "PreprocessorDefinitions": "CCM_CONFIG_DETERMINISTIC;CONSUMER" if deterministic else "CONSUMER",
+            "AdditionalOptions": f"/W3 /clang:{FP_FLAG}" if deterministic and toolset == "ClangCL" else "/W3",
+            "FloatingPointModel": "Strict" if deterministic and toolset != "ClangCL" else None,
+        }
+        for key, value in expected.items():
+            if item.get(key) != value:
+                raise ValueError(f"{toolset} {key}: expected {value}, got {item.get(key)}")
+
+
+def verify_bazel(consumer: Path, version: str) -> None:
+    template = PACKAGING / "examples/bazel/MODULE.bazel.in"
+    (consumer / "MODULE.bazel").write_bytes(render_template(template, {"version": version}))
+
+    for enabled in (False, True):
+        options = [*BAZEL_OPTIONS, "--define", f"ccmath_deterministic={str(enabled).lower()}"]
+        query = [*BAZEL, "aquery", *options, "--output=jsonproto", 'mnemonic("CppCompile", //:consumer)']
+        (action,) = json.loads(subprocess.check_output(query, cwd=consumer))["actions"]
+        for expected in ("-DCCM_CONFIG_DETERMINISTIC", FP_FLAG):
+            if (expected in action["arguments"]) != enabled:
+                raise ValueError(f"Unexpected {expected} setting with ccmath_deterministic={enabled}")
+
+        subprocess.run([*BAZEL, "test", *options, "//:consumer", "//:direct"], cwd=consumer, check=True)
+
+
+def verify_registry(registered: Path, version: str, release: Path) -> None:
+    registry = release / "registries/bazel-central-registry"
+    registered.mkdir()
+    (registered / "MODULE.bazel").write_text(f'bazel_dep(name = "ccmath", version = "{version}")\n', encoding="utf-8")
+    subprocess.run(
+        [
+            *BAZEL,
+            "test",
+            *BAZEL_OPTIONS,
+            f"--registry={registry.as_uri()}",
+            "--registry=https://bcr.bazel.build",
+            f"--distdir={release / 'assets'}",
+            "@ccmath//:ccmath_test",
+        ],
+        cwd=registered,
+        check=True,
+    )
+
+
+def unpack_consumer(release: Path, archive: Path, workspace: Path) -> Path:
+    consumer = workspace / "consumer"
+    shutil.copytree(CONSUMER, consumer)
+    projects = consumer / "subprojects"
+    projects.mkdir()
+    if workspace.name == "wrapdb":
+        cache = projects / "packagecache"
+        cache.mkdir()
+        shutil.copy2(archive, cache)
+        shutil.copy2(release / "registries/wrapdb/subprojects/ccmath.wrap", projects)
+    else:
+        prefix = archive.name.removesuffix(".tar.gz")
+        with zipfile.ZipFile(archive.with_name(f"{prefix}-{workspace.name}.zip")) as bundle:
+            bundle.extractall(workspace)
+        (workspace / prefix).rename(projects / "ccmath")
+
+    return consumer
+
+
+def verify(release: Path) -> None:
+    (archive,) = (release / "assets").glob("ccmath-*.tar.gz")
+    prefix = archive.name.removesuffix(".tar.gz")
+    version = release_version(prefix.removeprefix("ccmath-"))
+    components = ", ".join(version.split("."))
+    source = (CONSUMER / "main.cpp").read_text(encoding="utf-8")
+    assertion = f"#include <ccmath/version.hpp>\nstatic_assert(CCMATH_VERSION == CCMATH_TO_VERSION({components}));\n"
+
+    with TemporaryDirectory() as temporary:
+        work = Path(temporary)
+        with tarfile.open(archive, "r:gz") as tar:
+            tar.extractall(work, filter="data")
+
+        for tool in ("headers", *SYSTEMS, "wrapdb"):
+            workspace = work / tool
+            consumer = unpack_consumer(release, archive, workspace)
+            (consumer / "main.cpp").write_text(assertion + source, encoding="utf-8")
+            if tool == "headers":
+                compiler = os.environ.get("CXX", "c++")
+                include = consumer / "subprojects/ccmath" / INCLUDE
+                command = [compiler, f"-std=c++{CPP_STANDARD}", "-I", include, "main.cpp", "-o", "consumer"]
+                subprocess.run(command, cwd=consumer, check=True)
+                subprocess.run([consumer / "consumer"], check=True)
+                run_consumer("headers", workspace)
+            elif tool == "bazel":
+                verify_bazel(consumer, version)
+                verify_registry(workspace / "registered", version, release)
+            elif tool == "msbuild":
+                verify_msbuild(consumer)
+            else:
+                if tool == "cmake":
+                    run_consumer("installed", workspace, work / prefix)
+
+                run_consumer("meson" if tool == "wrapdb" else tool, workspace)

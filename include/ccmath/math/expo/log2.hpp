@@ -16,20 +16,20 @@
 
 #pragma once
 
-#include "ccmath/__internal/config/compiler.hpp"
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/compare/__isnan/kernel.hpp"
-#include "ccmath/math/compare/__signbit/kernel.hpp"
-#include "ccmath/math/expo/__log2/builtin.hpp"
-#include "ccmath/math/expo/__log2/kernel.hpp"
-#include "ccmath/math/expo/__log2/policy.hpp"
+#include "../../__internal/config/compiler/apple_clang.hpp"
+#include "../../__internal/support/fenv/fenv_support.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "../compare/__isnan/kernel.hpp"
+#include "../compare/__signbit/kernel.hpp"
+#include "__log2/builtin.hpp"
+#include "__log2/kernel.hpp"
+#include "__log2/policy.hpp"
 
 #include <limits>
 #include <type_traits>
 
 #if defined(_MSC_VER) && !defined(__clang__)
-	#include "ccmath/__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
+	#include "../../__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
 CCM_DISABLE_MSVC_WARNING(4702)
 #endif
 

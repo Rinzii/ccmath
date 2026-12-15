@@ -1,0 +1,9 @@
+<project version="4">
+  <component name="CMakeSharedSettings">
+    <configurations>
+      <configuration PROFILE_NAME="CCMath C++17" ENABLED="true" CONFIG_NAME="Debug"
+                     GENERATION_DIR="$PROJECT_DIR$/out/build/clion"
+                     GENERATION_OPTIONS="-DCMAKE_CXX_STANDARD=17 -DCMAKE_CXX_STANDARD_REQUIRED=ON -DCMAKE_CXX_EXTENSIONS=OFF -DCCMATH_BUILD_TESTS=ON -DCCMATH_BUILD_EXAMPLES=ON" />
+    </configurations>
+  </component>
+</project>

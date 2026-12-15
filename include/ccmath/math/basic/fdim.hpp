@@ -16,11 +16,11 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/cmath_result.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/basic/__fdim/builtin.hpp"
-#include "ccmath/math/basic/__fdim/kernel.hpp"
-#include "ccmath/math/basic/__fdim/policy.hpp"
+#include "../../__internal/support/cmath_result.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__fdim/builtin.hpp"
+#include "__fdim/kernel.hpp"
+#include "__fdim/policy.hpp"
 
 #include <type_traits>
 
@@ -66,7 +66,7 @@ namespace ccm
 	 * \param y Value to subtract.
 	 * \return The positive difference in the common floating-point type.
 	 */
-	template <typename T, typename U, _internal::support::enable_if_arithmetic_t<T, U> = true>
+	template <typename T, typename U>
 	constexpr auto fdim(T x, U y) -> _internal::support::cmath_result_t<T, U>
 	{
 		using shared_type = _internal::support::cmath_result_t<T, U>;

@@ -167,6 +167,7 @@ TEST(CcmathBasicTests, FmodSpecialCases)
 	EXPECT_TRUE(std::isnan(ccm::fmod(-inf, 3.0)));
 	EXPECT_TRUE(std::isnan(ccm::fmod(nan, 3.0)));
 	EXPECT_TRUE(std::isnan(ccm::fmod(3.0, nan)));
+	EXPECT_TRUE(std::isnan(ccm::_internal::gen::fmod_gen(runtime_value(0.0), nan)));
 	EXPECT_TRUE(std::isnan(ccm::_internal::fmod(runtime_value(inf), runtime_value(3.0))));
 	EXPECT_TRUE(std::isnan(ccm::_internal::fmod(runtime_value(10.0), runtime_value(0.0))));
 }
@@ -182,6 +183,15 @@ TEST(CcmathBasicTests, FmodSubnormal)
 	expect_kernel_exact(std::numeric_limits<double>::max(), dmin);
 }
 
+TEST(CcmathBasicTests, FmodLongDoublePrecision)
+{
+	constexpr long double epsilon = std::numeric_limits<long double>::epsilon();
+	const long double x			  = runtime_value(1.0L + epsilon);
+	EXPECT_EQ(ccm::fmodl(x, 1.0L), epsilon);
+	EXPECT_EQ(ccm::_internal::gen::fmod_gen(x, 1.0L), epsilon);
+	EXPECT_EQ(ccm::_internal::gen::fmod_gen(-x, 1.0L), -epsilon);
+}
+
 TEST(CcmathBasicTests, FmodTypesAndOverloads)
 {
 	// Integer overload promotes to double.
@@ -192,8 +202,6 @@ TEST(CcmathBasicTests, FmodTypesAndOverloads)
 	static_assert(ccm::fmod(16777217, 2.0F) == 1.0);
 	EXPECT_EQ(ccm::fmod(-7, 2U), -1.0);
 
-	// fmodf / fmodl wrappers. long double delegates to the double kernel by design, so use values that
-	// are exact through double.
 	ccm::test::ExpectFpEq(ccm::fmodf(10.0F, 3.0F), std::fmod(10.0F, 3.0F));
 	EXPECT_EQ(ccm::fmodl(10.0L, 3.0L), 1.0L);
 	EXPECT_EQ(ccm::fmodl(7.5L, 2.0L), 1.5L);

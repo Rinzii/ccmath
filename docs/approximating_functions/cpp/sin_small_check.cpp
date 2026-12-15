@@ -70,7 +70,11 @@ int main()
 	{
 		const double x		 = -bound + (2.0 * bound) * static_cast<double>(i) / static_cast<double>(grid);
 		const std::int64_t d = ulp_distance(sin_small(x), sin_reference(x));
-		if (d == 0) { ++exact; }
+		if (d == 0)
+		{
+			++exact;
+		}
+
 		if (d > max_ulps)
 		{
 			max_ulps = d;

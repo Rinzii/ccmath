@@ -9,19 +9,28 @@ the naming of ``<cmath>`` and live in the ``ccm`` namespace.
 Installation
 ------------
 
-Start with a `CCMath release <https://github.com/Rinzii/ccmath/releases>`_ or
-an existing checkout. Choose your build system below. The examples assume
-your application has a ``main.cpp`` and use a Unix-like shell.
+Choose your build system. These examples use a source file named ``main.cpp``.
 
 .. tab-set::
 
    .. tab-item:: CMake
 
-      Place CCMath in ``vendor/ccmath``. In ``CMakeLists.txt``, add these
-      lines after ``add_executable(main main.cpp)``:
+      Add one of these blocks after ``add_executable(main main.cpp)``.
 
-      .. literalinclude:: _snippets/add-ccmath.cmake
+      **Local checkout** uses the copy in ``subprojects/ccmath``.
+
+      .. literalinclude:: ../../README.md
          :language: cmake
+         :start-at: add_subdirectory(subprojects/ccmath)
+         :end-before: ```
+
+      **FetchContent** downloads a `CCMath release <https://github.com/Rinzii/ccmath/releases>`_
+      when you configure the project.
+
+      .. literalinclude:: ../../README.md
+         :language: cmake
+         :start-at: include(FetchContent)
+         :end-before: ```
 
       Build and run with Ninja:
 
@@ -30,6 +39,15 @@ your application has a ``main.cpp`` and use a Unix-like shell.
          $ cmake -S . -B build -G Ninja
          $ cmake --build build
          $ ./build/main
+
+   .. tab-item:: MSBuild
+
+      Import the property sheet in your .vcxproj after Microsoft.Cpp.props.
+
+      .. literalinclude:: ../../README.md
+         :language: xml
+         :start-after: ```xml
+         :end-before: ```
 
    .. tab-item:: Meson
 
@@ -59,7 +77,27 @@ your application has a ``main.cpp`` and use a Unix-like shell.
          $ make config=release
          $ ./bin/consumer
 
-For CMake's ``FetchContent`` or direct header use, see :doc:`get-started`.
+   .. tab-item:: Bazel
+
+      Add the local dependency in MODULE.bazel.
+
+      .. literalinclude:: ../../README.md
+         :language: python
+         :start-after: ```python
+         :end-before: ```
+
+      Use the ccmath helper in BUILD.bazel to apply the selected compiler flags.
+
+      .. literalinclude:: ../../README.md
+         :language: python
+         :start-after: ```starlark
+         :end-before: ```
+
+      .. code-block:: console
+
+         $ bazel run //:main
+
+For direct header use, see :doc:`get-started`.
 
 Learn
 -----

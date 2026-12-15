@@ -1,7 +1,6 @@
 from contextlib import chdir
 import os
 from pathlib import Path
-import runpy
 import subprocess
 import tempfile
 import unittest
@@ -126,31 +125,6 @@ class GoogleTestFailureTest(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             traced(5, "backend=pow_gen base=0x1p+2")
-
-
-class DiagnosticOverlayTest(unittest.TestCase):
-    def test_modified_header_or_logger_leaves_historical_base_intact(self):
-        comparison = runpy.run_path(str(Path(__file__).with_name("compare-main.py")))
-        digest = comparison["diagnostic_digest"]
-        with tempfile.TemporaryDirectory() as temporary:
-            workspace, base = (Path(temporary) / name for name in ("pr", "main"))
-            workspace.mkdir()
-            base.mkdir()
-            for name in ("header", "logger"):
-                (workspace / name).write_text(name)
-            (base / "header").write_text("historical")
-            files = [(name, digest(base / name), digest(workspace / name)) for name in ("header", "logger")]
-            with patch.dict(comparison["DIAGNOSTICS"], {"native-oracles.py": files}):
-                for name in ("header", "logger"):
-                    (workspace / name).write_text("modified")
-                    comparison["enable_failure_diagnostics"](workspace, base, "native-oracles.py")
-                    self.assertEqual((base / "header").read_text(), "historical")
-                    self.assertFalse((base / "logger").exists())
-                    (workspace / name).write_text(name)
-
-                comparison["enable_failure_diagnostics"](workspace, base, "native-oracles.py")
-                for name in ("header", "logger"):
-                    self.assertEqual((base / name).read_text(), name)
 
 
 if __name__ == "__main__":

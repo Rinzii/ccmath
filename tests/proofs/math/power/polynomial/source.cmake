@@ -9,7 +9,7 @@ endfunction()
 
 # Sollya's parse accepts expressions. Validate each numeric literal and pass the high and low limbs separately.
 function(source_array header type name count)
-    set(decl "std::array<${type}, *${count}> ${name} *= *\\{")
+    set(decl "${type} ${name} *\\[ *${count} *\\] *= *\\{")
     string(REGEX MATCHALL "${decl}" declarations "${${header}}")
     list(LENGTH declarations n)
     if(NOT n EQUAL 1 OR NOT "${${header}}" MATCHES "${decl}([^;]*)\\} *;")

@@ -15,15 +15,14 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/fenv/host_fenv.hpp"
-#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/__internal/support/type_traits.hpp"
-#include "ccmath/__internal/types/optional.hpp"
+#include "../../predef/unlikely.hpp"
+#include "../../types/optional.hpp"
+#include "../fenv/host_fenv.hpp"
+#include "../fenv/rounding_mode.hpp"
+#include "../is_constant_evaluated.hpp"
+#include "../type_traits.hpp"
+#include "fp_bits.hpp"
 
-#include <array>
 #include <cstddef>
 
 /// \cond CCMATH_INTERNAL
@@ -46,7 +45,7 @@ namespace ccm::_internal::support::fp
 			StorageType rnd_tonearest_offset;
 		};
 
-		std::array<Mapping, N> values;
+		Mapping values[N];
 
 		[[nodiscard]] constexpr types::Optional<T> lookup(StorageType x_bits) const
 		{

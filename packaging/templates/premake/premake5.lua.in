@@ -1,0 +1,63 @@
+ccmath = ccmath or {}
+
+local root = _SCRIPT_DIR
+local options = {
+{% for option in options %}
+    {
+        name = "ccmath-[[ (option.inverse or option.name) | replace("_", "-") ]]",
+        define = "CCM_CONFIG_[[ option.definition ]]",
+        help = [[ (option.inverse_help or option.help) | quote ]],
+{% if option.inverse %}
+        inverse = true,
+{% endif %}
+{% if option.non_msvc_flag %}
+        non_msvc_flag = [[ option.non_msvc_flag | quote ]],
+{% endif %}
+    },
+{% endfor %}
+}
+
+for _, option in ipairs(options) do
+    newoption {
+        trigger = option.name,
+        description = option.help,
+        allowed = { { "true", "Enable" }, { "false", "Disable" } },
+        default = option.inverse and "true" or "false",
+    }
+end
+
+function ccmath.include_dirs()
+    return { path.join(root, "[[ include_dir ]]") }
+end
+
+local function selected(option)
+    return _OPTIONS[option.name] == (option.inverse and "false" or "true")
+end
+
+function ccmath.defines()
+    local defs = {}
+    for _, option in ipairs(options) do
+        if selected(option) then
+            table.insert(defs, option.define)
+        end
+    end
+
+    return defs
+end
+
+function ccmath.buildoptions()
+    local flags = {}
+    for _, option in ipairs(options) do
+        if option.non_msvc_flag and selected(option) and not string.match(_ACTION or "", "^vs") then
+            table.insert(flags, option.non_msvc_flag)
+        end
+    end
+
+    return flags
+end
+
+function ccmath.use()
+    includedirs(ccmath.include_dirs())
+    defines(ccmath.defines())
+    buildoptions(ccmath.buildoptions())
+end

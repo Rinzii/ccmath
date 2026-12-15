@@ -16,7 +16,7 @@
 
 #pragma once
 
-#include "ccmath/math/compare/__isnan/kernel.hpp"
+#include "__isnan/kernel.hpp"
 
 #include <type_traits>
 

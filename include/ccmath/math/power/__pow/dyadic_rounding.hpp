@@ -10,10 +10,10 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/bits.hpp"
-#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/types/big_int.hpp"
+#include "../../../__internal/support/bits.hpp"
+#include "../../../__internal/support/fenv/rounding_mode.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/types/big_int.hpp"
 
 #include <cstdint>
 
@@ -231,9 +231,31 @@ namespace ccm::_internal::gen::impl::internal::impl::pow_int_detail
 				const auto a		= PowerBoundary::from(lower, midpoint);
 				const auto b		= PowerBoundary::from(lower + 1, midpoint);
 				const auto cmp		= PowerComparison<1>::from(x_mant, x_exp - static_cast<int>(Bits::fraction_length), numerator);
-				if (cmp.separated(a.sig, a.exp, static_cast<unsigned>(degree), true) && cmp.separated(b.sig, b.exp, static_cast<unsigned>(degree), false))
+				const auto d		= static_cast<unsigned>(degree);
+				if (cmp.separated(a.sig, a.exp, d, true))
 				{
-					return Bits(seed).get_val();
+					if (cmp.separated(b.sig, b.exp, d, false))
+					{
+						return Bits(seed).get_val();
+					}
+
+					// A rounded root followed by division can put the estimate one cell away.
+					if (lower + 2 <= Bits::max_normal().uintval() && cmp.separated(b.sig, b.exp, d, true))
+					{
+						const auto next = PowerBoundary::from(lower + 2, midpoint);
+						if (cmp.separated(next.sig, next.exp, d, false))
+						{
+							return Bits(seed + 1).get_val();
+						}
+					}
+				}
+				else if (cmp.separated(a.sig, a.exp, d, false))
+				{
+					const auto prev = PowerBoundary::from(lower - 1, midpoint);
+					if (cmp.separated(prev.sig, prev.exp, d, true))
+					{
+						return Bits(seed - 1).get_val();
+					}
 				}
 			}
 		}

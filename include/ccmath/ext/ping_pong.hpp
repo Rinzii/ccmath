@@ -16,8 +16,8 @@
 
 #pragma once
 
-#include "ccmath/ext/fract.hpp"
-#include "ccmath/math/basic/fabs.hpp"
+#include "../math/basic/fabs.hpp"
+#include "fract.hpp"
 
 #include <type_traits>
 

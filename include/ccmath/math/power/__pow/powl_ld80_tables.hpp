@@ -19,13 +19,11 @@
 
 #ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT80
 
-	#include <array>
-
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::gen::impl::internal::impl::powl_ld80_tables
 {
 
-	inline constexpr std::array<long double, 8> POW_LOG2_COEFFS = {
+	inline constexpr long double POW_LOG2_COEFFS[8] = {
 		0x1.71547652b82fe178p0L,
 		-0x1.71547652b82fe144p-1L,
 		0x1.ec709dc3a03558dep-2L,
@@ -36,7 +34,7 @@ namespace ccm::_internal::gen::impl::internal::impl::powl_ld80_tables
 		-0x1.6987a26ef5e05516p-3L,
 	};
 
-	inline constexpr std::array<long double, 7> POW_EXP2_COEFFS = {
+	inline constexpr long double POW_EXP2_COEFFS[7] = {
 		0x1p0L,
 		0x1.62e42fefa39ef366p-7L,
 		0x1.ebfbdff82c58ea5ep-15L,
@@ -46,7 +44,7 @@ namespace ccm::_internal::gen::impl::internal::impl::powl_ld80_tables
 		0x1.43090c2f8c21d398p-49L,
 	};
 
-	inline constexpr std::array<long double, 128> RD = {
+	inline constexpr long double RD[128] = {
 		0x1p0L,		0x1.fcp-1L, 0x1.f8p-1L, 0x1.f4p-1L, 0x1.fp-1L,	0x1.ecp-1L, 0x1.e8p-1L, 0x1.e4p-1L, 0x1.ep-1L,	0x1.dep-1L, 0x1.dap-1L, 0x1.d6p-1L,
 		0x1.d4p-1L, 0x1.dp-1L,	0x1.ccp-1L, 0x1.cap-1L, 0x1.c6p-1L, 0x1.c4p-1L, 0x1.cp-1L,	0x1.bep-1L, 0x1.bap-1L, 0x1.b8p-1L, 0x1.b4p-1L, 0x1.b2p-1L,
 		0x1.aep-1L, 0x1.acp-1L, 0x1.a8p-1L, 0x1.a6p-1L, 0x1.a4p-1L, 0x1.ap-1L,	0x1.9ep-1L, 0x1.9cp-1L, 0x1.98p-1L, 0x1.96p-1L, 0x1.94p-1L, 0x1.92p-1L,
@@ -60,7 +58,7 @@ namespace ccm::_internal::gen::impl::internal::impl::powl_ld80_tables
 		0x1.08p-1L, 0x1.08p-1L, 0x1.06p-1L, 0x1.06p-1L, 0x1.04p-1L, 0x1.04p-1L, 0x1.02p-1L, 0x1.0p-1L,
 	};
 
-	inline constexpr std::array<long double, 128> CD = {
+	inline constexpr long double CD[128] = {
 		0.0L,		 -0x1p-14L,	  -0x1p-12L,   -0x1.2p-11L,	 -0x1p-10L,	   -0x1.9p-10L,	 -0x1.2p-9L,   -0x1.88p-9L, -0x1p-8L,	 -0x1.9p-11L, -0x1.fp-10L,
 		-0x1.9cp-9L, -0x1p-12L,	  -0x1.cp-10L, -0x1.bp-9L,	 -0x1.5p-11L,  -0x1.4p-9L,	 0x1p-14L,	   -0x1p-9L,	0x1.ap-12L,	 -0x1.ep-10L, 0x1.8p-12L,
 		-0x1.1p-9L,	 -0x1p-15L,	  -0x1.6p-9L,  -0x1.ap-11L,	 -0x1.ep-9L,   -0x1.f8p-10L, -0x1p-12L,	   -0x1.cp-9L,	-0x1.fp-10L, -0x1.cp-12L, -0x1p-8L,
@@ -75,7 +73,7 @@ namespace ccm::_internal::gen::impl::internal::impl::powl_ld80_tables
 		0x1.9p-9L,	 -0x1.2p-11L, 0x1.c4p-9L,  -0x1p-12L,	 0x1.e8p-9L,   -0x1p-14L,	 -0x1p-8L,
 	};
 
-	inline constexpr std::array<long double, 64> EXP2_HI = {
+	inline constexpr long double EXP2_HI[64] = {
 		0x1p0L,
 		0x1.02c9a3e778061p0L,
 		0x1.059b0d3158574p0L,
@@ -142,7 +140,7 @@ namespace ccm::_internal::gen::impl::internal::impl::powl_ld80_tables
 		0x1.fa7c1819e90d8p0L,
 	};
 
-	inline constexpr std::array<long double, 64> EXP2_MID = {
+	inline constexpr long double EXP2_MID[64] = {
 		0.0L,
 		-0x1.19083535b085dp-56L,
 		0x1.d73e2a475b465p-55L,
@@ -209,7 +207,7 @@ namespace ccm::_internal::gen::impl::internal::impl::powl_ld80_tables
 		0x1.74853f3a5931ep-55L,
 	};
 
-	inline constexpr std::array<long double, 128> LOG2_R_HI = {
+	inline constexpr long double LOG2_R_HI[128] = {
 		0.0L,		   0x1.72c8p-7L,  0x1.744p-6L,	 0x1.184cp-5L,	0x1.773ap-5L,  0x1.d6ecp-5L,  0x1.1bb3p-4L,	 0x1.4c56p-4L,	0x1.7d6p-4L,   0x1.960dp-4L,
 		0x1.c7b5p-4L,  0x1.f9c9p-4L,  0x1.097ep-3L,	 0x1.22dbp-3L,	0x1.3c6f8p-3L, 0x1.494f8p-3L, 0x1.633a8p-3L, 0x1.7046p-3L,	0x1.8a898p-3L, 0x1.97c2p-3L,
 		0x1.b26p-3L,   0x1.bfc68p-3L, 0x1.dac2p-3L,	 0x1.e858p-3L,	0x1.01d9cp-2L, 0x1.08bdp-2L,  0x1.169cp-2L,	 0x1.1d984p-2L, 0x1.249ccp-2L, 0x1.32cp-2L,
@@ -225,7 +223,7 @@ namespace ccm::_internal::gen::impl::internal::impl::powl_ld80_tables
 		0x1.e9452p-1L, 0x1.e9452p-1L, 0x1.eee32p-1L, 0x1.eee32p-1L, 0x1.f48c4p-1L, 0x1.f48c4p-1L, 0x1.fa406p-1L, 1.0L,
 	};
 
-	inline constexpr std::array<long double, 128> LOG2_R_MID = {
+	inline constexpr long double LOG2_R_MID[128] = {
 		0.0L,
 		-0x1.177c23362928cp-25L,
 		-0x1.179e0caa9c9abp-22L,
@@ -356,7 +354,7 @@ namespace ccm::_internal::gen::impl::internal::impl::powl_ld80_tables
 		0.0L,
 	};
 
-	inline constexpr std::array<long double, 128> LOG2_R_LO = {
+	inline constexpr long double LOG2_R_LO[128] = {
 		0.0L,
 		0x1.84a2c615b70adp-79L,
 		-0x1.f27b820fd03eap-76L,

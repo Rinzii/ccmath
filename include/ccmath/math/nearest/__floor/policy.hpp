@@ -10,10 +10,10 @@
 
 #pragma once
 
-#include "ccmath/__internal/config/compiler.hpp"
-#include "ccmath/__internal/math/nearest/trunc_scalar.hpp"
-#include "ccmath/__internal/math/policy/type_split.hpp"
-#include "ccmath/math/nearest/__floor/builtin.hpp"
+#include "../../../__internal/config/compiler/gcc.hpp"
+#include "../../../__internal/math/nearest/trunc_scalar.hpp"
+#include "../../../__internal/math/policy/type_split.hpp"
+#include "builtin.hpp"
 
 #include <type_traits>
 

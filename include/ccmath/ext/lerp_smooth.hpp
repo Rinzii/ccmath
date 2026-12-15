@@ -16,7 +16,7 @@
 
 #pragma once
 
-#include "ccmath/math/expo/exp2.hpp"
+#include "../math/expo/exp2.hpp"
 
 namespace ccm::ext
 {

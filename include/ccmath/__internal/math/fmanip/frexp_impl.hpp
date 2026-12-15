@@ -10,8 +10,8 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
+#include "../../predef/unlikely.hpp"
+#include "../../support/fp/fp_bits.hpp"
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::impl

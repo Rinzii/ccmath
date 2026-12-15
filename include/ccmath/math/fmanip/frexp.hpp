@@ -16,10 +16,10 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/fmanip/__frexp/builtin.hpp"
-#include "ccmath/math/fmanip/__frexp/kernel.hpp"
-#include "ccmath/math/fmanip/__frexp/policy.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__frexp/builtin.hpp"
+#include "__frexp/kernel.hpp"
+#include "__frexp/policy.hpp"
 
 #include <type_traits>
 

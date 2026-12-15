@@ -23,10 +23,23 @@ Keep overloads and argument promotion in the [public header](include/ccmath/math
 `__<function>/kernel.hpp`. A predicate can call its kernel directly. If a function needs to choose a runtime
 implementation, keep that decision in [`policy.hpp`](include/ccmath/math/expo/__exp/policy.hpp).
 
-Include new functions from their family header and register new headers in the local `CMakeLists.txt`.
+Include new functions from their family header. Use paths relative to the header that includes them.
 [Shared code](CONVENTIONS.md#project-layout) goes in `__internal/` and non-standard extension functions go in
 [`ccm::ext`](include/ccmath/ext). Keep `<cmath>` out of library headers. Preserve public overloads and include paths
 when moving code. Keep numerical fixes separate from the move.
+
+## Adding files
+
+| Change              | Where it goes                                                                                                              |
+|---------------------|----------------------------------------------------------------------------------------------------------------------------|
+| Public function     | Add a header under [math](include/ccmath/math/) and include it from the family header.                                     |
+| Unit test           | Add a file ending in _test.cpp to a [test family](tests/src/). See [tests](tests/README.md) for special compiler settings. |
+| Example             | Put a .cpp file in [examples/src](examples/src/).                                                                          |
+| Function benchmark  | Put a .bench.cpp file in the matching [benchmark family](benchmarks/src/math/).                                            |
+| Fuzz driver         | Put a file ending in _fuzz.cpp in [fuzzing/src/math](fuzzing/src/math/).                                                   |
+| Shared build option | Add an entry to [library.json](packaging/library.json) and [regenerate](#library-build-files).                             |
+
+New headers need no build steps. The next build picks up new tests, examples, benchmarks, and fuzz drivers in enabled families.
 
 ## Accuracy and rounding goals
 
@@ -44,10 +57,44 @@ Once the accuracy requirements are met, aim for performance comparable to the pl
 When coverage changes, update the [function status](docs/STATUS.md) and [supported rounding modes](docs/ROUNDING_STATUS.md).
 The [ULP tables](docs/ULP_STATUS.md) record measured errors by function and type.
 
+## Library build files
+
+Use [library.json](packaging/library.json) for shared options and [version.hpp](include/ccmath/version.hpp) for the version.
+Add a boolean option with a name and help text. For example, disable_errno maps to CCM_CONFIG_DISABLE_ERRNO.
+Use the macro field for a different spelling and non_msvc_flag for a compiler flag.
+
+The folders under [templates](packaging/templates/) and [examples](packaging/examples/) mirror the files for each build system.
+[Registry templates](packaging/registries/) follow the same rule. Add a file where you want it to appear, with an extra .in suffix.
+Use double square brackets for Jinja substitutions, such as [[ version ]]. CMake and package variables stay intact.
+
+Run the [packaging commands](packaging/ccmath_packaging/cli.py) with [uv](https://docs.astral.sh/uv/) from the repository root.
+
+```sh
+uv run --locked ccmath generate --meson --msbuild
+uv run --locked ccmath generate --all
+uv run --locked ccmath check
+```
+
+Generation defaults to CMake. Combine --cmake, --msbuild, --bazel, --meson, and --premake to select systems.
+Use --all after changing shared settings. Add --check to report stale files without writing them.
+The check command runs Ruff, ty, the generated file check for every build system, and the packaging tests.
+
+CMake also refreshes the [standalone test options](tests/cmake/LibraryOptions.cmake).
+Use --output-dir to export just the library build files or --examples to [generate individual projects](examples/README.md).
+
+Use release to build archives and registry entries in a new directory, then verify to test the archives.
+The version defaults to version.hpp. To override it, pass a version before the directory name.
+Use prepare to recreate just the registry entries from a tarball.
+
+```sh
+uv run --locked ccmath release out/release
+uv run --locked ccmath verify out/release
+```
+
 ## Build from the command line
 
-The presets require CMake 3.25 or newer. Without presets, the minimum is 3.18 for the library and 3.20 for the tests
-and examples. This Clang and Ninja build treats warnings as errors.
+You only need a C++17 compiler to use [the headers](include/ccmath). The optional developer presets require CMake 3.25 or newer.
+Without presets, CMake 3.18 supports the interface target and 3.20 supports tests and examples. This Clang and Ninja preset builds both.
 
 ```bash
 cmake --preset=ninja-clang-debug \
@@ -58,13 +105,13 @@ ctest --preset=test-ninja-clang-debug --output-on-failure
 ```
 
 Use `cmake --list-presets=all` for other presets, including Visual Studio. Set `CMAKE_CXX_STANDARD` at configure
-time to test another C++ standard. If you change a library option, update the [manifest](cmake/config/BuildManifest.cmake)
-and [regenerate the Meson and Premake files](tools/gen_secondary_builds.py).
+time to test another C++ standard. See [developer targets](cmake/config/DeveloperTargets.cmake) for individual options.
 
 ## Testing math changes
 
-Add `*_test.cpp` to the matching family in [`tests/src/`](tests/src) and rerun CMake. Test the kernel directly
-and the public overload separately. A public call can select a builtin even during constant evaluation.
+The [test project](tests/README.md) builds directly against the headers.
+
+Test the kernel directly and the public overload separately. A public call can select a builtin even during constant evaluation.
 
 Test each supported type at its boundaries, including signed zero, subnormals, overflow, underflow,
 and hard-to-round inputs where applicable. Use the [floating-point environment fixture](tests/shared/utils/fenv_fixture.hpp)

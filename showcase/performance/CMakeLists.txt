@@ -1,6 +1,6 @@
 if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING AND
         CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|aarch64|arm64)$" AND NOT TARGET ccm_bench_llvm_libm)
-    include("${CMAKE_SOURCE_DIR}/benchmarks/cmake/BenchmarkLLVMLibc.cmake")
+    include(../../benchmarks/cmake/BenchmarkLLVMLibc.cmake)
 endif ()
 
 function(ccmath_add_showcase_bench TARGET SOURCE)
@@ -15,5 +15,8 @@ function(ccmath_add_showcase_bench TARGET SOURCE)
     ccmath_showcase_configure_target(${TARGET})
 endfunction()
 
-ccmath_add_showcase_bench(showcase_bench_sqrt sqrt.bench.cpp)
-ccmath_add_showcase_bench(showcase_bench_sin sin.bench.cpp)
+file(GLOB drivers CONFIGURE_DEPENDS "*.bench.cpp")
+foreach (source IN LISTS drivers)
+    get_filename_component(name "${source}" NAME_WE)
+    ccmath_add_showcase_bench(showcase_bench_${name} "${source}")
+endforeach ()
