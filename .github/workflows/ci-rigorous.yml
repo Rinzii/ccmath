@@ -172,7 +172,15 @@ jobs:
           path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
           key: ${{ steps.cache.outputs.cache-primary-key }}
 
-      - name: Run MPFR campaigns
+      - name: Build CORE-MATH with ClangCL
+        shell: bash
+        env:
+          CMAKE_GENERATOR: Visual Studio 17 2022
+          CMAKE_GENERATOR_PLATFORM: x64
+          CMAKE_GENERATOR_TOOLSET: ClangCL
+        run: bash tools/coremath/build_prefix.sh "$GITHUB_WORKSPACE/coremath-prefix"
+
+      - name: Run numerical campaigns
         id: validation
         env:
           CI_COMPARISON_BUILD_DIR: build-rigorous

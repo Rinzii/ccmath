@@ -10,12 +10,14 @@
 
 #pragma once
 
-#include "ccmath/__internal/config/compiler.hpp"
-#include "ccmath/__internal/config/type_support.hpp"
-// ReSharper disable once CppUnusedIncludeDirective
-#include "ccmath/__internal/math/accel/builtins/builtin_helpers.hpp"
-#include "ccmath/__internal/predef/has_builtin.hpp"
-#include "ccmath/__internal/support/always_false.hpp"
+#include "../../../__internal/config/compiler/apple_clang.hpp"
+#include "../../../__internal/config/compiler/clang.hpp"
+#include "../../../__internal/config/compiler/gcc.hpp"
+#include "../../../__internal/config/compiler/msvc.hpp"
+#include "../../../__internal/config/type_support.hpp"
+#include "../../../__internal/math/accel/builtins/builtin_helpers.hpp"
+#include "../../../__internal/predef/has_builtin.hpp"
+#include "../../../__internal/support/always_false.hpp"
 
 #include <type_traits>
 

@@ -24,6 +24,9 @@ TEST(CcmathCompareTests, Fpclassify)
 	static_assert(ccm::fpclassify(0) == FP_ZERO);
 	static_assert(ccm::fpclassify(-1) == FP_NORMAL);
 	static_assert(ccm::fpclassify(std::numeric_limits<unsigned long long>::max()) == FP_NORMAL);
+	static_assert(ccm::fpclassify(std::numeric_limits<double>::quiet_NaN()) == FP_NAN);
+	static_assert(ccm::fpclassify(std::numeric_limits<double>::infinity()) == FP_INFINITE);
+	static_assert(ccm::fpclassify(std::numeric_limits<double>::denorm_min()) == FP_SUBNORMAL);
 
 	EXPECT_EQ(ccm::fpclassify(1.0), std::fpclassify(1.0));
 	EXPECT_EQ(ccm::fpclassify(0.0), std::fpclassify(0.0));
@@ -37,9 +40,10 @@ TEST(CcmathCompareTests, Fpclassify)
 	EXPECT_EQ(ccm::fpclassify(std::numeric_limits<double>::max()), std::fpclassify(std::numeric_limits<double>::max()));
 	EXPECT_EQ(ccm::fpclassify(std::numeric_limits<double>::epsilon()), std::fpclassify(std::numeric_limits<double>::epsilon()));
 	EXPECT_EQ(ccm::fpclassify(std::numeric_limits<double>::round_error()), std::fpclassify(std::numeric_limits<double>::round_error()));
-	EXPECT_EQ(ccm::fpclassify(std::numeric_limits<double>::infinity()), std::fpclassify(std::numeric_limits<double>::infinity()));
-	EXPECT_EQ(ccm::fpclassify(std::numeric_limits<double>::min()), std::fpclassify(std::numeric_limits<double>::min()));
-	EXPECT_EQ(ccm::fpclassify(std::numeric_limits<double>::max()), std::fpclassify(std::numeric_limits<double>::max()));
-	EXPECT_EQ(ccm::fpclassify(std::numeric_limits<double>::epsilon()), std::fpclassify(std::numeric_limits<double>::epsilon()));
-	EXPECT_EQ(ccm::fpclassify(std::numeric_limits<double>::round_error()), std::fpclassify(std::numeric_limits<double>::round_error()));
+
+	static_assert(ccm::fpclassify(-0.0F) == FP_ZERO);
+	static_assert(ccm::fpclassify(-std::numeric_limits<float>::denorm_min()) == FP_SUBNORMAL);
+	static_assert(ccm::fpclassify(-std::numeric_limits<long double>::min()) == FP_NORMAL);
+	static_assert(ccm::fpclassify(-std::numeric_limits<long double>::infinity()) == FP_INFINITE);
+	static_assert(ccm::fpclassify(std::numeric_limits<long double>::quiet_NaN()) == FP_NAN);
 }

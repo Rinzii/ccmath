@@ -10,8 +10,8 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/fenv/fenv_support.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
 
 #include <type_traits>
 

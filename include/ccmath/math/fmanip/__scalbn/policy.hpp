@@ -10,11 +10,11 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/policy/type_split.hpp"
-#include "ccmath/__internal/support/helpers/internal_ldexp.hpp"
-#include "ccmath/math/fmanip/__scalbn/builtin.hpp"
-#include "ccmath/math/fmanip/__scalbn/scalbn_double_impl.hpp"
-#include "ccmath/math/fmanip/__scalbn/scalbn_float_impl.hpp"
+#include "../../../__internal/math/fmanip/ldexp_impl.hpp"
+#include "../../../__internal/math/policy/type_split.hpp"
+#include "builtin.hpp"
+#include "scalbn_double_impl.hpp"
+#include "scalbn_float_impl.hpp"
 
 #include <type_traits>
 
@@ -31,7 +31,7 @@ namespace ccm::_internal::rt
 		}
 		else if constexpr (std::is_same_v<T, long double>)
 		{
-			return support::helpers::internal_ldexp(num, exp);
+			return _internal::impl::ldexp_impl(num, exp);
 		}
 		else
 		{

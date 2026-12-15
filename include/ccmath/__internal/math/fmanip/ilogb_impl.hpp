@@ -10,11 +10,11 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/fmanip/frexp_impl.hpp"
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/fenv/host_fenv.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
+#include "../../predef/unlikely.hpp"
+#include "../../support/fenv/fenv_support.hpp"
+#include "../../support/fenv/host_fenv.hpp"
+#include "../../support/fp/fp_bits.hpp"
+#include "frexp_impl.hpp"
 
 #include <cerrno>
 #include <climits>
@@ -39,7 +39,7 @@ namespace ccm::_internal::impl
 	{
 #if defined(FP_ILOGBNAN)
 		return FP_ILOGBNAN;
-#elif defined(__MINGW32__)
+#elif defined(_MSC_VER) || defined(__MINGW32__)
 		return INT_MAX;
 #elif defined(__GLIBC__) && !(defined(__x86_64__) || defined(__i386__))
 		// glibc uses INT_MAX outside x86 (bits/fp-logb.h).

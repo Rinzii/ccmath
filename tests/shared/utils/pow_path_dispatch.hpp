@@ -23,7 +23,6 @@ namespace ccm::test::pow_path
 		generic_runtime,
 		generic_modeled_domain,
 		runtime_no_builtin,
-		runtime_simd,
 		runtime_builtin,
 	};
 
@@ -35,7 +34,6 @@ namespace ccm::test::pow_path
 		case validation_path::generic_runtime		: return "generic_runtime";
 		case validation_path::generic_modeled_domain: return "generic_modeled_domain";
 		case validation_path::runtime_no_builtin	: return "runtime_no_builtin";
-		case validation_path::runtime_simd			: return "runtime_simd";
 		case validation_path::runtime_builtin		: return "runtime_builtin";
 		}
 		return "unknown";
@@ -43,30 +41,31 @@ namespace ccm::test::pow_path
 
 	inline std::optional<validation_path> parse_path(std::string_view raw)
 	{
-		if (raw == "public" || raw == "public_default" || raw == "public_api_runtime")
+		if (raw == "public" || raw == "public_default")
 		{
 			return validation_path::public_default;
 		}
-		if (raw == "generic" || raw == "generic_runtime" || raw == "generic_pow_gen")
+
+		if (raw == "generic" || raw == "generic_runtime")
 		{
 			return validation_path::generic_runtime;
 		}
-		if (raw == "generic_modeled_domain" || raw == "generic_pow_gen_modeled_domain")
+
+		if (raw == "generic_modeled_domain")
 		{
 			return validation_path::generic_modeled_domain;
 		}
+
 		if (raw == "runtime_no_builtin")
 		{
 			return validation_path::runtime_no_builtin;
 		}
-		if (raw == "runtime_simd")
-		{
-			return validation_path::runtime_simd;
-		}
+
 		if (raw == "runtime_builtin")
 		{
 			return validation_path::runtime_builtin;
 		}
+
 		return std::nullopt;
 	}
 
@@ -90,7 +89,6 @@ namespace ccm::test::pow_path
 #else
 			return {false, "runtime_no_builtin requires CCMATH_TEST_DISABLE_RUNTIME_BUILTIN=ON at configure time"};
 #endif
-		case validation_path::runtime_simd: return {false, "runtime_simd requires runtime SIMD to be compiled in"};
 		case validation_path::runtime_builtin:
 			if constexpr (ccm::_internal::builtin::has_runtime_pow<T>)
 			{
@@ -122,7 +120,6 @@ namespace ccm::test::pow_path
 		case validation_path::generic_runtime:
 		case validation_path::generic_modeled_domain: return ccm::_internal::gen::pow_gen(ccm::test::runtime_value(base), ccm::test::runtime_value(exponent));
 		case validation_path::runtime_no_builtin	: return ccm::_internal::rt::pow_rt(ccm::test::runtime_value(base), ccm::test::runtime_value(exponent));
-		case validation_path::runtime_simd			: return ccm::_internal::gen::pow_gen(ccm::test::runtime_value(base), ccm::test::runtime_value(exponent));
 		case validation_path::runtime_builtin:
 			// pow_rt is only defined where has_runtime_pow<T> holds (GCC/Clang). On other
 			// toolchains this path reports unsupported via path_is_supported, but the switch must

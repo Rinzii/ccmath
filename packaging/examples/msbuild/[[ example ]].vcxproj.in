@@ -1,0 +1,45 @@
+{% set configurations = ["Debug", "Release"] %}
+{% set platforms = ["x64", "Win32", "ARM64"] %}
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+{% for configuration in configurations %}
+{% for platform in platforms %}
+    <ProjectConfiguration Include="[[ configuration ]]|[[ platform ]]">
+      <Configuration>[[ configuration ]]</Configuration>
+      <Platform>[[ platform ]]</Platform>
+    </ProjectConfiguration>
+{% endfor %}
+{% endfor %}
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{[[ example | guid ]]}</ProjectGuid>
+    <RootNamespace>[[ example ]]</RootNamespace>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+{% for configuration in configurations %}
+{% for platform in platforms %}
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='[[ configuration ]]|[[ platform ]]'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>$(DefaultPlatformToolset)</PlatformToolset>
+    <UseDebugLibraries>[[ 'true' if configuration == 'Debug' else 'false' ]]</UseDebugLibraries>
+  </PropertyGroup>
+{% endfor %}
+{% endfor %}
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="subprojects\ccmath\ccmath.props" />
+  </ImportGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(ProjectDir)common;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <ExceptionHandling>Sync</ExceptionHandling>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="[[ example ]].cpp" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

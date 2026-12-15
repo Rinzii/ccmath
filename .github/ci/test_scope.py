@@ -18,6 +18,7 @@ class ScopeTest(unittest.TestCase):
             (["tools/report.py", ".github/ci/required.py"], {"code", "codeql"}),
             ([".github/workflows/codeql.yml"], {"code", "codeql"}),
             ([".clang-tidy"], {"code", "lint"}),
+            (["tools/run_clang_tidy.sh"], {"code", "lint"}),
             (["docs/proofs/pow.md"], {"code", "proofs"}),
         ):
             with self.subTest(paths=paths):
@@ -31,7 +32,15 @@ class ScopeTest(unittest.TestCase):
         self.assertFalse(outputs["full"])
 
         for path in (
-            "CMakeLists.txt", "meson.build", "premake5.lua",
+            "CMakeLists.txt", "meson.build", "premake5.lua", "BUILD.bazel", "MODULE.bazel", "ccmath.bzl",
+            "packaging/library.json", "packaging/templates/meson/meson.build.in",
+            "packaging/examples/cmake/CMakeLists.txt.in", "packaging/test_generate_builds.py",
+            "ccmath.props", "pyproject.toml", "uv.lock", "packaging/pyproject.toml", "packaging/templates/msbuild/ccmath.props.in",
+            "packaging/ccmath_packaging/cli.py", "packaging/ccmath_packaging/library.py",
+            "packaging/registries/vcpkg/ports/ccmath/portfile.cmake.in",
+            "packaging/ccmath_packaging/generate_builds.py", "packaging/ccmath_packaging/prepare.py",
+            "packaging/ccmath_packaging/release.py", "packaging/ccmath_packaging/verify.py",
+            ".github/ci/quality-consumer-tools.sh", ".github/ci/quality-consumer/main.cpp",
             ".github/workflows/native.yml", ".github/workflows/ci-extended.yml", ".github/workflows/ci-rigorous.yml",
             ".github/ci/build-programs.sh",
         ):

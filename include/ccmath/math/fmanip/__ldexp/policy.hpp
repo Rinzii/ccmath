@@ -10,9 +10,9 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/policy/type_split.hpp"
-#include "ccmath/__internal/support/helpers/internal_ldexp.hpp"
-#include "ccmath/math/fmanip/__ldexp/builtin.hpp"
+#include "../../../__internal/math/fmanip/ldexp_impl.hpp"
+#include "../../../__internal/math/policy/type_split.hpp"
+#include "builtin.hpp"
 
 #include <type_traits>
 
@@ -29,7 +29,7 @@ namespace ccm::_internal::rt
 		}
 		else
 		{
-			return support::helpers::internal_ldexp(num, exp);
+			return _internal::impl::ldexp_impl(num, exp);
 		}
 	}
 

@@ -10,8 +10,8 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/fenv/host_fenv.hpp"
-#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
+#include "../fenv/host_fenv.hpp"
+#include "../fenv/rounding_mode.hpp"
 #include "fp_bits.hpp"
 
 #include <cstdint>

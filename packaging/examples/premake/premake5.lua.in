@@ -1,0 +1,13 @@
+include("subprojects/ccmath/premake5.lua")
+
+workspace "[[ example ]]"
+    configurations { "Release" }
+
+project "[[ example ]]"
+    kind "ConsoleApp"
+    language "C++"
+    cppdialect "C++[[ cpp_standard ]]"
+    targetdir "bin"
+    files { "[[ example ]].cpp", "common/**.hpp" }
+    includedirs { "common" }
+    ccmath.use()

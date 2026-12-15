@@ -15,15 +15,15 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/bits.hpp"
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/types/dyadic_float.hpp"
-#include "ccmath/__internal/types/sign.hpp"
-#include "ccmath/math/basic/__max/kernel.hpp"
-#include "ccmath/math/basic/__min/kernel.hpp"
+#include "../../../../math/basic/__max/kernel.hpp"
+#include "../../../../math/basic/__min/kernel.hpp"
+#include "../../../predef/unlikely.hpp"
+#include "../../../types/dyadic_float.hpp"
+#include "../../../types/sign.hpp"
+#include "../../bits.hpp"
+#include "../../fenv/fenv_support.hpp"
+#include "../../fenv/rounding_mode.hpp"
+#include "../fp_bits.hpp"
 
 #include <cerrno>
 #include <cstddef>

@@ -1,0 +1,7 @@
+module(
+    name = "ccmath",
+    version = "[[ version ]]",
+    bazel_compatibility = [">=8.4.0"],
+)
+
+bazel_dep(name = "rules_cc", version = "[[ bazel_rules_cc ]]")

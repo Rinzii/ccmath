@@ -13,17 +13,17 @@
 
 #pragma once
 
-#include "ccmath/__internal/config/errno_constants.hpp"
-#include "ccmath/__internal/predef/attributes/never_inline.hpp"
-#include "ccmath/__internal/support/fenv/host_fenv.hpp"
-#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "../../config/errno_constants.hpp"
+#include "../../predef/attributes/never_inline.hpp"
+#include "../is_constant_evaluated.hpp"
+#include "host_fenv.hpp"
+#include "rounding_mode.hpp"
 
 #include <cerrno>
 #include <cstdint>
 
 #if defined(_MSC_VER) && !defined(__clang__)
-	#include "ccmath/__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
+	#include "../../predef/compiler_suppression/msvc_compiler_suppression.hpp"
 CCM_DISABLE_MSVC_WARNING(4702) // 4702: unreachable code
 #endif
 

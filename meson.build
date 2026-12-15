@@ -1,19 +1,45 @@
-# CCMath secondary build (library consumption). CMake is the primary build system.
-# Regenerate generated files:
-#   cmake --build <build-dir> --target ccmath-generate-secondary-builds
-
-# BEGIN GENERATED LIBRARY MANIFEST
 project('ccmath', 'cpp',
   version: '0.4.0',
   meson_version: '>=1.0.0',
   default_options: ['cpp_std=c++17'],
 )
 
-# Regenerate this block:
-#   cmake --build <build-dir> --target ccmath-generate-secondary-builds
-#
-# Consumer usage:
-#   ccmath_dep = dependency('ccmath', fallback : ['ccmath', 'ccmath_dep'])
+ccmath_args = []
+if not get_option('enable_runtime_simd')
+    ccmath_args += '-DCCM_CONFIG_DISABLE_RUNTIME_SIMD'
+endif
+if get_option('disable_errno')
+    ccmath_args += '-DCCM_CONFIG_DISABLE_ERRNO'
+endif
+if get_option('disable_permissive_errno_constants')
+    ccmath_args += '-DCCM_CONFIG_DISABLE_PERMISSIVE_ERRNO_CONSTANTS'
+endif
+if get_option('disable_fenv')
+    ccmath_args += '-DCCM_CONFIG_DISABLE_FENV'
+endif
+if get_option('freestanding')
+    ccmath_args += '-DCCM_CONFIG_FREESTANDING'
+endif
+if get_option('disable_reduced_precision_powl')
+    ccmath_args += '-DCCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL'
+endif
+if get_option('disable_system_math')
+    ccmath_args += '-DCCM_CONFIG_DISABLE_SYSTEM_MATH'
+endif
+if get_option('enable_nonstandard_extensions')
+    ccmath_args += '-DCCM_CONFIG_NONSTANDARD_EXTENSIONS'
+endif
+if get_option('deterministic')
+    ccmath_args += '-DCCM_CONFIG_DETERMINISTIC'
+    if meson.get_compiler('cpp').get_id() != 'msvc'
+        ccmath_args += '-ffp-contract=off'
+    endif
+endif
 
-subdir('cmake/gen')
-# END GENERATED LIBRARY MANIFEST
+ccmath_inc = include_directories('include')
+ccmath_dep = declare_dependency(
+    include_directories : ccmath_inc,
+    compile_args : ccmath_args,
+    version : meson.project_version(),
+)
+meson.override_dependency('ccmath', ccmath_dep)

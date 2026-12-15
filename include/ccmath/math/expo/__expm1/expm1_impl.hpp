@@ -10,9 +10,9 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/expo/exp_double_impl.hpp"
-#include "ccmath/__internal/math/expo/exp_float_impl.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/math/expo/exp_double_impl.hpp"
+#include "../../../__internal/math/expo/exp_float_impl.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal

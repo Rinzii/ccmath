@@ -10,16 +10,17 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/expo/exp_double_impl.hpp"
-#include "ccmath/__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/bits.hpp"
-#include "ccmath/__internal/support/fp/range_result.hpp"
-#include "ccmath/__internal/support/helpers/exp_helpers.hpp"
-#include "ccmath/__internal/types/dyadic_float.hpp"
-#include "ccmath/__internal/types/fp_types.hpp"
-#include "ccmath/math/compare/__isnan/kernel.hpp"
-#include "ccmath/math/expo/__exp/exp_data.hpp"
+#include "../../../math/compare/__isnan/kernel.hpp"
+#include "../../predef/compiler_suppression/msvc_compiler_suppression.hpp"
+#include "../../predef/unlikely.hpp" // IWYU pragma: keep
+#include "../../support/bits.hpp"
+#include "../../support/fp/fp_bits.hpp"
+#include "../../support/fp/range_result.hpp"
+#include "../../types/dyadic_float.hpp"
+#include "../../types/fp_types.hpp"
+#include "exp_data.hpp"
+#include "exp_double_impl.hpp"
+#include "exp_helpers.hpp"
 
 #include <cstdint>
 #include <limits>
@@ -32,17 +33,17 @@ CCM_DISABLE_MSVC_WARNING(4056)
 namespace ccm::_internal::impl
 {
 
-	constexpr auto internal_exp_data_flt = _internal::exp_data<float>();
-	constexpr auto exp_inv_ln2_N_flt	 = internal_exp_data_flt.invln2_scaled;
-	constexpr auto exp_shift_flt		 = internal_exp_data_flt.shift;
-	constexpr auto exp_tab_flt			 = internal_exp_data_flt.tab;
-	constexpr auto exp_poly_scaled_flt	 = internal_exp_data_flt.poly_scaled;
-	constexpr auto k_exp_table_n_flt	 = (1 << _internal::k_exp_table_bits_flt);
+	inline constexpr auto internal_exp_data_flt = _internal::exp_data<float>();
+	constexpr auto exp_inv_ln2_N_flt			= internal_exp_data_flt.invln2_scaled;
+	constexpr auto exp_shift_flt				= internal_exp_data_flt.shift;
+	inline constexpr auto & exp_tab_flt			= internal_exp_data_flt.tab;
+	inline constexpr auto & exp_poly_scaled_flt = internal_exp_data_flt.poly_scaled;
+	constexpr auto k_exp_table_n_flt			= (1 << _internal::k_exp_table_bits_flt);
 
 	constexpr float exp_float_impl(float x)
 	{
 		float special{};
-		if (support::is_constant_evaluated() && support::helpers::constant_exp_special<false>(x, special))
+		if (support::is_constant_evaluated() && constant_exp_special<false>(x, special))
 		{
 			return special;
 		}
@@ -57,18 +58,17 @@ namespace ccm::_internal::impl
 		ccm::double_t result{};
 		ccm::double_t scale{};
 
-		const auto x_dbl_t			= static_cast<ccm::double_t>(x);
-		const std::uint32_t abs_top = support::top12_bits_of_float(x) & 0x7ff;
+		const support::fp::FPBits<float> bits{x};
 
-		if (CCM_UNLIKELY(abs_top >= support::top12_bits_of_float(88.0F)))
+		if (CCM_UNLIKELY(bits.abs().uintval() >= support::bit_cast<std::uint32_t>(88.0F)))
 		{
 			// |x| >= 88 or x is nan.
-			if (support::float_to_uint32(x) == support::float_to_uint32(-std::numeric_limits<float>::infinity()))
+			if (bits.is_inf() && bits.is_neg())
 			{
 				return 0.0F;
 			}
 
-			if (abs_top >= support::top12_bits_of_float(std::numeric_limits<float>::infinity()))
+			if (!bits.is_finite())
 			{
 				return x + x;
 			}
@@ -87,25 +87,25 @@ namespace ccm::_internal::impl
 		}
 
 		// x*N/Ln2 = k + r with r in [-1/2, 1/2] and int k.
-		scaled_input = exp_inv_ln2_N_flt * x_dbl_t;
+		scaled_input = exp_inv_ln2_N_flt * static_cast<ccm::double_t>(x);
 
 		/*
 		 * Round and convert z to int, the result is in [-150*N, 128*N] and
 		 * ideally ties-to-even rule is used, otherwise the magnitude of r
 		 * can be bigger which gives larger approximation error.
 		 */
-		expo	   = support::helpers::narrow_eval(scaled_input + exp_shift_flt); // Must be double
-		expo_int64 = support::double_to_uint64(expo);
+		expo	   = narrow_eval(scaled_input + exp_shift_flt); // Must be double
+		expo_int64 = support::bit_cast<std::uint64_t>(static_cast<double>(expo));
 		expo -= exp_shift_flt;
 		rem = scaled_input - expo;
 
 		// exp(x) = 2^(k/N) * 2^(r/N) ~= s * (C0*r^3 + C1*r^2 + C2*r + 1)
-		tmp = static_cast<std::uint64_t>(exp_tab_flt.at(expo_int64 % k_exp_table_n_flt));
+		tmp = static_cast<std::uint64_t>(exp_tab_flt[expo_int64 % k_exp_table_n_flt]);
 		tmp += (expo_int64 << (52 - k_exp_table_bits_flt));
-		scale		 = support::uint64_to_double(tmp);
-		scaled_input = exp_poly_scaled_flt.at(0) * rem + exp_poly_scaled_flt.at(1);
+		scale		 = support::bit_cast<double>(tmp);
+		scaled_input = exp_poly_scaled_flt[0] * rem + exp_poly_scaled_flt[1];
 		remSqr		 = rem * rem;
-		result		 = exp_poly_scaled_flt.at(2) * rem + 1.0F;
+		result		 = exp_poly_scaled_flt[2] * rem + 1.0F;
 		result		 = scaled_input * remSqr + result;
 		result		 = scale * result;
 
@@ -132,17 +132,16 @@ namespace ccm::_internal::impl
 		ccm::double_t result{};
 		ccm::double_t scale{};
 
-		const auto x_dbl_t			= static_cast<ccm::double_t>(x);
-		const std::uint32_t abs_top = support::top12_bits_of_float(x) & 0x7ff;
+		const support::fp::FPBits<float> bits{x};
 
-		if (CCM_UNLIKELY(abs_top >= support::top12_bits_of_float(88.0F)))
+		if (CCM_UNLIKELY(bits.abs().uintval() >= support::bit_cast<std::uint32_t>(88.0F)))
 		{
-			if (support::float_to_uint32(x) == support::float_to_uint32(-std::numeric_limits<float>::infinity()))
+			if (bits.is_inf() && bits.is_neg())
 			{
 				return -1.0F;
 			}
 
-			if (abs_top >= support::top12_bits_of_float(std::numeric_limits<float>::infinity()))
+			if (!bits.is_finite())
 			{
 				return x + x;
 			}
@@ -158,18 +157,18 @@ namespace ccm::_internal::impl
 			return support::fp::round_with_small_correction(-1.0F, types::Sign::POS);
 		}
 
-		scaled_input = exp_inv_ln2_N_flt * x_dbl_t;
-		expo		 = support::helpers::narrow_eval(scaled_input + exp_shift_flt);
-		expo_int64	 = support::double_to_uint64(expo);
+		scaled_input = exp_inv_ln2_N_flt * static_cast<ccm::double_t>(x);
+		expo		 = narrow_eval(scaled_input + exp_shift_flt);
+		expo_int64	 = support::bit_cast<std::uint64_t>(static_cast<double>(expo));
 		expo -= exp_shift_flt;
 		rem = scaled_input - expo;
 
-		tmp = static_cast<std::uint64_t>(exp_tab_flt.at(expo_int64 % k_exp_table_n_flt));
+		tmp = static_cast<std::uint64_t>(exp_tab_flt[expo_int64 % k_exp_table_n_flt]);
 		tmp += (expo_int64 << (52 - k_exp_table_bits_flt));
-		scale		 = support::uint64_to_double(tmp);
-		scaled_input = exp_poly_scaled_flt.at(0) * rem + exp_poly_scaled_flt.at(1);
+		scale		 = support::bit_cast<double>(tmp);
+		scaled_input = exp_poly_scaled_flt[0] * rem + exp_poly_scaled_flt[1];
 		remSqr		 = rem * rem;
-		result		 = exp_poly_scaled_flt.at(2) * rem + 1.0F;
+		result		 = exp_poly_scaled_flt[2] * rem + 1.0F;
 		result		 = scaled_input * remSqr + result;
 
 		return static_cast<float>(scale * result - 1.0);
@@ -178,7 +177,7 @@ namespace ccm::_internal::impl
 	constexpr float expm1_float_impl(float x)
 	{
 		float special{};
-		if (support::is_constant_evaluated() && support::helpers::constant_exp_special<true>(x, special))
+		if (support::is_constant_evaluated() && constant_exp_special<true>(x, special))
 		{
 			return special;
 		}

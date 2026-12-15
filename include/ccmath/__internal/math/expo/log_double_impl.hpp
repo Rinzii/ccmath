@@ -10,13 +10,13 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/expo/log_data.hpp"
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/bits.hpp"
-#include "ccmath/__internal/support/fp/range_result.hpp"
-#include "ccmath/__internal/types/fp_types.hpp"
+#include "../../predef/unlikely.hpp" // IWYU pragma: keep
+#include "../../support/bits.hpp"
+#include "../../support/fp/fp_bits.hpp"
+#include "../../support/fp/range_result.hpp"
+#include "../../types/fp_types.hpp"
+#include "log_data.hpp"
 
-#include <array>
 #include <cstdint>
 
 /// \cond CCMATH_INTERNAL
@@ -25,15 +25,15 @@ namespace ccm::_internal
 
 	namespace impl
 	{
-		constexpr auto internalLogDataDbl	= _internal::log_data<double>();
-		constexpr auto log_tab_values_dbl	= log_data<double>::tab;
-		constexpr auto log_tab2_values_dbl	= log_data<double>::tab2;
-		constexpr auto log_poly_values_dbl	= internalLogDataDbl.poly;
-		constexpr auto log_poly1_values_dbl = internalLogDataDbl.poly1;
-		constexpr auto log_ln2hi_value_dbl	= internalLogDataDbl.ln2hi;
-		constexpr auto log_ln2lo_value_dbl	= internalLogDataDbl.ln2lo;
-		constexpr auto k_logTableN_dbl		= (1 << _internal::k_logTableBitsDbl);
-		constexpr auto k_logTableOff_dbl	= 0x3fe6000000000000;
+		inline constexpr auto internalLogDataDbl	 = _internal::log_data<double>();
+		inline constexpr auto & log_tab_values_dbl	 = log_data<double>::tab;
+		inline constexpr auto & log_tab2_values_dbl	 = log_data<double>::tab2;
+		inline constexpr auto & log_poly_values_dbl	 = internalLogDataDbl.poly;
+		inline constexpr auto & log_poly1_values_dbl = internalLogDataDbl.poly1;
+		constexpr auto log_ln2hi_value_dbl			 = internalLogDataDbl.ln2hi;
+		constexpr auto log_ln2lo_value_dbl			 = internalLogDataDbl.ln2lo;
+		constexpr auto k_logTableN_dbl				 = (1 << _internal::k_logTableBitsDbl);
+		constexpr auto k_logTableOff_dbl			 = 0x3fe6000000000000;
 
 		constexpr double log_double_impl(double x)
 		{
@@ -41,17 +41,18 @@ namespace ccm::_internal
 			ccm::double_t result{};
 			ccm::double_t lowPart{};
 
-			std::uint64_t intX		= support::double_to_uint64(x);
-			const std::uint32_t top = support::top16_bits_of_double(x);
+			using Bits				  = support::fp::FPBits<double>;
+			constexpr auto min_normal = Bits::min_normal().uintval();
+			auto intX				  = support::bit_cast<std::uint64_t>(x);
 
-			constexpr std::uint64_t low	 = support::double_to_uint64(1.0 - 0x1p-4);
-			constexpr std::uint64_t high = support::double_to_uint64(1.0 + 0x1p-4);
+			constexpr std::uint64_t low	 = support::bit_cast<std::uint64_t>(1.0 - 0x1p-4);
+			constexpr std::uint64_t high = support::bit_cast<std::uint64_t>(1.0 + 0x1p-4);
 
 			// Handle special cases where input is close to 1.0
 			if (CCM_UNLIKELY(intX - low < high - low))
 			{
 				// Handle the case where x is exactly 1.0
-				if (CCM_UNLIKELY(intX == support::double_to_uint64(1.0)))
+				if (CCM_UNLIKELY(intX == support::bit_cast<std::uint64_t>(1.0)))
 				{
 					return 0;
 				}
@@ -79,15 +80,15 @@ namespace ccm::_internal
 			}
 
 			// Handle special cases for very small or very large inputs
-			if (CCM_UNLIKELY(top - 0x0010 >= 0x7ff0 - 0x0010))
+			if (CCM_UNLIKELY(intX - min_normal >= Bits::exponent_mask - min_normal))
 			{
-				if (intX == 0 || intX >= support::fp::FPBits<double>::exponent_mask)
+				if (intX == 0 || intX >= Bits::exponent_mask)
 				{
 					return support::fp::log_exceptional_result(x);
 				}
 
 				// x is subnormal, normalize it.
-				intX = support::double_to_uint64(x * 0x1p52);
+				intX = support::bit_cast<std::uint64_t>(x * 0x1p52);
 				intX -= 52ULL << 52;
 			}
 
@@ -104,15 +105,14 @@ namespace ccm::_internal
 			// NOLINTEND
 
 			const std::uint64_t intNorm		   = intX - (tmp & 0xfffULL << 52u); // Arithmetic shift
-			const ccm::double_t inverseCoeff   = log_tab_values_dbl.at(static_cast<unsigned long>(i)).invc;
-			const ccm::double_t logarithmCoeff = log_tab_values_dbl.at(static_cast<unsigned long>(i)).logc;
-			const ccm::double_t normVal		   = support::uint64_to_double(intNorm);
+			const ccm::double_t inverseCoeff   = log_tab_values_dbl[static_cast<unsigned long>(i)].invc;
+			const ccm::double_t logarithmCoeff = log_tab_values_dbl[static_cast<unsigned long>(i)].logc;
+			const ccm::double_t normVal		   = support::bit_cast<double>(intNorm);
 
 			// log(x) = log1p(normVal/c-1) + log(c) + expo*Ln2.
 			// r ~= z/c - 1, |r| < 1/(2*N)
 			const ccm::double_t rem =
-				(normVal - log_tab2_values_dbl.at(static_cast<unsigned long>(i)).chi - log_tab2_values_dbl.at(static_cast<unsigned long>(i)).clo) *
-				inverseCoeff;
+				(normVal - log_tab2_values_dbl[static_cast<unsigned long>(i)].chi - log_tab2_values_dbl[static_cast<unsigned long>(i)].clo) * inverseCoeff;
 			const auto scaleFactor = static_cast<ccm::double_t>(expo);
 
 			// hi + lo = r + log(c) + expo*Ln2.

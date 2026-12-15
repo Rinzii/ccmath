@@ -10,9 +10,9 @@
 
 #pragma once
 
-#include "ccmath/math/power/__pow/pow_impl.hpp"
-#include "ccmath/math/power/__pow/powf_impl.hpp"
-#include "ccmath/math/power/__pow/powl.hpp"
+#include "pow_impl.hpp"
+#include "powf_impl.hpp"
+#include "powl.hpp"
 
 #include <type_traits>
 

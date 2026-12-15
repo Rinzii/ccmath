@@ -16,7 +16,7 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/bits.hpp"
+#include "../__internal/support/bits.hpp"
 
 #include <type_traits>
 

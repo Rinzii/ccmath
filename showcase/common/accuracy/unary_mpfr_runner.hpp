@@ -10,7 +10,6 @@
 #include "oracle/mpfr_oracle_harness.hpp"
 
 #include <fstream>
-#include <functional>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -41,30 +40,6 @@ namespace ccm::showcase::accuracy
 		case unary_function::sin_fn : return sin_corpus();
 		}
 		return {};
-	}
-
-	inline auto mpfr_case_reference(unary_function fn, double x, mpfr_prec_t precision)
-	{
-		const auto rounding = ccm::test::oracle::current_mpfr_rounding_mode();
-
-		mpfr_t value;
-		mpfr_t result;
-		mpfr_init2(value, precision);
-		mpfr_init2(result, precision);
-		mpfr_set_d(value, x, rounding);
-		switch (fn)
-		{
-		case unary_function::sqrt_fn: mpfr_sqrt(result, value, rounding); break;
-		case unary_function::sin_fn : mpfr_sin(result, value, rounding); break;
-		}
-		const double out = mpfr_get_d(result, rounding);
-		mpfr_clear(value);
-		mpfr_clear(result);
-
-		return [out](double, auto...)
-		{
-			return out;
-		};
 	}
 
 	inline ccm::showcase::ccmath_path::path_support path_is_supported(unary_function fn, ccm::showcase::ccmath_path::path path)
@@ -113,7 +88,6 @@ namespace ccm::showcase::accuracy
 		for (const double input : cases)
 		{
 			ccm::test::oracle::unary_case<double> test_case{input, "showcase corpus"};
-			const auto reference = mpfr_case_reference(fn, input, precision);
 
 			ccm::test::oracle::evaluate_unary_mpfr_case(
 				test_case,
@@ -123,19 +97,17 @@ namespace ccm::showcase::accuracy
 				{
 					return invoke_ccmath_path(fn, path, value);
 				},
-				reference,
-				reference,
 				precision,
 				max_ulp,
 				0,
 				summary,
 				0,
-				"showcase mismatch",
 				&events);
 		}
 
-		std::cout << "accuracy function=" << fn_label << " backend=ccmath path=" << ccm::showcase::ccmath_path::name(path) << " cases=" << summary.case_count
-				  << " failures=" << summary.failure_count << " max_ulp=" << summary.max_observed_ulp << '\n';
+		std::cout << "accuracy function=" << fn_label << " backend=ccmath path=" << ccm::showcase::ccmath_path::name(path)
+				  << " independent=" << summary.independent_source << " cases=" << summary.case_count << " failures=" << summary.failure_count
+				  << " max_ulp=" << summary.max_observed_ulp << '\n';
 
 		if (output_path.has_value())
 		{
@@ -168,7 +140,6 @@ namespace ccm::showcase::accuracy
 		for (const double input : cases)
 		{
 			ccm::test::oracle::unary_case<double> test_case{input, "showcase corpus"};
-			const auto reference = mpfr_case_reference(fn, input, precision);
 
 			ccm::test::oracle::evaluate_unary_mpfr_case(
 				test_case,
@@ -184,19 +155,16 @@ namespace ccm::showcase::accuracy
 					}
 					return 0.0;
 				},
-				reference,
-				reference,
 				precision,
 				max_ulp,
 				0,
 				summary,
 				0,
-				"showcase mismatch",
 				&events);
 		}
 
-		std::cout << "accuracy function=" << fn_label << " backend=gcem cases=" << summary.case_count << " failures=" << summary.failure_count
-				  << " max_ulp=" << summary.max_observed_ulp << '\n';
+		std::cout << "accuracy function=" << fn_label << " backend=gcem independent=" << summary.independent_source << " cases=" << summary.case_count
+				  << " failures=" << summary.failure_count << " max_ulp=" << summary.max_observed_ulp << '\n';
 
 		if (output_path.has_value())
 		{

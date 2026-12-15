@@ -16,8 +16,8 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/cmath_result.hpp"
-#include "ccmath/math/compare/__isnan/kernel.hpp"
+#include "../../__internal/support/cmath_result.hpp"
+#include "../compare/__isnan/kernel.hpp"
 
 #include <type_traits>
 
@@ -73,44 +73,11 @@ namespace ccm
 	 * \param t Interpolation factor. Values outside [0, 1] extrapolate.
 	 * \return The value at t in the common floating-point type.
 	 */
-	template <typename T, typename U, typename V, _internal::support::enable_if_arithmetic_t<T, U, V> = true>
+	template <typename T, typename U, typename V>
 	constexpr auto lerp(T a, U b, V t) noexcept -> _internal::support::cmath_result_t<T, U, V>
 	{
 		using result_type = _internal::support::cmath_result_t<T, U, V>;
 		return lerp(static_cast<result_type>(a), static_cast<result_type>(b), static_cast<result_type>(t));
-	}
-
-	/**
-	 * \brief Interpolates using the original CCMath implementation.
-	 * \tparam T Arithmetic type of the arguments and result.
-	 * \param a Value at t = 0.
-	 * \param b Value at t = 1.
-	 * \param t Interpolation factor. Values outside [0, 1] extrapolate.
-	 * \return The value at t in the argument type.
-	 * \deprecated Use ccm::lerp instead.
-	 */
-	template <typename T>
-	[[maybe_unused]] [[deprecated(
-		"Do not use ccm::lerp_old it is only being kept as a fallback until ccm::lerp has been validated as conforming to std::lerp")]] constexpr T
-	old_lerp(T a, T b, T t) noexcept
-	{
-		if ((a <= 0 && b >= 0) || (a >= 0 && b <= 0))
-		{
-			return t * b + (1 - t) * a;
-		}
-
-		if (t == 1)
-		{
-			return b;
-		}
-
-		const T x = a + t * (b - a);
-		if ((t > 1) == (b > a))
-		{
-			return b < x ? x : b;
-		}
-
-		return x < b ? x : b;
 	}
 
 	/**

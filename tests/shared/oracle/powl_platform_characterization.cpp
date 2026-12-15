@@ -3,6 +3,7 @@
 #include "mpfr_pow_common.hpp"
 #include "utils/pow_path_dispatch.hpp"
 
+#include <array>
 #include <cmath>
 #include <fstream>
 #include <iostream>
@@ -24,25 +25,18 @@ namespace
 		std::string mpfr_skip_reason;
 		std::size_t oracle_case_count = 0;
 		std::uint64_t oracle_max_ulp  = 0;
+		std::size_t oracle_failures	  = 0;
 	};
 
 	// ReSharper disable once CppDFAConstantFunctionResult
 	std::string detect_powl_path()
 	{
-#if defined(CCMATH_HAS_CONSTEXPR_BUILTIN_POW)
-		if (ccm::_internal::builtin::has_constexpr_pow<long double>)
-		{
-			return "constexpr_builtin";
-		}
-#endif
-		if (ccm::_internal::builtin::has_runtime_pow<long double>)
-		{
-			return "runtime_builtin";
-		}
-#if defined(CCMATH_HAS_SIMD)
-		return "runtime_simd_or_generic";
-#else
+#if defined(CCM_CONFIG_DETERMINISTIC)
+		return "deterministic_double";
+#elif defined(CCM_CONFIG_ENFORCE_COMPILE_TIME_MATH)
 		return "generic_runtime";
+#else
+		return ccm::_internal::builtin::has_runtime_pow<long double> ? "runtime_builtin" : "generic_runtime";
 #endif
 	}
 
@@ -66,24 +60,31 @@ namespace
 		{
 			for (long double exponent : exponents)
 			{
-				const double base_d			  = static_cast<double>(base);
-				const double exp_d			  = static_cast<double>(exponent);
-				const long double actual	  = ccm::powl(base, exponent);
-				const double expected		  = ccm::test::oracle::mpfr_pow_reference(base_d, exp_d, 256, ccm::test::oracle::current_mpfr_rounding_mode());
-				const long double expected_ld = expected;
+				const double base_d		 = static_cast<double>(base);
+				const double exp_d		 = static_cast<double>(exponent);
+				const long double actual = ccm::powl(base, exponent);
+				const long double mpfr	 = ccm::test::oracle::mpfr_pow_reference(base_d, exp_d, 256, ccm::test::oracle::current_mpfr_rounding_mode());
+				const auto independent	 = ccm::test::oracle::independent_reference("pow", base, exponent, 0.0L, std::fegetround());
+				const auto vote			 = ccm::test::oracle::compare_references("powl", actual, mpfr, independent, base, exponent, 0.0L, std::fegetround());
+				++summary.case_count;
+				if (!vote.expected)
+				{
+					++summary.failure_count;
+					continue;
+				}
 
 				std::uint64_t distance = 0;
 				std::string notes;
-				const bool pass = ccm::test::oracle::oracle_match(actual, expected_ld, 4, distance, notes);
-				++summary.case_count;
+				const bool pass = ccm::test::oracle::oracle_match(actual, *vote.expected, 4, distance, notes);
 				if (distance >= summary.max_observed_ulp)
 				{
 					summary.max_observed_ulp = distance;
 					summary.worst_base		 = base;
 					summary.worst_exponent	 = exponent;
 					summary.worst_actual	 = actual;
-					summary.worst_expected	 = expected_ld;
+					summary.worst_expected	 = *vote.expected;
 				}
+
 				if (!pass)
 				{
 					++summary.failure_count;
@@ -94,6 +95,7 @@ namespace
 		report.mpfr_oracle_supported = true;
 		report.oracle_case_count	 = summary.case_count;
 		report.oracle_max_ulp		 = summary.max_observed_ulp;
+		report.oracle_failures		 = summary.failure_count;
 	}
 
 	void write_json(const std::string & path, const platform_report & report)
@@ -112,6 +114,7 @@ namespace
 		out << "  \"mpfr_skip_reason\": \"" << ccm::test::oracle::json_escape(report.mpfr_skip_reason) << "\",\n";
 		out << "  \"oracle_case_count\": " << report.oracle_case_count << ",\n";
 		out << "  \"oracle_max_ulp\": " << report.oracle_max_ulp << ",\n";
+		out << "  \"oracle_failures\": " << report.oracle_failures << ",\n";
 		out << "  \"configuration_name\": \"" << ccm::test::oracle::configuration_name() << "\",\n";
 		out << "  \"compiler\": \"" << ccm::test::oracle::json_escape(ccm::test::oracle::compiler_id()) << "\",\n";
 		out << "  \"platform\": \"" << ccm::test::oracle::platform_id() << "\",\n";
@@ -154,5 +157,5 @@ int main(int argc, char ** argv)
 	std::cout << "  json=" << json_output << '\n';
 
 	// ReSharper disable once CppDFAConstantConditions
-	return (report.mpfr_oracle_supported && report.oracle_max_ulp > 4) ? 1 : 0;
+	return (report.mpfr_oracle_supported && report.oracle_failures != 0) ? 1 : 0;
 }

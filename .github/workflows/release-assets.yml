@@ -33,38 +33,27 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: "0.11.30"
+
+      - name: Install build and consumer tools
+        run: bash .github/ci/quality-consumer-tools.sh
+
       - name: Build source archives and registry entries
         id: prepare
         env:
           CCMATH_RELEASE_VERSION: ${{ inputs.version }}
         run: |
-          python3 -B packaging/release.py -- "$CCMATH_RELEASE_VERSION" out/release
+          uv run --locked --no-dev ccmath release -- "$CCMATH_RELEASE_VERSION" out/release
           echo "version=${CCMATH_RELEASE_VERSION#v}" >> "$GITHUB_OUTPUT"
 
       - name: Check archive digests
         working-directory: out/release/assets
         run: sha256sum --check SHA256SUMS
 
-      - name: Install consumer build tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -yqq --no-install-recommends meson ninja-build
-
-          tools="$RUNNER_TEMP/ccmath-tools"
-          mkdir "$tools"
-
-          archive="$RUNNER_TEMP/premake.tar.gz"
-          curl --fail --location --retry 3 --output "$archive" https://github.com/premake/premake-core/releases/download/v5.0.0-beta8/premake-5.0.0-beta8-linux.tar.gz
-          echo "63edd3e7461eebdd45b500a3c7e8ad4e7a67d68f230010f9a97cbb71b4ec59c8  $archive" | sha256sum --check
-          tar -xf "$archive" -C "$tools" premake5
-
-          curl --fail --location --retry 3 --output "$tools/bazel" https://github.com/bazelbuild/bazel/releases/download/8.4.0/bazel-8.4.0-linux-x86_64
-          echo "43445203739a7fd4eb28abbbee8803f24998e6259cc618a3323fb32bd7fa4f30  $tools/bazel" | sha256sum --check
-          chmod +x "$tools/premake5" "$tools/bazel"
-          echo "$tools" >> "$GITHUB_PATH"
-
       - name: Build and run C++17 consumers
-        run: python3 -B packaging/verify.py out/release
+        run: uv run --locked --no-dev ccmath verify out/release
 
       - name: Save release assets
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

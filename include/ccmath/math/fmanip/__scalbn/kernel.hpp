@@ -10,9 +10,9 @@
 
 #pragma once
 
-#include "ccmath/math/fmanip/__scalbn/scalbn_double_impl.hpp"
-#include "ccmath/math/fmanip/__scalbn/scalbn_float_impl.hpp"
-#include "ccmath/math/fmanip/__scalbn/scalbn_ldouble_impl.hpp"
+#include "scalbn_double_impl.hpp"
+#include "scalbn_float_impl.hpp"
+#include "scalbn_ldouble_impl.hpp"
 
 #include <type_traits>
 

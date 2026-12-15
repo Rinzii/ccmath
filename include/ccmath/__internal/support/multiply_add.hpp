@@ -10,11 +10,14 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/fp/fma.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/__internal/types/double_double.hpp"
-#include "ccmath/math/basic/__fma/builtin.hpp"
+#include "../../math/basic/__fma/builtin.hpp"
+#include "../types/double_double.hpp"
+#include "fenv/rounding_mode.hpp"
+#include "fp/fma.hpp"
+#include "fp/fp_bits.hpp"
+#include "is_constant_evaluated.hpp"
 
+#include <limits>
 #include <type_traits>
 
 /// \cond CCMATH_INTERNAL
@@ -28,23 +31,41 @@ namespace ccm::_internal::support
 	{
 		static constexpr T call(T x, T y, T z)
 		{
-			if constexpr (builtin::has_runtime_fma<T>)
+			if (is_constant_evaluated())
 			{
-				if (!is_constant_evaluated())
-				{
-					return builtin::fma_rt(x, y, z);
-				}
-			}
-
-			if constexpr (std::is_same_v<T, double>)
-			{
-				if (is_constant_evaluated())
+				if constexpr (std::is_same_v<T, double>)
 				{
 					return types::exact_fma(x, y, z);
 				}
-			}
+				else
+				{
+					if constexpr (std::is_same_v<T, float> && fenv::configured_rounding_mode == CCM_FE_TONEAREST)
+					{
+						using Bits = fp::FPBits<float>;
+						if (Bits(x).is_finite() && Bits(y).is_finite() && Bits(z).is_finite())
+						{
+							// The binary32 product is exact in binary64. Round the sum to odd to preserve midpoint direction.
+							const double product = static_cast<double>(x) * static_cast<double>(y);
+							const double odd	 = types::add_round_to_odd(product, static_cast<double>(z));
+							const double mag	 = fp::FPBits<double>::abs_value(odd);
+							if (mag >= std::numeric_limits<float>::min() && mag <= std::numeric_limits<float>::max())
+							{
+								return static_cast<float>(odd);
+							}
+						}
+					}
 
-			return fp::generic_fma(x, y, z);
+					return fp::generic_fma(x, y, z);
+				}
+			}
+			else if constexpr (builtin::has_runtime_fma<T>)
+			{
+				return builtin::fma_rt(x, y, z);
+			}
+			else
+			{
+				return fp::generic_fma(x, y, z);
+			}
 		}
 	};
 

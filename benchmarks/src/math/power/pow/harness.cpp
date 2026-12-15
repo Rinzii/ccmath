@@ -8,6 +8,7 @@
 	#include "shared/external_libm.hpp"
 #endif
 
+#include <array>
 #include <functional>
 #include <iomanip>
 #include <iostream>

@@ -1,0 +1,16 @@
+{
+  "cpp_standard": 17,
+  "include_dir": "include",
+  "bazel_rules_cc": "0.2.30",
+  "options": {
+    "disable_runtime_simd": {"help": "Disable runtime SIMD", "inverse": "enable_runtime_simd", "inverse_help": "Enable runtime SIMD"},
+    "disable_errno": {"help": "Disable runtime errno writes"},
+    "disable_permissive_errno_constants": {"help": "Reject errno errors in constant expressions"},
+    "disable_fenv": {"help": "Disable host floating-point environment access"},
+    "freestanding": {"help": "Use freestanding headers"},
+    "disable_reduced_precision_powl": {"help": "Disable the double fallback for powl"},
+    "disable_system_math": {"help": "Disable MSVC system math"},
+    "enable_nonstandard_extensions": {"help": "Enable nonstandard overloads", "macro": "NONSTANDARD_EXTENSIONS"},
+    "deterministic": {"help": "Use deterministic math kernels", "cmake": "enable_deterministic", "non_msvc_flag": "-ffp-contract=off"}
+  }
+}

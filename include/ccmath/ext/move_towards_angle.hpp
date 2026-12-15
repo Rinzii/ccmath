@@ -16,8 +16,8 @@
 
 #pragma once
 
-#include "ccmath/ext/delta_angle.hpp"
-#include "ccmath/ext/move_towards.hpp"
+#include "delta_angle.hpp"
+#include "move_towards.hpp"
 
 #include <type_traits>
 

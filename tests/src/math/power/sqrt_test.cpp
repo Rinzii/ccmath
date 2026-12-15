@@ -13,10 +13,12 @@
 // NOLINTNEXTLINE
 
 #include "ccmath/ccmath.hpp"
+#include "utils/fenv_fixture.hpp"
 #include "utils/fp_matcher.hpp"
 
 #include <gtest/gtest.h>
 
+#include <cerrno>
 #include <cmath>
 #include <limits>
 
@@ -32,6 +34,62 @@ TEST(CcmathPowerTests, SqrtPreservesSignedZero)
 {
 	ccm::test::ExpectFpEq(ccm::sqrt(0.0), 0.0);
 	ccm::test::ExpectFpEq(ccm::sqrt(-0.0), -0.0);
+}
+
+TEST(CcmathPowerTests, SqrtRuntimeRounding)
+{
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+	for (const int mode : ccm::test::kCcmathRoundingModes)
+	{
+		const ccm::test::ScopedRoundingMode rounding(mode);
+		ASSERT_TRUE(rounding.active());
+		volatile float x  = 2.0F;
+		volatile double y = 2.0;
+		EXPECT_EQ(ccm::sqrtf(x), mode == FE_UPWARD ? 0x1.6a09e8p0F : 0x1.6a09e6p0F);
+		EXPECT_EQ(ccm::sqrt(y), mode == FE_UPWARD || mode == FE_TONEAREST ? 0x1.6a09e667f3bcdp0 : 0x1.6a09e667f3bccp0);
+	}
+}
+
+TEST(CcmathPowerTests, SqrtRuntimeSubnormals)
+{
+	volatile float x  = 0x1p-148F;
+	volatile double y = 0x1p-1074;
+	EXPECT_EQ(ccm::sqrtf(x), 0x1p-74F);
+	EXPECT_EQ(ccm::sqrt(y), 0x1p-537);
+}
+
+template <typename T>
+void CheckSqrtDomain()
+{
+	using Limits = std::numeric_limits<T>;
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+	const int saved_errno = errno;
+	for (volatile T x : {-T{0}, Limits::infinity(), -Limits::quiet_NaN(), -T{1}, -Limits::infinity()})
+	{
+		const bool invalid = x == -T{1} || x == -Limits::infinity();
+		ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+		errno			= 0;
+		volatile T root = ccm::sqrt(x);
+		const int error = errno;
+		const int flags = ccm::test::CurrentFenvExceptions();
+		ccm::test::ExpectFpEq<T>(root, invalid ? Limits::quiet_NaN() : x);
+		if constexpr (ccm::_internal::rt::has_simd_sqrt<T>)
+		{
+			using namespace ccm::_internal::support::fenv;
+			constexpr bool reports_errno = (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrno)) != 0;
+			EXPECT_EQ(error, invalid && reports_errno ? EDOM : 0);
+			EXPECT_EQ(flags & FE_INVALID, invalid ? FE_INVALID : 0);
+		}
+	}
+	errno = saved_errno;
+}
+
+TEST(CcmathPowerTests, SqrtRuntimeDomain)
+{
+	CheckSqrtDomain<float>();
+	CheckSqrtDomain<double>();
 }
 
 TEST(CcmathPowerTests, SqrtMatchesStdForPositiveDoubles)

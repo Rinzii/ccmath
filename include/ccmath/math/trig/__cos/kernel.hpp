@@ -10,8 +10,8 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/trig/sincos_double_impl.hpp"
-#include "ccmath/__internal/math/trig/sincos_float_impl.hpp"
+#include "../../../__internal/math/trig/sincos_double_impl.hpp"
+#include "../../../__internal/math/trig/sincos_float_impl.hpp"
 
 #include <type_traits>
 

@@ -15,22 +15,23 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/misc/gamma_data.hpp"
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/bits.hpp"
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/fenv/host_fenv.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/support/fp/nearest_integer.hpp"
-#include "ccmath/__internal/support/fp/range_result.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/__internal/support/multiply_add.hpp"
-#include "ccmath/__internal/types/double_double.hpp"
-#include "ccmath/math/nearest/__floor/kernel.hpp"
-#include "ccmath/math/nearest/__floor/policy.hpp"
+#include "../../../math/nearest/__floor/kernel.hpp"
+#include "../../../math/nearest/__floor/policy.hpp"
+#include "../../predef/unlikely.hpp"
+#include "../../support/bits.hpp"
+#include "../../support/fenv/fenv_support.hpp"
+#include "../../support/fenv/host_fenv.hpp"
+#include "../../support/fp/fp_bits.hpp"
+#include "../../support/fp/nearest_integer.hpp"
+#include "../../support/fp/range_result.hpp"
+#include "../../support/is_constant_evaluated.hpp"
+#include "../../support/multiply_add.hpp"
+#include "../../types/double_double.hpp"
+#include "gamma_data.hpp"
 
 #include <cerrno>
 #include <cstdint>
+#include <type_traits>
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::impl
@@ -53,8 +54,9 @@ namespace ccm::_internal::impl
 		template <const auto & Coefficients>
 		constexpr double gamma_polynomial(double d) noexcept
 		{
-			double value = Coefficients.back();
-			for (auto i = Coefficients.size() - 1; i > 0; --i)
+			constexpr auto last = std::extent_v<std::remove_reference_t<decltype(Coefficients)>> - 1;
+			double value		= Coefficients[last];
+			for (auto i = last; i > 0; --i)
 			{
 				value = support::multiply_add(d, value, Coefficients[i - 1]);
 			}

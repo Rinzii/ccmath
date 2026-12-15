@@ -15,25 +15,26 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/misc/gamma_data.hpp"
-#include "ccmath/__internal/math/misc/gamma_double_impl.hpp"
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/fenv/host_fenv.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/support/fp/range_result.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/basic/__fabs/kernel.hpp"
-#include "ccmath/math/basic/__fabs/policy.hpp"
-#include "ccmath/math/expo/__log/kernel.hpp"
-#include "ccmath/math/expo/__log1p/kernel.hpp"
-#include "ccmath/math/nearest/__floor/kernel.hpp"
-#include "ccmath/math/nearest/__floor/policy.hpp"
-#include "ccmath/math/numbers.hpp"
-#include "ccmath/math/trig/__sin/kernel.hpp"
+#include "../../../__internal/math/misc/gamma_data.hpp"
+#include "../../../__internal/math/misc/gamma_double_impl.hpp"
+#include "../../../__internal/predef/unlikely.hpp"
+#include "../../../__internal/support/fenv/fenv_support.hpp"
+#include "../../../__internal/support/fenv/host_fenv.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/fp/range_result.hpp"
+#include "../../../__internal/support/is_constant_evaluated.hpp"
+#include "../../basic/__fabs/kernel.hpp"
+#include "../../basic/__fabs/policy.hpp"
+#include "../../expo/__log/kernel.hpp"
+#include "../../expo/__log1p/kernel.hpp"
+#include "../../nearest/__floor/kernel.hpp"
+#include "../../nearest/__floor/policy.hpp"
+#include "../../numbers.hpp"
+#include "../../trig/__sin/kernel.hpp"
 
 #include <cerrno>
 #include <cstdint>
+#include <type_traits>
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::impl
@@ -75,8 +76,9 @@ namespace ccm::_internal::impl
 				return gen::log_gen(numerator / product.hi);
 			}
 
-			types::DoubleDouble f{data::k_gamma_double_coeffs.back(), data::k_gamma_double_coeffs_lo.back()};
-			for (auto i = data::k_gamma_double_coeffs.size() - 1; i > 0; --i)
+			constexpr auto last = std::extent_v<decltype(data::k_gamma_double_coeffs)> - 1;
+			types::DoubleDouble f{data::k_gamma_double_coeffs[last], data::k_gamma_double_coeffs_lo[last]};
+			for (auto i = last; i > 0; --i)
 			{
 				const auto term = detail::gamma_product(f, {reduced.offset, 0.0});
 				const auto sum	= types::two_sum(data::k_gamma_double_coeffs[i - 1], term.hi);
@@ -119,7 +121,8 @@ namespace ccm::_internal::impl
 			}
 
 			// Subtract before scaling so x * log(x) does not overflow prematurely.
-			return x * (gen::log_gen(x) - 1.0);
+			const double half = (x * 0.5) * (gen::log_gen(x) - 1.0);
+			return half >= 0x1p1023 ? fp_bits::max_normal().get_val() : half * 2.0;
 		}
 
 		if (CCM_UNLIKELY(xbits.is_zero() || detail::is_integer(x)))

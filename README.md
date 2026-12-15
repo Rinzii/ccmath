@@ -51,8 +51,10 @@ domain errors, and range errors.
 
 ## Quick start
 
+Copy [include/ccmath](include/ccmath) into your project. If the folder sits beside your source file, include it directly.
+
 ```cpp
-#include <ccmath/ccmath.hpp>
+#include "ccmath/ccmath.hpp"
 
 static_assert(ccm::sqrt(25.0) == 5.0);
 
@@ -62,38 +64,108 @@ double distance_from_origin(double x, double y)
 }
 ```
 
+The headers use relative paths. You can move or rename the folder without a configure step or compiler include flags.
+To keep the usual angle-bracket includes, add the parent directory to the include path.
+
+```sh
+c++ -std=c++17 -Iinclude -c main.cpp
+```
+
 ## Installation
 
 ### CMake
 
+After defining your executable, link CCMath from a local checkout.
+
 ```cmake
-include(FetchContent)
-
-FetchContent_Declare(
-    ccmath
-    GIT_REPOSITORY https://github.com/Rinzii/ccmath.git
-        GIT_TAG v0.3.0
-)
-
-FetchContent_MakeAvailable(ccmath)
-
+add_subdirectory(subprojects/ccmath)
 target_link_libraries(main PRIVATE ccmath::ccmath)
 ```
 
-### Other build systems
+To download a release during configuration, use FetchContent.
 
-See [Meson](meson.build) and [Premake](premake5.lua) for consumer integration. CCMath's tests and development tools use CMake.
+```cmake
+include(FetchContent)
+FetchContent_Declare(ccmath
+    GIT_REPOSITORY https://github.com/Rinzii/ccmath.git
+    GIT_TAG v0.4.0
+    GIT_SHALLOW TRUE
+)
+FetchContent_MakeAvailable(ccmath)
+target_link_libraries(main PRIVATE ccmath::ccmath)
+```
+
+### MSBuild
+
+Import the property sheet in your .vcxproj after Microsoft.Cpp.props.
+
+```xml
+<Import Project="subprojects\ccmath\ccmath.props" />
+```
+
+For deterministic math, set the property when building the project.
+
+```bat
+msbuild main.vcxproj /p:CCMATH_DETERMINISTIC=true
+```
+
+### Meson
+
+Add the local dependency in meson.build.
+
+```meson
+ccmath = subproject('ccmath').get_variable('ccmath_dep')
+executable('main', 'main.cpp', dependencies: ccmath)
+```
+
+### Premake
+
+Include the script once and call ccmath.use() in each project that uses CCMath.
+
+```lua
+include("subprojects/ccmath/premake5.lua")
+
+project "main"
+    ccmath.use()
+```
+
+### Bazel
+
+Point MODULE.bazel at your local copy.
+
+```python
+bazel_dep(name = "ccmath")
+bazel_dep(name = "rules_cc", version = "0.2.30")
+local_path_override(module_name = "ccmath", path = "subprojects/ccmath")
+```
+
+Use the ccmath helper in BUILD.bazel to apply compiler flags to cc_binary, cc_library, or cc_test.
+
+```starlark
+load("@ccmath//:ccmath.bzl", "ccmath")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+
+ccmath(cc_binary, name = "main", srcs = ["main.cpp"])
+```
+
+```sh
+bazel build --define ccmath_deterministic=true //:main
+```
+
+A direct dependency on @ccmath supplies the headers and preprocessor definitions only.
 
 ## Supported platforms
 
-### Native
+### Native and WebAssembly
 
-|               | x86-64 | ARM64 |
-|---------------|:------:|:-----:|
-| Windows       |   ✓    |   ✓   |
-| Ubuntu Linux  |   ✓    |   ✓   |
-| macOS         |   ✓    |   ✓   |
-| iOS Simulator |        |   ✓   |
+| Platform      | x86-64 | ARM64 | wasm32 | wasm64 |
+|---------------|:------:|:-----:|:------:|:------:|
+| Windows       |   ✓    |   ✓   |        |        |
+| Ubuntu Linux  |   ✓    |   ✓   |        |        |
+| macOS         |   ✓    |   ✓   |        |        |
+| iOS Simulator |        |   ✓   |        |        |
+| Emscripten    |        |       |   ✓    |   ✓    |
+| WASI          |        |       |   ✓    |        |
 
 ### QEMU
 
@@ -148,18 +220,18 @@ CCMath uses unit tests, oracle comparisons, and differential fuzzing to validate
 ## Cite this work
 
 If CCMath contributes to a project that leads to a scientific publication, please acknowledge this fact by citing
-[Ian Pike and CCMath contributors, "CCMath", version 0.3.0, 2026](https://github.com/Rinzii/ccmath/releases/tag/v0.3.0).
+[Ian Pike and CCMath contributors, "CCMath", version 0.4.0, 2026](https://github.com/Rinzii/ccmath/releases/tag/v0.4.0).
 
 <details>
 <summary>BibTeX</summary>
 
 ```bibtex
-@software{Pike_CCMath_0_3_0,
+@software{Pike_CCMath_0_4_0,
   author  = {Pike, Ian and {CCMath contributors}},
   title   = {{CCMath}},
-  version = {0.3.0},
+  version = {0.4.0},
   year    = {2026},
-  url     = {https://github.com/Rinzii/ccmath/releases/tag/v0.3.0}
+  url     = {https://github.com/Rinzii/ccmath/releases/tag/v0.4.0}
 }
 ```
 

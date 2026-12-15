@@ -1,0 +1,25 @@
+project('ccmath', 'cpp',
+  version: '[[ version ]]',
+  meson_version: '>=1.0.0',
+  default_options: ['cpp_std=c++[[ cpp_standard ]]'],
+)
+
+ccmath_args = []
+{% for option in options %}
+if [[ "not " if option.inverse else "" ]]get_option('[[ option.inverse or option.name ]]')
+    ccmath_args += '-DCCM_CONFIG_[[ option.definition ]]'
+{% if option.non_msvc_flag %}
+    if meson.get_compiler('cpp').get_id() != 'msvc'
+        ccmath_args += '[[ option.non_msvc_flag ]]'
+    endif
+{% endif %}
+endif
+{% endfor %}
+
+ccmath_inc = include_directories('[[ include_dir ]]')
+ccmath_dep = declare_dependency(
+    include_directories : ccmath_inc,
+    compile_args : ccmath_args,
+    version : meson.project_version(),
+)
+meson.override_dependency('ccmath', ccmath_dep)

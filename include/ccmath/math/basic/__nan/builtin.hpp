@@ -10,9 +10,11 @@
 
 #pragma once
 
+#include "../../../__internal/config/compiler/msvc.hpp"
+#include "../../../__internal/config/type_support.hpp"
 // ReSharper disable once CppUnusedIncludeDirective
-#include "ccmath/__internal/math/accel/builtins/builtin_helpers.hpp"
-#include "ccmath/__internal/support/always_false.hpp"
+#include "../../../__internal/math/accel/builtins/builtin_helpers.hpp"
+#include "../../../__internal/support/always_false.hpp"
 
 #include <type_traits>
 
@@ -25,7 +27,13 @@
 /// - NVIDIA HPC 26.3+
 
 #ifndef CCMATH_HAS_CONSTEXPR_BUILTIN_NAN
-	#if defined(__GNUC__) && !defined(__clang__) && !defined(__NVCOMPILER) && !defined(__EDG__) && __GNUC__ >= 5
+	#if defined(CCMATH_COMPILER_MSVC) && CCMATH_COMPILER_MSVC_VER >= 1927
+		#define CCMATH_HAS_CONSTEXPR_BUILTIN_NAN
+	#elif defined(__clang__) && defined(__has_constexpr_builtin)
+		#if __has_constexpr_builtin(__builtin_nanf) && __has_constexpr_builtin(__builtin_nan) && __has_constexpr_builtin(__builtin_nanl)
+			#define CCMATH_HAS_CONSTEXPR_BUILTIN_NAN
+		#endif
+	#elif defined(__GNUC__) && !defined(__clang__) && !defined(__NVCOMPILER) && !defined(__EDG__) && __GNUC__ >= 5
 		#define CCMATH_HAS_CONSTEXPR_BUILTIN_NAN
 	#elif defined(__NVCOMPILER) && (__NVCOMPILER_MAJOR__ > 26 || (__NVCOMPILER_MAJOR__ == 26 && __NVCOMPILER_MINOR__ >= 3))
 		#define CCMATH_HAS_CONSTEXPR_BUILTIN_NAN
@@ -47,7 +55,9 @@
 /// - EDG 6.5+ in GNU mode
 
 #ifndef CCMATH_HAS_BUILTIN_NAN
-	#if defined(__NVCOMPILER)
+	#if defined(CCMATH_HAS_CONSTEXPR_BUILTIN_NAN)
+		#define CCMATH_HAS_BUILTIN_NAN
+	#elif defined(__NVCOMPILER)
 		#if (__NVCOMPILER_MAJOR__ > 22 || (__NVCOMPILER_MAJOR__ == 22 && __NVCOMPILER_MINOR__ >= 7))
 			#define CCMATH_HAS_BUILTIN_NAN
 		#endif
@@ -56,7 +66,7 @@
 			#define CCMATH_HAS_BUILTIN_NAN
 		#endif
 	#elif defined(__clang__) && defined(__has_builtin)
-		#if __has_builtin(__builtin_nan)
+		#if __has_builtin(__builtin_nanf) && __has_builtin(__builtin_nan) && __has_builtin(__builtin_nanl)
 			#define CCMATH_HAS_BUILTIN_NAN
 		#endif
 	#elif defined(__GNUC__) && !defined(__clang__)
@@ -88,20 +98,25 @@ namespace ccm::_internal::builtin
 		false;
 #endif
 
+#ifdef CCMATH_HAS_BUILTIN_NAN
 	template <typename T>
-	constexpr auto nan_ct(const char * tag) -> std::enable_if_t<has_constexpr_nan<T>, T>
+	constexpr T nan_builtin()
 	{
 		if constexpr (std::is_same_v<T, float>)
 		{
-			return __builtin_nanf(tag);
+			return __builtin_nanf("");
 		}
 		else if constexpr (std::is_same_v<T, double>)
 		{
-			return __builtin_nan(tag);
+			return __builtin_nan("");
 		}
 		else if constexpr (std::is_same_v<T, long double>)
 		{
-			return __builtin_nanl(tag);
+	#ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT64
+			return static_cast<long double>(__builtin_nan(""));
+	#else
+			return __builtin_nanl("");
+	#endif
 		}
 		else
 		{
@@ -109,27 +124,21 @@ namespace ccm::_internal::builtin
 			return T{};
 		}
 	}
+#else
+	template <typename T>
+	constexpr T nan_builtin() = delete;
+#endif
 
 	template <typename T>
-	auto nan_rt(const char * tag) -> std::enable_if_t<has_runtime_nan<T>, T>
+	constexpr auto nan_ct() -> std::enable_if_t<has_constexpr_nan<T>, T>
 	{
-		if constexpr (std::is_same_v<T, float>)
-		{
-			return __builtin_nanf(tag);
-		}
-		else if constexpr (std::is_same_v<T, double>)
-		{
-			return __builtin_nan(tag);
-		}
-		else if constexpr (std::is_same_v<T, long double>)
-		{
-			return __builtin_nanl(tag);
-		}
-		else
-		{
-			static_assert(support::always_false<T>, "Unsupported type for nan");
-			return T{};
-		}
+		return nan_builtin<T>();
+	}
+
+	template <typename T>
+	auto nan_rt() -> std::enable_if_t<has_runtime_nan<T>, T>
+	{
+		return nan_builtin<T>();
 	}
 
 } // namespace ccm::_internal::builtin

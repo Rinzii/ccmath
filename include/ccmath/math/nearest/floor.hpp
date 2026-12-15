@@ -16,10 +16,10 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/nearest/__floor/builtin.hpp"
-#include "ccmath/math/nearest/__floor/kernel.hpp"
-#include "ccmath/math/nearest/__floor/policy.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__floor/builtin.hpp"
+#include "__floor/kernel.hpp"
+#include "__floor/policy.hpp"
 
 #include <type_traits>
 

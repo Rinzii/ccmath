@@ -10,17 +10,17 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/math/compare/__isinf/kernel.hpp"
-#include "ccmath/math/compare/__isnan/kernel.hpp"
+#include "../../../math/compare/__isinf/kernel.hpp"
+#include "../../../math/compare/__isnan/kernel.hpp"
+#include "../../predef/unlikely.hpp"
+#include "../../support/fp/fp_bits.hpp"
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::rt::detail
 {
 
 	template <typename T>
-	[[nodiscard]] inline T trunc_scalar(T num) noexcept
+	[[nodiscard]] T trunc_scalar(T num) noexcept
 	{
 		using FPBits_t	= support::fp::FPBits<T>;
 		using Storage_t = typename FPBits_t::storage_type;
@@ -55,7 +55,7 @@ namespace ccm::_internal::rt::detail
 	}
 
 	template <typename T>
-	[[nodiscard]] inline T floor_scalar(T num) noexcept
+	[[nodiscard]] T floor_scalar(T num) noexcept
 	{
 		if (gen::isinf_gen(num) || num == static_cast<T>(0) || gen::isnan_gen(num))
 		{
@@ -72,7 +72,7 @@ namespace ccm::_internal::rt::detail
 	}
 
 	template <typename T>
-	[[nodiscard]] inline T ceil_scalar(T num) noexcept
+	[[nodiscard]] T ceil_scalar(T num) noexcept
 	{
 		if (gen::isinf_gen(num) || num == static_cast<T>(0) || gen::isnan_gen(num))
 		{

@@ -10,5 +10,9 @@
 
 #pragma once
 
-#include "ccmath/__internal/config/arch/targets/aarch64.hpp"
-#include "ccmath/__internal/config/arch/targets/x86_64.hpp"
+#include "targets/arm.hpp"
+#include "targets/powerpc.hpp"
+#include "targets/riscv.hpp"
+#include "targets/s390x.hpp"
+#include "targets/wasm.hpp"
+#include "targets/x86.hpp"

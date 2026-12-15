@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "ccmath/__internal/support/integer_literals.hpp"
 #include "ccmath/__internal/support/math_support.hpp"
 #include "ccmath/__internal/types/big_int.hpp"
 
@@ -20,6 +21,7 @@
 #include <limits>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -804,17 +806,62 @@ TEST(CcmathInternalTypesTests, BigIntCrossWordConversion)
 	EXPECT_EQ(static_cast<std::uint32_t>(narrowed), 0x12345678U);
 }
 
+TEST(CcmathInternalTypesTests, BigIntConversionsAndBitOperations)
+{
+	namespace types	  = ccm::_internal::types;
+	namespace support = ccm::_internal::support;
+	using U			  = types::UInt<128>;
+	using S			  = types::Int<128>;
+	static_assert(std::is_same_v<types::make_integral_or_big_int_signed_t<U>, S>);
+	static_assert(std::is_same_v<types::make_integral_or_big_int_unsigned_t<S>, U>);
+	static_assert(std::is_same_v<types::make_integral_or_big_int_unsigned_t<int>, unsigned>);
+	static_assert(std::is_same_v<types::make_integral_or_big_int_signed_t<unsigned>, int>);
+
+	constexpr U one{1};
+	constexpr U high = one << 127;
+	static_assert(support::rotl(high, 1) == one);
+	static_assert(support::rotr(one, 129) == high);
+	static_assert(support::rotl(one, -1) == high);
+	static_assert(support::rotr(one, std::numeric_limits<int>::min()) == one);
+	static_assert(support::popcount(high | one) == 2);
+	static_assert(support::count_zeros(high | one) == 126);
+	static_assert(support::has_single_bit(high));
+	static_assert(!support::has_single_bit(high | one));
+	static_assert(support::first_leading_one(one) == 128);
+	static_assert(support::first_trailing_one(high) == 128);
+	static_assert(support::first_trailing_one(U{}) == 0);
+	static_assert(support::first_leading_zero(U::all_ones()) == 0);
+	static_assert(support::first_trailing_zero(U::all_ones()) == 0);
+	static_assert(support::rotl(static_cast<S>(high), 1) == S{1});
+}
+
+TEST(CcmathInternalTypesTests, IntegerLiteralWidthsAndPrefixes)
+{
+	using namespace ccm::_internal::support;
+	using U = ccm::_internal::types::UInt<256>;
+	static_assert(255_u8 == 255 && 65535_u16 == 65535);
+	static_assert(0xFFFF'FFFF_u32 == 0xFFFFFFFFU && 0x1'0000'0000_u64 == 0x100000000ULL);
+	static_assert(0x80000000'00000000'00000000_u96 == (1_u96 << 95));
+	static_assert(0X1'00000000'00000000_u128 == (1_u128 << 64));
+	static_assert(0B1010_u256 == 10_u256);
+	static_assert(18446744073709551617_u256 == (1_u256 << 64) + 1_u256);
+	static_assert(parse_bigint_internal<U>(std::string_view("0x1234", 4)) == 18_u256);
+	static_assert(parse_bigint_internal<U>(std::string_view("-420", 3)) == -42_u256);
+	static_assert(parse_bigint_internal<U>({}) == U{});
+	static_assert(parse_bigint<U>(nullptr) == U{});
+}
+
 TEST(CcmathInternalTypesTests, BigIntIntegralConversion)
 {
 	using UInt128x64 = ccm::_internal::types::BigInt<128, false, std::uint64_t>;
 	using UInt64x32	 = ccm::_internal::types::BigInt<64, false, std::uint32_t>;
 	using Int32		 = ccm::_internal::types::BigInt<32, true, std::uint32_t>;
 
-	constexpr UInt128x64 wide(std::array<std::uint64_t, 2>{0x1234ABCDU, 1U});
+	constexpr UInt128x64 wide({0x1234ABCDU, 1U});
 	static_assert(wide.to<std::uint16_t>() == 0xABCDU);
 	static_assert(wide.to<std::uint8_t>() == 0xCDU);
 
-	constexpr UInt64x32 words(std::array<std::uint32_t, 2>{0x12345678U, 0xFEDCBA98U});
+	constexpr UInt64x32 words({0x12345678U, 0xFEDCBA98U});
 	EXPECT_EQ(words.to<std::uint64_t>(), 0xFEDCBA9812345678ULL);
 
 	constexpr Int32 negative(-2);

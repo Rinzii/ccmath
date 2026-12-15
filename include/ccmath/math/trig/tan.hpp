@@ -16,11 +16,11 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/fp/range_result.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/trig/__tan/builtin.hpp"
-#include "ccmath/math/trig/__tan/kernel.hpp"
-#include "ccmath/math/trig/__tan/policy.hpp"
+#include "../../__internal/support/fp/range_result.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__tan/builtin.hpp"
+#include "__tan/kernel.hpp"
+#include "__tan/policy.hpp"
 
 #include <type_traits>
 

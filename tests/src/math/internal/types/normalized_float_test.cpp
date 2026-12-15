@@ -20,9 +20,9 @@ namespace
 {
 	using FPBits = ccm::_internal::support::fp::FPBits<float>;
 
-	constexpr ccm::_internal::support::fp::ExceptValues<float, 1> kFloatExcepts{{{
+	constexpr ccm::_internal::support::fp::ExceptValues<float, 1> kFloatExcepts{{
 		{0x3f800000U, 0x3f000000U, 0U, 0U, 0U},
-	}}};
+	}};
 } // namespace
 
 TEST(CcmathInternalTypesTests, NormalizedFloatMul2MatchesLdexp)

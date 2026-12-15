@@ -30,12 +30,34 @@ namespace
 	};
 
 	constexpr LgammaProbe kLgammaProbes[] = {
-		{0.125, 0x1.027c4cfd515bp+1},	 {0.5, 0x1.250d048e7a1bdp-1},	 {0.875, 0x1.5fad6139c1203p-4},	   {1.5, -0x1.eeb95b094c191p-4},
-		{2.5, 0x1.2383e809a67e8p-2},	 {3.75, 0x1.7c9ff21d3df69p+0},	 {4.5, 0x1.3a140a3a623cbp+1},	   {7.25, 0x1.c35701a50ff06p+2},
-		{10.0, 0x1.99a8921a7f7cfp+3},	 {12.5, 0x1.2bbfe32d3aa7fp+4},	 {20.0, 0x1.3ab8153363985p+5},	   {30.0, 0x1.1d07353917231p+6},
-		{50.0, 0x1.2121a930c6ec3p+7},	 {100.0, 0x1.67225b4879462p+8},	 {-0.25, 0x1.96ee685defb2dp+0},	   {-1.5, 0x1.b858151820f86p-1},
-		{-2.5, -0x1.ccbf9f5ed0f16p-5},	 {-3.25, -0x1.3f0df81ba05ep-1},	 {-10.5, -0x1.e4b670d05976ap+3},   {-15.25, -0x1.b1860b9f9cf35p+4},
-		{0x1p-20, 0x1.bb9d3ac403d14p+3}, {0x1p+4, 0x1.be636a63fd346p+4}, {0x1p+10, 0x1.7b747c92489cap+12}, {0x1p+20, 0x1.9b9d2fe521c68p+23},
+		{0.125, 0x1.027c4cfd515bp+1},
+		{0.5, 0x1.250d048e7a1bdp-1},
+		{0.875, 0x1.5fad6139c1203p-4},
+		{1.5, -0x1.eeb95b094c191p-4},
+		{2.5, 0x1.2383e809a67e8p-2},
+		{3.75, 0x1.7c9ff21d3df69p+0},
+		{4.5, 0x1.3a140a3a623cbp+1},
+		{7.25, 0x1.c35701a50ff06p+2},
+		{10.0, 0x1.99a8921a7f7cfp+3},
+		{12.5, 0x1.2bbfe32d3aa7fp+4},
+		{20.0, 0x1.3ab8153363985p+5},
+		{30.0, 0x1.1d07353917231p+6},
+		{50.0, 0x1.2121a930c6ec3p+7},
+		{100.0, 0x1.67225b4879462p+8},
+		{-0.25, 0x1.96ee685defb2dp+0},
+		{-1.5, 0x1.b858151820f86p-1},
+		{-2.5, -0x1.ccbf9f5ed0f16p-5},
+		{-3.25, -0x1.3f0df81ba05ep-1},
+		{-10.5, -0x1.e4b670d05976ap+3},
+		{-15.25, -0x1.b1860b9f9cf35p+4},
+		{0x1p-20, 0x1.bb9d3ac403d14p+3},
+		{0x1p+4, 0x1.be636a63fd346p+4},
+		{0x1p+10, 0x1.7b747c92489cap+12},
+		{0x1p+20, 0x1.9b9d2fe521c68p+23},
+		{-0x1.fffffffffffffp-1, 0x1.25e4f7b2737fap+5},
+		{-0x1.0000000000001p+0, 0x1.205966f2b4f12p+5},
+		{-0x1.921fb54442d18p+1, 0x1.fe5e672b2793ap-7},
+		{-0x1.3ffffffffffffp+3, 0x1.2dc1bce24822dp+4},
 	};
 
 	double PublicLgammaReference(const LgammaProbe & probe)
@@ -43,7 +65,7 @@ namespace
 #if defined(CCM_CONFIG_SYSTEM_MATH)
 		return std::lgamma(probe.input);
 #else
-		return ccm::_internal::builtin::has_runtime_lgamma<double> ? std::lgamma(probe.input) : probe.rounded;
+		return ccm::_internal::builtin::has_runtime_lgamma<double> && probe.input >= 0.0 ? std::lgamma(probe.input) : probe.rounded;
 #endif
 	}
 } // namespace
@@ -65,6 +87,21 @@ TEST(CcmathMiscTests, LgammaEdgeCases)
 	EXPECT_EQ(ccm::lgamma(-2.0), std::numeric_limits<double>::infinity());
 	EXPECT_EQ(ccm::lgamma(1.0), 0.0);
 	EXPECT_EQ(ccm::lgamma(2.0), 0.0);
+}
+
+TEST(CcmathMiscTests, LgammaLastFiniteInput)
+{
+	ccm::test::ForEachRoundingModeOrSkip(
+		[](int)
+		{
+			const volatile double x = 0x1.754d9278b51a7p1014;
+			ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+			const double value	 = ccm::_internal::lgamma_double(x);
+			const int exceptions = ccm::test::CurrentFenvExceptions();
+			EXPECT_GE(value, 0x1.ffffffffffffep1023);
+			EXPECT_LE(value, std::numeric_limits<double>::max());
+			EXPECT_EQ(exceptions & FE_OVERFLOW, 0);
+		});
 }
 
 TEST(CcmathMiscTests, LgammaGenericPoleErrors)

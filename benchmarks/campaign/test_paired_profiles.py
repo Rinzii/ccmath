@@ -1,5 +1,4 @@
 from collections import Counter, defaultdict
-import hashlib
 import itertools
 import json
 from pathlib import Path
@@ -18,25 +17,54 @@ ARM_PROVIDERS = {"ccmath_generic", "glibc_libm", "llvm_libc", "arm_libm"}
 
 
 class PairedProfilesTests(unittest.TestCase):
-    def test_all_binary64_workloads_match_the_shared_inputs(self):
-        digests = {}
-        for operation in sorted([*function_inputs.WORKLOADS, "pow"]):
-            digests[operation] = {f"{name}.pairs": hashlib.sha256(pairs.astype("<f8", copy=False).tobytes()).hexdigest()
-                                  for name, pairs in profiles.corpora(operation, "all")}
+    def test_schedule_uses_the_same_inputs_alone_and_in_the_full_study(self):
+        for operation in (*function_inputs.WORKLOADS, "pow"):
+            complete = dict(profiles.corpora(operation, "all"))
+            combined = []
+            for selection in ("common", "hard"):
+                with self.subTest(operation=operation, selection=selection):
+                    names = profiles.profile_names(operation, selection)
+                    plan = profiles.schedule(operation, names, 4)
+                    scheduled = {case[1] for _, cases in plan for case in cases}
+                    selected = dict(profiles.corpora(operation, selection))
+                    self.assertEqual(scheduled, selected.keys())
+                    combined.extend(selected)
+                    for name, pairs in selected.items():
+                        np.testing.assert_array_equal(pairs.view(np.uint64), complete[name].view(np.uint64), err_msg=name)
 
-        contents = json.dumps(digests, sort_keys=True).encode()
-        self.assertEqual(hashlib.sha256(contents).hexdigest(), "6da5fcf6b0b325cd34761444cf0509f5e95bdcd010eff45212e857dec4dddbfa")
+            self.assertCountEqual(combined, complete.keys())
 
-    def test_corpora_reproduce_the_binary64_study(self):
-        corpora = dict(profiles.corpora("pow", "all"))
-        self.assertEqual(len(corpora), 60)
-        digests = {name: hashlib.sha256(pairs.astype("<f8", copy=False).tobytes()).hexdigest()
-                   for name, pairs in corpora.items()}
-        self.assertEqual(hashlib.sha256(str(sorted(digests.items())).encode()).hexdigest(),
-                         "bb5c67f9de09675ffbb552e86737ac950b6f5f41721d5068d981ef1a2c5da2ee")
-        self.assertEqual([len(corpora[name]) for name in pow_inputs.HARD], [13292, 4096, 4096, 4400, 700])
-        self.assertEqual(set(dict(profiles.corpora("pow", "hard"))), set(pow_inputs.HARD))
-        self.assertEqual(set(dict(profiles.corpora("pow", "common"))), corpora.keys() - set(pow_inputs.HARD))
+    def test_pow_archive_mixes_and_fixed_exponents(self):
+        samples = dict(profiles.corpora("pow", "all"))
+        self.assertEqual(len(samples), 60)
+        self.assertEqual({name: len(samples[name]) for name in pow_inputs.HARD},
+                         {"difficult": 13292, "near_one": 4096, "subnormal": 4096, "ties": 4400, "midpoints": 700})
+        for mix, names in (("repository", ("stock", "wide", "large", "integers")),
+                           ("difficult", ("near_one", "subnormal", "ties", "midpoints"))):
+            np.testing.assert_array_equal(samples[mix], np.concatenate([samples[key] for key in names]))
+
+        for name, exponent in (("square", 2.0), ("sqrt", 0.5)):
+            np.testing.assert_array_equal(samples[name][:, 0], samples["stock"][:, 0])
+            np.testing.assert_array_equal(samples[name][:, 1], exponent)
+
+    def test_pow_random_mixtures(self):
+        samples = dict(profiles.corpora("pow", "common"))
+        for index in range(profiles.DATASETS):
+            with self.subTest(dataset=index):
+                ordinary, wide, large = np.split(samples[f"generic{index}"], (10000, 15000))
+                self.assertEqual(len(large), 5000)
+                self.assertTrue(((wide >= (2.0 ** -100, -8)) & (wide < (2.0 ** 101, 8))).all())
+                self.assertTrue(((large >= (1, 700)) & (large < (1.001, 5000))).all())
+                for group in (ordinary, samples[f"ordinary{index}"]):
+                    self.assertTrue(((group >= (0.25, -4)) & (group < (4, 4))).all())
+
+                for name, split in (("rare", (19600, 19800)), ("control", (10000, 15000))):
+                    exponents = samples[f"{name}{index}"][:, 1]
+                    self.assertEqual(len(exponents), 20000)
+                    random, squares, roots = np.split(exponents, split)
+                    self.assertFalse(np.isin(random, (0.5, 2.0)).any())
+                    np.testing.assert_array_equal(squares, 2.0)
+                    np.testing.assert_array_equal(roots, 0.5)
 
     def test_functions_mix_real_common_and_hard_inputs(self):
         for operation, (common, hard) in function_inputs.WORKLOADS.items():
@@ -47,10 +75,6 @@ class PairedProfilesTests(unittest.TestCase):
                 difficult = [samples[name] for name, _ in hard]
                 np.testing.assert_array_equal(samples["mix"], np.concatenate(ordinary))
                 np.testing.assert_array_equal(samples["difficult"], np.concatenate(difficult))
-                self.assertEqual(set(dict(profiles.corpora(operation, "hard"))),
-                                 set(profiles.profile_names(operation, "hard")))
-                self.assertEqual(set(dict(profiles.corpora(operation, "common"))),
-                                 samples.keys() - set(profiles.profile_names(operation, "hard")))
 
         samples = dict(profiles.corpora("sqrt", "common"))
         for name, breaks in (("rare", [19600, 19800]), ("control", [10000, 15000])):

@@ -77,6 +77,10 @@ namespace
 		{0xbff8652519a8b58aULL, 0xc06de00000000000ULL, {0xb6d7a6dd226e1be5ULL, 0xb6d7a6dd226e1be4ULL, 0xb6d7a6dd226e1be4ULL, 0xb6d7a6dd226e1be5ULL}},
 		{0xbffc8a7c01dee76eULL, 0x4074700000000000ULL, {0xd1005d3d0c963798ULL, 0xd1005d3d0c963798ULL, 0xd1005d3d0c963798ULL, 0xd1005d3d0c963799ULL}},
 		{0x4173b2e892108fcaULL, 0x4037000000000000ULL, {0x62dde05268d268ebULL, 0x62dde05268d268ebULL, 0x62dde05268d268ecULL, 0x62dde05268d268ebULL}},
+		{0x3f70000000000001ULL, 0x4050000000000000ULL, {0x1ff0000000000040ULL, 0x1ff0000000000040ULL, 0x1ff0000000000041ULL, 0x1ff0000000000040ULL}},
+		{0xc06fffffffffffffULL, 0xc04f800000000000ULL, {0xa070000000000020ULL, 0xa07000000000001fULL, 0xa07000000000001fULL, 0xa070000000000020ULL}},
+		{0x406fffffffffffffULL, 0xc050000000000000ULL, {0x1ff0000000000020ULL, 0x1ff0000000000020ULL, 0x1ff0000000000021ULL, 0x1ff0000000000020ULL}},
+		{0xbf70000000000001ULL, 0x4050400000000000ULL, {0x9f70000000000041ULL, 0x9f70000000000041ULL, 0x9f70000000000041ULL, 0x9f70000000000042ULL}},
 
 		{0xb298000000000000ULL, 0x4014000000000000ULL, {0x800000000000007aULL, 0x8000000000000079ULL, 0x8000000000000079ULL, 0x800000000000007aULL}},
 		{0x2559000000000000ULL, 0x4004000000000000ULL, {0x61a, 0x61a, 0x61b, 0x61a}},
@@ -263,6 +267,21 @@ TEST(CcmathPowCorrectRounding, ScaledMantissaAtSubnormalMidpoints)
 	}
 }
 
+TEST(CcmathPowCorrectRounding, ReciprocalRootNeighboringEstimates)
+{
+	using ccm::_internal::gen::impl::internal::impl::pow_int_detail::round_small_dyadic;
+	constexpr std::uint64_t mantissa = std::uint64_t{1} << 52;
+	for (const int mode : kModes)
+	{
+		const auto expected = mode == FE_UPWARD || mode == FE_TONEAREST ? 0x3fe6a09e667f3bcdULL : 0x3fe6a09e667f3bccULL;
+		for (const auto estimate : {from_bits(expected - 1), from_bits(expected + 1), 0.5, 1.0})
+		{
+			const double rounded = round_small_dyadic<1, 2>(mantissa, 1, -1, 2, estimate, mode);
+			EXPECT_EQ(to_bits(rounded), expected);
+		}
+	}
+}
+
 TEST(CcmathPowCorrectRounding, ExactFractionalPowersAllModes)
 {
 	struct Case
@@ -379,10 +398,42 @@ TEST(CcmathPowCorrectRounding, FastPathTinyReducedArgumentDoesNotRaiseUnderflow)
 static_assert(ccm::_internal::gen::pow_gen<double>(-0x1.8652519a8b58ap+0, -239.0) == -0x1.7a6dd226e1be5p-146);
 static_assert(ccm::_internal::gen::pow_gen<double>(-0x1.c8a7c01dee76ep+0, 327.0) == -0x1.05d3d0c963798p+273);
 static_assert(ccm::_internal::gen::pow_gen<double>(0x1.0000000000001p+0, -0.25) == 1.0);
+static_assert(ccm::_internal::gen::pow_gen<double>(0x1.0000000000001p+0, 0x1p+50) == 0x1.48b5e3c3e8186p+0);
+static_assert(ccm::_internal::gen::pow_gen<double>(-1.1, -13.0) == -0x1.289dc777240b3p-2);
+static_assert(ccm::_internal::gen::pow_gen<double>(-1.1, -128.0) == 0x1.51b03d42021bep-18);
+static_assert(ccm::_internal::gen::pow_gen<double>(1.1, 128.0) == 0x1.84250fae3130ap+17);
+static_assert(ccm::_internal::gen::pow_gen<double>(3.0, 33.0) == 0x1.3bfefa65abb83p+52);
+static_assert(ccm::_internal::gen::pow_gen<double>(3.0, 34.0) == 0x1.d9fe779881944p+53);
+static_assert(ccm::_internal::gen::pow_gen<double>(0x1.ffffffcp+26, 3.0) == 0x1.ffffff4000001p+80);
+static_assert(ccm::_internal::gen::pow_gen<double>(0x1.0000002p+27, 3.0) == 0x1.0000006000001p+81);
+static_assert(ccm::_internal::gen::pow_gen<double>(1.1, -127.5) == 0x1.622bada3652c2p-18);
+static_assert(ccm::_internal::gen::pow_gen<double>(1.1, 128.5) == 0x1.9716f497b34b0p+17);
+static_assert(ccm::_internal::gen::pow_gen<double>(0x1.0000000000001p+0, 9.5) == 0x1.000000000000ap+0);
+static_assert(ccm::_internal::gen::pow_gen<double>(0x1.0000000000001p+2, 9.5) == 0x1.000000000000ap+19);
+static_assert(ccm::_internal::gen::pow_gen<double>(0x1.fffffffffffffp-1, -13.0) == 0x1.0000000000007p+0);
+static_assert(ccm::_internal::gen::pow_gen<double>(2.0, -0.5) == 0x1.6a09e667f3bcdp-1);
+static_assert(ccm::_internal::gen::pow_gen<double>(0x1.8p-1073, -0.5) == 0x1.279a74590331cp+536);
+static_assert(ccm::_internal::gen::pow_gen<double>(0x1.fffffffffffffp+1023, -0.5) == 0x1p-512);
+static_assert(ccm::_internal::gen::pow_gen<double>(0x1p-1074, 0.5) == 0x1p-537);
+static_assert(ccm::_internal::gen::pow_gen<double>(0x1.fffffffffffffp+1023, 0.5) == 0x1.fffffffffffffp+511);
+static_assert(ccm::_internal::gen::pow_gen<double>(0x1.01fffffffffffp+0, 1.125) == 0x1.024047d62732ep+0);
+static_assert(ccm::_internal::gen::pow_gen<double>(0x1.02p+0, 1.125) == 0x1.024047d62732fp+0);
+static_assert(ccm::_internal::gen::pow_gen<double>(0x1p-1074, -0.125) == 0x1.306fe0a31b715p+134);
+static_assert(ccm::_internal::gen::pow_gen<double>(1.234, 512.0) == 0x1.3da7103784916p+155);
+static_assert(ccm::_internal::gen::pow_gen<double>(1.007, 259.5) == 0x1.8722c4a711365p+2);
+
+static_assert(ccm::_internal::gen::pow_gen<float>(1.234F, 1.237F) == 0x1.4c0b7ep+0F);
+static_assert(ccm::_internal::gen::pow_gen<float>(0x1p-149F, 0.5F) == 0x1.6a09e6p-75F);
+static_assert(ccm::_internal::gen::pow_gen<float>(-1.5F, 23.0F) == -0x1.5eb5eep+13F);
+static_assert(ccm::_internal::gen::pow_gen<float>(1.75F, 24.0F) == 0x1.4c5728p+19F);
+static_assert(ccm::_internal::gen::pow_gen<float>(1.25F, 129.0F / 128.0F) == 0x1.408efp+0F);
+
 static_assert(ccm::pow(0x1.ffffffffffffap-1, -0x1.5555555555553p-3) == 0x1.0000000000001p+0);
 static_assert(ccm::pow(2.0, 0x1.71547652b82fep-53) == 0x1.0000000000001p+0);
 
 #ifdef CCMATH_HAS_PERMISSIVE_ERRNO_CONSTANTS
+static_assert(ccm::_internal::gen::pow_gen<float>(1.5F, -239.5F) == 0x1.dep-141F);
+static_assert(ccm::_internal::support::fp::FPBits<float>{ccm::_internal::gen::pow_gen<float>(1.5F, 229.5F)}.is_inf());
 static_assert(ccm::_internal::gen::pow_gen<double>(0x1.fffffffffffffp-74, 14.0) == 0x0.ffffffffffff9p-1022);
 static_assert(ccm::_internal::support::fp::FPBits<double>{ccm::_internal::gen::pow_gen<double>(-0x1p-215, 5.0)}.uintval() == 0x8000000000000000ULL);
 static_assert(ccm::_internal::gen::pow_gen<double>(0x1.8p-214, 5.0) == 0x0.000000000007ap-1022);

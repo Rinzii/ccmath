@@ -10,11 +10,11 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/misc/gamma_double_impl.hpp"
-#include "ccmath/__internal/support/helpers/internal_ldexp.hpp"
-#include "ccmath/math/misc/__gamma/gamma_float_impl.hpp"
-#include "ccmath/math/nearest/__trunc/kernel.hpp"
-#include "ccmath/math/numbers.hpp"
+#include "../../../__internal/math/fmanip/ldexp_impl.hpp"
+#include "../../../__internal/math/misc/gamma_double_impl.hpp"
+#include "../../nearest/__trunc/kernel.hpp"
+#include "../../numbers.hpp"
+#include "gamma_float_impl.hpp"
 
 #include <limits>
 
@@ -95,7 +95,7 @@ namespace ccm::_internal
 				}
 
 				// Scale back once so the recurrence never divides a rounded subnormal.
-				const T result = support::helpers::constexpr_ldexp(value, -1024);
+				const T result = _internal::impl::ldexp_impl(value, -1024);
 				if (support::fp::FPBits<T>(result).is_subnormal())
 				{
 					support::fenv::set_errno_if_required(ERANGE);

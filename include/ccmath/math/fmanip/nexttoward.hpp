@@ -16,10 +16,10 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/fmanip/__nextafter/kernel.hpp"
-#include "ccmath/math/fmanip/__nexttoward/builtin.hpp"
-#include "ccmath/math/fmanip/__nexttoward/policy.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__nextafter/kernel.hpp"
+#include "__nexttoward/builtin.hpp"
+#include "__nexttoward/policy.hpp"
 
 #include <type_traits>
 

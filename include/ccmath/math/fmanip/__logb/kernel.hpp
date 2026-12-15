@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "ccmath/math/fmanip/__logb/logb_impl.hpp"
+#include "logb_impl.hpp"
 
 #include <type_traits>
 

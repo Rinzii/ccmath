@@ -10,7 +10,7 @@
 
 #pragma once
 
-#if defined(__linux) || defined(__linux__)
+#if (defined(__linux) || defined(__linux__)) && !defined(__ANDROID__)
 
 	// Check that what we plan to define is not already defined
 	#ifdef CCM_TARGET_PLATFORM_LINUX

@@ -12,7 +12,6 @@
 
 #pragma once
 
-#include <array>
 #include <cstddef>
 #include <type_traits>
 
@@ -41,7 +40,7 @@ namespace ccm::_internal
 			double logc;
 		};
 
-		static constexpr std::array<TabEntry, 1 << k_log2TableBitsFlt> tab = {
+		static constexpr TabEntry tab[1 << k_log2TableBitsFlt] = {
 			TabEntry{0x1.661ec79f8f3bep+0, -0x1.efec65b963019p-2},
 			TabEntry{0x1.571ed4aaf883dp+0, -0x1.b0b6832d4fca4p-2},
 			TabEntry{0x1.49539f0f010bp+0, -0x1.7418b0a1fb77bp-2},
@@ -60,13 +59,12 @@ namespace ccm::_internal
 			TabEntry{0x1.767dcf5534862p-1, 0x1.ce0a44eb17bccp-2},
 		};
 
-		std::array<double, k_log2PolyOrderFlt> poly{{
+		double poly[k_log2PolyOrderFlt]{
 			-0x1.712b6f70a7e4dp-2,
 			0x1.ecabf496832ep-2,
 			-0x1.715479ffae3dep-1,
 			0x1.715475f35c8b8p0,
-
-		}};
+		};
 	};
 
 	template <>
@@ -79,7 +77,7 @@ namespace ccm::_internal
 		// relative error: 0x1.a72c2bf8p-58
 		// abs error: 0x1.67a552c8p-66
 		// in -0x1.f45p-8 0x1.f45p-8
-		std::array<double, k_log2PolyOrderDbl - 1> poly{
+		double poly[k_log2PolyOrderDbl - 1]{
 			-0x1.71547652b8339p-1,
 			0x1.ec709dc3a04bep-2,
 			-0x1.7154764702ffbp-2,
@@ -90,7 +88,7 @@ namespace ccm::_internal
 
 		// relative error: 0x1.2fad8188p-63
 		// in -0x1.5b51p-5 0x1.6ab2p-5
-		std::array<double, k_log2Poly1OrderDbl - 1> poly1{
+		double poly1[k_log2Poly1OrderDbl - 1]{
 			-0x1.71547652b82fep-1,
 			0x1.ec709dc3a03f7p-2,
 			-0x1.71547652b7c3fp-2,
@@ -109,7 +107,7 @@ namespace ccm::_internal
 			double logc;
 		};
 
-		static constexpr std::array<TabEntry, 1 << k_log2TableBitsDbl> tab = {
+		static constexpr TabEntry tab[1 << k_log2TableBitsDbl] = {
 			TabEntry{0x1.724286bb1acf8p+0, -0x1.1095feecdb000p-1}, TabEntry{0x1.6e1f766d2cca1p+0, -0x1.08494bd76d000p-1},
 			TabEntry{0x1.6a13d0e30d48ap+0, -0x1.00143aee8f800p-1}, TabEntry{0x1.661ec32d06c85p+0, -0x1.efec5360b4000p-2},
 			TabEntry{0x1.623fa951198f8p+0, -0x1.dfdd91ab7e000p-2}, TabEntry{0x1.5e75ba4cf026cp+0, -0x1.cffae0cc79000p-2},
@@ -150,7 +148,7 @@ namespace ccm::_internal
 			double clo;
 		};
 
-		static constexpr std::array<Tab2Entry, 1 << k_log2TableBitsDbl> tab2 = {
+		static constexpr Tab2Entry tab2[1 << k_log2TableBitsDbl] = {
 			Tab2Entry{0x1.6200012b90a8ep-1, 0x1.904ab0644b605p-55},	 Tab2Entry{0x1.66000045734a6p-1, 0x1.1ff9bea62f7a9p-57},
 			Tab2Entry{0x1.69fffc325f2c5p-1, 0x1.27ecfcb3c90bap-55},	 Tab2Entry{0x1.6e00038b95a04p-1, 0x1.8ff8856739326p-55},
 			Tab2Entry{0x1.71fffe09994e3p-1, 0x1.afd40275f82b1p-55},	 Tab2Entry{0x1.7600015590e1p-1, -0x1.2fd75b4238341p-56},

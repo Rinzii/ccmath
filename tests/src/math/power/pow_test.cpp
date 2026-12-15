@@ -11,6 +11,7 @@
 #include "ccmath/__internal/support/bits.hpp"
 #include "ccmath/ccmath.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
+#include "ccmath/math/power/__pow/pow_impl.hpp"
 #include "pow_rounding.hpp"
 #include "utils/conformance_suite.hpp"
 #include "utils/fenv_fixture.hpp"
@@ -67,6 +68,17 @@ TEST(CcmathPowerTests, PowFloatingOverloadsAreConstexpr)
 	EXPECT_EQ(ccm::pow(2.0, 3.0), 8.0);
 	EXPECT_EQ(ccm::powl(2.0L, 3.0L), 8.0L);
 #endif
+}
+
+TEST(CcmathPowerTests, PowQuinticCoefficientOrder)
+{
+	using ccm::_internal::gen::impl::internal::impl::pow_quintic;
+	static_assert(pow_quintic(2.0, 4.0, {1, 2, 3, 4, 5, 6}) == 321.0);
+	static_assert(pow_quintic<1>(-2.0, 4.0, {91, 1, 2, 3, 4, 5, 6}) == -135.0);
+
+	const double x = runtime_value(-2.0);
+	EXPECT_EQ(pow_quintic(x, x * x, {1, 2, 3, 4, 5, 6}), -135.0);
+	EXPECT_EQ(pow_quintic<1>(x, x * x, {91, 1, 2, 3, 4, 5, 6}), -135.0);
 }
 
 #ifdef CCM_CONFIG_DISABLE_ERRNO

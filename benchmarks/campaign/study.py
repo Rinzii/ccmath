@@ -37,7 +37,7 @@ def build(compiler, destination, suites, cmake_args, comparisons, function=None)
         "-DCMAKE_CXX_FLAGS_RELEASE=-O3 -g -DNDEBUG", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
         f"-DCMAKE_CXX_COMPILER={compiler}", "-DCCMATH_BUILD_EXAMPLES=OFF",
         "-DCCMATH_BUILD_TESTS=OFF", "-DCCMATH_BUILD_BENCHMARKS=ON",
-        *cmake_args, "-DCCM_BENCH_ALL=OFF", "-DCCM_BENCH_BASIC=OFF", "-DCCM_BENCH_COMPARE=OFF", "-DCCM_BENCH_NEAREST=OFF",
+        *cmake_args, "-DCCM_BENCH_ALL=OFF", "-DCCM_BENCH_BASIC=OFF", "-DCCM_BENCH_NEAREST=OFF",
         f"-DCCM_BENCH_POWER={'ON' if 'pow' in suites else 'OFF'}", f"-DCCM_BENCH_STANDARD_CAMPAIGN={'ON' if 'standard' in suites else 'OFF'}",
         f"-DCCM_BENCHMARK_FUNCTION={function or ''}", f"-DCCM_BENCHMARK_COMPARISONS={'ON' if comparisons else 'OFF'}")
     run("cmake", "--build", destination, "--parallel", "--target",

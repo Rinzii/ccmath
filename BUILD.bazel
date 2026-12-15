@@ -1,0 +1,12 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load(":ccmath.bzl", "declare_ccmath_options")
+
+CCMATH_DEFINES = declare_ccmath_options()
+
+cc_library(
+    name = "ccmath",
+    hdrs = glob(["include/ccmath/**/*.hpp"]),
+    strip_include_prefix = "include",
+    defines = CCMATH_DEFINES,
+    visibility = ["//visibility:public"],
+)

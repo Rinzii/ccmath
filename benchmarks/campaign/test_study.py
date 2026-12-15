@@ -15,7 +15,7 @@ class StudyBuild(unittest.TestCase):
                 build("clang++", Path("build"), suites, ["-DCCM_BENCH_ALL=ON", "-DCCM_BENCHMARK_FUNCTION=ccm::sin"], True, function)
                 configure, compile_targets = run.call_args_list
                 options = dict(arg[2:].split("=", 1) for arg in configure.args if str(arg).startswith("-DCCM_BENCH_"))
-                self.assertEqual(options, {"CCM_BENCH_ALL": "OFF", "CCM_BENCH_BASIC": "OFF", "CCM_BENCH_COMPARE": "OFF",
+                self.assertEqual(options, {"CCM_BENCH_ALL": "OFF", "CCM_BENCH_BASIC": "OFF",
                                            "CCM_BENCH_NEAREST": "OFF", "CCM_BENCH_POWER": "ON" if "pow" in suites else "OFF",
                                            "CCM_BENCH_STANDARD_CAMPAIGN": "ON" if "standard" in suites else "OFF"})
                 selection = [arg for arg in configure.args if str(arg).startswith("-DCCM_BENCHMARK_FUNCTION=")]

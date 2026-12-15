@@ -40,6 +40,7 @@ namespace ccm::_internal::builtin
 		}
 
 		const T magnitude = reference < T(0) ? -reference : reference;
+
 		return magnitude >= std::numeric_limits<T>::min() * T(2) && magnitude <= std::numeric_limits<T>::max() / T(2);
 	}
 

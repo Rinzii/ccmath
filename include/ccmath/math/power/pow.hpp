@@ -16,12 +16,12 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/cmath_result.hpp"
-#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/power/__pow/builtin.hpp"
-#include "ccmath/math/power/__pow/kernel.hpp"
-#include "ccmath/math/power/__pow/policy.hpp"
+#include "../../__internal/support/cmath_result.hpp"
+#include "../../__internal/support/fenv/rounding_mode.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__pow/builtin.hpp"
+#include "__pow/kernel.hpp"
+#include "__pow/policy.hpp"
 
 #include <type_traits>
 
@@ -81,7 +81,7 @@ namespace ccm
 	 * \param exp Integer or floating-point exponent.
 	 * \return The power in the common floating-point type.
 	 */
-	template <typename Arithmetic1, typename Arithmetic2, _internal::support::enable_if_arithmetic_t<Arithmetic1, Arithmetic2> = true>
+	template <typename Arithmetic1, typename Arithmetic2>
 	constexpr auto pow(Arithmetic1 base, Arithmetic2 exp) -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>
 	{
 		using result_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;

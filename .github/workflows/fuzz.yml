@@ -40,14 +40,14 @@ jobs:
 
       - name: Install dependencies (macOS)
         if: runner.os == 'macOS'
-        run: brew install ninja llvm lld
+        run: brew install ninja llvm lld pkgconf mpfr gmp
 
       - name: Install dependencies (Linux)
         if: runner.os == 'Linux'
         run: >
           sudo apt-get update -qq &&
           sudo apt-get install -yqq --no-install-recommends
-          cmake ninja-build git llvm-18 clang-18 lld-18 libclang-rt-18-dev
+          cmake ninja-build git llvm-18 clang-18 lld-18 libclang-rt-18-dev pkg-config libmpfr-dev libgmp-dev
 
       - name: Configure fuzz targets (macOS)
         if: runner.os == 'macOS'
@@ -108,7 +108,7 @@ jobs:
         run: >
           sudo apt-get update -qq &&
           sudo apt-get install -yqq --no-install-recommends
-          cmake ninja-build git llvm-18 clang-18 lld-18 libclang-rt-18-dev
+          cmake ninja-build git llvm-18 clang-18 lld-18 libclang-rt-18-dev pkg-config libmpfr-dev libgmp-dev
 
       - name: Restore fuzz corpus
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5

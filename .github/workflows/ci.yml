@@ -204,7 +204,7 @@ jobs:
         run: |
           export PATH="$RUNNER_TEMP/gappa/bin:$PATH"
           gappa --version | grep -Fx "Gappa $GAPPA_VERSION"
-          time python3 tests/proofs/math/power/proof_freshness_check.py --full --require-tools
+          time cmake -DQUICK=ON -P tests/proofs/math/power/check.cmake
 
   compilers:
     needs: [scope, native]

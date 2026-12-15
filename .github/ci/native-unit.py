@@ -27,6 +27,7 @@ MODE_OPTIONS = {
 
 MODE_DEFINITIONS = {
     "deterministic": "CCM_CONFIG_DETERMINISTIC",
+    "scalar": "CCM_CONFIG_DISABLE_RUNTIME_SIMD",
     "no-fenv": "CCM_CONFIG_DISABLE_FENV",
     "no-errno": "CCM_CONFIG_DISABLE_ERRNO",
     "strict-powl": "CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL",
@@ -41,7 +42,6 @@ SIMPLE_SUITES = {
     "ccmath-simple-internal-support", "ccmath-simple-constexpr-fmaf-upward",
     "ccmath-simple-abs-nonstandard-extensions", "ccmath-simple-math-constexpr",
     "ccmath-simple-ext-constexpr", "ccmath-simple-system-math-coexistence", "ccmath-simple-misc",
-    "asmlab-powf-impl-bench-wiring", "asmlab-golden-quick-wiring", "asmlab-golden-quick",
 }
 
 DETERMINISTIC_CASES = {
@@ -67,7 +67,7 @@ def verify_build(build, target, expected_id, standard, mode):
         raise ValueError("Power tests have no C++ compile group")
 
     for group in groups:
-        definitions = {d["define"].split("=")[0] for d in group["defines"]}
+        definitions = {d["define"].split("=")[0] for d in group.get("defines", [])}
         flags = " ".join(f["fragment"] for f in group["compileCommandFragments"])
         print("Power test compile group", group.get("languageStandard"), sorted(definitions), flags, flush=True)
         if group["languageStandard"]["standard"] != standard:
@@ -163,20 +163,13 @@ def allowed_power_skips(digits, mode, msvc):
     return skips
 
 
-def verify_google_test(executable, target, reports, allowed_skips):
-    name = target["name"]
+def verify_google_test(executable, name, reports, allowed_skips):
     registered = reports / "registered" / f"{name}.xml"
     subprocess.run([executable, "--gtest_list_tests", "--gtest_filter=*", f"--gtest_output=xml:{registered}"],
                    stdout=subprocess.DEVNULL, check=True)
 
     report = reports / f"{executable.stem if os.name == 'nt' else executable.name}.xml"
     if not registered.is_file():
-        graph = target["backtraceGraph"]
-        call = graph["nodes"][target["backtrace"]].get("parent")
-        if call is not None and "command" in graph["nodes"][call]:
-            registration = graph["commands"][graph["nodes"][call]["command"]]
-            if registration == "ccmath_add_command_gtest" and not report.exists():
-                return
         raise ValueError(f"{name} did not produce its GoogleTest case inventory")
 
     if not report.is_file():
@@ -328,8 +321,11 @@ def main():
                 failures.append(f"Failed to build {name} (exit {outcome.returncode})")
 
     test = ["ctest", "--test-dir", build, "-C", args.profile, "--output-on-failure", "--no-tests=error", "-L", "simple"]
+    registered = json.loads(execute([*test, "--show-only=json-v1"], stdout=subprocess.PIPE).stdout)["tests"]
+    standalone = {case["name"] for case in registered for prop in case["properties"]
+                  if prop["name"] == "LABELS" and "standalone" in prop["value"]}
+
     if failed_targets:
-        registered = json.loads(execute([*test, "--show-only=json-v1"], stdout=subprocess.PIPE).stdout)["tests"]
         excluded = unbuilt_tests(registered, targets, failed_targets)
         print("Skipping CTest registrations for unbuilt targets:", ", ".join(sorted(excluded)), flush=True)
         test += ["-E", test_pattern(excluded)]
@@ -346,8 +342,8 @@ def main():
     digits = long_double_digits(system, arch, args.family)
     skips = allowed_power_skips(digits, args.mode, system == "Windows" and args.family == "MSVC")
     for name, target in targets.items():
-        if name not in failed_targets:
-            check(verify_google_test, executable_path(build, target), target, reports, skips)
+        if name not in failed_targets and name not in standalone:
+            check(verify_google_test, executable_path(build, target), name, reports, skips)
 
     if "ccmath-simple-power" in targets and "ccmath-simple-power" not in failed_targets:
         check(verify_long_double, build, digits)

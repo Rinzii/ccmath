@@ -1,21 +1,19 @@
 Other build options
 ===================
 
-For CMake, Meson, and Premake setup and build commands, see
+For CMake, including FetchContent, and the other build systems, see
 :ref:`Installation on the homepage <install>`.
-
-Download with CMake
--------------------
-
-Use the `FetchContent example <https://github.com/Rinzii/ccmath#installation>`_
-to download CCMath during configuration instead of keeping a checkout in your
-project. Set ``CCMATH_REVISION`` to the release tag or commit you want to use.
 
 Use the headers directly
 ------------------------
 
-Add CCMath's ``include`` directory to your compiler's header search path.
-For example, to compile a source file named ``main.cpp`` with Clang or GCC:
+Copy the entire ``include/ccmath`` folder beside your source file and use
+``#include "ccmath/ccmath.hpp"``. All includes within the library are relative.
+For example, you can rename that folder to ``mathlib`` and include just
+``"mathlib/math/power/sqrt.hpp"``.
+
+For angle-bracket includes, add the parent directory to your compiler's
+header search path. With a checkout in ``vendor/ccmath``, use:
 
 .. code-block:: console
 

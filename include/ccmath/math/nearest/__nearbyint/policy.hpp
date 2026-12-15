@@ -10,10 +10,10 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/policy/type_split.hpp"
-#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
-#include "ccmath/__internal/support/fp/directional_rounding_utils.hpp"
-#include "ccmath/math/nearest/__nearbyint/builtin.hpp"
+#include "../../../__internal/math/policy/type_split.hpp"
+#include "../../../__internal/support/fenv/rounding_mode.hpp"
+#include "../../../__internal/support/fp/directional_rounding_utils.hpp"
+#include "builtin.hpp"
 
 #include <type_traits>
 

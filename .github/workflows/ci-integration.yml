@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  vendored-integration:
+  consumers:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -26,45 +26,117 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Meson and Premake
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -yqq --no-install-recommends meson ninja-build
-          archive="$RUNNER_TEMP/premake.tar.gz"
-          curl --fail --location --retry 1 --output "$archive" https://github.com/premake/premake-core/releases/download/v5.0.0-beta8/premake-5.0.0-beta8-linux.tar.gz
-          echo "63edd3e7461eebdd45b500a3c7e8ad4e7a67d68f230010f9a97cbb71b4ec59c8  $archive" | sha256sum --check
-          tar -xf "$archive" -C "$RUNNER_TEMP" premake5
-          chmod +x "$RUNNER_TEMP/premake5"
-          "$RUNNER_TEMP/premake5" --version
-          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: "0.11.30"
+
+      - name: Install build and consumer tools
+        run: bash .github/ci/quality-consumer-tools.sh
+
+      - name: Check packaging and generated files
+        run: uv run --locked ccmath check
 
       - name: Prepare consumer projects
         id: prepare
         run: bash .github/ci/quality-consumers.sh prepare "$CONSUMER_WORKSPACE"
 
-      - name: Compare shipped wrappers with freshly generated files
-        run: bash .github/ci/quality-consumers.sh drift "$CONSUMER_WORKSPACE"
+      - name: Compile a renamed header tree without include flags
+        run: bash .github/ci/quality-consumers.sh headers "$CONSUMER_WORKSPACE"
+
+      - name: Run unit tests with only tests and headers
+        if: &consumer_checks ${{ (success() || failure()) && steps.prepare.outcome == 'success' }}
+        run: bash .github/ci/quality-consumers.sh tests "$CONSUMER_WORKSPACE"
 
       - name: Test the installed CMake package
-        if: "!cancelled() && steps.prepare.outcome == 'success'"
+        if: *consumer_checks
         run: bash .github/ci/quality-consumers.sh installed "$CONSUMER_WORKSPACE"
 
-      - name: Test the vendored CMake target
-        if: "!cancelled() && steps.prepare.outcome == 'success'"
-        run: bash .github/ci/quality-consumers.sh vendored "$CONSUMER_WORKSPACE"
+      - name: Test the CMake subproject
+        if: *consumer_checks
+        run: bash .github/ci/quality-consumers.sh cmake "$CONSUMER_WORKSPACE"
 
       - name: Test the Meson subproject
-        if: "!cancelled() && steps.prepare.outcome == 'success'"
+        if: *consumer_checks
         run: bash .github/ci/quality-consumers.sh meson "$CONSUMER_WORKSPACE"
 
       - name: Compile the freestanding C++17 consumer
-        if: "!cancelled() && inputs.full && steps.prepare.outcome == 'success'"
+        if: &full_consumer_checks ${{ inputs.full && (success() || failure()) && steps.prepare.outcome == 'success' }}
         run: bash .github/ci/quality-consumers.sh freestanding "$CONSUMER_WORKSPACE"
 
       - name: Test the hosted extension option
-        if: "!cancelled() && inputs.full && steps.prepare.outcome == 'success'"
+        if: *full_consumer_checks
         run: bash .github/ci/quality-consumers.sh extensions "$CONSUMER_WORKSPACE"
 
       - name: Test the Premake module
-        if: "!cancelled() && steps.prepare.outcome == 'success'"
+        if: *consumer_checks
         run: bash .github/ci/quality-consumers.sh premake "$CONSUMER_WORKSPACE"
+
+      - name: Check MSBuild property inheritance
+        if: *consumer_checks
+        run: bash .github/ci/quality-consumers.sh msbuild "$CONSUMER_WORKSPACE"
+
+      - name: Test Bazel with and without deterministic math
+        if: *consumer_checks
+        run: bash .github/ci/quality-consumers.sh bazel "$CONSUMER_WORKSPACE"
+
+  wasm:
+    if: inputs.full
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: "0.11.30"
+
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          repository: emscripten-core/emsdk
+          ref: 5ae2b4675db7bf3f066f9b2c74f6e45837e2c0dd
+          path: out/emsdk
+          persist-credentials: false
+
+      - name: Run C++17 consumers with Emscripten and WASI
+        run: |
+          out/emsdk/emsdk install 7.0.5
+          out/emsdk/emsdk activate 7.0.5
+          source out/emsdk/emsdk_env.sh
+          bash .github/ci/compiler-wasm.sh out/wasm
+
+  msbuild:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: "0.11.30"
+
+      - uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57
+
+      - name: Generate and run the MSBuild examples
+        shell: pwsh
+        run: |
+          uv run --locked --no-dev ccmath generate --msbuild --examples
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+          $projects = Get-ChildItem out/examples/*/*.vcxproj
+          if (-not $projects) { throw "No MSBuild examples generated" }
+
+          foreach ($project in $projects) {
+            MSBuild.exe $project.FullName /p:Configuration=Release /p:Platform=x64 /p:CCMATH_DETERMINISTIC=true /p:OutDir=bin\
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+            & "$($project.DirectoryName)\bin\$($project.BaseName).exe"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }

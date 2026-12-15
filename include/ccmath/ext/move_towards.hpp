@@ -16,7 +16,7 @@
 
 #pragma once
 
-#include "ccmath/math/basic/fabs.hpp"
+#include "../math/basic/fabs.hpp"
 
 #include <type_traits>
 

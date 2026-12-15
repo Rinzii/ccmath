@@ -15,15 +15,17 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/bits.hpp"
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/types/dyadic_float.hpp"
-#include "ccmath/__internal/types/sign.hpp"
-#include "ccmath/math/basic/__max/kernel.hpp"
-#include "ccmath/math/basic/__min/kernel.hpp"
+#include "../../../../math/basic/__max/kernel.hpp"
+#include "../../../../math/basic/__min/kernel.hpp"
+#include "../../../predef/unlikely.hpp"
+#include "../../../types/dyadic_float.hpp"
+#include "../../../types/sign.hpp"
+#include "../../bits.hpp"
+#include "../../fenv/fenv_support.hpp"
+#include "../../fenv/rounding_mode.hpp"
+#include "../../is_constant_evaluated.hpp"
+#include "../cast.hpp"
+#include "../fp_bits.hpp"
 
 #include <cstddef>
 #include <type_traits>
@@ -50,7 +52,8 @@ namespace ccm::_internal::support::fp::op
 		InFPBits x_bits(x);
 		InFPBits y_bits(y);
 
-		bool is_effectively_add = (x_bits.sign() == y_bits.sign()) != IsSub;
+		const auto y_sign			  = y_bits.is_neg() != IsSub ? types::Sign::NEG : types::Sign::POS;
+		const bool is_effectively_add = x_bits.sign() == y_sign;
 
 		if (CCM_UNLIKELY(x_bits.is_inf_or_nan() || y_bits.is_inf_or_nan() || x_bits.is_zero() || y_bits.is_zero()))
 		{
@@ -96,18 +99,28 @@ namespace ccm::_internal::support::fp::op
 
 			if (y_bits.is_inf())
 			{
-				return OutFPBits::inf(y_bits.sign()).get_val();
+				return OutFPBits::inf(y_sign).get_val();
 			}
 
 			if (x_bits.is_zero())
 			{
 				if (y_bits.is_zero())
 				{
+					if (is_effectively_add)
+					{
+						return OutFPBits::zero(x_bits.sign()).get_val();
+					}
+
 					switch (fenv::get_rounding_mode())
 					{
 					case CCM_FE_DOWNWARD: return OutFPBits::zero(types::Sign::NEG).get_val();
 					default				: return OutFPBits::zero(types::Sign::POS).get_val();
 					}
+				}
+
+				if (is_constant_evaluated())
+				{
+					return cast<OutType>(IsSub ? -y : y);
 				}
 
 				// volatile prevents Clang from converting tmp to OutType and then
@@ -122,16 +135,7 @@ namespace ccm::_internal::support::fp::op
 				return static_cast<OutType>(tmp);
 			}
 
-			if (y_bits.is_zero())
-			{
-				volatile InType tmp = y;
-				if constexpr (IsSub)
-				{
-					tmp = -tmp;
-				}
-
-				return static_cast<OutType>(tmp);
-			}
+			return cast<OutType>(x);
 		}
 
 		InType x_abs = x_bits.abs().get_val();
@@ -146,32 +150,12 @@ namespace ccm::_internal::support::fp::op
 			}
 		}
 
-		types::Sign result_sign = types::Sign::POS;
-
-		if (x_abs > y_abs)
-		{
-			result_sign = x_bits.sign();
-		} // NOLINT(bugprone-branch-clone)
-		else if (x_abs < y_abs)
-		{
-			if (is_effectively_add)
-			{
-				result_sign = y_bits.sign();
-			}
-			else if (y_bits.is_pos())
-			{
-				result_sign = types::Sign::NEG;
-			}
-		}
-		else if (is_effectively_add)
-		{
-			result_sign = x_bits.sign();
-		}
+		const auto result_sign = x_abs < y_abs ? y_sign : x_bits.sign();
 
 		InFPBits max_bits(gen::max(x_abs, y_abs));
 		InFPBits min_bits(gen::min(x_abs, y_abs));
 
-		InStorageType result_mant;
+		InStorageType result_mant{};
 
 		if (max_bits.is_subnormal())
 		{
@@ -192,7 +176,7 @@ namespace ccm::_internal::support::fp::op
 		{
 			InStorageType max_mant = max_bits.get_explicit_mantissa() << guard_bits_length;
 			InStorageType min_mant = min_bits.get_explicit_mantissa() << guard_bits_length;
-			int alignment		   = max_bits.get_biased_exponent() - min_bits.get_biased_exponent();
+			int alignment		   = max_bits.get_explicit_exponent() - min_bits.get_explicit_exponent();
 
 			InStorageType aligned_min_mant = min_mant >> gen::min(alignment, result_mantissa_length);
 			bool aligned_min_mant_sticky   = false;
@@ -210,7 +194,7 @@ namespace ccm::_internal::support::fp::op
 				aligned_min_mant_sticky = true;
 			}
 
-			InStorageType min_mant_sticky(static_cast<int>(aligned_min_mant_sticky));
+			const auto min_mant_sticky = static_cast<InStorageType>(aligned_min_mant_sticky);
 
 			if (is_effectively_add)
 			{
@@ -222,7 +206,7 @@ namespace ccm::_internal::support::fp::op
 			}
 		}
 
-		int result_exp = max_bits.get_exponent() - result_fraction_length;
+		int result_exp = max_bits.get_explicit_exponent() - result_fraction_length;
 		DyadicFloat result(result_sign, result_exp, result_mant);
 		return result.template as<OutType, /*ShouldSignalExceptions=*/true>();
 	}

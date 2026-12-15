@@ -1,0 +1,6 @@
+{
+    "integrity": "[[ archive_sri ]]",
+    "strip_prefix": "ccmath-[[ version ]]",
+    "url": "[[ archive_url(version) ]]",
+    "overlay": [[ overlay | tojson(indent=4) | indent(4) ]]
+}

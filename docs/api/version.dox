@@ -1,7 +1,6 @@
 /**
  * \addtogroup version
- * Include \c ccmath/version.hpp from the build or installation include directory.
- * The source checkout contains the template for this header.
+ * Include \c ccmath/version.hpp to compare versions.
  *
  * \par Version comparisons
  * CCMATH_TO_VERSION gives the major number a weight of one million and the minor number a weight of one thousand.

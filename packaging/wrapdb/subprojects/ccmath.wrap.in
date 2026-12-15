@@ -1,8 +1,0 @@
-[wrap-file]
-directory = ccmath-@VERSION@
-source_url = https://github.com/Rinzii/ccmath/releases/download/v@VERSION@/ccmath-@VERSION@.tar.gz
-source_filename = ccmath-@VERSION@.tar.gz
-source_hash = @ARCHIVE_SHA256@
-
-[provide]
-dependency_names = ccmath

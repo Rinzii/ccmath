@@ -8,8 +8,19 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 FLOOR = ROOT / ".github/ci/builtin_bit_cast_floor.cpp"
-CONSUMER = ROOT / "integration/vendored-consumer/main.cpp"
+CONSUMER = ROOT / ".github/ci/quality-consumer/main.cpp"
 RUNTIME = ROOT / ".github/ci/compiler-runtime.cpp"
+COMPILERS = {
+    "gcc": "eGCC",
+    "clang": "eClang",
+    "apple": "eAppleClang",
+    "msvc": "eMSVC",
+    "aocc": "eAmdAOCC",
+    "icx": "eIntel",
+    "nvhpc": "eNvidiaHPC",
+    "edg-gnu": "eEDG",
+    "edg-default": "eEDG",
+}
 
 
 def version_condition(family, version):
@@ -66,7 +77,7 @@ def edg_default_supports_bit_cast(compiler, version, flags, work):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("family", choices=("gcc", "clang", "apple", "msvc", "aocc", "icx", "nvhpc", "edg-gnu", "edg-default"))
+    parser.add_argument("family", choices=COMPILERS)
     parser.add_argument("version")
     parser.add_argument("compiler")
     parser.add_argument("--run-consumer", action="store_true")
@@ -74,9 +85,11 @@ def main():
     msvc = args.family == "msvc"
     edg = args.family.startswith("edg-")
     standard = "_MSVC_LANG" if msvc else "__cplusplus"
-    flags = ["/nologo", "/std:c++17", "/EHsc", "/permissive-", "/Zc:__cplusplus", "/I" + str(ROOT / "include")] if msvc else [
+    flags = ["/nologo", "/std:c++17", "/EHsc", "/GR-", "/permissive-", "/Zc:__cplusplus", "/I" + str(ROOT / "include")] if msvc else [
         "--c++17" if edg else "-std=c++17", "-I" + str(ROOT / "include")
     ]
+    if args.family in ("gcc", "clang", "apple"):
+        flags.append("-fno-rtti")
     flags.extend(shlex.split(os.environ.get("COMPILER_FLAGS", "")))
 
     if not msvc:
@@ -93,13 +106,26 @@ def main():
     with tempfile.TemporaryDirectory() as scratch:
         work = Path(scratch)
         identity = work / "identity.cpp"
-        identity.write_text(
+        checks = (
             f"#if !({version_condition(args.family, args.version)})\n#error unexpected compiler identity or version\n#endif\n"
             f"static_assert({standard} == 201703L);\n"
-            + ("#include <initializer_list>\n"
-               "constexpr auto count(std::initializer_list<int> xs) { if constexpr (sizeof(int) >= 2) return xs.size(); }\n"
-               "static_assert(count({1, 2, 3}) == 3);\n" if args.family == "edg-default" else "")
         )
+        if args.family == "edg-default":
+            checks += (
+                '#include "ccmath/__internal/config/compiler/edg.hpp"\n'
+                "static_assert(CCMATH_COMPILER_EDG_VER == __EDG_VERSION__);\n"
+                "#include <initializer_list>\n"
+                "constexpr auto count(std::initializer_list<int> xs) { if constexpr (sizeof(int) >= 2) return xs.size(); }\n"
+                "static_assert(count({1, 2, 3}) == 3);\n"
+            )
+        else:
+            checks += (
+                '#include "ccmath/__internal/config/compiler.hpp"\n'
+                "using namespace ccm::_internal::platform;\n"
+                f"static_assert(native_compiler<compiler::{COMPILERS[args.family]}>::value);\n"
+            )
+        identity.write_text(checks)
+
         def compile_only(src):
             if msvc:
                 command = [args.compiler, *flags, "/c", str(src), "/Fo" + str(work / (src.stem + ".obj"))]

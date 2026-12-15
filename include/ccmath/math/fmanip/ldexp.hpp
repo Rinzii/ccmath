@@ -19,10 +19,10 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/helpers/internal_ldexp.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/fmanip/__ldexp/builtin.hpp"
-#include "ccmath/math/fmanip/__ldexp/policy.hpp"
+#include "../../__internal/math/fmanip/ldexp_impl.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__ldexp/builtin.hpp"
+#include "__ldexp/policy.hpp"
 
 #include <type_traits>
 
@@ -48,7 +48,7 @@ namespace ccm
 			return _internal::rt::ldexp_rt(num, exp);
 		}
 
-		const T reference = _internal::support::helpers::constexpr_ldexp(num, exp);
+		const T reference = _internal::impl::ldexp_impl(num, exp);
 		if constexpr (_internal::builtin::has_constexpr_ldexp<T>)
 		{
 			if (_internal::builtin::can_fold(reference, num))

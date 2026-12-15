@@ -10,12 +10,11 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/policy/type_split.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/basic/__fmod/builtin.hpp"
-#include "ccmath/math/basic/__fmod/fmod_impl.hpp"
-#include "ccmath/math/basic/__fmod/kernel.hpp"
-#include "ccmath/math/basic/__fmod/system.hpp"
+#include "../../../__internal/math/policy/type_split.hpp"
+#include "../../../__internal/support/is_constant_evaluated.hpp"
+#include "builtin.hpp"
+#include "kernel.hpp"
+#include "system.hpp"
 
 #include <type_traits>
 
@@ -36,14 +35,7 @@ namespace ccm::_internal::rt
 		else
 		{
 			// No builtin and no system math, so use the exact FPBits reduction. It is exact for every magnitude.
-			if constexpr (std::is_same_v<T, long double>)
-			{
-				return static_cast<T>(_internal::fmod(static_cast<double>(x), static_cast<double>(y)));
-			}
-			else
-			{
-				return _internal::fmod(x, y);
-			}
+			return gen::fmod_gen(x, y);
 		}
 #endif
 	}

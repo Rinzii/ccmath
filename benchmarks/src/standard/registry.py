@@ -103,7 +103,7 @@ def metadata(row):
         "operation": row["oracle"], "symbol": row["symbol"], "family": row["family"], "input_types": row["inputs"],
         "output_types": row["outputs"], "channels": row["channels"],
     }
-    for key in ("unavailable_overloads", "known_limitations", "deprecated"):
+    for key in ("unavailable_overloads", "known_limitations"):
         if key in row:
             info[key] = row[key]
     return info

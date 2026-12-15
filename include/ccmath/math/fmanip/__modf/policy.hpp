@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "ccmath/math/fmanip/__modf/modf_impl.hpp"
+#include "modf_impl.hpp"
 
 #include <type_traits>
 

@@ -6,6 +6,7 @@ from breathe.renderer import filter as breathe_filter
 from breathe.renderer.mask import NullMaskFactory
 from breathe.renderer.target import create_target_handler
 from docutils import nodes
+from docutils.utils.math.latex2mathml import tex2mathml
 from sphinx import addnodes
 from sphinx.transforms import SphinxTransform
 from sphinx.util.docutils import SphinxDirective
@@ -234,23 +235,6 @@ def simplify_signature(signature, content):
         declaration[start:] = [nodes.inline("", "", *declaration[start:], classes=["api-args"])]
 
 
-def show_deprecation(signature, content):
-    notices = [
-        node for node in content.findall(addnodes.desc)
-        if node.get("objtype") == "xrefsect" and node[0].astext() == "Deprecated:"
-    ]
-    if not notices:
-        return
-
-    line = addnodes.desc_signature_line()
-    line += nodes.strong("", "Deprecated. ")
-    line.extend(notices[0][1][0].children)
-    signature += line
-
-    for notice in notices:
-        notice.parent.remove(notice)
-
-
 def number_overload(signature, content, number):
     text = f"({number})"
     anchor = f"overload-{number}"
@@ -400,7 +384,6 @@ def format_function(section, header, family, functions):
     for number, (signature, content) in enumerate(functions, 1):
         spelling = next(signature[-1].findall(addnodes.desc_name)).astext()
         simplify_signature(signature, content)
-        show_deprecation(signature, content)
 
         if len(functions) > 1:
             number_overload(signature, content, number)
@@ -496,7 +479,17 @@ def label_navigation(app, pagename, templatename, context, doctree):
     context["generate_toctree_html"] = navigation
 
 
+def render_math(translator, node):
+    block = isinstance(node, nodes.math_block)
+    tag = "div" if block else "span"
+    translator.body.append(translator.starttag(node, tag, "", CLASS="math notranslate nohighlight"))
+    translator.body.append(tex2mathml(node.astext(), as_block=block))
+    translator.body.append(f"</{tag}>")
+    raise nodes.SkipNode
+
+
 def setup(app):
+    app.add_html_math_renderer("mathml", inline_renderers=(render_math, None), block_renderers=(render_math, None))
     app.connect("builder-inited", generate_functions)
     app.connect("doctree-resolved", preserve_function_links)
     app.connect("html-page-context", label_navigation, priority=800)

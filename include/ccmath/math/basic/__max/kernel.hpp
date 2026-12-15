@@ -10,8 +10,8 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/predef/unlikely.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
 
 #include <limits>
 #include <type_traits>

@@ -16,15 +16,14 @@
 
 #pragma once
 
-#include "ccmath/math/nearest/__nearbyint/policy.hpp"
-
-#include <ccmath/__internal/support/fenv/rounding_mode.hpp>
-#include <ccmath/__internal/support/fp/directional_rounding_utils.hpp>
-#include <ccmath/__internal/support/is_constant_evaluated.hpp>
-#include <ccmath/math/compare/isinf.hpp>
-#include <ccmath/math/compare/isnan.hpp>
-#include <ccmath/math/compare/signbit.hpp>
-#include <ccmath/math/nearest/trunc.hpp>
+#include "../../__internal/support/fenv/rounding_mode.hpp"
+#include "../../__internal/support/fp/directional_rounding_utils.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "../compare/isinf.hpp"
+#include "../compare/isnan.hpp"
+#include "../compare/signbit.hpp"
+#include "__nearbyint/policy.hpp"
+#include "trunc.hpp"
 
 #include <type_traits>
 

@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "ccmath/math/expo/__log1p/log1p_impl.hpp"
+#include "log1p_impl.hpp"
 
 #include <type_traits>
 

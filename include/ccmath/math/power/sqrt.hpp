@@ -16,11 +16,11 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/power/__sqrt/builtin.hpp"
-#include "ccmath/math/power/__sqrt/kernel.hpp"
-#include "ccmath/math/power/__sqrt/policy.hpp"
+#include "../../__internal/support/fenv/fenv_support.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__sqrt/builtin.hpp"
+#include "__sqrt/kernel.hpp"
+#include "__sqrt/policy.hpp"
 
 #include <type_traits>
 

@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "ccmath/math/power/__hypot/hypot_impl.hpp"
+#include "hypot_impl.hpp"
 
 #include <type_traits>
 

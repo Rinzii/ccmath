@@ -1,5 +1,14 @@
 # CCMath conventions
 
+## Making changes
+
+Keep related code together across the library, tests, tools, and documentation. Give each decision one home.
+Use the same names for the same concepts. A contributor should be able to [add a file](CONTRIBUTING.md#adding-files)
+by following a neighboring example without tracking down lists of filenames.
+
+Choose defaults that work for the common case. Keep platform exceptions next to the code that needs them.
+When a command fails, name the file or setting to fix.
+
 ## Project layout
 
 Standard math functions live in `ccm`. Group their headers by family and keep code specific to one function beside its public header.
@@ -43,8 +52,8 @@ disabled. Tests can use `FE_*`.
 
 ## Headers and C++
 
-Start each header with the `Apache-2.0 WITH LLVM-exception` SPDX block and `#pragma once`. Include `"ccmath/..."` headers first, then standard headers in angle
-brackets. Do not include `<cmath>` under `include/`.
+Include CCMath headers using quoted paths relative to the current header, followed by standard headers in angle brackets.
+Keep the Apache-2.0 WITH LLVM-exception SPDX block and pragma once at the top of each header. Do not include the standard cmath header in library headers.
 
 Guard newer language features so the headers still compile as C++17. Mark internal helpers and accessors `[[nodiscard]]` and omit it on public math functions.
 
@@ -65,6 +74,13 @@ When a kernel needs a workaround, leave a short comment saying which inputs or c
 
 ## Build and lint
 
-CMake is our primary build system. Declare library options in [`BuildManifest.cmake`](cmake/config/BuildManifest.cmake) so Meson and Premake can use the same
-defaults.
-Before pushing, build with warnings as errors and run [`lint.sh`](lint.sh) or [`lint.bat`](lint.bat).
+Keep [the headers](include/ccmath) usable on their own. Define defaults there and expose build options in
+[library.json](packaging/library.json). [Regenerate the build files](CONTRIBUTING.md#library-build-files) after changing an option.
+Before pushing, [build with warnings as errors](CONTRIBUTING.md#build-from-the-command-line) and run the same checks as CI.
+
+```sh
+bash tools/ensure_format.sh
+bash tools/run_clang_tidy.sh
+```
+
+The [clang-tidy script](tools/run_clang_tidy.sh) uses the ninja-clang-debug preset by default. For another build, pass its compile_commands.json path.

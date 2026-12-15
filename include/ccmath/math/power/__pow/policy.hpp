@@ -10,12 +10,12 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/math/power/__pow/builtin.hpp"
-#include "ccmath/math/power/__pow/kernel.hpp"
+#include "../../../__internal/predef/unlikely.hpp"
+#include "../../../__internal/support/fenv/fenv_support.hpp"
+#include "../../../__internal/support/fenv/rounding_mode.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
+#include "builtin.hpp"
+#include "kernel.hpp"
 
 #include <limits>
 #include <type_traits>

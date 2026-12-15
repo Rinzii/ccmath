@@ -16,7 +16,7 @@
 
 #pragma once
 
-#include "ccmath/math/compare/__isinf/kernel.hpp"
+#include "__isinf/kernel.hpp"
 
 #include <limits>
 #include <type_traits>

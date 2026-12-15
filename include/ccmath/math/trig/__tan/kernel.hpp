@@ -10,9 +10,9 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/fp/range_result.hpp"
-#include "ccmath/math/trig/__cos/kernel.hpp"
-#include "ccmath/math/trig/__sin/kernel.hpp"
+#include "../../../__internal/support/fp/range_result.hpp"
+#include "../__cos/kernel.hpp"
+#include "../__sin/kernel.hpp"
 
 #include <limits>
 #include <type_traits>

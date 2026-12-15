@@ -1,22 +1,22 @@
 import json
 import os
-from pathlib import Path
 import runpy
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 from oracle_failures import completed_cases, ctest_failures
-
 
 DRIVER = """import json
 import os
 from pathlib import Path
 import sys
 
-side = Path("side").read_text()
+side = Path(__file__).with_name("side").read_text()
 with open(os.environ["CALLS"], "a") as calls:
     print(side, file=calls)
 status, report = json.loads(os.environ["RESULTS"])[side]
@@ -41,20 +41,22 @@ class CompareMainTest(unittest.TestCase):
             ).strip()
 
         git("init", "--quiet")
-        side = self.repository / "side"
+        ci = self.repository / ".github/ci"
+        ci.mkdir(parents=True)
+        (ci / "native-unit.py").write_text(DRIVER)
+        side = ci / "side"
         side.write_text("main")
-        git("add", "side")
+        git("add", ".github/ci")
         self.base = git("commit-tree", git("write-tree"), "-m", "Base")
         side.write_text("pr")
-        git("add", "side")
+        git("add", ".github/ci/side")
         tree = git("write-tree")
         head = git("commit-tree", tree, "-p", self.base, "-m", "Change")
         merge = git("commit-tree", tree, "-p", self.base, "-p", head, "-m", "Merge")
         git("update-ref", "--no-deref", "HEAD", merge)
 
-        self.runner = self.directory / "compare-main.py"
+        self.runner = ci / "compare-main.py"
         shutil.copyfile(Path(__file__).with_name(self.runner.name), self.runner)
-        self.runner.with_name("native-unit.py").write_text(DRIVER)
 
     def check_run(self, candidate, main, *, status, calls, inherited=False, base=None):
         with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
@@ -72,7 +74,7 @@ class CompareMainTest(unittest.TestCase):
             }
             env.pop("CI_FAILURE_REPORT", None)
             run = subprocess.run([sys.executable, self.runner, "native-unit.py"], cwd=self.repository,
-                                 env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                                 env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False)
             self.assertEqual(run.returncode, status, run.stdout)
             self.assertEqual(trace.read_text().splitlines(), calls)
             outputs = dict(line.split("=", 1) for line in output.read_text().splitlines()) if output.exists() else {}
@@ -118,6 +120,33 @@ class CompareMainTest(unittest.TestCase):
         ):
             with self.subTest(candidate=candidate, base=base):
                 self.check_run(candidate, None, base=base, status=status, calls=["pr"])
+
+
+class OracleReportTest(unittest.TestCase):
+    def test_pow_search_reports_numeric_failures_only(self):
+        check = runpy.run_path(str(Path(__file__).with_name("check-oracles.py")))
+        executables = {"ccmath-rigorous-pow-search": Path(sys.executable)}
+        event = {
+            "event_kind": "mpfr_hard_failure",
+            "base_bits": "0x527df6c5346302cd",
+            "exponent_bits": "0xbd79c86b06346640",
+            "actual_bits": "0x3fefffffffd68bd1",
+            "expected_bits": "0x3fefffffffd68bd2",
+            "rounding_mode": "FE_TONEAREST",
+        }
+        split = {**event, "event_kind": "no_majority"}
+
+        def search(command, *, cwd, **kwargs):
+            (cwd / "pow-search-results.json").write_text(json.dumps(events))
+            return subprocess.CompletedProcess(command, status)
+
+        with tempfile.TemporaryDirectory() as build, patch("subprocess.run", side_effect=search):
+            for status, events, count in ((1, [event], 1), (1, [split], 0), (1, [], 0), (2, [event], 0)):
+                with self.subTest(status=status, events=events):
+                    signatures = []
+                    passed = check["run_direct"](Path(build), executables, "search", "pow-search", [], [], signatures)
+                    self.assertFalse(passed)
+                    self.assertEqual(len(signatures), count)
 
 
 class TimeoutReportTest(unittest.TestCase):

@@ -16,9 +16,9 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/cmath_result.hpp"
-#include "ccmath/math/compare/__isgreaterequal/builtin.hpp"
-#include "ccmath/math/compare/__isunordered/kernel.hpp"
+#include "../../__internal/support/cmath_result.hpp"
+#include "__isgreaterequal/builtin.hpp"
+#include "__isunordered/kernel.hpp"
 
 #include <type_traits>
 
@@ -57,8 +57,8 @@ namespace ccm
 	 * \param y Right operand.
 	 * \return true if x is greater than or equal to y after conversion, false otherwise.
 	 */
-	template <typename Arithmetic1, typename Arithmetic2, _internal::support::enable_if_arithmetic_t<Arithmetic1, Arithmetic2> = true>
-	constexpr bool isgreaterequal(Arithmetic1 x, Arithmetic2 y) noexcept
+	template <typename Arithmetic1, typename Arithmetic2>
+	constexpr auto isgreaterequal(Arithmetic1 x, Arithmetic2 y) noexcept -> _internal::support::enable_if_arithmetic_t<bool, Arithmetic1, Arithmetic2>
 	{
 		using shared_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
 		return ccm::isgreaterequal(static_cast<shared_type>(x), static_cast<shared_type>(y));

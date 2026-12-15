@@ -74,7 +74,13 @@ namespace ccm::showcase::ccmath_path
 		case path::public_default:
 		case path::generic_gen:
 		case path::runtime_rt	 : return {true, {}};
-		case path::runtime_simd	 : return {false, "runtime_simd is unavailable until the SSE2 and NEON layer exists"};
+		case path::runtime_simd:
+			if constexpr (ccm::_internal::rt::has_simd_sqrt<double>)
+			{
+				return {true, {}};
+			}
+
+			return {false, "SIMD sqrt is disabled or unsupported in this build"};
 		}
 
 		return {false, "unknown path"};
@@ -87,7 +93,7 @@ namespace ccm::showcase::ccmath_path
 		case path::public_default:
 		case path::generic_gen:
 		case path::runtime_rt	 : return {true, {}};
-		case path::runtime_simd	 : return {false, "runtime_simd is unavailable until the SSE2 and NEON layer exists"};
+		case path::runtime_simd	 : return {false, "sin has no SIMD implementation"};
 		}
 
 		return {false, "unknown path"};
@@ -100,8 +106,8 @@ namespace ccm::showcase::ccmath_path
 		{
 		case path::public_default: return ccm::sqrt(input);
 		case path::generic_gen	 : return ccm::_internal::gen::sqrt_gen<double>(input);
-		case path::runtime_rt	 : return ccm::_internal::rt::sqrt_rt<double>(input);
-		case path::runtime_simd	 : return ccm::_internal::gen::sqrt_gen<double>(input);
+		case path::runtime_rt	 :
+		case path::runtime_simd	 : return ccm::_internal::rt::sqrt_rt<double>(input);
 		}
 
 		return ccm::sqrt(input);

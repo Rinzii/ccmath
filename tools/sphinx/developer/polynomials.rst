@@ -12,28 +12,28 @@ pass the constant term ``3.0`` immediately after ``x``.
    static_assert(ccm::_internal::support::polyeval(2.0, 3.0, 4.0, 5.0) == 31.0);
 
 The overloads in ``ccmath/__internal/support/poly_eval.hpp`` evaluate the
-remaining coefficients recursively. Each call to ``multiply_add`` then
-multiplies by ``x`` and adds the next coefficient. In this example the
+quadratic directly and recurse in groups of three steps for higher degrees.
+Each step multiplies by ``x`` and adds the next coefficient. In this example the
 inner call computes ``2 * 5 + 4`` and the outer call computes ``2 * 14 + 3``.
 
 Reading a polynomial in pow
 ---------------------------
 
 In ``ccmath/math/power/__pow/pow_impl.hpp``, the logarithm approximation
-combines pairs of coefficients before calling ``polyeval``. Each pair
+combines pairs of coefficients before evaluating a quadratic. Each pair
 contributes a constant term and a term proportional to ``dx``. The call
 uses ``dx2 = dx * dx`` so that consecutive pairs start two powers apart.
 
 .. literalinclude:: ../../../include/ccmath/math/power/__pow/pow_impl.hpp
    :language: cpp
-   :start-at: const double dx2 = dx * dx;
-   :end-at: support::polyeval(dx2, c0, c1, c2);
+   :start-at: const double c0 = pow_madd(x,
+   :end-at: return pow_quadratic(x2, c0, c1, c2)
    :dedent:
 
-Expanding the call gives ``c0 + dx2 * (c1 + dx2 * c2)``. Check both the
-coefficient order and the argument to ``polyeval`` when changing this
-calculation. Regrouping the same real polynomial can change which
-intermediate values round.
+The quadratic is ``c0 + dx2 * (c1 + dx2 * c2)``. During constant evaluation
+with rounding to nearest, ``pow_quadratic`` evaluates this expression
+directly. Otherwise it calls ``support::polyeval``. Regrouping the same
+real polynomial can change which intermediate values round.
 
 Choosing a multiply-add
 -----------------------

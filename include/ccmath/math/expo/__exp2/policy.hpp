@@ -10,13 +10,13 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/expo/exp2_float_impl.hpp"
-#include "ccmath/__internal/math/policy/type_split.hpp"
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
-#include "ccmath/math/expo/__exp2/builtin.hpp"
-#include "ccmath/math/expo/__exp2/exp2_double_impl.hpp"
-#include "ccmath/math/expo/__exp2/system.hpp"
+#include "../../../__internal/math/expo/exp2_double_impl.hpp"
+#include "../../../__internal/math/expo/exp2_float_impl.hpp"
+#include "../../../__internal/math/policy/type_split.hpp"
+#include "../../../__internal/predef/unlikely.hpp"
+#include "../../../__internal/support/fenv/rounding_mode.hpp"
+#include "builtin.hpp"
+#include "system.hpp"
 
 #include <type_traits>
 

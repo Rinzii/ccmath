@@ -16,16 +16,16 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/has_const_builtin.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/expo/__exp2/builtin.hpp"
-#include "ccmath/math/expo/__exp2/kernel.hpp"
-#include "ccmath/math/expo/__exp2/policy.hpp"
+#include "../../__internal/predef/has_const_builtin.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__exp2/builtin.hpp"
+#include "__exp2/kernel.hpp"
+#include "__exp2/policy.hpp"
 
 #include <type_traits>
 
 #if defined(_MSC_VER) && !defined(__clang__)
-	#include "ccmath/__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
+	#include "../../__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
 CCM_DISABLE_MSVC_WARNING(4702) // 4702: unreachable code
 #endif
 

@@ -1,0 +1,19 @@
+matrix:
+  platform: [ubuntu2404, macos_arm64]
+  bazel: [8.x, 9.x]
+
+tasks:
+  unix:
+    platform: ${{ platform }}
+    bazel: ${{ bazel }}
+    build_flags:
+      - --cxxopt=-std=c++[[ cpp_standard ]]
+    test_targets:
+      - '@ccmath//:ccmath_test'
+  windows:
+    platform: windows
+    bazel: ${{ bazel }}
+    build_flags:
+      - --cxxopt=/std:c++[[ cpp_standard ]]
+    test_targets:
+      - '@ccmath//:ccmath_test'

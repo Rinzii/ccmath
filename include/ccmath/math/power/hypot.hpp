@@ -16,11 +16,11 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/cmath_result.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/power/__hypot/builtin.hpp"
-#include "ccmath/math/power/__hypot/kernel.hpp"
-#include "ccmath/math/power/__hypot/policy.hpp"
+#include "../../__internal/support/cmath_result.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__hypot/builtin.hpp"
+#include "__hypot/kernel.hpp"
+#include "__hypot/policy.hpp"
 
 #include <type_traits>
 
@@ -71,7 +71,7 @@ namespace ccm
 	 * \param y Second coordinate.
 	 * \return The length in the common floating-point type.
 	 */
-	template <typename Arithmetic1, typename Arithmetic2, _internal::support::enable_if_arithmetic_t<Arithmetic1, Arithmetic2> = true>
+	template <typename Arithmetic1, typename Arithmetic2>
 	constexpr auto hypot(Arithmetic1 x, Arithmetic2 y) noexcept -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>
 	{
 		using shared_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
@@ -153,8 +153,7 @@ namespace ccm
 	 * \param z Third coordinate.
 	 * \return The length in the common floating-point type.
 	 */
-	template <typename Arithmetic1, typename Arithmetic2, typename Arithmetic3,
-			  _internal::support::enable_if_arithmetic_t<Arithmetic1, Arithmetic2, Arithmetic3> = true>
+	template <typename Arithmetic1, typename Arithmetic2, typename Arithmetic3>
 	constexpr auto hypot(Arithmetic1 x, Arithmetic2 y, Arithmetic3 z) noexcept -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2, Arithmetic3>
 	{
 		using shared_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2, Arithmetic3>;

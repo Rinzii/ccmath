@@ -10,11 +10,11 @@
 
 #pragma once
 
-#include "ccmath/__internal/config/compiler.hpp"
-#include "ccmath/__internal/math/policy/type_split.hpp"
-#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
-#include "ccmath/__internal/support/fp/directional_rounding_utils.hpp"
-#include "ccmath/math/nearest/__rint/builtin.hpp"
+#include "../../../__internal/config/compiler/gcc.hpp"
+#include "../../../__internal/math/policy/type_split.hpp" // IWYU pragma: keep
+#include "../../../__internal/support/fenv/rounding_mode.hpp"
+#include "../../../__internal/support/fp/directional_rounding_utils.hpp"
+#include "builtin.hpp"
 
 #include <type_traits>
 

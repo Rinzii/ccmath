@@ -10,10 +10,10 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/policy/type_split.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/math/expo/__expm1/builtin.hpp"
-#include "ccmath/math/expo/__expm1/expm1_impl.hpp"
+#include "../../../__internal/math/policy/type_split.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
+#include "builtin.hpp"
+#include "expm1_impl.hpp"
 
 #include <type_traits>
 

@@ -16,14 +16,14 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
-#include "ccmath/__internal/support/cmath_result.hpp"
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/trig/__atan2/builtin.hpp"
-#include "ccmath/math/trig/__atan2/policy.hpp"
+#include "../../__internal/math/trig/inv_trig_impl.hpp"
+#include "../../__internal/support/cmath_result.hpp"
+#include "../../__internal/support/fenv/fenv_support.hpp"
+#include "../../__internal/support/fenv/rounding_mode.hpp"
+#include "../../__internal/support/fp/fp_bits.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__atan2/builtin.hpp"
+#include "__atan2/policy.hpp"
 
 #include <cerrno>
 #include <type_traits>
@@ -77,7 +77,7 @@ namespace ccm
 	 * \param x Horizontal coordinate.
 	 * \return The angle in radians in the common floating-point type.
 	 */
-	template <typename Arithmetic1, typename Arithmetic2, _internal::support::enable_if_arithmetic_t<Arithmetic1, Arithmetic2> = true>
+	template <typename Arithmetic1, typename Arithmetic2>
 	constexpr auto atan2(Arithmetic1 y, Arithmetic2 x) -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>
 	{
 		using result_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;

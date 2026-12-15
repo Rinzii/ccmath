@@ -13,12 +13,15 @@
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/ccmath.hpp"
 #include "input.hpp"
+#include "oracle/references.hpp"
 
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <iostream>
 #include <limits>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 
@@ -109,75 +112,48 @@ namespace ccm::fuzz
 	}
 
 	template <typename T>
-	void check_same_floating(T actual, T expected, int64_t max_ulp = kMaxAllowedUlp)
+	bool matches_floating(T actual, T expected, int64_t max_ulp)
 	{
-		using fp_bits_t = ccm::_internal::support::fp::FPBits<T>;
-
-		fp_bits_t fp_expected(expected);
-
-		if (fp_expected.is_nan())
+		if (!std::isfinite(actual) || !std::isfinite(expected) || (actual == 0 && expected == 0))
 		{
-			FUZZ_CHECK(fp_bits_t(actual).is_nan());
-			return;
+			return test::oracle::same_value(actual, expected);
 		}
 
-		if (fp_expected.is_inf())
+		return ulp_difference(actual, expected) <= max_ulp;
+	}
+
+	template <typename T>
+	void check_numeric(std::string_view name, T actual, T x, T y = {}, T z = {}, int exponent = 0, int64_t max_ulp = kMaxAllowedUlp)
+	{
+		const T mpfr		   = test::oracle::mpfr_reference(name, x, y, z, FE_TONEAREST, exponent);
+		const auto independent = test::oracle::independent_reference(name, x, y, z, FE_TONEAREST, exponent);
+		const auto vote		   = test::oracle::compare_references(name, actual, mpfr, independent, x, y, z);
+		FUZZ_CHECK(vote.expected.has_value());
+		if (!matches_floating(actual, *vote.expected, max_ulp))
 		{
-			FUZZ_CHECK(values_equal(actual, expected));
-			return;
+			std::cerr << name << std::hexfloat << " x=" << x << " y=" << y << " z=" << z << " exponent=" << exponent << " actual=" << actual << " MPFR=" << mpfr
+					  << ' ' << independent.source << '=' << independent.value << '\n';
+			std::abort();
 		}
 
-		if (actual == T{} && expected == T{})
+		if (((name == "log" || name == "log2" || name == "log10") && x < 0) || (name == "log1p" && x < -1))
 		{
-			FUZZ_CHECK(std::signbit(actual) == std::signbit(expected));
-			return;
+			FUZZ_CHECK(std::isnan(actual) && std::signbit(actual));
 		}
-
-		FUZZ_CHECK(ulp_difference(actual, expected) <= max_ulp);
 	}
 
-	template <typename T, typename CcmFn>
-	void check_ccm_negative_domain_nan(T input, CcmFn ccm_fn)
+	template <typename To, typename From>
+	void check_conversion(From x, To actual)
 	{
-		T const result = ccm_fn(input);
-		FUZZ_CHECK(std::isnan(result));
-		FUZZ_CHECK(std::signbit(result));
-	}
+		mpfr_t source;
+		mpfr_init2(source, std::numeric_limits<From>::digits);
+		test::oracle::mpfr_set_scalar(source, x);
+		const To mpfr = test::oracle::mpfr_get_scalar<To>(source, MPFR_RNDN);
+		mpfr_clear(source);
 
-	template <typename T, typename CcmFn, typename StdFn>
-	void fuzz_unary_vs_std(T input, CcmFn && ccm_fn, StdFn && std_fn, int64_t max_ulp = kMaxAllowedUlp)
-	{
-		check_same_floating(ccm_fn(input), std_fn(input), max_ulp);
-	}
-
-	template <typename T, typename CcmFn, typename StdFn>
-	void fuzz_unary_log_family(T input, CcmFn && ccm_fn, StdFn && std_fn)
-	{
-		if (input < T{} && !std::isnan(input))
-		{
-			check_ccm_negative_domain_nan(input, ccm_fn);
-			return;
-		}
-
-		fuzz_unary_vs_std(input, std::forward<CcmFn>(ccm_fn), std::forward<StdFn>(std_fn));
-	}
-
-	template <typename T, typename CcmFn, typename StdFn>
-	void fuzz_unary_log1p_family(T input, CcmFn && ccm_fn, StdFn && std_fn)
-	{
-		if (input < static_cast<T>(-1) && !std::isnan(input))
-		{
-			check_ccm_negative_domain_nan(input, ccm_fn);
-			return;
-		}
-
-		fuzz_unary_vs_std(input, std::forward<CcmFn>(ccm_fn), std::forward<StdFn>(std_fn));
-	}
-
-	template <typename T, typename CcmFn, typename StdFn>
-	void fuzz_binary_vs_std(T x, T y, CcmFn && ccm_fn, StdFn && std_fn, int64_t max_ulp = kMaxAllowedUlp)
-	{
-		check_same_floating(ccm_fn(x, y), std_fn(x, y), max_ulp);
+		const To independent = test::oracle::softfloat_convert(x, FE_TONEAREST);
+		const auto vote		 = test::oracle::compare_references("cast", actual, mpfr, {independent, "SoftFloat"}, static_cast<To>(x));
+		FUZZ_CHECK(vote.expected.has_value() && values_equal(actual, *vote.expected));
 	}
 
 	template <typename T, typename CcmFn, typename StdFn>
@@ -187,51 +163,39 @@ namespace ccm::fuzz
 	}
 
 	template <typename T>
-	void check_remquo_vs_std(T x, T y)
+	void check_remquo(T x, T y)
 	{
-		using fp_bits_t = ccm::_internal::support::fp::FPBits<T>;
+		int quotient{};
+		const T remainder = ccm::remquo(x, y, &quotient);
+		check_numeric("remainder", remainder, x, y, T{}, 0, 0);
 
-		int ccm_quo{};
-		int std_quo{};
-		T const ccm_rem = ccm::remquo(x, y, &ccm_quo);
-		T const std_rem = std::remquo(x, y, &std_quo);
-
-		fp_bits_t fp_ccm(ccm_rem);
-		fp_bits_t fp_std(std_rem);
-
-		if (fp_std.is_nan())
+		if (!std::isnan(remainder))
 		{
-			FUZZ_CHECK(fp_ccm.is_nan());
-			return;
+			int expected{};
+			std::remquo(x, y, &expected);
+			FUZZ_CHECK((quotient & 7) == (expected & 7));
 		}
-
-		if (fp_std.is_inf())
-		{
-			FUZZ_CHECK(fp_ccm.is_inf());
-			FUZZ_CHECK(fp_ccm.sign() == fp_std.sign());
-			return;
-		}
-
-		FUZZ_CHECK((ccm_quo & 7) == (std_quo & 7));
-		FUZZ_CHECK(values_equal(ccm_rem, std_rem));
 	}
 
 	template <typename T>
-	void check_frexp_vs_std(T x)
+	void check_frexp(T x)
 	{
-		int ccm_exp{};
-		int std_exp{};
-		check_same_floating(ccm::frexp(x, ccm_exp), std::frexp(x, &std_exp));
-		FUZZ_CHECK(ccm_exp == std_exp);
+		int exponent{};
+		check_numeric("frexp", ccm::frexp(x, exponent), x);
+		if (std::isfinite(x))
+		{
+			int expected{};
+			std::frexp(x, &expected);
+			FUZZ_CHECK(exponent == expected);
+		}
 	}
 
 	template <typename T>
-	void check_modf_vs_std(T x)
+	void check_modf(T x)
 	{
-		T ccm_intpart{};
-		T std_intpart{};
-		check_same_floating(ccm::modf(x, &ccm_intpart), std::modf(x, &std_intpart));
-		FUZZ_CHECK(values_equal(ccm_intpart, std_intpart));
+		T integral{};
+		check_numeric("modf", ccm::modf(x, &integral), x);
+		check_numeric("trunc", integral, x, T{}, T{}, 0, 0);
 	}
 
 } // namespace ccm::fuzz

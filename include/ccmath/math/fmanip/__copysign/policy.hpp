@@ -10,8 +10,8 @@
 
 #pragma once
 
-#include "ccmath/math/fmanip/__copysign/builtin.hpp"
-#include "ccmath/math/fmanip/__copysign/kernel.hpp"
+#include "builtin.hpp"
+#include "kernel.hpp"
 
 #include <type_traits>
 

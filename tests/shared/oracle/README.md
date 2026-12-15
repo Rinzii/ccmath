@@ -1,6 +1,7 @@
 # Oracle campaigns
 
-Register new oracle executables and their CTest cases in the [campaign registry](../../../cmake/config/OracleCampaignRegistry.cmake). The [rigorous suite](../../rigorous/README.md) configures the backends and writes logs to tests/rigorous/oracle_logs/.
+Register new oracle executables and their CTest cases in the [campaign registry](../../cmake/OracleCampaignRegistry.cmake).
+The [rigorous suite](../../rigorous/README.md) writes logs to rigorous/oracle_logs under the test build directory.
 
 ## Measuring ULP error
 

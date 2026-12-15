@@ -15,17 +15,17 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/attributes/pure.hpp"
-#include "ccmath/__internal/predef/likely.hpp"
-#include "ccmath/__internal/support/always_false.hpp"
-#include "ccmath/__internal/support/bits.hpp"
-#include "ccmath/__internal/support/math_support.hpp"
-#include "ccmath/__internal/support/type_traits.hpp"
-#include "ccmath/__internal/types/int128_types.hpp"
-#include "ccmath/__internal/types/sign.hpp"
+#include "../../predef/attributes/pure.hpp"
+#include "../../predef/likely.hpp"
+#include "../../types/int128_types.hpp"
+#include "../../types/sign.hpp"
+#include "../always_false.hpp"
+#include "../bits.hpp"
+#include "../math_support.hpp"
+#include "../type_traits.hpp"
 
 #if __SIZEOF_LONG_DOUBLE__ == 12
-	#include "ccmath/__internal/types/big_int.hpp"
+	#include "../../types/big_int.hpp"
 #endif
 
 #include <cassert>
@@ -763,6 +763,12 @@ namespace ccm::_internal::support::fp
 		// Prevent accidental type promotion or conversion form being able to happen. Exact types only.
 		template <typename XType>
 		constexpr explicit FPBits(XType) = delete;
+
+		// A value-only sign mask avoids constructing two FPBits objects during constant evaluation.
+		[[nodiscard]] static constexpr T abs_value(T x)
+		{
+			return bit_cast<T>(bit_cast<storage_type>(x) & BASE::exponent_significand_mask);
+		}
 
 		constexpr T get_val() const
 		{

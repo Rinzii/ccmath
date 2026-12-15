@@ -48,31 +48,39 @@
       }
     },
     {
+      "name": "development",
+      "hidden": true,
+      "cacheVariables": {
+        "CCMATH_BUILD_TESTS": "ON",
+        "CCMATH_BUILD_EXAMPLES": "ON"
+      }
+    },
+    {
       "name": "Debug",
       "hidden": true,
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug"
+        "CMAKE_DEFAULT_BUILD_TYPE": "Debug"
       }
     },
     {
       "name": "Release",
       "hidden": true,
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release"
+        "CMAKE_DEFAULT_BUILD_TYPE": "Release"
       }
     },
     {
       "name": "MinSizeRel",
       "hidden": true,
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "MinSizeRel"
+        "CMAKE_DEFAULT_BUILD_TYPE": "MinSizeRel"
       }
     },
     {
       "name": "RelWithDebInfo",
       "hidden": true,
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+        "CMAKE_DEFAULT_BUILD_TYPE": "RelWithDebInfo"
       }
     },
     {
@@ -86,10 +94,7 @@
     {
       "name": "gcc",
       "hidden": true,
-      "cacheVariables": {
-        "CMAKE_C_COMPILER": "gcc",
-        "CMAKE_CXX_COMPILER": "g++"
-      }
+      "toolchainFile": "${sourceDir}/cmake/toolchains/gcc.cmake"
     },
     {
       "name": "clang",
@@ -204,6 +209,7 @@
     {
       "name": "ninja-gcc-debug",
       "inherits": [
+        "development",
         "base",
         "gcc",
         "Debug"
@@ -213,6 +219,7 @@
     {
       "name": "ninja-gcc-release",
       "inherits": [
+        "development",
         "base",
         "gcc",
         "Release"
@@ -222,6 +229,7 @@
     {
       "name": "ninja-gcc-ccache-debug",
       "inherits": [
+        "development",
         "base",
         "ccache",
         "gcc",
@@ -232,6 +240,7 @@
     {
       "name": "ninja-clang-debug",
       "inherits": [
+        "development",
         "base",
         "clang",
         "Debug"
@@ -277,6 +286,7 @@
     {
       "name": "ninja-clang-release",
       "inherits": [
+        "development",
         "base",
         "clang",
         "Release"
@@ -318,6 +328,7 @@
     {
       "name": "ninja-clang-minsizerel",
       "inherits": [
+        "development",
         "base",
         "clang",
         "MinSizeRel"
@@ -327,6 +338,7 @@
     {
       "name": "ninja-clang-libcpp-relwithdebinfo",
       "inherits": [
+        "development",
         "base",
         "clang-libcpp",
         "RelWithDebInfo"
@@ -336,6 +348,7 @@
     {
       "name": "ninja-intel-relwithdebinfo",
       "inherits": [
+        "development",
         "base",
         "intel",
         "RelWithDebInfo"
@@ -345,32 +358,32 @@
     {
       "name": "vs19-debug",
       "inherits": [
-        "base-vs19",
-        "Debug"
+        "development",
+        "base-vs19"
       ],
       "description": "VS2019 + Debug"
     },
     {
       "name": "vs19-release",
       "inherits": [
-        "base-vs19",
-        "Release"
+        "development",
+        "base-vs19"
       ],
       "description": "VS2019 + Release"
     },
     {
       "name": "vs22-debug",
       "inherits": [
-        "base-vs22",
-        "Debug"
+        "development",
+        "base-vs22"
       ],
       "description": "VS2022 + Debug"
     },
     {
       "name": "vs22-release",
       "inherits": [
-        "base-vs22",
-        "Release"
+        "development",
+        "base-vs22"
       ],
       "description": "VS2022 + Release"
     },
@@ -378,7 +391,6 @@
       "name": "vs22-release-rigorous",
       "inherits": [
         "base-vs22",
-        "Release",
         "rigorous",
         "rigorous-vcpkg"
       ],
@@ -388,9 +400,9 @@
     {
       "name": "vs22-clang-debug",
       "inherits": [
+        "development",
         "base-vs22",
-        "msvc-clang",
-        "Debug"
+        "msvc-clang"
       ],
       "description": "VS2022 + clang-cl (Debug)"
     }

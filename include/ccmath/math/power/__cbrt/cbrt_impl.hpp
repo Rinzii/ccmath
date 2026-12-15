@@ -10,13 +10,13 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/basic/__fabs/kernel.hpp"
-#include "ccmath/math/basic/__fabs/policy.hpp"
-#include "ccmath/math/expo/__exp/kernel.hpp"
-#include "ccmath/math/expo/__log/kernel.hpp"
+#include "../../../__internal/predef/unlikely.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/is_constant_evaluated.hpp"
+#include "../../basic/__fabs/kernel.hpp"
+#include "../../basic/__fabs/policy.hpp"
+#include "../../expo/__exp/kernel.hpp"
+#include "../../expo/__log/kernel.hpp"
 
 #include <limits>
 #include <type_traits>

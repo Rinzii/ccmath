@@ -12,8 +12,6 @@
 
 #pragma once
 
-#include <array>
-
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::inv_trig_data
 {
@@ -22,7 +20,7 @@ namespace ccm::_internal::inv_trig_data
 	inline constexpr double k_pi_over_2 = 0x1.921fb54442d18p+0;
 
 	// P(x^2) - 1 where P(x^2) approximates asin(x)/x on [0, 0.5].
-	inline constexpr std::array<double, 12> k_asin_coeffs = {
+	inline constexpr double k_asin_coeffs[12] = {
 		0x1.555555555538p-3,
 		0x1.333333336fd5bp-4,
 		0x1.6db6db41ce4bcp-5,

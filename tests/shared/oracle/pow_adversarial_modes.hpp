@@ -1,14 +1,16 @@
 #pragma once
 
 #include "ccmath/__internal/support/bits.hpp"
-#include "mpfr_pow_common.hpp"
+#include "oracle_campaign_common.hpp"
 #include "utils/worst_case_samples.hpp"
 
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <random>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 namespace ccm::test::oracle::adversarial
@@ -130,10 +132,12 @@ namespace ccm::test::oracle::adversarial
 	inline void add_subnormal_output(std::vector<pow_case<T>> & cases, std::uint64_t seed, std::size_t count)
 	{
 		std::mt19937_64 rng(seed);
+		std::uniform_real_distribution<double> target_log2(std::numeric_limits<T>::min_exponent - std::numeric_limits<T>::digits,
+														   std::numeric_limits<T>::min_exponent - 2);
 		for (std::size_t i = 0; i < count; ++i)
 		{
 			const T base	 = static_cast<T>(0.5) + static_cast<T>(rng() % 1000) / static_cast<T>(10000);
-			const T exponent = static_cast<T>(-120) - static_cast<T>(rng() % 40);
+			const T exponent = static_cast<T>(target_log2(rng) / std::log2(static_cast<double>(base)));
 			cases.push_back({base, exponent, "subnormal-output"});
 		}
 	}
@@ -196,77 +200,100 @@ namespace ccm::test::oracle::adversarial
 			ccm::test::oracle::add_random_cases(cases, seed, count, "adversarial random bit-pattern search");
 			return cases;
 		}
+
 		if (mode == "table-boundary-search" || mode == "range-reduction-boundary-search" || mode == "table-boundary")
 		{
 			add_table_boundary(cases);
 			return cases;
 		}
+
 		if (mode == "overflow-boundary-search" || mode == "overflow-boundary")
 		{
 			add_overflow_boundary(cases);
 			return cases;
 		}
+
 		if (mode == "underflow-boundary-search" || mode == "underflow-boundary")
 		{
 			add_underflow_boundary(cases);
 			return cases;
 		}
+
 		if (mode == "negative-base-integer-boundary-search" || mode == "negative-base-parity")
 		{
 			add_negative_base_parity(cases);
 			return cases;
 		}
+
 		if (mode == "nextafter-neighborhood")
 		{
-			for (const auto & hard_case : ccm::test::worst_case::kPowDoubleHard)
+			const auto & seeds = []() -> const auto &
 			{
-				const T base	 = static_cast<T>(hard_case.base);
-				const T exponent = static_cast<T>(hard_case.exponent);
+				if constexpr (std::is_same_v<T, float>)
+				{
+					return ccm::test::worst_case::kPowFloatHard;
+				}
+				else
+				{
+					return ccm::test::worst_case::kPowDoubleHard;
+				}
+			}();
+
+			for (const auto & hard_case : seeds)
+			{
+				const T base	 = hard_case.base;
+				const T exponent = hard_case.exponent;
 				cases.push_back({base, exponent, "seed corpus case"});
 				cases.push_back({std::nextafter(base, std::numeric_limits<T>::infinity()), exponent, "nextafter walk on base upward"});
-				cases.push_back({std::nextafter(base, static_cast<T>(0)), exponent, "nextafter walk on base downward"});
+				cases.push_back({std::nextafter(base, -std::numeric_limits<T>::infinity()), exponent, "nextafter walk on base downward"});
 				cases.push_back({base, std::nextafter(exponent, std::numeric_limits<T>::infinity()), "nextafter walk on exponent upward"});
-				cases.push_back({base, std::nextafter(exponent, static_cast<T>(0)), "nextafter walk on exponent downward"});
+				cases.push_back({base, std::nextafter(exponent, -std::numeric_limits<T>::infinity()), "nextafter walk on exponent downward"});
 			}
 			return cases;
 		}
+
 		if (mode == "near-one")
 		{
 			add_near_one(cases);
 			return cases;
 		}
+
 		if (mode == "near-negative-one")
 		{
 			add_near_negative_one(cases);
 			return cases;
 		}
+
 		if (mode == "near-zero")
 		{
 			add_near_zero(cases);
 			return cases;
 		}
+
 		if (mode == "near-power-of-two")
 		{
 			add_near_power_of_two(cases);
 			return cases;
 		}
+
 		if (mode == "near-integer-exponent")
 		{
 			add_near_integer_exponent(cases);
 			return cases;
 		}
+
 		if (mode == "subnormal-output")
 		{
 			add_subnormal_output(cases, seed, count);
 			return cases;
 		}
+
 		if (mode == "exponent-field-mutation" || mode == "mantissa-field-mutation" || mode == "exponent-mutation" || mode == "mantissa-mutation")
 		{
 			add_field_mutation<T>(mode, seed, count, cases);
 			return cases;
 		}
 
-		ccm::test::oracle::add_random_cases(cases, seed, count, "fallback random search");
-		return cases;
+		return {};
 	}
 } // namespace ccm::test::oracle::adversarial

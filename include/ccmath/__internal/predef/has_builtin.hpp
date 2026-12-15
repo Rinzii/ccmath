@@ -11,11 +11,9 @@
 #pragma once
 
 #ifndef CCM_HAS_BUILTIN
-	#undef CCM_HAS_BUILTIN
+	#ifdef __has_builtin
+		#define CCM_HAS_BUILTIN(builtin) __has_builtin(builtin)
+	#else
+		#define CCM_HAS_BUILTIN(builtin) (0)
+	#endif
 #endif // CCM_HAS_BUILTIN
-
-#ifdef __has_builtin
-	#define CCM_HAS_BUILTIN(builtin) __has_builtin(builtin)
-#else
-	#define CCM_HAS_BUILTIN(builtin) (0)
-#endif

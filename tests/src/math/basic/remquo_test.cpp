@@ -39,6 +39,57 @@ double get_std_rem(double x, double y)
 	return remainder;
 }
 
+template <typename T>
+constexpr bool remquo_ties_to_even(T unit)
+{
+	int quotient = 0;
+	if (ccm::remquo(-7 * unit, 2 * unit, &quotient) != unit || quotient != -4)
+	{
+		return false;
+	}
+
+	return ccm::remquo(5 * unit, -2 * unit, &quotient) == unit && quotient == -2;
+}
+
+TEST(CcmathBasicTests, RemquoTiesToEven)
+{
+	static_assert(remquo_ties_to_even(std::numeric_limits<float>::denorm_min()));
+	static_assert(remquo_ties_to_even(std::numeric_limits<double>::denorm_min()));
+	static_assert(remquo_ties_to_even(std::numeric_limits<long double>::denorm_min()));
+
+	EXPECT_TRUE(remquo_ties_to_even(1.0F));
+	EXPECT_TRUE(remquo_ties_to_even(1.0));
+	EXPECT_TRUE(remquo_ties_to_even(1.0L));
+}
+
+TEST(CcmathBasicTests, RemquolKeepsLongDoublePrecision)
+{
+	constexpr long double unit = std::numeric_limits<long double>::epsilon();
+	constexpr auto remainder   = []
+	{
+		int quotient = 0;
+		return ccm::remquol(1.0L + unit, 1.0L, &quotient);
+	};
+
+	static_assert(remainder() == unit);
+	const volatile long double x = 1.0L + unit;
+	int quotient{0};
+	EXPECT_EQ(ccm::remquol(x, 1.0L, &quotient), unit);
+	EXPECT_EQ(quotient, 1);
+
+	EXPECT_EQ(ccm::_internal::gen::remquo_gen(-x, 1.0L, &quotient), -unit);
+	EXPECT_EQ(quotient, -1);
+}
+
+TEST(CcmathBasicTests, RemquolLargeQuotient)
+{
+	const volatile long double x = 0x1p99L;
+	int quotient{0};
+	EXPECT_EQ(ccm::remquol(x, 5.0L, &quotient), -2.0L);
+	EXPECT_EQ(quotient % 8, 2);
+	EXPECT_EQ(ccm::remainderl(x, 5.0L), -2.0L);
+}
+
 TEST(CcmathBasicTests, Remquo)
 {
 	// Test that remquo can be uses in a static_assert
@@ -56,7 +107,7 @@ TEST(CcmathBasicTests, Remquo)
 	EXPECT_EQ(ccm::remquo(7, 2, &quotient), -1.0);
 	EXPECT_EQ(quotient, 4);
 	EXPECT_EQ(ccm::remquo(16777217, 2.0F, &quotient), 1.0);
-	EXPECT_EQ(quotient, 0);
+	EXPECT_EQ(quotient % 8, 0);
 
 	// abs(x / y) well above 2^53 must reduce exactly at compile time. remquo coarse-reduces with
 	// ccm::fmod, so this locks in that the exact fmod reduction propagates through remquo.

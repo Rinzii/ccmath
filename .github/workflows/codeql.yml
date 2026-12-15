@@ -44,6 +44,9 @@ jobs:
       contents: read
       security-events: write
 
+    env:
+      BUILD_MODE: ${{ matrix.language == 'cpp' && needs.scope.outputs.cpp != 'false' && 'manual' || 'none' }}
+
     strategy:
       fail-fast: false
       matrix:
@@ -67,10 +70,16 @@ jobs:
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
-          build-mode: ${{ matrix.language == 'cpp' && needs.scope.outputs.cpp != 'false' && 'autobuild' || 'none' }}
+          build-mode: ${{ env.BUILD_MODE }}
           # If you wish to specify custom queries, you can do so here or in a config file.
           # By default, queries listed here will override any specified in a config file.
           # Prefix the list here with "+" to use these queries and those in the config file.
+
+      - name: Build C++ tests and examples
+        if: env.BUILD_MODE == 'manual'
+        run: |
+          cmake -S . -B "$RUNNER_TEMP/codeql-build" -DCCMATH_BUILD_TESTS=ON -DCCMATH_BUILD_EXAMPLES=ON
+          cmake --build "$RUNNER_TEMP/codeql-build" --parallel 4
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5

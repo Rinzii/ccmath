@@ -24,7 +24,6 @@ namespace ccm::test::oracle
 	{
 		quick,
 		extended,
-		full,
 		release,
 	};
 
@@ -75,6 +74,7 @@ namespace ccm::test::oracle
 	template <typename T>
 	struct run_summary
 	{
+		std::string_view independent_source;
 		std::size_t case_count				   = 0;
 		std::size_t skipped_count			   = 0;
 		std::size_t failure_count			   = 0;
@@ -148,54 +148,14 @@ namespace ccm::test::oracle
 	}
 
 	template <typename T>
-	inline bool is_modeled_generic_pow_case(T base, T exponent)
+	inline bool skip_pow_case(ccm::test::pow_path::validation_path path, T base, T exponent)
 	{
-		return std::isfinite(base) && std::isfinite(exponent) && base > T{};
+		return path == ccm::test::pow_path::validation_path::generic_modeled_domain && !(std::isfinite(base) && std::isfinite(exponent) && base > T{});
 	}
 
-	inline bool uses_public_mpfr_oracle([[maybe_unused]] ccm::test::pow_path::validation_path path)
+	inline std::string majority_policy(std::string_view independent)
 	{
-#if defined(CCM_CONFIG_ENFORCE_COMPILE_TIME_MATH)
-		return false;
-#else
-		return path == ccm::test::pow_path::validation_path::public_default;
-#endif
-	}
-
-	inline std::string oracle_policy_name(ccm::test::pow_path::validation_path path)
-	{
-		if (uses_public_mpfr_oracle(path))
-		{
-			return "mpfr_full";
-		}
-		return "kernel_finite_mpfr_with_std_exceptional";
-	}
-
-	inline std::string coremath_oracle_policy_name()
-	{
-		return "coremath_cr_finite_all_modes";
-	}
-
-	template <typename T>
-	inline std::optional<std::string> kernel_path_skip_reason(ccm::test::pow_path::validation_path path, T base, T exponent)
-	{
-		if (uses_public_mpfr_oracle(path))
-		{
-			return std::nullopt;
-		}
-		if (path == ccm::test::pow_path::validation_path::generic_modeled_domain)
-		{
-			if (!is_modeled_generic_pow_case(base, exponent))
-			{
-				return "outside modeled generic positive finite domain";
-			}
-			return std::nullopt;
-		}
-		if (!is_modeled_generic_pow_case(base, exponent))
-		{
-			return "exceptional input outside generic kernel finite domain";
-		}
-		return std::nullopt;
+		return "MPFR and " + std::string(independent) + " majority";
 	}
 
 	template <typename T>
@@ -273,10 +233,10 @@ namespace ccm::test::oracle
 		};
 	}
 
-	template <typename T>
-	inline bool is_hard_oracle_failure(const failure_record<T> & event)
+	template <typename Record>
+	inline bool is_hard_oracle_failure(const Record & event)
 	{
-		return event.event_kind == "mpfr_hard_failure" || event.event_kind == "coremath_bit_mismatch";
+		return event.event_kind == "mpfr_hard_failure" || event.event_kind == "coremath_bit_mismatch" || event.event_kind == "no_majority";
 	}
 
 	template <typename T>
@@ -391,21 +351,25 @@ namespace ccm::test::oracle
 		return raw_value.has_value() ? parser(*raw_value) : fallback;
 	}
 
-	inline campaign_mode parse_mode(const std::optional<std::string> & raw_mode)
+	inline std::optional<campaign_mode> parse_mode(const std::optional<std::string> & raw_mode)
 	{
 		if (!raw_mode.has_value() || *raw_mode == "quick")
 		{
 			return campaign_mode::quick;
 		}
+
 		if (*raw_mode == "extended")
 		{
 			return campaign_mode::extended;
 		}
+
 		if (*raw_mode == "release" || *raw_mode == "full")
 		{
 			return campaign_mode::release;
 		}
-		return campaign_mode::quick;
+
+		std::cerr << "Invalid --mode value '" << *raw_mode << "'\n";
+		return std::nullopt;
 	}
 
 	inline std::string mode_name(campaign_mode mode)
@@ -414,38 +378,49 @@ namespace ccm::test::oracle
 		{
 		case campaign_mode::quick	: return "quick";
 		case campaign_mode::extended: return "extended";
-		case campaign_mode::full	:
 		case campaign_mode::release : return "release";
 		}
 		return "quick";
 	}
 
-	inline std::vector<ccm::test::pow_path::validation_path> parse_paths(int argc, char ** argv)
+	inline std::vector<std::string_view> split_option_list(std::string_view remaining)
 	{
-		std::vector<ccm::test::pow_path::validation_path> paths;
-		const auto raw = option_value(argc, argv, "--path=");
-		if (raw.has_value())
+		std::vector<std::string_view> tokens;
+		for (;;)
 		{
-			std::string_view view = *raw;
-			while (!view.empty())
+			const auto comma = remaining.find(',');
+			tokens.push_back(remaining.substr(0, comma));
+			if (comma == std::string_view::npos)
 			{
-				const std::size_t comma		 = view.find(',');
-				const std::string_view token = view.substr(0, comma);
-				if (auto parsed = ccm::test::pow_path::parse_path(token))
-				{
-					paths.push_back(*parsed);
-				}
-				if (comma == std::string_view::npos)
-				{
-					break;
-				}
-				view.remove_prefix(comma + 1);
+				return tokens;
 			}
+
+			remaining.remove_prefix(comma + 1);
 		}
-		if (paths.empty())
+	}
+
+	template <typename Path>
+	inline std::vector<Path> parse_paths(int argc, char ** argv, std::optional<Path> (*parse)(std::string_view))
+	{
+		const auto raw = option_value(argc, argv, "--path=");
+		if (!raw)
 		{
-			paths.push_back(ccm::test::pow_path::validation_path::public_default);
+			return {Path::public_default};
 		}
+
+		std::vector<Path> paths;
+		for (const auto token : split_option_list(*raw))
+		{
+			const auto path = parse(token);
+			if (!path)
+			{
+				std::cerr << "Invalid --path value '" << token << "'\n";
+				return {};
+			}
+
+			paths.push_back(*path);
+		}
+
 		return paths;
 	}
 
@@ -458,11 +433,8 @@ namespace ccm::test::oracle
 		}
 
 		std::vector<int> modes;
-		std::string_view view = *raw;
-		while (!view.empty())
+		for (const auto token : split_option_list(*raw))
 		{
-			const std::size_t comma		 = view.find(',');
-			const std::string_view token = view.substr(0, comma);
 			if (token == "nearest" || token == "FE_TONEAREST")
 			{
 				modes.push_back(FE_TONEAREST);
@@ -479,16 +451,13 @@ namespace ccm::test::oracle
 			{
 				modes.push_back(FE_TOWARDZERO);
 			}
-			if (comma == std::string_view::npos)
+			else
 			{
-				break;
+				std::cerr << "Invalid --rounding-modes value '" << token << "'\n";
+				return {};
 			}
-			view.remove_prefix(comma + 1);
 		}
-		if (modes.empty())
-		{
-			modes = {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO};
-		}
+
 		return modes;
 	}
 
@@ -545,9 +514,9 @@ namespace ccm::test::oracle
 	}
 
 	template <typename T>
-	inline campaign_report<T> make_campaign_report(std::string_view path_name, ccm::test::pow_path::validation_path path, campaign_mode mode,
-												   const run_summary<T> & summary, std::uint64_t seed, std::uint64_t elapsed_ms,
-												   const std::vector<std::string> & domains_covered, const std::vector<std::string> & domains_skipped)
+	inline campaign_report<T> make_campaign_report(std::string_view path_name, campaign_mode mode, const run_summary<T> & summary, std::uint64_t seed,
+												   std::uint64_t elapsed_ms, const std::vector<std::string> & domains_covered,
+												   const std::vector<std::string> & domains_skipped)
 	{
 		return campaign_report<T>{
 			configuration_name(),
@@ -561,42 +530,7 @@ namespace ccm::test::oracle
 			mode_name(mode),
 			domains_covered,
 			domains_skipped,
-			oracle_policy_name(path),
-			summary.case_count,
-			summary.skipped_count,
-			summary.failure_count,
-			summary.mpfr_policy_mismatch_count,
-			summary.oracle_corrected_count,
-			summary.above_target_count,
-			summary.max_observed_ulp,
-			bits_hex(summary.worst_base),
-			bits_hex(summary.worst_exponent),
-			bits_hex(summary.worst_actual),
-			bits_hex(summary.worst_expected),
-			seed,
-			elapsed_ms,
-			utc_timestamp(),
-		};
-	}
-
-	template <typename T>
-	inline campaign_report<T> make_coremath_campaign_report(std::string_view path_name, campaign_mode mode, const run_summary<T> & summary, std::uint64_t seed,
-															std::uint64_t elapsed_ms, const std::vector<std::string> & domains_covered,
-															const std::vector<std::string> & domains_skipped)
-	{
-		return campaign_report<T>{
-			configuration_name(),
-			std::string(path_name),
-			compiler_id(),
-			platform_id(),
-			optimization_mode(),
-			fma_status(),
-			builtin_status<T>(),
-			simd_status(),
-			mode_name(mode),
-			domains_covered,
-			domains_skipped,
-			coremath_oracle_policy_name(),
+			majority_policy(summary.independent_source),
 			summary.case_count,
 			summary.skipped_count,
 			summary.failure_count,
@@ -615,23 +549,30 @@ namespace ccm::test::oracle
 	}
 
 	template <typename T, typename ExecuteFn, typename ReportFn, typename PrintFn>
-	inline void run_path_campaign(ccm::test::pow_path::validation_path path, run_summary<T> & summary, std::string_view summary_prefix, ExecuteFn execute_cases,
+	inline bool run_path_campaign(ccm::test::pow_path::validation_path path, run_summary<T> & summary, std::string_view summary_prefix, ExecuteFn execute_cases,
 								  ReportFn build_report, PrintFn print_report)
 	{
 		const auto support = ccm::test::pow_path::path_is_supported<T>(path);
 		if (!support.supported)
 		{
 			std::cout << "SKIP path=" << ccm::test::pow_path::path_name(path) << " reason=" << support.skip_reason << '\n';
-			return;
+			return false;
 		}
 
 		const auto started = std::chrono::steady_clock::now();
 		execute_cases(summary);
+		if (summary.case_count == 0)
+		{
+			std::cerr << "No eligible cases for path=" << ccm::test::pow_path::path_name(path) << '\n';
+			return false;
+		}
+
 		const auto elapsed			   = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started);
 		const auto report			   = build_report(summary, static_cast<std::uint64_t>(elapsed.count()));
 		const std::string summary_path = std::string(summary_prefix) + report.path + "-summary.json";
 		write_campaign_summary_json(summary_path, report);
 		print_report(report, summary_path);
+		return true;
 	}
 
 	template <typename T>

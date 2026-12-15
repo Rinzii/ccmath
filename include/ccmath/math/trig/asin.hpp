@@ -16,11 +16,11 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
-#include "ccmath/__internal/support/fp/range_result.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/trig/__asin/builtin.hpp"
-#include "ccmath/math/trig/__asin/policy.hpp"
+#include "../../__internal/math/trig/inv_trig_impl.hpp"
+#include "../../__internal/support/fp/range_result.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__asin/builtin.hpp"
+#include "__asin/policy.hpp"
 
 #include <type_traits>
 

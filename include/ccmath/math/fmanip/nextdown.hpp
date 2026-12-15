@@ -16,9 +16,9 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/fmanip/__nextafter/kernel.hpp"
-#include "ccmath/math/fmanip/__nextafter/policy.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__nextafter/kernel.hpp"
+#include "__nextafter/policy.hpp"
 
 #include <limits>
 #include <type_traits>

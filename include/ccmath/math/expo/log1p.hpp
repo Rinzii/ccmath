@@ -16,22 +16,22 @@
 
 #pragma once
 
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/fp/range_result.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/compare/__isnan/kernel.hpp"
-#include "ccmath/math/expo/__log1p/builtin.hpp"
-#include "ccmath/math/expo/__log1p/kernel.hpp"
-#include "ccmath/math/expo/__log1p/log1p_impl.hpp"
-#include "ccmath/math/expo/__log1p/policy.hpp"
+#include "../../__internal/predef/unlikely.hpp"
+#include "../../__internal/support/fenv/fenv_support.hpp"
+#include "../../__internal/support/fp/range_result.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "../compare/__isnan/kernel.hpp"
+#include "__log1p/builtin.hpp"
+#include "__log1p/kernel.hpp"
+#include "__log1p/log1p_impl.hpp"
+#include "__log1p/policy.hpp"
 
 #include <cerrno>
 #include <limits>
 #include <type_traits>
 
 #if defined(_MSC_VER) && !defined(__clang__)
-	#include "ccmath/__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
+	#include "../../__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
 CCM_DISABLE_MSVC_WARNING(4702)
 #endif
 
@@ -53,11 +53,6 @@ namespace ccm
 	{
 		if (num == static_cast<T>(0))
 		{
-			if (!_internal::support::is_constant_evaluated())
-			{
-				return _internal::rt::log1p_rt(num);
-			}
-
 			return _internal::log1p_zero_result(num);
 		}
 

@@ -10,21 +10,21 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/expo/exp2_data.hpp"
-#include "ccmath/__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/bits.hpp"
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/fenv/host_fenv.hpp"
-#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/support/fp/nearest_integer.hpp"
-#include "ccmath/__internal/support/fp/range_result.hpp"
-#include "ccmath/__internal/types/fp_types.hpp"
+#include "../../predef/compiler_suppression/msvc_compiler_suppression.hpp"
+#include "../../predef/unlikely.hpp" // IWYU pragma: keep
+#include "../../support/bits.hpp"
+#include "../../support/fenv/fenv_support.hpp"
+#include "../../support/fenv/host_fenv.hpp"
+#include "../../support/fenv/rounding_mode.hpp"
+#include "../../support/fp/fp_bits.hpp"
+#include "../../support/fp/nearest_integer.hpp"
+#include "../../support/fp/range_result.hpp"
+#include "../../types/fp_types.hpp"
+#include "exp2_data.hpp"
 
 #include <cerrno>
 #include <cstdint>
-#include <limits>
+#include <limits> // IWYU pragma: keep
 
 // TODO: Replace with more modern implementation.
 CCM_DISABLE_MSVC_WARNING(4056)
@@ -32,25 +32,19 @@ CCM_DISABLE_MSVC_WARNING(4056)
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal
 {
-
 	namespace impl
 	{
 		constexpr float exp2_float_impl(float x)
 		{
-			constexpr auto exp2_data_float		   = _internal::exp2_data<float>();
-			constexpr auto lookup_table			   = exp2_data_float.tab;
-			constexpr auto polynomial_coefficients = exp2_data_float.poly;
-			constexpr auto table_bits			   = exp2_data<float>::table_bits;
-			constexpr auto shifted_table_bits	   = exp2_data<float>::shifted_table_bits;
+			constexpr auto exp2_data_float		 = _internal::exp2_data<float>();
+			const auto & lookup_table			 = exp2_data_float.tab;
+			const auto & polynomial_coefficients = exp2_data_float.poly;
+			constexpr auto table_bits			 = exp2_data<float>::table_bits;
+			constexpr auto shifted_table_bits	 = exp2_data<float>::shifted_table_bits;
 
 			namespace sp = support;
 
-			std::uint64_t intermediate_value{};
-			ccm::double_t corrected_input_double{};
-
-			const auto input_as_double = static_cast<ccm::double_t>(x);
-			const auto x_bits		   = support::fp::FPBits<float>(x);
-
+			const auto x_bits = support::fp::FPBits<float>(x);
 			if (x_bits.abs().get_val() < 0x1p-25F)
 			{
 				if (x_bits.is_zero())
@@ -82,7 +76,7 @@ namespace ccm::_internal
 			}
 
 			// If |x| >= 128 or x is NaN, then we need to handle the special case.
-			if (const std::uint32_t abs_top = sp::top12_bits_of_float(x) & 0x7ff; CCM_UNLIKELY(abs_top >= sp::top12_bits_of_float(128.0F)))
+			if (CCM_UNLIKELY(x_bits.get_exponent() >= 7))
 			{
 				if (x_bits.is_inf())
 				{
@@ -110,22 +104,25 @@ namespace ccm::_internal
 			}
 
 			// x = k/N + r with r in [-1/(2N), 1/(2N)] and int k.
-			corrected_input_double			 = sp::fp::nearest_integer(input_as_double * shifted_table_bits);
-			const std::uint64_t lookup_index = static_cast<std::uint64_t>(static_cast<std::int64_t>(corrected_input_double));
+			const auto input_as_double			 = static_cast<ccm::double_t>(x);
+			ccm::double_t corrected_input_double = sp::fp::nearest_integer(input_as_double * shifted_table_bits);
+			const auto lookup_index				 = static_cast<std::uint64_t>(static_cast<std::int64_t>(corrected_input_double));
 			corrected_input_double /= shifted_table_bits; // This is k/N for int k
 			const ccm::double_t rem = input_as_double - corrected_input_double;
 
 			// exp2(x) = 2^(k/N) * 2^r ~= s * (C0*r^3 + C1*r^2 + C2*r + 1)
-			intermediate_value = lookup_table.at(lookup_index % shifted_table_bits);
-			intermediate_value += lookup_index << (52 - table_bits);
-			const ccm::double_t scale = sp::uint64_to_double(intermediate_value);
-			auto polynomial			  = polynomial_coefficients.back();
-			for (auto i = polynomial_coefficients.size() - 1; i > 0; --i)
+			std::uint64_t intermediate_value = lookup_table[lookup_index % shifted_table_bits];
+			intermediate_value += lookup_index << (sp::fp::FPBits<double>::fraction_length - table_bits);
+			const ccm::double_t scale = sp::bit_cast<double>(intermediate_value);
+
+			constexpr auto last = exp2_data<float>::poly_order - 1;
+			auto polynomial		= polynomial_coefficients[last];
+			for (auto i = last; i > 0; --i)
 			{
-				polynomial = polynomial * rem + polynomial_coefficients[i - 1];
+				polynomial = (polynomial * rem) + polynomial_coefficients[i - 1];
 			}
 
-			return static_cast<float>(scale * (1.0 + rem * polynomial));
+			return static_cast<float>(scale * (1.0 + (rem * polynomial)));
 		}
 	} // namespace impl
 

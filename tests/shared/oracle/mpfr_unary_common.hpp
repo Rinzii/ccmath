@@ -29,6 +29,7 @@
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <random>
 #include <sstream>
 #include <string>
@@ -48,62 +49,6 @@
 // The namespace keeps its historical name. It is no longer unary-only.
 namespace ccm::test::oracle::unary_oracle
 {
-	// Per-thread MPFR scratch with N operands plus an output, reused across evaluations so the
-	// exhaustive sweep does not allocate on every one of billions of references. Precision is fixed
-	// for a campaign, so the grow case only runs on the first call.
-	template <std::size_t N>
-	struct mpfr_scratch
-	{
-		mpfr_t in[N];
-		mpfr_t out;
-		mpfr_prec_t precision = 0;
-
-		mpfr_scratch()								   = default;
-		mpfr_scratch(const mpfr_scratch &)			   = delete;
-		mpfr_scratch & operator=(const mpfr_scratch &) = delete;
-
-		~mpfr_scratch()
-		{
-			if (precision != 0)
-			{
-				for (std::size_t i = 0; i < N; ++i)
-				{
-					mpfr_clear(in[i]);
-				}
-				mpfr_clear(out);
-			}
-		}
-
-		void ensure(mpfr_prec_t wanted)
-		{
-			if (precision >= wanted)
-			{
-				return;
-			}
-			if (precision != 0)
-			{
-				for (std::size_t i = 0; i < N; ++i)
-				{
-					mpfr_clear(in[i]);
-				}
-				mpfr_clear(out);
-			}
-			for (std::size_t i = 0; i < N; ++i)
-			{
-				mpfr_init2(in[i], wanted);
-			}
-			mpfr_init2(out, wanted);
-			precision = wanted;
-		}
-	};
-
-	template <std::size_t N>
-	inline mpfr_scratch<N> & thread_scratch()
-	{
-		thread_local mpfr_scratch<N> scratch;
-		return scratch;
-	}
-
 	// Standard MPFR unary signature shared by exp, log, the trig family, cbrt, sqrt, and gamma.
 	using mpfr_unary_op = int (*)(mpfr_t, const mpfr_t, mpfr_rnd_t);
 
@@ -189,6 +134,7 @@ namespace ccm::test::oracle::unary_oracle
 	template <typename T, std::size_t N>
 	struct campaign_summary
 	{
+		std::string_view independent_source;
 		std::size_t case_count		   = 0;
 		std::size_t failure_count	   = 0;
 		std::size_t above_target_count = 0;
@@ -204,6 +150,11 @@ namespace ccm::test::oracle::unary_oracle
 	template <typename T, std::size_t N>
 	inline void merge_summary(campaign_summary<T, N> & into, const campaign_summary<T, N> & from)
 	{
+		if (from.case_count != 0)
+		{
+			into.independent_source = from.independent_source;
+		}
+
 		into.case_count += from.case_count;
 		into.failure_count += from.failure_count;
 		into.above_target_count += from.above_target_count;
@@ -266,51 +217,42 @@ namespace ccm::test::oracle::unary_oracle
 	};
 
 	// One case: run the kernel and the references, classify, and fold the result into the summary.
-	// Exceptional and zero results are matched against libm or MPFR rather than scored as a ULP
-	// distance, exactly as the per-arity evaluators in the shared harness do.
-	template <typename T, std::size_t N, typename KernelFn, typename RefFn, typename StdFn>
-	inline void evaluate_case(const std::array<T, N> & inputs, KernelFn kernel, RefFn reference, StdFn std_reference, mpfr_prec_t precision,
+	template <typename T, std::size_t N, typename KernelFn, typename RefFn>
+	inline void evaluate_case(const std::array<T, N> & inputs, KernelFn kernel, RefFn reference, std::string_view operation, mpfr_prec_t precision,
 							  mpfr_rnd_t rounding, std::uint64_t max_ulp, campaign_summary<T, N> & summary, threshold_recorder * recorder)
 	{
 		++summary.case_count;
 		const T actual = kernel(inputs);
 
-		// Exceptional kernel result: cross-check libm first, which is far cheaper than MPFR, and only
-		// pay for the correctly-rounded MPFR value when libm disagrees. This skips the MPFR call over
-		// the large overflow, underflow, and out-of-domain regions where the result is inf, NaN, or
-		// zero and matches libm, which is most of the input space for exp, log, sqrt, and inverse trig.
-		if (is_exceptional_or_zero_result(actual))
+		const T mpfr		   = reference(inputs, precision, rounding);
+		const T y			   = N >= 2 ? inputs[1] : T{};
+		const T z			   = N >= 3 ? inputs[2] : T{};
+		const int mode		   = std::fegetround();
+		const auto independent = independent_reference(operation, inputs[0], y, z, mode);
+		const auto vote		   = compare_references(operation, actual, mpfr, independent, inputs[0], y, z, mode);
+
+		summary.independent_source = independent.source;
+		if (!vote.expected)
 		{
-			const T std_expected = std_reference(inputs);
-			if (exceptional_or_zero_match(actual, std_expected))
-			{
-				return;
-			}
-			const T mpfr_expected = reference(inputs, precision, rounding);
-			if (!exceptional_or_zero_match(actual, mpfr_expected))
-			{
-				record_hard_failure(inputs, rounding, actual, mpfr_expected);
-				++summary.failure_count;
-			}
+			++summary.failure_count;
 			return;
 		}
 
-		// Finite kernel result: the correctly-rounded MPFR value is needed for the ULP distance.
-		const T mpfr_expected = reference(inputs, precision, rounding);
-		if (is_exceptional_or_zero_result(mpfr_expected))
+		const T expected = *vote.expected;
+		if (is_exceptional_or_zero_result(actual) || is_exceptional_or_zero_result(expected))
 		{
-			const T std_expected = std_reference(inputs);
-			if (!exceptional_or_zero_match(actual, std_expected) && !exceptional_or_zero_match(actual, mpfr_expected))
+			if (!same_value(actual, expected))
 			{
-				record_hard_failure(inputs, rounding, actual, mpfr_expected);
+				record_hard_failure(inputs, rounding, actual, expected);
 				++summary.failure_count;
 			}
+
 			return;
 		}
 
 		std::uint64_t distance = 0;
 		std::string notes;
-		const bool pass = oracle_match(actual, mpfr_expected, max_ulp, distance, notes);
+		const bool pass = oracle_match(actual, expected, max_ulp, distance, notes);
 		if (recorder != nullptr)
 		{
 			recorder->maybe_record(distance, inputs);
@@ -323,11 +265,11 @@ namespace ccm::test::oracle::unary_oracle
 			summary.max_observed_ulp = distance;
 			summary.worst_inputs	 = inputs;
 			summary.worst_actual	 = actual;
-			summary.worst_expected	 = mpfr_expected;
+			summary.worst_expected	 = expected;
 		}
 		if (!pass)
 		{
-			record_hard_failure(inputs, rounding, actual, mpfr_expected);
+			record_hard_failure(inputs, rounding, actual, expected);
 			++summary.failure_count;
 		}
 		else if (distance > 0)
@@ -522,23 +464,26 @@ namespace ccm::test::oracle::unary_oracle
 		libm,
 	};
 
-	inline impl_kind parse_impl(int argc, char ** argv)
+	inline std::optional<impl_kind> parse_impl(int argc, char ** argv)
 	{
 		const auto raw = option_value(argc, argv, "--impl=");
 		if (!raw.has_value() || *raw == "gen" || *raw == "generic")
 		{
 			return impl_kind::generic;
 		}
+
 		if (*raw == "public")
 		{
 			return impl_kind::public_api;
 		}
+
 		if (*raw == "libm" || *raw == "std")
 		{
 			return impl_kind::libm;
 		}
-		std::cerr << "unknown --impl=" << *raw << " (expected gen, public, or libm), using gen\n";
-		return impl_kind::generic;
+
+		std::cerr << "Invalid --impl value '" << *raw << "' (expected gen, public, or libm)\n";
+		return std::nullopt;
 	}
 
 	inline std::string_view impl_token(impl_kind impl)
@@ -829,7 +774,6 @@ namespace ccm::test::oracle::unary_oracle
 		{
 		case campaign_mode::quick	: return 500000;
 		case campaign_mode::extended: return 5000000;
-		case campaign_mode::full	:
 		case campaign_mode::release : return 50000000;
 		}
 		return 500000;
@@ -1388,9 +1332,9 @@ namespace ccm::test::oracle::unary_oracle
 	// pulls chunks from a shared counter into its own partial summary, the same load-balanced scheme
 	// the exhaustive sweep uses. The MPFR default rounding mode is set once per pass and only read by
 	// the workers, and each worker sets its own hardware rounding mode.
-	template <typename T, std::size_t N, typename KernelFn, typename RefFn, typename StdFn>
+	template <typename T, std::size_t N, typename KernelFn, typename RefFn>
 	inline campaign_summary<T, N> run_sampled(const std::vector<std::array<T, N>> & cases, const std::vector<int> & rounding_modes, mpfr_prec_t precision,
-											  std::uint64_t max_ulp, unsigned int thread_count, KernelFn kernel, RefFn reference, StdFn std_reference,
+											  std::uint64_t max_ulp, unsigned int thread_count, KernelFn kernel, RefFn reference, std::string_view operation,
 											  threshold_recorder * recorder, bool show_progress)
 	{
 		if (thread_count == 0U)
@@ -1441,7 +1385,7 @@ namespace ccm::test::oracle::unary_oracle
 							const std::size_t end = std::min(begin + chunk_size, total_cases);
 							for (std::size_t i = begin; i < end; ++i)
 							{
-								evaluate_case<T, N>(cases[i], kernel, reference, std_reference, precision, rounding, max_ulp, summary, recorder);
+								evaluate_case<T, N>(cases[i], kernel, reference, operation, precision, rounding, max_ulp, summary, recorder);
 							}
 						}
 					});
@@ -1466,10 +1410,10 @@ namespace ccm::test::oracle::unary_oracle
 	// input. The intervals are flattened into one virtual index space handed out in small chunks from a
 	// shared counter, so every core stays busy on the expensive band whether the sweep is the whole
 	// 2^32 or a single targeted sub-range.
-	template <typename KernelFn, typename RefFn, typename StdFn>
+	template <typename KernelFn, typename RefFn>
 	inline campaign_summary<float, 1> run_exhaustive_float(const std::vector<bit_interval> & intervals, const std::vector<int> & rounding_modes,
 														   mpfr_prec_t precision, std::uint64_t max_ulp, unsigned int thread_count, KernelFn kernel,
-														   RefFn reference, StdFn std_reference, threshold_recorder * recorder, bool show_progress)
+														   RefFn reference, std::string_view operation, threshold_recorder * recorder, bool show_progress)
 	{
 		if (thread_count == 0U)
 		{
@@ -1543,7 +1487,7 @@ namespace ccm::test::oracle::unary_oracle
 									continue;
 								}
 								evaluate_case<float, 1>(
-									std::array<float, 1>{input}, kernel, reference, std_reference, precision, rounding, max_ulp, summary, recorder);
+									std::array<float, 1>{input}, kernel, reference, operation, precision, rounding, max_ulp, summary, recorder);
 							}
 						}
 					});
@@ -1562,13 +1506,19 @@ namespace ccm::test::oracle::unary_oracle
 		return total;
 	}
 
-	template <typename T, std::size_t N, typename KernelFn, typename RefFn, typename StdFn, typename CorpusFn>
-	inline int run_campaign(int argc, char ** argv, std::string_view function_name, KernelFn kernel, RefFn reference, StdFn std_reference,
-							CorpusFn build_corpus, const std::array<domain, N> & default_domains, std::vector<std::array<T, N>> structured_seed,
+	template <typename T, std::size_t N, typename KernelFn, typename RefFn, typename CorpusFn>
+	inline int run_campaign(int argc, char ** argv, std::string_view function_name, KernelFn kernel, RefFn reference, CorpusFn build_corpus,
+							const std::array<domain, N> & default_domains, std::vector<std::array<T, N>> structured_seed,
 							std::string_view implementation = "gen")
 	{
-		const auto mode				= parse_mode(option_value(argc, argv, "--mode="));
-		const auto rounding_modes	= parse_rounding_modes(argc, argv);
+		const auto operation	  = function_name.substr(0, 5) == "ccm::" ? function_name.substr(5) : function_name;
+		const auto rounding_modes = parse_rounding_modes(argc, argv);
+		const auto mode			  = parse_mode(option_value(argc, argv, "--mode="));
+		if (!mode || rounding_modes.empty())
+		{
+			return 2;
+		}
+
 		const auto output_path		= resolve_event_log_path(argc, argv);
 		const bool exhaustive_flag	= has_flag(argc, argv, "--exhaustive") || option_value(argc, argv, "--exhaustive-range=").has_value();
 		const bool confine			= has_flag(argc, argv, "--confine");
@@ -1603,7 +1553,7 @@ namespace ccm::test::oracle::unary_oracle
 			{
 				return static_cast<std::size_t>(std::stoull(value));
 			},
-			sampled_count(mode));
+			sampled_count(*mode));
 		const unsigned int thread_count = parse_option_or<unsigned int>(
 			option_value(argc, argv, "--threads="),
 			[](const std::string & value)
@@ -1723,7 +1673,7 @@ namespace ccm::test::oracle::unary_oracle
 					std::cout << "deduplicated: removed " << removed << " repeat input" << (removed == 1 ? "" : "s") << '\n';
 				}
 			}
-			return run_sampled<T, N>(cases, rounding_modes, precision, max_ulp, thread_count, kernel, reference, std_reference, recorder_ptr, show_progress);
+			return run_sampled<T, N>(cases, rounding_modes, precision, max_ulp, thread_count, kernel, reference, operation, recorder_ptr, show_progress);
 		};
 
 		if constexpr (N == 1 && std::is_same_v<T, float>)
@@ -1731,7 +1681,7 @@ namespace ccm::test::oracle::unary_oracle
 			if (run_exhaustive)
 			{
 				summary = run_exhaustive_float(
-					intervals, rounding_modes, precision, max_ulp, thread_count, kernel, reference, std_reference, recorder_ptr, show_progress);
+					intervals, rounding_modes, precision, max_ulp, thread_count, kernel, reference, operation, recorder_ptr, show_progress);
 			}
 			else
 			{
@@ -1747,8 +1697,9 @@ namespace ccm::test::oracle::unary_oracle
 		const double average_ulp = summary.finite_count != 0 ? static_cast<double>(summary.ulp_sum / static_cast<long double>(summary.finite_count)) : 0.0;
 
 		std::cout << "function=" << function_name << " impl=" << implementation << " type=" << scalar_type_name<T>() << " corpus=" << corpus
-				  << " cases=" << summary.case_count << " max_ulp=" << summary.max_observed_ulp << " avg_ulp=" << average_ulp
-				  << " above_target=" << summary.above_target_count << " hard_failures=" << summary.failure_count << " elapsed_ms=" << elapsed.count() << '\n';
+				  << " oracle=" << majority_policy(summary.independent_source) << " cases=" << summary.case_count << " max_ulp=" << summary.max_observed_ulp
+				  << " avg_ulp=" << average_ulp << " above_target=" << summary.above_target_count << " hard_failures=" << summary.failure_count
+				  << " elapsed_ms=" << elapsed.count() << '\n';
 
 		// Distribution of finite scored cases by ULP distance, the last bucket being everything past the
 		// 4 ULP contract. It shows how close to correctly rounded the function is, not just its worst case.
@@ -1765,7 +1716,7 @@ namespace ccm::test::oracle::unary_oracle
 			report.function_name	   = std::string(function_name);
 			report.input_type		   = scalar_type_name<T>();
 			report.implementation	   = std::string(implementation);
-			report.oracle			   = "mpfr";
+			report.oracle			   = majority_policy(summary.independent_source);
 			report.corpus			   = corpus;
 			report.rounding_modes	   = rounding_modes_label(rounding_modes);
 			report.case_count		   = summary.case_count;

@@ -14,19 +14,19 @@
 #pragma once
 
 // ReSharper disable once CppUnusedIncludeDirective - compiler.hpp is used in the code below.
-#include "ccmath/__internal/config/compiler.hpp"
-#include "ccmath/__internal/config/type_support.hpp"
+#include "../config/compiler.hpp"
+#include "../config/type_support.hpp"
 #ifdef CCMATH_COMPILER_CLANG
-	#include "ccmath/__internal/predef/assume.hpp"
+	#include "../predef/assume.hpp"
 #endif
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/bits.hpp"
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/math_support.hpp"
-#include "ccmath/__internal/support/type_traits.hpp"
-#include "ccmath/__internal/types/optional.hpp"
+#include "../predef/unlikely.hpp" // IWYU pragma: keep
+#include "../support/bits.hpp"
+#include "../support/endian.hpp"
+#include "../support/fenv/fenv_support.hpp"
+#include "../support/math_support.hpp"
+#include "../support/type_traits.hpp"
+#include "optional.hpp"
 
-#include <array>
 #include <cerrno>
 #include <climits>
 #include <cstddef>
@@ -36,7 +36,7 @@
 #include <utility>
 
 #if defined(_MSC_VER) && !defined(__clang__)
-	#include "ccmath/__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
+	#include "../predef/compiler_suppression/msvc_compiler_suppression.hpp"
 CCM_DISABLE_MSVC_WARNING(4702) // 4702: unreachable code
 #endif
 
@@ -74,20 +74,24 @@ namespace ccm::_internal::types
 		using half_width_t = typename half_width<T>::type;
 
 		template <typename T>
-		struct DoubleWide final : std::array<T, 2>
+		struct DoubleWide final
 		{
-			using UP = std::array<T, 2>;
-			using UP::UP;
+			T words[2];
 
-			constexpr DoubleWide(T lo, T hi) : UP({lo, hi}) {}
+			constexpr DoubleWide(T lo, T hi) : words{lo, hi} {}
+
+			constexpr T operator[](std::size_t index) const
+			{
+				return words[index];
+			}
 		};
 
 		template <typename T>
-		constexpr auto split(T value)
+		constexpr DoubleWide<half_width_t<T>> split(T value)
 		{
 			static_assert(support::traits::ccm_is_unsigned_v<T>);
 			using half_type = half_width_t<T>;
-			return DoubleWide<half_type>(half_type(value), half_type(value >> std::numeric_limits<half_type>::digits));
+			return {static_cast<half_type>(value), static_cast<half_type>(value >> std::numeric_limits<half_type>::digits)};
 		}
 
 		template <typename T>
@@ -182,7 +186,7 @@ namespace ccm::_internal::types
 		}
 
 		template <typename Function, typename word, std::size_t N, std::size_t M>
-		constexpr word inplace_binop(Function op_with_carry, std::array<word, N> & dst, const std::array<word, M> & rhs)
+		constexpr word inplace_binop(Function op_with_carry, word (&dst)[N], const word (&rhs)[M])
 		{
 			static_assert(N >= M);
 			word carry_out = 0;
@@ -204,56 +208,54 @@ namespace ccm::_internal::types
 		}
 
 		template <typename word, std::size_t N, std::size_t M>
-		constexpr word add_with_carry(std::array<word, N> & dst, const std::array<word, M> & rhs)
+		constexpr word add_with_carry(word (&dst)[N], const word (&rhs)[M])
 		{
 			return inplace_binop(support::add_with_carry<word>, dst, rhs);
 		}
 
 		template <typename word, std::size_t N, std::size_t M>
-		constexpr word sub_with_borrow(std::array<word, N> & dst, const std::array<word, M> & rhs)
+		constexpr word sub_with_borrow(word (&dst)[N], const word (&rhs)[M])
 		{
 			return inplace_binop(support::sub_with_borrow<word>, dst, rhs);
 		}
 
 		template <typename word, std::size_t N>
-		constexpr word mul_add_with_carry(std::array<word, N> & dst, word b, word c)
+		constexpr word mul_add_with_carry(word (&dst)[N], word b, word c)
 		{
-			return add_with_carry(dst, mul2(b, c));
+			return add_with_carry(dst, mul2(b, c).words);
 		}
 
 		template <typename T>
-		struct Accumulator final : std::array<T, 2>
+		struct Accumulator final
 		{
-			using UP = std::array<T, 2>;
-
-			constexpr Accumulator() : UP({0, 0}) {}
+			T words[2]{};
 
 			constexpr T advance(T carry_in)
 			{
-				auto result = UP::front();
-				UP::front() = UP::back();
-				UP::back()	= carry_in;
+				auto result = words[0];
+				words[0]	= words[1];
+				words[1]	= carry_in;
 				return result;
 			}
 
 			constexpr T sum() const
 			{
-				return UP::front();
+				return words[0];
 			}
 
 			constexpr T carry() const
 			{
-				return UP::back();
+				return words[1];
 			}
 		};
 
 		template <typename word, std::size_t N>
-		constexpr word scalar_multiply_with_carry(std::array<word, N> & dst, word x)
+		constexpr word scalar_multiply_with_carry(word (&dst)[N], word x)
 		{
 			Accumulator<word> acc;
 			for (auto & val : dst)
 			{
-				const word carry = mul_add_with_carry(acc, val, x);
+				const word carry = mul_add_with_carry(acc.words, val, x);
 				val				 = acc.advance(carry);
 			}
 
@@ -261,7 +263,7 @@ namespace ccm::_internal::types
 		}
 
 		template <typename word, size_t O, size_t M, size_t N>
-		constexpr word multiply_with_carry(std::array<word, O> & dst, const std::array<word, M> & lhs, const std::array<word, N> & rhs)
+		constexpr word multiply_with_carry(word (&dst)[O], const word (&lhs)[M], const word (&rhs)[N])
 		{
 			static_assert(O >= M + N);
 			Accumulator<word> acc;
@@ -272,7 +274,7 @@ namespace ccm::_internal::types
 				word carry					= 0;
 				for (std::size_t j = lower_idx; j <= upper_idx; ++j)
 				{
-					carry += mul_add_with_carry(acc, lhs[j], rhs[i - j]);
+					carry += mul_add_with_carry(acc.words, lhs[j], rhs[i - j]);
 				}
 
 				dst[i] = acc.advance(carry);
@@ -282,7 +284,7 @@ namespace ccm::_internal::types
 		}
 
 		template <typename word, std::size_t N>
-		constexpr void quick_mul_hi(std::array<word, N> & dst, const std::array<word, N> & lhs, const std::array<word, N> & rhs)
+		constexpr void quick_mul_hi(word (&dst)[N], const word (&lhs)[N], const word (&rhs)[N])
 		{
 			Accumulator<word> acc;
 			word carry = 0;
@@ -290,7 +292,7 @@ namespace ccm::_internal::types
 			// Initial accumulation for elements at N - 1 in the full product.
 			for (std::size_t i = 0; i < N; ++i)
 			{
-				carry += mul_add_with_carry(acc, lhs[i], rhs[N - 1 - i]);
+				carry += mul_add_with_carry(acc.words, lhs[i], rhs[N - 1 - i]);
 			}
 
 			// Accumulate and propagate carry for the remaining elements.
@@ -300,20 +302,20 @@ namespace ccm::_internal::types
 				carry = 0;
 				for (std::size_t j = i - N + 1; j < N; ++j)
 				{
-					carry += mul_add_with_carry(acc, lhs[j], rhs[i - j]);
+					carry += mul_add_with_carry(acc.words, lhs[j], rhs[i - j]);
 				}
 
 				dst[i - N] = acc.sum();
 			}
 
-			dst.back() = acc.carry();
+			dst[N - 1] = acc.carry();
 		}
 
 		template <typename word, std::size_t N>
-		constexpr bool is_negative(std::array<word, N> & array)
+		constexpr bool is_negative(const word (&array)[N])
 		{
 			using signed_word = std::make_signed_t<word>;
-			return support::bit_cast<signed_word>(array.back()) < 0;
+			return support::bit_cast<signed_word>(array[N - 1]) < 0;
 		}
 
 		enum class Direction : std::uint8_t
@@ -324,32 +326,37 @@ namespace ccm::_internal::types
 
 		// 'offset' must be less than TOTAL_BITS (sizeof(word) * CHAR_BIT * N).
 		template <Direction direction, bool is_signed, typename word, std::size_t N>
-		constexpr std::array<word, N> shift(std::array<word, N> array, std::size_t offset)
+		constexpr void shift(word (&array)[N], std::size_t offset)
 		{
 			static_assert(direction == Direction::eLeft || direction == Direction::eRight);
 			constexpr std::size_t WORD_BITS = std::numeric_limits<word>::digits;
 
 #ifdef CCM_TYPES_HAS_INT128
-			if constexpr (constexpr std::size_t TOTAL_BITS = N * WORD_BITS; TOTAL_BITS == 128)
+			if constexpr (N * WORD_BITS == 128 && helpers::endian::native == helpers::endian::little)
 			{
-				using type = std::conditional_t<is_signed, __int128_t, __uint128_t>;
-				auto tmp   = support::bit_cast<type>(array);
+				using ShiftType = std::conditional_t<is_signed && direction == Direction::eRight, __int128_t, __uint128_t>;
+				auto shifted	= support::bit_cast<ShiftType>(array);
 				if constexpr (direction == Direction::eLeft)
 				{
-					tmp <<= offset;
+					shifted <<= offset;
 				}
 				else
 				{
-					tmp >>= offset;
+					shifted >>= offset;
 				}
 
-				return support::bit_cast<std::array<word, N>>(tmp);
+				for (std::size_t i = 0; i < N; ++i)
+				{
+					array[i] = static_cast<word>(static_cast<__uint128_t>(shifted) >> (i * WORD_BITS));
+				}
+
+				return;
 			}
 #endif
 
 			if (CCM_UNLIKELY(offset == 0))
 			{
-				return array;
+				return;
 			}
 
 			const bool is_neg = is_signed && is_negative(array);
@@ -388,12 +395,11 @@ namespace ccm::_internal::types
 			CCM_ASSUME(index_offset < N);
 #endif
 
-			std::array<word, N> out = {};
 			for (std::size_t index = 0; index < N; ++index)
 			{
 				const word part1 = safe_get_at(index + index_offset);
 				const word part2 = safe_get_at(index + index_offset + 1);
-				word & dst		 = out[static_cast<std::size_t>(at(index))];
+				word & dst		 = array[static_cast<std::size_t>(at(index))];
 				if (bit_offset == 0)
 				{
 					dst = part1;
@@ -407,37 +413,40 @@ namespace ccm::_internal::types
 					dst = (part1 >> bit_offset) | (part2 << (WORD_BITS - bit_offset));
 				}
 			}
-
-			return out;
 		}
 
-#define DECLARE_COUNTBIT(NAME, INDEX_EXPR)                                                                                                                     \
-	template <typename word, std::size_t N>                                                                                                                    \
-	constexpr int NAME(const std::array<word, N> & val)                                                                                                        \
-	{                                                                                                                                                          \
-		int bit_count = 0;                                                                                                                                     \
-		for (std::size_t i = 0; i < N; ++i)                                                                                                                    \
-		{                                                                                                                                                      \
-			const int word_count = ccm::_internal::support::NAME<word>(val[INDEX_EXPR]);                                                                       \
-			bit_count += word_count;                                                                                                                           \
-			if (word_count != std::numeric_limits<word>::digits)                                                                                               \
-				break;                                                                                                                                         \
-		}                                                                                                                                                      \
-		return bit_count;                                                                                                                                      \
-	}
-
 		// Internal implementations for specializations for counting leading and trailing zeros and ones
-		DECLARE_COUNTBIT(countr_zero, i)		 // iterating forward
-		DECLARE_COUNTBIT(countr_one, i)			 // iterating forward
-		DECLARE_COUNTBIT(countl_zero, N - i - 1) // iterating backward
-		DECLARE_COUNTBIT(countl_one, N - i - 1)	 // iterating backward
+		template <Direction from, typename Word, std::size_t N>
+		constexpr int count_bits(const Word (&words)[N], int (*count_word)(Word))
+		{
+			int bit_count = 0;
+			for (std::size_t i = 0; i < N; ++i)
+			{
+				const auto index	 = from == Direction::eLeft ? N - i - 1 : i;
+				const int word_count = count_word(words[index]);
+				bit_count += word_count;
+
+				if (word_count != std::numeric_limits<Word>::digits)
+				{
+					break;
+				}
+			}
+
+			return bit_count;
+		}
+
+		template <typename Word, std::size_t N>
+		constexpr int countl_zero(const Word (&words)[N])
+		{
+			return count_bits<Direction::eLeft>(words, support::countl_zero);
+		}
 	} // namespace multiword
 
 	template <std::size_t Bits, bool Signed, typename WordType = std::uint64_t>
 	struct BigInt // NOLINT(cppcoreguidelines-special-member-functions)
 	{
 	private:
-		static_assert(support::traits::ccm_is_integral_v<WordType> && support::traits::ccm_is_unsigned_v<WordType>, "WordType must be unsigned integer!");
+		static_assert(support::traits::ccm_is_unsigned_v<WordType>, "WordType must be unsigned integer!");
 
 		struct Division
 		{
@@ -464,7 +473,7 @@ namespace ccm::_internal::types
 
 		static constexpr std::size_t WORD_COUNT = Bits / WORD_SIZE;
 
-		std::array<WordType, WORD_COUNT> val{}; // Defaults zero-initialized
+		WordType val[WORD_COUNT]{}; // Defaults zero-initialized
 
 		constexpr BigInt() = default;
 
@@ -578,8 +587,6 @@ namespace ccm::_internal::types
 				val[i] = nums[i];
 			}
 		}
-
-		constexpr explicit BigInt(const std::array<WordType, WORD_COUNT> & words) : val(words) {}
 
 		template <typename T, typename = std::enable_if_t<support::traits::ccm_is_integral_v<T>>>
 		// NOLINTNEXTLINE(*-explicit-function, *-explicit-constructor) - Cannot be marked explicit.
@@ -1015,27 +1022,31 @@ namespace ccm::_internal::types
 		template <typename T>
 		constexpr BigInt & operator<<=(T s)
 		{
-			val = multiword::shift<multiword::Direction::eLeft, SIGNED>(val, static_cast<std::size_t>(s));
+			multiword::shift<multiword::Direction::eLeft, SIGNED>(val, static_cast<std::size_t>(s));
 			return *this;
 		}
 
 		template <typename T>
 		constexpr BigInt operator<<(T s) const
 		{
-			return BigInt(multiword::shift<multiword::Direction::eLeft, SIGNED>(val, static_cast<std::size_t>(s)));
+			BigInt shifted = *this;
+			shifted <<= s;
+			return shifted;
 		}
 
 		template <typename T>
 		constexpr BigInt & operator>>=(T s)
 		{
-			val = multiword::shift<multiword::Direction::eRight, SIGNED>(val, static_cast<std::size_t>(s));
+			multiword::shift<multiword::Direction::eRight, SIGNED>(val, static_cast<std::size_t>(s));
 			return *this;
 		}
 
 		template <typename T>
 		constexpr BigInt operator>>(T s) const
 		{
-			return BigInt(multiword::shift<multiword::Direction::eRight, SIGNED>(val, static_cast<std::size_t>(s)));
+			BigInt shifted = *this;
+			shifted >>= s;
+			return shifted;
 		}
 
 #define DEFINE_BINOP(OP)                                                                                                                                       \
@@ -1063,7 +1074,7 @@ namespace ccm::_internal::types
 			BigInt result;
 			for (std::size_t i = 0; i < WORD_COUNT; ++i)
 			{
-				result[i] = ~val.at(i);
+				result[i] = ~val[i];
 			}
 
 			return result;
@@ -1153,7 +1164,7 @@ namespace ccm::_internal::types
 
 		constexpr WordType & operator[](std::size_t i)
 		{
-			return val.at(i);
+			return val[i];
 		}
 
 		[[nodiscard]] constexpr bool get_bit(std::size_t i) const
@@ -1217,12 +1228,14 @@ namespace ccm::_internal::types
 
 		constexpr void increment()
 		{
-			multiword::add_with_carry(val, std::array<WordType, 1>{1});
+			constexpr WordType one[] = {1};
+			multiword::add_with_carry(val, one);
 		}
 
 		constexpr void decrement()
 		{
-			multiword::sub_with_borrow(val, std::array<WordType, 1>{1});
+			constexpr WordType one[] = {1};
+			multiword::sub_with_borrow(val, one);
 		}
 
 		constexpr void extend(std::size_t index, bool is_neg)
@@ -1236,17 +1249,17 @@ namespace ccm::_internal::types
 
 		[[nodiscard]] constexpr bool get_msb() const
 		{
-			return val.back() >> (WORD_SIZE - 1);
+			return val[WORD_COUNT - 1] >> (WORD_SIZE - 1);
 		}
 
 		constexpr void set_msb()
 		{
-			val.back() |= support::mask_leading_ones<WordType, 1>();
+			val[WORD_COUNT - 1] |= support::mask_leading_ones<WordType, 1>();
 		}
 
 		constexpr void clear_msb()
 		{
-			val.back() &= support::mask_trailing_ones<WordType, WORD_SIZE - 1>();
+			val[WORD_COUNT - 1] &= support::mask_trailing_ones<WordType, WORD_SIZE - 1>();
 		}
 
 		constexpr static UnsignedDivision divide_unsigned(const unsigned_type & dividend, const unsigned_type & divider)
@@ -1472,26 +1485,6 @@ namespace ccm::_internal::types
 namespace ccm::_internal::support
 {
 
-	template <typename To, typename From>
-	constexpr std::enable_if_t<
-		(sizeof(To) == sizeof(From)) && std::is_trivially_copyable_v<To> && std::is_trivially_copyable_v<From> && types::is_big_int<To>::value, To>
-	bit_cast(const From & from)
-	{
-		To out{};
-		using Storage = decltype(out.val);
-		out.val		  = bit_cast<Storage>(from);
-		return out;
-	}
-
-	template <typename To, std::size_t Bits>
-	constexpr std::enable_if_t<sizeof(To) == sizeof(types::UInt<Bits>) && std::is_trivially_constructible_v<To> && std::is_trivially_copyable_v<To> &&
-								   std::is_trivially_copyable_v<types::UInt<Bits>>,
-							   To>
-	bit_cast(const types::UInt<Bits> & from)
-	{
-		return bit_cast<To>(from.val);
-	}
-
 	template <typename T>
 	[[nodiscard]] constexpr std::enable_if_t<types::is_big_int_v<T>, int> popcount(T value)
 	{
@@ -1531,7 +1524,7 @@ namespace ccm::_internal::support
 	template <typename T>
 	[[nodiscard]] constexpr std::enable_if_t<types::is_big_int_v<T>, int> countr_zero(const T & value)
 	{
-		return types::multiword::countr_zero(value.val);
+		return types::multiword::count_bits<types::multiword::Direction::eRight>(value.val, support::countr_zero);
 	}
 
 	template <typename T>
@@ -1541,15 +1534,15 @@ namespace ccm::_internal::support
 	}
 
 	template <typename T>
-	[[nodiscard]] constexpr std::enable_if_t<types::is_big_int_v<T>, int> countl_one(T value)
+	[[nodiscard]] constexpr std::enable_if_t<types::is_big_int_v<T>, int> countl_one(const T & value)
 	{
-		return types::multiword::countl_one(value.val);
+		return types::multiword::count_bits<types::multiword::Direction::eLeft>(value.val, support::countl_one);
 	}
 
 	template <typename T>
-	[[nodiscard]] constexpr std::enable_if_t<types::is_big_int_v<T>, int> countr_one(T value)
+	[[nodiscard]] constexpr std::enable_if_t<types::is_big_int_v<T>, int> countr_one(const T & value)
 	{
-		return types::multiword::countr_one(value.val);
+		return types::multiword::count_bits<types::multiword::Direction::eRight>(value.val, support::countr_one);
 	}
 
 	template <typename T>
@@ -1559,42 +1552,24 @@ namespace ccm::_internal::support
 	}
 
 	template <typename T>
-	[[nodiscard]] constexpr std::enable_if_t<types::is_big_int_v<T>, T> rotr(T value, int rotate);
-
-	template <typename T>
 	[[nodiscard]] constexpr std::enable_if_t<types::is_big_int_v<T>, T> rotl(T value, int rotate)
 	{
-		constexpr unsigned N = std::numeric_limits<T>::digits;
-		rotate				 = rotate % N;
-		if (!rotate)
+		constexpr int width = static_cast<int>(T::BITS);
+		const int offset	= rotate % width;
+		if (offset == 0)
 		{
 			return value;
 		}
 
-		if (rotate < 0)
-		{
-			return rotr<T>(value, -rotate);
-		}
-
-		return (value << rotate) | (value >> (N - rotate));
+		const int left	= offset > 0 ? offset : width + offset;
+		const auto bits = static_cast<typename T::unsigned_type>(value);
+		return static_cast<T>((bits << left) | (bits >> (width - left)));
 	}
 
 	template <typename T>
 	[[nodiscard]] constexpr std::enable_if_t<types::is_big_int_v<T>, T> rotr(T value, int rotate)
 	{
-		constexpr unsigned N = std::numeric_limits<T>::digits;
-		rotate				 = rotate % N;
-		if (!rotate)
-		{
-			return value;
-		}
-
-		if (rotate < 0)
-		{
-			return rotl<T>(value, -rotate);
-		}
-
-		return (value >> rotate) | (value << (N - rotate));
+		return rotl(value, -(rotate % static_cast<int>(T::BITS)));
 	}
 
 	template <typename T, std::size_t count>
@@ -1660,7 +1635,7 @@ namespace ccm::_internal::support
 	template <typename T>
 	[[nodiscard]] constexpr std::enable_if_t<types::is_big_int_v<T>, int> first_leading_zero(T value)
 	{
-		return value == std::numeric_limits<T>::max() ? 0 : countl_one(value) + 1;
+		return value == T::all_ones() ? 0 : countl_one(value) + 1;
 	}
 
 	template <typename T>
@@ -1672,13 +1647,13 @@ namespace ccm::_internal::support
 	template <typename T>
 	[[nodiscard]] constexpr std::enable_if_t<types::is_big_int_v<T>, int> first_trailing_zero(T value)
 	{
-		return value == std::numeric_limits<T>::max() ? 0 : countr_zero(~value) + 1;
+		return value == T::all_ones() ? 0 : countr_zero(~value) + 1;
 	}
 
 	template <typename T>
 	[[nodiscard]] constexpr std::enable_if_t<types::is_big_int_v<T>, int> first_trailing_one(T value)
 	{
-		return value == std::numeric_limits<T>::max() ? 0 : countr_zero(value) + 1;
+		return value.is_zero() ? 0 : countr_zero(value) + 1;
 	}
 
 } // namespace ccm::_internal::support

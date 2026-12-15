@@ -66,12 +66,10 @@ commands from the repository root.
    $ doxygen Doxyfile
    $ doxygen tools/sphinx/Doxyfile.internal
    $ python -m sphinx -W -b html tools/sphinx out/sphinx-html
-   $ cmake -S . -B out/docs-build -DCCMATH_BUILD_TESTS=OFF -DCCMATH_BUILD_EXAMPLES=OFF
-   $ python tools/check_documentation.py out/sphinx-html out/docs-build
+   $ python tools/check_documentation.py out/sphinx-html
 
-Open ``out/sphinx-html/index.html``. The last two commands generate the version
-header, check local links and compile the complete C++17 examples without
-running them. Set ``CXX`` to select the compiler.
+Open ``out/sphinx-html/index.html``. The last command checks local links and
+compiles the complete C++17 examples without running them. Set ``CXX`` to select the compiler.
 
 Documenting a function
 ----------------------

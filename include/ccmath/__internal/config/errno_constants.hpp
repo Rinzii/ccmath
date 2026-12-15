@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "../support/is_constant_evaluated.hpp"
 
 // The generic kernels can skip errno only when they can distinguish constant evaluation from a runtime call.
 #if !defined(CCM_CONFIG_DISABLE_PERMISSIVE_ERRNO_CONSTANTS) && defined(CCMATH_HAS_BUILTIN_IS_CONSTANT_EVALUATED)

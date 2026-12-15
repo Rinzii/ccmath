@@ -16,7 +16,7 @@
 
 #pragma once
 
-#include "ccmath/math/compare/__signbit/kernel.hpp"
+#include "__signbit/kernel.hpp"
 
 #include <type_traits>
 

@@ -47,7 +47,7 @@ set_target_properties(ccm_benchmark_standard PROPERTIES
         INTERPROCEDURAL_OPTIMIZATION OFF
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/..")
 if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-    set_source_files_properties(${kernels} PROPERTIES COMPILE_OPTIONS "-fno-tree-vectorize;-fno-tree-slp-vectorize;-Wno-deprecated-declarations")
+    set_source_files_properties(${kernels} PROPERTIES COMPILE_OPTIONS "-fno-tree-vectorize;-fno-tree-slp-vectorize")
 else ()
-    set_source_files_properties(${kernels} PROPERTIES COMPILE_OPTIONS "-fno-vectorize;-fno-slp-vectorize;-Wno-deprecated-declarations")
+    set_source_files_properties(${kernels} PROPERTIES COMPILE_OPTIONS "-fno-vectorize;-fno-slp-vectorize")
 endif ()

@@ -6,21 +6,10 @@ import math
 from shutil import copyfile
 
 import function_inputs
+import pow_inputs
 import report_timing
 from paired_profiles import BLOCKS, BOOTSTRAP_SAMPLES, DATASETS, MINIMUM_CALLS, MIXES, TARGETS, check_owners, corpora
 from paired_profiles import encode_schedule, kernel_order, profile_names, registered_vendor, schedule, selected_functions
-
-
-POW_PANELS = (
-    ("Runtime input mixes", (("repository", "Repository mix"), ("generic", "Noninteger mix"),
-                             ("ordinary", "Fresh ordinary"), ("rare", "2% squares or roots"))),
-    ("Input order and fixed exponents", (("grouped", "Grouped control"), ("shuffled", "Shuffled control"),
-                                         ("square", "Squares only"), ("sqrt", "Square roots"))),
-    ("Repository workloads", (("stock", "Ordinary"), ("wide", "Wide range"),
-                              ("large", "Large exponents"), ("integers", "Integer exponents"))),
-    ("Hard inputs", (("difficult", "Hard mix"), ("near_one", "Bases near one"), ("subnormal", "Subnormal outputs"),
-                     ("ties", "Exact ties"), ("midpoints", "Near midpoints"))),
-)
 
 
 def read_timings(path, manifest):
@@ -157,9 +146,17 @@ def check_campaign(profiles, campaign):
         raise ValueError("The paired workloads belong to a different campaign")
 
 
+def labels(workloads):
+    return tuple((name, title) for name, (title, *_) in workloads.items())
+
+
 def panels(operation):
     if operation == "pow":
-        return POW_PANELS[:2], POW_PANELS[2:]
+        mixes = (("Runtime input mixes", tuple(pow_inputs.RUNTIME.items())),
+                 ("Input order and fixed exponents", (*pow_inputs.CONTROLS.items(), *labels(pow_inputs.FIXED))))
+        individual = (("Repository workloads", labels(pow_inputs.REPOSITORY)),
+                      ("Hard inputs", (("difficult", "Hard mix"), *labels(pow_inputs.HARD_INPUTS))))
+        return mixes, individual
 
     common, hard = function_inputs.WORKLOADS[operation]
     mixes = (("Input mixes and order", MIXES),)

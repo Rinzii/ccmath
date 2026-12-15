@@ -61,4 +61,4 @@ jobs:
 
       - name: Run clang-tidy
         if: matrix.tool == 'clang-tidy'
-        run: bash .github/ci/quality-tidy.sh build-tidy/compile_commands.json
+        run: bash tools/run_clang_tidy.sh build-tidy/compile_commands.json

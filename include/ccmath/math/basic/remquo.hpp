@@ -16,8 +16,11 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/cmath_result.hpp"
-#include "ccmath/math/basic/__remquo/kernel.hpp"
+#include "../../__internal/support/cmath_result.hpp"
+#include "../../__internal/support/fp/fp_bits.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__remquo/builtin.hpp"
+#include "__remquo/kernel.hpp"
 
 #include <type_traits>
 
@@ -39,6 +42,25 @@ namespace ccm
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T remquo(T x, T y, int * quo)
 	{
+		if (_internal::support::is_constant_evaluated())
+		{
+			if constexpr (_internal::builtin::has_constexpr_remquo<T>)
+			{
+				using Bits = _internal::support::fp::FPBits<T>;
+				if (Bits(x).is_finite() && Bits(y).is_finite() && !Bits(y).is_zero())
+				{
+					return _internal::builtin::remquo_ct(x, y, quo);
+				}
+			}
+		}
+		else if constexpr (_internal::builtin::has_runtime_remquo<T>)
+		{
+			if (_internal::gen::use_builtin_remainder(x, y))
+			{
+				return _internal::gen::preserve_remainder_zero(_internal::builtin::remquo_rt(x, y, quo), x);
+			}
+		}
+
 		return _internal::gen::remquo_gen<T>(x, y, quo);
 	}
 
@@ -51,7 +73,7 @@ namespace ccm
 	 * \param quo Pointer to an int that receives signed low bits of the rounded quotient.
 	 * \return The remainder in the common floating-point type.
 	 */
-	template <typename Arithmetic1, typename Arithmetic2, _internal::support::enable_if_arithmetic_t<Arithmetic1, Arithmetic2> = true>
+	template <typename Arithmetic1, typename Arithmetic2>
 	constexpr auto remquo(Arithmetic1 x, Arithmetic2 y, int * quo) -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>
 	{
 		using shared_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
@@ -76,21 +98,10 @@ namespace ccm
 	 * \param y Divisor.
 	 * \param quo Pointer to an int that receives signed low bits of the rounded quotient.
 	 * \return The remainder as a long double.
-	 *
-	 * \note Runtime evaluation converts both arguments to double.
 	 */
 	constexpr long double remquol(long double x, long double y, int * quo)
 	{
-		if (_internal::support::is_constant_evaluated())
-		{
-			return ccm::remquo<long double>(x, y, quo);
-		}
-
-		// TODO(IanP): Implement remquol.
-		// Currently, due to technical issues, the long double version of remquo is not implemented.
-		// For now, we will cast the long double variables to a double and call the double version of remquo.
-		// ReSharper disable once CppRedundantCastExpression
-		return static_cast<long double>(ccm::remquo<double>(static_cast<double>(x), static_cast<double>(y), quo));
+		return ccm::remquo<long double>(x, y, quo);
 	}
 
 	/**

@@ -15,10 +15,10 @@
 
 #pragma once
 
-#include "ccmath/__internal/config/type_support.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/support/type_traits.hpp"
-#include "ccmath/__internal/types/sign.hpp"
+#include "../config/type_support.hpp"
+#include "../support/fp/fp_bits.hpp"
+#include "../support/type_traits.hpp"
+#include "sign.hpp"
 
 #include <cstdint>
 

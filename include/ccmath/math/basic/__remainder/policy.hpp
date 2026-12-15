@@ -10,10 +10,10 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/policy/type_split.hpp"
-#include "ccmath/math/basic/__remainder/builtin.hpp"
-#include "ccmath/math/basic/__remainder/system.hpp"
-#include "ccmath/math/basic/__remquo/kernel.hpp"
+#include "../../../__internal/math/policy/type_split.hpp"
+#include "../__remquo/kernel.hpp"
+#include "builtin.hpp"
+#include "system.hpp"
 
 #include <type_traits>
 
@@ -25,20 +25,21 @@ namespace ccm::_internal::rt
 	[[nodiscard]] inline T remainder_rt(T x, T y) noexcept
 	{
 #if defined(CCM_CONFIG_SYSTEM_MATH)
-		return detail::sys::remainder_call(x, y);
+		return gen::preserve_remainder_zero(detail::sys::remainder_call(x, y), x);
 #else
 		if constexpr (builtin::has_runtime_remainder<T>)
 		{
-			return builtin::remainder_rt(x, y);
+			if (gen::use_builtin_remainder(x, y))
+			{
+				return gen::preserve_remainder_zero(builtin::remainder_rt(x, y), x);
+			}
 		}
-		else
-		{
-			// No builtin and no system math, so reuse the exact remquo reduction. It rounds the
-			// quotient to nearest, ties-to-even, and covers the special cases, unlike the trunc
-			// formula that the other no-builtin basic fallbacks share.
-			int quotient = 0;
-			return gen::remquo_gen<T>(x, y, &quotient);
-		}
+
+		// No builtin and no system math, so reuse the exact remquo reduction. It rounds the
+		// quotient to nearest, ties-to-even, and covers the special cases, unlike the trunc
+		// formula that the other no-builtin basic fallbacks share.
+		int quotient = 0;
+		return gen::remquo_gen<T>(x, y, &quotient);
 #endif
 	}
 

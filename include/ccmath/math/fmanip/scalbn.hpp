@@ -16,18 +16,18 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/helpers/internal_ldexp.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/fmanip/__scalbn/builtin.hpp"
-#include "ccmath/math/fmanip/__scalbn/kernel.hpp"
-#include "ccmath/math/fmanip/__scalbn/policy.hpp"
+#include "../../__internal/math/fmanip/ldexp_impl.hpp"
+#include "../../__internal/support/is_constant_evaluated.hpp"
+#include "__scalbn/builtin.hpp"
+#include "__scalbn/kernel.hpp"
+#include "__scalbn/policy.hpp"
 
 #include <algorithm>
 #include <climits>
 #include <type_traits>
 
 #if defined(_MSC_VER) && !defined(__clang__)
-	#include "ccmath/__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
+	#include "../../__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
 
 CCM_DISABLE_MSVC_WARNING(4702) // 4702: unreachable code
 #endif
@@ -54,7 +54,7 @@ namespace ccm
 			return _internal::rt::scalbn_rt(num, exp);
 		}
 
-		const T reference = _internal::support::helpers::constexpr_ldexp(num, exp);
+		const T reference = _internal::impl::ldexp_impl(num, exp);
 		if constexpr (_internal::builtin::has_constexpr_scalbn<T>)
 		{
 			if (_internal::builtin::can_fold(reference, num))
@@ -82,7 +82,7 @@ namespace ccm
 			return _internal::rt::scalbn_rt(num, static_cast<int>(bounded_exp));
 		}
 
-		const T reference = _internal::support::helpers::constexpr_ldexp(num, exp);
+		const T reference = _internal::impl::ldexp_impl(num, exp);
 		if constexpr (_internal::builtin::has_constexpr_scalbn<T>)
 		{
 			if (_internal::builtin::can_fold(reference, num))

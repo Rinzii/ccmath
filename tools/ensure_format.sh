@@ -34,13 +34,17 @@ source_pathspec=('*.hpp' '*.cpp' '*.h' ':!:docs/**' ':!:thirdparty/**' ':!:cmake
 
 checked=0
 while IFS= read -r -d '' file; do
+    if [[ ! -f "${file}" ]]; then
+        continue
+    fi
+
     checked=1
     if ! "${CLANG_FORMAT}" --dry-run --Werror "${STYLE_ARGS[@]}" "${file}"; then
         echo "Formatting check failed: ${file}"
         echo "Run tools/apply_format.sh locally or fix the file manually."
         exit 1
     fi
-done < <(git ls-files -z -- "${source_pathspec[@]}")
+done < <(git ls-files -z --cached --others --exclude-standard -- "${source_pathspec[@]}")
 
 if [ "${checked}" -eq 0 ]; then
     echo "No source files found."

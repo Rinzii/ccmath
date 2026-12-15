@@ -1,47 +1,54 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-function(header path out)
-    file(READ "${root}/include/ccmath/${path}" text)
-    string(REGEX REPLACE "/\\*([^*]|\\*+[^*/])*\\*+/|//[^\n]*" " " text "${text}")
-    set(${out} "${text}" PARENT_SCOPE)
-endfunction()
+include("${CMAKE_CURRENT_LIST_DIR}/../first_reduction/source.cmake")
+read_header(powdata "${pow_dir}/powf_data.hpp")
 
-header(math/power/__pow/pow_impl.hpp impl)
-header(math/power/__pow/powf_data.hpp data)
-header(__internal/support/common_math_constants.hpp common)
+check_operations(pow "fast exponential"
+    "pow_fast_reconstruct("
+    "z = lo6_hi + y6_log2_x.lo;"
+    "z_lo = (lo6_hi - z) + y6_log2_x.lo;"
+    "z_abs < 0x1.0p-200 && z_abs != 0.0"
+    "w = types::exact_mult(POW_FAST_EXP2_C1.hi, z);"
+    "a = pow_madd(z, POW_FAST_EXP2_COEFFS[1], POW_FAST_EXP2_COEFFS[0]);"
+    "b = pow_madd(z, POW_FAST_EXP2_COEFFS[3], POW_FAST_EXP2_COEFFS[2]);"
+    "c = pow_madd(z2, POW_FAST_EXP2_COEFFS[4], b);"
+    "pv = pow_madd(z2, c, a);"
+    "s = pow_madd(z2, pv, w.lo);")
 
-# Pin operation order and the acceptance predicate independently of the numerical data.
-string(REGEX REPLACE "([A-Za-z0-9_']+|::|&&|\\|\\||<<|>>|==|!=|<=|>=|\\+=|-=|[^ \t\r\n])" "\\1 " tokens "${impl}")
-string(REGEX REPLACE "[ \t\r\n]+" " " tokens "${tokens}")
-function(circuit first last expected)
-    string(FIND "${tokens}" "${first}" start)
-    if(start LESS 0)
-        message(FATAL_ERROR "Missing circuit: ${first}")
-    endif()
-    string(SUBSTRING "${tokens}" ${start} -1 body)
-    string(FIND "${body}" "${last}" end)
-    if(end LESS 0)
-        message(FATAL_ERROR "Missing end of circuit: ${last}")
-    endif()
-    string(LENGTH "${last}" n)
-    math(EXPR n "${end} + ${n}")
-    string(SUBSTRING "${body}" 0 ${n} body)
-    string(SHA256 actual "${body}")
-    if(NOT actual STREQUAL expected)
-        message(FATAL_ERROR "Review the changed circuit: ${first}")
-    endif()
-endfunction()
-circuit("constexpr double pow_fast_reconstruct (" "return upper * exp2_hi_val ; }"
-        fa5670f9603d3e257b672d056a517878265ef00e6f799741a61b2ccc24594350)
-circuit("constexpr double pow_near_one (" "return pow_fast_reconstruct ( types :: exact_add ( head . hi , low ) , eps , sign , accepted ) ; }"
-        5b115030a606198396c4a978311841225780a22d309a7a00700b8aa4cd543def)
-circuit("constexpr bool is_pow_near_one (" "const bool small_fraction = k >= 2 && k <= 5 && n <= 63 ;"
-        511ce3399ecc13f4e77dea6a92623d81e2037f70fa79b67ca91b4d08f707f146)
+check_operations(pow "fast acceptance"
+    "err = r_hi * eps;"
+    "lower = r_hi + (r_lo - err);"
+    "upper = r_hi + (r_lo + err);"
+    "accepted = lower == upper;"
+    "return upper * exp2_hi_val;")
+
+check_operations(pow "near one"
+    "scaled = types::exact_mult(y6, u);"
+    "eps = pow_madd(second_order, 0x1p-54, 0x1p-63);"
+    "pow_fast_reconstruct(types::exact_add(head.hi, low), eps, sign, accepted)"
+    "is_pow_near_one(base, exp) && (pow_uses_runtime_fma() || support::fenv::get_rounding_mode() == CCM_FE_TONEAREST)")
+
+check_operations(pow "fast logarithm and error bound"
+    "dx_c0 = types::exact_mult(POW_LOG2_COEFFS[0], dx);"
+    "log2_x_lo = pow_madd(dx2, p, dx_c0.lo + log2_r.mid);"
+    "y6_log2_x = types::exact_mult(y6, log2_x.hi);"
+    "y6_log2_x.lo = pow_madd(y6, log2_x.lo, y6_log2_x.lo);"
+    "eps = pow_madd(y6_abs, POW_FAST_ERR_PER_Y6, POW_FAST_ERR_BASE);"
+    "y6_abs < POW_FAST_Y6_LIMIT && (pow_uses_runtime_fma() || support::fenv::get_rounding_mode() == CCM_FE_TONEAREST)"
+    "pow_fast_reconstruct(y6_log2_x, eps, sign, accepted)"
+    "if constexpr (FastOnly)" "if (dd == 0.0)" "return {};")
 
 # Only C++ numeric literals may reach a proof template or Sollya's parse().
 set(literal "[+-]?(0x[0-9a-fA-F]+(\\.[0-9a-fA-F]*)?[pP][+-]?[0-9]+|(0|[1-9][0-9]*)(\\.0+)?)")
 function(initializer header name count)
-    string(REGEX MATCH "[ \t\n]${name}[ \t\n]*=[ \t\n]*([^;]+);" declaration "${${header}}")
+    set(extent "")
+    if (name STREQUAL "LOG2_R_TD" OR name STREQUAL "EXP2_MID1")
+        math(EXPR rows "${count} / 3")
+        set(extent "\\[ *${rows} *\\]")
+    elseif (count GREATER 1 AND NOT name STREQUAL "POW_FAST_EXP2_C1")
+        set(extent "\\[ *${count} *\\]")
+    endif ()
+    string(REGEX MATCH " ${name} *${extent} *= *([^;]+);" declaration "${${header}}")
     if(NOT declaration)
         message(FATAL_ERROR "Missing initializer: ${name}")
     endif()
@@ -78,13 +85,13 @@ function(initializer header name count)
     endif()
     set(${name} "${values}" PARENT_SCOPE)
 endfunction()
-initializer(impl POW_LOG2_COEFFS 7)
-initializer(impl POW_FAST_EXP2_C1 2)
-initializer(impl POW_FAST_EXP2_COEFFS 5)
-initializer(impl POW_FAST_ERR_BASE 1)
-initializer(impl POW_FAST_ERR_PER_Y6 1)
-initializer(impl POW_FAST_Y6_LIMIT 1)
+initializer(pow POW_LOG2_COEFFS 7)
+initializer(pow POW_FAST_EXP2_C1 2)
+initializer(pow POW_FAST_EXP2_COEFFS 5)
+initializer(pow POW_FAST_ERR_BASE 1)
+initializer(pow POW_FAST_ERR_PER_Y6 1)
+initializer(pow POW_FAST_Y6_LIMIT 1)
 initializer(common RD 128)
 initializer(common CD 128)
-initializer(data LOG2_R_TD 384)
+initializer(powdata LOG2_R_TD 384)
 initializer(common EXP2_MID1 192)

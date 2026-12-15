@@ -1,0 +1,9 @@
+{
+  "versions": [
+    {
+      "git-tree": "[[ vcpkg_tree ]]",
+      "version": "[[ version ]]",
+      "port-version": 0
+    }
+  ]
+}

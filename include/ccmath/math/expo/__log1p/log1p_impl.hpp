@@ -10,17 +10,17 @@
 
 #pragma once
 
-#include "ccmath/__internal/math/expo/log_data.hpp"
-#include "ccmath/__internal/math/expo/log_double_impl.hpp"
-#include "ccmath/__internal/math/expo/log_float_impl.hpp"
-#include "ccmath/__internal/predef/unlikely.hpp"
-#include "ccmath/__internal/support/bits.hpp"
-#include "ccmath/__internal/support/fenv/fenv_support.hpp"
-#include "ccmath/__internal/support/fp/directional_rounding_utils.hpp"
-#include "ccmath/__internal/support/fp/fp_bits.hpp"
-#include "ccmath/__internal/support/fp/range_result.hpp"
-#include "ccmath/__internal/types/fp_types.hpp"
-#include "ccmath/math/compare/__isnan/kernel.hpp"
+#include "../../../__internal/math/expo/log_data.hpp"
+#include "../../../__internal/math/expo/log_double_impl.hpp"
+#include "../../../__internal/math/expo/log_float_impl.hpp"
+#include "../../../__internal/predef/unlikely.hpp" // IWYU pragma: keep
+#include "../../../__internal/support/bits.hpp"
+#include "../../../__internal/support/fenv/fenv_support.hpp"
+#include "../../../__internal/support/fp/directional_rounding_utils.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/fp/range_result.hpp"
+#include "../../../__internal/types/fp_types.hpp"
+#include "../../compare/__isnan/kernel.hpp"
 
 #include <cerrno>
 #include <cstdint>
@@ -62,7 +62,7 @@ namespace ccm::_internal::impl
 			return log_float_impl(u);
 		}
 
-		std::uint32_t ix = support::float_to_uint32(x);
+		std::uint32_t ix = support::bit_cast<std::uint32_t>(x);
 		int k			 = 1;
 		ccm::double_t f{};
 		ccm::double_t c{};
@@ -107,7 +107,7 @@ namespace ccm::_internal::impl
 		if (k != 0)
 		{
 			const float u	 = 1.0F + x;
-			std::uint32_t iu = support::float_to_uint32(u);
+			std::uint32_t iu = support::bit_cast<std::uint32_t>(u);
 			iu += 0x3f800000U - 0x3f3504f3U;
 			k = static_cast<int>(iu >> 23) - 0x7f;
 			if (k < 25)
@@ -121,7 +121,7 @@ namespace ccm::_internal::impl
 			}
 
 			iu = (iu & 0x007fffffU) + 0x3f3504f3U;
-			f  = support::uint32_to_float(iu) - 1.0F;
+			f  = support::bit_cast<float>(iu) - 1.0F;
 		}
 
 		s	 = f / (2.0F + f);
@@ -149,7 +149,7 @@ namespace ccm::_internal::impl
 			return log_double_impl(u);
 		}
 
-		std::uint64_t ix = support::double_to_uint64(x);
+		std::uint64_t ix = support::bit_cast<std::uint64_t>(x);
 		std::uint32_t hx = static_cast<std::uint32_t>(ix >> 32);
 		int k			 = 1;
 		ccm::double_t f{};
@@ -195,7 +195,7 @@ namespace ccm::_internal::impl
 		if (k != 0)
 		{
 			const double u	 = 1.0 + x;
-			std::uint64_t iu = support::double_to_uint64(u);
+			std::uint64_t iu = support::bit_cast<std::uint64_t>(u);
 			std::uint32_t hu = static_cast<std::uint32_t>(iu >> 32);
 			hu += 0x3ff00000U - 0x3fe6a09eU;
 			k = static_cast<int>(hu >> 20) - 0x3ff;
@@ -211,7 +211,7 @@ namespace ccm::_internal::impl
 
 			hu = (hu & 0x000fffffU) + 0x3fe6a09eU;
 			iu = (static_cast<std::uint64_t>(hu) << 32) | (iu & 0xffffffffULL);
-			f  = support::uint64_to_double(iu) - 1.0;
+			f  = support::bit_cast<double>(iu) - 1.0;
 		}
 
 		s	 = f / (2.0 + f);

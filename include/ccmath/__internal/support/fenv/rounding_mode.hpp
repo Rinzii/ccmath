@@ -10,8 +10,8 @@
 
 #pragma once
 
-#include "ccmath/__internal/support/fenv/host_fenv.hpp"
-#include "ccmath/__internal/support/is_constant_evaluated.hpp"
+#include "../is_constant_evaluated.hpp"
+#include "host_fenv.hpp"
 
 #include <limits>
 

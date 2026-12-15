@@ -6,31 +6,42 @@ cmake_minimum_required(VERSION 3.18)
 # No exception, signed-zero or correct-rounding theorem is asserted here.
 set(here "${CMAKE_CURRENT_LIST_DIR}")
 get_filename_component(root "${here}/../../../../.." ABSOLUTE)
-include("${here}/../native_replay/common.cmake")
 include("${here}/../exp_residual/source.cmake")
 include("${here}/../exp_residual/domain.cmake")
-pin(math/power/__pow/dyadic_rounding.hpp "constexprboolround_near_power_of_two(" "result=Bits(lower).get_val();returntrue;}" 4285b8dceb47b2978e7f5e6d5a010ad8e45c502dd623eea4d8a548347f99fab4)
-pin(${impl} "constexprbooluses_directed_constexpr_rounding(" "returnvalue.hi+value.lo;}" 46849e96993c10788a173bcee8cfc1aa835b31160b1d931a70486bfe1333d200)
-pin(${impl} "constexprdoublepow_wide(" "return(sign==0?power:-power).generic_as<double,true>();}" 2a3c6803affc50fe2b1c6bcdf792c2f6cb020a90394fdba738f8dc7d5122dee1)
-pin(${impl} "constexprtypes::DoubleDoublecompensated_horner(" "returnp;}" bc4144760181e675b2efec0554fa0fb62cdf26bb8d4312be40c76164290b2b89)
-pin(${impl} "constexprDoubleDoubletwo_prod(" "returntypes::exact_add(p.hi,t2);}" 54a19aa24caddac61e7330833c0d62831dd011ea7cd705cc66bbcb2773416db5)
-pin(${impl} "constexprDoubleDoubledd_sqrt(" "returntypes::exact_add(s0*mult,corr*mult);}" 30bcaae724aa6b910dcd3e4dcb7bf2c611bbbdea939d13da4e0ff0d2a9bd2159)
-pin(${impl} "constexprvoidscaled_pow_renormalize(" "scaled_pow_renormalize(result);returnresult;}" f53bb75b91dfc13e3330f1d82a0164a85eef0ba79e2b322af974b93c9b22e1c6)
-pin(${impl} "constexprdoublepow_double_double(" "constdoublecollapsed=pow_kernel_detail::round_pair(rr);" dcda33acdc7ad53ffa67a307b3d2522984a9c47b2eb4098e887d671d42ce351e)
-pin(__internal/types/double_double.hpp "constexprDoubleDoubleadd(constDoubleDouble&a,constDoubleDouble&b)" "returnexact_add(r.hi,r.lo+lo);}" 59f8b6551553b0775f077c99d464b8642e40c0a812d97e8d91a5151a867abe42)
-pin(__internal/types/double_double.hpp "constexprDoubleDoublequick_mult(doublea," "r.lo=t2;returnr;}}" 69825fd3bc6867d0ac9514e41a77bc8bb0962a049ac30236082d60885b84f2af)
-pin(__internal/support/multiply_add.hpp "template<>constexprtypes::DoubleDoublemultiply_add<types::DoubleDouble>" "returnadd(z,quick_mult(x,y));}" e98f82d2b047cfb6c54e19101f7576a6fbc53bc0a80f0e2aebd4dce3a0cef61f)
-pin(__internal/types/number_pair.hpp "structNumberPair{" "Tlo;};" 359a2c9ba6961371e4502fe19d6c230cb67d8e5fb2bf53b224e1662015caff7a)
-pin(__internal/types/triple_double.hpp "structTripleDouble{" "doublehi{0.0};};" 857b55e7be779f4145a480927f1e0e46eddf5c1e74719407809c6d17f57b6806)
-pin(${impl} "if(base==1.0){returnFPBits_t(sign|one_bits).get_val();}" "returnpow_kernel(base,exp,sign);" b0c4cdb0ce415177daa5ec5cebaa9dd54440fab89bbb5a03f8b2d6a0d56d872f)
+
+check_operations(dd quick_mult
+    "exact_mult(a.hi, b.hi)"
+    "exact_fma(a.hi, b.lo, r.lo)"
+    "exact_fma(a.lo, b.hi, t1)"
+    "r.lo = t2;")
+
+check_operations(pow "second logarithm reduction"
+    "nearest_integer(support::multiply_add(dx, 0x1.0p14, 0x1.0p6))"
+        "R2[static_cast<std::size_t>(idx2)]"
+    "dx2_hi = r2_prod.hi - 1.0;"
+    "dx2 = types::exact_add(dx2_hi, r2_prod.lo);"
+    "compensated_horner<4>(dx2, POW_DD_LOG2P_COEFFS)"
+    "log2_1p = quick_mult(dx2, p);"
+    "log2_x_mid{lr.mid, lr.lo}"
+    "log2_r2_dd{lr2.lo, lr2.hi}"
+    "hi_dd = types::exact_add(e_x, lr.hi);")
+
+check_operations(pow "exponential reconstruction"
+    "rr = quick_mult(exp2_hm, pp);"
+    "round_pair({rr.hi, rr.lo - error}) != pow_kernel_detail::round_pair({rr.hi, rr.lo + error})"
+    "collapsed = pow_kernel_detail::round_pair(rr);"
+    "result = collapsed * scale;"
+    "round_subnormal_units(rr.hi * scale_to_units, rr.lo * scale_to_units, neg, support::fenv::get_rounding_mode())")
+
 # The DD bounds apply when the kernel calls pow_double_double, not when it uses the scaled fractional seed.
-pin(${impl} "if(!clamped){" "dd=pow_double_double(idx_x,dx,m_x,static_cast<double>(e_x),y6,sign,scale);}" 05394214cdf0b64314c9ae5e3a7a28f2e6c1c38a5a86c81c628c9f1109824409)
-pin(${impl} "constdoublecollapsed=pow_kernel_detail::round_pair(rr);" "returnresult;}" 6452b869772cc707dfe64a216fdd9903d29d55b409b5834d4c80f03d3808a622)
-pin(${impl} "constexprdoubleround_subnormal_units(" "returnneg?-magnitude:magnitude;}" 16a0ef60e70b1431aa925771834c498cc2dc3df2d82dc995438583a0528afbd4)
-read_header(powdata math/power/__pow/powf_data.hpp)
-read_header(mathdata __internal/support/common_math_constants.hpp)
+check_operations(pow "accurate fallback"
+    "if (!clamped)"
+    "if (small_fraction && scale != 1.0 && dd == 0.0"
+    "if (dd == 0.0)"
+    "dd = pow_double_double(idx_x, dx, m_x, static_cast<double>(e_x), y6, sign, scale);")
+
 source_array(powdata DoubleDouble LOG2_R2_DD 193)
-source_array(mathdata double R2 193)
+source_array(common double R2 193)
 source_array(pow DoubleDouble POW_DD_LOG2P_COEFFS 6)
 
 set(limb "0x([0-9a-fA-F]+)ULL")
@@ -38,7 +49,11 @@ if(NOT pow MATCHES "constexpr Wide ln2 *[{] *types::Sign::POS, *-256, *types::UI
     message(FATAL_ERROR "Missing wide ln2 limbs")
 endif()
 set(wide_ln2 "0x${CMAKE_MATCH_4}${CMAKE_MATCH_3}${CMAKE_MATCH_2}${CMAKE_MATCH_1}p-256")
+if(SMOKE)
+    return()
+endif()
 
+include("${here}/../native_replay/common.cmake")
 list(JOIN RD "," reciprocal)
 list(JOIN LOG2_R_TD "," logrows)
 list(JOIN POW_LOG2_COEFFS "," fast_coeffs)
@@ -126,7 +141,7 @@ file(COPY "${here}/argument.g" "${here}/subnormal_tie.g" "${here}/large_y.g" "${
 foreach(mode ne up dn zr)
     set(lower 0)
     set(upper 192)
-    set(offset 1b52)
+    set(offset 3b51)
     set(dmin -1)
     set(dmax 1)
     if(mode STREQUAL "ne")
@@ -138,7 +153,6 @@ foreach(mode ne up dn zr)
     configure_file("${here}/../exp_residual/nearest.g.in" "${work}/nearest-exp-positive-${mode}.g" @ONLY)
     set(lower -37000)
     set(upper 0)
-    set(offset -1b52)
     configure_file("${here}/../exp_residual/nearest.g.in" "${work}/nearest-exp-negative-${mode}.g" @ONLY)
     configure_file("${here}/../exp_residual/split.g.in" "${work}/exp-split-${mode}.g" @ONLY)
     goal(index ${mode})

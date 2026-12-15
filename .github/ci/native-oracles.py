@@ -1,14 +1,19 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import platform
 import shlex
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
-from native_cmake import request_codemodel, test_executables, test_pattern, unbuilt_tests
+from native_cmake import (
+    request_codemodel,
+    test_executables,
+    test_pattern,
+    unbuilt_tests,
+)
 from oracle_failures import completed_cases, report_failures
 
 
@@ -52,20 +57,18 @@ def main():
             "-G", "Visual Studio 17 2022", "-A", "x64",
             f"-DCMAKE_TOOLCHAIN_FILE={Path(os.environ['VCPKG_ROOT']) / 'scripts/buildsystems/vcpkg.cmake'}",
             f"-DVCPKG_MANIFEST_DIR={Path('cmake/vcpkg').resolve()}",
-            "-DCCMATH_ENABLE_COREMATH_TESTS=OFF",
         ]
         if installed := os.environ.get("VCPKG_INSTALLED_DIR"):
             configure.append(f"-DVCPKG_INSTALLED_DIR={Path(installed).resolve()}")
     else:
-        configure += ["-G", "Ninja", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
-                      "-DCCMATH_ENABLE_COREMATH_TESTS=ON",
-                      f"-DCCMATH_COREMATH_ROOT={args.coremath_root.resolve()}"]
+        configure += ["-G", "Ninja", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"]
 
     configure += [
         "-DCMAKE_BUILD_TYPE=Release", f"-DCMAKE_CXX_STANDARD={args.standard}", "-DCMAKE_CXX_STANDARD_REQUIRED=ON",
         f"-DCCMATH_DESIRED_CXX_STANDARD=cxx_std_{args.standard}", "-DCCMATH_BUILD_EXAMPLES=OFF",
         "-DCCMATH_BUILD_TESTS=ON", "-DCCMATH_BUILD_SIMPLE_TESTS=OFF", "-DCCMATH_BUILD_RIGOROUS_TESTS=ON",
         "-DCCMATH_ENABLE_MPFR_TESTS=ON", "-DCCMATH_ENABLE_SEARCH_TOOLS=ON",
+        "-DCCMATH_ENABLE_COREMATH_TESTS=ON", f"-DCCMATH_COREMATH_ROOT={args.coremath_root.resolve()}",
         f"-DCCMATH_ENABLE_CROSS_LIBM_TESTS={'ON' if cross_libm else 'OFF'}",
         f"-DCCMATH_TEST_DISABLE_RUNTIME_BUILTIN={'OFF' if args.mode == 'default' else 'ON'}",
         f"-DCCMATH_TEST_FORCE_FMA={'ON' if args.mode == 'force-fma' else 'OFF'}",
@@ -88,11 +91,11 @@ def main():
     executables = test_executables(build, "Release", "ccmath-rigorous-")
     targets = quick_tests if args.quick else executables
     keep_going = [] if windows else ["--", "-k0"]
-    compiled = subprocess.run([*command, "--target", *targets, *keep_going])
+    compiled = subprocess.run([*command, "--target", *targets, *keep_going], check=False)
     failed = set()
     if compiled.returncode:
         for target in targets:
-            rebuilt = subprocess.run([*command, "--target", target])
+            rebuilt = subprocess.run([*command, "--target", target], check=False)
             if rebuilt.returncode:
                 failed.add(target)
 
@@ -104,7 +107,7 @@ def main():
 
     reports = Path(tempfile.mkdtemp(prefix="rigorous-report-", dir=build))
     reporting = destination and not compiled.returncode
-    check = [sys.executable, Path(__file__).with_name("check-oracles.py"), build, "--config", "Release"]
+    check = [sys.executable, Path(__file__).with_name("check-oracles.py"), build, "--config", "Release", "--coremath"]
     if args.quick:
         check += ["--only", *quick_tests]
         ctest += ["-R", test_pattern(quick_tests)]
@@ -113,9 +116,6 @@ def main():
 
     if failed:
         check += ["--failed-targets", *sorted(failed)]
-
-    if not windows:
-        check.append("--coremath")
 
     if cross_libm:
         check.append("--cross-libm")
@@ -126,7 +126,7 @@ def main():
     if reporting and not args.quick:
         check += ["--failure-report", reports / "extended.json"]
 
-    inventory = subprocess.run(check)
+    inventory = subprocess.run(check, check=False)
     expected = {test["name"]: test for test in tests if not args.quick or test["name"] in quick_tests}
     ctest += ["--output-junit", reports / "ctest.xml"]
     environment = os.environ.copy()
@@ -135,7 +135,7 @@ def main():
         environment.update(GTEST_OUTPUT=f"xml:{reports}{os.sep}", CCMATH_ORACLE_FAILURE_FILE=trace_filename)
         ctest += ["--test-output-size-failed", "8388608"]
 
-    suite = subprocess.run(ctest, env=environment)
+    suite = subprocess.run(ctest, check=False, env=environment)
     compiled.check_returncode()
 
     cases = completed_cases(reports / "ctest.xml", expected, suite.returncode)
