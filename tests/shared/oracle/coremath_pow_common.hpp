@@ -4,6 +4,7 @@
 
 #include <crmath.h>
 
+#include <cstdint>
 #include <optional>
 #include <type_traits>
 

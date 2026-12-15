@@ -10,26 +10,25 @@
 
 #pragma once
 
-#include "../../../__internal/config/compiler/apple_clang.hpp"
-#include "../../../__internal/config/compiler/clang.hpp"
-#include "../../../__internal/config/compiler/gcc.hpp"
-#include "../../../__internal/config/compiler/msvc.hpp"
+#include "../../../__internal/config/arch/check_simd_support.hpp"
+#include "../../../__internal/config/arch/targets/arm.hpp"
+#include "../../../__internal/config/compiler.hpp"
 #include "../../../__internal/config/type_support.hpp"
 #include "../../../__internal/math/accel/builtins/builtin_helpers.hpp"
+#include "../../../__internal/math/accel/simd.hpp"
 #include "../../../__internal/predef/has_builtin.hpp"
 #include "../../../__internal/support/always_false.hpp"
 
 #include <type_traits>
 
-#if defined(CCMATH_COMPILER_MSVC) && defined(_M_ARM64) && !defined(_M_ARM64EC) && !defined(CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA)
-	#include <arm64_neon.h>
-	#define CCM_HAS_MSVC_ARM64_FMA
+#if defined(CCMATH_COMPILER_MSVC) && (defined(CCMATH_HAS_SIMD_NEON64) || defined(CCMATH_HAS_SIMD_FMA3)) && !defined(CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA)
+	#define CCM_HAS_MSVC_FMA
 #endif
 
 // Checks if the cpu supports FMA instructions.
 // This macro is allowed to be defined in the global namespace.
-#if defined(CCM_HAS_MSVC_ARM64_FMA) || defined(__ARM_FEATURE_FMA) || defined(__FMA__) || defined(__FP_FAST_FMA) || defined(__NVPTX__) ||                       \
-	defined(__AMDGPU__) || (defined(__riscv) && (__riscv_xlen == 64))
+#if defined(CCM_HAS_MSVC_FMA) || defined(__ARM_FEATURE_FMA) || defined(__FMA__) || defined(__FP_FAST_FMA) || defined(__NVPTX__) || defined(__AMDGPU__) ||      \
+	(defined(__riscv) && (__riscv_xlen == 64))
 	#define CCMATH_TARGET_CPU_HAS_FMA
 #endif
 
@@ -66,7 +65,7 @@
 /// - EDG 6.5+ in GNU mode
 
 #ifndef CCMATH_HAS_BUILTIN_FMA
-	#if defined(__NVCOMPILER)
+	#ifdef __NVCOMPILER
 		#if (__NVCOMPILER_MAJOR__ > 22 || (__NVCOMPILER_MAJOR__ == 22 && __NVCOMPILER_MINOR__ >= 7))
 			#define CCMATH_HAS_BUILTIN_FMA
 		#endif
@@ -109,14 +108,11 @@ namespace ccm::_internal::builtin
 
 	template <typename T>
 	inline constexpr bool has_runtime_fma =
-#ifdef CCM_HAS_MSVC_ARM64_FMA
-		std::is_same_v<T, double> || std::is_same_v<T, float>
-#elif defined(CCMATH_HAS_BUILTIN_FMA)
-		is_valid_builtin_type<T>
+#if defined(CCM_HAS_MSVC_FMA) || defined(CCMATH_HAS_BUILTIN_FMA)
+		is_valid_builtin_type<T>;
 #else
-			false
+		false;
 #endif
-		;
 
 	inline constexpr bool target_cpu_has_fma =
 #ifdef CCMATH_TARGET_CPU_HAS_FMA
@@ -134,11 +130,20 @@ namespace ccm::_internal::builtin
 #endif
 		;
 
-	inline constexpr bool runtime_builtin_fma_validated_target =
-#if (defined(__aarch64__) || defined(__arm64__)) && (defined(CCMATH_COMPILER_APPLE_CLANG) || defined(CCMATH_COMPILER_CLANG) || defined(CCMATH_COMPILER_GCC))
+	inline constexpr bool has_fma3 =
+#ifdef CCMATH_HAS_SIMD_FMA3
 		true
 #else
 		false
+#endif
+		;
+
+	inline constexpr bool runtime_builtin_fma_validated_target =
+		(platform::current_compiler == platform::compiler::eAppleClang || platform::current_compiler == platform::compiler::eClang ||
+		 platform::current_compiler == platform::compiler::eClangCL || platform::current_compiler == platform::compiler::eGCC ||
+		 platform::current_compiler == platform::compiler::eMSVC)
+#ifndef CCM_TARGET_ARCH_AARCH64
+		&& has_fma3
 #endif
 		;
 
@@ -153,7 +158,7 @@ namespace ccm::_internal::builtin
 
 	template <typename T>
 	inline constexpr bool runtime_builtin_fma_trusted =
-		runtime_builtin_fma_enabled && has_fma<T> && runtime_builtin_fma_validated_target && runtime_builtin_fma_long_double_supported<T>;
+		runtime_builtin_fma_enabled && has_runtime_fma<T> && runtime_builtin_fma_validated_target && runtime_builtin_fma_long_double_supported<T>;
 
 	template <typename T>
 	constexpr auto fma_ct(T x, T y, T z) -> std::enable_if_t<has_constexpr_fma<T>, T>
@@ -180,21 +185,11 @@ namespace ccm::_internal::builtin
 	template <typename T>
 	auto fma_rt(T x, T y, T z) -> std::enable_if_t<has_runtime_fma<T>, T>
 	{
-#ifdef CCM_HAS_MSVC_ARM64_FMA
-		if constexpr (std::is_same_v<T, double>)
+		if constexpr (runtime_builtin_fma_enabled && rt::SimdMath<T>::has_fma)
 		{
-	#if CCMATH_COMPILER_MSVC_VER >= 1934
-			return vget_lane_f64(vfma_f64(vdup_n_f64(z), vdup_n_f64(x), vdup_n_f64(y)), 0);
-	#else
-			return vfmad_lane_f64(z, x, vdup_n_f64(y), 0);
-	#endif
+			return rt::SimdMath<T>::fmadd(rt::simd_input(x), rt::simd_input(y), rt::simd_input(z));
 		}
-		else
-		{
-			return vfmas_lane_f32(z, x, vdup_n_f32(y), 0);
-		}
-#else
-		if constexpr (std::is_same_v<T, float>)
+		else if constexpr (std::is_same_v<T, float>)
 		{
 			return __builtin_fmaf(x, y, z);
 		}
@@ -211,7 +206,6 @@ namespace ccm::_internal::builtin
 			static_assert(support::always_false<T>, "Unsupported type for fma");
 			return T{};
 		}
-#endif
 	}
 
 } // namespace ccm::_internal::builtin

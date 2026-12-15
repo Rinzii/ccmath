@@ -22,7 +22,9 @@
 
 #pragma once
 
+#include "../compiler/msvc.hpp"
 #include "../freestanding.hpp"
+#include "targets/arm.hpp"
 
 #if defined(CCM_CONFIG_DISABLE_RUNTIME_SIMD) || defined(CCM_CONFIG_DETERMINISTIC) || defined(CCM_CONFIG_FREESTANDING)
 	#undef CCM_CONFIG_USE_RT_SIMD
@@ -42,7 +44,7 @@
 	#endif
 
 // Streaming SIMD Extensions 4.1 (SSE4.1)
-	#if defined(__SSE4_1__) || defined(CCM_CONFIG_RT_SIMD_HAS_SSE4_1)
+	#if defined(__SSE4_1__) || defined(CCM_CONFIG_RT_SIMD_HAS_SSE4_1) || (defined(CCMATH_COMPILER_MSVC) && defined(__AVX__))
 		#ifndef CCMATH_HAS_SIMD
 			#define CCMATH_HAS_SIMD 1
 		#endif
@@ -50,7 +52,7 @@
 	#endif
 
 // Streaming SIMD Extensions 4.2 (SSE4.2)
-	#if defined(__SSE4_2__) || defined(CCM_CONFIG_RT_SIMD_HAS_SSE4_2)
+	#if defined(__SSE4_2__) || defined(CCM_CONFIG_RT_SIMD_HAS_SSE4_2) || (defined(CCMATH_COMPILER_MSVC) && defined(__AVX__))
 		#ifndef CCMATH_HAS_SIMD
 			#define CCMATH_HAS_SIMD 1
 		#endif
@@ -74,7 +76,11 @@
 	#endif
 
 // FMA (Fused Multiply-Add) Extensions
-	#if defined(__FMA__) || defined(CCM_CONFIG_RT_SIMD_HAS_FMA)
+	#if defined(__FMA__) || (defined(CCMATH_COMPILER_MSVC) && defined(__AVX2__))
+		#define CCMATH_HAS_SIMD_FMA3 1
+	#endif
+
+	#if defined(CCMATH_HAS_SIMD_FMA3) || defined(CCM_CONFIG_RT_SIMD_HAS_FMA)
 		#ifndef CCMATH_HAS_SIMD
 			#define CCMATH_HAS_SIMD 1
 		#endif
@@ -83,7 +89,7 @@
 
 // Intel Short Vector Math Library (SVML)
 // As far as I am aware, there is no reliable way to detect SVML support at compile-time.
-	#if defined(CCM_CONFIG_RT_SIMD_HAS_SVML)
+	#ifdef CCM_CONFIG_RT_SIMD_HAS_SVML
 		#ifndef CCMATH_HAS_SIMD
 			#define CCMATH_HAS_SIMD 1
 		#endif
@@ -97,6 +103,9 @@
 			#define CCMATH_HAS_SIMD 1
 		#endif
 		#define CCMATH_HAS_SIMD_NEON 1
+		#ifdef CCM_TARGET_ARCH_AARCH64
+			#define CCMATH_HAS_SIMD_NEON64 1
+		#endif
 	#endif
 
 // ARM Scalable Vector Extension (SVE)

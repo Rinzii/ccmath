@@ -19,7 +19,6 @@
 #include "../../__internal/math/fmanip/ldexp_impl.hpp"
 #include "../../__internal/support/is_constant_evaluated.hpp"
 #include "__scalbn/builtin.hpp"
-#include "__scalbn/kernel.hpp"
 #include "__scalbn/policy.hpp"
 
 #include <algorithm>

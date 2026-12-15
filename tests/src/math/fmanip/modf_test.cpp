@@ -8,14 +8,61 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/ccmath.hpp"
+#include "utils/fenv_fixture.hpp"
+#include "utils/fp_matcher.hpp"
 #include "utils/std_compare.hpp"
+#include "utils/test_runtime.hpp"
 
 #include <gtest/gtest.h>
 
 #include <cmath>
 #include <limits>
 #include <type_traits>
+
+template <typename T>
+void CheckModfRuntime()
+{
+	using Limits	 = std::numeric_limits<T>;
+	const auto check = [](T input, T integer, T fraction, int flags = 0)
+	{
+		volatile T x = input;
+		T whole{};
+		ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+		volatile T fractional = ccm::modf(x, &whole);
+		EXPECT_EQ(ccm::test::CurrentFenvExceptions() & (FE_INVALID | FE_INEXACT), flags);
+		ccm::test::ExpectFpEq<T>(fractional, fraction);
+		ccm::test::ExpectFpEq(whole, integer);
+	};
+
+	check(-T{0}, -T{0}, -T{0});
+	check(-Limits::denorm_min(), -T{0}, -Limits::denorm_min());
+	check(-T{1.5}, -T{1}, -T{0.5});
+	check(T{2}, T{2}, T{0});
+	check(-T{2}, -T{2}, -T{0});
+	check(-Limits::max(), -Limits::max(), -T{0});
+	check(Limits::infinity(), Limits::infinity(), T{0});
+	check(-Limits::infinity(), -Limits::infinity(), -T{0});
+	check(Limits::quiet_NaN(), Limits::quiet_NaN(), Limits::quiet_NaN());
+
+	const T signaling_nan = ccm::test::runtime_signaling_nan<T>();
+	ASSERT_TRUE(ccm::_internal::support::fp::FPBits<T>{signaling_nan}.is_signaling_nan());
+	check(signaling_nan, Limits::quiet_NaN(), Limits::quiet_NaN(), FE_INVALID);
+}
+
+TEST(CcmathFmanipTests, ModfPreservesSignsAndExceptions)
+{
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+	ccm::test::ForEachRoundingMode(
+		[](int)
+		{
+			CheckModfRuntime<float>();
+			CheckModfRuntime<double>();
+			CheckModfRuntime<long double>();
+		});
+}
 
 TEST(CcmathFmanipTests, ModfBasic)
 {

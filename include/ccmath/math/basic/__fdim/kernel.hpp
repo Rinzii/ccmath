@@ -10,9 +10,15 @@
 
 #pragma once
 
+#include "../../../__internal/predef/attributes/never_inline.hpp"
 #include "../../../__internal/predef/unlikely.hpp"
+#include "../../../__internal/support/fenv/fenv_support.hpp"
+#include "../../../__internal/support/fenv/host_fenv.hpp"
+#include "../../../__internal/support/fenv/rounding_mode.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
 #include "../../../__internal/support/fp/range_result.hpp"
+#include "../../../__internal/support/is_constant_evaluated.hpp"
+#include "../../../__internal/types/sign.hpp"
 
 #include <limits>
 #include <type_traits>
@@ -22,20 +28,20 @@ namespace ccm::_internal::gen
 {
 
 	template <typename T>
-	constexpr auto fdim(T x, T y) -> std::enable_if_t<std::is_floating_point_v<T>, T>
+	CCM_NEVER_INLINE constexpr auto fdim(T x, T y) -> std::enable_if_t<std::is_floating_point_v<T>, T>
 	{
 		using FPBits_t = typename support::fp::FPBits<T>;
 		const FPBits_t x_bits(x);
 		const FPBits_t y_bits(y);
 
-		if (CCM_UNLIKELY(x_bits.is_nan()))
+		if (CCM_UNLIKELY(x_bits.is_nan() || y_bits.is_nan()))
 		{
-			return x;
-		}
+			if (!support::is_constant_evaluated())
+			{
+				return x + y;
+			}
 
-		if (CCM_UNLIKELY(y_bits.is_nan()))
-		{
-			return y;
+			return x_bits.is_nan() ? x : y;
 		}
 
 		if (x <= y)
@@ -43,7 +49,7 @@ namespace ccm::_internal::gen
 			return static_cast<T>(+0.0);
 		}
 
-		if (support::is_constant_evaluated() && x > T(0) && y < T(0) && x_bits.is_finite() && y_bits.is_finite())
+		if (x > T{0} && y < T{0} && x_bits.is_finite() && y_bits.is_finite())
 		{
 			const T large	= x > -y ? x : -y;
 			const T small	= x > -y ? -y : x;
@@ -53,22 +59,18 @@ namespace ccm::_internal::gen
 				// The gap from large to max is exact in the top binade.
 				const T excess	= small - (max - large);
 				constexpr T ulp = max - FPBits_t::create_value(types::Sign::POS, FPBits_t::max_biased_exponent - 1, FPBits_t::significand_mask - 1).get_val();
-				constexpr int mode = support::fenv::constant_eval_rounding_mode();
+				int mode		= support::fenv::get_rounding_mode();
 
 				// ReSharper disable once CppUnreachableCode
-				constexpr T threshold = mode == CCM_FE_UPWARD ? 0 : (mode == CCM_FE_TONEAREST ? ulp / 2 : ulp);
+				const T threshold = mode == CCM_FE_UPWARD ? 0 : (mode == CCM_FE_TONEAREST ? ulp / 2 : ulp);
 				if (excess >= threshold)
 				{
-					return support::fp::constant_overflow<T>();
+					return support::fp::overflow_result<T>();
 				}
 
+				support::fenv::raise_except_if_required(CCM_FE_INEXACT);
 				return max;
 			}
-		}
-
-		if (y < static_cast<T>(0.0) && x > std::numeric_limits<T>::max() + y)
-		{
-			return std::numeric_limits<T>::infinity();
 		}
 
 		return x - y;

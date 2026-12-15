@@ -10,11 +10,10 @@
 
 #pragma once
 
+#include "../../../__internal/predef/attributes/never_inline.hpp"
 #include "../../../__internal/predef/unlikely.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
 #include "../../../__internal/support/is_constant_evaluated.hpp"
-#include "../../compare/__isinf/kernel.hpp"
-#include "../../compare/__isnan/kernel.hpp"
 #include "../../nearest/__trunc/kernel.hpp"
 #include "../../nearest/__trunc/policy.hpp"
 
@@ -23,37 +22,27 @@ namespace ccm::_internal::impl
 {
 
 	template <typename T>
+	CCM_NEVER_INLINE constexpr T modf_nonfinite(T x, T * iptr) noexcept
+	{
+		using Bits = support::fp::FPBits<T>;
+		const Bits bits(x);
+		*iptr = support::is_constant_evaluated() ? x : x + x;
+		return bits.is_inf() ? Bits::zero(bits.sign()).get_val() : *iptr;
+	}
+
+	template <typename T>
 	constexpr T modf_impl(T x, T * iptr) noexcept
 	{
-		using fp_bits_t = support::fp::FPBits<T>;
-
-		if (CCM_UNLIKELY(gen::isnan_gen(x)))
+		using Bits = support::fp::FPBits<T>;
+		const Bits bits(x);
+		if (CCM_UNLIKELY(bits.is_inf_or_nan()))
 		{
-			*iptr = x;
-			return x;
+			return modf_nonfinite(x, iptr);
 		}
 
-		if (CCM_UNLIKELY(gen::isinf_gen(x)))
-		{
-			*iptr = x;
-			return fp_bits_t::zero(fp_bits_t(x).sign()).get_val();
-		}
-
-		if (CCM_UNLIKELY(x == T{}))
-		{
-			*iptr = x;
-			return x;
-		}
-
-		*iptr		 = support::is_constant_evaluated() ? gen::trunc_gen(x) : rt::trunc_rt(x);
-		T fractional = x - *iptr;
-
-		if (fractional == T{})
-		{
-			fractional = fp_bits_t::zero(fp_bits_t(x).sign()).get_val();
-		}
-
-		return fractional;
+		const T whole = support::is_constant_evaluated() ? gen::trunc_gen(x) : rt::trunc_rt(x);
+		*iptr		  = whole;
+		return whole == x ? Bits::zero(bits.sign()).get_val() : x - whole;
 	}
 
 } // namespace ccm::_internal::impl

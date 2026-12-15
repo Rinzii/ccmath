@@ -42,7 +42,7 @@ namespace ccm::_internal::rt
 #ifndef CCM_CONFIG_ENFORCE_COMPILE_TIME_MATH
 		if constexpr (builtin::has_runtime_pow<T> && (!std::is_same_v<T, double> || support::fenv::is_errno_enabled()))
 		{
-			if (CCM_UNLIKELY(support::fenv::get_rounding_mode() != CCM_FE_TONEAREST || pow_needs_near_one_kernel(base, exp)))
+			if (CCM_UNLIKELY(!support::fenv::rounding_mode_is_round_to_nearest() || pow_needs_near_one_kernel(base, exp)))
 			{
 				return gen::pow_gen<T>(base, exp);
 			}

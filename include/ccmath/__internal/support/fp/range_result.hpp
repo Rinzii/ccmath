@@ -10,7 +10,10 @@
 
 #pragma once
 
+#include "../../types/sign.hpp"
 #include "../fenv/fenv_support.hpp"
+#include "../fenv/host_fenv.hpp"
+#include "../fenv/rounding_mode.hpp"
 #include "fp_bits.hpp"
 
 #include <cerrno>
@@ -28,7 +31,8 @@ namespace ccm::_internal::support::fp
 		}
 
 		const bool away_from_zero = bits.sign() == correction;
-		if (fenv::get_rounding_mode() == (correction.is_neg() ? CCM_FE_DOWNWARD : CCM_FE_UPWARD) || (!away_from_zero && fenv::rounding_mode_is_round_to_zero()))
+		int mode				  = fenv::get_rounding_mode();
+		if (mode == (correction.is_neg() ? CCM_FE_DOWNWARD : CCM_FE_UPWARD) || (!away_from_zero && mode == CCM_FE_TOWARDZERO))
 		{
 			bits = bits.step_magnitude(away_from_zero);
 		}
@@ -94,7 +98,8 @@ namespace ccm::_internal::support::fp
 	{
 		fenv::set_errno_if_required(ERANGE);
 		fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
-		if (fenv::rounding_mode_is_round_to_zero() || fenv::get_rounding_mode() == (sign.is_neg() ? CCM_FE_UPWARD : CCM_FE_DOWNWARD))
+		int mode = fenv::get_rounding_mode();
+		if (mode == CCM_FE_TOWARDZERO || mode == (sign.is_neg() ? CCM_FE_UPWARD : CCM_FE_DOWNWARD))
 		{
 			return FPBits<T>::max_normal(sign).get_val();
 		}

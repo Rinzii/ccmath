@@ -5,6 +5,8 @@
 #include "ccmath/math/power/__pow/kernel.hpp"
 #include "mpfr_oracle_harness.hpp"
 
+#include <cstdint>
+
 namespace ccm::test::oracle
 {
 	inline bool mpfr_long_double_supported()

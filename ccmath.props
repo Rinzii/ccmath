@@ -10,6 +10,11 @@
       <PreprocessorDefinitions>CCM_CONFIG_DISABLE_RUNTIME_SIMD;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(CCMATH_DISABLE_INLINE_ASM)' == 'true'">
+    <ClCompile>
+      <PreprocessorDefinitions>CCM_CONFIG_DISABLE_INLINE_ASM;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(CCMATH_DISABLE_ERRNO)' == 'true'">
     <ClCompile>
       <PreprocessorDefinitions>CCM_CONFIG_DISABLE_ERRNO;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -23,6 +28,11 @@
   <ItemDefinitionGroup Condition="'$(CCMATH_DISABLE_FENV)' == 'true'">
     <ClCompile>
       <PreprocessorDefinitions>CCM_CONFIG_DISABLE_FENV;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(CCMATH_ASSUME_ROUND_NEAREST_ONLY)' == 'true'">
+    <ClCompile>
+      <PreprocessorDefinitions>CCM_CONFIG_ASSUME_ROUND_NEAREST_ONLY;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(CCMATH_FREESTANDING)' == 'true'">

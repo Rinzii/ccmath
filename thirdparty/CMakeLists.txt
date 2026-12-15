@@ -16,6 +16,10 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(benchmark)
 
+if (CCMATH_DISABLE_INLINE_ASM)
+    target_compile_definitions(benchmark PUBLIC BENCHMARK_HAS_NO_INLINE_ASSEMBLY=)
+endif ()
+
 if (CMAKE_CXX_COMPILER_ID MATCHES "Clang|IntelLLVM")
     include(CheckCXXCompilerFlag)
     check_cxx_compiler_flag("-Wc2y-extensions" CCMATH_BENCHMARK_C2Y_WARNING)

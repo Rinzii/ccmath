@@ -18,7 +18,7 @@
 
 #include <array>
 #include <cfenv>
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <cstring>
 
 namespace

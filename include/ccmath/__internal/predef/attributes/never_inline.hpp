@@ -10,10 +10,12 @@
 
 #pragma once
 
+#include "../has_attribute.hpp"
+
 #ifndef CCM_NEVER_INLINE
-	#if defined(__GNUC__) || defined(__clang__)
+	#if CCM_HAS_ATTR(__noinline__)
 		#define CCM_NEVER_INLINE __attribute__((noinline))
-	#elif defined(_MSC_VER)
+	#elif CCM_HAS_DECLSPEC_ATTR(noinline)
 		#define CCM_NEVER_INLINE __declspec(noinline)
 	#else
 		#define CCM_NEVER_INLINE

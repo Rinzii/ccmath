@@ -15,14 +15,12 @@
 
 #pragma once
 
-#include "../../../../math/basic/__max/kernel.hpp"
-#include "../../../../math/basic/__min/kernel.hpp"
-#include "../../../predef/unlikely.hpp"
+#include "../../../predef/unlikely.hpp" // IWYU pragma: keep
 #include "../../../types/dyadic_float.hpp"
 #include "../../../types/sign.hpp"
 #include "../../bits.hpp"
 #include "../../fenv/fenv_support.hpp"
-#include "../../fenv/rounding_mode.hpp"
+#include "../../fenv/host_fenv.hpp"
 #include "../fp_bits.hpp"
 
 #include <cerrno>

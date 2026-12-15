@@ -13,7 +13,7 @@
 
 #include <gtest/gtest.h>
 
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 
 namespace
 {

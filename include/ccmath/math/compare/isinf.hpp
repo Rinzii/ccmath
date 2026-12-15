@@ -18,7 +18,6 @@
 
 #include "__isinf/kernel.hpp"
 
-#include <limits>
 #include <type_traits>
 
 namespace ccm

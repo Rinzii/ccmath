@@ -16,15 +16,12 @@
 
 #pragma once
 
-#include "../../__internal/predef/unlikely.hpp"
 #include "../../__internal/support/cmath_result.hpp"
-#include "../../__internal/support/fp/fp_bits.hpp"
 #include "../../__internal/support/is_constant_evaluated.hpp"
 #include "__max/builtin.hpp"
 #include "__max/kernel.hpp"
 #include "__max/policy.hpp"
 
-#include <limits>
 #include <type_traits>
 
 namespace ccm

@@ -18,14 +18,17 @@
 #include "../../../__internal/math/expo/exp2_float_impl.hpp"
 #include "../../../__internal/predef/attributes/const.hpp"
 #include "../../../__internal/predef/likely.hpp"
-#include "../../../__internal/predef/unlikely.hpp"
+#include "../../../__internal/predef/unlikely.hpp" // IWYU pragma: keep
 #include "../../../__internal/support/bits.hpp"
 #include "../../../__internal/support/common_math_constants.hpp"
 #include "../../../__internal/support/fenv/fenv_support.hpp"
+#include "../../../__internal/support/fenv/host_fenv.hpp"
+#include "../../../__internal/support/fenv/rounding_mode.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
 #include "../../../__internal/support/fp/nearest_integer.hpp"
 #include "../../../__internal/support/fp/range_result.hpp"
 #include "../../../__internal/support/helpers/exp10.hpp"
+#include "../../../__internal/support/is_constant_evaluated.hpp"
 #include "../../../__internal/support/multiply_add.hpp"
 #include "../../../__internal/support/poly_eval.hpp"
 #include "../../../__internal/types/double_double.hpp"
@@ -42,7 +45,6 @@
 #include <cerrno>
 #include <cstddef>
 #include <cstdint>
-#include <type_traits>
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::gen::impl
@@ -56,18 +58,18 @@ namespace ccm::_internal::gen::impl
 
 		CCM_ATTR_CONST constexpr bool is_odd_integer(float val) noexcept
 		{
-			using FPBits_t					= support::fp::FPBits<float>;
-			const std::uint32_t x_u			= support::bit_cast<std::uint32_t>(val);
-			const auto x_e					= static_cast<std::int32_t>((x_u & FPBits_t::exponent_mask) >> FPBits_t::fraction_length);
-			const std::int32_t lsb			= support::countr_zero(x_u | FPBits_t::exponent_mask);
-			constexpr int32_t unit_exponent = FPBits_t::exponent_bias + static_cast<std::int32_t>(FPBits_t::fraction_length);
+			using FPBits_t						 = support::fp::FPBits<float>;
+			const std::uint32_t x_u				 = support::bit_cast<std::uint32_t>(val);
+			const auto x_e						 = static_cast<std::int32_t>((x_u & FPBits_t::exponent_mask) >> FPBits_t::fraction_length);
+			const std::int32_t lsb				 = support::countr_zero(x_u | FPBits_t::exponent_mask);
+			constexpr std::int32_t unit_exponent = FPBits_t::exponent_bias + static_cast<std::int32_t>(FPBits_t::fraction_length);
 			return (x_e + lsb == unit_exponent);
 		}
 
 		CCM_ATTR_CONST constexpr bool is_integer(float val)
 		{
 			using FPBits_t						 = support::fp::FPBits<float>;
-			const std::uint32_t x_u				 = support::bit_cast<uint32_t>(val);
+			const std::uint32_t x_u				 = support::bit_cast<std::uint32_t>(val);
 			const auto x_e						 = static_cast<std::int32_t>((x_u & FPBits_t::exponent_mask) >> FPBits_t::fraction_length);
 			const std::int32_t lsb				 = support::countr_zero(x_u | FPBits_t::exponent_mask);
 			constexpr std::int32_t unit_exponent = FPBits_t::exponent_bias + static_cast<std::int32_t>(FPBits_t::fraction_length);
@@ -163,7 +165,7 @@ namespace ccm::_internal::gen::impl
 			const DoubleDouble r = exact_add(rr.hi, rr.lo);
 
 			// Round to odd.
-			uint64_t r_bits = support::bit_cast<uint64_t>(r.hi);
+			std::uint64_t r_bits = support::bit_cast<std::uint64_t>(r.hi);
 			if (CCM_UNLIKELY(((r_bits & 0xfff'ffff) == 0) && (r.lo != 0.0)))
 			{
 				const types::Sign hi_sign = DoubleBits(r.hi).sign();
@@ -574,7 +576,7 @@ namespace ccm::_internal::gen::impl
 			const double r = pp * exp2_hi_mid;
 
 			// Ziv accuracy test
-			const std::uint64_t r_u = support::bit_cast<uint64_t>(r);
+			const std::uint64_t r_u = support::bit_cast<std::uint64_t>(r);
 			const float r_upper		= narrow_powf<false>(support::bit_cast<double>(r_u + error_tolerance));
 
 			if (const float r_lower = narrow_powf<false>(support::bit_cast<double>(r_u - error_tolerance)); CCM_LIKELY(r_upper == r_lower))

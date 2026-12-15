@@ -13,6 +13,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <cstdint>
 #include <limits>
 
 TEST(CcmathUlpDistanceTests, SignedZerosHaveZeroFiniteDistanceButNotBitwiseEquality)

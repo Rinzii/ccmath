@@ -13,7 +13,7 @@
 #pragma once
 
 #include <cstddef>
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <type_traits>
 
 /// \cond CCMATH_INTERNAL

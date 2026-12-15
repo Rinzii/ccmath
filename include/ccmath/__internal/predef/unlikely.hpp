@@ -13,5 +13,5 @@
 #include "expects_bool_condition.hpp"
 
 #ifndef CCM_UNLIKELY
-	#define CCM_UNLIKELY(x) ccm::_internal::predef::internal::expects_bool_condition((x), false)
+	#define CCM_UNLIKELY(x) CCM_DETAIL_EXPECT_BOOL((x), false)
 #endif // CCM_UNLIKELY

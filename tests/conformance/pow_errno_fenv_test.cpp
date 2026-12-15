@@ -24,6 +24,7 @@
 
 namespace
 {
+	using ccm::test::runtime_signaling_nan;
 	using ccm::test::runtime_value;
 
 	template <typename T>
@@ -376,7 +377,7 @@ TEST(CcmathPowFenvTests, GenericPowfQuietsNaNsBeforeShortcuts)
 	const ccm::test::ScopedFenvEnvironment environment;
 	ASSERT_TRUE(environment.active());
 	constexpr float inf = std::numeric_limits<float>::infinity();
-	for (float nan : {std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::signaling_NaN()})
+	for (float nan : {std::numeric_limits<float>::quiet_NaN(), runtime_signaling_nan<float>()})
 	{
 		for (float exponent : {0.0F, 0.5F, 1.0F, 2.0F, -3.0F, inf, -inf})
 		{
@@ -491,11 +492,11 @@ TEST(CcmathPowFenvTests, SignalingNaNsRaiseInvalidLikeStdWhenObservable)
 	ccm::test::ExpectFenvFlagsMatchStd(
 		[]
 		{
-			consume(ccm::powf(runtime_value(std::numeric_limits<float>::signaling_NaN()), runtime_value(2.0F)));
+			consume(ccm::powf(runtime_signaling_nan<float>(), runtime_value(2.0F)));
 		},
 		[]
 		{
-			consume(std::pow(runtime_value(std::numeric_limits<float>::signaling_NaN()), runtime_value(2.0F)));
+			consume(std::pow(runtime_signaling_nan<float>(), runtime_value(2.0F)));
 		},
 		FE_INVALID);
 }
@@ -515,7 +516,7 @@ TEST(CcmathPowExceptionalValueTests, QuietAndSignalingNaNsProduceNaNResults)
 
 	if constexpr (std::numeric_limits<float>::has_signaling_NaN)
 	{
-		EXPECT_TRUE(std::isnan(ccm::powf(std::numeric_limits<float>::signaling_NaN(), 2.0F)));
-		EXPECT_TRUE(std::isnan(ccm::powf(2.0F, std::numeric_limits<float>::signaling_NaN())));
+		EXPECT_TRUE(std::isnan(ccm::powf(runtime_signaling_nan<float>(), 2.0F)));
+		EXPECT_TRUE(std::isnan(ccm::powf(2.0F, runtime_signaling_nan<float>())));
 	}
 }

@@ -13,8 +13,10 @@
 
 #pragma once
 
-#include "../../config/errno_constants.hpp"
+#include "../../config/errno_constants.hpp" // IWYU pragma: keep
 #include "../../predef/attributes/never_inline.hpp"
+#include "../../predef/inline_asm.hpp"
+#include "../../predef/optimization.hpp"
 #include "../is_constant_evaluated.hpp"
 #include "host_fenv.hpp"
 #include "rounding_mode.hpp"
@@ -33,11 +35,11 @@ namespace ccm::_internal::support::fenv::detail
 
 	CCM_NEVER_INLINE inline void write_errno([[maybe_unused]] int err) noexcept
 	{
-#if !defined(__FAST_MATH__) && !defined(CCM_CONFIG_DISABLE_ERRNO)
+#if !defined(__FAST_MATH__) && !defined(CCM_MATH_HAS_NO_ERRNO)
 		volatile int * const loc = &errno;
 		*loc					 = err;
-	#if defined(__GNUC__) || defined(__clang__)
-		__asm__ __volatile__("" : : "r"(loc) : "memory"); // NOLINT(hicpp-no-assembler)
+	#ifdef CCM_INLINE_ASM
+		CCM_INLINE_ASM("" : : "r"(loc) : "memory"); // NOLINT(hicpp-no-assembler)
 	#endif
 #endif
 	}
@@ -58,7 +60,7 @@ namespace ccm::_internal::support::fenv
 
 	constexpr bool is_errno_enabled()
 	{
-#if defined(__FAST_MATH__) || defined(CCM_CONFIG_DISABLE_ERRNO)
+#if defined(__FAST_MATH__) || defined(CCM_MATH_HAS_NO_ERRNO)
 		return false;
 #else
 		return true;
@@ -73,20 +75,20 @@ namespace ccm::_internal::support::fenv
 
 	constexpr int ccm_math_err_handling()
 	{
-#if defined(__FAST_MATH__)
+#ifdef __FAST_MATH__
 		return 0;
 #else
-	#if defined(__NO_MATH_ERRNO__)
+	#ifdef __NO_MATH_ERRNO__
 		int mode = get_mode(ccm_math_err_mode::eErrnoExcept);
 	#elif defined(__NVPTX__) || defined(__AMDGPU__)
 		int mode = get_mode(ccm_math_err_mode::eErrno);
 	#else
 		int mode = get_mode(ccm_math_err_mode::eErrno) | get_mode(ccm_math_err_mode::eErrnoExcept);
 	#endif
-	#if defined(CCM_CONFIG_DISABLE_ERRNO)
+	#ifdef CCM_MATH_HAS_NO_ERRNO
 		mode &= ~get_mode(ccm_math_err_mode::eErrno);
 	#endif
-	#if !defined(CCM_CONFIG_HAS_FENV)
+	#if !defined(CCM_CONFIG_HAS_FENV) || defined(CCM_MATH_HAS_NO_EXCEPT)
 		// No host floating-point environment, so fp-exception signaling is not available. errno
 		// writes stay on, since they go through <cerrno> and do not need the fenv.
 		mode &= ~get_mode(ccm_math_err_mode::eErrnoExcept);

@@ -8,11 +8,11 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
-#include <ccmath/__internal/support/bits.hpp>
+#include <ccmath/__internal/support/bit_cast.hpp>
 #include <ccmath/__internal/types/double_double.hpp>
 #include <ccmath/ccmath.hpp>
 
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <limits>
 
 namespace

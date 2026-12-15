@@ -10,8 +10,6 @@
 
 #pragma once
 
-#include "../../../math/compare/__isinf/kernel.hpp"
-#include "../../../math/compare/__isnan/kernel.hpp"
 #include "../../predef/unlikely.hpp"
 #include "../../support/fp/fp_bits.hpp"
 
@@ -27,9 +25,9 @@ namespace ccm::_internal::rt::detail
 
 		FPBits_t bits(num);
 
-		if (CCM_UNLIKELY(bits.is_inf_or_nan()))
+		if (CCM_UNLIKELY(bits.is_nan()))
 		{
-			return num;
+			return num + num;
 		}
 
 		if (CCM_UNLIKELY(num == static_cast<T>(0)))
@@ -57,9 +55,9 @@ namespace ccm::_internal::rt::detail
 	template <typename T>
 	[[nodiscard]] T floor_scalar(T num) noexcept
 	{
-		if (gen::isinf_gen(num) || num == static_cast<T>(0) || gen::isnan_gen(num))
+		if (CCM_UNLIKELY(support::fp::FPBits<T>{num}.is_nan()))
 		{
-			return num;
+			return num + num;
 		}
 
 		const T truncated = trunc_scalar(num);
@@ -74,9 +72,9 @@ namespace ccm::_internal::rt::detail
 	template <typename T>
 	[[nodiscard]] T ceil_scalar(T num) noexcept
 	{
-		if (gen::isinf_gen(num) || num == static_cast<T>(0) || gen::isnan_gen(num))
+		if (CCM_UNLIKELY(support::fp::FPBits<T>{num}.is_nan()))
 		{
-			return num;
+			return num + num;
 		}
 
 		const T truncated = trunc_scalar(num);

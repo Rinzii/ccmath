@@ -10,7 +10,6 @@
 
 #pragma once
 
-#include "../../../__internal/math/policy/type_split.hpp"
 #include "builtin.hpp"
 #include "kernel.hpp"
 
@@ -21,7 +20,7 @@ namespace ccm::_internal::rt
 {
 
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	[[nodiscard]] inline T cbrt_rt(T num) noexcept
+	[[nodiscard]] T cbrt_rt(T num) noexcept
 	{
 		if constexpr (builtin::has_runtime_cbrt<T>)
 		{

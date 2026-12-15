@@ -10,7 +10,8 @@
 
 #pragma once
 
-#include "../../../__internal/math/policy/type_split.hpp"
+#include "../../../__internal/math/accel/simd.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
 #include "builtin.hpp"
 #include "kernel.hpp"
 
@@ -21,8 +22,20 @@ namespace ccm::_internal::rt
 {
 
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	[[nodiscard]] inline T nextafter_rt(T x, T y) noexcept
+	[[nodiscard]] T nextafter_rt(T x, T y) noexcept
 	{
+		if constexpr (SimdMath<T>::available)
+		{
+			using Bits = support::fp::FPBits<T>;
+			const Bits bits(x);
+			const auto magnitude = bits.abs().uintval();
+			if (magnitude > Bits::min_normal().uintval() && magnitude < Bits::max_normal().uintval() && !Bits{y}.is_nan())
+			{
+				const int step = (x < y) == bits.is_pos() ? 1 : -1;
+				return x == y ? y : SimdMath<T>::template add_bits<0>(simd_input(x), step);
+			}
+		}
+
 		if constexpr (builtin::has_runtime_nextafter<T>)
 		{
 			return builtin::nextafter_rt(x, y);

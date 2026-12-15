@@ -10,10 +10,14 @@
 
 #pragma once
 
-#include "../../../__internal/math/policy/type_split.hpp"
+#include "../../../__internal/math/accel/system/system_math.hpp" // IWYU pragma: keep
 #include "../__remquo/kernel.hpp"
-#include "builtin.hpp"
-#include "system.hpp"
+
+#ifndef CCM_CONFIG_SYSTEM_MATH
+	#include "builtin.hpp"
+#else
+	#include "system.hpp"
+#endif
 
 #include <type_traits>
 
@@ -22,9 +26,9 @@ namespace ccm::_internal::rt
 {
 
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	[[nodiscard]] inline T remainder_rt(T x, T y) noexcept
+	[[nodiscard]] T remainder_rt(T x, T y) noexcept
 	{
-#if defined(CCM_CONFIG_SYSTEM_MATH)
+#ifdef CCM_CONFIG_SYSTEM_MATH
 		return gen::preserve_remainder_zero(detail::sys::remainder_call(x, y), x);
 #else
 		if constexpr (builtin::has_runtime_remainder<T>)
@@ -35,9 +39,7 @@ namespace ccm::_internal::rt
 			}
 		}
 
-		// No builtin and no system math, so reuse the exact remquo reduction. It rounds the
-		// quotient to nearest, ties-to-even, and covers the special cases, unlike the trunc
-		// formula that the other no-builtin basic fallbacks share.
+		// remquo rounds the quotient to nearest, ties to even.
 		int quotient = 0;
 		return gen::remquo_gen<T>(x, y, &quotient);
 #endif

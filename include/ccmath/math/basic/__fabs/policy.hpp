@@ -10,7 +10,6 @@
 
 #pragma once
 
-#include "../../../__internal/math/policy/type_split.hpp"
 #include "builtin.hpp"
 #include "kernel.hpp"
 

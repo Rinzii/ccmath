@@ -1,5 +1,6 @@
 #include "gamma.hpp"
 #include "mpfr_oracle_harness.hpp"
+#include "softfloat_reference.hpp"
 
 #include <gtest/gtest.h>
 
