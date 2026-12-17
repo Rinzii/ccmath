@@ -222,13 +222,15 @@ TEST(CcmathNearestCeilRoundRintTests, RintAndNearbyintFollowRoundingMode)
 {
 	const ccm::test::ScopedFenvEnvironment environment;
 	ASSERT_TRUE(environment.active());
-	ccm::test::ForEachRoundingMode(
-		[](int mode)
-		{
-			CheckCurrentRoundingMode<float>(mode);
-			CheckCurrentRoundingMode<double>(mode);
-			CheckCurrentRoundingMode<long double>(mode);
-		});
+	for (const int mode : ccm::test::kCcmathRoundingModes)
+	{
+		SCOPED_TRACE(ccm::test::RoundingModeName(mode));
+		const ccm::test::ScopedRoundingMode rounding(mode);
+		ASSERT_TRUE(rounding.active());
+		CheckCurrentRoundingMode<float>(mode);
+		CheckCurrentRoundingMode<double>(mode);
+		CheckCurrentRoundingMode<long double>(mode);
+	}
 }
 
 #if defined(CCM_CONFIG_HAS_FENV) && !defined(CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY)

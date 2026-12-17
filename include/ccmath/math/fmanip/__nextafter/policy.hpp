@@ -36,7 +36,14 @@ namespace ccm::_internal::rt
 			}
 		}
 
-		if constexpr (builtin::has_runtime_nextafter<T>)
+#ifdef _WIN32
+		// The UCRT function can raise FE_UNDERFLOW for a normal result.
+		constexpr bool use_builtin = support::fp::get_fp_type<T>() == support::fp::FPType::eBinary80;
+#else
+		constexpr bool use_builtin = true;
+#endif
+
+		if constexpr (builtin::has_runtime_nextafter<T> && use_builtin)
 		{
 			return builtin::nextafter_rt(x, y);
 		}

@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "../../../__internal/config/arch/targets/x86.hpp"
 #include "../../../__internal/config/compiler/gcc.hpp"
 #include "../../../__internal/math/accel/simd.hpp"
 #include "../../../__internal/support/fenv/rounding_mode.hpp"
@@ -25,7 +26,10 @@ namespace ccm::_internal::rt
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	[[nodiscard]] T rint_rt(T num) noexcept
 	{
-#ifdef CCMATH_COMPILER_GCC
+#if defined(CCMATH_COMPILER_GCC) && defined(CCM_TARGET_ARCH_X86) && !defined(__SSE4_1__)
+		// GCC expands rint inline here and assumes round to nearest.
+		constexpr bool use_fallback_builtin = false;
+#elif defined(CCMATH_COMPILER_GCC)
 		constexpr bool use_fallback_builtin = !SimdMath<T>::available && std::is_same_v<T, float>;
 #else
 		constexpr bool use_fallback_builtin = !SimdMath<T>::available;

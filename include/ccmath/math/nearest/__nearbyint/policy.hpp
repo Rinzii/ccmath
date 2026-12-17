@@ -25,7 +25,14 @@ namespace ccm::_internal::rt
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	[[nodiscard]] T nearbyint_rt(T num) noexcept
 	{
-		if constexpr (builtin::has_runtime_nearbyint<T> && support::fp::get_fp_type<T>() != support::fp::FPType::eBinary80)
+#ifdef _WIN32
+		// The UCRT function returns a signaling NaN unchanged.
+		constexpr bool use_builtin = false;
+#else
+		constexpr bool use_builtin = support::fp::get_fp_type<T>() != support::fp::FPType::eBinary80;
+#endif
+
+		if constexpr (builtin::has_runtime_nearbyint<T> && use_builtin)
 		{
 			return support::fp::round_in_current_mode<builtin::nearbyint_rt<T>>(num);
 		}
