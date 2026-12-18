@@ -11,19 +11,28 @@
 #pragma once
 
 #include "../../../__internal/config/powl_policy.hpp"
-#include "../../../__internal/config/type_support.hpp"
-#include "../../../__internal/math/fmanip/ldexp_impl.hpp"
+#include "../../../__internal/config/type_support.hpp" // IWYU pragma: keep
+#include "../../../__internal/support/bits.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/types/sign.hpp"
 #include "pow_impl.hpp"
+
+#if defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80) || defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
+	#include "../../../__internal/support/fenv/fenv_support.hpp"
+	#include "../../../__internal/support/fenv/host_fenv.hpp"
+	#include "../../compare/__isnan/kernel.hpp"
+
+	#include <cerrno>
+#endif
+
 #ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT80
+	#include "../../../__internal/math/fmanip/ldexp_impl.hpp"
+	#include "../../../__internal/support/fp/range_result.hpp"
+	#include "../../../__internal/support/is_constant_evaluated.hpp"
+	#include "../../../__internal/types/number_pair.hpp"
+	#include "../../compare/__isinf/kernel.hpp"
 	#include "powl_ld80_kernel.hpp"
 #endif
-#include "../../../__internal/support/bits.hpp"
-#include "../../../__internal/support/fenv/fenv_support.hpp"
-#include "../../../__internal/support/fp/fp_bits.hpp"
-#include "../../../__internal/support/fp/range_result.hpp"
-#include "../../../__internal/types/sign.hpp"
-#include "../../compare/__isinf/kernel.hpp"
-#include "../../compare/__isnan/kernel.hpp"
 
 #include <cfloat>
 #include <cstdint>
@@ -608,8 +617,6 @@ namespace ccm::_internal::gen
 				}
 
 				return result;
-#elif defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
-				return powl_impl_non_native(base, exp);
 #else
 				return powl_impl_non_native(base, exp);
 #endif

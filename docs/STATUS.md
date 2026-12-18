@@ -102,7 +102,9 @@ Per-function rounding mode status: [ROUNDING_STATUS.md](ROUNDING_STATUS.md).
 | cos            | 100    |                                                                                                                                                                                                  |
 | sin            | 100    |                                                                                                                                                                                                  |
 | tan            | 100    |                                                                                                                                                                                                  |
+| erf            | 0      |                                                                                                                                                                                                  |
+| erfc           | 0      |                                                                                                                                                                                                  |
 | gamma          | 100    |                                                                                                                                                                                                  |
 | lerp           | 90     |                                                                                                                                                                                                  |
 | lgamma         | 100    |                                                                                                                                                                                                  |
-> Last Updated: June 7, 2026
+> Last Updated: December 15, 2026

@@ -15,12 +15,12 @@
 
 #pragma once
 
-#include "../../predef/unlikely.hpp"
+#include "../../predef/unlikely.hpp" // IWYU pragma: keep
 #include "../../types/optional.hpp"
 #include "../fenv/host_fenv.hpp"
 #include "../fenv/rounding_mode.hpp"
-#include "../is_constant_evaluated.hpp"
 #include "../type_traits.hpp"
+#include "directional_rounding_utils.hpp" // IWYU pragma: keep
 #include "fp_bits.hpp"
 
 #include <cstddef>
@@ -117,32 +117,6 @@ namespace ccm::_internal::support::fp
 			return {};
 		}
 	};
-
-	template <typename T>
-	[[nodiscard]] constexpr T round_result_slightly_down(T value_rn)
-	{
-		if (is_constant_evaluated())
-		{
-			return value_rn;
-		}
-
-		volatile T tmp = value_rn;
-		tmp -= FPBits<T>::min_normal().get_val();
-		return tmp;
-	}
-
-	template <typename T>
-	[[nodiscard]] constexpr T round_result_slightly_up(T value_rn)
-	{
-		if (is_constant_evaluated())
-		{
-			return value_rn;
-		}
-
-		volatile T tmp = value_rn;
-		tmp += FPBits<T>::min_normal().get_val();
-		return tmp;
-	}
 
 } // namespace ccm::_internal::support::fp
 

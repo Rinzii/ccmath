@@ -3,7 +3,7 @@
 #include "oracle_campaign_common.hpp"
 
 #include <cmath>
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 
 namespace ccm::test::oracle::powf_domains
 {

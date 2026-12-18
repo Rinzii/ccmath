@@ -9,12 +9,51 @@
  */
 
 #include "ccmath/ccmath.hpp"
+#include "utils/fenv_fixture.hpp"
+#include "utils/fp_matcher.hpp"
 
 #include <gtest/gtest.h>
 
 #include <cmath>
 #include <limits>
 #include <type_traits>
+
+template <typename T>
+void CheckAdjacentValues()
+{
+	using Limits	  = std::numeric_limits<T>;
+	constexpr T above = T{1} + Limits::epsilon();
+	constexpr T below = T{1} - Limits::epsilon() / 2;
+	volatile T one	  = T{1};
+	volatile T zero	  = T{0};
+	volatile T low	  = Limits::min();
+	volatile T high	  = Limits::max();
+	ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+	ccm::test::ExpectFpEq(ccm::nextafter(one, one), T{1});
+	ccm::test::ExpectFpEq(ccm::nextafter(zero, -zero), -T{0});
+	ccm::test::ExpectFpEq(ccm::nextafter(one, -one), below);
+	ccm::test::ExpectFpEq(ccm::nextafter(-one, one), -below);
+	ccm::test::ExpectFpEq(ccm::nextup(one), above);
+	ccm::test::ExpectFpEq(ccm::nextdown(-one), -above);
+	ccm::test::ExpectFpEq(ccm::nextup(low), Limits::min() + Limits::denorm_min());
+	ccm::test::ExpectFpEq(ccm::nextdown(ccm::nextup(low)), Limits::min());
+	ccm::test::ExpectFpEq(ccm::nextup(ccm::nextdown(high)), Limits::max());
+	EXPECT_TRUE(ccm::isnan(ccm::nextafter(one, Limits::quiet_NaN())));
+	EXPECT_EQ(ccm::test::CurrentFenvExceptions() & (FE_INVALID | FE_OVERFLOW | FE_UNDERFLOW | FE_INEXACT), 0);
+
+	ccm::test::ExpectFpEq(ccm::nextdown(low), Limits::min() - Limits::denorm_min());
+	ccm::test::ExpectFpEq(ccm::nextup(high), Limits::infinity());
+}
+
+TEST(CcmathFmanipTests, AdjacentValuesAtBinadeAndRangeBoundaries)
+{
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+	const ccm::test::ScopedRoundingMode rounding(FE_TONEAREST);
+	ASSERT_TRUE(rounding.active());
+	CheckAdjacentValues<float>();
+	CheckAdjacentValues<double>();
+}
 
 TEST(CcmathFmanipTests, Nextafter)
 {

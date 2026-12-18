@@ -1,6 +1,7 @@
 #include "accuracy/unary_mpfr_runner.hpp"
 #include "ccmath_paths.hpp"
 
+#include <cstdint> // IWYU pragma: keep
 #include <iostream>
 #include <optional>
 #include <string>

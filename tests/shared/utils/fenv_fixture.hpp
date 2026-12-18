@@ -14,6 +14,8 @@
 
 #include <gtest/gtest.h>
 
+#include <ccmath/__internal/predef/optimization.hpp> // IWYU pragma: keep
+
 #include <array>
 #include <cfenv>
 #include <cstdio>
@@ -28,9 +30,13 @@ namespace ccm::test
 		TowardZero,
 	};
 
+#ifdef CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY
+	inline constexpr std::array<int, 1> kStdRoundingModes = {FE_TONEAREST};
+#else
 	inline constexpr std::array<int, 4> kStdRoundingModes = {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO};
+#endif
 
-#if defined(CCM_CONFIG_DISABLE_FENV)
+#if defined(CCM_CONFIG_DISABLE_FENV) || defined(CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY)
 	inline constexpr std::array<int, 1> kCcmathRoundingModes = {FE_TONEAREST};
 #else
 	inline constexpr std::array<int, 4> kCcmathRoundingModes = {FE_TONEAREST, FE_TOWARDZERO, FE_UPWARD, FE_DOWNWARD};

@@ -23,8 +23,13 @@ namespace ccm::_internal::rt
 {
 
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	[[nodiscard]] inline T scalbn_rt(T num, int exp) noexcept
+	[[nodiscard]] T scalbn_rt(T num, int exp) noexcept
 	{
+		if (impl::try_scale_normal(num, exp))
+		{
+			return num;
+		}
+
 		if constexpr (builtin::has_runtime_scalbn<T>)
 		{
 			return builtin::scalbn_rt(num, exp);

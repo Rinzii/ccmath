@@ -21,19 +21,18 @@
 #include "../../../__internal/support/fenv/fenv_support.hpp"
 #include "../../../__internal/support/fenv/host_fenv.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/fp/nearest_integer.hpp"
 #include "../../../__internal/support/fp/range_result.hpp"
 #include "../../../__internal/support/is_constant_evaluated.hpp"
+#include "../../../__internal/types/double_double.hpp"
 #include "../../basic/__fabs/kernel.hpp"
 #include "../../basic/__fabs/policy.hpp"
 #include "../../expo/__log/kernel.hpp"
 #include "../../expo/__log1p/kernel.hpp"
-#include "../../nearest/__floor/kernel.hpp"
-#include "../../nearest/__floor/policy.hpp"
 #include "../../numbers.hpp"
 #include "../../trig/__sin/kernel.hpp"
 
 #include <cerrno>
-#include <cstdint>
 #include <type_traits>
 
 /// \cond CCMATH_INTERNAL

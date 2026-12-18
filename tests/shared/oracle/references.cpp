@@ -1,6 +1,7 @@
 #include "references.hpp"
 
 #include "gamma.hpp"
+#include "softfloat_reference.hpp"
 #include "utils/rounding_mode.hpp"
 
 #ifdef CCMATH_ORACLE_HAS_COREMATH

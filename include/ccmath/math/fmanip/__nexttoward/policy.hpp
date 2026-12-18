@@ -10,7 +10,6 @@
 
 #pragma once
 
-#include "../../../__internal/math/policy/type_split.hpp"
 #include "../__nextafter/kernel.hpp"
 #include "builtin.hpp"
 
@@ -21,7 +20,7 @@ namespace ccm::_internal::rt
 {
 
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	[[nodiscard]] inline T nexttoward_rt(T x, long double y) noexcept
+	[[nodiscard]] T nexttoward_rt(T x, long double y) noexcept
 	{
 		if constexpr (builtin::has_runtime_nexttoward<T>)
 		{

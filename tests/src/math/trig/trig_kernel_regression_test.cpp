@@ -15,13 +15,15 @@
 // the accuracy contract is 4 ULP.
 
 #include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
+#include "ccmath/__internal/math/trig/sincos_double_impl.hpp"
 #include "ccmath/math/trig/__cos/kernel.hpp"
 #include "ccmath/math/trig/__sin/kernel.hpp"
 #include "ccmath/math/trig/__tan/kernel.hpp"
+#include "utils/fenv_fixture.hpp"
 
 #include <gtest/gtest.h>
 
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <cstring>
 
 namespace
@@ -78,6 +80,34 @@ namespace
 		return d < 0 ? -d : d;
 	}
 } // namespace
+
+TEST(CcmathTrigKernelRegression, PairedPolynomialsMatchScalarHorner)
+{
+	using ccm::_internal::impl::sincos_double_detail::polynomials;
+	namespace simd = ccm::_internal::simd;
+	using Scalar   = simd::Pack<simd::Scalar<double>>;
+
+	for (const double input : {0.0, 0x1p-78, 0x1.4p-14, 0x1.7p-9, 0x1.18p-6, 0x1.3bd3cc9be45dep-5})
+	{
+		volatile double y_sq = input;
+		const auto scalar	 = polynomials<Scalar>(y_sq);
+		const auto native	 = polynomials(y_sq);
+		EXPECT_EQ(d_bits(native.sine), d_bits(scalar.sine));
+		EXPECT_EQ(d_bits(native.cosine), d_bits(scalar.cosine));
+	}
+}
+
+TEST(CcmathTrigKernelRegression, ReductionNearOddMultiplesOfHalfPi)
+{
+	ccm::test::ForEachRoundingMode(
+		[](int mode)
+		{
+			volatile double x	  = 0x1.39c6fd67805a7p+18;
+			const double expected = mode == FE_DOWNWARD ? -0x1.988efe18ff840p-55 : -0x1.988efe18ff83fp-55;
+			EXPECT_LE(d_ulp(ccm::_internal::gen::cos_gen<double>(x), expected), 4);
+			EXPECT_LE(d_ulp(ccm::_internal::gen::cos_gen<double>(-x), expected), 4);
+		});
+}
 
 TEST(CcmathTrigKernelRegression, DoubleWithinContract)
 {

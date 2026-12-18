@@ -15,14 +15,14 @@
 
 #pragma once
 
-#include "../../predef/unlikely.hpp"
+#include "../../predef/unlikely.hpp" // IWYU pragma: keep
 #include "../../support/fenv/fenv_support.hpp"
-#include "../../support/fenv/host_fenv.hpp"
+#include "../../support/fenv/host_fenv.hpp" // IWYU pragma: keep
 #include "../../support/fenv/rounding_mode.hpp"
 #include "../../support/fp/fp_bits.hpp"
 #include "../../support/fp/range_result.hpp"
 #include "../../types/normalized_float.hpp"
-#include "../../types/sign.hpp"
+#include "../accel/simd.hpp"
 
 #include <cerrno>
 #include <climits>
@@ -87,7 +87,7 @@ namespace ccm::_internal::impl
 				return Bits::create_value(normal.sign, 0, units).get_val();
 			}
 
-			if (support::fenv::get_rounding_mode() == CCM_FE_TONEAREST)
+			if (support::fenv::rounding_mode_is_round_to_nearest())
 			{
 				round_up = discarded > halfway || (discarded == halfway && (units & 1) != 0);
 			}
@@ -106,23 +106,47 @@ namespace ccm::_internal::impl
 	}
 
 	template <typename T, typename U>
-	constexpr std::enable_if_t<std::is_floating_point_v<T> && std::is_integral_v<U>, T> ldexp_impl(T x, U exp)
+	[[nodiscard]] constexpr bool can_scale_normal(support::fp::FPBits<T> bits, U exp)
 	{
 		using Bits	= support::fp::FPBits<T>;
 		using Shift = std::common_type_t<int, U>;
+
+		// Bound the shift before narrowing so normal scaling needs only an exponent edit.
+		const int biased = bits.get_biased_exponent();
+		const auto lower = static_cast<Shift>(std::is_signed_v<U> ? 1 - biased : 0);
+		const auto upper = static_cast<Shift>(Bits::max_biased_exponent - biased);
+		return bits.is_normal() && exp >= lower && exp < upper;
+	}
+
+	template <typename T>
+	[[nodiscard]] bool try_scale_normal(T & x, int exp) noexcept
+	{
+		if constexpr (rt::SimdMath<T>::available)
+		{
+			using Bits = support::fp::FPBits<T>;
+			if (can_scale_normal(Bits{x}, exp))
+			{
+				x = rt::SimdMath<T>::template add_bits<Bits::fraction_length>(rt::simd_input(x), exp);
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	template <typename T, typename U>
+	constexpr std::enable_if_t<std::is_floating_point_v<T> && std::is_integral_v<U>, T> ldexp_impl(T x, U exp)
+	{
+		using Bits = support::fp::FPBits<T>;
 		Bits bits(x);
 		if (bits.is_zero())
 		{
 			return x;
 		}
 
-		// Bound the shift before narrowing so normal scaling needs only an exponent edit.
-		const int biased = bits.get_biased_exponent();
-		const auto lower = static_cast<Shift>(std::is_signed_v<U> ? 1 - biased : 0);
-		const auto upper = static_cast<Shift>(Bits::max_biased_exponent - biased);
-		if (bits.is_normal() && exp >= lower && exp < upper)
+		if (can_scale_normal(bits, exp))
 		{
-			bits.set_biased_exponent(static_cast<typename Bits::storage_type>(biased + static_cast<int>(exp)));
+			bits.set_biased_exponent(static_cast<typename Bits::storage_type>(bits.get_biased_exponent() + static_cast<int>(exp)));
 			return bits.get_val();
 		}
 

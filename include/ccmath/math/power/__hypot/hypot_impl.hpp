@@ -11,10 +11,15 @@
 #pragma once
 
 #include "../../../__internal/predef/unlikely.hpp"
+#include "../../../__internal/support/bits.hpp"
+#include "../../../__internal/support/fenv/fenv_support.hpp"
+#include "../../../__internal/support/fenv/host_fenv.hpp"
+#include "../../../__internal/support/fenv/rounding_mode.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
 #include "../../../__internal/support/fp/range_result.hpp"
 #include "../../../__internal/support/is_constant_evaluated.hpp"
 #include "../../../__internal/types/big_int.hpp"
+#include "../../../__internal/types/sign.hpp"
 #include "../../basic/__fabs/kernel.hpp"
 #include "../../basic/__fabs/policy.hpp"
 #include "../../compare/__isinf/kernel.hpp"
@@ -22,7 +27,8 @@
 #include "../__sqrt/kernel.hpp"
 #include "../__sqrt/policy.hpp"
 
-#include <type_traits>
+#include <cerrno>
+#include <cstddef>
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::impl

@@ -10,9 +10,10 @@
 
 #pragma once
 
-#include "../../../__internal/math/policy/type_split.hpp"
+#include "../../../__internal/math/accel/simd.hpp"
 #include "../../../__internal/support/fenv/rounding_mode.hpp"
 #include "../../../__internal/support/fp/directional_rounding_utils.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
 #include "builtin.hpp"
 
 #include <type_traits>
@@ -22,11 +23,22 @@ namespace ccm::_internal::rt
 {
 
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	[[nodiscard]] inline T nearbyint_rt(T num) noexcept
+	[[nodiscard]] T nearbyint_rt(T num) noexcept
 	{
-		if constexpr (builtin::has_runtime_nearbyint<T>)
+#ifdef _WIN32
+		// The UCRT function returns a signaling NaN unchanged.
+		constexpr bool use_builtin = false;
+#else
+		constexpr bool use_builtin = support::fp::get_fp_type<T>() != support::fp::FPType::eBinary80;
+#endif
+
+		if constexpr (builtin::has_runtime_nearbyint<T> && use_builtin)
 		{
-			return builtin::nearbyint_rt(num);
+			return support::fp::round_in_current_mode<builtin::nearbyint_rt<T>>(num);
+		}
+		else if constexpr (SimdMath<T>::has_native_rounding)
+		{
+			return support::fp::round_in_current_mode<SimdMath<T>::nearbyint>(simd_input(num));
 		}
 		else
 		{

@@ -55,7 +55,7 @@ namespace ccm::test::oracle::unary_oracle
 	// make_*_ref return a reference callable T(const std::array<T, N>&, precision, rounding). They
 	// are the one place the differing MPFR signatures are handled.
 	template <typename T>
-	inline auto make_unary_ref(mpfr_unary_op op)
+	auto make_unary_ref(mpfr_unary_op op)
 	{
 		return [op](const std::array<T, 1> & inputs, mpfr_prec_t precision, mpfr_rnd_t rounding) -> T
 		{
@@ -63,12 +63,13 @@ namespace ccm::test::oracle::unary_oracle
 			scratch.ensure(precision);
 			mpfr_set_scalar(scratch.in[0], inputs[0]);
 			op(scratch.out, scratch.in[0], rounding);
+
 			return mpfr_get_scalar<T>(scratch.out, rounding);
 		};
 	}
 
 	template <typename T>
-	inline auto make_lgamma_ref()
+	auto make_lgamma_ref()
 	{
 		return [](const std::array<T, 1> & inputs, mpfr_prec_t precision, mpfr_rnd_t rounding) -> T
 		{
@@ -77,12 +78,13 @@ namespace ccm::test::oracle::unary_oracle
 			mpfr_set_scalar(scratch.in[0], inputs[0]);
 			int sign = 0;
 			mpfr_lgamma(scratch.out, &sign, scratch.in[0], rounding);
+
 			return mpfr_get_scalar<T>(scratch.out, rounding);
 		};
 	}
 
 	template <typename T>
-	inline auto make_pow_ref()
+	auto make_pow_ref()
 	{
 		return [](const std::array<T, 2> & inputs, mpfr_prec_t precision, mpfr_rnd_t rounding) -> T
 		{
@@ -91,6 +93,7 @@ namespace ccm::test::oracle::unary_oracle
 			mpfr_set_scalar(scratch.in[0], inputs[0]);
 			mpfr_set_scalar(scratch.in[1], inputs[1]);
 			mpfr_pow(scratch.out, scratch.in[0], scratch.in[1], rounding);
+
 			return mpfr_get_scalar<T>(scratch.out, rounding);
 		};
 	}

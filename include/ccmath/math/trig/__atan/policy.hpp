@@ -20,7 +20,7 @@ namespace ccm::_internal::rt
 {
 
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	[[nodiscard]] inline T atan_rt(T num) noexcept
+	[[nodiscard]] T atan_rt(T num) noexcept
 	{
 		if constexpr (builtin::has_runtime_atan<T>)
 		{

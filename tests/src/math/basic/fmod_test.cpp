@@ -16,7 +16,7 @@
 #include <ccmath/ccmath.hpp>
 
 #include <cmath>
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <cstring>
 #include <limits>
 #include <random>

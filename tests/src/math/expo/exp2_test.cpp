@@ -9,7 +9,9 @@
  */
 
 #include "ccmath/ccmath.hpp"
+#include "utils/fenv_fixture.hpp"
 #include "utils/std_compare.hpp"
+#include "utils/test_runtime.hpp"
 
 #include <gtest/gtest.h>
 
@@ -54,6 +56,25 @@ TEST(CcmathExponentialTests, Exp2_Float)
 	for (float input : inputs)
 	{
 		ccm::test::ExpectUnaryMatchesStd(input, ccm::exp2<float>, static_cast<float (*)(float)>(std::exp2));
+	}
+}
+
+TEST(CcmathExponentialTests, Exp2FloatAtTableMidpoints)
+{
+	using ccm::_internal::exp2_float;
+	using ccm::test::runtime_value;
+	static_assert(exp2_float(-0x1p-6F) == 0x1.fa7c18p-1F);
+	static_assert(exp2_float(0x1.8p-5F) == 0x1.087452p0F);
+
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+	for (int mode : ccm::test::kCcmathRoundingModes)
+	{
+		SCOPED_TRACE(ccm::test::RoundingModeName(mode));
+		const ccm::test::ScopedRoundingMode rounding(mode);
+		ASSERT_TRUE(rounding.active());
+		EXPECT_EQ(exp2_float(runtime_value(-0x1p-6F)), mode == FE_UPWARD ? 0x1.fa7c1ap-1F : 0x1.fa7c18p-1F);
+		EXPECT_EQ(exp2_float(runtime_value(0x1.8p-5F)), mode == FE_DOWNWARD || mode == FE_TOWARDZERO ? 0x1.08745p0F : 0x1.087452p0F);
 	}
 }
 

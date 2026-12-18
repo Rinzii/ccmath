@@ -19,11 +19,7 @@
 #include "../../__internal/support/fenv/rounding_mode.hpp"
 #include "../../__internal/support/fp/directional_rounding_utils.hpp"
 #include "../../__internal/support/is_constant_evaluated.hpp"
-#include "../compare/isinf.hpp"
-#include "../compare/isnan.hpp"
-#include "../compare/signbit.hpp"
 #include "__nearbyint/policy.hpp"
-#include "trunc.hpp"
 
 #include <type_traits>
 

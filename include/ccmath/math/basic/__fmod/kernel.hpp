@@ -13,10 +13,11 @@
 #include "../../../__internal/predef/unlikely.hpp"
 #include "../../../__internal/support/fenv/fenv_support.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/is_constant_evaluated.hpp"
 #include "fmod_impl.hpp"
 
+#include <cerrno>
 #include <limits>
-#include <type_traits>
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::gen

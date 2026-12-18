@@ -3,15 +3,19 @@
 #include "ccmath_paths.hpp"
 #include "corpus.hpp"
 
-#if defined(CCMATH_SHOWCASE_HAS_GCEM)
+#ifdef CCMATH_SHOWCASE_HAS_GCEM
 	#include <gcem.hpp>
 #endif
 
 #include "oracle/mpfr_oracle_harness.hpp"
 
+#include <cstddef>
+#include <cstdint>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace ccm::showcase::accuracy
@@ -126,9 +130,10 @@ namespace ccm::showcase::accuracy
 		return summary.failure_count > 0 ? 1 : 0;
 	}
 
-	inline int run_gcem_campaign(unary_function fn, mpfr_prec_t precision, std::uint64_t max_ulp, const std::optional<std::string> & output_path)
+	inline int run_gcem_campaign([[maybe_unused]] unary_function fn, [[maybe_unused]] mpfr_prec_t precision, [[maybe_unused]] std::uint64_t max_ulp,
+								 [[maybe_unused]] const std::optional<std::string> & output_path)
 	{
-#if !defined(CCMATH_SHOWCASE_HAS_GCEM)
+#ifndef CCMATH_SHOWCASE_HAS_GCEM
 		std::cout << "skip gcem accuracy: GCEM backend disabled\n";
 		return 0;
 #else

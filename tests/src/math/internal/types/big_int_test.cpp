@@ -16,7 +16,7 @@
 
 #include <algorithm>
 #include <array>
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <iomanip>
 #include <limits>
 #include <sstream>
@@ -921,6 +921,8 @@ TEST(CcmathInternalTypesTests, BigIntMultiwordMul2MatchesReference)
 TEST(CcmathInternalTypesTests, BigIntUnsignedShiftsAndCountHelpersMatchReference)
 {
 	using Big = ccm::_internal::types::BigInt<256, false, std::uint64_t>;
+	static_assert(Big::zero().is_zero());
+	static_assert(!(Big::one() << 255).is_zero());
 
 	const auto cases						 = build_unsigned_cases<256>();
 	const std::array<std::size_t, 15> shifts = {0, 1, 7, 31, 32, 33, 63, 64, 65, 95, 127, 128, 129, 191, 255};
@@ -930,6 +932,7 @@ TEST(CcmathInternalTypesTests, BigIntUnsignedShiftsAndCountHelpersMatchReference
 		const Big big = to_bigint<Big>(value);
 		SCOPED_TRACE(value.hex_string());
 
+		EXPECT_EQ(big.is_zero(), value.is_zero());
 		EXPECT_EQ(ccm::_internal::support::countl_zero(big), countl_zero_ref(value));
 		EXPECT_EQ(ccm::_internal::support::countr_zero(big), countr_zero_ref(value));
 		EXPECT_EQ(ccm::_internal::support::countl_one(big), countl_one_ref(value));

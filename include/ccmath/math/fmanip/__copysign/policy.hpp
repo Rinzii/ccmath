@@ -20,7 +20,7 @@ namespace ccm::_internal::rt
 {
 
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	[[nodiscard]] inline T copysign_rt(T x, T y) noexcept
+	[[nodiscard]] T copysign_rt(T x, T y) noexcept
 	{
 		if constexpr (builtin::has_runtime_copysign<T>)
 		{

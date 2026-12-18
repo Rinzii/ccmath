@@ -19,15 +19,15 @@
 #include "../support/fenv/fenv_support.hpp"
 #include "../support/fenv/host_fenv.hpp"
 #include "../support/fenv/rounding_mode.hpp"
+#include "../support/fp/directional_rounding_utils.hpp"
 #include "../support/fp/fp_bits.hpp"
-#include "../support/type_traits.hpp"
 #include "../support/unreachable.hpp"
 #include "big_int.hpp"
 #include "sign.hpp"
 
 #include <cerrno>
 #include <cstddef>
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <type_traits>
 
 /// \cond CCMATH_INTERNAL
@@ -183,7 +183,7 @@ namespace ccm::_internal::types
 			return DyadicFloat(result_sign, result_exponent, result_mantissa);
 		}
 
-		template <typename T, bool ShouldSignalExceptions, typename FPBits = support::fp::FPBits<T>>
+		template <typename T, bool ShouldSignalExceptions, typename FPBits = support::fp::FPBits<T>, bool TininessBefore = false>
 		constexpr std::enable_if_t<std::is_floating_point_v<T> && (FPBits::fraction_length < Bits), T> generic_as() const
 		{
 			using StorageType = typename FPBits::storage_type;
@@ -231,17 +231,15 @@ namespace ccm::_internal::types
 			StorageType out_mantissa   = 0;
 			bool round				   = false;
 			bool sticky				   = false;
-			bool underflow			   = false;
+			bool unbounded_round_bit   = false;
 
 			if (unbiased_exp < -FPBits::exponent_bias - FPBits::fraction_length)
 			{
-				sticky	  = true;
-				underflow = true;
+				sticky = true;
 			}
 			else if (unbiased_exp == -FPBits::exponent_bias - FPBits::fraction_length)
 			{
 				round							= true;
-				underflow						= true;
 				const mantissa_type sticky_mask = (mantissa_type(1) << (Bits - 1)) - 1;
 				sticky							= (mantissa & sticky_mask) != 0;
 			}
@@ -251,7 +249,7 @@ namespace ccm::_internal::types
 
 				if (unbiased_exp < 1 - FPBits::exponent_bias)
 				{
-					underflow = true;
+					unbounded_round_bit = EXTRA_FRACTION_LEN > 0 && mantissa.get_bit(static_cast<std::size_t>(EXTRA_FRACTION_LEN - 1));
 					extra_fraction_len += 1 - FPBits::exponent_bias - unbiased_exp;
 				}
 				else
@@ -267,65 +265,8 @@ namespace ccm::_internal::types
 				out_mantissa = static_cast<StorageType>(mantissa >> static_cast<std::size_t>(extra_fraction_len));
 			}
 
-			const bool lsb = (out_mantissa & 1) != 0;
-
-			StorageType result = FPBits::create_value(sign, out_biased_exp, out_mantissa).uintval();
-
-			switch (support::fenv::get_rounding_mode())
-			{
-			case CCM_FE_TONEAREST:
-				if (round && (lsb || sticky))
-				{
-					++result;
-				}
-
-				break;
-			case CCM_FE_DOWNWARD:
-				if (sign.is_neg() && (round || sticky))
-				{
-					++result;
-				}
-
-				break;
-			case CCM_FE_UPWARD:
-				if (sign.is_pos() && (round || sticky))
-				{
-					++result;
-				}
-
-				break;
-			default: break;
-			}
-
-			if constexpr (ShouldSignalExceptions)
-			{
-				if (round || sticky)
-				{
-					int excepts = CCM_FE_INEXACT;
-					if (FPBits(result).is_inf())
-					{
-						support::fenv::set_errno_if_required(ERANGE);
-						excepts |= CCM_FE_OVERFLOW;
-					}
-					else if (underflow)
-					{
-						const bool normal = FPBits(result).is_normal();
-						if (!normal)
-						{
-							support::fenv::set_errno_if_required(ERANGE);
-						}
-
-						if (!normal || !round || rounding_direction(mantissa, EXTRA_FRACTION_LEN, sign) <= 0)
-						{
-							excepts |= CCM_FE_UNDERFLOW;
-						}
-					}
-
-					support::fenv::raise_except_if_required(excepts);
-				}
-			}
-
-			return FPBits(result).get_val();
+			const auto truncated = FPBits::create_value(sign, out_biased_exp, out_mantissa);
+			return support::fp::round_significand<ShouldSignalExceptions, TininessBefore>(truncated, round, sticky, unbounded_round_bit);
 		}
 
 		template <typename T, bool ShouldSignalExceptions,
@@ -688,7 +629,7 @@ namespace ccm::_internal::types
 	}
 
 	template <size_t Bits>
-	constexpr DyadicFloat<Bits> pow_n(DyadicFloat<Bits> a, uint32_t power)
+	constexpr DyadicFloat<Bits> pow_n(DyadicFloat<Bits> a, std::uint32_t power)
 	{
 		DyadicFloat<Bits> result	= 1.0;
 		DyadicFloat<Bits> cur_power = a;
@@ -708,7 +649,7 @@ namespace ccm::_internal::types
 	}
 
 	template <size_t Bits>
-	constexpr DyadicFloat<Bits> mul_pow_2(DyadicFloat<Bits> a, int32_t pow_2)
+	constexpr DyadicFloat<Bits> mul_pow_2(DyadicFloat<Bits> a, std::int32_t pow_2)
 	{
 		DyadicFloat<Bits> result = a;
 		result.exponent += pow_2;

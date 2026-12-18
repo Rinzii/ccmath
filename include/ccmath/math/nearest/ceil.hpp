@@ -23,7 +23,6 @@
 #include "__ceil/policy.hpp"
 #include "__trunc/kernel.hpp"
 
-#include <limits>
 #include <type_traits>
 
 namespace ccm
@@ -42,25 +41,22 @@ namespace ccm
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T ceil(T num) noexcept
 	{
-		if constexpr (_internal::builtin::has_constexpr_ceil<T>)
+		if (!_internal::support::is_constant_evaluated())
 		{
-			if (_internal::support::is_constant_evaluated())
-			{
-				return _internal::builtin::ceil_ct(num);
-			}
+			return _internal::rt::ceil_rt(num);
 		}
 
+		if constexpr (_internal::builtin::has_constexpr_ceil<T>)
+		{
+			return _internal::builtin::ceil_ct(num);
+		}
+		else
 		{
 			// If num is NaN, NaN is returned.
 			// If num is ±∞ or ±0, num is returned, unmodified.
 			if (_internal::gen::isinf_gen(num) || num == static_cast<T>(0) || _internal::gen::isnan_gen(num))
 			{
 				return num;
-			}
-
-			if (!_internal::support::is_constant_evaluated())
-			{
-				return _internal::rt::ceil_rt(num);
 			}
 
 			const T truncated = _internal::gen::trunc_gen(num);

@@ -58,7 +58,7 @@ namespace ccm::fuzz
 	}
 
 	template <typename T>
-	T load_floating(uint8_t const * data, size_t size, size_t byte_offset = 0)
+	T load_floating(std::uint8_t const * data, size_t size, size_t byte_offset = 0)
 	{
 		static_assert(std::is_floating_point_v<T>, "T must be floating-point");
 
@@ -72,9 +72,9 @@ namespace ccm::fuzz
 		return value;
 	}
 
-	inline int32_t load_i32(uint8_t const * data, size_t size, size_t byte_offset = 0)
+	inline std::int32_t load_i32(std::uint8_t const * data, size_t size, size_t byte_offset = 0)
 	{
-		int32_t value{};
+		std::int32_t value{};
 		if (byte_offset + sizeof(value) > size)
 		{
 			return 0;
@@ -88,7 +88,7 @@ namespace ccm::fuzz
 	// boundaries, integer and half-integer parity thresholds, kernel range-reduction and
 	// clamp constants. Indexed by the low selector bits so every entry stays reachable.
 	template <typename T>
-	T special_value(uint8_t index)
+	T special_value(std::uint8_t index)
 	{
 		using limits = std::numeric_limits<T>;
 		switch (index % 24)
@@ -125,18 +125,18 @@ namespace ccm::fuzz
 	// operand for a table entry. Bit 6 flips the sign. Inputs without trailing bytes (and
 	// every pre-existing seed) decode exactly as before.
 	template <typename T>
-	void apply_selector(T & value, uint8_t const * data, size_t size, size_t selector_offset)
+	void apply_selector(T & value, std::uint8_t const * data, size_t size, size_t selector_offset)
 	{
 		if (selector_offset >= size)
 		{
 			return;
 		}
-		const uint8_t selector = data[selector_offset];
+		const std::uint8_t selector = data[selector_offset];
 		if ((selector & 0x80U) == 0)
 		{
 			return;
 		}
-		T substituted = special_value<T>(static_cast<uint8_t>(selector & 0x3FU));
+		T substituted = special_value<T>(static_cast<std::uint8_t>(selector & 0x3FU));
 		if ((selector & 0x40U) != 0)
 		{
 			substituted = -substituted;
@@ -150,9 +150,9 @@ namespace ccm::fuzz
 		T x{};
 		T y{};
 		T z{};
-		int32_t i{};
+		std::int32_t i{};
 
-		bool load_x(uint8_t const * data, size_t size)
+		bool load_x(std::uint8_t const * data, size_t size)
 		{
 			if (size < sizeof(T))
 			{
@@ -163,7 +163,7 @@ namespace ccm::fuzz
 			return is_testable_operand(x);
 		}
 
-		bool load_xy(uint8_t const * data, size_t size)
+		bool load_xy(std::uint8_t const * data, size_t size)
 		{
 			if (size < 2 * sizeof(T))
 			{
@@ -176,7 +176,7 @@ namespace ccm::fuzz
 			return is_testable_operand(x) && is_testable_operand(y);
 		}
 
-		bool load_xyz(uint8_t const * data, size_t size)
+		bool load_xyz(std::uint8_t const * data, size_t size)
 		{
 			if (size < 3 * sizeof(T))
 			{
@@ -191,17 +191,17 @@ namespace ccm::fuzz
 			return is_testable_operand(x) && is_testable_operand(y) && is_testable_operand(z);
 		}
 
-		bool load_xy_i(uint8_t const * data, size_t size)
+		bool load_xy_i(std::uint8_t const * data, size_t size)
 		{
-			if (size < 2 * sizeof(T) + sizeof(int32_t))
+			if (size < 2 * sizeof(T) + sizeof(std::int32_t))
 			{
 				return false;
 			}
 			x = load_floating<T>(data, size, 0);
 			y = load_floating<T>(data, size, sizeof(T));
 			i = load_i32(data, size, 2 * sizeof(T));
-			apply_selector(x, data, size, 2 * sizeof(T) + sizeof(int32_t));
-			apply_selector(y, data, size, 2 * sizeof(T) + sizeof(int32_t) + 1);
+			apply_selector(x, data, size, 2 * sizeof(T) + sizeof(std::int32_t));
+			apply_selector(y, data, size, 2 * sizeof(T) + sizeof(std::int32_t) + 1);
 			return is_testable_operand(x) && is_testable_operand(y);
 		}
 	};

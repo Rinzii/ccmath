@@ -11,7 +11,7 @@
 #pragma once
 
 #include "../../../__internal/config/compiler/msvc.hpp"
-#include "../../../__internal/config/type_support.hpp"
+#include "../../../__internal/config/type_support.hpp" // IWYU pragma: keep
 // ReSharper disable once CppUnusedIncludeDirective
 #include "../../../__internal/math/accel/builtins/builtin_helpers.hpp"
 #include "../../../__internal/support/always_false.hpp"

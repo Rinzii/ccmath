@@ -12,7 +12,7 @@
 
 #include "../../../__internal/math/accel/system/system_math.hpp"
 
-#if defined(CCM_CONFIG_SYSTEM_MATH)
+#ifdef CCM_CONFIG_SYSTEM_MATH
 
 	#include <type_traits>
 
@@ -21,7 +21,7 @@ namespace ccm::_internal::rt::detail::sys
 {
 
 	template <typename T>
-	[[nodiscard]] inline T lgamma_call(T x)
+	[[nodiscard]] T lgamma_call(T x)
 	{
 		if constexpr (std::is_same_v<T, float>)
 		{

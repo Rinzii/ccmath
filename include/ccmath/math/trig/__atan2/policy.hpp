@@ -21,7 +21,7 @@ namespace ccm::_internal::rt
 {
 
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	[[nodiscard]] inline T atan2_rt(T y, T x) noexcept
+	[[nodiscard]] T atan2_rt(T y, T x) noexcept
 	{
 		if constexpr (builtin::has_runtime_atan2<T>)
 		{

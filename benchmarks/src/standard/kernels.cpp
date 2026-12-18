@@ -1,6 +1,6 @@
 #include "kernels.hpp"
 
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 
 namespace ccm::bench::standard
 {

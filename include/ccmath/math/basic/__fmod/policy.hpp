@@ -10,11 +10,10 @@
 
 #pragma once
 
-#include "../../../__internal/math/policy/type_split.hpp"
 #include "../../../__internal/support/is_constant_evaluated.hpp"
 #include "builtin.hpp"
 #include "kernel.hpp"
-#include "system.hpp"
+#include "system.hpp" // IWYU pragma: keep
 
 #include <type_traits>
 
@@ -23,9 +22,9 @@ namespace ccm::_internal::rt
 {
 
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	[[nodiscard]] inline T fmod_rt(T x, T y) noexcept
+	[[nodiscard]] T fmod_rt(T x, T y) noexcept
 	{
-#if defined(CCM_CONFIG_SYSTEM_MATH)
+#ifdef CCM_CONFIG_SYSTEM_MATH
 		return detail::sys::fmod_call(x, y);
 #else
 		if constexpr (builtin::has_runtime_fmod<T>)
@@ -34,7 +33,7 @@ namespace ccm::_internal::rt
 		}
 		else
 		{
-			// No builtin and no system math, so use the exact FPBits reduction. It is exact for every magnitude.
+			// Reduce the significands to avoid rounding the quotient.
 			return gen::fmod_gen(x, y);
 		}
 #endif

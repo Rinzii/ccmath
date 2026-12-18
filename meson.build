@@ -8,6 +8,9 @@ ccmath_args = []
 if not get_option('enable_runtime_simd')
     ccmath_args += '-DCCM_CONFIG_DISABLE_RUNTIME_SIMD'
 endif
+if get_option('disable_inline_asm')
+    ccmath_args += '-DCCM_CONFIG_DISABLE_INLINE_ASM'
+endif
 if get_option('disable_errno')
     ccmath_args += '-DCCM_CONFIG_DISABLE_ERRNO'
 endif
@@ -16,6 +19,9 @@ if get_option('disable_permissive_errno_constants')
 endif
 if get_option('disable_fenv')
     ccmath_args += '-DCCM_CONFIG_DISABLE_FENV'
+endif
+if get_option('assume_round_nearest_only')
+    ccmath_args += '-DCCM_CONFIG_ASSUME_ROUND_NEAREST_ONLY'
 endif
 if get_option('freestanding')
     ccmath_args += '-DCCM_CONFIG_FREESTANDING'

@@ -10,12 +10,16 @@ endfunction()
 
 ccmath_option(DISABLE_RUNTIME_SIMD DISABLE_RUNTIME_SIMD
         "Disable runtime SIMD")
+ccmath_option(DISABLE_INLINE_ASM DISABLE_INLINE_ASM
+        "Disable inline assembly")
 ccmath_option(DISABLE_ERRNO DISABLE_ERRNO
         "Disable runtime errno writes")
 ccmath_option(DISABLE_PERMISSIVE_ERRNO_CONSTANTS DISABLE_PERMISSIVE_ERRNO_CONSTANTS
         "Reject errno errors in constant expressions")
 ccmath_option(DISABLE_FENV DISABLE_FENV
         "Disable host floating-point environment access")
+ccmath_option(ASSUME_ROUND_NEAREST_ONLY ASSUME_ROUND_NEAREST_ONLY
+        "Assume round-to-nearest at runtime")
 ccmath_option(FREESTANDING FREESTANDING
         "Use freestanding headers")
 ccmath_option(DISABLE_REDUCED_PRECISION_POWL DISABLE_REDUCED_PRECISION_POWL
