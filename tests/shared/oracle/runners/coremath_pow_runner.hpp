@@ -3,6 +3,7 @@
 #include "oracle/coremath_pow_common.hpp"
 #include "oracle/pow_cases.hpp"
 
+#include <cstdint> // IWYU pragma: keep
 #include <iostream>
 #include <string>
 #include <string_view>

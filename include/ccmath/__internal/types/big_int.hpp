@@ -16,13 +16,16 @@
 // ReSharper disable once CppUnusedIncludeDirective - compiler.hpp is used in the code below.
 #include "../config/compiler.hpp"
 #include "../config/type_support.hpp"
+#include "../math/accel/simd/word_ops.hpp"
 #ifdef CCMATH_COMPILER_CLANG
 	#include "../predef/assume.hpp"
 #endif
 #include "../predef/unlikely.hpp" // IWYU pragma: keep
+#include "../support/bit_cast.hpp"
 #include "../support/bits.hpp"
 #include "../support/endian.hpp"
 #include "../support/fenv/fenv_support.hpp"
+#include "../support/fenv/host_fenv.hpp" // IWYU pragma: keep
 #include "../support/math_support.hpp"
 #include "../support/type_traits.hpp"
 #include "optional.hpp"
@@ -30,7 +33,7 @@
 #include <cerrno>
 #include <climits>
 #include <cstddef>
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <limits>
 #include <type_traits>
 #include <utility>
@@ -725,15 +728,7 @@ namespace ccm::_internal::types
 
 		constexpr bool is_zero() const
 		{
-			for (auto part : val)
-			{
-				if (part != 0)
-				{
-					return false;
-				}
-			}
-
-			return true;
+			return simd::all_zero(val);
 		}
 
 		constexpr WordType add_overflow(const BigInt & rhs)

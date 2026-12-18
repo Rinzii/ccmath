@@ -1,8 +1,10 @@
 _OPTIONS = {
     "disable_runtime_simd": ("CCM_CONFIG_DISABLE_RUNTIME_SIMD", ""),
+    "disable_inline_asm": ("CCM_CONFIG_DISABLE_INLINE_ASM", ""),
     "disable_errno": ("CCM_CONFIG_DISABLE_ERRNO", ""),
     "disable_permissive_errno_constants": ("CCM_CONFIG_DISABLE_PERMISSIVE_ERRNO_CONSTANTS", ""),
     "disable_fenv": ("CCM_CONFIG_DISABLE_FENV", ""),
+    "assume_round_nearest_only": ("CCM_CONFIG_ASSUME_ROUND_NEAREST_ONLY", ""),
     "freestanding": ("CCM_CONFIG_FREESTANDING", ""),
     "disable_reduced_precision_powl": ("CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL", ""),
     "disable_system_math": ("CCM_CONFIG_DISABLE_SYSTEM_MATH", ""),

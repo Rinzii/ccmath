@@ -15,7 +15,7 @@ check_operations(public "pow dispatch"
     "reference = _internal::gen::pow_gen(base, exp);")
 check_operations(policy "pow_rt"
     "builtin::has_runtime_pow<T>"
-    "support::fenv::get_rounding_mode() != CCM_FE_TONEAREST || pow_needs_near_one_kernel(base, exp)"
+    "!support::fenv::rounding_mode_is_round_to_nearest() || pow_needs_near_one_kernel(base, exp)"
     "return gen::pow_gen<T>(base, exp);"
     "return builtin::pow_rt(base, exp);"
     "return gen::pow_gen<T>(base, exp);")

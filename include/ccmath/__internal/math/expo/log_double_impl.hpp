@@ -17,7 +17,7 @@
 #include "../../types/fp_types.hpp"
 #include "log_data.hpp"
 
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal

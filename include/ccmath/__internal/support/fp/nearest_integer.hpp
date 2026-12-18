@@ -15,7 +15,8 @@
 
 #pragma once
 
-#include "../../predef/unlikely.hpp"
+#include "../../predef/optimization.hpp" // IWYU pragma: keep
+#include "../../predef/unlikely.hpp"	 // IWYU pragma: keep
 #include "../is_constant_evaluated.hpp"
 
 /// \cond CCMATH_INTERNAL
@@ -38,12 +39,14 @@ namespace ccm::_internal::support::fp
 
 		const float r = (x + offset) - offset;
 
+#ifndef CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY
 		// If we are not in a constant evaluated context, we can correct for non-default rounding modes at runtime.
 		if (!is_constant_evaluated())
 		{
 			constexpr float round_increment = 1.0F; // Increment for rounding correction
 			constexpr float round_threshold = 0.5F; // Threshold for correcting rounding modes at runtime
 			const float diff				= x - r;
+
 			// Correct for non-default rounding modes at runtime
 			if (CCM_UNLIKELY(diff > round_threshold))
 			{
@@ -55,6 +58,7 @@ namespace ccm::_internal::support::fp
 				return r - round_increment;
 			}
 		}
+#endif
 
 		return r;
 	}
@@ -75,12 +79,14 @@ namespace ccm::_internal::support::fp
 
 		const double r = (x + offset) - offset;
 
+#ifndef CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY
 		// If we are not in a constant evaluated context, we can correct for non-default rounding modes at runtime.
 		if (!is_constant_evaluated())
 		{
 			constexpr double round_increment = 1.0F; // Increment for rounding correction
 			constexpr double round_threshold = 0.5F; // Threshold for correcting rounding modes at runtime
 			const double diff				 = x - r;
+
 			// Correct for non-default rounding modes at runtime
 			if (CCM_UNLIKELY(diff > round_threshold))
 			{
@@ -92,6 +98,7 @@ namespace ccm::_internal::support::fp
 				return r - round_increment;
 			}
 		}
+#endif
 
 		return r;
 	}

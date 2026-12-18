@@ -4,6 +4,7 @@
 #include "references.hpp"
 #include "utils/fenv_fixture.hpp"
 
+#include <cstdint>
 #include <optional>
 #include <string_view>
 #include <vector>

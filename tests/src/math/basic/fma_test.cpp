@@ -16,13 +16,15 @@
 
 #include <gtest/gtest.h>
 
-#include <ccmath/__internal/support/bits.hpp>
+#include <ccmath/__internal/support/bit_cast.hpp>
 #include <ccmath/__internal/support/fp/fma.hpp>
 #include <ccmath/ccmath.hpp>
 
+#include <cerrno>
 #include <cfenv>
 #include <cmath>
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
+#include <limits>
 #include <type_traits>
 
 namespace
@@ -83,7 +85,115 @@ namespace
 #endif
 
 	using ccm::test::runtime_value;
+
+	template <typename T>
+	void CheckFmaErrors(int mode)
+	{
+		using Limits = std::numeric_limits<T>;
+		using namespace ccm::_internal::support::fenv;
+		constexpr bool reports_errno = (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrno)) != 0;
+		const auto check			 = [](T x, T y, T z, T expected, int error)
+		{
+			const int saved_errno = errno;
+			errno				  = 0;
+			volatile T fused	  = ccm::fma(runtime_value(x), runtime_value(y), runtime_value(z));
+			const int observed	  = errno;
+			errno				  = saved_errno;
+			ccm::test::ExpectFpEq<T>(fused, expected);
+			EXPECT_EQ(observed, reports_errno ? error : 0);
+		};
+
+		check(T{0}, Limits::infinity(), T{1}, Limits::quiet_NaN(), EDOM);
+		check(Limits::max(), T{2}, T{0}, mode == FE_DOWNWARD || mode == FE_TOWARDZERO ? Limits::max() : Limits::infinity(), ERANGE);
+		check(-Limits::max(), T{2}, T{0}, mode == FE_UPWARD || mode == FE_TOWARDZERO ? -Limits::max() : -Limits::infinity(), ERANGE);
+		check(Limits::max(), T{1}, T{0}, Limits::max(), 0);
+		check(Limits::denorm_min(), T{0.5}, T{0}, mode == FE_UPWARD ? Limits::denorm_min() : T{0}, ERANGE);
+		check(-Limits::denorm_min(), T{0.5}, T{0}, mode == FE_DOWNWARD ? -Limits::denorm_min() : -T{0}, ERANGE);
+		check(Limits::min(), T{0.5}, T{0}, Limits::min() / 2, 0);
+		check(T{2}, T{3}, -T{6}, mode == FE_DOWNWARD ? -T{0} : T{0}, 0);
+
+		const bool toward_zero = mode == FE_DOWNWARD || mode == FE_TOWARDZERO;
+		check(-Limits::denorm_min(), T{0.25}, Limits::min(), toward_zero ? Limits::min() - Limits::denorm_min() : Limits::min(), toward_zero ? ERANGE : 0);
+		check(-Limits::denorm_min(), Limits::denorm_min(), T{1}, toward_zero ? T{1} - Limits::epsilon() / 2 : T{1}, 0);
+	}
+
+	template <typename T>
+	void CheckFmaTininess()
+	{
+		using Limits = std::numeric_limits<T>;
+		using namespace ccm::_internal::support::fp;
+		constexpr int mask = FE_UNDERFLOW | FE_INEXACT;
+		for (const T x : {Limits::min(), Limits::min() + Limits::denorm_min()})
+		{
+			const T y = x == Limits::min() ? T{1} - Limits::epsilon() / 2 : T{1} - Limits::epsilon();
+			ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+			volatile T product = runtime_value(x) * runtime_value(y);
+			const int expected = ccm::test::CurrentFenvExceptions() & mask;
+			ASSERT_NE(expected & FE_INEXACT, 0);
+			for (auto fuse : {public_fma<T>, fma_internal::wide_fma<T, true>})
+			{
+				ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+				volatile T fused = fuse(runtime_value(x), runtime_value(y), T{0});
+				const int flags	 = ccm::test::CurrentFenvExceptions() & mask;
+				EXPECT_EQ(fused, product);
+				EXPECT_EQ(flags, expected);
+			}
+		}
+	}
 } // namespace
+
+TEST(CcmathBasicTests, FmaRuntimeErrors)
+{
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+	for (const int mode : ccm::test::kCcmathRoundingModes)
+	{
+		SCOPED_TRACE(ccm::test::RoundingModeName(mode));
+		const ccm::test::ScopedRoundingMode rounding(mode);
+		ASSERT_TRUE(rounding.active());
+		CheckFmaErrors<float>(mode);
+		CheckFmaErrors<double>(mode);
+		CheckFmaErrors<long double>(mode);
+	}
+}
+
+TEST(CcmathBasicTests, FmaSoftwareTininessMatchesMultiplication)
+{
+	using namespace ccm::_internal::support::fenv;
+	if constexpr ((ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0)
+	{
+		const ccm::test::ScopedFenvEnvironment environment;
+		ASSERT_TRUE(environment.active());
+		for (int mode : ccm::test::kCcmathRoundingModes)
+		{
+			SCOPED_TRACE(ccm::test::RoundingModeName(mode));
+			const ccm::test::ScopedRoundingMode rounding(mode);
+			ASSERT_TRUE(rounding.active());
+			CheckFmaTininess<float>();
+			CheckFmaTininess<double>();
+		}
+	}
+}
+
+#if defined(CCM_CONFIG_HAS_FENV) && !defined(CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY)
+TEST(CcmathBasicTests, FmaObservesModeChangesForIdenticalOperands)
+{
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+	const double x = runtime_value(1.0);
+	ASSERT_TRUE(ccm::test::TrySetRoundingMode(FE_DOWNWARD));
+	const double lower		= ccm::fma(x, x, 0x1p-53);
+	const float lower_float = ccm::fmaf(-1.0F, 1.0F, -0x1p-24F);
+	ASSERT_TRUE(ccm::test::TrySetRoundingMode(FE_UPWARD));
+	const double upper		= ccm::fma(x, x, 0x1p-53);
+	const float upper_float = ccm::fmaf(-1.0F, 1.0F, -0x1p-24F);
+
+	EXPECT_EQ(lower, 1.0);
+	EXPECT_EQ(upper, 0x1.0000000000001p0);
+	EXPECT_EQ(lower_float, -0x1.000002p0F);
+	EXPECT_EQ(upper_float, -1.0F);
+}
+#endif
 
 #if !CCMATH_TEST_CONSTEXPR_MULTIWORD_MUL
 TEST(CcmathBasicTests, FmaDoubleFusedResidualRuntime)

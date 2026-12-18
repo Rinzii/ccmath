@@ -20,10 +20,11 @@
 #include "../../support/fp/range_result.hpp"
 #include "../../support/is_constant_evaluated.hpp"
 #include "../../types/fp_types.hpp"
+#include "../../types/sign.hpp"
 #include "exp_data.hpp"
 #include "exp_helpers.hpp"
 
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <limits>
 
 /// \cond CCMATH_INTERNAL

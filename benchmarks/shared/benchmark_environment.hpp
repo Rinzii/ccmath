@@ -7,7 +7,7 @@
 #include <ostream>
 #include <stdexcept>
 
-#if defined(__SSE__)
+#if defined(__SSE__) || (defined(_M_X64) && !defined(_M_ARM64EC))
 	#include <xmmintrin.h>
 #endif
 
@@ -32,12 +32,15 @@ namespace ccm::bench
 		case FE_TOWARDZERO: rounding = "toward_zero"; break;
 		}
 
-#if defined(__SSE__)
+#if defined(__SSE__) || (defined(_M_X64) && !defined(_M_ARM64EC))
 		const auto control = _mm_getcsr();
 		return {rounding, static_cast<int>((control >> 15U) & 1U), static_cast<int>((control >> 6U) & 1U), control};
-#elif defined(__aarch64__)
-		std::uint64_t control;
-		asm volatile("mrs %0, fpcr" : "=r"(control));
+#elif defined(__aarch64__) && (defined(__clang__) || defined(__GNUC__))
+	#ifdef __clang__
+		const std::uint64_t control = __builtin_arm_rsr64("fpcr");
+	#else
+		const std::uint64_t control = __builtin_aarch64_get_fpcr();
+	#endif
 		const bool fz  = (control & (1ULL << 24U)) != 0;
 		const bool ah  = (control & 2U) != 0;
 		const bool fiz = (control & 1U) != 0;

@@ -12,7 +12,7 @@
 
 #include "../../../__internal/config/type_support.hpp"
 #include "../../../__internal/predef/simd_vectorize.hpp"
-#include "../../../__internal/predef/unlikely.hpp"
+#include "../../../__internal/predef/unlikely.hpp" // IWYU pragma: keep
 #include "../../../__internal/support/bits.hpp"
 #include "../../../__internal/support/fenv/rounding_mode.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"

@@ -12,20 +12,31 @@
 
 #pragma once
 
+#include "../../../math/basic/__fma/builtin.hpp"
+#include "../../config/arch/targets/x86.hpp"
+#include "../../config/platform/darwin.hpp"
+#include "../../predef/likely.hpp"
+#include "../../predef/optimization.hpp" // IWYU pragma: keep
 #include "../../predef/unlikely.hpp"
 #include "../../support/bits.hpp"
 #include "../../support/fenv/fenv_support.hpp"
 #include "../../support/fenv/host_fenv.hpp"
+#include "../../support/fenv/rounding_mode.hpp"
 #include "../../support/fp/fp_bits.hpp"
 #include "../../support/fp/nearest_integer.hpp"
 #include "../../support/fp/range_result.hpp"
+#include "../../support/is_constant_evaluated.hpp"
 #include "../../support/multiply_add.hpp"
+#include "../../support/poly_eval.hpp"
 #include "../../types/double_double.hpp"
+#include "../../types/sign.hpp"
+#include "../accel/simd.hpp"
 #include "sincos_double_data.hpp"
 #include "sincos_payne_hanek.hpp"
 
 #include <cerrno>
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
+#include <type_traits>
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::impl
@@ -36,15 +47,74 @@ namespace ccm::_internal::impl
 		using FPBits   = support::fp::FPBits<double>;
 		namespace data = sincos_double_data;
 
+		template <typename T>
+		[[nodiscard]] bool use_builtin_sincos() noexcept
+		{
+#ifdef CCM_TARGET_PLATFORM_APPLE
+	#ifdef CCM_TARGET_ARCH_X86_64
+			if constexpr (std::is_same_v<T, double>)
+			{
+				return CCM_LIKELY(support::fenv::rounding_mode_is_round_to_nearest());
+			}
+	#endif
+#endif
+			return true;
+		}
+
 		constexpr unsigned sincos_range_reduction_small(double x, double & u)
 		{
 			const double prod_hi = x * data::EIGHT_OVER_PI;
 			const double k		 = support::fp::nearest_integer(prod_hi);
 
-			const double y_hi = support::multiply_add(k, data::MPI[0], x);
-			const auto sum	  = types::two_sum(k * data::MPI[1], y_hi);
-			u				  = sum.hi + types::exact_fma(k, data::MPI[2], sum.lo);
+			const double residual	= support::multiply_add(k, data::MPI[0], x);
+			const double correction = k * data::MPI[1];
+			if (CCM_UNLIKELY(FPBits::abs_value(residual) < 2.0 * FPBits::abs_value(correction)))
+			{
+				return sincos_ph::payne_hanek_reduce(x, u);
+			}
+
+			const auto sum = types::exact_add(residual, correction);
+			u			   = sum.hi + support::multiply_add(k, data::MPI[2], sum.lo);
+
 			return static_cast<unsigned>(static_cast<int>(k));
+		}
+
+		struct PolynomialValues
+		{
+			double sine;
+			double cosine;
+		};
+
+		template <typename Pack>
+		[[nodiscard]] PolynomialValues packed_polynomials(double y_sq) noexcept
+		{
+			static_assert(Pack::lanes == 2);
+			const auto coefficient = [](unsigned i)
+			{
+				const double pair[]{data::SIN_POLY[i], data::COS_POLY[i]};
+				return Pack::load(pair);
+			};
+
+			const auto tails = support::polyeval(Pack::splat(y_sq), coefficient(1), coefficient(2), coefficient(3), coefficient(4), coefficient(5));
+			double values[2]{};
+			tails.store(values);
+			return {values[0], values[1]};
+		}
+
+		template <typename Pack = simd::NativePack<double>>
+		[[nodiscard]] constexpr PolynomialValues polynomials(double y_sq) noexcept
+		{
+			if constexpr (Pack::lanes == 2 && Pack::has_fma == builtin::target_cpu_has_fma)
+			{
+				if (!support::is_constant_evaluated())
+				{
+					return packed_polynomials<Pack>(y_sq);
+				}
+			}
+
+			const auto sp = support::polyeval(y_sq, data::SIN_POLY[1], data::SIN_POLY[2], data::SIN_POLY[3], data::SIN_POLY[4], data::SIN_POLY[5]);
+			const auto cp = support::polyeval(y_sq, data::COS_POLY[1], data::COS_POLY[2], data::COS_POLY[3], data::COS_POLY[4], data::COS_POLY[5]);
+			return {sp, cp};
 		}
 
 		template <bool IsSin>
@@ -100,29 +170,28 @@ namespace ccm::_internal::impl
 				k = sincos_ph::payne_hanek_reduce(x, y);
 			}
 
-			const double sin_k = data::SIN_K_PI_OVER_8[k & 15];
-			const double cos_k = data::SIN_K_PI_OVER_8[(k + 4) & 15];
+			const double sin_k = data::SIN_K_PI_OVER_8[k];
+			const double cos_k = data::SIN_K_PI_OVER_8[k + 4];
 
 			const double y_sq = y * y;
 
 			// sin(y) = y * (1 + y^2 (SIN_POLY[1] + y^2 (...))) and cos(y) = 1 + y^2 (COS_POLY[1] + ...),
 			// evaluated by Horner. The double-precision coefficients keep |y| < pi/16 to ~2^-63
 			// (sin) and ~2^-68 (cos), versus the float-grade two-term tails this replaced.
-			double sp = support::multiply_add(y_sq, data::SIN_POLY[5], data::SIN_POLY[4]);
-			sp		  = support::multiply_add(y_sq, sp, data::SIN_POLY[3]);
-			sp		  = support::multiply_add(y_sq, sp, data::SIN_POLY[2]);
-			sp		  = support::multiply_add(y_sq, sp, data::SIN_POLY[1]);
-
-			double cp = support::multiply_add(y_sq, data::COS_POLY[5], data::COS_POLY[4]);
-			cp		  = support::multiply_add(y_sq, cp, data::COS_POLY[3]);
-			cp		  = support::multiply_add(y_sq, cp, data::COS_POLY[2]);
-			cp		  = support::multiply_add(y_sq, cp, data::COS_POLY[1]);
+			const auto [sp, cp] = polynomials(y_sq);
 
 			const double cos_tail = y_sq * cp;
 			const double sin_tail = (y_sq * y) * sp;
 
 			const auto reconstruct = [&](double a, double b, double a_lo, double b_lo)
 			{
+#ifdef CCM_MATH_HAS_SKIP_ACCURATE_PASS
+				if (!support::is_constant_evaluated())
+				{
+					return a + (b * y + (a * cos_tail + b * sin_tail));
+				}
+#endif
+
 				const double by	  = b * y;
 				const auto sum	  = types::two_sum(a, by);
 				const double tail = types::exact_fma(b, y, -by) + sum.lo + a_lo + b_lo * y;
@@ -133,11 +202,11 @@ namespace ccm::_internal::impl
 			// left as unreachable code, which MSVC rejects under /W4 (C4702).
 			if constexpr (IsSin)
 			{
-				return reconstruct(sin_k, cos_k, data::SIN_K_PI_OVER_8_LO[k & 15], data::SIN_K_PI_OVER_8_LO[(k + 4) & 15]);
+				return reconstruct(sin_k, cos_k, data::SIN_K_PI_OVER_8_LO[k], data::SIN_K_PI_OVER_8_LO[k + 4]);
 			}
 			else
 			{
-				return reconstruct(cos_k, -sin_k, data::SIN_K_PI_OVER_8_LO[(k + 4) & 15], -data::SIN_K_PI_OVER_8_LO[k & 15]);
+				return reconstruct(cos_k, -sin_k, data::SIN_K_PI_OVER_8_LO[k + 4], -data::SIN_K_PI_OVER_8_LO[k]);
 			}
 		}
 

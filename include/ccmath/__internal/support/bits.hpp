@@ -12,13 +12,10 @@
 
 #pragma once
 
-#include "../config/type_support.hpp" // IWYU pragma: keep
-#include "../predef/has_builtin.hpp"
-#include "bit_cast.hpp" // IWYU pragma: export
+#include "../predef/has_builtin.hpp" // IWYU pragma: keep
+#include "bit_cast.hpp"				 // IWYU pragma: export
 #include "type_traits.hpp"
 
-#include <cstddef> // IWYU pragma: keep
-#include <cstdint>
 #include <limits>
 #include <type_traits>
 

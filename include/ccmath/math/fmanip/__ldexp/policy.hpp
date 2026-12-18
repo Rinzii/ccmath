@@ -11,7 +11,6 @@
 #pragma once
 
 #include "../../../__internal/math/fmanip/ldexp_impl.hpp"
-#include "../../../__internal/math/policy/type_split.hpp"
 #include "builtin.hpp"
 
 #include <type_traits>
@@ -21,8 +20,13 @@ namespace ccm::_internal::rt
 {
 
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	[[nodiscard]] inline T ldexp_rt(T num, int exp) noexcept
+	[[nodiscard]] T ldexp_rt(T num, int exp) noexcept
 	{
+		if (impl::try_scale_normal(num, exp))
+		{
+			return num;
+		}
+
 		if constexpr (builtin::has_runtime_ldexp<T>)
 		{
 			return builtin::ldexp_rt(num, exp);

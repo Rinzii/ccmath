@@ -4,9 +4,11 @@
   "bazel_rules_cc": "0.2.30",
   "options": {
     "disable_runtime_simd": {"help": "Disable runtime SIMD", "inverse": "enable_runtime_simd", "inverse_help": "Enable runtime SIMD"},
+    "disable_inline_asm": {"help": "Disable inline assembly"},
     "disable_errno": {"help": "Disable runtime errno writes"},
     "disable_permissive_errno_constants": {"help": "Reject errno errors in constant expressions"},
     "disable_fenv": {"help": "Disable host floating-point environment access"},
+    "assume_round_nearest_only": {"help": "Assume round-to-nearest at runtime"},
     "freestanding": {"help": "Use freestanding headers"},
     "disable_reduced_precision_powl": {"help": "Disable the double fallback for powl"},
     "disable_system_math": {"help": "Disable MSVC system math"},

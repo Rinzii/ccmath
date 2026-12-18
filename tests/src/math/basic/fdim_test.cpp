@@ -8,12 +8,15 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "utils/fenv_fixture.hpp"
+#include "utils/fp_matcher.hpp"
 #include "utils/std_compare.hpp"
 
 #include <gtest/gtest.h>
 
 #include <ccmath/ccmath.hpp>
 
+#include <cerrno>
 #include <cmath>
 #include <limits>
 #include <type_traits>
@@ -23,6 +26,48 @@ namespace
 
 	using testing::TestWithParam;
 	using testing::ValuesIn;
+
+	template <typename T>
+	void CheckFdimRuntime(int mode)
+	{
+		using Limits = std::numeric_limits<T>;
+		using namespace ccm::_internal::support::fenv;
+		constexpr bool reports_errno = (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrno)) != 0;
+
+		volatile T zero	 = T{0};
+		volatile T one	 = T{1};
+		volatile T tiny	 = Limits::denorm_min();
+		volatile T large = Limits::max();
+		volatile T inf	 = Limits::infinity();
+		ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+		ccm::test::ExpectFpEq(ccm::fdim(-zero, zero), T{0});
+		ccm::test::ExpectFpEq(ccm::fdim(-one, one), T{0});
+		ccm::test::ExpectFpEq(ccm::fdim(inf, inf), T{0});
+		ccm::test::ExpectFpEq(ccm::fdim(-large, large), T{0});
+		ccm::test::ExpectFpEq(ccm::fdim(tiny, zero), Limits::denorm_min());
+		EXPECT_EQ(ccm::test::CurrentFenvExceptions() & (FE_INVALID | FE_OVERFLOW | FE_INEXACT), 0);
+
+		const auto check_overflow = [&](T subtrahend, bool overflow, T expected)
+		{
+			ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+			const int saved_errno = errno;
+			errno				  = 0;
+			volatile T difference = ccm::fdim(large, subtrahend);
+			const int observed	  = errno;
+			errno				  = saved_errno;
+			const int flags		  = ccm::test::CurrentFenvExceptions();
+			ccm::test::ExpectFpEq<T>(difference, expected);
+			EXPECT_EQ(observed, reports_errno && overflow ? ERANGE : 0);
+			if constexpr ((ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0)
+			{
+				EXPECT_EQ(flags & (FE_OVERFLOW | FE_INEXACT), overflow ? FE_OVERFLOW | FE_INEXACT : FE_INEXACT);
+			}
+		};
+
+		const bool saturates = mode == FE_DOWNWARD || mode == FE_TOWARDZERO;
+		check_overflow(-large, true, saturates ? Limits::max() : Limits::infinity());
+		check_overflow(-one, mode == FE_UPWARD, mode == FE_UPWARD ? Limits::infinity() : Limits::max());
+	}
 
 	template <typename T>
 	struct FDimTestParams
@@ -123,6 +168,21 @@ namespace
 	};
 
 } // namespace
+
+TEST(CcmathBasicTests, FdimRuntimeBoundaries)
+{
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+
+	for (const int mode : ccm::test::kCcmathRoundingModes)
+	{
+		const ccm::test::ScopedRoundingMode rounding(mode);
+		ASSERT_TRUE(rounding.active());
+		CheckFdimRuntime<float>(mode);
+		CheckFdimRuntime<double>(mode);
+		CheckFdimRuntime<long double>(mode);
+	}
+}
 
 class CcmathFDimDoubleTests : public TestWithParam<FDimTestParams<double>>
 {};

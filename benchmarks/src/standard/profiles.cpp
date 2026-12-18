@@ -1,6 +1,9 @@
 #include "shared/benchmark_environment.hpp"
 #include "shared/external_libm.hpp"
 
+#include <benchmark/benchmark.h>
+
+#include <ccmath/__internal/predef/attributes/never_inline.hpp>
 #include <ccmath/ccmath.hpp>
 
 #include <algorithm>
@@ -51,7 +54,7 @@ static Runners<Kernel> implementations(const char * operation, Kernel generic)
 	using ccm::bench::external::library;
 	using ccm::bench::external::Provider;
 
-#if defined(__x86_64__)
+#ifdef __x86_64__
 	constexpr auto provider		= Provider::aocl;
 	constexpr auto architecture = "x86_64";
 	constexpr auto vendor		= "amd";
@@ -156,7 +159,7 @@ static void check(const Runners<Kernel> & runners)
 }
 
 template <typename Kernel>
-[[gnu::noinline]] static std::int64_t elapsed_ns(Kernel invoke, const Pair * pairs, double * output, std::size_t count)
+CCM_NEVER_INLINE static std::int64_t elapsed_ns(Kernel invoke, const Pair * pairs, double * output, std::size_t count)
 {
 	const auto start = std::chrono::steady_clock::now();
 	for (std::size_t i = 0; i < count; ++i)
@@ -171,7 +174,7 @@ template <typename Kernel>
 		}
 	}
 
-	asm volatile("" : : "r"(output) : "memory");
+	benchmark::ClobberMemory();
 
 	return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count();
 }

@@ -12,13 +12,12 @@
 
 #include "../../../__internal/predef/unlikely.hpp" // IWYU pragma: keep
 #include "../../../__internal/support/bits.hpp"
-#include "../../../__internal/support/fp/directional_rounding_utils.hpp" // IWYU pragma: keep
 #include "../../../__internal/support/fp/fp_bits.hpp"
 #include "../../../__internal/support/fp/range_result.hpp"
 #include "../../../__internal/types/fp_types.hpp"
 #include "log2_data.hpp"
 
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal

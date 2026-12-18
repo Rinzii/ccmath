@@ -8,7 +8,9 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
-#include "ccmath/__internal/support/bits.hpp"
+#include "ccmath/__internal/support/bit_cast.hpp"
+#include "ccmath/__internal/support/fenv/host_fenv.hpp"
+#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
 #include "ccmath/ccmath.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
 #include "ccmath/math/power/__pow/pow_impl.hpp"
@@ -23,7 +25,7 @@
 
 #include <cerrno>
 #include <cmath>
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <limits>
 #include <type_traits>
 

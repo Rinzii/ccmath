@@ -16,7 +16,8 @@
 #include "../../basic/__max/kernel.hpp"
 #include "../../basic/__min/kernel.hpp"
 
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
+
 CCM_DISABLE_MSVC_WARNING(4756) // 4756: overflow in constant arithmetic
 
 /// \cond CCMATH_INTERNAL

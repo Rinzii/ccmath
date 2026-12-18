@@ -98,6 +98,16 @@ TYPED_TEST(CcmathFmanipTests, LdexpNormalBoundaries)
 	{
 		const ccm::test::ScopedRoundingMode rounding(mode);
 		ASSERT_TRUE(rounding.active());
+		volatile TypeParam value = -high;
+		EXPECT_EQ(ccm::ldexp(value, 1), -Limits::max());
+		EXPECT_EQ(ccm::scalbn(value, 1L), -Limits::max());
+		value = -low;
+		EXPECT_EQ(ccm::ldexp(value, 1 - Limits::min_exponent), -TypeParam{1.5});
+		EXPECT_EQ(ccm::scalbn(value, 1 - Limits::min_exponent), -TypeParam{1.5});
+		value = -Limits::min();
+		EXPECT_EQ(ccm::ldexp(value, 1 - Limits::digits), -Limits::denorm_min());
+		EXPECT_EQ(ccm::scalbn(value, 1 - Limits::digits), -Limits::denorm_min());
+
 		EXPECT_EQ(ldexp_impl(-high, 1), -Limits::max());
 		EXPECT_EQ(ldexp_impl(-high, 1ULL), -Limits::max());
 		EXPECT_EQ(ldexp_impl(-low, static_cast<signed char>(1)), -low * 2);

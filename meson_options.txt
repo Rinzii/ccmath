@@ -3,6 +3,11 @@ option('enable_runtime_simd',
        value : true,
        description : 'Enable runtime SIMD',
 )
+option('disable_inline_asm',
+       type : 'boolean',
+       value : false,
+       description : 'Disable inline assembly',
+)
 option('disable_errno',
        type : 'boolean',
        value : false,
@@ -17,6 +22,11 @@ option('disable_fenv',
        type : 'boolean',
        value : false,
        description : 'Disable host floating-point environment access',
+)
+option('assume_round_nearest_only',
+       type : 'boolean',
+       value : false,
+       description : 'Assume round-to-nearest at runtime',
 )
 option('freestanding',
        type : 'boolean',

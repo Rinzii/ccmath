@@ -14,11 +14,12 @@
 #include <ccmath/ccmath.hpp>
 
 #include <cmath>
+#include <cstdint>
 
 namespace
 {
 	template <typename T>
-	void compare(uint8_t const * data, size_t size)
+	void compare(std::uint8_t const * data, size_t size)
 	{
 		ccm::fuzz::Inputs<T> in;
 		if (!in.load_xy(data, size))

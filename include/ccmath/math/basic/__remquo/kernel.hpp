@@ -10,14 +10,16 @@
 
 #pragma once
 
-#include "../../../__internal/config/platform/darwin.hpp"
-#include "../../../__internal/config/type_support.hpp"
-#include "../../../__internal/predef/unlikely.hpp" // IWYU pragma: keep
+#include "../../../__internal/config/platform/darwin.hpp" // IWYU pragma: keep
+#include "../../../__internal/config/type_support.hpp"	  // IWYU pragma: keep
+#include "../../../__internal/predef/unlikely.hpp"		  // IWYU pragma: keep
 #include "../../../__internal/support/fenv/fenv_support.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/is_constant_evaluated.hpp"
 #include "../__fmod/fmod_impl.hpp"
 #include "../__fmod/policy.hpp"
 
+#include <cerrno>
 #include <limits>
 #include <type_traits>
 

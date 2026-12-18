@@ -1,12 +1,12 @@
 #pragma once
 
-#include "oracle_campaign_metadata.hpp"
+#include "oracle_campaign_metadata.hpp" // IWYU pragma: keep
 #include "utils/pow_path_dispatch.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cfenv>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <fstream>
 #include <iostream>

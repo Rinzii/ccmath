@@ -10,8 +10,9 @@
 
 #pragma once
 
-#include "../../../__internal/math/policy/type_split.hpp"
-#include "builtin.hpp"
+#include "../../../__internal/math/accel/simd.hpp"
+#include "../../../__internal/predef/unlikely.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
 #include "kernel.hpp"
 
 #include <type_traits>
@@ -21,15 +22,22 @@ namespace ccm::_internal::rt
 {
 
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	[[nodiscard]] inline T fdim_rt(T x, T y) noexcept
+	[[nodiscard]] T fdim_rt(T x, T y) noexcept
 	{
-		if constexpr (builtin::has_runtime_fdim<T>)
+		using Bits				 = support::fp::FPBits<T>;
+		constexpr int top_binade = Bits::max_biased_exponent - 1;
+		if (CCM_UNLIKELY(Bits{x}.get_biased_exponent() >= top_binade || Bits{y}.get_biased_exponent() >= top_binade))
 		{
-			return builtin::fdim_rt(x, y);
+			return gen::fdim(x, y);
+		}
+
+		if constexpr (SimdMath<T>::available)
+		{
+			return SimdMath<T>::positive_difference(simd_input(x), simd_input(y));
 		}
 		else
 		{
-			return gen::fdim(x, y);
+			return x > y ? x - y : T{0};
 		}
 	}
 

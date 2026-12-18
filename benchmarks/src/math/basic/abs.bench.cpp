@@ -1,6 +1,9 @@
+#include "shared/paths.hpp"
 #include "shared/register.hpp"
 
 #include <ccmath/ccmath.hpp>
+
+#include <cstdint>
 
 int main(int argc, char ** argv)
 {

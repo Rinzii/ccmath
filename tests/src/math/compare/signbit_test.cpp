@@ -14,7 +14,7 @@
 
 #include <gtest/gtest.h>
 
-#include <cfenv>
+#include <cfenv> // IWYU pragma: keep
 #include <cmath>
 #include <limits>
 

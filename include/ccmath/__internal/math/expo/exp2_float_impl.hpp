@@ -11,20 +11,21 @@
 #pragma once
 
 #include "../../predef/compiler_suppression/msvc_compiler_suppression.hpp"
-#include "../../predef/unlikely.hpp" // IWYU pragma: keep
+#include "../../predef/optimization.hpp" // IWYU pragma: keep
+#include "../../predef/unlikely.hpp"	 // IWYU pragma: keep
 #include "../../support/bits.hpp"
 #include "../../support/fenv/fenv_support.hpp"
 #include "../../support/fenv/host_fenv.hpp"
 #include "../../support/fenv/rounding_mode.hpp"
 #include "../../support/fp/fp_bits.hpp"
-#include "../../support/fp/nearest_integer.hpp"
 #include "../../support/fp/range_result.hpp"
+#include "../../support/is_constant_evaluated.hpp"
 #include "../../types/fp_types.hpp"
+#include "../accel/simd.hpp"
 #include "exp2_data.hpp"
 
 #include <cerrno>
-#include <cstdint>
-#include <limits> // IWYU pragma: keep
+#include <cstdint> // IWYU pragma: keep
 
 // TODO: Replace with more modern implementation.
 CCM_DISABLE_MSVC_WARNING(4056)
@@ -34,9 +35,32 @@ namespace ccm::_internal
 {
 	namespace impl
 	{
+		inline constexpr exp2_data<float> exp2_data_float{};
+
+		template <typename T>
+		[[nodiscard]] constexpr T exp2_table_index(T scaled) noexcept
+		{
+			if constexpr (rt::SimdMath<T>::has_native_rounding)
+			{
+				if (!support::is_constant_evaluated())
+				{
+					return rt::SimdMath<T>::roundeven(rt::simd_input(scaled));
+				}
+			}
+
+			constexpr double shift = exp2_data_float.shift_scaled * exp2_data<float>::shifted_table_bits;
+			const double value	   = static_cast<double>(scaled);
+			const double integer   = (value + shift) - shift;
+#ifdef CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY
+			return integer;
+#else
+			const double remainder = value - integer;
+			return integer + static_cast<double>(remainder > 0.5) - static_cast<double>(remainder < -0.5);
+#endif
+		}
+
 		constexpr float exp2_float_impl(float x)
 		{
-			constexpr auto exp2_data_float		 = _internal::exp2_data<float>();
 			const auto & lookup_table			 = exp2_data_float.tab;
 			const auto & polynomial_coefficients = exp2_data_float.poly;
 			constexpr auto table_bits			 = exp2_data<float>::table_bits;
@@ -75,7 +99,7 @@ namespace ccm::_internal
 				}
 			}
 
-			// If |x| >= 128 or x is NaN, then we need to handle the special case.
+			// Check |x| >= 128 and nonfinite inputs before reduction.
 			if (CCM_UNLIKELY(x_bits.get_exponent() >= 7))
 			{
 				if (x_bits.is_inf())
@@ -83,8 +107,7 @@ namespace ccm::_internal
 					return x_bits.is_neg() ? 0.0F : x;
 				}
 
-				// Use floating-point classification instead of raw unsigned bit comparisons so
-				// large negative finite inputs do not alias the NaN/Inf branch.
+				// Negative finite values also sort above +inf as unsigned bits.
 				if (x_bits.is_nan())
 				{
 					return x + x;
@@ -105,7 +128,7 @@ namespace ccm::_internal
 
 			// x = k/N + r with r in [-1/(2N), 1/(2N)] and int k.
 			const auto input_as_double			 = static_cast<ccm::double_t>(x);
-			ccm::double_t corrected_input_double = sp::fp::nearest_integer(input_as_double * shifted_table_bits);
+			ccm::double_t corrected_input_double = exp2_table_index(input_as_double * shifted_table_bits);
 			const auto lookup_index				 = static_cast<std::uint64_t>(static_cast<std::int64_t>(corrected_input_double));
 			corrected_input_double /= shifted_table_bits; // This is k/N for int k
 			const ccm::double_t rem = input_as_double - corrected_input_double;

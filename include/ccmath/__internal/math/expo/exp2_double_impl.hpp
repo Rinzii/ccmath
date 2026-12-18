@@ -11,15 +11,17 @@
 #pragma once
 
 #include "../../predef/unlikely.hpp"
-#include "../../support/bits.hpp"
+#include "../../support/bit_cast.hpp"
+#include "../../support/fenv/fenv_support.hpp"
 #include "../../support/fp/fp_bits.hpp"
 #include "../../support/fp/range_result.hpp"
+#include "../../support/is_constant_evaluated.hpp"
 #include "../../support/poly_eval.hpp"
 #include "../../types/fp_types.hpp"
 #include "exp2_data.hpp"
 
-#include <cstdint>
-#include <limits> // IWYU pragma: keep
+#include <cerrno>
+#include <cstdint> // IWYU pragma: keep
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal
@@ -35,7 +37,7 @@ namespace ccm::_internal
 			ccm::double_t scale{};
 			ccm::double_t result{};
 
-			// If expo > 0, then the exponent of scale might of overflowed by 1.
+			// Halve the scale to avoid premature overflow.
 			if ((expo_uint64 & 0x80000000) == 0)
 			{
 				sign_bits -= 1ULL << 52;
@@ -45,15 +47,12 @@ namespace ccm::_internal
 				return result;
 			}
 
-			// If k < 0 then we need to take special care with the subnormal range.
+			// Keep the scale normal until the final multiplication.
 			sign_bits += 1022ULL << 52;
 			scale  = sp::bit_cast<double>(sign_bits);
 			result = scale + scale * tmp;
 
-			// Round result to the right precision before scaling it into the subnormal
-			// range to avoid double rounding that can cause 0.5+E/2 ulp error where
-			// E is the worst-case ulp error outside the subnormal range.  So this
-			// is only useful if the goal is better than 1 ulp worst-case error.
+			// Round before scaling to avoid double rounding in the subnormal range.
 			if (result < 1.0)
 			{
 				ccm::double_t hi{};
@@ -74,9 +73,10 @@ namespace ccm::_internal
 			return result;
 		}
 
+		inline constexpr exp2_data<double> exp2_data_double{};
+
 		constexpr double exp2_double_impl(double x)
 		{
-			constexpr auto exp2_data_double				 = _internal::exp2_data<double>();
 			constexpr auto shift_for_index_calculation	 = exp2_data_double.shift;
 			const auto & lookup_table					 = exp2_data_double.tab;
 			constexpr auto first_polynomial_coefficient	 = exp2_data_double.poly[0];
@@ -119,8 +119,7 @@ namespace ccm::_internal
 			bool needs_scaling = false;
 			if (CCM_UNLIKELY(exponent < -54 || exponent >= 9))
 			{
-				// Avoid pointless underflow for tiny x.
-				// 0 Is a common input.
+				// Avoid underflow in the polynomial for tiny inputs.
 				if (exponent < -54)
 				{
 					return x + 1.0;
@@ -154,8 +153,7 @@ namespace ccm::_internal
 				needs_scaling = bits.abs().get_val() > 928.0;
 			}
 
-			// exp2(x) = 2^(k/N) * 2^r, with 2^r in [2^(-1/2N),2^(1/2N)].
-			// x = k/N + r, with int k and r in [-1/2N, 1/2N].
+			// Split x = k/N + r to evaluate 2^(k/N) * 2^r.
 			const double shifted		   = x + shift_for_index_calculation;
 			const std::uint64_t expo_int64 = sp::bit_cast<std::uint64_t>(shifted);	// This is k.
 			const ccm::double_t expo	   = shifted - shift_for_index_calculation; // This is k/N for int k

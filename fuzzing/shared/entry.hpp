@@ -17,7 +17,7 @@
 
 // ModuleFn must be a function template: void ModuleFn<T>(uint8_t const*, size_t).
 #define CCMATH_FUZZ_DRIVER(ModuleFn)                                                                                                                           \
-	extern "C" int LLVMFuzzerTestOneInput(uint8_t const * data, size_t size)                                                                                   \
+	extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const * data, size_t size)                                                                              \
 	{                                                                                                                                                          \
 		ModuleFn<float>(data, size);                                                                                                                           \
 		ModuleFn<double>(data, size);                                                                                                                          \
@@ -28,7 +28,7 @@
 // operations or native kernels: delegating overloads are correct by policy but diverge from
 // the native long double libm by far more than the harness ulp bound.
 #define CCMATH_FUZZ_DRIVER_ALL_TYPES(ModuleFn)                                                                                                                 \
-	extern "C" int LLVMFuzzerTestOneInput(uint8_t const * data, size_t size)                                                                                   \
+	extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const * data, size_t size)                                                                              \
 	{                                                                                                                                                          \
 		ModuleFn<float>(data, size);                                                                                                                           \
 		ModuleFn<double>(data, size);                                                                                                                          \

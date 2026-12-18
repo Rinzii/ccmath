@@ -18,12 +18,13 @@
 #include <ccmath/ccmath.hpp>
 
 #include <cmath>
+#include <cstdint> // IWYU pragma: keep
 #include <type_traits>
 
 namespace ccm::test
 {
 	template <typename Actual, typename Expected>
-	void ExpectSameAsStd(Actual actual, Expected expected, int64_t max_ulp = kMaxAllowedUlp)
+	void ExpectSameAsStd(Actual actual, Expected expected, std::int64_t max_ulp = kMaxAllowedUlp)
 	{
 		using common_type = std::common_type_t<Actual, Expected>;
 		if constexpr (std::is_floating_point_v<common_type>)
@@ -37,7 +38,7 @@ namespace ccm::test
 	}
 
 	template <typename T, typename CcmFn, typename StdFn>
-	void ExpectUnaryMatchesStd(T input, CcmFn ccm_fn, StdFn std_fn, int64_t max_ulp = kMaxAllowedUlp, CCM_TEST_CALLER)
+	void ExpectUnaryMatchesStd(T input, CcmFn ccm_fn, StdFn std_fn, std::int64_t max_ulp = kMaxAllowedUlp, CCM_TEST_CALLER)
 	{
 		SCOPED_TRACE(UnaryComparisonTrace(input, caller_file, caller_line));
 		SCOPED_TRACE(input);
@@ -45,7 +46,7 @@ namespace ccm::test
 	}
 
 	template <typename T, typename CcmFn, typename StdFn>
-	void ExpectBinaryMatchesStd(T x, T y, CcmFn ccm_fn, StdFn std_fn, int64_t max_ulp = kMaxAllowedUlp)
+	void ExpectBinaryMatchesStd(T x, T y, CcmFn ccm_fn, StdFn std_fn, std::int64_t max_ulp = kMaxAllowedUlp)
 	{
 		SCOPED_TRACE(x);
 		SCOPED_TRACE(y);
@@ -53,7 +54,7 @@ namespace ccm::test
 	}
 
 	template <typename T, typename CcmFn, typename StdFn>
-	void ExpectTernaryMatchesStd(T x, T y, T z, CcmFn ccm_fn, StdFn std_fn, int64_t max_ulp = kMaxAllowedUlp)
+	void ExpectTernaryMatchesStd(T x, T y, T z, CcmFn ccm_fn, StdFn std_fn, std::int64_t max_ulp = kMaxAllowedUlp)
 	{
 		SCOPED_TRACE(x);
 		SCOPED_TRACE(y);

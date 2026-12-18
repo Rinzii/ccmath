@@ -1,3 +1,4 @@
+#include "shared/paths.hpp"
 #include "shared/register.hpp"
 
 #include <ccmath/ccmath.hpp>

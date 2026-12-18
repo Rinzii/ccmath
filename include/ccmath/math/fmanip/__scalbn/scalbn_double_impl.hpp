@@ -15,7 +15,7 @@
 #include "../../basic/__max/kernel.hpp"
 #include "../../basic/__min/kernel.hpp"
 
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal

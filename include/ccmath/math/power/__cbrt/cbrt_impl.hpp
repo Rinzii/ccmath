@@ -18,9 +18,6 @@
 #include "../../expo/__exp/kernel.hpp"
 #include "../../expo/__log/kernel.hpp"
 
-#include <limits>
-#include <type_traits>
-
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::impl
 {

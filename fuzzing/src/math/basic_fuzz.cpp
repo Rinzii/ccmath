@@ -18,12 +18,13 @@
 #include <ccmath/ccmath.hpp>
 
 #include <cmath>
+#include <cstdint>
 #include <type_traits>
 
 namespace
 {
 	template <typename T>
-	void basic(uint8_t const * data, size_t size)
+	void basic(std::uint8_t const * data, size_t size)
 	{
 		ccm::fuzz::Inputs<T> in;
 		if (!in.load_xyz(data, size))

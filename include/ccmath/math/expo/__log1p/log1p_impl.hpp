@@ -16,14 +16,14 @@
 #include "../../../__internal/predef/unlikely.hpp" // IWYU pragma: keep
 #include "../../../__internal/support/bits.hpp"
 #include "../../../__internal/support/fenv/fenv_support.hpp"
-#include "../../../__internal/support/fp/directional_rounding_utils.hpp"
-#include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/fenv/host_fenv.hpp" // IWYU pragma: keep
 #include "../../../__internal/support/fp/range_result.hpp"
 #include "../../../__internal/types/fp_types.hpp"
+#include "../../../__internal/types/sign.hpp"
 #include "../../compare/__isnan/kernel.hpp"
 
 #include <cerrno>
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <limits>
 
 /// \cond CCMATH_INTERNAL

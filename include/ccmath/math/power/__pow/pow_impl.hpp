@@ -19,11 +19,12 @@
 #include "../../../__internal/predef/attributes/always_inline.hpp"
 #include "../../../__internal/predef/attributes/const.hpp"
 #include "../../../__internal/predef/attributes/never_inline.hpp"
-#include "../../../__internal/predef/likely.hpp"
+#include "../../../__internal/predef/likely.hpp"   // IWYU pragma: keep
 #include "../../../__internal/predef/unlikely.hpp" // IWYU pragma: keep
 #include "../../../__internal/support/bits.hpp"
 #include "../../../__internal/support/common_math_constants.hpp"
 #include "../../../__internal/support/fenv/fenv_support.hpp"
+#include "../../../__internal/support/fenv/host_fenv.hpp"
 #include "../../../__internal/support/fenv/rounding_mode.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
 #include "../../../__internal/support/fp/nearest_integer.hpp"
@@ -44,7 +45,7 @@
 
 #include <cerrno>
 #include <cstddef>
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <limits>
 #include <type_traits>
 
@@ -993,7 +994,7 @@ namespace ccm::_internal::gen::impl
 			using FPBits_t = support::fp::FPBits<double>;
 
 			const double y6 = exp * 0x1.0p6;
-			if (is_pow_near_one(base, exp) && (pow_uses_runtime_fma() || support::fenv::get_rounding_mode() == CCM_FE_TONEAREST))
+			if (is_pow_near_one(base, exp) && (pow_uses_runtime_fma() || support::fenv::rounding_mode_is_round_to_nearest()))
 			{
 				bool accepted	  = false;
 				const double fast = pow_near_one(base - 1.0, y6, sign, accepted);
@@ -1094,7 +1095,7 @@ namespace ccm::_internal::gen::impl
 				double dd = 0.0;
 
 				// Dekker splitting requires round to nearest when runtime FMA is unavailable.
-				if (y6_abs < POW_FAST_Y6_LIMIT && (pow_uses_runtime_fma() || support::fenv::get_rounding_mode() == CCM_FE_TONEAREST))
+				if (y6_abs < POW_FAST_Y6_LIMIT && (pow_uses_runtime_fma() || support::fenv::rounding_mode_is_round_to_nearest()))
 				{
 					bool accepted	  = false;
 					const double fast = pow_fast_reconstruct(y6_log2_x, eps, sign, accepted);

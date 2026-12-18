@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include "../../../__internal/math/misc/gamma_data.hpp"
 #include "../../../__internal/math/misc/gamma_double_impl.hpp"
 #include "../../../__internal/predef/unlikely.hpp"
 #include "../../../__internal/support/fenv/fenv_support.hpp"
@@ -22,11 +23,8 @@
 #include "../../../__internal/support/fp/fp_bits.hpp"
 #include "../../../__internal/support/fp/range_result.hpp"
 #include "../../../__internal/support/is_constant_evaluated.hpp"
-#include "../../nearest/__floor/kernel.hpp"
-#include "../../nearest/__floor/policy.hpp"
 
 #include <cerrno>
-#include <cstdint>
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::impl

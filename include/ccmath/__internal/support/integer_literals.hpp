@@ -20,7 +20,7 @@
 
 #include <climits>
 #include <cstddef>
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <string_view>
 
 /// \cond CCMATH_INTERNAL
@@ -52,7 +52,7 @@ namespace ccm::_internal::support
 
 		// Creates a T by reading digits from an array.
 		template <typename T>
-		constexpr T accumulate(int base, const uint8_t * digits, size_t size)
+		constexpr T accumulate(int base, const std::uint8_t * digits, size_t size)
 		{
 			T value{};
 			for (size_t i = 0; i < size; ++i)
@@ -113,7 +113,7 @@ namespace ccm::_internal::support
 
 			// Returns the digit for a particular character.
 			// Returns INVALID_DIGIT if the character is invalid.
-			static constexpr uint8_t get_digit_value(const char c)
+			static constexpr std::uint8_t get_digit_value(const char c)
 			{
 				const auto to_lower = [](char ch)
 				{

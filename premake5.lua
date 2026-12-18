@@ -9,6 +9,11 @@ local options = {
         inverse = true,
     },
     {
+        name = "ccmath-disable-inline-asm",
+        define = "CCM_CONFIG_DISABLE_INLINE_ASM",
+        help = "Disable inline assembly",
+    },
+    {
         name = "ccmath-disable-errno",
         define = "CCM_CONFIG_DISABLE_ERRNO",
         help = "Disable runtime errno writes",
@@ -22,6 +27,11 @@ local options = {
         name = "ccmath-disable-fenv",
         define = "CCM_CONFIG_DISABLE_FENV",
         help = "Disable host floating-point environment access",
+    },
+    {
+        name = "ccmath-assume-round-nearest-only",
+        define = "CCM_CONFIG_ASSUME_ROUND_NEAREST_ONLY",
+        help = "Assume round-to-nearest at runtime",
     },
     {
         name = "ccmath-freestanding",

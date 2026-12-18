@@ -19,7 +19,7 @@
 #include "../../../__internal/types/number_pair.hpp"
 #include "log2_data.hpp"
 
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 
 // TODO: Replace with more modern implementation.
 

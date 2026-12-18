@@ -4,7 +4,7 @@
 #include "ccmath/ccmath.hpp"
 
 #include <chrono>
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <iomanip>
 #include <sstream>
 #include <string>

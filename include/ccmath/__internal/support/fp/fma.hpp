@@ -11,6 +11,8 @@
 #pragma once
 
 #include "../../../math/basic/__fma/builtin.hpp"
+#include "../../config/arch/targets/arm.hpp"
+#include "../../math/accel/simd.hpp"
 #include "../../predef/unlikely.hpp"
 #include "../../types/big_int.hpp"
 #include "../../types/dyadic_float.hpp"
@@ -21,11 +23,12 @@
 #include "../fenv/rounding_mode.hpp"
 #include "../is_constant_evaluated.hpp"
 #include "../unreachable.hpp"
+#include "directional_rounding_utils.hpp"
 #include "fp_bits.hpp"
 
 #include <cerrno>
 #include <cstddef>
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <limits>
 #include <type_traits>
 
@@ -35,6 +38,13 @@ namespace ccm::_internal::support::fp
 
 	namespace fma_internal
 	{
+		template <typename T>
+		inline constexpr bool tininess_before =
+#ifdef CCM_TARGET_ARCH_ARM
+			sizeof(T) <= sizeof(double) ||
+#endif
+			std::numeric_limits<T>::tinyness_before;
+
 		template <typename Int>
 		[[nodiscard]] constexpr bool int_is_zero(const Int & value)
 		{
@@ -191,8 +201,7 @@ namespace ccm::_internal::support::fp
 					fenv::raise_except_if_required(CCM_FE_INVALID);
 				}
 
-				// When the addend is a quiet NaN, glibc std::fma does not raise FE_INVALID for an
-				// inf*0 product. Apple libm does. Match the platform libm observable behavior.
+				// Apple ARM raises FE_INVALID for inf * 0 even with a quiet NaN addend.
 #if defined(__APPLE__) && (defined(__aarch64__) || defined(__arm__))
 				if (CCM_UNLIKELY((x_bits.is_zero() && y_bits.is_inf()) || (x_bits.is_inf() && y_bits.is_zero())))
 #else
@@ -330,7 +339,7 @@ namespace ccm::_internal::support::fp
 			StorageType out_mantissa		= 0;
 			bool round_bit					= false;
 			bool sticky_bit					= sticky_tail;
-			bool underflow					= false;
+			bool unbounded_round_bit		= false;
 
 			if (top_exponent >= MIN_EXPONENT)
 			{
@@ -341,7 +350,7 @@ namespace ccm::_internal::support::fp
 			}
 			else
 			{
-				underflow				  = true;
+				unbounded_round_bit		  = int_get_bit(mantissa, NORMAL_SHIFT - 1);
 				const int subnormal_shift = MIN_SUBNORMAL_LS - base_exponent;
 
 				if (subnormal_shift > ActiveBits)
@@ -361,56 +370,8 @@ namespace ccm::_internal::support::fp
 				}
 			}
 
-			const bool lsb	   = (out_mantissa & StorageType(1)) != 0;
-			StorageType result = OutFPBits::create_value(sign, out_biased_exponent, out_mantissa).uintval();
-
-			switch (fenv::get_rounding_mode())
-			{
-			case CCM_FE_TONEAREST:
-				if (round_bit && (lsb || sticky_bit))
-				{
-					++result;
-				}
-
-				break;
-			case CCM_FE_DOWNWARD:
-				if (sign.is_neg() && (round_bit || sticky_bit))
-				{
-					++result;
-				}
-
-				break;
-			case CCM_FE_UPWARD:
-				if (sign.is_pos() && (round_bit || sticky_bit))
-				{
-					++result;
-				}
-
-				break;
-			default: break;
-			}
-
-			if constexpr (ShouldSignalExceptions)
-			{
-				if (round_bit || sticky_bit)
-				{
-					int excepts = CCM_FE_INEXACT;
-					if (OutFPBits(result).is_inf())
-					{
-						fenv::set_errno_if_required(ERANGE);
-						excepts |= CCM_FE_OVERFLOW;
-					}
-					else if (underflow)
-					{
-						fenv::set_errno_if_required(ERANGE);
-						excepts |= CCM_FE_UNDERFLOW;
-					}
-
-					fenv::raise_except_if_required(excepts);
-				}
-			}
-
-			return OutFPBits(result).get_val();
+			const auto truncated = OutFPBits::create_value(sign, out_biased_exponent, out_mantissa);
+			return round_significand<ShouldSignalExceptions, tininess_before<T>>(truncated, round_bit, sticky_bit, unbounded_round_bit);
 		}
 
 		template <typename T, bool ShouldSignalExceptions>
@@ -553,9 +514,7 @@ namespace ccm::_internal::support::fp
 			return round_normalized<T, AccInt, Traits::accumulator_bits, ShouldSignalExceptions>(result_sign, base_exponent, result_mantissa, sticky_tail);
 		}
 
-		// Exact wide-integer FMA used for directed modes, constexpr policy modes, and every
-		// binary64 software fallback. The product is formed exactly, the addend is aligned with a
-		// sticky bit, and the result is rounded once through DyadicFloat::generic_as.
+		// The sticky bit records whether alignment discarded any set bits.
 		template <typename T, bool ShouldSignalExceptions>
 		[[nodiscard]] constexpr std::enable_if_t<std::is_floating_point_v<T>, T> wide_fma(T x, T y, T z)
 		{
@@ -573,55 +532,19 @@ namespace ccm::_internal::support::fp
 			FPBits y_bits(y);
 			FPBits z_bits(z);
 
-			if constexpr (ShouldSignalExceptions)
+			T special_result{};
+			if (special_case_fma<T, ShouldSignalExceptions>(x_bits, y_bits, z_bits, special_result))
 			{
-				if (is_constant_evaluated())
-				{
-					T result{};
-					if (special_case_fma<T, ShouldSignalExceptions>(x_bits, y_bits, z_bits, result))
-					{
-						return result;
-					}
-
-					if (z_bits.is_zero())
-					{
-						// Round the exact product here so an inexact underflow still reports ERANGE.
-						const auto product = TmpResultType(x_bits.get_explicit_mantissa()) * TmpResultType(y_bits.get_explicit_mantissa());
-						const int exponent = x_bits.get_explicit_exponent() + y_bits.get_explicit_exponent() - 2 * static_cast<int>(FPBits::fraction_length);
-						return WideFloat(x_bits.sign() == y_bits.sign() ? Sign::POS : Sign::NEG, exponent, product)
-							.template generic_as<T, ShouldSignalExceptions>();
-					}
-				}
+				return special_result;
 			}
 
-			if (CCM_UNLIKELY(x_bits.is_nan() || y_bits.is_nan() || z_bits.is_nan()))
+			if (z_bits.is_zero())
 			{
-				if (x_bits.is_signaling_nan() || y_bits.is_signaling_nan() || z_bits.is_signaling_nan())
-				{
-					fenv::raise_except_if_required(CCM_FE_INVALID);
-				}
-
-				if (x_bits.is_quiet_nan())
-				{
-					return FPBits::quiet_nan(x_bits.sign(), x_bits.get_mantissa()).get_val();
-				}
-
-				if (y_bits.is_quiet_nan())
-				{
-					return FPBits::quiet_nan(y_bits.sign(), y_bits.get_mantissa()).get_val();
-				}
-
-				if (z_bits.is_quiet_nan())
-				{
-					return FPBits::quiet_nan(z_bits.sign(), z_bits.get_mantissa()).get_val();
-				}
-
-				return FPBits::quiet_nan().get_val();
-			}
-
-			if (CCM_UNLIKELY(x == T(0) || y == T(0) || z == T(0)))
-			{
-				return (x * y) + z;
+				// Round the exact product here so an inexact underflow still reports ERANGE.
+				const auto product = static_cast<TmpResultType>(x_bits.get_explicit_mantissa()) * static_cast<TmpResultType>(y_bits.get_explicit_mantissa());
+				const int exponent = x_bits.get_explicit_exponent() + y_bits.get_explicit_exponent() - 2 * static_cast<int>(FPBits::fraction_length);
+				return WideFloat{x_bits.sign() == y_bits.sign() ? Sign::POS : Sign::NEG, exponent, product}
+					.template generic_as<T, ShouldSignalExceptions, FPBits, tininess_before<T>>();
 			}
 
 			int x_exp = 0;
@@ -659,16 +582,6 @@ namespace ccm::_internal::support::fp
 			x_exp += static_cast<int>(x_bits.get_biased_exponent());
 			y_exp += static_cast<int>(y_bits.get_biased_exponent());
 			z_exp += static_cast<int>(z_bits.get_biased_exponent());
-
-			if (CCM_UNLIKELY(x_exp == FPBits::max_biased_exponent || y_exp == FPBits::max_biased_exponent || z_exp == FPBits::max_biased_exponent))
-			{
-				if (CCM_UNLIKELY(x_exp != FPBits::max_biased_exponent && y_exp != FPBits::max_biased_exponent && z_bits.is_inf()))
-				{
-					return z;
-				}
-
-				return (x * y) + z;
-			}
 
 			const StorageType x_mant = x_bits.get_explicit_mantissa();
 			const StorageType y_mant = y_bits.get_explicit_mantissa();
@@ -732,25 +645,18 @@ namespace ccm::_internal::support::fp
 				result.mantissa |= TmpResultType(1);
 			}
 
-			return result.template generic_as<T, ShouldSignalExceptions>();
+			return result.template generic_as<T, ShouldSignalExceptions, FPBits, tininess_before<T>>();
 		}
 
 		template <bool ShouldSignalExceptions>
 		[[nodiscard]] constexpr float software_fmaf(float x, float y, float z)
 		{
-			// The fixed binary32 kernel forms the product exactly in a wide accumulator and rounds
-			// once, so it is correctly rounded for every rounding mode. A "fast" double-precision
-			// evaluation (double(x)*double(y) + double(z), cast back to float) is NOT correct: the
-			// binary64 add rounds and the final cast rounds again, producing a double-rounding error
-			// (e.g. fmaf(1+2^-12, 1+2^-12, 2^-53) is off by 1 ulp). Always use the fixed kernel.
+			// Computing in double and casting to float can round twice.
 			return fixed_fma<float, ShouldSignalExceptions>(x, y, z);
 		}
 	} // namespace fma_internal
 
-	// Correctly-rounded software fused multiply-add for every rounding mode. Ported from LLVM
-	// libc's generic FMA (libc/src/__support/FPUtil/generic/FMA.h). This quiet variant is used by
-	// internal error-free transforms and deliberately suppresses public FE_INEXACT / range flag
-	// signaling while still producing the exact fused result under the active rounding mode.
+	// Quiet FMA adapted from LLVM libc/src/__support/FPUtil/generic/FMA.h.
 	template <typename T>
 	[[nodiscard]] constexpr std::enable_if_t<std::is_floating_point_v<T>, T> generic_fma(T x, T y, T z)
 	{
@@ -758,9 +664,9 @@ namespace ccm::_internal::support::fp
 		{
 			return fma_internal::software_fmaf</*ShouldSignalExceptions=*/false>(x, y, z);
 		}
-		else if constexpr (std::is_same_v<T, double>)
+		else if constexpr (get_fp_type<T>() == FPType::eBinary64)
 		{
-			return fma_internal::fixed_fma<double, /*ShouldSignalExceptions=*/false>(x, y, z);
+			return fma_internal::fixed_fma<double, /*ShouldSignalExceptions=*/false>(static_cast<double>(x), static_cast<double>(y), static_cast<double>(z));
 		}
 		else
 		{
@@ -775,9 +681,9 @@ namespace ccm::_internal::support::fp
 		{
 			return fma_internal::software_fmaf</*ShouldSignalExceptions=*/true>(x, y, z);
 		}
-		else if constexpr (std::is_same_v<T, double>)
+		else if constexpr (get_fp_type<T>() == FPType::eBinary64)
 		{
-			return fma_internal::fixed_fma<double, /*ShouldSignalExceptions=*/true>(x, y, z);
+			return fma_internal::fixed_fma<double, /*ShouldSignalExceptions=*/true>(static_cast<double>(x), static_cast<double>(y), static_cast<double>(z));
 		}
 		else
 		{
@@ -820,34 +726,46 @@ namespace ccm::_internal::support::fp
 			return reference;
 		}
 
-		// The native FMA instruction is only trusted under round-to-nearest. In directed rounding
-		// modes the compiler may assume the default environment (FENV_ACCESS is widely unsupported,
-		// e.g. ignored by Clang) and contract/fold __builtin_fma as if rounding were to-nearest,
-		// yielding wrong directed-mode results. Fall back to the correctly-rounded software path.
 		if constexpr (builtin::runtime_builtin_fma_trusted<T>)
 		{
-			if (fenv::get_rounding_mode() == CCM_FE_TONEAREST)
+			T fused{};
+			if constexpr (rt::SimdMath<T>::has_fma)
 			{
-				return builtin::fma_rt(x, y, z);
+				fused = round_in_current_mode<builtin::fma_rt<T>>(x, y, z);
 			}
-		}
+			else
+			{
+				// The compiler may fold the builtin assuming round-to-nearest.
+				if (CCM_UNLIKELY(!fenv::rounding_mode_is_round_to_nearest()))
+				{
+					return public_fma(x, y, z);
+				}
 
-		return public_fma(x, y, z);
+				fused = builtin::fma_rt(x, y, z);
+			}
+
+			constexpr bool reports_errno = (fenv::ccm_math_err_handling() & fenv::get_mode(fenv::ccm_math_err_mode::eErrno)) != 0;
+			if constexpr (reports_errno || builtin::has_fma3)
+			{
+				const auto magnitude = FPBits<T>(fused).abs().uintval();
+				if (CCM_UNLIKELY(magnitude >= FPBits<T>::max_normal().uintval() || (reports_errno && magnitude <= FPBits<T>::min_normal().uintval())))
+				{
+					return public_fma(x, y, z);
+				}
+			}
+
+			return fused;
+		}
+		else
+		{
+			return public_fma(x, y, z);
+		}
 	}
 
 	template <typename T>
 	[[nodiscard]] std::enable_if_t<std::is_floating_point_v<T>, T> dispatch_runtime_fma(T x, T y, T z) noexcept
 	{
-		// See dispatch_fma: only trust the native FMA instruction under round-to-nearest.
-		if constexpr (builtin::runtime_builtin_fma_trusted<T>)
-		{
-			if (fenv::get_rounding_mode() == CCM_FE_TONEAREST)
-			{
-				return builtin::fma_rt(x, y, z);
-			}
-		}
-
-		return public_fma(x, y, z);
+		return dispatch_fma(x, y, z);
 	}
 
 } // namespace ccm::_internal::support::fp

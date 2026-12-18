@@ -14,12 +14,13 @@
 #include "../../../__internal/support/fp/fp_bits.hpp"
 #include "../../../__internal/support/is_constant_evaluated.hpp"
 #include "../../../__internal/types/normalized_float.hpp"
+#include "../../../__internal/types/sign.hpp"
 #include "../../fmanip/__copysign/kernel.hpp"
 #include "../../fmanip/__copysign/policy.hpp"
 #include "../../fmanip/__scalbn/kernel.hpp"
 #include "../../fmanip/__scalbn/policy.hpp"
 
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <limits>
 #include <type_traits>
 

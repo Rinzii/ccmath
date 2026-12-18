@@ -13,7 +13,6 @@
 #include <ccmath/ccmath.hpp>
 
 #include <cmath>
-#include <limits>
 
 TEST(CcmathCompareTests, IsFinite)
 {

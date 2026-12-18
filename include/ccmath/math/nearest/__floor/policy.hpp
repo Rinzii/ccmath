@@ -11,8 +11,8 @@
 #pragma once
 
 #include "../../../__internal/config/compiler/gcc.hpp"
+#include "../../../__internal/math/accel/simd.hpp"
 #include "../../../__internal/math/nearest/trunc_scalar.hpp"
-#include "../../../__internal/math/policy/type_split.hpp"
 #include "builtin.hpp"
 
 #include <type_traits>
@@ -22,15 +22,19 @@ namespace ccm::_internal::rt
 {
 
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	[[nodiscard]] inline T floor_rt(T num) noexcept
+	[[nodiscard]] T floor_rt(T num) noexcept
 	{
+		if constexpr (SimdMath<T>::use_rounding_intrinsics)
+		{
+			return SimdMath<T>::floor(simd_input(num));
+		}
 #ifndef CCMATH_COMPILER_GCC
-		if constexpr (builtin::has_runtime_floor<T>)
+		else if constexpr (builtin::has_runtime_floor<T>)
 		{
 			return builtin::floor_rt(num);
 		}
-		else
 #endif
+		else
 		{
 			return detail::floor_scalar(num);
 		}

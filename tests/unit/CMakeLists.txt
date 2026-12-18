@@ -10,6 +10,15 @@ ccmath_add_suite(simple trigonometric DIRECTORY ../src/math/trig)
 ccmath_add_suite(simple ext DIRECTORY ../src/ext EXCLUDE constexpr_smoke_test.cpp)
 ccmath_add_suite(simple internal-types DIRECTORY ../src/math/internal/types)
 ccmath_add_suite(simple internal-support DIRECTORY ../src/math/internal/support)
+ccmath_add_suite(simple no-inline-asm SOURCES ../src/math/internal/support/rounding_mode_test.cpp
+        ../src/math/basic/fma_test.cpp ../src/math/nearest/ceil_round_rint_test.cpp
+        DEFINITIONS CCM_CONFIG_DISABLE_INLINE_ASM)
+ccmath_add_suite(simple assume-round-nearest SOURCES ../src/math/internal/support/rounding_mode_test.cpp
+        DEFINITIONS CCM_CONFIG_ASSUME_ROUND_NEAREST_ONLY CCM_CONSTEXPR_ROUNDING_MODE=FE_UPWARD)
+ccmath_add_suite(simple math-fast SOURCES ../src/math/internal/support/rounding_mode_test.cpp ../src/math/trig/trig_kernel_regression_test.cpp
+        DEFINITIONS CCM_MATH=CCM_MATH_FAST)
+ccmath_add_suite(simple float-intermediates SOURCES ../src/math/trig/trig_kernel_regression_test.cpp
+        DEFINITIONS CCM_MATH=CCM_MATH_INTERMEDIATE_COMP_IN_FLOAT)
 
 ccmath_add_suite(simple constexpr-fmaf-upward OWN_MAIN
         SOURCES ../src/math/basic/fma_constexpr_upward_config_test.cpp

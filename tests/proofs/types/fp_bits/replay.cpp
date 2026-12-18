@@ -8,13 +8,12 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
-#include <cassert>
-
 // The x87 carry branch in FPStorage uses assert.
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 
 #include <array>
-#include <cstdint>
+#include <cstddef>
+#include <cstdint> // IWYU pragma: keep
 #include <fstream>
 #include <iostream>
 #include <stdexcept>

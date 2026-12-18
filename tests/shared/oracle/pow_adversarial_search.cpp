@@ -2,6 +2,7 @@
 #include "pow_adversarial_modes.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <fstream>
 #include <iostream>
 #include <string>

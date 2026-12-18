@@ -17,13 +17,13 @@
 #include <array>
 #include <cfenv>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <iomanip>
 #include <iostream>
 #include <limits>
 #include <random>
 #include <string>
-#include <type_traits>
 
 using namespace ccm::_internal::support::fp;
 
@@ -82,20 +82,21 @@ namespace
 } // namespace
 
 template <typename T>
-int64_t ulp_difference_local(T a, T b)
+std::int64_t ulp_difference_local(T a, T b)
 {
 	const std::uint64_t distance = ccm::test::ulp::distance_or_max(a, b);
-	return (distance > static_cast<std::uint64_t>(std::numeric_limits<int64_t>::max())) ? std::numeric_limits<int64_t>::max() : static_cast<int64_t>(distance);
+	return distance > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()) ? std::numeric_limits<std::int64_t>::max()
+																						   : static_cast<std::int64_t>(distance);
 }
 
 struct Stats
 {
-	int64_t min		  = std::numeric_limits<int64_t>::max();
-	int64_t max		  = 0;
+	std::int64_t min  = std::numeric_limits<std::int64_t>::max();
+	std::int64_t max  = 0;
 	long double sum	  = 0.0L;
 	std::size_t count = 0;
 
-	void add(int64_t ulp)
+	void add(std::int64_t ulp)
 	{
 		if (ulp < min)
 		{

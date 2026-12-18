@@ -8,7 +8,7 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
-#include "ccmath/__internal/support/bits.hpp"
+#include "ccmath/__internal/support/bit_cast.hpp"
 #include "ccmath/ccmath.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
 #include "utils/math_samples.hpp"
@@ -18,7 +18,7 @@
 
 #include <array>
 #include <cmath>
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <limits>
 
 TEST(CcmathPowerUlpTests, SqrtDouble)
@@ -225,7 +225,7 @@ TEST(CcmathPowerUlpTests, DISABLED_PowGenFloatExhaustiveMantissa)
 {
 	constexpr std::array<float, 4> exponents = {2.0F, 0.5F, -1.0F, 3.14159265F};
 
-	int64_t fail_count		= 0;
+	std::int64_t fail_count = 0;
 	float first_fail_base	= 0.0F;
 	float first_fail_exp	= 0.0F;
 	float first_fail_actual = 0.0F;

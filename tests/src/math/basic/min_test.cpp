@@ -15,7 +15,6 @@
 #include <ccmath/ccmath.hpp>
 
 #include <cmath>
-#include <limits>
 #include <type_traits>
 
 TEST(CcmathBasicTests, Min)

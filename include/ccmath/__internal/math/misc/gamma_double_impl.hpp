@@ -15,8 +15,6 @@
 
 #pragma once
 
-#include "../../../math/nearest/__floor/kernel.hpp"
-#include "../../../math/nearest/__floor/policy.hpp"
 #include "../../predef/unlikely.hpp"
 #include "../../support/bits.hpp"
 #include "../../support/fenv/fenv_support.hpp"
@@ -27,10 +25,11 @@
 #include "../../support/is_constant_evaluated.hpp"
 #include "../../support/multiply_add.hpp"
 #include "../../types/double_double.hpp"
+#include "../../types/sign.hpp"
 #include "gamma_data.hpp"
 
 #include <cerrno>
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <type_traits>
 
 /// \cond CCMATH_INTERNAL

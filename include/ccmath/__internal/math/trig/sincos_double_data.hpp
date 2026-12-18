@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include "sincos_table.hpp"
+
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::sincos_double_data
 {
@@ -19,41 +21,9 @@ namespace ccm::_internal::sincos_double_data
 	// Sollya at 250-bit precision.
 
 	// sin(k * pi/8) for k = 0..15, correctly rounded to double.
-	constexpr double SIN_K_PI_OVER_8[16] = {
-		0.0,
-		0x1.87de2a6aea963p-2,
-		0x1.6a09e667f3bcdp-1,
-		0x1.d906bcf328d46p-1,
-		1.0,
-		0x1.d906bcf328d46p-1,
-		0x1.6a09e667f3bcdp-1,
-		0x1.87de2a6aea963p-2,
-		0.0,
-		-0x1.87de2a6aea963p-2,
-		-0x1.6a09e667f3bcdp-1,
-		-0x1.d906bcf328d46p-1,
-		-1.0,
-		-0x1.d906bcf328d46p-1,
-		-0x1.6a09e667f3bcdp-1,
-		-0x1.87de2a6aea963p-2,
-	};
+	constexpr SinCosTable<double> SIN_K_PI_OVER_8{0x1.87de2a6aea963p-2, 0x1.6a09e667f3bcdp-1, 0x1.d906bcf328d46p-1, 1.0};
 
-	constexpr double SIN_K_PI_OVER_8_LO[16] = {0.0,
-											   -0x1.72cedd3d5a610p-57,
-											   -0x1.bdd3413b26456p-55,
-											   0x1.457e610231ac2p-56,
-											   0.0,
-											   0x1.457e610231ac2p-56,
-											   -0x1.bdd3413b26456p-55,
-											   -0x1.72cedd3d5a610p-57,
-											   0.0,
-											   0x1.72cedd3d5a610p-57,
-											   0x1.bdd3413b26456p-55,
-											   -0x1.457e610231ac2p-56,
-											   0.0,
-											   -0x1.457e610231ac2p-56,
-											   0x1.bdd3413b26456p-55,
-											   0x1.72cedd3d5a610p-57};
+	constexpr SinCosTable<double> SIN_K_PI_OVER_8_LO{-0x1.72cedd3d5a610p-57, -0x1.bdd3413b26456p-55, 0x1.457e610231ac2p-56, 0.0};
 
 	// Cody-Waite three-part -pi/8 for the small-range reduction. The high part has 31 significant
 	// bits so k * MPI[0] is exact for |k| < 2^22, which covers the small-range threshold (|x| < 2^20,

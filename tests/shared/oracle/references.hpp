@@ -2,8 +2,8 @@
 
 #include "majority.hpp"
 #include "mpfr_scalar.hpp"
-#include "softfloat_reference.hpp"
 
+#include <cfenv>
 #include <string_view>
 
 namespace ccm::test::oracle

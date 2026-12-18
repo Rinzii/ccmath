@@ -24,17 +24,17 @@ namespace ccm::_internal::rt
 {
 
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	[[nodiscard]] inline T exp_rt(T num) noexcept
+	[[nodiscard]] T exp_rt(T num) noexcept
 	{
 		const auto scalar = [](T value)
 		{
 			return detail::dispatch_float_double(value, impl::exp_float_impl, impl::exp_double_impl);
 		};
+
 		if constexpr (builtin::has_runtime_exp<T>)
 		{
-			// The runtime builtin lowers to libm, which is not correctly rounded outside round to
-			// nearest. Outside FE_TONEAREST use the generic kernel instead.
-			if (CCM_UNLIKELY(support::fenv::get_rounding_mode() != CCM_FE_TONEAREST))
+			// The builtin may call libm, which can misround in directed modes.
+			if (CCM_UNLIKELY(!support::fenv::rounding_mode_is_round_to_nearest()))
 			{
 				return scalar(num);
 			}

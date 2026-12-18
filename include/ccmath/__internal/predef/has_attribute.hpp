@@ -10,6 +10,14 @@
 
 #pragma once
 
+#ifndef CCM_HAS_CPP_ATTR
+	#ifdef __has_cpp_attribute
+		#define CCM_HAS_CPP_ATTR(x) __has_cpp_attribute(x)
+	#else
+		#define CCM_HAS_CPP_ATTR(x) 0
+	#endif
+#endif
+
 ///
 /// \def CCM_HAS_ATTR(x)
 /// \brief This will check if a compiler has a specific attribute for GCC and Clang-based compilers.
@@ -20,7 +28,7 @@
 ///
 #ifndef CCM_HAS_ATTR
 	#if defined(__GNUC__) || defined(__clang__)
-		#if defined(__has_attribute) // Check if the compiler has __has_attribute() support.
+		#ifdef __has_attribute // Check if the compiler has __has_attribute() support.
 			// This will check if the compiler has a specific attribute. Only works for GCC- and Clang-based compilers.
 			#define CCM_HAS_ATTR(x) __has_attribute(x)
 		#elif defined(__has_cpp_attribute) // Attempt to fall back to __has_cpp_attribute if __has_attribute is not defined.
@@ -43,7 +51,7 @@
  * \brief Checks the compiler's __declspec probe or known native MSVC attributes.
  */
 #ifndef CCM_HAS_DECLSPEC_ATTR
-	#if defined(__has_declspec_attribute)
+	#ifdef __has_declspec_attribute
 		#define CCM_HAS_DECLSPEC_ATTR(x) __has_declspec_attribute(x)
 	#elif defined(_MSC_VER) && !defined(__clang__)
 		#define CCM_DETAIL_DECLSPEC_align		0, 1
@@ -67,7 +75,7 @@
 		#define CCM_DETAIL_DECLSPEC_thread		0, 1
 		#define CCM_DETAIL_DECLSPEC_uuid		0, 1
 
-		#if defined(_M_IX86)
+		#ifdef _M_IX86
 			#define CCM_DETAIL_DECLSPEC_naked 0, 1
 		#endif
 

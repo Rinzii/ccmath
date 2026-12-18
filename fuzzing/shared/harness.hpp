@@ -14,20 +14,21 @@
 #include "ccmath/ccmath.hpp"
 #include "input.hpp"
 #include "oracle/references.hpp"
+#include "oracle/softfloat_reference.hpp"
 
+#include <cfenv>
 #include <cmath>
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
 #include <limits>
 #include <string_view>
 #include <type_traits>
-#include <utility>
 
 namespace ccm::fuzz
 {
-	inline constexpr int64_t kMaxAllowedUlp = 4;
+	inline constexpr std::int64_t kMaxAllowedUlp = 4;
 
 	// Differential fuzzing runs under the default round-to-nearest mode. Cycling the FPU
 	// rounding mode around the kernels is deliberately not done: ccmath is header-only and
@@ -47,7 +48,7 @@ namespace ccm::fuzz
 	} while (0)
 
 	template <typename T>
-	int64_t ulp_difference(T a, T b)
+	std::int64_t ulp_difference(T a, T b)
 	{
 		static_assert(std::is_floating_point_v<T>, "T must be floating-point");
 
@@ -63,7 +64,7 @@ namespace ccm::fuzz
 		}
 		if (fp_a.is_nan() || fp_b.is_nan())
 		{
-			return std::numeric_limits<int64_t>::max();
+			return std::numeric_limits<std::int64_t>::max();
 		}
 		if (fp_a.is_inf() && fp_b.is_inf())
 		{
@@ -71,11 +72,11 @@ namespace ccm::fuzz
 			{
 				return 0;
 			}
-			return std::numeric_limits<int64_t>::max();
+			return std::numeric_limits<std::int64_t>::max();
 		}
 		if (fp_a.is_inf() || fp_b.is_inf())
 		{
-			return std::numeric_limits<int64_t>::max();
+			return std::numeric_limits<std::int64_t>::max();
 		}
 
 		using uint_type			= typename fp_bits_t::storage_type;
@@ -88,11 +89,11 @@ namespace ccm::fuzz
 		uint_type const a_bits = ordered_bits(fp_a);
 		uint_type const b_bits = ordered_bits(fp_b);
 		uint_type const diff   = (a_bits > b_bits) ? a_bits - b_bits : b_bits - a_bits;
-		if (diff > static_cast<uint_type>(std::numeric_limits<int64_t>::max()))
+		if (diff > static_cast<uint_type>(std::numeric_limits<std::int64_t>::max()))
 		{
-			return std::numeric_limits<int64_t>::max();
+			return std::numeric_limits<std::int64_t>::max();
 		}
-		return static_cast<int64_t>(diff);
+		return static_cast<std::int64_t>(diff);
 	}
 
 	template <typename T>
@@ -112,7 +113,7 @@ namespace ccm::fuzz
 	}
 
 	template <typename T>
-	bool matches_floating(T actual, T expected, int64_t max_ulp)
+	bool matches_floating(T actual, T expected, std::int64_t max_ulp)
 	{
 		if (!std::isfinite(actual) || !std::isfinite(expected) || (actual == 0 && expected == 0))
 		{
@@ -123,7 +124,7 @@ namespace ccm::fuzz
 	}
 
 	template <typename T>
-	void check_numeric(std::string_view name, T actual, T x, T y = {}, T z = {}, int exponent = 0, int64_t max_ulp = kMaxAllowedUlp)
+	void check_numeric(std::string_view name, T actual, T x, T y = {}, T z = {}, int exponent = 0, std::int64_t max_ulp = kMaxAllowedUlp)
 	{
 		const T mpfr		   = test::oracle::mpfr_reference(name, x, y, z, FE_TONEAREST, exponent);
 		const auto independent = test::oracle::independent_reference(name, x, y, z, FE_TONEAREST, exponent);

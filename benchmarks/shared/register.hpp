@@ -1,7 +1,6 @@
 #pragma once
 
 #include "harness.hpp"
-#include "paths.hpp"
 
 #ifdef CCM_BENCHMARK_COMPARISONS
 	#include "external_libm.hpp"
@@ -9,7 +8,8 @@
 
 #include <benchmark/benchmark.h>
 
-#include <cstdint>
+#include <cstddef>
+#include <cstdint> // IWYU pragma: keep
 #include <iostream>
 #include <string>
 #include <type_traits>

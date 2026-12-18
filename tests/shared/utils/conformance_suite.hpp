@@ -15,14 +15,16 @@
 #include "utils/ulp_suite.hpp"
 
 #include <array>
+#include <cfenv>
 #include <cmath>
-#include <type_traits>
+#include <cstddef>
+#include <cstdint>
 
 namespace ccm::test
 {
 	/// Evaluate ccm and std under the same rounding mode (LLVM ForceRoundingMode pattern).
 	template <typename T, typename CcmFn, typename StdFn>
-	void ExpectUlpUnaryVsStdInMode(int rounding_mode, T input, CcmFn ccm_fn, StdFn std_fn, int64_t max_ulp = kMaxAllowedUlp)
+	void ExpectUlpUnaryVsStdInMode(int rounding_mode, T input, CcmFn ccm_fn, StdFn std_fn, std::int64_t max_ulp = kMaxAllowedUlp)
 	{
 		ForceRoundingMode force(rounding_mode);
 		if (!force)
@@ -61,7 +63,7 @@ namespace ccm::test
 	}
 
 	template <typename T, typename CcmFn, typename StdFn>
-	void ExpectUlpBinaryVsStdInMode(int rounding_mode, T x, T y, CcmFn ccm_fn, StdFn std_fn, int64_t max_ulp = kMaxAllowedUlp)
+	void ExpectUlpBinaryVsStdInMode(int rounding_mode, T x, T y, CcmFn ccm_fn, StdFn std_fn, std::int64_t max_ulp = kMaxAllowedUlp)
 	{
 		ForceRoundingMode force(rounding_mode);
 		if (!force)
@@ -72,7 +74,7 @@ namespace ccm::test
 	}
 
 	template <typename T, typename CcmFn, typename StdFn, std::size_t N>
-	void ExpectUlpUnaryOverInMode(int rounding_mode, const std::array<T, N> & inputs, CcmFn ccm_fn, StdFn std_fn, int64_t max_ulp = kMaxAllowedUlp)
+	void ExpectUlpUnaryOverInMode(int rounding_mode, const std::array<T, N> & inputs, CcmFn ccm_fn, StdFn std_fn, std::int64_t max_ulp = kMaxAllowedUlp)
 	{
 		for (T input : inputs)
 		{
@@ -82,7 +84,7 @@ namespace ccm::test
 	}
 
 	template <typename T, typename CcmFn, typename StdFn, std::size_t N>
-	void ExpectUlpUnaryOverAllRoundingModes(const std::array<T, N> & inputs, CcmFn ccm_fn, StdFn std_fn, int64_t max_ulp = kMaxAllowedUlp)
+	void ExpectUlpUnaryOverAllRoundingModes(const std::array<T, N> & inputs, CcmFn ccm_fn, StdFn std_fn, std::int64_t max_ulp = kMaxAllowedUlp)
 	{
 		ForEachRoundingModeOrSkip(
 			[&](int mode)
@@ -93,7 +95,7 @@ namespace ccm::test
 
 	template <typename T, typename CcmFn, typename StdFn, std::size_t N>
 	void ExpectUlpBinaryOverAllRoundingModes(const std::array<T, N> & bases, const std::array<T, N> & exponents, CcmFn ccm_fn, StdFn std_fn,
-											 int64_t max_ulp = kMaxAllowedUlp)
+											 std::int64_t max_ulp = kMaxAllowedUlp)
 	{
 		static_assert(N > 0, "need at least one (base, exponent) pair");
 		ForEachRoundingModeOrSkip(

@@ -17,11 +17,12 @@
 
 #include "../../../../math/basic/__max/kernel.hpp"
 #include "../../../../math/basic/__min/kernel.hpp"
-#include "../../../predef/unlikely.hpp"
+#include "../../../predef/unlikely.hpp" // IWYU pragma: keep
 #include "../../../types/dyadic_float.hpp"
 #include "../../../types/sign.hpp"
 #include "../../bits.hpp"
 #include "../../fenv/fenv_support.hpp"
+#include "../../fenv/host_fenv.hpp"
 #include "../../fenv/rounding_mode.hpp"
 #include "../../is_constant_evaluated.hpp"
 #include "../cast.hpp"

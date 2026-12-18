@@ -17,7 +17,7 @@
 #include <ccmath/ccmath.hpp>
 
 #include <cerrno>
-#include <cfenv>
+#include <cfenv> // IWYU pragma: keep
 #include <cmath>
 #include <limits>
 

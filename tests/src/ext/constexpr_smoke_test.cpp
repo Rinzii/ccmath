@@ -38,8 +38,6 @@
 #include <ccmath/ext/unlerp.hpp>
 #include <ccmath/math/numbers.hpp>
 
-#include <cstddef>
-
 TEST(CcmathExtConstexprSmokeTest, AllFunctions)
 {
 	static_assert(ccm::ext::abs_diff(5, 2) == 3);

@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "ccmath/__internal/math/accel/simd.hpp"
 #include "ccmath/__internal/support/bits.hpp"
 #include "ccmath/__internal/support/fp/cast.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
@@ -24,7 +25,7 @@
 
 #include <array>
 #include <cmath>
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <limits>
 #include <type_traits>
 
@@ -69,6 +70,50 @@ namespace
 		if constexpr (Count < std::numeric_limits<T>::digits)
 		{
 			expect_masks_for_all_counts<T, Count + 1>();
+		}
+	}
+
+	template <typename Pack>
+	void check_math_pack()
+	{
+		using T						= typename Pack::value_type;
+		constexpr std::size_t count = Pack::lanes;
+		std::array<T, count + 1> inputs{};
+		for (std::size_t i = 0; i < count; ++i)
+		{
+			const T magnitude = static_cast<T>(i + 1);
+			inputs[i + 1]	  = i % 2 == 0 ? -magnitude : magnitude;
+		}
+
+		const auto x = Pack::load(inputs.data() + 1);
+		EXPECT_EQ(x.first(), inputs[1]);
+		const auto one		  = Pack::splat(T{1});
+		const auto two		  = Pack::splat(T{2});
+		const auto positive	  = abs(select(x < one, one, x) - one);
+		const auto polynomial = ccm::_internal::support::polyeval(x, one, two, one, two);
+		const auto piecewise  = select(x < one, abs(x) / two, positive * two + one);
+
+		std::array<T, count + 1> values{};
+		piecewise.store(values.data() + 1);
+		EXPECT_EQ(values.front(), T{0});
+		for (std::size_t i = 1; i <= count; ++i)
+		{
+			const T v = inputs[i];
+			EXPECT_EQ(values[i], v < 1 ? -v / 2 : (v - 1) * 2 + 1);
+		}
+
+		polynomial.store(values.data() + 1);
+		for (std::size_t i = 1; i <= count; ++i)
+		{
+			const T v = inputs[i];
+			EXPECT_EQ(values[i], 1 + v * (2 + v * (1 + v * 2)));
+		}
+
+		if constexpr (Pack::has_fma)
+		{
+			constexpr T step	= std::is_same_v<T, float> ? 0x1p-13F : 0x1p-27;
+			const auto residual = multiply_add(Pack::splat(T{1} + step), Pack::splat(T{1} - step), Pack::splat(-T{1}));
+			EXPECT_EQ(residual.first(), -step * step);
 		}
 	}
 } // namespace
@@ -441,6 +486,15 @@ TEST(CcmathInternalSupportTests, FloatMultiplyAddAtMidpoints)
 	static_assert(Fma::call(0x1p-126F, 0.5F, 0.0F) == 0x1p-127F);
 	static_assert(Fma::call(1.0F, 2.0F, -2.0F) == 0.0F);
 	SUCCEED();
+}
+
+TEST(CcmathInternalSupportTests, PolynomialAndSelectionAcrossLanes)
+{
+	namespace simd = ccm::_internal::simd;
+	check_math_pack<simd::Pack<simd::Scalar<float>>>();
+	check_math_pack<simd::Pack<simd::Scalar<double>>>();
+	check_math_pack<simd::NativePack<float>>();
+	check_math_pack<simd::NativePack<double>>();
 }
 
 TEST(CcmathInternalSupportTests, PolynomialHornerOrder)

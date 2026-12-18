@@ -11,9 +11,8 @@
 #pragma once
 
 #include "../predef/compiler_suppression/clang_compiler_suppression.hpp"
-#include "../predef/compiler_suppression/gcc_compiler_suppression.hpp"
 #include "../predef/compiler_suppression/msvc_compiler_suppression.hpp"
-#include "../predef/has_builtin.hpp"
+#include "../predef/has_builtin.hpp" // IWYU pragma: keep
 #include "is_constant_evaluated.hpp"
 #include "type_traits.hpp"
 

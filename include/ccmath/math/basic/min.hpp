@@ -16,9 +16,7 @@
 
 #pragma once
 
-#include "../../__internal/predef/unlikely.hpp"
 #include "../../__internal/support/cmath_result.hpp"
-#include "../../__internal/support/fp/fp_bits.hpp"
 #include "../../__internal/support/is_constant_evaluated.hpp"
 #include "__min/builtin.hpp"
 #include "__min/kernel.hpp"

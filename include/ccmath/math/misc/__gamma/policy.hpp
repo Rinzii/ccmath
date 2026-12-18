@@ -13,7 +13,7 @@
 #include "../../../__internal/math/policy/type_split.hpp"
 #include "builtin.hpp"
 #include "gamma_impl.hpp"
-#include "system.hpp"
+#include "system.hpp" // IWYU pragma: keep
 
 #include <type_traits>
 
@@ -22,9 +22,9 @@ namespace ccm::_internal::rt
 {
 
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	[[nodiscard]] inline T gamma_rt(T num) noexcept
+	[[nodiscard]] T gamma_rt(T num) noexcept
 	{
-#if defined(CCM_CONFIG_SYSTEM_MATH)
+#ifdef CCM_CONFIG_SYSTEM_MATH
 		return detail::sys::gamma_call(num);
 #else
 		if constexpr (builtin::has_runtime_gamma<T>)

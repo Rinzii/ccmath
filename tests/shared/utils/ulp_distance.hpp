@@ -2,7 +2,7 @@
 
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <limits>
 #include <type_traits>
 

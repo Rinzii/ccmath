@@ -10,13 +10,15 @@
 
 #pragma once
 
+#include "../has_attribute.hpp"
+
 // This macro is used to force inlining of a function.
 // Should only be used for runtime func and not used with compile time func.
 // If you want inlining for a compile time function, use the inline keyword.
 #ifndef CCM_ALWAYS_INLINE
 	#ifdef CCM_CONFIG_NO_FORCED_INLINE
 		#define CCM_ALWAYS_INLINE inline
-	#elif defined(__GNUC__) || (defined(__clang__) && !defined(_MSC_VER))
+	#elif CCM_HAS_ATTR(__always_inline__)
 		#define CCM_ALWAYS_INLINE __attribute__((always_inline)) inline
 	#elif defined(_MSC_VER)
 		#define CCM_ALWAYS_INLINE __forceinline

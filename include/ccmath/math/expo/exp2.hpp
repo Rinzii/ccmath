@@ -16,7 +16,6 @@
 
 #pragma once
 
-#include "../../__internal/predef/has_const_builtin.hpp"
 #include "../../__internal/support/is_constant_evaluated.hpp"
 #include "__exp2/builtin.hpp"
 #include "__exp2/kernel.hpp"

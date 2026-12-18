@@ -10,15 +10,17 @@
 
 #pragma once
 
+#include "../../predef/has_builtin.hpp" // IWYU pragma: keep
+#include "../../predef/likely.hpp"
+#include "../../predef/optimization.hpp" // IWYU pragma: keep
 #include "../is_constant_evaluated.hpp"
 #include "host_fenv.hpp"
 
-#include <limits>
+#if defined(CCM_CONFIG_HAS_FENV) && !defined(CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY)
+	#include "../../math/accel/simd/rounding.hpp"
+#endif
 
-// Rounding mode assumed during constant evaluation. The C++ constant evaluator always performs
-// floating-point arithmetic in round-to-nearest, ties-to-even, so ccmath assumes the same by
-// default. Users who want ccmath's constexpr results to follow a directed rounding mode can define
-// CCM_CONSTEXPR_ROUNDING_MODE to FE_UPWARD, FE_DOWNWARD, or FE_TOWARDZERO before including ccmath.
+// CCM_CONSTEXPR_ROUNDING_MODE defaults to nearest, ties to even.
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::support::fenv
@@ -67,73 +69,37 @@ namespace ccm::_internal::support::fenv
 
 	namespace internal
 	{
-		inline bool rt_rounding_mode_is_round_up()
-		{
-			return host::get_round() == CCM_FE_UPWARD;
-		}
+#ifdef CCMATH_HAS_SIMD_ROUNDING_PROBE
+		inline constexpr int modes_by_zero_mask[]{CCM_FE_TONEAREST, CCM_FE_DOWNWARD, CCM_FE_UPWARD, CCM_FE_TOWARDZERO};
+#endif
 
-		inline bool rt_rounding_mode_is_round_down()
+		[[nodiscard]] inline int rt_get_rounding_mode() noexcept
 		{
-			return host::get_round() == CCM_FE_DOWNWARD;
-		}
+#if defined(CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY) || !defined(CCM_CONFIG_HAS_FENV)
+			return CCM_FE_TONEAREST;
+#elif defined(CCMATH_HAS_SIMD_ROUNDING_PROBE)
+			return modes_by_zero_mask[simd::rounding_zero_mask()];
+#elif defined(CCMATH_HAS_SIMD_SSE2) && CCM_HAS_BUILTIN(__builtin_flt_rounds) && !defined(_WIN32)
+			const int mode = __builtin_flt_rounds();
+			if (CCM_LIKELY(mode == 1))
+			{
+				return CCM_FE_TONEAREST;
+			}
 
-		inline bool rt_rounding_mode_is_round_to_nearest()
-		{
-			return host::get_round() == CCM_FE_TONEAREST;
-		}
-
-		inline bool rt_rounding_mode_is_round_to_zero()
-		{
-			return host::get_round() == CCM_FE_TOWARDZERO;
-		}
-
-		inline int rt_get_rounding_mode()
-		{
+			switch (mode)
+			{
+			case 0 : return CCM_FE_TOWARDZERO;
+			case 2 : return CCM_FE_UPWARD;
+			case 3 : return CCM_FE_DOWNWARD;
+			default: return host::get_round();
+			}
+#else
 			return host::get_round();
+#endif
 		}
 	} // namespace internal
 
-	constexpr bool rounding_mode_is_round_up()
-	{
-		if (is_constant_evaluated())
-		{
-			return constant_eval_rounding_mode() == CCM_FE_UPWARD;
-		}
-
-		return internal::rt_rounding_mode_is_round_up();
-	}
-
-	constexpr bool rounding_mode_is_round_down()
-	{
-		if (is_constant_evaluated())
-		{
-			return constant_eval_rounding_mode() == CCM_FE_DOWNWARD;
-		}
-
-		return internal::rt_rounding_mode_is_round_down();
-	}
-
-	constexpr bool rounding_mode_is_round_to_nearest()
-	{
-		if (is_constant_evaluated())
-		{
-			return constant_eval_rounding_mode() == CCM_FE_TONEAREST;
-		}
-
-		return internal::rt_rounding_mode_is_round_to_nearest();
-	}
-
-	constexpr bool rounding_mode_is_round_to_zero()
-	{
-		if (is_constant_evaluated())
-		{
-			return constant_eval_rounding_mode() == CCM_FE_TOWARDZERO;
-		}
-
-		return internal::rt_rounding_mode_is_round_to_zero();
-	}
-
-	constexpr int get_rounding_mode()
+	[[nodiscard]] constexpr int get_rounding_mode() noexcept
 	{
 		if (is_constant_evaluated())
 		{
@@ -141,6 +107,39 @@ namespace ccm::_internal::support::fenv
 		}
 
 		return internal::rt_get_rounding_mode();
+	}
+
+	[[nodiscard]] constexpr bool rounding_mode_is_round_up() noexcept
+	{
+		return get_rounding_mode() == CCM_FE_UPWARD;
+	}
+
+	[[nodiscard]] constexpr bool rounding_mode_is_round_down() noexcept
+	{
+		return get_rounding_mode() == CCM_FE_DOWNWARD;
+	}
+
+	[[nodiscard]] constexpr bool rounding_mode_is_round_to_nearest() noexcept
+	{
+		if (is_constant_evaluated())
+		{
+			return constant_eval_rounding_mode() == CCM_FE_TONEAREST;
+		}
+
+#if defined(CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY) || !defined(CCM_CONFIG_HAS_FENV)
+		return true;
+#elif defined(CCMATH_HAS_SIMD_ROUNDING_PROBE)
+		return simd::rounds_to_nearest();
+#elif defined(CCMATH_HAS_SIMD_SSE2) && CCM_HAS_BUILTIN(__builtin_flt_rounds) && !defined(_WIN32)
+		return __builtin_flt_rounds() == 1;
+#else
+		return internal::rt_get_rounding_mode() == CCM_FE_TONEAREST;
+#endif
+	}
+
+	[[nodiscard]] constexpr bool rounding_mode_is_round_to_zero() noexcept
+	{
+		return get_rounding_mode() == CCM_FE_TOWARDZERO;
 	}
 
 } // namespace ccm::_internal::support::fenv

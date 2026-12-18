@@ -33,6 +33,9 @@ TEST(PowlPlatform, StdPowRegressionCorpus)
 	{
 		for (long double exponent : exponents)
 		{
+#ifdef CCM_CONFIG_DETERMINISTIC
+			const long double expected = std::pow(static_cast<double>(base), static_cast<double>(exponent));
+#else
 			if (!ccm::_internal::config::reduced_precision_powl_fallback_enabled())
 			{
 				const auto path = ccm::test::oracle::classify_powl_gen_path(base, exponent);
@@ -43,10 +46,12 @@ TEST(PowlPlatform, StdPowRegressionCorpus)
 			}
 
 			const long double expected = std::pow(base, exponent);
+#endif
 			if (std::isnan(expected))
 			{
 				continue;
 			}
+
 			EXPECT_EQ(ccm::powl(base, exponent), expected);
 		}
 	}

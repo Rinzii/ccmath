@@ -12,20 +12,22 @@
 
 #pragma once
 
+#include "../../predef/optimization.hpp" // IWYU pragma: keep
 #include "../../predef/unlikely.hpp"
 #include "../../support/bits.hpp"
 #include "../../support/fenv/fenv_support.hpp"
 #include "../../support/fenv/host_fenv.hpp"
 #include "../../support/fp/fp_bits.hpp"
-#include "../../support/fp/nearest_integer.hpp"
 #include "../../support/fp/range_result.hpp"
+#include "../../support/is_constant_evaluated.hpp"
 #include "../../support/multiply_add.hpp"
+#include "../../types/sign.hpp"
 #include "sincos_double_impl.hpp"
 #include "sincos_float_data.hpp"
 #include "sincos_payne_hanek.hpp"
 
 #include <cerrno>
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::impl
@@ -88,8 +90,8 @@ namespace ccm::_internal::impl
 				k = sincos_ph::payne_hanek_reduce(static_cast<double>(x), reduced);
 			}
 
-			const float sin_k = data::SIN_K_PI_OVER_8[k & 15];
-			const float cos_k = data::SIN_K_PI_OVER_8[(k + 4) & 15];
+			const float sin_k = data::SIN_K_PI_OVER_8[k];
+			const float cos_k = data::SIN_K_PI_OVER_8[k + 4];
 
 			// sin(y) = y + y^3 p1(y^2) and cos(y) = 1 + y^2 q1(y^2) on |y| < pi/16, with float-grade
 			// two-term tails (the double kernel uses higher-order polynomials).
@@ -100,18 +102,30 @@ namespace ccm::_internal::impl
 			const float y3	 = y_sq * y;
 			const float s1	 = support::multiply_add(y3, p1, y);
 
-			const double cos_tail = static_cast<double>(y_sq) * q1;
+			const auto reconstruct = [&](auto sine, auto cosine)
+			{
+				const auto cos_tail = static_cast<decltype(sine)>(y_sq) * q1;
 
-			// The cos tail is in the else so it is discarded for the sin instantiation rather than
-			// left as unreachable code, which MSVC rejects under /W4 (C4702).
-			if constexpr (IsSin)
+				// The cos tail is in the else so it is discarded for the sin instantiation rather than
+				// left as unreachable code, which MSVC rejects under /W4 (C4702).
+				if constexpr (IsSin)
+				{
+					return static_cast<float>(sine * cos_tail + (cosine * s1 + sine));
+				}
+				else
+				{
+					return static_cast<float>(cosine * cos_tail + (cosine - sine * s1));
+				}
+			};
+
+#ifdef CCM_MATH_HAS_INTERMEDIATE_COMP_IN_FLOAT
+			if (!support::is_constant_evaluated())
 			{
-				return static_cast<float>(static_cast<double>(sin_k) * cos_tail + (static_cast<double>(cos_k) * s1 + sin_k));
+				return reconstruct(sin_k, cos_k);
 			}
-			else
-			{
-				return static_cast<float>(static_cast<double>(cos_k) * cos_tail + (cos_k - static_cast<double>(sin_k) * s1));
-			}
+#endif
+
+			return reconstruct(static_cast<double>(sin_k), static_cast<double>(cos_k));
 		}
 
 	} // namespace sincos_float_detail

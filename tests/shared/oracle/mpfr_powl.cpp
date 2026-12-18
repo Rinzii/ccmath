@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cfenv>
+#include <cstdint>
 #include <fstream>
 #include <iostream>
 #include <random>

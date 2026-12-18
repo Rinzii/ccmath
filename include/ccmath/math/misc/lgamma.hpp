@@ -17,7 +17,6 @@
 #pragma once
 
 #include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__lgamma/builtin.hpp"
 #include "__lgamma/lgamma_impl.hpp"
 #include "__lgamma/policy.hpp"
 
@@ -48,18 +47,10 @@ namespace ccm
 		{
 			return _internal::lgamma_float(num);
 		}
-
-		if constexpr (std::is_same_v<T, double>)
+		else
 		{
-			return _internal::lgamma_double(num);
+			return static_cast<T>(_internal::lgamma_double(static_cast<double>(num)));
 		}
-
-		if constexpr (std::is_same_v<T, long double>)
-		{
-			return static_cast<long double>(_internal::lgamma_double(static_cast<double>(num)));
-		}
-
-		return static_cast<T>(_internal::lgamma_double(static_cast<double>(num)));
 	}
 
 	/**

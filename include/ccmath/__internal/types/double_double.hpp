@@ -11,8 +11,9 @@
 #pragma once
 
 #include "../../math/basic/__fma/builtin.hpp"
-#include "../predef/has_builtin.hpp"
-#include "../support/bits.hpp"
+#include "../predef/has_builtin.hpp" // IWYU pragma: keep
+#include "../support/bit_cast.hpp"
+#include "../support/fenv/host_fenv.hpp"
 #include "../support/fenv/rounding_mode.hpp"
 #include "../support/fp/fma.hpp"
 #include "../support/is_constant_evaluated.hpp"
@@ -96,6 +97,7 @@ namespace ccm::_internal::types
 	[[nodiscard]] constexpr double fma_round_to_odd(double x, double y, double z)
 	{
 		const DoubleDouble u = dekker_mult(x, y);
+
 		// With only one nonzero error term, the final addition already rounds once.
 		if (u.lo == 0.0)
 		{
@@ -219,7 +221,7 @@ namespace ccm::_internal::types
 		}
 #if CCM_HAS_BUILTIN(__builtin_fma)
 		return __builtin_fma(x, y, z);
-#elif defined(CCM_HAS_MSVC_ARM64_FMA)
+#elif defined(CCM_HAS_MSVC_FMA)
 		return builtin::fma_rt(x, y, z);
 #else
 		return support::fp::generic_fma(x, y, z);

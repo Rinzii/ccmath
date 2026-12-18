@@ -31,17 +31,17 @@
 
 // Pull in the runtime headers that carried the forward declarations directly, so the guard holds even
 // if the umbrella header stops including one of them.
-#include "ccmath/math/basic/__fmod/policy.hpp"
+#include "ccmath/math/basic/__fmod/policy.hpp" // IWYU pragma: keep
 #include "ccmath/math/basic/__remainder/policy.hpp"
 #include "ccmath/math/expo/__exp2/policy.hpp"
-#include "ccmath/math/expo/__log/policy.hpp"
-#include "ccmath/math/expo/__log10/policy.hpp"
-#include "ccmath/math/expo/__log2/policy.hpp"
+#include "ccmath/math/expo/__log/policy.hpp"   // IWYU pragma: keep
+#include "ccmath/math/expo/__log10/policy.hpp" // IWYU pragma: keep
+#include "ccmath/math/expo/__log2/policy.hpp"  // IWYU pragma: keep
 #include "ccmath/math/misc/__gamma/policy.hpp"
-#include "ccmath/math/misc/__lgamma/policy.hpp"
-#include "ccmath/math/trig/__cos/policy.hpp"
+#include "ccmath/math/misc/__lgamma/policy.hpp" // IWYU pragma: keep
+#include "ccmath/math/trig/__cos/policy.hpp"	// IWYU pragma: keep
 #include "ccmath/math/trig/__sin/policy.hpp"
-#include "ccmath/math/trig/__tan/policy.hpp"
+#include "ccmath/math/trig/__tan/policy.hpp" // IWYU pragma: keep
 
 #include <gtest/gtest.h>
 

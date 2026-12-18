@@ -10,10 +10,12 @@
 
 #include <cfenv>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <type_traits>
+#include <vector>
 
 namespace ccm::test::oracle
 {

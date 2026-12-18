@@ -14,15 +14,19 @@
 #include "../../predef/compiler_suppression/msvc_compiler_suppression.hpp"
 #include "../../predef/unlikely.hpp" // IWYU pragma: keep
 #include "../../support/bits.hpp"
+#include "../../support/fenv/host_fenv.hpp"
+#include "../../support/fenv/rounding_mode.hpp"
 #include "../../support/fp/fp_bits.hpp"
 #include "../../support/fp/range_result.hpp"
+#include "../../support/is_constant_evaluated.hpp"
 #include "../../types/dyadic_float.hpp"
 #include "../../types/fp_types.hpp"
+#include "../../types/sign.hpp"
 #include "exp_data.hpp"
 #include "exp_double_impl.hpp"
 #include "exp_helpers.hpp"
 
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <limits>
 
 // TODO: Replace with more modern implementation.

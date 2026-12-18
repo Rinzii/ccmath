@@ -41,25 +41,22 @@ namespace ccm
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T round(T num) noexcept
 	{
-		if constexpr (_internal::builtin::has_constexpr_round<T>)
+		if (!_internal::support::is_constant_evaluated())
 		{
-			if (_internal::support::is_constant_evaluated())
-			{
-				return _internal::builtin::round_ct(num);
-			}
+			return _internal::rt::round_rt(num);
 		}
 
+		if constexpr (_internal::builtin::has_constexpr_round<T>)
+		{
+			return _internal::builtin::round_ct(num);
+		}
+		else
 		{
 			// If num is NaN, NaN is returned.
 			// If num is ±∞ or ±0, num is returned, unmodified.
 			if (_internal::gen::isinf_gen(num) || num == static_cast<T>(0) || _internal::gen::isnan_gen(num))
 			{
 				return num;
-			}
-
-			if (!_internal::support::is_constant_evaluated())
-			{
-				return _internal::rt::round_rt(num);
 			}
 
 			return _internal::support::fp::directional_round(num, _internal::support::fp::rounding_mode::eToNearestFromZero);

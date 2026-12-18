@@ -12,7 +12,7 @@
 
 #include "../../../__internal/math/accel/system/system_math.hpp"
 
-#if defined(CCM_CONFIG_SYSTEM_MATH)
+#ifdef CCM_CONFIG_SYSTEM_MATH
 
 	#include <type_traits>
 
@@ -24,7 +24,7 @@ namespace ccm::_internal::rt::detail::sys
 	// generic *_rt formula (x - trunc(x / y) * y) loses all precision for large quotients, and the
 	// exact kernel cannot be reached here without pulling the nearest dispatch (and pp) back in.
 	template <typename T>
-	[[nodiscard]] inline T fmod_call(T x, T y)
+	[[nodiscard]] T fmod_call(T x, T y)
 	{
 		if constexpr (std::is_same_v<T, float>)
 		{

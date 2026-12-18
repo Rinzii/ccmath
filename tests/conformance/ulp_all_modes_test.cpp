@@ -50,12 +50,22 @@ TEST(CcmathAllModesUlpTests, Log10Double)
 
 TEST(CcmathAllModesUlpTests, SinDouble)
 {
-	ccm::test::ExpectUlpUnaryOverAllRoundingModes(ccm::test::samples::kAllModesProbeDouble, ccm::sin<double>, static_cast<double (*)(double)>(std::sin));
+	ccm::test::ExpectUlpUnaryOverAllRoundingModes(ccm::test::samples::kAllModesProbeDouble,
+												  ccm::sin<double>,
+												  [](double x)
+												  {
+													  return static_cast<double>(std::sin(static_cast<long double>(x)));
+												  });
 }
 
 TEST(CcmathAllModesUlpTests, CosDouble)
 {
-	ccm::test::ExpectUlpUnaryOverAllRoundingModes(ccm::test::samples::kAllModesProbeDouble, ccm::cos<double>, static_cast<double (*)(double)>(std::cos));
+	ccm::test::ExpectUlpUnaryOverAllRoundingModes(ccm::test::samples::kAllModesProbeDouble,
+												  ccm::cos<double>,
+												  [](double x)
+												  {
+													  return static_cast<double>(std::cos(static_cast<long double>(x)));
+												  });
 }
 
 // [c.math]/1: validates that the double overload preserves the standard C library behavior across active rounding modes.

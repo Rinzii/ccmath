@@ -8,7 +8,7 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
-#include "ccmath/__internal/config/errno_constants.hpp"
+#include "ccmath/__internal/support/is_constant_evaluated.hpp"
 #include "ccmath/math/basic.hpp"
 #include "ccmath/math/compare/isnan.hpp"
 #include "ccmath/math/fmanip.hpp"

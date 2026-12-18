@@ -26,7 +26,7 @@ check_operations(pow "near one"
     "scaled = types::exact_mult(y6, u);"
     "eps = pow_madd(second_order, 0x1p-54, 0x1p-63);"
     "pow_fast_reconstruct(types::exact_add(head.hi, low), eps, sign, accepted)"
-    "is_pow_near_one(base, exp) && (pow_uses_runtime_fma() || support::fenv::get_rounding_mode() == CCM_FE_TONEAREST)")
+    "is_pow_near_one(base, exp) && (pow_uses_runtime_fma() || support::fenv::rounding_mode_is_round_to_nearest())")
 
 check_operations(pow "fast logarithm and error bound"
     "dx_c0 = types::exact_mult(POW_LOG2_COEFFS[0], dx);"
@@ -34,7 +34,7 @@ check_operations(pow "fast logarithm and error bound"
     "y6_log2_x = types::exact_mult(y6, log2_x.hi);"
     "y6_log2_x.lo = pow_madd(y6, log2_x.lo, y6_log2_x.lo);"
     "eps = pow_madd(y6_abs, POW_FAST_ERR_PER_Y6, POW_FAST_ERR_BASE);"
-    "y6_abs < POW_FAST_Y6_LIMIT && (pow_uses_runtime_fma() || support::fenv::get_rounding_mode() == CCM_FE_TONEAREST)"
+    "y6_abs < POW_FAST_Y6_LIMIT && (pow_uses_runtime_fma() || support::fenv::rounding_mode_is_round_to_nearest())"
     "pow_fast_reconstruct(y6_log2_x, eps, sign, accepted)"
     "if constexpr (FastOnly)" "if (dd == 0.0)" "return {};")
 
