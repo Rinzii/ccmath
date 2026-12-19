@@ -2,82 +2,81 @@
 
 Native Linux AArch64 | LLVM Clang 18.1.3 (runtime) | GCC 13.3.0 (initialization) | f9bb0b7b33fb | [GitHub Actions run](https://github.com/Rinzii/ccmath/actions/runs/49209327086/attempts/1)
 
-CCMath generic is our worst-case baseline. The software kernels can still use hardware instructions like FMA.
+We use CCMath's generic implementation as the baseline for each function. It can still use instructions such as FMA, though it doesn't call the corresponding compiler builtin.
 
 ## Index
 
 [Methodology](#methodology) | [Runtime](#runtime) | [Input mixes](#input-mixes) | [Detailed workloads](#detailed-workloads) | [Compile-time initialization](#compile-time-initialization) | [MPFR accuracy](#mpfr-accuracy)
 
-| Function | Runtime | Input mixes | Individual workloads | Compile-time initialization | MPFR accuracy |
-| --- | --- | --- | --- | --- | --- |
-| cbrt | [Common and hard](#runtime-for-cbrt) | [Input mixes](#cbrt-input-mixes) | [Individual workloads](#cbrt-individual-workloads) | [Common and hard](#compile-time-initialization-for-cbrt) | [Powers and roots](#powers-and-roots) |
-| copysign | [Common](#runtime-for-copysign) | [Input mixes](#copysign-input-mixes) | [Individual workloads](#copysign-individual-workloads) | [Common](#compile-time-initialization-for-copysign) | [Floating-point manipulation](#floating-point-manipulation) |
-| cos | [Common and hard](#runtime-for-cos) | [Input mixes](#cos-input-mixes) | [Individual workloads](#cos-individual-workloads) | [Common and hard](#compile-time-initialization-for-cos) | [Trigonometry](#trigonometry) |
-| exp | [Common and hard](#runtime-for-exp) | [Input mixes](#exp-input-mixes) | [Individual workloads](#exp-individual-workloads) | [Common and hard](#compile-time-initialization-for-exp) | [Exponentials and logarithms](#exponentials-and-logarithms) |
-| exp2 | [Common and hard](#runtime-for-exp2) | [Input mixes](#exp2-input-mixes) | [Individual workloads](#exp2-individual-workloads) | [Common and hard](#compile-time-initialization-for-exp2) | [Exponentials and logarithms](#exponentials-and-logarithms) |
-| expm1 | [Common and hard](#runtime-for-expm1) | [Input mixes](#expm1-input-mixes) | [Individual workloads](#expm1-individual-workloads) | [Common and hard](#compile-time-initialization-for-expm1) | [Exponentials and logarithms](#exponentials-and-logarithms) |
-| floor | [Common](#runtime-for-floor) | [Input mixes](#floor-input-mixes) | [Individual workloads](#floor-individual-workloads) | [Common](#compile-time-initialization-for-floor) | [Rounding](#rounding) |
-| fmod | [Common](#runtime-for-fmod) | [Input mixes](#fmod-input-mixes) | [Individual workloads](#fmod-individual-workloads) | [Common](#compile-time-initialization-for-fmod) | [Basic operations](#basic-operations) |
-| hypot | [Common and hard](#runtime-for-hypot) | [Input mixes](#hypot-input-mixes) | [Individual workloads](#hypot-individual-workloads) | [Common and hard](#compile-time-initialization-for-hypot) | [Powers and roots](#powers-and-roots) |
-| log | [Common and hard](#runtime-for-log) | [Input mixes](#log-input-mixes) | [Individual workloads](#log-individual-workloads) | [Common and hard](#compile-time-initialization-for-log) | [Exponentials and logarithms](#exponentials-and-logarithms) |
-| log10 | [Common and hard](#runtime-for-log10) | [Input mixes](#log10-input-mixes) | [Individual workloads](#log10-individual-workloads) | [Common and hard](#compile-time-initialization-for-log10) | [Exponentials and logarithms](#exponentials-and-logarithms) |
-| log1p | [Common and hard](#runtime-for-log1p) | [Input mixes](#log1p-input-mixes) | [Individual workloads](#log1p-individual-workloads) | [Common and hard](#compile-time-initialization-for-log1p) | [Exponentials and logarithms](#exponentials-and-logarithms) |
-| log2 | [Common and hard](#runtime-for-log2) | [Input mixes](#log2-input-mixes) | [Individual workloads](#log2-individual-workloads) | [Common and hard](#compile-time-initialization-for-log2) | [Exponentials and logarithms](#exponentials-and-logarithms) |
-| logb | [Common](#runtime-for-logb) | [Input mixes](#logb-input-mixes) | [Individual workloads](#logb-individual-workloads) | [Common](#compile-time-initialization-for-logb) | - |
-| pow | [Common and hard](#runtime-for-pow) | [Mixes, squares and roots](#pow-input-mixes) | [Individual workloads](#pow-individual-workloads) | [Common and hard](#compile-time-initialization-for-pow) | [Powers and roots](#powers-and-roots) |
-| sin | [Common and hard](#runtime-for-sin) | [Input mixes](#sin-input-mixes) | [Individual workloads](#sin-individual-workloads) | [Common and hard](#compile-time-initialization-for-sin) | [Trigonometry](#trigonometry) |
-| sqrt | [Common and hard](#runtime-for-sqrt) | [Input mixes](#sqrt-input-mixes) | [Individual workloads](#sqrt-individual-workloads) | [Common and hard](#compile-time-initialization-for-sqrt) | [Powers and roots](#powers-and-roots) |
-| tan | [Common and hard](#runtime-for-tan) | [Input mixes](#tan-input-mixes) | [Individual workloads](#tan-individual-workloads) | [Common and hard](#compile-time-initialization-for-tan) | [Trigonometry](#trigonometry) |
-| trunc | [Common](#runtime-for-trunc) | [Input mixes](#trunc-input-mixes) | [Individual workloads](#trunc-individual-workloads) | [Common](#compile-time-initialization-for-trunc) | [Rounding](#rounding) |
+| Function | Runtime                               | Input mixes                                  | Individual workloads                                   | Compile-time initialization                               | MPFR accuracy                                               |
+|----------|---------------------------------------|----------------------------------------------|--------------------------------------------------------|-----------------------------------------------------------|-------------------------------------------------------------|
+| cbrt     | [Common and hard](#runtime-for-cbrt)  | [Input mixes](#cbrt-input-mixes)             | [Individual workloads](#cbrt-individual-workloads)     | [Common and hard](#compile-time-initialization-for-cbrt)  | [Powers and roots](#powers-and-roots)                       |
+| copysign | [Common](#runtime-for-copysign)       | [Input mixes](#copysign-input-mixes)         | [Individual workloads](#copysign-individual-workloads) | [Common](#compile-time-initialization-for-copysign)       | [Floating-point manipulation](#floating-point-manipulation) |
+| cos      | [Common and hard](#runtime-for-cos)   | [Input mixes](#cos-input-mixes)              | [Individual workloads](#cos-individual-workloads)      | [Common and hard](#compile-time-initialization-for-cos)   | [Trigonometry](#trigonometry)                               |
+| exp      | [Common and hard](#runtime-for-exp)   | [Input mixes](#exp-input-mixes)              | [Individual workloads](#exp-individual-workloads)      | [Common and hard](#compile-time-initialization-for-exp)   | [Exponentials and logarithms](#exponentials-and-logarithms) |
+| exp2     | [Common and hard](#runtime-for-exp2)  | [Input mixes](#exp2-input-mixes)             | [Individual workloads](#exp2-individual-workloads)     | [Common and hard](#compile-time-initialization-for-exp2)  | [Exponentials and logarithms](#exponentials-and-logarithms) |
+| expm1    | [Common and hard](#runtime-for-expm1) | [Input mixes](#expm1-input-mixes)            | [Individual workloads](#expm1-individual-workloads)    | [Common and hard](#compile-time-initialization-for-expm1) | [Exponentials and logarithms](#exponentials-and-logarithms) |
+| floor    | [Common](#runtime-for-floor)          | [Input mixes](#floor-input-mixes)            | [Individual workloads](#floor-individual-workloads)    | [Common](#compile-time-initialization-for-floor)          | [Rounding](#rounding)                                       |
+| fmod     | [Common](#runtime-for-fmod)           | [Input mixes](#fmod-input-mixes)             | [Individual workloads](#fmod-individual-workloads)     | [Common](#compile-time-initialization-for-fmod)           | [Basic operations](#basic-operations)                       |
+| hypot    | [Common and hard](#runtime-for-hypot) | [Input mixes](#hypot-input-mixes)            | [Individual workloads](#hypot-individual-workloads)    | [Common and hard](#compile-time-initialization-for-hypot) | [Powers and roots](#powers-and-roots)                       |
+| log      | [Common and hard](#runtime-for-log)   | [Input mixes](#log-input-mixes)              | [Individual workloads](#log-individual-workloads)      | [Common and hard](#compile-time-initialization-for-log)   | [Exponentials and logarithms](#exponentials-and-logarithms) |
+| log10    | [Common and hard](#runtime-for-log10) | [Input mixes](#log10-input-mixes)            | [Individual workloads](#log10-individual-workloads)    | [Common and hard](#compile-time-initialization-for-log10) | [Exponentials and logarithms](#exponentials-and-logarithms) |
+| log1p    | [Common and hard](#runtime-for-log1p) | [Input mixes](#log1p-input-mixes)            | [Individual workloads](#log1p-individual-workloads)    | [Common and hard](#compile-time-initialization-for-log1p) | [Exponentials and logarithms](#exponentials-and-logarithms) |
+| log2     | [Common and hard](#runtime-for-log2)  | [Input mixes](#log2-input-mixes)             | [Individual workloads](#log2-individual-workloads)     | [Common and hard](#compile-time-initialization-for-log2)  | [Exponentials and logarithms](#exponentials-and-logarithms) |
+| logb     | [Common](#runtime-for-logb)           | [Input mixes](#logb-input-mixes)             | [Individual workloads](#logb-individual-workloads)     | [Common](#compile-time-initialization-for-logb)           | -                                                           |
+| pow      | [Common and hard](#runtime-for-pow)   | [Mixes, squares and roots](#pow-input-mixes) | [Individual workloads](#pow-individual-workloads)      | [Common and hard](#compile-time-initialization-for-pow)   | [Powers and roots](#powers-and-roots)                       |
+| sin      | [Common and hard](#runtime-for-sin)   | [Input mixes](#sin-input-mixes)              | [Individual workloads](#sin-individual-workloads)      | [Common and hard](#compile-time-initialization-for-sin)   | [Trigonometry](#trigonometry)                               |
+| sqrt     | [Common and hard](#runtime-for-sqrt)  | [Input mixes](#sqrt-input-mixes)             | [Individual workloads](#sqrt-individual-workloads)     | [Common and hard](#compile-time-initialization-for-sqrt)  | [Powers and roots](#powers-and-roots)                       |
+| tan      | [Common and hard](#runtime-for-tan)   | [Input mixes](#tan-input-mixes)              | [Individual workloads](#tan-individual-workloads)      | [Common and hard](#compile-time-initialization-for-tan)   | [Trigonometry](#trigonometry)                               |
+| trunc    | [Common](#runtime-for-trunc)          | [Input mixes](#trunc-input-mixes)            | [Individual workloads](#trunc-individual-workloads)    | [Common](#compile-time-initialization-for-trunc)          | [Rounding](#rounding)                                       |
 
 ## Methodology
 
 **Inputs**
 
-For each overload, we give every library the same 4,096 inputs per set.
-Common inputs sample each range uniformly. Hard inputs stress cases like large angles for sin and subnormals for sqrt.
+For each overload, we give every library the same inputs.
+We sample the common inputs uniformly. For the hard inputs, we include cases such as large angles for sin and subnormal values for sqrt.
 
 <details><summary>Input seeds</summary>
 
-We seed Python Random with the first 8 bytes of the overload name's SHA-256 hash (little-endian). For hard cases we append _hard first.
-The common sets for abs, fdim, fma, sqrt and trunc use seeds 2026120500 through 2026120504 in that order.
+To reproduce a set of inputs, look up the seed for that overload and workload in corpus.json.
+You can also see [how we generate the inputs](https://github.com/Rinzii/ccmath/blob/f9bb0b7b33fb82cff86fb2d66750bb769d8b0fd6/benchmarks/src/standard/prepare_corpus.py).
 
 </details>
 
 **Runtime**
 
-We load the inputs up front. Google Benchmark targets a 10 ms warmup and nine 50 ms runs in random order.
-Bars show mean wall time. Whiskers show one sample standard deviation.
-Ratios use CCMath generic from the same batch.
-The overview shows nanoseconds per batch and the function charts show nanoseconds per call.
-We run GCEM in a separate batch.
+We load the inputs before timing each function. After warmup, we time the functions in random order.
+The bars show mean wall time and the whiskers extend one sample standard deviation on either side of the mean.
+We calculate each ratio using the generic CCMath result from the same batch. We time GCEM in a separate batch.
+The overview shows nanoseconds per batch while the individual charts show nanoseconds per call.
 
 **Paired workloads**
 
 GitHub runner | Native Linux AArch64 | clang 18.1.3 | CPU implementer 0x41 CPU part 0xd49 CPU revision 0
 
-We run 288 rounds with identical inputs and warmups, at least 262,144 calls per batch. We rotate through every call order equally across 12 datasets.
-We show median ns per call and 95% intervals from 10,000 paired bootstrap samples. Percentages compare CCMath's time to each library's median. Gray means the interval includes zero.
+We use the same inputs and warmups for each library and give each call order equal weight.
+We report the median time per call and estimate confidence intervals from paired bootstrap samples. Percentages compare CCMath's median time with each library's median. We use gray when the change rounds to zero or its confidence interval includes zero.
 
-Arm Optimized Routines has no matching double implementation for cbrt, copysign, cos, expm1, floor, fmod, hypot, log10, log1p, logb, sin, sqrt, tan, trunc.
+This run did not include a double implementation from Arm Optimized Routines for cbrt, copysign, cos, expm1, floor, fmod, hypot, log10, log1p, logb, sin, sqrt, tan, trunc.
 
 ### Input mixes
 
-- Except for pow, we mix the four common workloads equally. In chart order, the 2% mix uses 98%, 1%, 1%, and 0%. Grouped and shuffled use the same inputs split 50%, 25%, 25%, and 0%.
-- For pow, we load exponents at runtime. The repository mix weights all four workloads equally. The noninteger mix uses 50% ordinary inputs, 25% wide-range inputs and 25% large exponents. The 2% mix uses 98% ordinary powers, 1% squares and 1% square roots. Grouped and shuffled use the same 50% ordinary powers, 25% squares, and 25% square roots.
-- For the hard mix, we shuffle all inputs from the four hard workloads.
+- For functions other than pow, the **Common mix** gives each common workload equal weight. The [alternate mix](https://github.com/Rinzii/ccmath/blob/f9bb0b7b33fb82cff86fb2d66750bb769d8b0fd6/benchmarks/campaign/paired_profiles.py) favors the first workload in the chart. The grouped and shuffled controls use the same inputs in different orders.
+- For [pow](https://github.com/Rinzii/ccmath/blob/f9bb0b7b33fb82cff86fb2d66750bb769d8b0fd6/benchmarks/campaign/pow_inputs.py), we load the exponents at runtime. The **Repository mix** combines the inputs from our standard pow benchmarks. The **Noninteger mix** includes ordinary inputs, a wider range of bases and large exponents. We also vary how often we square the base or take its square root.
+- For the hard mix, we combine the hard inputs and shuffle them.
 
 **Constant initialization**
 
-GCC builtins support 62 of 68 cases. Each case requires all 64 inputs to compile as constant expressions.
-We use identical flags. The control omits the math calls.
-Common literals are evenly spaced. Hard cases use fixed patterns or Python Random seeded by overload and index.
-After one warmup, we time seven builds and reverse the order each round.
+We include a library in a [compile-time comparison](https://github.com/Rinzii/ccmath/blob/f9bb0b7b33fb82cff86fb2d66750bb769d8b0fd6/benchmarks/campaign/compile_bench.py) only if every input in that case compiles as a constant expression.
+We use the same compiler flags for all builds, including the control that omits the math calls.
+We space the common inputs evenly. For hard inputs, we use fixed patterns or seed Python's Random with the overload and index.
+After warmup, we reverse the build order each round.
 
 **Accuracy**
 
-We increase MPFR precision until both bounds round to the same value in the result type (nearest-even).
-We report P99 and max ULP error for finite results and count nonfinite mismatches separately.
+We round to nearest with ties to even. We increase MPFR's precision until both bounds round to the same value in the result type.
+For finite results, we report the 99th percentile and maximum error in ULP. We count disagreements on nonfinite results separately.
 
 ## Runtime
 

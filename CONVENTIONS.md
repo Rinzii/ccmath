@@ -2,17 +2,15 @@
 
 ## Making changes
 
-Keep related code together across the library, tests, tools, and documentation. Give each decision one home.
-Use the same names for the same concepts. A contributor should be able to [add a file](CONTRIBUTING.md#adding-files)
-by following a neighboring example without tracking down lists of filenames.
-
-Choose defaults that work for the common case. Keep platform exceptions next to the code that needs them.
-When a command fails, name the file or setting to fix.
+If you're [adding a function](CONTRIBUTING.md#adding-files), follow the naming conventions and layout of the other functions in that family.
+The same goes for tests, tools, and documentation.
 
 ## Project layout
 
-Standard math functions live in `ccm`. Group their headers by family and keep code specific to one function beside its public header.
-Non-standard extension functions belong in [`ccm::ext`](include/ccmath/ext).
+Put standard math functions in the ccm namespace and [extensions](include/ccmath/ext) in `ccm::ext`.
+Group the headers by family. If only one function needs a helper or a platform-specific workaround, keep it next to that function's header.
+
+Here's how we organize the headers for sin.
 
 ```text
 include/ccmath/
@@ -22,65 +20,73 @@ include/ccmath/
   math/trig/__sin/    private sine implementation
 ```
 
-Put shared code under [`__internal/`](include/ccmath/__internal). Use `ccm::_internal` for implementation details.
+If several functions use the same helper, put it under [__internal](include/ccmath/__internal) in the ccm::_internal namespace.
+For example, sin and cos share the [range reduction code](include/ccmath/__internal/math/trig/sincos_double_impl.hpp).
 
-| Folder                                          | What belongs there                                                                                                                                                       |
-|-------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`config/`](include/ccmath/__internal/config)   | Compiler and target configuration, including CPU features and the format of `long double`.                                                                               |
-| [`math/`](include/ccmath/__internal/math)       | Shared math kernels, lookup tables, and dispatch code. For example, sine and cosine share [range reduction](include/ccmath/__internal/math/trig/sincos_double_impl.hpp). |
-| [`predef/`](include/ccmath/__internal/predef)   | Macros that wrap compiler-specific features such as attributes, builtin checks, and branch hints.                                                                        |
-| [`support/`](include/ccmath/__internal/support) | Common operations such as polynomial evaluation. `fp/` contains `FPBits` and floating-point arithmetic. `fenv/` handles rounding modes and exception flags.              |
-| [`types/`](include/ccmath/__internal/types)     | Internal numeric types such as `BigInt` and `DoubleDouble`.                                                                                                              |
+| Folder                                       | What to put there                                                                                                                                                                                           |
+|----------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [config](include/ccmath/__internal/config)   | Compiler and target settings, including CPU features and the format of long double.                                                                                                                         |
+| [math](include/ccmath/__internal/math)       | Shared math kernels, lookup tables, and dispatch code.                                                                                                                                                      |
+| [predef](include/ccmath/__internal/predef)   | Macros for compiler attributes, builtin checks, and branch hints.                                                                                                                                           |
+| [support](include/ccmath/__internal/support) | Common operations such as polynomial evaluation, [floating-point arithmetic](include/ccmath/__internal/support/fp), and [access to the floating-point environment](include/ccmath/__internal/support/fenv). |
+| [types](include/ccmath/__internal/types)     | Internal numeric types such as BigInt and DoubleDouble.                                                                                                                                                     |
 
 ## Dispatch
 
-Handle the argument conversions required by `<cmath>` in the public overload. If a function needs a different implementation during constant evaluation, select
-it with our C++17 [`is_constant_evaluated()`](include/ccmath/__internal/support/is_constant_evaluated.hpp) helper.
+In the public overload, handle any argument conversions required by cmath.
+If you need a separate implementation for constant evaluation, use our C++17 [is_constant_evaluated()](include/ccmath/__internal/support/is_constant_evaluated.hpp) helper to select it.
 
 ## Errors and rounding
 
-Follow IEEE 754 and C Annex F for NaN propagation, signed zero, and infinities. For implementation-defined results, follow the compiler you're building with.
-Report domain, pole, and range errors through [`set_errno_if_required` and `raise_except_if_required`](include/ccmath/__internal/support/fenv/fenv_support.hpp).
-These helpers honor the build's `errno` and floating-point exception settings.
+Follow IEEE 754 and Annex F of the C standard for NaN propagation, signed zero, and infinities.
+If the result is implementation-defined, follow the behavior of the compiler you're using.
 
-Leave the caller's rounding mode in effect. Do not call `fesetround` inside a kernel or use `#pragma STDC FENV_ACCESS`.
-If a function doesn't yet round correctly in all four IEEE
-modes, [document its supported modes and tested error bound](CONTRIBUTING.md#accuracy-and-rounding-goals).
+When reporting domain, pole, or range errors, use [set_errno_if_required and raise_except_if_required](include/ccmath/__internal/support/fenv/fenv_support.hpp).
 
-Library headers use [`CCM_FE_*`](include/ccmath/__internal/support/fenv/host_fenv.hpp) for rounding modes and exception flags so they compile with `fenv`
-disabled. Tests can use `FE_*`.
+Leave the caller's rounding mode in effect. Don't call fesetround in a kernel or use `#pragma STDC FENV_ACCESS`.
+If your function doesn't yet round correctly in all four modes, please [document the modes you support and the error bound you've tested](CONTRIBUTING.md#accuracy-and-rounding-goals).
+
+In library headers, use the [CCM_FE_* macros](include/ccmath/__internal/support/fenv/host_fenv.hpp) for rounding modes and exception flags.
+These macros also work when fenv is disabled. In tests, you can use the `FE_*` macros directly.
 
 ## Headers and C++
 
-Include CCMath headers using quoted paths relative to the current header, followed by standard headers in angle brackets.
-Keep the Apache-2.0 WITH LLVM-exception SPDX block and pragma once at the top of each header. Do not include the standard cmath header in library headers.
+Start each header with the Apache-2.0 WITH LLVM-exception SPDX block followed by `#pragma once`.
+Include other CCMath headers first, using quoted paths relative to the current header.
+Then include standard headers in angle brackets. Don't include the standard cmath header in library headers.
 
-Guard newer language features so the headers still compile as C++17. Mark internal helpers and accessors `[[nodiscard]]` and omit it on public math functions.
+Guard newer language features so the headers still compile as C++17.
+Use [[nodiscard]] on internal helpers and accessors. Leave it off the public API.
 
-Use named casts for conversions and `bit_cast` for bit patterns. Prefer `enum class`, `using` aliases, brace initialization, and the `_v` and `_t` forms of type
-traits.
+Use named casts for conversions. If you need to copy a bit pattern, use bit_cast.
+We prefer scoped enums, type aliases declared with using, brace initialization, and the `*_v` and `*_t` forms of type traits.
 
 ## Naming and macros
 
-Use `snake_case` for functions, `PascalCase` for types, and `snake_case_t` for aliases. Use `T` for the primary type parameter and descriptive names like
-`Integer` for the others.
+Use snake_case for functions, PascalCase for types, and snake_case_t for aliases.
+For templates, use T for the primary type parameter and descriptive names such as Integer for the others.
 
-Prefix public, version, and compiler configuration macros with `CCMATH_`. Internal macros use `CCM_`, including the `CCM_CONFIG_*` build flags.
+Use `CCMATH_*` for public macros, version numbers, and compiler configuration.
+Use `CCM_*` for internal macros, including the `CCM_CONFIG_*` build flags.
 
 ## Comments
 
-Document public functions with Doxygen's `\brief`, `\param`, `\tparam`, and `\return` commands as needed.
-When a kernel needs a workaround, leave a short comment saying which inputs or compiler behavior require it.
+When documenting a public function, use Doxygen's `\brief`, `\param`, `\tparam`, and `\return` commands as needed.
+If a kernel needs a workaround, leave a short comment explaining which inputs or compiler behavior require it.
 
 ## Build and lint
 
-Keep [the headers](include/ccmath) usable on their own. Define defaults there and expose build options in
-[library.json](packaging/library.json). [Regenerate the build files](CONTRIBUTING.md#library-build-files) after changing an option.
-Before pushing, [build with warnings as errors](CONTRIBUTING.md#build-from-the-command-line) and run the same checks as CI.
+If you add a build option, set its default in the [headers](include/ccmath).
+Then add it to [library.json](packaging/library.json) and [regenerate the build files](CONTRIBUTING.md#library-build-files).
+
+If a build command fails, make sure the error message tells the user which file or setting to check.
+
+Before pushing, [build with warnings treated as errors](CONTRIBUTING.md#build-from-the-command-line) and run the same checks we run in CI.
 
 ```sh
 bash tools/ensure_format.sh
 bash tools/run_clang_tidy.sh
 ```
 
-The [clang-tidy script](tools/run_clang_tidy.sh) uses the ninja-clang-debug preset by default. For another build, pass its compile_commands.json path.
+The [clang-tidy script](tools/run_clang_tidy.sh) uses the ninja-clang-debug preset by default.
+To check another build, pass the path to its `compile_commands.json` file.

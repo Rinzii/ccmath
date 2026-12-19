@@ -16,7 +16,7 @@ from matplotlib.ticker import FuncFormatter, MaxNLocator
 
 BASELINE = "CCMath public API"
 GENERIC = "CCMath generic"
-GENERIC_NOTE = "CCMath generic is our worst-case baseline. The software kernels can still use hardware instructions like FMA."
+GENERIC_NOTE = "We use CCMath's generic implementation as the baseline for each function. It can still use instructions such as FMA, though it doesn't call the corresponding compiler builtin."
 BUILTIN = "CCMath compiler builtin"
 GCC_BUILTIN = "GCC builtin"
 CONTROL = "No-math control"
