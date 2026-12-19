@@ -1,52 +1,47 @@
 # ULP status
 
-ccmath aims for correctly rounded results in all four IEEE 754 rounding modes for every function.
-The tables below give errors in ULP. For the modes each function handles at runtime, see [Rounding status](ROUNDING_STATUS.md).
+We report the [error for each function](#accuracy-by-function) in units in the last place (ULP).
+You can also check [which rounding modes we test](ROUNDING_STATUS.md).
 
 ## How to read this
 
-| Class                   | Meaning                                                                                                                                                    |
-|-------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Exact                   | Produces the exact representable result, so 0 ULP in all four modes by construction. The nearest-integer, sign, and scaling families are here.             |
-| Correctly rounded       | Returns the exact result rounded once to the destination type in the active mode. |
-| Bounded                 | Measured to be within a small number of ULP of the correctly rounded value. Correct rounding is the goal, and these functions are not there yet.           |
-| Not a rounding function | Returns a bool, an int, or a classification, so ULP does not apply. The comparison family is here.                                                         |
-| Not implemented         | The header exists but there is no implementation yet. The hyperbolic and special-function families are here.                                               |
+| Class                   | What it means                                              |
+|-------------------------|------------------------------------------------------------|
+| Exact                   | We expect an exact result when the value is representable. |
+| Correctly rounded       | We aim to round the exact result once in the active mode.  |
+| Bounded                 | We report the error over the inputs we tested.             |
+| Not a rounding function | ULP doesn't apply to the result.                           |
+| Not implemented         | See the [function list](STATUS.md) for what's left to do.  |
 
-For exact results within the finite range, rounding to nearest introduces at most 0.5 ULP of error. Directed modes can exceed that bound.
-[IEEE 754](https://standards.ieee.org/ieee/754/6210/) specifies correct rounding for sqrt and a single rounding of the exact multiply-add for fma.
-The [all-mode FMA campaign](../tests/shared/oracle/mpfr_fma_common.hpp) checks the tested inputs against MPFR.
+For each input, we measure the distance between the result and its [expected value](../tests/shared/oracle/README.md#reading-the-results).
+**Max ULP** is the largest distance we measured and **Avg ULP** is the average over the same inputs.
+We [check zeros, infinities, and NaNs separately](../tests/shared/oracle/mpfr_unary_common.hpp).
+If one of these results is wrong, we count it as a failure and leave it out of both measurements.
 
-The measured rows below use the generic kernel in round-to-nearest. The [MPFR harness](../tests/shared/oracle/mpfr_unary.cpp)
-selects it with --impl=gen. Use --impl=public to measure the public function or --impl=libm for the system math library.
-For example, [exp_gen](../include/ccmath/math/expo/__exp/kernel.hpp) selects the implementation for each type.
-The public [exp](../include/ccmath/math/expo/exp.hpp) uses a separate [runtime policy](../include/ccmath/math/expo/__exp/policy.hpp)
-that can select a builtin in round-to-nearest.
+You can [test the public function or the generic implementation](../tests/shared/oracle/README.md#measuring-ulp-error).
+The results can differ if the public function calls a compiler builtin.
 
-Max ULP is the largest observed distance between a scored kernel result and the reference. The harness computes the reference
-with MPFR at high precision and rounds it once to the target type. A maximum of 0 means every scored result matched that value.
+## Updating the tables
 
-The Exponential, Power, Trigonometric and Miscellaneous families split each function into its float, double and long double variant (expf, exp, expl). The rest
-are exact or not implemented at every type so they stay one row each.
+From the repository root, [run the measurements](../tools/measure_ulp.sh) and then regenerate the tables.
 
-The reported unary binary32 campaigns swept the input space exhaustively. The binary32 pow campaign sampled pairs
-of inputs. Binary64 and long double measurements are pending in the tables below.
-
-The Tested kernel column names the implementation for each type. For example, [pow_gen](../include/ccmath/math/power/__pow/kernel.hpp)
-selects a different implementation for float, double, and long double. The [inverse trigonometric kernels](../include/ccmath/__internal/math/trig/inv_trig_impl.hpp)
-provide float and double implementations of asin, acos, and atan. Their generic long double calculations use the double kernels,
-as do those for [tgamma](../include/ccmath/math/misc/gamma.hpp) and [lgamma](../include/ccmath/math/misc/lgamma.hpp).
-
-To refresh the tables, run the sweep and then the generator.
-
-```
+```sh
 tools/measure_ulp.sh --exhaustive-float
+tools/measure_ulp.sh --functions pow
 python3 tools/ulp_status.py
 ```
 
-Function classes and the measured-function list live in tools/ulp_status_registry.json. A function with no completed campaign summary shows up as pending.
+For unary functions, --exhaustive-float checks the full binary32 range. We sample the binary64 inputs.
+For pow, we sample pairs of inputs for both types.
+The [generator](../tools/ulp_status.py) reads the summaries in tests/rigorous/oracle_logs and the [function registry](../tools/ulp_status_registry.json).
 
 ## Accuracy by function
+
+If a table has a **Tested kernel** column, the measurements are for that implementation in round-to-nearest mode.
+A **Max ULP** of 0 means every result we scored matched the reference. We mark missing measurements as **pending**.
+
+In the other tables, a zero is the accuracy goal for that function.
+The rounding mode can still affect [fdim near overflow](../tests/src/math/basic/fdim_test.cpp) and [ldexp and scalbn near the limits of the type](../tests/src/math/fmanip/ldexp_test.cpp).
 
 <!-- BEGIN GENERATED: tools/ulp_status.py -->
 
@@ -231,39 +226,3 @@ Function classes and the measured-function list live in tools/ulp_status_registr
 | lgammal (long double) | Bounded | pending | pending | ccm::_internal::lgamma_double |                                                                                                                     |
 
 <!-- END GENERATED -->
-
-## Scope and caveats
-
-The entries for atan2 and hypot await a binary sweep. The lerp entry needs a ternary sweep. The appendix gives the separate pow campaign results.
-
-Near a zero or a pole, conditioning governs ULP error, not rounding, because a tiny absolute error spans many representable values when the result is near zero
-or very large. Functions with poles or zeros in range, such as tan at its poles and lgamma at its zeros at 1 and 2, can show a large max and average that
-reflect where the corpus landed, not the kernel's typical accuracy.
-
-## Appendix: pow campaign detail
-
-Rigorous oracle quick campaigns (apple aarch64, clang 17, June 7 2026). Not proofs. Max ULP is the
-same in all four IEEE rounding modes on the corpora below.
-
-**Failure columns**
-
-| Column | Meaning |
-|--------|---------|
-| MPFR hard failures | Cases that exceed the campaign 4 ULP ceiling, or disagree with MPFR on NaN, infinity, or signed zero. Within-ceiling results that miss the 0.5 ULP correctly-rounded target are tracked separately and are not counted here. |
-| CORE-MATH bit mismatches | Cases where ccm bits differ from the CORE-MATH cr_* reference in the active rounding mode. This is not a ULP threshold. Cases where a higher-precision cross-check shows ccm is correct and the CORE-MATH oracle is wrong are excluded. |
-
-The [rigorous oracle tests](../tests/rigorous/README.md) write per-case logs to tests/rigorous/oracle_logs/ by default.
-Each entry records the base, exponent, and bit patterns of the actual and expected results.
-
-| Function  | Configuration                               | MPFR cases | MPFR Max ULP | MPFR hard failures | CORE-MATH cases | CORE-MATH Max ULP | CORE-MATH bit mismatches | Notes                                                                             |
-|-----------|---------------------------------------------|------------|--------------|--------------------|-----------------|-------------------|--------------------------|-----------------------------------------------------------------------------------|
-| ccm::pow  | public_default                              | 3132       | 1            | 0                  | 2068            | 1                 | 59                       | MPFR structured binary64 corpus. CORE-MATH finite regular corpus.                 |
-| ccm::pow  | runtime_no_builtin, generic_modeled_domain  | N/a        | N/a          | 0                  | N/a             | N/a               | N/a                      | Configuration-matrix quick campaign, no-builtin build only.                       |
-| ccm::powf | public_default                              | 68036      | 1            | 2                  | 62372           | 1                 | 2050                     | Structured binary32 corpus. Directional modes carry most CORE-MATH mismatches.    |
-| ccm::powf | Reduced domains                             | 6144       | 1            | 0                  | 6144            | 1                 | 396                      | Mantissa/subnormal finite domains. Not evidence for NaN, infinity, or zero cases. |
-| ccm::powl | ld64 alias                                  | 144        | 0            | 0                  | N/a             | N/a               | N/a                      | Double-shaped platform. ld64_conservative corpus.                                 |
-| ccm::powl | ld80 special + bounded int + general finite | N/a        | N/a          | N/a                | N/a             | N/a               | N/a                      | Not exercised on double-shaped platforms.                                         |
-| ccm::powl | ld128 / unknown strict                      | N/a        | N/a          | N/a                | N/a             | N/a               | N/a                      | Detection and NaN policy tests only.                                              |
-| ccm::powl | reduced-precision fallback                  | N/a        | N/a          | N/a                | N/a             | N/a               | N/a                      | Only when CCMATH_ENABLE_REDUCED_PRECISION_POWL=ON.                                |
-
-> Last Updated: June 17, 2026

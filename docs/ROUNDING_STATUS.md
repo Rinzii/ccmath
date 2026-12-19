@@ -1,91 +1,37 @@
 ## Rounding Status
 
-An x marks an IEEE rounding mode the function handles at runtime. An empty cell means the mode is inapplicable or unimplemented.
+We only list functions whose results can depend on the rounding mode.
+An x means we test that mode at runtime. A blank means we haven't verified test coverage.
 
-| Feature        | FE_TONEAREST? | FE_UPWARD? | FE_DOWNWARD? | FE_TOWARDZERO? | Notes?                                                                                                                                   |
-|----------------|---------------|------------|--------------|----------------|------------------------------------------------------------------------------------------------------------------------------------------|
-| fabs           | x             | x          | x            | x              |                                                                                                                                          |
-| fdim           | x             | x          | x            | x              |                                                                                                                                          |
-| fma            | x             | x          | x            | x              | Native-first on validated AArch64 runtime paths; constexpr follows `CCM_CONSTEXPR_ROUNDING_MODE`; `fmal` remains target-format dependent |
-| (f)max         | x             | x          | x            | x              |                                                                                                                                          |
-| (f)min         | x             | x          | x            | x              |                                                                                                                                          |
-| remainder      | x             | x          | x            | x              |                                                                                                                                          |
-| remquo         | x             | x          | x            | x              |                                                                                                                                          |
-| nan            |               |            |              |                |                                                                                                                                          |
-| fpclassify     |               |            |              |                |                                                                                                                                          |
-| isfinite       |               |            |              |                |                                                                                                                                          |
-| isgreater      |               |            |              |                |                                                                                                                                          |
-| isgreaterequal |               |            |              |                |                                                                                                                                          |
-| isinf          |               |            |              |                |                                                                                                                                          |
-| isless         |               |            |              |                |                                                                                                                                          |
-| islessequal    |               |            |              |                |                                                                                                                                          |
-| islessgreater  |               |            |              |                |                                                                                                                                          |
-| isnan          |               |            |              |                |                                                                                                                                          |
-| isnormal       |               |            |              |                |                                                                                                                                          |
-| isunordered    |               |            |              |                |                                                                                                                                          |
-| signbit        |               |            |              |                |                                                                                                                                          |
-| exp            | x             | x          | x            | x              |                                                                                                                                          |
-| exp2           | x             | x          | x            | x              |                                                                                                                                          |
-| expm1          | x             | x          | x            | x              |                                                                                                                                          |
-| log            | x             | x          | x            | x              |                                                                                                                                          |
-| log1p          | x             | x          | x            | x              |                                                                                                                                          |
-| log2           | x             | x          | x            | x              |                                                                                                                                          |
-| log10          | x             | x          | x            | x              |                                                                                                                                          |
-| copysign       | x             | x          | x            | x              |                                                                                                                                          |
-| frexp          | x             | x          | x            | x              |                                                                                                                                          |
-| ilogb          | x             | x          | x            | x              |                                                                                                                                          |
-| ldexp          | x             | x          | x            | x              |                                                                                                                                          |
-| logb           | x             | x          | x            | x              |                                                                                                                                          |
-| modf           | x             | x          | x            | x              |                                                                                                                                          |
-| nextafter      | x             | x          | x            | x              |                                                                                                                                          |
-| nexttoward     | x             | x          | x            | x              |                                                                                                                                          |
-| scalbn         | x             | x          | x            | x              |                                                                                                                                          |
-| acosh          |               |            |              |                |                                                                                                                                          |
-| asinh          |               |            |              |                |                                                                                                                                          |
-| atanh          |               |            |              |                |                                                                                                                                          |
-| cosh           |               |            |              |                |                                                                                                                                          |
-| sinh           |               |            |              |                |                                                                                                                                          |
-| tanh           |               |            |              |                |                                                                                                                                          |
-| ceil           | x             | x          | x            | x              |                                                                                                                                          |
-| floor          | x             | x          | x            | x              |                                                                                                                                          |
-| nearbyint      | x             | x          | x            | x              |                                                                                                                                          |
-| rint           | x             | x          | x            | x              |                                                                                                                                          |
-| round          | x             | x          | x            | x              |                                                                                                                                          |
-| trunc          | x             | x          | x            | x              |                                                                                                                                          |
-| cbrt           | x             | x          | x            | x              |                                                                                                                                          |
-| hypot          | x             | x          | x            | x              |                                                                                                                                          |
-| pow            | x             | x          | x            | x              | CORE-MATH all-mode campaigns on covered inputs                                                                                           |
-| sqrt           | x             | x          | x            | x              |                                                                                                                                          |
-| assoc_laguerre |               |            |              |                |                                                                                                                                          |
-| assoc_legendre |               |            |              |                |                                                                                                                                          |
-| beta           |               |            |              |                |                                                                                                                                          |
-| comp_ellint_1  |               |            |              |                |                                                                                                                                          |
-| comp_ellint_2  |               |            |              |                |                                                                                                                                          |
-| comp_ellint_3  |               |            |              |                |                                                                                                                                          |
-| cyl_bessel_i   |               |            |              |                |                                                                                                                                          |
-| cyl_bessel_j   |               |            |              |                |                                                                                                                                          |
-| cyl_bessel_k   |               |            |              |                |                                                                                                                                          |
-| cyl_neumann    |               |            |              |                |                                                                                                                                          |
-| ellint_1       |               |            |              |                |                                                                                                                                          |
-| ellint_2       |               |            |              |                |                                                                                                                                          |
-| ellint_3       |               |            |              |                |                                                                                                                                          |
-| expint         |               |            |              |                |                                                                                                                                          |
-| hermite        |               |            |              |                |                                                                                                                                          |
-| laguerre       |               |            |              |                |                                                                                                                                          |
-| legendre       |               |            |              |                |                                                                                                                                          |
-| riemann_zeta   |               |            |              |                |                                                                                                                                          |
-| sph_bessel     |               |            |              |                |                                                                                                                                          |
-| sph_legendre   |               |            |              |                |                                                                                                                                          |
-| sph_neumann    |               |            |              |                |                                                                                                                                          |
-| acos           | x             | x          | x            | x              |                                                                                                                                          |
-| asin           | x             | x          | x            | x              |                                                                                                                                          |
-| atan           | x             | x          | x            | x              |                                                                                                                                          |
-| atan2          | x             | x          | x            | x              |                                                                                                                                          |
-| cos            | x             | x          | x            | x              |                                                                                                                                          |
-| sin            | x             | x          | x            | x              |                                                                                                                                          |
-| tan            | x             | x          | x            | x              |                                                                                                                                          |
-| gamma          | x             | x          | x            | x              |                                                                                                                                          |
-| lerp           | x             | x          | x            | x              |                                                                                                                                          |
-| lgamma         | x             | x          | x            | x              |                                                                                                                                          |
+| Feature   | FE_TONEAREST? | FE_UPWARD? | FE_DOWNWARD? | FE_TOWARDZERO? | Notes?                                                                      |
+|-----------|---------------|------------|--------------|----------------|-----------------------------------------------------------------------------|
+| fdim      | x             | x          | x            | x              | [Overflow](../tests/src/math/basic/fdim_test.cpp)                           |
+| fma       | x             | x          | x            | x              | [Float and double against MPFR](../tests/shared/oracle/mpfr_fma_common.hpp) |
+| exp       | x             | x          | x            | x              | Generic float and double.                                                   |
+| exp2      | x             | x          | x            | x              | Generic double.                                                             |
+| expm1     | x             | x          | x            | x              | Generic double.                                                             |
+| log       | x             | x          | x            | x              | Generic float and double.                                                   |
+| log1p     | x             | x          | x            | x              | Generic double.                                                             |
+| log2      | x             | x          | x            | x              | Generic double.                                                             |
+| log10     | x             | x          | x            | x              | Generic double.                                                             |
+| ldexp     | x             | x          | x            | x              | [Underflow and overflow](../tests/src/math/fmanip/ldexp_test.cpp)           |
+| scalbn    | x             | x          | x            | x              | Includes the shared implementation for scalbln.                             |
+| nearbyint | x             | x          | x            | x              | [Float and double](../tests/conformance/rounding_conformance_test.cpp)      |
+| rint      | x             | x          | x            | x              | Float and double.                                                           |
+| cbrt      | x             | x          | x            | x              | Generic double.                                                             |
+| hypot     |               |            |              |                |                                                                             |
+| pow       | x             | x          | x            | x              | [Float and double against MPFR and CORE-MATH](../tests/rigorous/README.md)  |
+| sqrt      | x             | x          | x            | x              | Generic float and double.                                                   |
+| acos      | x             | x          | x            | x              | Generic double.                                                             |
+| asin      | x             | x          | x            | x              | Generic double.                                                             |
+| atan      | x             | x          | x            | x              | Generic double.                                                             |
+| atan2     |               |            |              |                |                                                                             |
+| cos       | x             | x          | x            | x              | Generic double.                                                             |
+| sin       | x             | x          | x            | x              | Generic float and double.                                                   |
+| tan       | x             | x          | x            | x              | Generic double.                                                             |
+| gamma     | x             | x          | x            | x              | Generic tgamma for float and double.                                        |
+| lerp      |               |            |              |                |                                                                             |
+| lgamma    | x             | x          | x            | x              | Generic float and double.                                                   |
 
-> Last Updated: June 7, 2026
+If you're comparing [measured errors](ULP_STATUS.md#accuracy-by-function), also check [which implementation each test calls](../tests/cmake/OracleCampaignRegistry.cmake).
+For example, our MPFR tests for pow call the public function. Our CORE-MATH tests call the generic implementation with finite, regular inputs.

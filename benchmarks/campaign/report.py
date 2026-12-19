@@ -89,12 +89,13 @@ def render_sections(captures, registration, batch_size, paired, work):
 
     runtime = runtime_section(registration, captures["runtime"])
     if runtime or captures["accuracy"]:
+        commit = (captures["runtime"] or captures["accuracy"])[0]["commit"]
         methods["Inputs"] = [
-            f"For each overload, we give every library the same {batch_size or 4096:,} inputs per set.",
-            "Common inputs sample each range uniformly. Hard inputs stress cases like large angles for sin and subnormals for sqrt.",
+            "For each overload, we give every library the same inputs.",
+            "Common inputs sample each range uniformly. Hard inputs stress cases such as large angles for sin and subnormal inputs for sqrt.",
             "\n<details><summary>Input seeds</summary>\n",
-            "We seed Python Random with the first 8 bytes of the overload name's SHA-256 hash (little-endian). For hard cases we append _hard first.",
-            "The common sets for abs, fdim, fma, sqrt and trunc use seeds 2026120500 through 2026120504 in that order.\n\n</details>",
+            "To reproduce a set of inputs, look up the seed for that overload and workload in corpus.json.",
+            f"You can also see [how we generate the inputs](https://github.com/Rinzii/ccmath/blob/{commit}/benchmarks/src/standard/prepare_corpus.py).\n\n</details>",
         ]
 
     if runtime:
@@ -103,15 +104,15 @@ def render_sections(captures, registration, batch_size, paired, work):
 
         add_timing(summaries, details, index, work, runtime)
         methods["Runtime"] = [
-            "We load the inputs up front. Google Benchmark targets a 10 ms warmup and nine 50 ms runs in random order.",
-            "Bars show mean wall time. Whiskers show one sample standard deviation.",
-            "Ratios use CCMath generic from the same batch.",
+            "We load the inputs before timing each function. After warmup, we time the functions in random order.",
+            "The bars show mean wall time and the whiskers extend one sample standard deviation on either side of the mean.",
+            "We calculate each ratio using CCMath generic from the same batch.",
         ]
 
         if "batchSize" in runtime:
             methods["Runtime"].extend([
-                "The overview shows nanoseconds per batch and the function charts show nanoseconds per call.",
-                "We run GCEM in a separate batch.",
+                "The overview shows nanoseconds per batch. For individual functions, we show nanoseconds per call.",
+                "We time GCEM in a separate batch.",
             ])
 
     if paired:
@@ -127,12 +128,15 @@ def render_sections(captures, registration, batch_size, paired, work):
         initialization = dataset(captures["compile"], rows, metadata, "constant-init", "mean")
         if initialization:
             add_timing(summaries, details, index, work, initialization)
-            supported = sum(report_timing.GCC_BUILTIN in variants for variants in rows.values())
+
+            commit = captures["compile"][0]["commit"]
             methods["Constant initialization"] = [
-                f"GCC builtins support {supported} of {len(rows)} cases. Each case requires all 64 inputs to compile as constant expressions.",
-                "We use identical flags. The control omits the math calls.",
-                "Common literals are evenly spaced. Hard cases use fixed patterns or Python Random seeded by overload and index.",
-                "After one warmup, we time seven builds and reverse the order each round.",
+                "We include a library in a [compile-time comparison]"
+                f"(https://github.com/Rinzii/ccmath/blob/{commit}/benchmarks/campaign/compile_bench.py) "
+                "only if every input in that case compiles as a constant expression.",
+                "We use the same compiler flags for all builds, including the control that omits the math calls.",
+                "We space the common inputs evenly. For hard inputs, we use fixed patterns or seed Python's Random with the overload and index.",
+                "After warmup, we reverse the build order each round.",
             ]
 
     accuracy = captures["accuracy"]
@@ -150,8 +154,8 @@ def render_sections(captures, registration, batch_size, paired, work):
             index["MPFR accuracy"] = entries
             details.extend(heatmaps)
             methods["Accuracy"] = [
-                "We increase MPFR precision until both bounds round to the same value in the result type (nearest-even).",
-                "We report P99 and max ULP error for finite results and count nonfinite mismatches separately.",
+                "We increase MPFR precision until the lower and upper bounds round to the same value in the result type. We round to nearest with ties to even.",
+                "For finite results, we report the 99th percentile and maximum error in ULP. We count disagreements on nonfinite results separately.",
             ]
 
     return summaries, methods, details, index
@@ -265,7 +269,8 @@ def generate(directories, output):
 
         commit, branch, url = identity
         overview = ["# CCMath benchmarks", f"{branch} | {commit[:12]} | [GitHub Actions run]({url})",
-                    "[x64](clang-intel-v1/README.md) | [ARM64](clang-arm64/README.md)", "## Index", function_index(links)]
+                    "You can read the full [x64](clang-intel-v1/README.md) and [ARM64](clang-arm64/README.md) reports or compare individual functions below.",
+                    "## Index", function_index(links)]
         (staged / "README.md").write_text("\n\n".join(overview) + "\n", encoding="utf-8")
         replace_report(staged, output)
 

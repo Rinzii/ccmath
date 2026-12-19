@@ -35,6 +35,12 @@
           - any-glob-to-any-file:
                 - "**/misc/**"
 
+"A: Narrowing":
+    - changed-files:
+          - any-glob-to-any-file:
+                - "**/narrowing/**"
+                - "**/narrowing.hpp"
+
 "A: Nearest":
     - changed-files:
           - any-glob-to-any-file:
