@@ -1,29 +1,28 @@
 name: Feature Request
-description: Propose a new function, behavior, or capability for ccmath
+description: Suggest a new function or feature for CCMath.
 title: '[FEATURE]: '
+type: Feature
 labels: ['T: New Feature', 'S: Untriaged']
 body:
   - type: checkboxes
     attributes:
-      label: Before requesting a feature
+      label: Before you open an issue
       options:
-        - label: I searched existing issues and did not find a duplicate
+        - label: I checked the existing issues and couldn't find a request for this feature.
           required: true
 
   - type: textarea
     id: summary
     attributes:
-      label: Summary
-      description: What new behavior would you like ccmath to support?
+      label: What would you like to see added to CCMath?
     validations:
       required: true
 
   - type: input
     id: function
     attributes:
-      label: Function or area
-      description: The function or family this concerns, if applicable.
-      placeholder: ccm::lgamma, or trig
+      label: Which functions would you like us to add or change?
+      placeholder: ccm::lgamma
     validations:
       required: false
 
@@ -31,21 +30,109 @@ body:
     id: standard
     attributes:
       label: Standard reference
-      description: If this is a standard function, give the relevant C++ standard clause or cppreference page.
+      description: If the function is part of the C or C++ standard, please link to the relevant section or its cppreference page.
     validations:
       required: false
 
   - type: textarea
     id: motivation
     attributes:
-      label: Motivation
-      description: The problem this solves and why it belongs in ccmath.
+      label: What problem would this solve?
+      description: Tell us a bit about how you'd use it in your project.
     validations:
       required: true
 
   - type: textarea
     id: alternatives
     attributes:
-      label: Alternatives considered
+      label: What other approaches have you considered?
     validations:
       required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - Accuracy/ULP
+        - Basic
+        - Build
+        - Compare
+        - Constexpr
+        - Correctly Rounded
+        - Deterministic
+        - Edge Cases
+        - Expo
+        - Fmanip
+        - Hyper
+        - Misc
+        - Narrowing
+        - Nearest
+        - Numeric Proof
+        - Overflow/Underflow
+        - Power
+        - Range Reduction
+        - Rounding Modes
+        - Runtime Kernel
+        - SIMD
+        - Special
+        - Tooling
+        - Trig
+
+  - type: dropdown
+    id: arch
+    attributes:
+      label: Architecture
+      multiple: true
+      options:
+        - AArch64 / ARM
+        - RISC-V
+        - x86
+        - x86-64
+        - Other
+
+  - type: dropdown
+    id: compiler
+    attributes:
+      label: Compiler
+      multiple: true
+      options:
+        - Clang
+        - GCC
+        - MSVC
+        - Other
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      multiple: true
+      options:
+        - Linux
+        - macOS
+        - Windows
+        - Other
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Suggested priority
+      options:
+        - 'P1: Critical'
+        - 'P2: High'
+        - 'P3: Standard'
+        - 'P4: Low'
+        - 'P5: Backlog'
+
+  - type: dropdown
+    id: difficulty
+    attributes:
+      label: Estimated difficulty
+      options:
+        - 'D0: Irrational'
+        - 'D1: Very High'
+        - 'D2: High'
+        - 'D3: Medium'
+        - 'D4: Low'
+        - 'D5: Trivial'

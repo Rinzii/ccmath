@@ -1,23 +1,23 @@
 ## Summary
 
-<!-- Please describe what changed and why. Also link the issue this fixes. -->
+<!-- Tell us what you changed and why. Also link any related issues. If you used AI in a significant way, please describe how you used it here. -->
 
-## How tested
+## How did you test your changes?
 
-<!-- List the presets, compilers, and platforms you ran this on. -->
+<!-- Please include the commands you ran, the compilers you used, and the platforms you tested on. -->
 
-## Numeric changes
+## Numerical changes?
 
-<!-- This section is only for changes that affect results so delete it if yours does not. Your tests should follow https://github.com/Rinzii/ccmath/blob/main/CONTRIBUTING.md#testing-math-changes -->
+<!-- If your changes don't affect numerical results, delete this section. Otherwise, please follow the testing guidelines in https://github.com/Rinzii/ccmath/blob/main/CONTRIBUTING.md#testing-math-changes -->
 
-- The reference you compared against and how we can rerun it:
-- The ULP bound and the rounding modes this covers:
-- Any accuracy or rounding compromises along with their tracking issue:
+- Which reference did you use? How can we reproduce your results?
+- Which rounding modes did you test? For each mode, what was the largest error you measured in ULP?
+- Are there any known issues with accuracy or rounding? If so, please link them here.
 
-## Sollya and Gappa proofs
+## Lean, Gappa, and Sollya proofs?
 
-<!-- Delete this section if you do not have any. Otherwise link each script or proof, say what it certifies, and give the command to rerun it. -->
+<!-- Please link each proof or script, tell us what it establishes, and include the command to rerun it. If this section doesn't apply, delete it. -->
 
-## Citations
+## Citations?
 
-<!-- Delete this section if you do not have any. Otherwise list the papers, derivations, or reference implementations the algorithm is based on. Also give the source of any code you adapted. -->
+<!-- Please cite the papers, derivations, or reference implementations you used. If you adapted any code, also link to the source. If this section doesn't apply, delete it. -->

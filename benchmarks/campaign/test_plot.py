@@ -163,7 +163,7 @@ class PlotTest(unittest.TestCase):
             self.assertFalse((figures / "benchmarks.pdf").exists())
 
             markdown = report.read_text(encoding="utf-8")
-            self.assertIn("CCMath generic is our worst-case baseline.", markdown)
+            self.assertIn("We use CCMath's generic implementation as the baseline for each function.", markdown)
             self.assertNotIn("[Back to top]", markdown)
             index, charts = markdown.split("## Index\n\n")[1].split("\n\n", 1)
             links = index.splitlines()

@@ -1,14 +1,49 @@
 # Oracle campaigns
 
-Register new oracle executables and their CTest cases in the [campaign registry](../../cmake/OracleCampaignRegistry.cmake).
-The [rigorous suite](../../rigorous/README.md) writes logs to rigorous/oracle_logs under the test build directory.
+Our [rigorous tests](../../rigorous/README.md) compare CCMath with independent implementations of the same function.
+The [test configuration](../../cmake/OracleCampaignRegistry.cmake) lists the comparisons we run.
+By default, CTest writes the logs to rigorous/oracle_logs under the test build directory.
 
 ## Measuring ULP error
 
-[mpfr_unary.cpp](mpfr_unary.cpp) compares the selected function and type with a correctly rounded MPFR reference. The default --impl=gen measures the CCMath kernel directly. Select --impl=public for runtime dispatch or --impl=libm for the system math library. The public implementation can depend on the rounding mode, as in the [exp policy](../../../include/ccmath/math/expo/__exp/policy.hpp).
+If you'd like to check a single function, you can also run the [MPFR tests](mpfr_unary.cpp) directly.
+For example, let's check the double overload of exp in round-to-nearest mode.
 
-Use --function and --type to choose the measurement. Binary64 runs sample a function-specific domain. For binary32, --exhaustive sweeps all bit patterns or a range selected by --lo and --hi. Use --exhaustive-range=START:END for an inclusive range of decimal or hexadecimal bit patterns.
+You'll need Ninja and the [dependencies for the MPFR tests](../../rigorous/README.md).
+Run these commands from the repository root.
 
-For sampled runs, --lo and --hi bound the input values. Use --scale=log with --min-exp and --max-exp to sample across binades. Unsuffixed flags apply to all arguments. For pow, --lo0 bounds the base and --min-exp1 bounds the exponent. Use --confine to omit structured edges or --allow-duplicates to skip the default deduplication. The --progress option reports progress, throughput, and ETA to stderr. See the [campaign implementation](mpfr_unary_common.hpp) for the full set of options.
+```sh
+cmake -S tests -B out/oracle -G Ninja -DCMAKE_BUILD_TYPE=Release -DCCMATH_BUILD_RIGOROUS_TESTS=ON -DCCMATH_ENABLE_MPFR_TESTS=ON
+cmake --build out/oracle --target ccmath-rigorous-mpfr-unary
+out/oracle/rigorous/ccmath-rigorous-mpfr-unary --function=exp --type=double --rounding-modes=nearest --count=20000
+```
 
-The run output and summary JSON identify the implementation and count finite scored results at 0, 1, 2, 3, 4, or at least 5 ULP. [measure_ulp.sh](../../../tools/measure_ulp.sh) runs the sweep. [ulp_status.py](../../../tools/ulp_status.py) generates the [ULP status report](../../../docs/ULP_STATUS.md) from the summaries.
+By default, this tests the generic kernel (`--impl=gen`).
+To check the public function at runtime, use `--impl=public`. You can also test your system's math library with `--impl=libm`.
+For some functions, such as [exp](../../../include/ccmath/math/expo/__exp/policy.hpp), the public implementation depends on the rounding mode.
+
+## Choosing the inputs
+
+Each function has a default range for float and double. Use `--lo` and `--hi` to set your own range.
+If you'd like to sample across powers of two, use `--scale=log` with `--min-exp` and `--max-exp`.
+
+By default, these options apply to every argument. To set a range for one argument, append its index, starting at 0.
+For example, with pow, `--lo0` sets the lower bound for the base and `--lo1` sets it for the exponent.
+
+Use `--confine` to skip the usual edge cases or `--allow-duplicates` to keep repeated inputs.
+For longer runs, `--progress` shows the estimated time remaining.
+
+For unary functions, use `--type=float` with `--exhaustive` to check every binary32 input in the selected range.
+You can also specify a range of bit patterns with --exhaustive-range. For example, `--exhaustive-range=0x00000000:0xffffffff` checks every binary32 bit pattern.
+
+## Reading the results
+
+For each input, we compare your result with MPFR and an [independent reference](references.cpp).
+If the references agree, we [use that value](majority.hpp) as the expected result.
+If they disagree, we use the value that matches your result. If neither matches, we count a failure.
+
+The histogram shows how far each finite, nonzero result is from the expected value in ULP.
+We check zeros, infinities, and NaNs separately. Be sure to check hard_failures as well as max_ulp.
+
+You can save the summary with `--log-output=summary.json`.
+If you'd like to update the [ULP tables](../../../docs/ULP_STATUS.md#updating-the-tables), use the measurement script to generate the summaries for each function.

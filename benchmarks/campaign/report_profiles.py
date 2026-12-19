@@ -8,7 +8,7 @@ from shutil import copyfile
 import function_inputs
 import pow_inputs
 import report_timing
-from paired_profiles import BLOCKS, BOOTSTRAP_SAMPLES, DATASETS, MINIMUM_CALLS, MIXES, TARGETS, check_owners, corpora
+from paired_profiles import BLOCKS, BOOTSTRAP_SAMPLES, MINIMUM_CALLS, MIXES, TARGETS, check_owners, corpora
 from paired_profiles import encode_schedule, kernel_order, profile_names, registered_vendor, schedule, selected_functions
 
 
@@ -169,29 +169,32 @@ def render(profiles, output):
                   repetitions=profiles["blocks"], target=profiles["source"])
     notes = [
         f"{source['testbed']} | {source['target']} | {source['compiler']} | {source['cpus'][0]}\n",
-        f"We run {source['blocks']} rounds with identical inputs and warmups, at least {source['minimum_calls']:,} calls per batch. "
-        f"We rotate through every call order equally across {DATASETS} datasets.",
-        f"We show median ns per call and 95% intervals from {source['bootstrap_samples']:,} paired bootstrap samples. "
-        "Percentages compare CCMath's time to each library's median. Gray means the interval includes zero.",
+        "We use the same inputs and warmups for each library and give each call order equal weight.",
+        "We report the median time per call and estimate confidence intervals from paired bootstrap samples. "
+        "Percentages compare CCMath's median time with each library's median. We use gray when the change rounds to zero or its confidence interval includes zero.",
     ]
+
     vendor = report_timing.library_name(TARGETS[profiles["architecture"]][1] + "_libm")
     missing = [op for op, row in profiles["measurements"].items() if row["vendor"] == "none"]
     if missing:
-        notes.append(f"\n{vendor} has no matching double implementation for {', '.join(missing)}.")
+        notes.append(f"\nThis run did not include a double implementation from {vendor} for {', '.join(missing)}.")
 
     notes.append("\n### Input mixes\n")
     if profiles["input_profile"] != "hard":
+        campaign = f"https://github.com/Rinzii/ccmath/blob/{source['commit']}/benchmarks/campaign"
+
         if profiles["measurements"].keys() - {"pow"}:
-            notes.append("- Except for pow, we mix the four common workloads equally. In chart order, the 2% mix uses "
-                         "98%, 1%, 1%, and 0%. Grouped and shuffled use the same inputs split 50%, 25%, 25%, and 0%.")
+            notes.append("- For functions other than pow, the **Common mix** gives each common workload equal weight. "
+                         f"The [alternate mix]({campaign}/paired_profiles.py) favors the first workload in the chart. "
+                         "The grouped and shuffled controls use the same inputs in different orders.")
+
         if "pow" in profiles["measurements"]:
-            notes.append("- For pow, we load exponents at runtime. The repository mix weights all four workloads equally. "
-                         "The noninteger mix uses 50% ordinary inputs, 25% wide-range inputs and 25% large exponents. "
-                         "The 2% mix uses 98% ordinary powers, 1% squares and 1% square roots. "
-                         "Grouped and shuffled use the same 50% ordinary powers, 25% squares, and 25% square roots.")
+            notes.append(f"- For [pow]({campaign}/pow_inputs.py), we load the exponents at runtime. "
+                         "The **Repository mix** combines the inputs from our standard pow benchmarks. The **Noninteger mix** includes ordinary inputs, "
+                         "a wider range of bases and large exponents. We also vary how often we square the base or take its square root.")
 
     if profiles["input_profile"] != "common":
-        notes.append("- For the hard mix, we shuffle all inputs from the four hard workloads.")
+        notes.append("- For the hard mix, we combine the hard inputs and shuffle them.")
 
     index = {}
     sections = ["## Detailed workloads"]

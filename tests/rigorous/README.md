@@ -1,13 +1,32 @@
 # Rigorous tests
 
-Add CCMATH_BUILD_RIGOROUS_TESTS=ON to the [test configuration](../README.md). To include an oracle, enable CCMATH_ENABLE_MPFR_TESTS or
-CCMATH_ENABLE_COREMATH_TESTS and install the corresponding backend. Run the suite from the built test directory.
+The rigorous suite runs conformance tests by default.
+If you're [testing a change to a math function](../../CONTRIBUTING.md#testing-math-changes), also compare your results with an independent reference.
+
+- For exceptional inputs and long double behavior, use MPFR (-DCCMATH_ENABLE_MPFR_TESTS=ON).
+- For regular finite inputs in all four IEEE rounding modes, use CORE-MATH (-DCCMATH_ENABLE_COREMATH_TESTS=ON).
+
+For either option, make sure pkg-config can find GMP and MPFR. CMake can fetch CORE-MATH if you don't have it installed.
+
+## Running the tests
+
+Run these commands from the repository root. To include MPFR or CORE-MATH, add the corresponding option above to the first command.
 
 ```bash
-ctest -C Debug -L rigorous --output-on-failure
+cmake -S tests -B out/tests -DCMAKE_BUILD_TYPE=Release -DCCMATH_BUILD_RIGOROUS_TESTS=ON
+cmake --build out/tests --config Release --parallel --target ccmath-ctest-rigorous
 ```
 
-MPFR campaigns cover exceptional inputs and long double behavior. CORE-MATH campaigns cover regular finite inputs under all four IEEE rounding modes. See
-the [campaign registry](../cmake/OracleCampaignRegistry.cmake) for the cases each test runs.
+Once you've built the tests, you can rerun them with CTest.
 
-Add conformance tests in [tests/conformance](../conformance/). Register special builds and module subsets in [CMakeLists.txt](CMakeLists.txt). See the [oracle guide](../shared/oracle/README.md) and [proof checks](../proofs/README.md) for their workflows.
+```sh
+ctest --test-dir out/tests -C Release -L rigorous --output-on-failure
+```
+
+## Adding a test
+
+Put conformance tests in [tests/conformance](../conformance/).
+If you're testing a subset of a module or need special compiler settings, register the tests in [CMakeLists.txt](CMakeLists.txt).
+
+If you're adding a comparison, [register it with the other reference tests](../cmake/OracleCampaignRegistry.cmake).
+You can also [measure the error of a function](../shared/oracle/README.md#measuring-ulp-error) or [run the proof checks](../proofs/README.md).

@@ -1,0 +1,122 @@
+name: Task
+description: Suggest a change to our code, tests, or documentation.
+title: '[TASK]: '
+type: Task
+labels: ['S: Untriaged']
+body:
+  - type: checkboxes
+    attributes:
+      label: Before you open an issue
+      options:
+        - label: I checked the existing issues and couldn't find one for this task.
+          required: true
+
+  - type: dropdown
+    id: task-type
+    attributes:
+      label: Task type
+      options:
+        - Chore
+        - Cleanup
+        - Documentation
+        - Performance
+        - Refactor
+        - Tests
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What would you like to change and why?
+      description: If you have an approach in mind, feel free to share it as well.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - Accuracy/ULP
+        - Basic
+        - Build
+        - Compare
+        - Constexpr
+        - Correctly Rounded
+        - Deterministic
+        - Edge Cases
+        - Expo
+        - Fmanip
+        - Hyper
+        - Misc
+        - Narrowing
+        - Nearest
+        - Numeric Proof
+        - Overflow/Underflow
+        - Power
+        - Range Reduction
+        - Rounding Modes
+        - Runtime Kernel
+        - SIMD
+        - Special
+        - Tooling
+        - Trig
+
+  - type: dropdown
+    id: arch
+    attributes:
+      label: Architecture
+      multiple: true
+      options:
+        - AArch64 / ARM
+        - RISC-V
+        - x86
+        - x86-64
+        - Other
+
+  - type: dropdown
+    id: compiler
+    attributes:
+      label: Compiler
+      multiple: true
+      options:
+        - Clang
+        - GCC
+        - MSVC
+        - Other
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      multiple: true
+      options:
+        - Linux
+        - macOS
+        - Windows
+        - Other
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Suggested priority
+      options:
+        - 'P1: Critical'
+        - 'P2: High'
+        - 'P3: Standard'
+        - 'P4: Low'
+        - 'P5: Backlog'
+
+  - type: dropdown
+    id: difficulty
+    attributes:
+      label: Estimated difficulty
+      options:
+        - 'D0: Irrational'
+        - 'D1: Very High'
+        - 'D2: High'
+        - 'D3: Medium'
+        - 'D4: Low'
+        - 'D5: Trivial'

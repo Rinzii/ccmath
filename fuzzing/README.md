@@ -1,6 +1,13 @@
 # Fuzzing
 
-Use an LLVM Clang installation with libFuzzer. From the repository root, configure with its compiler and run the smoke tests.
+You'll need Ninja and LLVM Clang with libFuzzer. Also make sure pkg-config can find GMP and MPFR.
+If clang++ points to another compiler, set CMAKE_CXX_COMPILER to the full path to LLVM's clang++.
+
+The fuzzers call the public functions by default.
+To test the [generic kernels](shared/fuzz_calls.hpp) directly, add `-DCCMATH_FUZZ_GENERIC=ON` to the first command.
+In this mode, we restrict the inputs to each kernel's domain.
+
+From the repository root, build the fuzzers and run the smoke tests.
 
 ```bash
 cmake --preset ninja-fuzz-debug -DCMAKE_CXX_COMPILER=clang++
@@ -8,7 +15,5 @@ cmake --build --preset build-ninja-fuzz-debug
 ctest --preset test-ninja-fuzz-debug --output-on-failure
 ```
 
-The default drivers call the public functions. CCMATH_FUZZ_GENERIC=ON selects the [mapped kernels](shared/fuzz_calls.hpp) for inputs in their domain.
-
-Add a driver ending in _fuzz.cpp to [src/math](src/math/). For example, power_fuzz.cpp builds as ccmath-fuzz-power.
-The smoke tests and CI pick up each driver automatically.
+To add a fuzzer, put a file ending in `*_fuzz.cpp` in [src/math](src/math/).
+CMake picks it up automatically and includes it in the smoke tests. For example, `power_fuzz.cpp` becomes ccmath-fuzz-power.

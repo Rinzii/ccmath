@@ -286,14 +286,14 @@ class ManualReportTests(unittest.TestCase):
             text = (output / "README.md").read_text()
             self.assertIn(f"{source} | LLVM Clang 18.1.3", text)
             self.assertIn("GCC 13.3.0", text)
-            self.assertIn(f"GCC builtins support {len(compile_registry()) - 1} of {len(compile_registry())} cases", text)
+            self.assertIn(f"/blob/{COMMIT}/benchmarks/campaign/compile_bench.py", text)
             self.assertIn(self.host["runUrl"], text)
             self.assertIn("[Detailed workloads](#detailed-workloads)", text)
             self.assertIn("[MPFR accuracy](#mpfr-accuracy)", text)
             methodology, details = text.split("## Detailed workloads\n", 1)
             self.assertEqual(methodology.count("### Input mixes\n"), 1)
             self.assertIn("[Input mixes](#input-mixes)", methodology)
-            for recipe in ("98%, 1%, 1%, and 0%", "25% squares, and 25% square roots", "For the hard mix"):
+            for recipe in (f"/blob/{COMMIT}/benchmarks/campaign/paired_profiles.py", f"/blob/{COMMIT}/benchmarks/campaign/pow_inputs.py", "For the hard mix"):
                 self.assertEqual(methodology.count(recipe), 1)
                 self.assertNotIn(recipe, details)
 

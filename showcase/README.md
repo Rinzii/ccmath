@@ -1,6 +1,9 @@
 # Library comparisons
 
-Compare accuracy, runtime performance, and compile time with other constexpr math libraries. The full suite requires CMake, Ninja, a C++20 compiler, Python 3, MPFR, and GMP.
+We compare CCMath with GCEM on accuracy, runtime, and compile time for each [function in the showcase](config/functions.json).
+
+For the [showcase preset](../CMakePresets.json), you'll need CMake, Ninja, Clang with C++20 support, Python 3, MPFR, and GMP.
+Run the following commands from the repository root.
 
 ```bash
 cmake --preset ninja-clang-release-showcase
@@ -8,6 +11,7 @@ cmake --build --preset build-ninja-clang-release-showcase
 python3 showcase/tools/showcase.py
 ```
 
-The suite writes to showcase/reports/. The [function list](config/functions.json) names the comparisons.
-For sqrt, runtime_rt uses SSE2 or AArch64 NEON when enabled. The [accuracy selector](common/ccmath_paths.hpp)
-accepts runtime_simd for that same implementation and skips it when unavailable.
+The script writes summary.json and the individual reports to showcase/reports/.
+
+When comparing runtimes, check [which implementation each test calls](common/ccmath_paths.hpp) on your target.
+For example, runtime_rt and runtime_simd can call the same implementation of sqrt.

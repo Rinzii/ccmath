@@ -1,6 +1,9 @@
 # CMake tooling
 
-The [library target](../CMakeLists.txt) uses the headers directly. [Regenerate it](../CONTRIBUTING.md#library-build-files) with the other library build files.
+If you're [using CCMath in a CMake project](../README.md#cmake), link your target to [ccmath::ccmath](../CMakeLists.txt).
 
-The [test project](../tests/README.md) builds independently. The [developer targets](config/DeveloperTargets.cmake) also expose it from the repository root.
-Each optional project owns its build rules. See [adding files](../CONTRIBUTING.md#adding-files) for the naming conventions.
+To include the tests in your build, pass -DCCMATH_BUILD_TESTS=ON when you configure CCMath.
+You can also [build the tests separately](../tests/README.md) or [enable the examples and benchmarks](config/DeveloperTargets.cmake).
+
+To change how we build the library, edit the [shared settings](../packaging/library.json) or [CMake templates](../packaging/templates/cmake).
+Then [regenerate the build files](../CONTRIBUTING.md#library-build-files).

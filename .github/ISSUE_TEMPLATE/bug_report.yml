@@ -1,45 +1,75 @@
 name: Bug Report
-description: Report incorrect results, build failures, or other defects in ccmath
+description: Report an incorrect result, a build failure, or another bug in CCMath.
 title: '[BUG]: '
+type: Bug
 labels: ['T: Bugfix', 'S: Untriaged']
 body:
   - type: checkboxes
     attributes:
-      label: Before reporting
+      label: Before you open an issue
       options:
-        - label: I searched existing issues and did not find a duplicate
+        - label: I checked the existing issues and couldn't find one for this bug.
           required: true
-        - label: I reproduced this against the latest main (or a tagged release)
+        - label: I can reproduce this with the latest commit on main or a tagged release.
           required: true
 
   - type: input
     id: function
     attributes:
-      label: Affected function(s)
-      placeholder: ccm::pow, ccm::sin
-    validations:
-      required: true
-
-  - type: input
-    id: family
-    attributes:
-      label: Function family
-      description: Directory under include/ccmath/math. Enter "not sure" if unknown.
+      label: Which function or build target is affected?
+      placeholder: ccm::sqrt
     validations:
       required: true
 
   - type: dropdown
-    id: code-path
+    id: family
     attributes:
-      label: Code path
-      description: Where the wrong result comes from. Select all that apply.
+      label: Function family
+      description: Choose the folder under include/ccmath/math that contains the function. For example, select Power for ccm::sqrt.
+      options:
+        - Basic
+        - Compare
+        - Expo
+        - Fmanip
+        - Hyper
+        - Misc
+        - Narrowing
+        - Nearest
+        - Power
+        - Special
+        - Trig
+        - Not sure or not applicable
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
       multiple: true
       options:
-        - constexpr (compile-time)
-        - runtime (scalar kernel)
-        - SIMD (vectorized)
-        - deterministic mode (CCMATH_ENABLE_DETERMINISTIC)
-        - not sure
+        - Accuracy/ULP
+        - Build
+        - Correctly Rounded
+        - Edge Cases
+        - Numeric Proof
+        - Overflow/Underflow
+        - Range Reduction
+        - Rounding Modes
+        - Tooling
+
+  - type: dropdown
+    id: code-path
+    attributes:
+      label: When do you see the problem?
+      description: Select all that apply. If you built with CCMATH_ENABLE_DETERMINISTIC, also select Deterministic.
+      multiple: true
+      options:
+        - Constexpr
+        - Runtime Kernel
+        - SIMD
+        - Deterministic
+        - Not sure or not applicable
     validations:
       required: true
 
@@ -52,47 +82,49 @@ body:
         - double
         - long double
         - integral
-        - multiple / not applicable
+        - Multiple types or not applicable
     validations:
       required: true
 
   - type: textarea
     id: description
     attributes:
-      label: Describe the bug
-      description: What is wrong, in one or two sentences.
+      label: What went wrong?
+      description: Please describe the problem in a sentence or two.
     validations:
       required: true
 
   - type: textarea
     id: input
     attributes:
-      label: Input value(s)
-      description: Exact inputs. Prefer hex float so no precision is lost.
-      placeholder: 'x = 0x1.0000000000001p+0 (1.0000000000000002)'
+      label: Which input or build command triggers the problem?
+      description: For floating-point inputs, please use hexadecimal literals if you can.
+      placeholder: ccm::sqrt(0x1p+2)
     validations:
       required: true
 
   - type: input
     id: expected
     attributes:
-      label: Expected result (and source of truth)
-      placeholder: '0x1.5bf0a8b145769p+1, per MPFR / the C++ standard'
+      label: What did you expect to happen?
+      description: If you're reporting an incorrect result, also tell us how you got the expected value.
+      placeholder: '0x1p+1 (2.0)'
     validations:
       required: true
 
   - type: input
     id: actual
     attributes:
-      label: Actual result
-      placeholder: '0x1.5bf0a8b14576ap+1 (1 ULP high)'
+      label: What happened instead?
+      description: If the build failed, please include the first error message.
+      placeholder: '0x1.0000000000001p+1 (1 ULP high)'
     validations:
       required: true
 
   - type: input
     id: error
     attributes:
-      label: Error magnitude (ULP) if known
+      label: Error in ULP, if known
     validations:
       required: false
 
@@ -105,15 +137,15 @@ body:
         - FE_DOWNWARD
         - FE_UPWARD
         - FE_TOWARDZERO
-        - unchanged / not sure
+        - Unchanged, unknown, or not applicable
     validations:
       required: true
 
   - type: textarea
     id: reproduction
     attributes:
-      label: Minimal reproduction
-      description: A self-contained snippet. A Godbolt link is ideal. Print exact bits, not via raw std::cout.
+      label: How can we reproduce this?
+      description: Please include a small example or a link to it on Godbolt. For a build failure, include the steps to reproduce it. If you're printing floating-point values, use %a or std::hexfloat.
       render: cpp
       placeholder: |
         #include <cstdio>
@@ -131,14 +163,28 @@ body:
   - type: input
     id: ccmath-version
     attributes:
-      label: ccmath version or commit
+      label: CCMath version or commit
+    validations:
+      required: true
+
+  - type: dropdown
+    id: compiler
+    attributes:
+      label: Compiler
+      multiple: true
+      options:
+        - Clang
+        - GCC
+        - MSVC
+        - Other
     validations:
       required: true
 
   - type: input
-    id: compiler
+    id: compiler-version
     attributes:
-      label: Compiler and version
+      label: Compiler version
+      description: If you selected Other, also tell us which compiler you used.
     validations:
       required: true
 
@@ -149,10 +195,17 @@ body:
     validations:
       required: true
 
-  - type: input
+  - type: dropdown
     id: arch
     attributes:
       label: Architecture
+      options:
+        - AArch64 / ARM
+        - RISC-V
+        - x86
+        - x86-64
+        - Other
+        - Not sure
     validations:
       required: true
 
@@ -164,16 +217,55 @@ body:
     validations:
       required: false
 
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      multiple: true
+      options:
+        - Linux
+        - macOS
+        - Windows
+        - Other
+
   - type: input
     id: os
     attributes:
-      label: Operating system
+      label: Operating system and version
     validations:
       required: false
 
   - type: textarea
     id: context
     attributes:
-      label: Additional context
+      label: Is there anything else we should know?
+      description: If you selected Other for the architecture, please tell us which one you used.
     validations:
       required: false
+
+  - type: markdown
+    attributes:
+      value: '## Priority and difficulty (optional)'
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Suggested priority
+      options:
+        - 'P1: Critical'
+        - 'P2: High'
+        - 'P3: Standard'
+        - 'P4: Low'
+        - 'P5: Backlog'
+
+  - type: dropdown
+    id: difficulty
+    attributes:
+      label: Estimated difficulty
+      options:
+        - 'D0: Irrational'
+        - 'D1: Very High'
+        - 'D2: High'
+        - 'D3: Medium'
+        - 'D4: Low'
+        - 'D5: Trivial'

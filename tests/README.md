@@ -1,16 +1,23 @@
 # Tests
 
-Build from the repository root with CMake 3.20 or newer. The test project only needs the tests and include directories. It fetches GoogleTest by default.
+To [build the unit tests separately](CMakeLists.txt), you only need CCMath's tests and include directories.
+
+CMake fetches GoogleTest by default. If you already have it installed, add `-DCCMATH_FIND_GTEST_PACKAGE=ON` to the first command.
+
+From the repository root, build and run the unit tests with the following commands.
 
 ```sh
 cmake -S tests -B out/tests -DCMAKE_BUILD_TYPE=Release
 cmake --build out/tests --config Release --parallel --target ccmath-ctest-simple
 ```
 
-Set CCMATH_FIND_GTEST_PACKAGE=ON to use an installed GoogleTest. To test a different header tree, set CCMATH_INCLUDE_DIR to the directory containing ccmath.
-The standalone project accepts the same [library options](cmake/LibraryOptions.cmake) as the root build.
+To test another copy of CCMath, set CCMATH_INCLUDE_DIR to the directory containing ccmath/ccmath.hpp.
+You can also use the same [library options](cmake/LibraryOptions.cmake) as in the root build.
 
-Add files ending in _test.cpp to the matching [math family](src/math/), [extension suite](src/ext/), or [internal suite](src/math/internal/). Register new
-families and tests with special compile flags in [unit/CMakeLists.txt](unit/CMakeLists.txt).
+## Adding a test
 
-Put expensive conformance checks and oracle campaigns in the [rigorous suite](rigorous/README.md). Comparisons with the platform math library check agreement with that implementation.
+Put your test alongside the other tests for that [math function](src/math/), [extension](src/ext/), or [internal helper](src/math/internal/).
+End the file name with _test.cpp.
+If you're adding a test family or your tests need special compiler settings, register them in [unit/CMakeLists.txt](unit/CMakeLists.txt).
+
+For comparisons against an independent reference or more expensive conformance checks, use the [rigorous tests](rigorous/README.md).
