@@ -707,7 +707,7 @@ namespace ccm::_internal::gen::impl
 			}
 		} // namespace pow_int_detail
 
-		[[nodiscard]] constexpr double pow_wide(double mantissa, int exponent, double y, int scale, std::uint64_t sign) noexcept
+		[[nodiscard]] constexpr types::DyadicFloat<256> pow_wide_value(double mantissa, int exponent, double y, int scale, std::uint64_t sign) noexcept
 		{
 			using Wide = types::DyadicFloat<256>;
 			constexpr Wide ln2{
@@ -760,12 +760,36 @@ namespace ccm::_internal::gen::impl
 			}
 
 			power.exponent += scale;
-			return (sign == 0 ? power : -power).generic_as<double, true>();
+			return sign == 0 ? power : -power;
+		}
+
+		template <typename T = double>
+		[[nodiscard]] constexpr T pow_wide(double mantissa, int exponent, double y, int scale, std::uint64_t sign,
+										   [[maybe_unused]] bool final_rounding = true) noexcept
+		{
+			const auto power = pow_wide_value(mantissa, exponent, y, scale, sign);
+#ifdef CCM_CONFIG_EXIT_ON_ROUNDING_FAILURE
+			if (final_rounding)
+			{
+				using Bits					  = support::fp::FPBits<T>;
+				constexpr int error_log2_ulps = 32;
+				const types::DyadicFloat<256> error{types::Sign::POS, power.exponent + error_log2_ulps, types::UInt<256>{1}};
+				const Bits lower(quick_sub(power, error).generic_as<T, false>());
+				const Bits upper(quick_add(power, error).generic_as<T, false>());
+				if (CCM_UNLIKELY(lower.uintval() != upper.uintval()))
+				{
+					const auto base = _internal::impl::ldexp_impl(sign == 0 ? mantissa : -mantissa, exponent);
+					support::fenv::rounding_failure(std::is_same_v<T, float> ? "powf" : "pow", base, y);
+				}
+			}
+#endif
+
+			return power.generic_as<T, true>();
 		}
 
 		// Carry both words through reconstruction because a large binary64 exponent can amplify the low bits of log2(x).
-		constexpr double pow_double_double(unsigned idx_x, double dx, double m_x, double e_x, double y6, std::uint64_t sign,
-										   double scale) noexcept // NOLINT(bugprone-exception-escape)
+		constexpr double pow_double_double(unsigned idx_x, double dx, double m_x, double e_x, double y6, std::uint64_t sign, double scale,
+										   bool final_rounding) noexcept // NOLINT(bugprone-exception-escape)
 		{
 			using FPBits_t = support::fp::FPBits<double>;
 
@@ -835,7 +859,7 @@ namespace ccm::_internal::gen::impl
 			if (pow_kernel_detail::round_pair({rr.hi, rr.lo - error}) != pow_kernel_detail::round_pair({rr.hi, rr.lo + error}) ||
 				(scale < 1.0 && FPBits_t(rr.hi).abs().get_val() <= 0x1p-510 && FPBits_t(rr.lo).abs().get_val() <= error))
 			{
-				return pow_wide(m_x, static_cast<int>(e_x), y6 * 0x1p-6, hm_i / 64 + FPBits_t(scale).get_exponent(), sign);
+				return pow_wide(m_x, static_cast<int>(e_x), y6 * 0x1p-6, hm_i / 64 + FPBits_t(scale).get_exponent(), sign, final_rounding);
 			}
 
 			const double collapsed = pow_kernel_detail::round_pair(rr);
@@ -1155,11 +1179,11 @@ namespace ccm::_internal::gen::impl
 				{
 					if (support::is_constant_evaluated() && FPBits_t(y6_log2_x.hi).abs().get_val() < 0x1p-26)
 					{
-						dd = pow_wide(m_x, e_x, exp, FPBits_t(scale).get_exponent(), sign);
+						dd = pow_wide(m_x, e_x, exp, FPBits_t(scale).get_exponent(), sign, !small_fraction);
 					}
 					else
 					{
-						dd = pow_double_double(idx_x, dx, m_x, static_cast<double>(e_x), y6, sign, scale);
+						dd = pow_double_double(idx_x, dx, m_x, static_cast<double>(e_x), y6, sign, scale, !small_fraction);
 					}
 				}
 

@@ -14,6 +14,7 @@
 #include "../../../__internal/math/accel/builtins/builtin_helpers.hpp"
 #include "../../../__internal/support/always_false.hpp"
 
+#include <limits>
 #include <type_traits>
 
 /// CCMATH_HAS_CONSTEXPR_BUILTIN_POW
@@ -68,11 +69,19 @@
 namespace ccm::_internal::builtin
 {
 
+	template <typename T>
+	inline constexpr bool is_valid_pow_builtin_type =
+#ifdef CCM_CONFIG_EXIT_ON_ROUNDING_FAILURE
+		is_valid_transcendental_builtin_type<T> && std::numeric_limits<T>::digits > std::numeric_limits<double>::digits;
+#else
+		is_valid_transcendental_builtin_type<T>;
+#endif
+
 	// clang-format off
 	template <typename T>
 	inline constexpr bool has_constexpr_pow =
 #ifdef CCMATH_HAS_CONSTEXPR_BUILTIN_POW
-		is_valid_transcendental_builtin_type<T>;
+		is_valid_pow_builtin_type<T>;
 #else
 			false;
 	#endif
@@ -81,7 +90,7 @@ namespace ccm::_internal::builtin
 	template <typename T>
 	inline constexpr bool has_runtime_pow =
 #ifdef CCMATH_HAS_BUILTIN_POW
-		is_valid_transcendental_builtin_type<T>;
+		is_valid_pow_builtin_type<T>;
 #else
 		false;
 #endif

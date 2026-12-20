@@ -197,9 +197,12 @@ namespace ccm::_internal::support::fp
 
 			if (CCM_UNLIKELY(x_bits.is_nan() || y_bits.is_nan() || z_bits.is_nan()))
 			{
-				if (!deterministic_math && (x_bits.is_signaling_nan() || y_bits.is_signaling_nan() || z_bits.is_signaling_nan()))
+				if constexpr (!deterministic_math)
 				{
-					fenv::raise_except_if_required(CCM_FE_INVALID);
+					if (x_bits.is_signaling_nan() || y_bits.is_signaling_nan() || z_bits.is_signaling_nan())
+					{
+						fenv::raise_except_if_required(CCM_FE_INVALID);
+					}
 				}
 
 				// Apple ARM raises FE_INVALID for inf * 0 even with a quiet NaN addend.

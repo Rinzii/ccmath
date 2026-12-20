@@ -64,7 +64,7 @@ namespace ccm::_internal::support::fp
 	}
 
 	template <typename T, typename... Args>
-	[[nodiscard]] constexpr T deterministic_result(T value, Args... inputs) noexcept
+	[[nodiscard]] constexpr T deterministic_result(T value, [[maybe_unused]] Args... inputs) noexcept
 	{
 		if constexpr (deterministic_math && std::is_floating_point_v<T>)
 		{

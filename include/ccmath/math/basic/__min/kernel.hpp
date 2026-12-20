@@ -35,12 +35,7 @@ namespace ccm::_internal::gen
 
 			if (CCM_UNLIKELY(x_is_nan))
 			{
-				if (support::fp::deterministic_math && y_is_nan)
-				{
-					return support::fp::nan_from_inputs(x, y);
-				}
-
-				return y;
+				return support::fp::deterministic_result(y, x, y);
 			}
 
 			if (CCM_UNLIKELY(y_is_nan))
