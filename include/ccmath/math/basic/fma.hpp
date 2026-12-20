@@ -56,7 +56,9 @@ namespace ccm
 	constexpr auto fma(T x, U y, V z) noexcept -> _internal::support::cmath_result_t<T, U, V>
 	{
 		using shared_type = _internal::support::cmath_result_t<T, U, V>;
-		return ccm::fma<shared_type>(static_cast<shared_type>(x), static_cast<shared_type>(y), static_cast<shared_type>(z));
+		return ccm::fma<shared_type>(_internal::support::cmath_promote<shared_type>(x),
+									 _internal::support::cmath_promote<shared_type>(y),
+									 _internal::support::cmath_promote<shared_type>(z));
 	}
 
 	/**

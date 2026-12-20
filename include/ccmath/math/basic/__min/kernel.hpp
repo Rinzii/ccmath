@@ -12,6 +12,7 @@
 
 #include "../../../__internal/predef/unlikely.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/fp/range_result.hpp"
 
 #include <type_traits>
 
@@ -34,7 +35,7 @@ namespace ccm::_internal::gen
 
 			if (CCM_UNLIKELY(x_is_nan))
 			{
-				return y;
+				return support::fp::deterministic_result(y, x, y);
 			}
 
 			if (CCM_UNLIKELY(y_is_nan))

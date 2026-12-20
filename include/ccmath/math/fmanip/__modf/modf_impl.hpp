@@ -13,6 +13,7 @@
 #include "../../../__internal/predef/attributes/never_inline.hpp"
 #include "../../../__internal/predef/unlikely.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/fp/range_result.hpp"
 #include "../../../__internal/support/is_constant_evaluated.hpp"
 #include "../../nearest/__trunc/kernel.hpp"
 #include "../../nearest/__trunc/policy.hpp"
@@ -26,7 +27,15 @@ namespace ccm::_internal::impl
 	{
 		using Bits = support::fp::FPBits<T>;
 		const Bits bits(x);
-		*iptr = support::is_constant_evaluated() ? x : x + x;
+		if constexpr (support::fp::deterministic_math)
+		{
+			*iptr = support::fp::deterministic_result(x, x);
+		}
+		else
+		{
+			*iptr = support::is_constant_evaluated() ? x : x + x;
+		}
+
 		return bits.is_inf() ? Bits::zero(bits.sign()).get_val() : *iptr;
 	}
 

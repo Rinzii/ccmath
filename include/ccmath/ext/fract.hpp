@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "../__internal/support/fp/range_result.hpp"
 #include "../math/nearest/floor.hpp"
 
 #include <type_traits>
@@ -36,7 +37,7 @@ namespace ccm::ext
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T fract(T x) noexcept
 	{
-		return x - ccm::floor(x);
+		return _internal::support::fp::deterministic_result(x - ccm::floor(x), x);
 	}
 
 	/**

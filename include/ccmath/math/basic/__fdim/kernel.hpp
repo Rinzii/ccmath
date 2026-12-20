@@ -36,12 +36,18 @@ namespace ccm::_internal::gen
 
 		if (CCM_UNLIKELY(x_bits.is_nan() || y_bits.is_nan()))
 		{
-			if (!support::is_constant_evaluated())
+			if constexpr (support::fp::deterministic_math)
+			{
+				return support::fp::nan_from_inputs(x, y);
+			}
+			else if (!support::is_constant_evaluated())
 			{
 				return x + y;
 			}
-
-			return x_bits.is_nan() ? x : y;
+			else
+			{
+				return x_bits.is_nan() ? x : y;
+			}
 		}
 
 		if (x <= y)

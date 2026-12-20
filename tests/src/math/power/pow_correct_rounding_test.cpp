@@ -10,16 +10,21 @@
 
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
+#include "ccmath/math/power/__pow/policy.hpp"
 #include "ccmath/math/power/pow.hpp"
 #include "pow_rounding.hpp"
 #include "utils/fenv_fixture.hpp"
+#include "utils/fp_matcher.hpp"
+#include "utils/test_runtime.hpp"
 
 #include <gtest/gtest.h>
 
 #include <array>
 #include <cfenv>
 #include <cstdint> // IWYU pragma: keep
+#include <cstdlib>
 #include <cstring>
+#include <limits>
 
 namespace
 {
@@ -253,6 +258,88 @@ TEST(CcmathPowCorrectRounding, BinaryDoubleAllModes)
 	}
 	std::fesetround(saved);
 }
+
+TEST(CcmathPowCorrectRounding, UnresolvedFinalRounding)
+{
+	using ccm::_internal::gen::impl::internal::impl::pow_wide;
+	const ccm::test::ScopedRoundingMode nearest(FE_TONEAREST);
+	ASSERT_TRUE(nearest.active());
+
+	EXPECT_EQ(pow_wide(1.0, 1, -1075.0, -1075, 0, false), 0.0);
+
+#ifdef CCM_CONFIG_EXIT_ON_ROUNDING_FAILURE
+	static_assert(!ccm::_internal::builtin::has_runtime_pow<double> && !ccm::_internal::builtin::has_runtime_pow<float>);
+	static_assert(!ccm::_internal::builtin::has_constexpr_pow<double> && !ccm::_internal::builtin::has_constexpr_pow<float>);
+	#if defined(GTEST_HAS_DEATH_TEST) && GTEST_HAS_DEATH_TEST
+		#ifdef CCM_CONFIG_FREESTANDING
+	constexpr auto diagnostic = "";
+		#else
+	constexpr auto diagnostic = "CCMath: rounding failure in pow";
+		#endif
+	EXPECT_EXIT(static_cast<void>(pow_wide(1.0, 1, -1075.0, -1075, 0)), ::testing::ExitedWithCode(EXIT_FAILURE), diagnostic);
+	EXPECT_EXIT(static_cast<void>(pow_wide<float>(1.0, 1, -150.0, -150, 0)), ::testing::ExitedWithCode(EXIT_FAILURE), diagnostic);
+	#endif
+#else
+	EXPECT_EQ(pow_wide(1.0, 1, -1075.0, -1075, 0), 0.0);
+#endif
+}
+
+TEST(CcmathPowCorrectRounding, UnderflowMidpoints)
+{
+	using ccm::_internal::rt::is_pow_underflow_midpoint;
+	using ccm::test::runtime_value;
+
+	static_assert(is_pow_underflow_midpoint(-2.0, -1075.0));
+	static_assert(is_pow_underflow_midpoint(0x1p-1024, 1075.0 / 1024.0));
+	static_assert(is_pow_underflow_midpoint(0x1p-128F, 150.0F / 128.0F));
+	static_assert(!is_pow_underflow_midpoint(-4.0, -537.5));
+	static_assert(!is_pow_underflow_midpoint(2.0, -1075.0 + 0x1p-42));
+	static_assert(!is_pow_underflow_midpoint(2.0, -1075.0 - 0x1p-42));
+	static_assert(!is_pow_underflow_midpoint(3.0, -1075.0));
+
+	for (const auto mode : kModes)
+	{
+		SCOPED_TRACE(mode);
+		const ccm::test::ScopedRoundingMode rounding(mode);
+		ASSERT_TRUE(rounding.active());
+
+		const double positive = mode == FE_UPWARD ? 0x1p-1074 : 0.0;
+		const double negative = mode == FE_DOWNWARD ? -0x1p-1074 : -0.0;
+		ccm::test::ExpectFpEq(ccm::pow(runtime_value(0.5), 1075.0), positive);
+		ccm::test::ExpectFpEq(ccm::pow(runtime_value(0x1p-1024), 1075.0 / 1024.0), positive);
+		ccm::test::ExpectFpEq(ccm::pow(runtime_value(-2.0), -1075.0), negative);
+
+		ccm::test::ExpectFpEq(ccm::powf(runtime_value(0x1p-128F), 150.0F / 128.0F), mode == FE_UPWARD ? 0x1p-149F : 0.0F);
+		ccm::test::ExpectFpEq(ccm::powf(runtime_value(-4.0F), -75.0F), mode == FE_DOWNWARD ? -0x1p-149F : -0.0F);
+	}
+}
+
+TEST(CcmathPowCorrectRounding, ResolvedPowersDoNotExit)
+{
+	using ccm::test::runtime_value;
+	const ccm::test::ScopedRoundingMode nearest(FE_TONEAREST);
+	ASSERT_TRUE(nearest.active());
+
+	ccm::test::ExpectFpEq(ccm::pow(runtime_value(2.0), -1075.0), 0.0);
+	ccm::test::ExpectFpEq(ccm::powf(runtime_value(2.0F), -150.0F), 0.0F);
+	EXPECT_EQ(ccm::pow(runtime_value(2.0), 1024.0), std::numeric_limits<double>::infinity());
+	EXPECT_EQ(ccm::pow(runtime_value(2.0), 0.5), 0x1.6a09e667f3bcdp+0);
+	EXPECT_TRUE(ccm::_internal::support::fp::FPBits<double>(ccm::pow(runtime_value(-2.0), 0.5)).is_nan());
+}
+
+#ifdef CCM_CONFIG_EXIT_ON_ROUNDING_FAILURE
+TEST(CcmathPowCorrectRounding, FloatRetryRoundsDirectlyToFloat)
+{
+	for (const auto mode : kModes)
+	{
+		const ccm::test::ScopedRoundingMode rounding(mode);
+		ASSERT_TRUE(rounding.active());
+
+		const float expected = mode == FE_DOWNWARD || mode == FE_TOWARDZERO ? 0x1.fffffep-1F : 1.0F;
+		EXPECT_EQ(ccm::powf(ccm::test::runtime_value(1.5F), -0x1p-100F), expected);
+	}
+}
+#endif
 
 TEST(CcmathPowCorrectRounding, ScaledMantissaAtSubnormalMidpoints)
 {

@@ -29,34 +29,59 @@ namespace ccm
 	 */
 
 	/**
+	 * \brief NaN classification code (\c FP_NAN by default, \c 0 in deterministic mode).
+	 */
+	inline constexpr int fp_nan = _internal::impl::floating_point_defines::eFP_NAN;
+
+	/**
+	 * \brief Classification code for either infinity (\c FP_INFINITE by default, \c 1 in deterministic mode).
+	 */
+	inline constexpr int fp_infinite = _internal::impl::floating_point_defines::eFP_INFINITE;
+
+	/**
+	 * \brief Classification code for either zero (\c FP_ZERO by default, \c 2 in deterministic mode).
+	 */
+	inline constexpr int fp_zero = _internal::impl::floating_point_defines::eFP_ZERO;
+
+	/**
+	 * \brief Subnormal classification code (\c FP_SUBNORMAL by default, \c 3 in deterministic mode).
+	 */
+	inline constexpr int fp_subnormal = _internal::impl::floating_point_defines::eFP_SUBNORMAL;
+
+	/**
+	 * \brief Normal classification code (\c FP_NORMAL by default, \c 4 in deterministic mode).
+	 */
+	inline constexpr int fp_normal = _internal::impl::floating_point_defines::eFP_NORMAL;
+
+	/**
 	 * \brief Identifies the floating-point category of a value.
 	 * \tparam T Floating-point type of the argument.
 	 * \param num Value to classify.
-	 * \return The platform code for zero, a subnormal, a normal value, infinity, or NaN.
+	 * \return One of \c ccm::fp_nan, \c ccm::fp_infinite, \c ccm::fp_zero, \c ccm::fp_subnormal, or \c ccm::fp_normal.
+	 *         With \c CCM_CONFIG_DETERMINISTIC defined, the codes are fixed. Otherwise they match the platform macros.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr int fpclassify(T num)
 	{
-		using Codes = _internal::impl::floating_point_defines;
 		const _internal::support::fp::FPBits<T> bits(num);
 		if (bits.is_normal())
 		{
-			return Codes::eFP_NORMAL;
+			return fp_normal;
 		}
 
 		if (!bits.is_finite())
 		{
-			return bits.is_inf() ? Codes::eFP_INFINITE : Codes::eFP_NAN;
+			return bits.is_inf() ? fp_infinite : fp_nan;
 		}
 
-		return bits.is_zero() ? Codes::eFP_ZERO : Codes::eFP_SUBNORMAL;
+		return bits.is_zero() ? fp_zero : fp_subnormal;
 	}
 
 	/**
 	 * \brief Classifies an integer after conversion to double.
 	 * \tparam Integer Integer type of the argument.
 	 * \param num Integer to classify.
-	 * \return The code for zero if num is zero or the code for a normal value otherwise.
+	 * \return \c ccm::fp_zero if \p num is zero or \c ccm::fp_normal otherwise.
 	 */
 	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
 	constexpr int fpclassify(Integer num)

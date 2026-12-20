@@ -1,31 +1,32 @@
 /**
  * \fn int ccm::fpclassify(T num)
  * \anchor ccm_fpclassify_special_values
- * \par Return values
- * The sign does not affect the category. Compare the result with the macros from the system math header because their integer values depend on the platform.
+ * \par Classification codes
+ * The sign does not affect the category. Use the CCMath constants for comparisons in either mode.
  *
- * | Category | Values |
- * |----------|--------|
- * | FP_ZERO | +0 and -0 |
- * | FP_SUBNORMAL | Nonzero finite values smaller in magnitude than the smallest normal value |
- * | FP_NORMAL | All other finite nonzero values |
- * | FP_INFINITE | Positive and negative infinity |
- * | FP_NAN | NaNs of either sign |
+ * | Argument | CCMath constant | Default | Deterministic |
+ * |----------|-----------------|---------|---------------|
+ * | NaN | \c ccm::fp_nan | \c FP_NAN | \c 0 |
+ * | Either infinity | \c ccm::fp_infinite | \c FP_INFINITE | \c 1 |
+ * | Either zero | \c ccm::fp_zero | \c FP_ZERO | \c 2 |
+ * | Subnormal | \c ccm::fp_subnormal | \c FP_SUBNORMAL | \c 3 |
+ * | Normal | \c ccm::fp_normal | \c FP_NORMAL | \c 4 |
+ *
+ * A subnormal value has a nonzero magnitude smaller than the smallest positive normal value.
  *
  * \par Example
  * \code{.cpp}
  * #include <ccmath/math/compare/fpclassify.hpp>
- * #include <cmath>
  * #include <limits>
  *
- * static_assert(ccm::fpclassify(-0.0) == FP_ZERO);
- * static_assert(ccm::fpclassify(std::numeric_limits<float>::min()) == FP_NORMAL);
- * static_assert(ccm::fpclassify(std::numeric_limits<float>::infinity()) == FP_INFINITE);
+ * static_assert(ccm::fpclassify(-0.0) == ccm::fp_zero);
+ * static_assert(ccm::fpclassify(std::numeric_limits<float>::min()) == ccm::fp_normal);
+ * static_assert(ccm::fpclassify(std::numeric_limits<float>::infinity()) == ccm::fp_infinite);
  * \endcode
  * \see ccm::isfinite, ccm::isnormal, ccm::isinf, ccm::isnan, [std::fpclassify on cppreference](https://cppreference.com/cpp/numeric/math/fpclassify).
  */
 
 /**
  * \fn int ccm::fpclassify(Integer num)
- * \see \ref ccm_fpclassify_special_values "Return values".
+ * \see \ref ccm_fpclassify_special_values "Classification codes".
  */

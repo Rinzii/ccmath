@@ -26,6 +26,9 @@ namespace ccm::_internal::gen
 	template <typename T>
 	constexpr T default_nan() noexcept
 	{
+#ifdef CCM_CONFIG_DETERMINISTIC
+		return support::fp::FPBits<T>::quiet_nan().get_val();
+#else
 		if (support::is_constant_evaluated())
 		{
 			if constexpr (builtin::has_constexpr_nan<T>)
@@ -45,6 +48,7 @@ namespace ccm::_internal::gen
 		{
 			return std::numeric_limits<T>::quiet_NaN();
 		}
+#endif
 	}
 
 	template <typename T>
@@ -55,10 +59,10 @@ namespace ccm::_internal::gen
 			return T{};
 		}
 
-#if defined(_MSC_VER) && !defined(__clang__)
+#if defined(_MSC_VER) && !defined(__clang__) && !defined(CCM_CONFIG_DETERMINISTIC)
 		return default_nan<T>();
 #else
-	#if defined(_MSC_VER)
+	#if defined(_MSC_VER) && !defined(CCM_CONFIG_DETERMINISTIC)
 		if constexpr (std::is_same_v<T, double>)
 		{
 			return default_nan<T>();

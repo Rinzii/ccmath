@@ -11,6 +11,7 @@
 
 #include <cerrno>
 #include <cfenv>
+#include <cstdlib>
 
 #if defined(CCM_CONFIG_DISABLE_INLINE_ASM) || defined(_MSC_VER)
 	#if defined(CCM_INLINE_ASM) || defined(CCM_ASM_FP_REGISTER)
@@ -23,6 +24,27 @@ namespace fenv = ccm::_internal::support::fenv;
 static_assert(fenv::get_rounding_mode() == fenv::constant_eval_rounding_mode());
 static_assert(fenv::rounding_mode_is_round_up() == (fenv::configured_rounding_mode == CCM_FE_UPWARD));
 static_assert(fenv::rounding_mode_is_round_to_nearest() == (fenv::configured_rounding_mode == CCM_FE_TONEAREST));
+
+TEST(CcmathRoundingMode, UnavailableMode)
+{
+	using fenv::checked_rounding_mode;
+
+	for (const int mode : {CCM_FE_TONEAREST, CCM_FE_DOWNWARD, CCM_FE_UPWARD, CCM_FE_TOWARDZERO})
+	{
+		EXPECT_EQ(checked_rounding_mode(mode), mode);
+	}
+
+#ifndef CCM_CONFIG_EXIT_ON_ROUNDING_FAILURE
+	EXPECT_EQ(checked_rounding_mode(-1), -1);
+#elif defined(GTEST_HAS_DEATH_TEST) && GTEST_HAS_DEATH_TEST
+	#ifdef CCM_CONFIG_FREESTANDING
+	constexpr auto diagnostic = "";
+	#else
+	constexpr auto diagnostic = "get_rounding_mode -1";
+	#endif
+	EXPECT_EXIT(static_cast<void>(checked_rounding_mode(-1)), ::testing::ExitedWithCode(EXIT_FAILURE), diagnostic);
+#endif
+}
 
 TEST(CcmathRoundingMode, ObservesChangesWithoutAlteringFlags)
 {

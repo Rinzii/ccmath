@@ -62,7 +62,7 @@ namespace ccm
 	constexpr auto remainder(T x, U y) -> _internal::support::cmath_result_t<T, U>
 	{
 		using shared_type = _internal::support::cmath_result_t<T, U>;
-		return ccm::remainder<shared_type>(static_cast<shared_type>(x), static_cast<shared_type>(y));
+		return ccm::remainder<shared_type>(_internal::support::cmath_promote<shared_type>(x), _internal::support::cmath_promote<shared_type>(y));
 	}
 
 	/**

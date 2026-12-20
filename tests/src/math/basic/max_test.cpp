@@ -9,6 +9,7 @@
  */
 
 #include "utils/std_compare.hpp"
+#include "utils/test_runtime.hpp"
 
 #include <gtest/gtest.h>
 
@@ -45,3 +46,25 @@ TEST(CcmathBasicTests, Fmax)
 									  ccm_fmax_double,
 									  static_cast<double (*)(double, double)>(std::fmax));
 }
+
+#ifdef CCM_CONFIG_DETERMINISTIC
+TEST(CcmathBasicTests, MaxDeterministicSignedZero)
+{
+	const auto check = [](auto x, auto y, bool negative)
+	{
+		x = ccm::test::runtime_value(x);
+		y = ccm::test::runtime_value(y);
+		ccm::test::ExpectSignedZero(ccm::max(x, y), negative);
+		ccm::test::ExpectSignedZero(ccm::fmax(x, y), negative);
+	};
+
+	check(0.0F, -0.0F, false);
+	check(-0.0F, 0.0F, false);
+	check(0.0F, 0.0F, false);
+	check(-0.0F, -0.0F, true);
+	check(0.0, -0.0, false);
+	check(-0.0, 0.0, false);
+	check(0.0, 0.0, false);
+	check(-0.0, -0.0, true);
+}
+#endif

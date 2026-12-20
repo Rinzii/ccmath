@@ -15,6 +15,7 @@
 #include "../../../__internal/support/fenv/fenv_support.hpp"
 #include "../../../__internal/support/fenv/host_fenv.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/fp/range_result.hpp"
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::impl
@@ -29,7 +30,7 @@ namespace ccm::_internal::impl
 
 		if (CCM_UNLIKELY(bits.is_nan()))
 		{
-			return x;
+			return support::fp::deterministic_result(x, x);
 		}
 
 		if (CCM_UNLIKELY(bits.is_inf()))

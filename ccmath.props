@@ -55,6 +55,11 @@
       <PreprocessorDefinitions>CCM_CONFIG_NONSTANDARD_EXTENSIONS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(CCMATH_EXIT_ON_ROUNDING_FAILURE)' == 'true'">
+    <ClCompile>
+      <PreprocessorDefinitions>CCM_CONFIG_EXIT_ON_ROUNDING_FAILURE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(CCMATH_DETERMINISTIC)' == 'true'">
     <ClCompile>
       <PreprocessorDefinitions>CCM_CONFIG_DETERMINISTIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>

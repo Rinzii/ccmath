@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include "../__internal/support/fp/range_result.hpp"
+
 #include <type_traits>
 
 namespace ccm::ext
@@ -34,6 +36,11 @@ namespace ccm::ext
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T rcp(T x) noexcept
 	{
+		if (_internal::support::fp::is_deterministic_nan(x))
+		{
+			return _internal::support::fp::nan_from_inputs(x);
+		}
+
 		return static_cast<T>(1) / x;
 	}
 

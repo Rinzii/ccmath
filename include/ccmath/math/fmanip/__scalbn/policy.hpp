@@ -12,6 +12,7 @@
 
 #include "../../../__internal/math/fmanip/ldexp_impl.hpp"
 #include "../../../__internal/math/policy/type_split.hpp"
+#include "../../../__internal/support/fp/range_result.hpp"
 #include "builtin.hpp"
 #include "scalbn_double_impl.hpp"
 #include "scalbn_float_impl.hpp"
@@ -34,7 +35,7 @@ namespace ccm::_internal::rt
 		{
 			return builtin::scalbn_rt(num, exp);
 		}
-		else if constexpr (std::is_same_v<T, long double>)
+		else if constexpr (std::is_same_v<T, long double> || support::fp::deterministic_math)
 		{
 			return _internal::impl::ldexp_impl(num, exp);
 		}

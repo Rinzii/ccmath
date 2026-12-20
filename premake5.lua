@@ -54,6 +54,11 @@ local options = {
         help = "Enable nonstandard overloads",
     },
     {
+        name = "ccmath-exit-on-rounding-failure",
+        define = "CCM_CONFIG_EXIT_ON_ROUNDING_FAILURE",
+        help = "Exit if the final rounding check is inconclusive",
+    },
+    {
         name = "ccmath-deterministic",
         define = "CCM_CONFIG_DETERMINISTIC",
         help = "Use deterministic math kernels",

@@ -8,6 +8,11 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#ifdef CCM_CONFIG_DETERMINISTIC
+	#include "utils/fenv_fixture.hpp"
+	#include "utils/test_runtime.hpp"
+#endif
+
 #include <gtest/gtest.h>
 
 #include <ccmath/ext/abs_diff.hpp>
@@ -84,3 +89,39 @@ TEST(CcmathExtConstexprSmokeTest, AllFunctions)
 	static_assert(ccm::ext::unsafe::repeat(5.0, 4.0) == 1.0);
 	static_assert(ccm::ext::unsafe::unlerp(0.0, 10.0, 5.0) == 0.5);
 }
+
+#ifdef CCM_CONFIG_DETERMINISTIC
+TEST(CcmathExtTests, DeterministicNanResults)
+{
+	const ccm::test::ScopedFenvEnvironment environment;
+	const auto check = [](auto one)
+	{
+		using Bits = ccm::_internal::support::fp::FPBits<decltype(one)>;
+		using ccm::_internal::types::Sign;
+		const auto first = Bits::quiet_nan(Sign::NEG, 0x12345);
+		const auto x	 = ccm::test::runtime_value(first.get_val());
+		const auto y	 = ccm::test::runtime_value(Bits::quiet_nan(Sign::POS, 0x54321).get_val());
+		const auto inf	 = ccm::test::runtime_value(Bits::inf().get_val());
+		const auto zero	 = one - one;
+
+		EXPECT_EQ(Bits{ccm::ext::degrees(x)}.uintval(), first.uintval());
+		EXPECT_EQ(Bits{ccm::ext::radians(x)}.uintval(), first.uintval());
+		EXPECT_EQ(Bits{ccm::ext::rcp(x)}.uintval(), first.uintval());
+		EXPECT_EQ(Bits{ccm::ext::fract(inf)}.uintval(), Bits::quiet_nan().uintval());
+		EXPECT_EQ(Bits{ccm::ext::repeat(inf, one)}.uintval(), Bits::quiet_nan().uintval());
+		EXPECT_EQ(Bits{ccm::ext::delta_angle(inf, inf)}.uintval(), Bits::quiet_nan().uintval());
+		EXPECT_EQ(Bits{ccm::ext::unlerp(inf, one, inf)}.uintval(), Bits::quiet_nan().uintval());
+		EXPECT_EQ(Bits{ccm::ext::cubic(x, y, one, zero, one)}.uintval(), first.uintval());
+		EXPECT_EQ(Bits{ccm::ext::lerp_smooth(x, y, one, one)}.uintval(), first.uintval());
+		EXPECT_EQ(Bits{ccm::ext::lerp_angle(x, y, one)}.uintval(), first.uintval());
+		EXPECT_EQ(Bits{ccm::ext::move_towards(x, y, one)}.uintval(), first.uintval());
+		EXPECT_EQ(Bits{ccm::ext::move_towards_angle(x, y, one)}.uintval(), first.uintval());
+		EXPECT_EQ(Bits{ccm::ext::ping_pong(x, y)}.uintval(), first.uintval());
+		EXPECT_EQ(Bits{ccm::ext::remap(zero, one, x, y, one)}.uintval(), first.uintval());
+		EXPECT_EQ(Bits{ccm::ext::repeat(x, y)}.uintval(), first.uintval());
+	};
+
+	check(1.0F);
+	check(1.0);
+}
+#endif

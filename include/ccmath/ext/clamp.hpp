@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "../__internal/support/cmath_result.hpp"
 #include "../math/basic/max.hpp"
 #include "../math/basic/min.hpp"
 
@@ -56,7 +57,8 @@ namespace ccm::ext
 	constexpr std::common_type_t<TVal, TLow, THigh> clamp(TVal v, TLow lo = TLow{0}, THigh hi = THigh{1})
 	{
 		using shared_type = std::common_type_t<TVal, TLow, THigh>;
-		return ext::clamp(static_cast<shared_type>(v), static_cast<shared_type>(lo), static_cast<shared_type>(hi));
+		using _internal::support::cmath_promote;
+		return ext::clamp(cmath_promote<shared_type>(v), cmath_promote<shared_type>(lo), cmath_promote<shared_type>(hi));
 	}
 
 	/**

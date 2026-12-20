@@ -18,6 +18,7 @@ an emphasis on numerical accuracy, runtime performance, standards conformance, a
 - API modeled on the C++ standard library’s `<cmath>` to be a drop in replacement.
 - Built on C++17 and tested for compatibility with C++20, C++23, and C++26.
 - High-performance compile-time evaluation and optimized runtime implementations.
+- Optional [deterministic mode](docs/DETERMINISTIC.rst) for bit-identical <code>float</code> and <code>double</code> results across platforms.
 - Tested for accuracy against MPFR and C++ standard library implementations.
 - Aims for correctly rounded results in all four standard floating-point rounding modes.
 
@@ -106,7 +107,7 @@ Import the property sheet in your .vcxproj after Microsoft.Cpp.props.
 <Import Project="subprojects\ccmath\ccmath.props" />
 ```
 
-For deterministic math, set the property when building the project.
+To enable [deterministic mode](docs/DETERMINISTIC.rst), set the property when building the project.
 
 ```bat
 msbuild main.vcxproj /p:CCMATH_DETERMINISTIC=true
@@ -161,7 +162,7 @@ A direct dependency on @ccmath supplies the headers and preprocessor definitions
 
 ### Native and WebAssembly
 
-| Platform      | x86-64 | ARM64 | wasm32 | wasm64 |
+|               | x86-64 | ARM64 | wasm32 | wasm64 |
 |---------------|:------:|:-----:|:------:|:------:|
 | Windows       |   ✓    |   ✓   |        |        |
 | Ubuntu Linux  |   ✓    |   ✓   |        |        |

@@ -36,7 +36,7 @@ namespace ccm::_internal::gen
 		}
 
 		const T s = sin_gen(num);
-		if (support::is_constant_evaluated() && support::fp::FPBits<T>(s).is_nan())
+		if ((support::fp::deterministic_math || support::is_constant_evaluated()) && support::fp::FPBits<T>{s}.is_nan())
 		{
 			return s;
 		}

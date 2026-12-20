@@ -31,7 +31,13 @@ namespace ccm::_internal::impl
 
 	struct floating_point_defines
 	{
-#if defined(CCM_TARGET_PLATFORM_WINDOWS) && !defined(__MINGW32__) // Mirrors the corecrt definitions
+#if defined(CCM_CONFIG_DETERMINISTIC)
+		static constexpr int eFP_NAN	   = 0;
+		static constexpr int eFP_INFINITE  = 1;
+		static constexpr int eFP_ZERO	   = 2;
+		static constexpr int eFP_SUBNORMAL = 3;
+		static constexpr int eFP_NORMAL	   = 4;
+#elif defined(CCM_TARGET_PLATFORM_WINDOWS) && !defined(__MINGW32__) // Mirrors the corecrt definitions
 		static constexpr int eFP_NAN	   = 2;
 		static constexpr int eFP_INFINITE  = 1;
 		static constexpr int eFP_ZERO	   = 0;

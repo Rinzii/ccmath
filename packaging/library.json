@@ -13,6 +13,7 @@
     "disable_reduced_precision_powl": {"help": "Disable the double fallback for powl"},
     "disable_system_math": {"help": "Disable MSVC system math"},
     "enable_nonstandard_extensions": {"help": "Enable nonstandard overloads", "macro": "NONSTANDARD_EXTENSIONS"},
+    "exit_on_rounding_failure": {"help": "Exit if the final rounding check is inconclusive"},
     "deterministic": {"help": "Use deterministic math kernels", "cmake": "enable_deterministic", "non_msvc_flag": "-ffp-contract=off"}
   }
 }

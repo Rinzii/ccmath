@@ -18,6 +18,7 @@
 
 #include "../../__internal/support/fenv/rounding_mode.hpp"
 #include "../../__internal/support/fp/directional_rounding_utils.hpp"
+#include "../../__internal/support/fp/range_result.hpp"
 #include "../../__internal/support/is_constant_evaluated.hpp"
 #include "__nearbyint/policy.hpp"
 
@@ -39,6 +40,11 @@ namespace ccm
 	template <class T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T nearbyint(T num) noexcept
 	{
+		if (_internal::support::fp::is_deterministic_nan(num))
+		{
+			return _internal::support::fp::nan_from_inputs(num);
+		}
+
 		if (!_internal::support::is_constant_evaluated())
 		{
 			return _internal::rt::nearbyint_rt(num);

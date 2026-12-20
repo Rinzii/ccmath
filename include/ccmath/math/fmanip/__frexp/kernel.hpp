@@ -11,6 +11,7 @@
 #pragma once
 
 #include "../../../__internal/math/fmanip/frexp_impl.hpp"
+#include "../../../__internal/support/fp/range_result.hpp"
 
 #include <type_traits>
 
@@ -25,7 +26,7 @@ namespace ccm::_internal::gen
 		{
 			return _internal::impl::frexp_impl(x, exp);
 		} // NOLINT(bugprone-branch-clone)
-		else if constexpr (std::is_same_v<T, double>)
+		else if constexpr (std::is_same_v<T, double> || support::fp::deterministic_math)
 		{
 			return _internal::impl::frexp_impl(x, exp);
 		}

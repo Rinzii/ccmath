@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "../__internal/support/fp/range_result.hpp"
 #include "../math/basic/fabs.hpp"
 #include "fract.hpp"
 
@@ -43,7 +44,7 @@ namespace ccm::ext
 			return T(0);
 		}
 
-		return ccm::abs((ext::fract((a - b) / (b * 2.0)) * b * 2.0) - b);
+		return _internal::support::fp::deterministic_result(static_cast<T>(ccm::abs((ext::fract((a - b) / (b * 2.0)) * b * 2.0) - b)), a, b);
 	}
 
 	/**

@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "../../../__internal/support/fp/range_result.hpp"
 #include "hypot_impl.hpp"
 
 #include <type_traits>
@@ -31,6 +32,11 @@ namespace ccm::_internal::gen
 		}
 		else
 		{
+			if (support::fp::is_deterministic_nan(x) || support::fp::is_deterministic_nan(y))
+			{
+				return _internal::impl::hypot_impl(x, y);
+			}
+
 			return static_cast<T>(_internal::impl::hypot_impl(static_cast<double>(x), static_cast<double>(y)));
 		}
 	}

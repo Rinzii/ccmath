@@ -12,6 +12,29 @@ require(2*(1/5)^115/(115*(1-1/25)) < 2^-271, "FAIL atanh degree 113 tail on [-1/
 require(2*2^-256/(3*(1-1/25)) < 2^-256, "FAIL atanh tail relative to z for first omitted power below 2^-256 times z");
 require(sup(exp([0;2^-32]))*2^(-32*8)/40320 < 2^-271, "FAIL exp degree 7 tail on [-2^-32,2^-32]");
 require(sup(exp([0;2^-16]))*2^(-16*17)/355687428096000 < 2^-320, "FAIL exp degree 16 tail on [-2^-16,2^-16]");
+
+wu = [2^-256;2^-256];
+mulerr = 4*8*wu; adderr = 4*wu;
+reciperr = 2^-30;
+for i from 1 to 4 do {
+    factor = 1+reciperr;
+    step = factor*mulerr+2*adderr;
+    reciperr = reciperr^2+factor*(step+(factor+step)*mulerr);
+};
+zerr = (1+reciperr)*(1+mulerr)-1;
+termerr = (1+zerr)^113*(1+mulerr)^112-1;
+require(sup((1+zerr)/(1-termerr)) < 2 && (1/5)^114/(115*(1-1/25)) < 2^-256, "FAIL wide series tail factor");
+sumerr = (1+termerr)*(1+226*wu)*(1+adderr)^56-1+2*wu;
+require(sup(1077/(1-log2([1.5;1.5]))) < 4096 && sup((1077+4096)*log([2;2])) < 4096, "FAIL wide argument factors");
+offseterr = 4096*mulerr+4097*adderr;
+logerr = offseterr+6145*(wu+mulerr)+4096*((1+sumerr)*(1+mulerr)-1)+6145*adderr;
+expround = (1+mulerr)*(1+32*wu)-1;
+experr = 0;
+for i from 1 to 16 do experr = (experr+2*expround)*2^-16+adderr;
+reducederr = (experr+2^-271)/inf(exp([-2^-16;0]));
+wideerr = exp(logerr)*(1+reducederr)^(2^16)*(1+mulerr)^(2^16-1)-1;
+require(sup(wideerr/(1-wideerr)+adderr) < 2^(parse(__argv[13])-256), "FAIL conditional pow_wide rounding margin");
+
 width = 0x1.00000000004p-1;
 lo = 0; hi = 0; terr = 0;
 for j from 0 to 192 do {
