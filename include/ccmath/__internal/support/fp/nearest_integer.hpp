@@ -18,10 +18,40 @@
 #include "../../predef/optimization.hpp" // IWYU pragma: keep
 #include "../../predef/unlikely.hpp"	 // IWYU pragma: keep
 #include "../is_constant_evaluated.hpp"
+#include "narrow_eval.hpp"
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::support::fp
 {
+
+	template <typename T>
+	constexpr T nearest_integer_with_offset(T x, T offset)
+	{
+		const T r = narrow_eval(x + offset) - offset;
+
+		// An extended sum can round twice even in round-to-nearest mode.
+#ifdef CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY
+		if constexpr (!has_excess_precision<T>)
+		{
+			return r;
+		}
+#endif
+
+		if (!is_constant_evaluated())
+		{
+			const T diff = x - r;
+			if (CCM_UNLIKELY(diff > T{0.5}))
+			{
+				return r + T{1};
+			}
+			if (CCM_UNLIKELY(diff < T{-0.5}))
+			{
+				return r - T{1};
+			}
+		}
+
+		return r;
+	}
 
 	constexpr float nearest_integer(float x)
 	{
@@ -37,30 +67,7 @@ namespace ccm::_internal::support::fp
 			offset = x < 0.0F ? -0x1.0p23F : 0x1.0p23F;
 		}
 
-		const float r = (x + offset) - offset;
-
-#ifndef CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY
-		// If we are not in a constant evaluated context, we can correct for non-default rounding modes at runtime.
-		if (!is_constant_evaluated())
-		{
-			constexpr float round_increment = 1.0F; // Increment for rounding correction
-			constexpr float round_threshold = 0.5F; // Threshold for correcting rounding modes at runtime
-			const float diff				= x - r;
-
-			// Correct for non-default rounding modes at runtime
-			if (CCM_UNLIKELY(diff > round_threshold))
-			{
-				return r + round_increment;
-			}
-
-			if (CCM_UNLIKELY(diff < -round_threshold))
-			{
-				return r - round_increment;
-			}
-		}
-#endif
-
-		return r;
+		return nearest_integer_with_offset(x, offset);
 	}
 
 	constexpr double nearest_integer(double x)
@@ -77,30 +84,7 @@ namespace ccm::_internal::support::fp
 			offset = x < 0.0 ? -0x1.0p52 : 0x1.0p52;
 		}
 
-		const double r = (x + offset) - offset;
-
-#ifndef CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY
-		// If we are not in a constant evaluated context, we can correct for non-default rounding modes at runtime.
-		if (!is_constant_evaluated())
-		{
-			constexpr double round_increment = 1.0F; // Increment for rounding correction
-			constexpr double round_threshold = 0.5F; // Threshold for correcting rounding modes at runtime
-			const double diff				 = x - r;
-
-			// Correct for non-default rounding modes at runtime
-			if (CCM_UNLIKELY(diff > round_threshold))
-			{
-				return r + round_increment;
-			}
-
-			if (CCM_UNLIKELY(diff < -round_threshold))
-			{
-				return r - round_increment;
-			}
-		}
-#endif
-
-		return r;
+		return nearest_integer_with_offset(x, offset);
 	}
 
 } // namespace ccm::_internal::support::fp

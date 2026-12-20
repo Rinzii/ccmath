@@ -17,6 +17,7 @@
 #include "../support/fenv/rounding_mode.hpp"
 #include "../support/fp/fma.hpp"
 #include "../support/is_constant_evaluated.hpp"
+#include "../support/math_support.hpp"
 #include "number_pair.hpp"
 
 #include <cstdint>
@@ -62,15 +63,10 @@ namespace ccm::_internal::types
 	// Knuth's 2Sum gives the exact residual in either operand order for a finite sum in round to nearest (TAOCP vol. 2 section 4.2.2).
 	[[nodiscard]] constexpr DoubleDouble two_sum(double a, double b)
 	{
-		const double hi = a + b;
-
 		// Error analysis for 2Sum: https://doi.org/10.1145/3054947
-		const double a1 = hi - b;
-		const double b1 = hi - a1;
-		const double da = a - a1;
-		const double db = b - b1;
-
-		return {hi, da + db};
+		DoubleDouble sum{};
+		support::two_sum(sum.hi, sum.lo, a, b);
+		return sum;
 	}
 
 	// Listing 1 of Boldo and Melquiond uses 2Sum because either operand can be larger: https://doi.org/10.1109/TC.2007.70819
@@ -232,10 +228,9 @@ namespace ccm::_internal::types
 	// Zimmermann, https://doi.org/10.1109/ARITH64983.2025.00030).
 	constexpr DoubleDouble exact_add(double a, double b)
 	{
-		const double hi = a + b;
-		const double t	= hi - a;
-
-		return {hi, b - t};
+		DoubleDouble sum{};
+		support::fast_two_sum(sum.hi, sum.lo, a, b);
+		return sum;
 	}
 
 	// Assumption: |a.hi| >= |b.hi|

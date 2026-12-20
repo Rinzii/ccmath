@@ -19,10 +19,9 @@
 #include "../../predef/optimization.hpp" // IWYU pragma: keep
 #include "../../predef/unlikely.hpp"
 #include "../../support/bits.hpp"
-#include "../../support/fenv/fenv_support.hpp"
-#include "../../support/fenv/host_fenv.hpp"
 #include "../../support/fenv/rounding_mode.hpp"
 #include "../../support/fp/fp_bits.hpp"
+#include "../../support/fp/narrow_eval.hpp"
 #include "../../support/fp/nearest_integer.hpp"
 #include "../../support/fp/range_result.hpp"
 #include "../../support/is_constant_evaluated.hpp"
@@ -34,7 +33,6 @@
 #include "sincos_double_data.hpp"
 #include "sincos_payne_hanek.hpp"
 
-#include <cerrno>
 #include <cstdint> // IWYU pragma: keep
 #include <type_traits>
 
@@ -61,20 +59,45 @@ namespace ccm::_internal::impl
 			return true;
 		}
 
-		constexpr unsigned sincos_range_reduction_small(double x, double & u)
+		template <typename T>
+		constexpr T sincos_index(T scaled)
 		{
-			const double prod_hi = x * data::EIGHT_OVER_PI;
-			const double k		 = support::fp::nearest_integer(prod_hi);
-
-			const double residual	= support::multiply_add(k, data::MPI[0], x);
-			const double correction = k * data::MPI[1];
-			if (CCM_UNLIKELY(FPBits::abs_value(residual) < 2.0 * FPBits::abs_value(correction)))
+			if constexpr (rt::SimdMath<T>::has_native_rounding)
 			{
-				return sincos_ph::payne_hanek_reduce(x, u);
+				if (!support::is_constant_evaluated())
+				{
+					return rt::SimdMath<T>::roundeven(scaled);
+				}
 			}
 
-			const auto sum = types::exact_add(residual, correction);
-			u			   = sum.hi + support::multiply_add(k, data::MPI[2], sum.lo);
+			return support::fp::nearest_integer(scaled);
+		}
+
+		// Scaling the split constants by four gives tangent its pi/2 reduction without rescaling x.
+		template <unsigned Divisor = 8>
+		constexpr unsigned sincos_range_reduction_small(double x, double & u, double * tail = nullptr)
+		{
+			constexpr double scale = 8.0 / Divisor;
+			const double k		   = sincos_index(x * (data::EIGHT_OVER_PI / scale));
+
+			const double residual	= support::multiply_add(k, data::MPI[0] * scale, x);
+			const double correction = k * (data::MPI[1] * scale);
+			if (CCM_UNLIKELY(FPBits::abs_value(residual) < 2.0 * FPBits::abs_value(correction)))
+			{
+				return sincos_ph::payne_hanek_reduce<Divisor>(x, u, tail);
+			}
+
+			// The first two split products are exact, even without FMA.
+			u				= support::fp::narrow_eval(support::multiply_add(k, (data::MPI[1] + data::MPI[2]) * scale, residual));
+			const double lo = support::multiply_add(k, data::MPI[2] * scale, (residual - u) + correction);
+			if (tail != nullptr)
+			{
+				*tail = lo;
+			}
+			else if constexpr (Divisor == 8)
+			{
+				u += lo;
+			}
 
 			return static_cast<unsigned>(static_cast<int>(k));
 		}
@@ -147,24 +170,7 @@ namespace ccm::_internal::impl
 			{
 				if (CCM_UNLIKELY(x_abs >= 0x7ff0'0000'0000'0000ULL))
 				{
-					if (xbits.is_signaling_nan())
-					{
-						support::fenv::raise_except_if_required(CCM_FE_INVALID);
-						return FPBits::quiet_nan().get_val();
-					}
-
-					if (x_abs == 0x7ff0'0000'0000'0000ULL)
-					{
-						support::fenv::set_errno_if_required(EDOM);
-						support::fenv::raise_except_if_required(CCM_FE_INVALID);
-						// sin/cos of an infinity is a domain error, so return a canonical quiet NaN.
-						// Forming it as x + quiet_nan is ill-formed in a constant expression, which
-						// rejects floating-point arithmetic that produces a NaN.
-						return FPBits::quiet_nan().get_val();
-					}
-
-					// x is a quiet NaN here. Return it unchanged so its sign and payload survive.
-					return x;
+					return support::fp::trig_nonfinite_result<double>(x);
 				}
 
 				k = sincos_ph::payne_hanek_reduce(x, y);

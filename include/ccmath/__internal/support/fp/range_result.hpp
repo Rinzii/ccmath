@@ -11,12 +11,15 @@
 #pragma once
 
 #include "../../types/sign.hpp"
+#include "../bit_cast.hpp"
 #include "../fenv/fenv_support.hpp"
 #include "../fenv/host_fenv.hpp"
 #include "../fenv/rounding_mode.hpp"
 #include "fp_bits.hpp"
+#include "narrow_eval.hpp"
 
 #include <cerrno>
+#include <type_traits>
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::support::fp
@@ -30,6 +33,7 @@ namespace ccm::_internal::support::fp
 			return x;
 		}
 
+		const bool subnormal	  = bits.is_subnormal();
 		const bool away_from_zero = bits.sign() == correction;
 		int mode				  = fenv::get_rounding_mode();
 		if (mode == (correction.is_neg() ? CCM_FE_DOWNWARD : CCM_FE_UPWARD) || (!away_from_zero && mode == CCM_FE_TOWARDZERO))
@@ -37,7 +41,8 @@ namespace ccm::_internal::support::fp
 			bits = bits.step_magnitude(away_from_zero);
 		}
 
-		if (bits.get_biased_exponent() == 0)
+		// The largest subnormal can round up to the smallest normal and still signal underflow.
+		if (subnormal || bits.get_biased_exponent() == 0)
 		{
 			fenv::set_errno_if_required(ERANGE);
 			fenv::raise_except_if_required(CCM_FE_UNDERFLOW);
@@ -45,6 +50,25 @@ namespace ccm::_internal::support::fp
 
 		fenv::raise_except_if_required(CCM_FE_INEXACT);
 		return bits.get_val();
+	}
+
+	// An x87 load can quiet a signaling NaN before its bits are inspected.
+	template <typename T>
+	[[nodiscard]] constexpr T trig_nonfinite_result(std::conditional_t<has_excess_precision<T>, const T &, T> x) noexcept
+	{
+		const FPBits<T> bits(bit_cast<typename FPBits<T>::storage_type>(x));
+		if (bits.is_quiet_nan())
+		{
+			return x;
+		}
+
+		if (bits.is_inf())
+		{
+			fenv::set_errno_if_required(EDOM);
+		}
+
+		fenv::raise_except_if_required(CCM_FE_INVALID);
+		return FPBits<T>::quiet_nan().get_val();
 	}
 
 	template <typename T>

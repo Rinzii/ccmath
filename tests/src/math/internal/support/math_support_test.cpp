@@ -196,6 +196,11 @@ TEST(CcmathInternalSupportTests, NearestIntegerAtOffsetBoundaries)
 
 	for (const double sign : {-1.0, 1.0})
 	{
+		volatile double above_half		   = sign * 0x1.0000000000001p-1;
+		volatile double below_three_halves = sign * 0x1.7ffffffffffffp+0;
+		EXPECT_EQ(nearest_integer(above_half), sign);
+		EXPECT_EQ(nearest_integer(below_three_halves), sign);
+
 		volatile double x = sign * (0x1p51 - 0.25);
 		volatile float y  = static_cast<float>(sign) * (0x1p22F - 0.25F);
 		EXPECT_EQ(nearest_integer(x), sign * 0x1p51);
@@ -532,7 +537,8 @@ TEST(CcmathInternalSupportTests, FastTwoSumProducesKnownResiduals)
 	double hi = 0.0;
 	double lo = 0.0;
 
-	ccm::_internal::support::fast_two_sum(hi, lo, 1.0, 0x1p-54);
+	volatile double low = 0x1p-54;
+	ccm::_internal::support::fast_two_sum(hi, lo, 1.0, low);
 	EXPECT_DOUBLE_EQ(hi, 1.0);
 	EXPECT_DOUBLE_EQ(lo, 0x1p-54);
 
@@ -550,7 +556,8 @@ TEST(CcmathInternalSupportTests, TwoSumProducesKnownResiduals)
 	double sum = 0.0;
 	double err = 0.0;
 
-	ccm::_internal::support::two_sum(sum, err, 0x1p-54, 1.0);
+	volatile double low = 0x1p-54;
+	ccm::_internal::support::two_sum(sum, err, low, 1.0);
 	EXPECT_DOUBLE_EQ(sum, 1.0);
 	EXPECT_DOUBLE_EQ(err, 0x1p-54);
 

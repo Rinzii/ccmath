@@ -13,6 +13,7 @@
 #include "../predef/compiler_suppression/clang_compiler_suppression.hpp"
 #include "../predef/compiler_suppression/msvc_compiler_suppression.hpp"
 #include "../predef/has_builtin.hpp" // IWYU pragma: keep
+#include "fp/narrow_eval.hpp"
 #include "is_constant_evaluated.hpp"
 #include "type_traits.hpp"
 
@@ -208,12 +209,11 @@ namespace ccm::_internal::support
 		return mask_trailing_ones<T, CHAR_BIT * sizeof(T) - count>();
 	}
 
-	// TODO(IanP): Review whether these helpers should replace or merge with exact_add and split in double_double.hpp.
-
+	// Round the high part to T before recovering the residual.
 	template <typename T, std::enable_if_t<traits::ccm_is_floating_point_v<T>, bool> = true>
 	static constexpr void fast_two_sum(T & hi, T & lo, T a, T b)
 	{
-		hi		  = a + b;
+		hi		  = fp::narrow_eval(a + b);
 		T const e = hi - a; // exact
 		lo		  = b - e;	// exact
 	}
@@ -222,13 +222,15 @@ namespace ccm::_internal::support
 	template <typename T, std::enable_if_t<traits::ccm_is_floating_point_v<T>, bool> = true>
 	static constexpr void two_sum(T & s, T & t, T a, T b)
 	{
-		s				= a + b;
-		T const a_prime = s - b;
+		s				= fp::narrow_eval(a + b);
+		T const a_prime = fp::narrow_eval(s - b);
 		T const b_prime = s - a_prime;
 		T const delta_a = a - a_prime;
 		T const delta_b = b - b_prime;
 		t				= delta_a + delta_b;
 	}
+
+	// TODO(IanP): Review whether veltkamp_split should merge with split in double_double.hpp.
 
 	// Veltkamp's splitting: split x into xh + xl such that x = xh + xl exactly
 	// xh fits in 32 bits and |xh| <= 2^e if 2^(e-1) <= |x| < 2^e

@@ -50,6 +50,6 @@
 
 /**
  * \fn long double ccm::tanl(long double num)
- * The generic implementation evaluates the sine and cosine in double precision. Near a pole, a small change in the angle can change the sign of the tangent.
+ * The generic implementation uses the full long double significand to reduce the angle. Near a pole, a small change in the angle can change the sign of the tangent.
  * \see \ref ccm_tan_special_values "Special values and errors".
  */

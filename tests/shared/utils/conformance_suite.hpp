@@ -14,6 +14,8 @@
 #include "utils/fp_matcher.hpp"
 #include "utils/ulp_suite.hpp"
 
+#include <ccmath/__internal/support/fenv/fenv_support.hpp>
+
 #include <array>
 #include <cfenv>
 #include <cmath>
@@ -47,6 +49,13 @@ namespace ccm::test
 		ASSERT_TRUE(ClearFenvExceptions());
 		static_cast<void>(std_fn());
 		const int std_flags = CurrentFenvExceptions();
+
+		using namespace ccm::_internal::support::fenv;
+		constexpr bool reports_exceptions = (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0;
+		if (!reports_exceptions && (std_flags & expected_flags_mask) != 0)
+		{
+			GTEST_SKIP() << "CCMath floating-point exception reporting is disabled";
+		}
 
 		EXPECT_EQ(ccm_flags & expected_flags_mask, std_flags & expected_flags_mask);
 	}

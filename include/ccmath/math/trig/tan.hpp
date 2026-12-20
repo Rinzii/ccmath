@@ -16,7 +16,7 @@
 
 #pragma once
 
-#include "../../__internal/support/fp/range_result.hpp"
+#include "../../__internal/support/fenv/rounding_mode.hpp"
 #include "../../__internal/support/is_constant_evaluated.hpp"
 #include "__tan/builtin.hpp"
 #include "__tan/kernel.hpp"
@@ -45,13 +45,8 @@ namespace ccm
 			return _internal::rt::tan_rt(num);
 		}
 
-		if (_internal::support::fp::constant_inexact_subnormal(num))
-		{
-			return num;
-		}
-
 		const T reference = _internal::gen::tan_gen(num);
-		if constexpr (_internal::builtin::has_constexpr_tan<T>)
+		if constexpr (_internal::builtin::has_constexpr_tan<T> && _internal::support::fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST)
 		{
 			if (_internal::builtin::can_fold(reference, num))
 			{
