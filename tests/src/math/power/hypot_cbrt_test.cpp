@@ -9,12 +9,16 @@
  */
 
 #include "ccmath/ccmath.hpp"
+#include "ccmath/math/power/__hypot/kernel.hpp"
+#include "utils/fenv_fixture.hpp"
 #include "utils/math_samples.hpp"
 #include "utils/std_compare.hpp"
+#include "utils/test_runtime.hpp"
 #include "utils/ulp_suite.hpp"
 
 #include <gtest/gtest.h>
 
+#include <cerrno>
 #include <cmath>
 #include <limits>
 #include <type_traits>
@@ -51,6 +55,55 @@ TEST(CcmathPowerTests, HypotEdgeCases)
 	ccm::test::ExpectSameFloatingAsStd(ccm::hypot(inf, nan), std::hypot(inf, nan));
 	ccm::test::ExpectSameFloatingAsStd(ccm::hypot(0.0, 0.0), std::hypot(0.0, 0.0));
 	ccm::test::ExpectSameFloatingAsStd(ccm::hypot(-0.0, 0.0), std::hypot(-0.0, 0.0));
+}
+
+TEST(CcmathPowerTests, HypotGenericOverflowBoundary)
+{
+	using ccm::_internal::gen::hypot_gen;
+	using ccm::test::runtime_value;
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+
+	for (const int mode : ccm::test::kCcmathRoundingModes)
+	{
+		const ccm::test::ScopedRoundingMode rounding(mode);
+		ASSERT_TRUE(rounding.active());
+		SCOPED_TRACE(ccm::test::RoundingModeName(mode));
+
+		const auto check = [mode](auto y, bool nearest_overflows, bool always_overflows)
+		{
+			using T = decltype(y);
+			constexpr T maximum{std::numeric_limits<T>::max()};
+			const bool rounds_up{mode == FE_UPWARD || (mode == FE_TONEAREST && nearest_overflows)};
+			const bool overflow{rounds_up || always_overflows};
+			ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+			const int saved_errno{errno};
+			errno = 0;
+			const T actual{hypot_gen(runtime_value(-y), runtime_value(maximum))};
+			const int observed_errno{errno};
+			errno = saved_errno;
+			const int flags{ccm::test::CurrentFenvExceptions()};
+
+			EXPECT_EQ(actual, rounds_up ? std::numeric_limits<T>::infinity() : maximum);
+			EXPECT_EQ(std::fegetround(), mode);
+
+			using namespace ccm::_internal::support::fenv;
+			constexpr int errors = ccm_math_err_handling();
+			EXPECT_EQ(observed_errno, (overflow && (errors & get_mode(ccm_math_err_mode::eErrno)) != 0) ? ERANGE : 0);
+
+			if constexpr ((errors & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0)
+			{
+				EXPECT_EQ(flags, FE_INEXACT | (overflow ? FE_OVERFLOW : 0));
+			}
+		};
+
+		check(0x1p115F, false, false);
+		check(0x1p116F, true, false);
+		check(std::numeric_limits<float>::max(), true, true);
+		check(0x1p997, false, false);
+		check(0x1.8p997, true, false);
+		check(0x1p998, true, true);
+	}
 }
 
 TEST(CcmathPowerTests, HypotTypedAliases)

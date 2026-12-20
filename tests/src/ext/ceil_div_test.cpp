@@ -67,3 +67,26 @@ TEST(CcmathExtCeilDivTest, Unsigned)
 	static_assert(ccm::ext::ceil_div(umax, 1u) == umax); // no overflow
 	EXPECT_EQ(ccm::ext::ceil_div(255u, 16u), 16u);
 }
+
+TEST(CcmathExtCeilDivTest, MinimumDividedByMinusOneSaturates)
+{
+	volatile int int_minimum   = std::numeric_limits<int>::min();
+	volatile int int_minus_one = -1;
+	EXPECT_EQ(ccm::ext::ceil_div<int>(int_minimum, int_minus_one), std::numeric_limits<int>::max());
+
+	volatile long long wide_minimum	  = std::numeric_limits<long long>::min();
+	volatile long long wide_minus_one = -1;
+	EXPECT_EQ(ccm::ext::ceil_div<long long>(wide_minimum, wide_minus_one), std::numeric_limits<long long>::max());
+
+	volatile signed char narrow_minimum	  = std::numeric_limits<signed char>::min();
+	volatile signed char narrow_minus_one = -1;
+	EXPECT_EQ(ccm::ext::ceil_div<signed char>(narrow_minimum, narrow_minus_one), std::numeric_limits<signed char>::max());
+
+	static_assert(ccm::ext::ceil_div(std::numeric_limits<int>::min(), -1) == std::numeric_limits<int>::max());
+	static_assert(ccm::ext::ceil_div(std::numeric_limits<long long>::min(), -1LL) == std::numeric_limits<long long>::max());
+
+	static_assert(ccm::ext::ceil_div(std::numeric_limits<int>::min() + 1, -1) == std::numeric_limits<int>::max());
+	static_assert(ccm::ext::ceil_div(std::numeric_limits<int>::min(), -2) == -(std::numeric_limits<int>::min() / 2));
+	static_assert(ccm::ext::ceil_div(std::numeric_limits<int>::max(), -1) == -std::numeric_limits<int>::max());
+	static_assert(ccm::ext::ceil_div(-1, -1) == 1);
+}

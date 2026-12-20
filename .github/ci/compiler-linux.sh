@@ -3,7 +3,6 @@ set -euo pipefail
 
 family=$1
 version=$2
-profile=$3
 root=$PWD
 stage="$RUNNER_TEMP/ccmath-toolchain"
 cache="$RUNNER_TEMP/compiler-cache"
@@ -40,11 +39,11 @@ case "$family:$version" in
         cxx="$stage/clang-9.0.0/bin/clang++"
         export COMPILER_FLAGS="--gcc-toolchain=$stage/gcc-9.3.0"
         ;;
-    clang:23.1.7)
+    clang:23.1.8)
         package="LLVM-$version-Linux-X64"
         if [[ ! -x "$cache/$package/bin/clang++" ]]; then
             download "https://github.com/llvm/llvm-project/releases/download/llvmorg-$version/$package.tar.zst" \
-                bfee2ae6c504a25959214f4af7bfaa7e29b4aaef54f98f59daa3385449c5baf0 "$stage/llvm.tar.zst"
+                d14d3b1a4aa77813d489e79ea27c9dd8f9d560f6be416ece307dffaf8e3a4c0b "$stage/llvm.tar.zst"
             zstd --long=30 -dc "$stage/llvm.tar.zst" | python3 "$root/.github/ci/compiler-extract-llvm.py" "$cache" "$package"
         fi
         cxx="$cache/$package/bin/clang++"
@@ -62,7 +61,7 @@ case "$family:$version" in
         sudo apt-get install -y --no-install-recommends "$stage/aocc.deb"
         cxx="/opt/AMD/aocc-compiler-$version/bin/clang++"
         ;;
-    icx:2021.1.2|icx:2026.2.1)
+    icx:2021.1.2|icx:2026.3.0)
         download https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB \
             db932ba032a71f732dc415eef5f4f185fc7ae768487d7a357bc2772746b6c48c "$stage/intel.asc"
         sudo gpg --batch --dearmor --output /usr/share/keyrings/ccmath-intel.gpg "$stage/intel.asc"
@@ -73,8 +72,8 @@ case "$family:$version" in
             cxx="/opt/intel/oneapi/compiler/$version/linux/bin/icpx"
             export LD_LIBRARY_PATH="/opt/intel/oneapi/compiler/$version/linux/compiler/lib/intel64_lin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
         else
-            package=intel-oneapi-compiler-dpcpp-cpp-2026.2=2026.2.1-990
-            cxx="/opt/intel/oneapi/compiler/2026.2/bin/icpx"
+            package=intel-oneapi-compiler-dpcpp-cpp-2026.3=2026.3.0-625
+            cxx="/opt/intel/oneapi/compiler/2026.3/bin/icpx"
         fi
         sudo apt-get install -y --no-install-recommends "$package"
         ;;
@@ -118,9 +117,4 @@ case "$family:$version" in
         ;;
 esac
 
-args=()
-if [[ $profile == current ]]; then
-    args+=(--run-consumer)
-fi
-
-python3 "$root/.github/ci/compiler-check.py" "$family" "$version" "$cxx" "${args[@]}"
+python3 "$root/.github/ci/compiler-check.py" "$family" "$version" "$cxx" --run-consumer

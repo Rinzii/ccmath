@@ -43,6 +43,33 @@ namespace ccm::_internal::gen
 		}
 #endif
 
+#if defined(_WIN32)
+		if constexpr (std::numeric_limits<T>::digits == std::numeric_limits<double>::digits)
+		{
+			using Bits = support::fp::FPBits<T>;
+			const Bits dividend(x);
+			const Bits divisor(y);
+			if (dividend.is_finite() && !divisor.is_zero())
+			{
+				return divisor.get_biased_exponent() >= 2;
+			}
+		}
+#endif
+
+#if defined(__GLIBC__)
+		if constexpr (std::is_same_v<T, double>)
+		{
+			using Bits = support::fp::FPBits<T>;
+			const Bits dividend(x);
+			const Bits divisor(y);
+			if (dividend.is_finite() && !divisor.is_zero())
+			{
+				constexpr int reciprocal_reduction_gap = 21;
+				return !divisor.is_subnormal() && dividend.get_exponent() - divisor.get_exponent() < reciprocal_reduction_gap;
+			}
+		}
+#endif
+
 		return true;
 	}
 

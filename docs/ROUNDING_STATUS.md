@@ -19,7 +19,7 @@ An x means we test that mode at runtime. A blank means we haven't verified test 
 | nearbyint | x             | x          | x            | x              | [Float and double](../tests/conformance/rounding_conformance_test.cpp)      |
 | rint      | x             | x          | x            | x              | Float and double.                                                           |
 | cbrt      | x             | x          | x            | x              | Generic double.                                                             |
-| hypot     |               |            |              |                |                                                                             |
+| hypot     | x             | x          | x            | x              | [Generic overflow cases](../tests/src/math/power/hypot_cbrt_test.cpp)        |
 | pow       | x             | x          | x            | x              | [Float and double against MPFR and CORE-MATH](../tests/rigorous/README.md)  |
 | sqrt      | x             | x          | x            | x              | Generic float and double.                                                   |
 | acos      | x             | x          | x            | x              | Generic double.                                                             |
@@ -31,7 +31,7 @@ An x means we test that mode at runtime. A blank means we haven't verified test 
 | tan       | x             | x          | x            | x              | Generic double.                                                             |
 | gamma     | x             | x          | x            | x              | Generic tgamma for float and double.                                        |
 | lerp      |               |            |              |                |                                                                             |
-| lgamma    | x             | x          | x            | x              | Generic float and double.                                                   |
+| lgamma    | x             | x          | x            | x              | [Generic and public float and double](../tests/src/math/misc/lgamma_test.cpp). |
 
 If you're comparing [measured errors](ULP_STATUS.md#accuracy-by-function), also check [which implementation each test calls](../tests/cmake/OracleCampaignRegistry.cmake).
 For example, our MPFR tests for pow call the public function. Our CORE-MATH tests call the generic implementation with finite, regular inputs.

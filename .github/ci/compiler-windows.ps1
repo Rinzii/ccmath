@@ -2,7 +2,7 @@ param([version]$Version, [ValidateSet("floor", "current")][string]$Profile)
 
 $ErrorActionPreference = "Stop"
 
-if ($Version -eq "19.27") {
+if ($Profile -eq "floor") {
     $installer = Join-Path $env:RUNNER_TEMP "vs2019_buildtools.exe"
     Invoke-WebRequest "https://aka.ms/vs/16/release/vs_buildtools.exe" -OutFile $installer
     $signature = Get-AuthenticodeSignature $installer
@@ -30,7 +30,7 @@ if ($Version -eq "19.27") {
     }
     Write-Host "Visual Studio $expected in $installation"
     $activation = Join-Path $installation "VC\Auxiliary\Build\vcvarsall.bat"
-    $toolset = "x64"
+    $toolset = "x64 -vcvars_ver=14.52"
 }
 
 if (-not (Test-Path -LiteralPath $activation -PathType Leaf)) { throw "Missing MSVC environment script: $activation" }
@@ -39,9 +39,8 @@ $start = [System.Diagnostics.ProcessStartInfo]::new($env:ComSpec)
 $start.UseShellExecute = $false
 $start.Environment["CCMATH_VS_ENV"] = $activation
 $start.Environment["CCMATH_COMPILER_CHECK"] = Join-Path $PSScriptRoot "compiler-check.py"
-$options = if ($Profile -eq "current") { "--run-consumer" } else { "" }
-$start.Arguments = '/d /v:off /c call "%CCMATH_VS_ENV%" {0} && (set WindowsSDKVersion) && where.exe cl.exe && python "%CCMATH_COMPILER_CHECK%" msvc {1} cl {2}' -f
-    $toolset, $Version, $options
+$start.Arguments = '/d /v:off /c call "%CCMATH_VS_ENV%" {0} && (set WindowsSDKVersion) && (set VCToolsVersion) && where.exe cl.exe && python "%CCMATH_COMPILER_CHECK%" msvc {1} cl --run-consumer' -f
+    $toolset, $Version
 
 $process = [System.Diagnostics.Process]::Start($start)
 $process.WaitForExit()

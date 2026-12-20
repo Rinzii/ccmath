@@ -14,9 +14,7 @@
 
 #include <ccmath/ccmath.hpp>
 
-#include <cmath>
 #include <cstdint>
-#include <limits>
 
 namespace
 {
@@ -31,20 +29,7 @@ namespace
 
 		ccm::fuzz::check_numeric("sqrt", ccm::fuzz::calls::sqrt(in.x), in.x);
 		ccm::fuzz::check_numeric("cbrt", ccm::fuzz::calls::cbrt(in.x), in.x);
-
-		// TODO(IanP): drop the overflow-region guard once hypot rounds up to inf at the
-		// overflow boundary instead of returning the largest finite value (chip).
-#ifdef CCMATH_FUZZ_GENERIC
-		const T hypot_overflow_edge = std::numeric_limits<T>::max() * static_cast<T>(0.5);
-		const bool skip_hypot = std::isfinite(in.x) && std::isfinite(in.y) && (std::fabs(in.x) > hypot_overflow_edge || std::fabs(in.y) > hypot_overflow_edge);
-#else
-		constexpr bool skip_hypot = false;
-#endif
-
-		if (!skip_hypot)
-		{
-			ccm::fuzz::check_numeric("hypot", ccm::fuzz::calls::hypot(in.x, in.y), in.x, in.y);
-		}
+		ccm::fuzz::check_numeric("hypot", ccm::fuzz::calls::hypot(in.x, in.y), in.x, in.y);
 
 		ccm::fuzz::check_numeric("pow", ccm::fuzz::calls::pow(in.x, in.y), in.x, in.y);
 	}

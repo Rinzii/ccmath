@@ -15,3 +15,12 @@ Once we've confirmed the issue, we'll assess its severity and let you know when 
 We'll include any necessary fixes in the next release.
 
 Unless you'd prefer to remain anonymous, we'll also credit you in the security advisory.
+
+## Using CCMath with untrusted input
+
+Use the same CCMath options and target instruction set in every translation unit so that inline definitions agree.
+The library makes no constant-time guarantee.
+
+- Pass valid, writable output pointers to frexp, modf and remquo.
+- Before taking an integer absolute value, check that the magnitude fits in the result type.
+- Check [alignment and division results](include/ccmath/ext/README.md) before using them as sizes.
