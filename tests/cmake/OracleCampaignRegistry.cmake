@@ -34,6 +34,9 @@ if (CCMATH_ENABLE_MPFR_TESTS AND TARGET ccmath::mpfr_oracle)
 
     ccmath_oracle_target(mpfr mpfr-powl mpfr_powl.cpp)
     ccmath_oracle_test(mpfr-powl TIMEOUT 300 --mode=quick --json-output=mpfr-powl.json)
+    ccmath_oracle_target(mpfr mpfr-extended mpfr_extended.cpp)
+    ccmath_oracle_test(mpfr-extended TIMEOUT 300)
+    set_tests_properties(ccmath-rigorous-mpfr-extended PROPERTIES SKIP_RETURN_CODE 77)
     ccmath_oracle_target(mpfr powl-characterization powl_platform_characterization.cpp)
     ccmath_oracle_test(powl-characterization TIMEOUT 120 --json-output=powl-platform.json)
 

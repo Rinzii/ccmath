@@ -146,4 +146,32 @@ TYPED_TEST(CcmathFmanipTests, LdexpRangeRounding)
 	}
 }
 
+TYPED_TEST(CcmathFmanipTests, LdexpSubnormalTail)
+{
+	using Limits = std::numeric_limits<TypeParam>;
+	using Bits	 = ccm::_internal::support::fp::FPBits<TypeParam>;
+	using ccm::_internal::impl::ldexp_range;
+	constexpr int exponent	 = Limits::min_exponent - 2;
+	constexpr TypeParam half = Limits::min() / 2;
+	constexpr TypeParam tail = Limits::epsilon() / 4;
+	constexpr TypeParam step = Limits::denorm_min();
+
+	for (const int mode : ccm::test::kCcmathRoundingModes)
+	{
+		const ccm::test::ScopedRoundingMode rounding(mode);
+		ASSERT_TRUE(rounding.active());
+		for (const bool negative : {false, true})
+		{
+			const TypeParam unit = negative ? TypeParam{-1} : TypeParam{1};
+			const bool away		 = mode == (negative ? FE_DOWNWARD : FE_UPWARD);
+			const bool nearest	 = mode == FE_TONEAREST;
+			const Bits midpoint{unit * (1 + Limits::epsilon())};
+			EXPECT_EQ(ldexp_range(midpoint, exponent, tail), unit * (away || nearest ? half + step : half));
+			EXPECT_EQ(ldexp_range(midpoint, exponent, -tail), unit * (away ? half + step : half));
+			EXPECT_EQ(ldexp_range(Bits{unit}, exponent, -tail), unit * (away || nearest ? half : half - step));
+			EXPECT_EQ(ldexp_range(Bits{unit}, exponent, tail), unit * (away ? half + step : half));
+		}
+	}
+}
+
 // NOLINTEND

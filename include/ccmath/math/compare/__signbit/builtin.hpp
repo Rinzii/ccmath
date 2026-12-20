@@ -81,7 +81,7 @@ namespace ccm::_internal::builtin
     template<typename T>
     inline constexpr bool has_constexpr_signbit =
 #ifdef CCMATH_HAS_CONSTEXPR_BUILTIN_SIGNBIT
-            is_valid_builtin_type<T>;
+            is_valid_comparison_builtin_type<T>;
 #else
         false;
 #endif
@@ -90,7 +90,7 @@ namespace ccm::_internal::builtin
 	template <typename T>
 	inline constexpr bool has_runtime_signbit =
 #ifdef CCMATH_HAS_BUILTIN_SIGNBIT
-		is_valid_builtin_type<T>;
+		is_valid_comparison_builtin_type<T>;
 #else
 		false;
 #endif

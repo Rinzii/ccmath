@@ -12,8 +12,10 @@
 
 #include "../../../__internal/math/trig/sincos_double_impl.hpp"
 #include "../../../__internal/math/trig/sincos_float_impl.hpp"
+#include "../../../__internal/math/trig/sincos_long_double_impl.hpp"
 #include "../../../__internal/support/fp/range_result.hpp"
 
+#include <limits>
 #include <type_traits>
 
 /// \cond CCMATH_INTERNAL
@@ -35,6 +37,10 @@ namespace ccm::_internal::gen
 		else if constexpr (std::is_same_v<T, double>)
 		{
 			return _internal::sin_double(num);
+		}
+		else if constexpr (std::is_same_v<T, long double> && _internal::impl::extended::digits > std::numeric_limits<double>::digits)
+		{
+			return _internal::impl::extended::trig_impl(num, _internal::impl::extended::TrigKind::sine);
 		}
 		else
 		{

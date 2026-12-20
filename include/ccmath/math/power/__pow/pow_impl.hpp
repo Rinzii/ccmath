@@ -226,14 +226,15 @@ namespace ccm::_internal::gen::impl
 		{
 			using types::DoubleDouble;
 
-			[[nodiscard]] CCM_ATTR_CONST constexpr std::uint64_t exact_square_root(std::uint64_t value) noexcept
+			template <typename UInt>
+			[[nodiscard]] CCM_ATTR_CONST constexpr UInt exact_square_root(UInt value) noexcept
 			{
 				if (value < 2)
 				{
 					return value;
 				}
 
-				const auto upper = std::uint64_t{1} << ((support::bit_width(value) + 1) / 2);
+				const auto upper = UInt{1} << ((support::bit_width(value) + 1) / 2);
 				const auto root	 = gen::internal::impl::integer_sqrt(value, upper);
 
 				return root * root == value ? root : 0;
@@ -241,38 +242,45 @@ namespace ccm::_internal::gen::impl
 
 			// For x = odd * 2^e, an exact subnormal requires e*y on the integer grid of the result format.
 			template <typename T>
-			[[nodiscard]] constexpr bool exact_tiny_power(support::fp::FPBits<T> x, T y) noexcept
+			[[nodiscard]] constexpr types::Optional<T> exact_tiny_power(support::fp::FPBits<T> x, T y) noexcept
 			{
-				using Bits = support::fp::FPBits<T>;
-				static_assert(std::numeric_limits<T>::digits <= std::numeric_limits<std::uint64_t>::digits);
-				const auto mant			 = static_cast<std::uint64_t>(x.get_explicit_mantissa());
+				using Bits	   = decltype(x);
+				using Mantissa = std::conditional_t<(Bits::fraction_length < 64), std::uint64_t, typename Bits::storage_type>;
+
+				const auto mant			 = static_cast<Mantissa>(x.get_explicit_mantissa());
 				const int zeros			 = support::countr_zero(mant);
 				const int e				 = x.get_explicit_exponent() - static_cast<int>(Bits::fraction_length) + zeros;
 				constexpr int min_normal = std::numeric_limits<T>::min_exponent - 1;
 				constexpr int min_scale	 = min_normal - static_cast<int>(Bits::fraction_length);
 				if (e == 0 || Bits(y).abs().get_val() > static_cast<T>(-min_scale))
 				{
-					return false;
+					return {};
 				}
 
-				const T scale = static_cast<T>(e) * y;
 				const Bits y_bits(y);
 				const int k = static_cast<int>(Bits::fraction_length) - y_bits.get_explicit_exponent() -
-							  support::countr_zero(static_cast<std::uint64_t>(y_bits.get_explicit_mantissa()));
-				if (scale < min_scale || scale >= min_normal || k > support::countr_zero(static_cast<unsigned>(e)))
+							  support::countr_zero(static_cast<Mantissa>(y_bits.get_explicit_mantissa()));
+				if (k > support::countr_zero(static_cast<unsigned>(e)))
 				{
-					return false;
+					return {};
 				}
 
-				auto odd = mant >> zeros;
+				const int scale = static_cast<int>(static_cast<T>(e) * y);
+				if (scale < min_scale || scale >= min_normal)
+				{
+					return {};
+				}
+
+				Mantissa units = Mantissa{1} << (scale - min_scale);
+				Mantissa odd   = mant >> zeros;
 				if (odd == 1)
 				{
-					return true;
+					return Bits::create_value(types::Sign::POS, 0, static_cast<typename Bits::storage_type>(units)).get_val();
 				}
 
 				if (y < 0)
 				{
-					return false;
+					return {};
 				}
 
 				// Each factor of two in the denominator requires an exact square root of the odd part.
@@ -281,13 +289,25 @@ namespace ccm::_internal::gen::impl
 					const auto root = exact_square_root(odd);
 					if (root == 0)
 					{
-						return false;
+						return {};
 					}
 
 					odd = root;
 				}
 
-				return true;
+				const int numerator = scale / (e / (k > 0 ? 1 << k : 1));
+				const auto limit	= ((Mantissa{1} << Bits::fraction_length) - 1) / odd;
+				for (int i = 0; i < numerator; ++i)
+				{
+					if (units > limit)
+					{
+						return {};
+					}
+
+					units *= odd;
+				}
+
+				return Bits::create_value(types::Sign::POS, 0, static_cast<typename Bits::storage_type>(units)).get_val();
 			}
 
 			template <typename T>

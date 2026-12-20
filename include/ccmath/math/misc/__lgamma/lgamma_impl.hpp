@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "../../../__internal/math/misc/gamma_long_double_impl.hpp"
 #include "lgamma_double_impl.hpp"
 
 /// \cond CCMATH_INTERNAL
@@ -24,6 +25,11 @@ namespace ccm::_internal
 	constexpr double lgamma_double(double x) noexcept
 	{
 		return impl::lgamma_double_impl(x);
+	}
+
+	constexpr long double lgamma_wide(long double x) noexcept
+	{
+		return impl::extended::gamma_impl(x, true);
 	}
 
 } // namespace ccm::_internal

@@ -64,6 +64,7 @@ The [generator](../tools/ulp_status.py) reads the summaries in tests/rigorous/or
 
 If a table has a **Tested kernel** column, the measurements are for that implementation in round-to-nearest mode.
 A **Max ULP** of 0 means every result we scored matched the reference. We mark missing measurements as **pending**.
+The long double rows name the generic kernels for [extended precision](../tests/shared/oracle/mpfr_extended.cpp). When long double has binary64 precision, the double path applies.
 
 In the other tables, a zero is the accuracy goal for that function.
 The rounding mode can still affect [fdim near overflow](../tests/src/math/basic/fdim_test.cpp) and [ldexp and scalbn near the limits of the type](../tests/src/math/fmanip/ldexp_test.cpp).
@@ -216,13 +217,13 @@ The rounding mode can still affect [fdim near overflow](../tests/src/math/basic/
 |----------------------|---------|---------|----------|-------------------------------------------|-----------------------------------------------------------------|
 | acosf (binary32)     | Bounded | pending | pending  | ccm::_internal::impl::acos_float          |                                                                 |
 | acos (binary64)      | Bounded | pending | pending  | ccm::_internal::impl::acos_double         |                                                                 |
-| acosl (long double)  | Bounded | pending | pending  | ccm::_internal::impl::acos_double         |                                                                 |
+| acosl (long double)  | Bounded | pending | pending  | ccm::_internal::impl::acos_impl           |                                                                 |
 | asinf (binary32)     | Bounded | pending | pending  | ccm::_internal::impl::asin_float          |                                                                 |
 | asin (binary64)      | Bounded | pending | pending  | ccm::_internal::impl::asin_double         |                                                                 |
-| asinl (long double)  | Bounded | pending | pending  | ccm::_internal::impl::asin_double         |                                                                 |
+| asinl (long double)  | Bounded | pending | pending  | ccm::_internal::impl::asin_impl           |                                                                 |
 | atanf (binary32)     | Bounded | 1       | 4.67e-10 | ccm::_internal::impl::atan_float          |                                                                 |
 | atan (binary64)      | Bounded | pending | pending  | ccm::_internal::impl::atan_double         |                                                                 |
-| atanl (long double)  | Bounded | pending | pending  | ccm::_internal::impl::atan_double         |                                                                 |
+| atanl (long double)  | Bounded | pending | pending  | ccm::_internal::impl::atan_impl           |                                                                 |
 | atan2f (binary32)    | Bounded | pending | pending  |                                           | Binary argument. Measurement is pending a binary sweep harness. |
 | atan2 (binary64)     | Bounded | pending | pending  |                                           |                                                                 |
 | atan2l (long double) | Bounded | pending | pending  |                                           |                                                                 |
@@ -242,12 +243,12 @@ The rounding mode can still affect [fdim near overflow](../tests/src/math/basic/
 |-----------------------|---------|---------|---------|-------------------------------|---------------------------------------------------------------------------------------------------------------------|
 | tgammaf (binary32)    | Bounded | pending | pending | ccm::_internal::gamma_float   | Listed as gamma in earlier status docs.                                                                             |
 | tgamma (binary64)     | Bounded | pending | pending | ccm::_internal::gamma_double  |                                                                                                                     |
-| tgammal (long double) | Bounded | pending | pending | ccm::_internal::gamma_double  |                                                                                                                     |
+| tgammal (long double) | Bounded | pending | pending | ccm::_internal::gamma_wide    |                                                                                                                     |
 | lerp (binary32)       | Bounded | pending | pending |                               | Ternary argument, and a C++ template with no f or l suffix variant. Measurement is pending a ternary sweep harness. |
 | lerp (binary64)       | Bounded | pending | pending |                               |                                                                                                                     |
 | lerp (long double)    | Bounded | pending | pending |                               |                                                                                                                     |
 | lgammaf (binary32)    | Bounded | pending | pending | ccm::_internal::lgamma_float  |                                                                                                                     |
 | lgamma (binary64)     | Bounded | pending | pending | ccm::_internal::lgamma_double |                                                                                                                     |
-| lgammal (long double) | Bounded | pending | pending | ccm::_internal::lgamma_double |                                                                                                                     |
+| lgammal (long double) | Bounded | pending | pending | ccm::_internal::lgamma_wide   |                                                                                                                     |
 
 <!-- END GENERATED -->

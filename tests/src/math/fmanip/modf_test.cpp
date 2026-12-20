@@ -10,6 +10,7 @@
 
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/ccmath.hpp"
+#include "ccmath/math/fmanip/__modf/kernel.hpp"
 #include "utils/fenv_fixture.hpp"
 #include "utils/fp_matcher.hpp"
 #include "utils/std_compare.hpp"
@@ -75,6 +76,15 @@ TEST(CcmathFmanipTests, ModfBasic)
 	ccm::test::ExpectModfMatchesStd(-3.75);
 	ccm::modf(-3.75, &iptr);
 	EXPECT_DOUBLE_EQ(iptr, -3.0);
+}
+
+TEST(CcmathFmanipTests, ModfGenericKeepsNativePrecision)
+{
+	constexpr auto fraction = std::numeric_limits<long double>::epsilon();
+	long double whole{};
+	const auto part = ccm::_internal::gen::modf_gen(1.0L + fraction, &whole);
+	EXPECT_EQ(whole, 1.0L);
+	EXPECT_EQ(part, fraction);
 }
 
 TEST(CcmathFmanipTests, ModfFloat)

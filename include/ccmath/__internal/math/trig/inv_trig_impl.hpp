@@ -28,6 +28,7 @@
 #include "../../support/multiply_add.hpp"
 #include "../../support/poly_eval.hpp"
 #include "inv_trig_data.hpp"
+#include "inv_trig_long_double_impl.hpp"
 
 #include <cerrno>
 #include <limits>
@@ -149,6 +150,11 @@ namespace ccm::_internal::impl
 			return fp_bits_t::quiet_nan().get_val();
 		}
 
+		if constexpr (std::numeric_limits<T>::digits > std::numeric_limits<double>::digits)
+		{
+			return extended::inverse_unit(x, true);
+		}
+
 		if (ax == static_cast<T>(1))
 		{
 			return x < static_cast<T>(0) ? static_cast<T>(numbers::pi_v<T>) : static_cast<T>(0);
@@ -163,6 +169,22 @@ namespace ccm::_internal::impl
 		if (x == static_cast<T>(0))
 		{
 			return x;
+		}
+
+		if constexpr (std::numeric_limits<T>::digits > std::numeric_limits<double>::digits)
+		{
+			const support::fp::FPBits<T> bits{x};
+			if (bits.is_nan())
+			{
+				return support::fp::nan_from_inputs(x);
+			}
+
+			if (bits.abs().get_val() > 1.0L)
+			{
+				return acos_impl(x);
+			}
+
+			return extended::inverse_unit(x, false);
 		}
 
 		if ((support::is_constant_evaluated() ? gen::abs(x) : rt::fabs_rt(x)) <= static_cast<T>(0.5))
@@ -210,6 +232,11 @@ namespace ccm::_internal::impl
 			if (CCM_UNLIKELY(gen::isinf_gen(ax)))
 			{
 				return neg ? -static_cast<T>(numbers::pi_v<T>) / static_cast<T>(2) : static_cast<T>(numbers::pi_v<T>) / static_cast<T>(2);
+			}
+
+			if constexpr (std::numeric_limits<T>::digits > std::numeric_limits<double>::digits)
+			{
+				return extended::atan_finite(x, 1.0L);
 			}
 
 			if (ax > static_cast<T>(1))
@@ -354,6 +381,11 @@ namespace ccm::_internal::impl
 			return y;
 		}
 
+		if constexpr (std::numeric_limits<T>::digits > std::numeric_limits<double>::digits)
+		{
+			return extended::atan_finite(y, x);
+		}
+
 		const T ratio = y / x;
 		T angle		  = atan_impl(ratio);
 
@@ -369,24 +401,6 @@ namespace ccm::_internal::impl
 		}
 
 		return angle;
-	}
-
-	template <auto Evaluate>
-	constexpr long double asin_acos_long_double(long double x) noexcept
-	{
-		if (gen::isnan_gen(x))
-		{
-			return support::fp::deterministic_result(x, x);
-		}
-
-		if (x < -1.0L || x > 1.0L)
-		{
-			support::fenv::set_errno_if_required(EDOM);
-			support::fenv::raise_except_if_required(CCM_FE_INVALID);
-			return std::numeric_limits<long double>::quiet_NaN();
-		}
-
-		return static_cast<long double>(Evaluate(static_cast<double>(x)));
 	}
 
 	inline constexpr float acos_float(float x) noexcept

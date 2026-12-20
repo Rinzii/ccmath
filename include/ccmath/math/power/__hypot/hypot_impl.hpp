@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include "../../../__internal/math/extended_precision.hpp"
+#include "../../../__internal/math/fmanip/ldexp_impl.hpp"
 #include "../../../__internal/predef/unlikely.hpp"
 #include "../../../__internal/support/bits.hpp"
 #include "../../../__internal/support/fenv/fenv_support.hpp"
@@ -29,6 +31,7 @@
 
 #include <cerrno>
 #include <cstddef>
+#include <limits>
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::impl
@@ -213,10 +216,44 @@ namespace ccm::_internal::impl
 		return true;
 	}
 
+	[[nodiscard]] constexpr long double hypot_extended(long double x, long double y, long double z) noexcept
+	{
+		if (long double rounded{}; hypot_range(x, y, z, rounded))
+		{
+			return rounded;
+		}
+
+		using Bits		   = support::fp::FPBits<long double>;
+		const int ex	   = Bits{x}.get_exponent();
+		const int ey	   = Bits{y}.get_exponent();
+		const int ez	   = Bits{z}.get_exponent();
+		const int xy	   = ex > ey ? ex : ey;
+		const int exponent = xy > ez ? xy : ez;
+		const auto square  = [exponent](long double coordinate, int binade) -> extended::Pair
+		{
+			if (binade < exponent - extended::digits || coordinate == 0.0L)
+			{
+				return {};
+			}
+
+			const long double scaled = ldexp_impl(coordinate, -exponent);
+			return extended::product(scaled, scaled);
+		};
+
+		const auto squared	   = extended::add(extended::add(square(x, ex), square(y, ey)), square(z, ez));
+		const long double root = gen::sqrt_gen(squared.hi);
+		const auto error	   = extended::add(squared, extended::product(-root, root));
+		return ldexp_impl(root + error.hi / (2.0L * root), exponent);
+	}
+
 	template <typename T>
 	constexpr T hypot_impl(T x, T y) noexcept
 	{
 		using fp_bits_t = support::fp::FPBits<T>;
+		if constexpr (std::numeric_limits<T>::digits > std::numeric_limits<double>::digits)
+		{
+			return hypot_extended(x, y, 0.0L);
+		}
 
 		if (CCM_UNLIKELY(gen::isinf_gen(x) || gen::isinf_gen(y)))
 		{

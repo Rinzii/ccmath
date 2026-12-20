@@ -15,6 +15,7 @@
 #include "gamma_impl.hpp"
 #include "system.hpp" // IWYU pragma: keep
 
+#include <limits>
 #include <type_traits>
 
 /// \cond CCMATH_INTERNAL
@@ -30,6 +31,10 @@ namespace ccm::_internal::rt
 		if constexpr (builtin::has_runtime_gamma<T>)
 		{
 			return builtin::gamma_rt(num);
+		}
+		else if constexpr (std::numeric_limits<T>::digits > std::numeric_limits<double>::digits)
+		{
+			return _internal::gamma_wide(num);
 		}
 		else
 		{

@@ -33,7 +33,7 @@ namespace
 	std::string detect_powl_path()
 	{
 #if defined(CCM_CONFIG_DETERMINISTIC)
-		return "deterministic_double";
+		return "deterministic_generic";
 #elif defined(CCM_CONFIG_ENFORCE_COMPILE_TIME_MATH)
 		return "generic_runtime";
 #else
@@ -44,11 +44,11 @@ namespace
 	void run_conservative_oracle(platform_report & report)
 	{
 		// ReSharper disable once CppDFAConstantConditions
-		if (report.classification != ccm::_internal::config::LongDoubleFormat::eDouble)
+		if (report.classification == ccm::_internal::config::LongDoubleFormat::eUnknown)
 		{
 			// ReSharper disable CppDFAUnreachableCode
 			report.mpfr_oracle_supported = false;
-			report.mpfr_skip_reason		 = "MPFR conservative oracle uses double reference only on double-shaped long double platforms";
+			report.mpfr_skip_reason		 = "Unrecognized long double format";
 			return;
 			// ReSharper enable CppDFAUnreachableCode
 		}
@@ -61,10 +61,8 @@ namespace
 		{
 			for (long double exponent : exponents)
 			{
-				const double base_d		 = static_cast<double>(base);
-				const double exp_d		 = static_cast<double>(exponent);
 				const long double actual = ccm::powl(base, exponent);
-				const long double mpfr	 = ccm::test::oracle::mpfr_pow_reference(base_d, exp_d, 256, ccm::test::oracle::current_mpfr_rounding_mode());
+				const long double mpfr	 = ccm::test::oracle::mpfr_pow_reference(base, exponent, 256, ccm::test::oracle::current_mpfr_rounding_mode());
 				const auto independent	 = ccm::test::oracle::independent_reference("pow", base, exponent, 0.0L, std::fegetround());
 				const auto vote			 = ccm::test::oracle::compare_references("powl", actual, mpfr, independent, base, exponent, 0.0L, std::fegetround());
 				++summary.case_count;

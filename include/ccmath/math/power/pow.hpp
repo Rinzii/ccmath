@@ -18,7 +18,6 @@
 
 #include "../../__internal/support/cmath_result.hpp"
 #include "../../__internal/support/fenv/rounding_mode.hpp"
-#include "../../__internal/support/fp/range_result.hpp"
 #include "../../__internal/support/is_constant_evaluated.hpp"
 #include "__pow/builtin.hpp"
 #include "__pow/kernel.hpp"
@@ -43,36 +42,22 @@ namespace ccm
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T pow(T base, T exp)
 	{
-#ifdef CCM_CONFIG_DETERMINISTIC
-		// long double has no cross-hardware-portable format, so deterministic mode evaluates it in
-		// double precision (overriding native powl and any reduced-precision-powl setting) to keep
-		// the public result bit-identical everywhere. The native long double kernel stays reachable
-		// through ccm::_internal::gen::pow_gen for internal use.
-		if constexpr (std::is_same_v<T, long double>)
+		if (!_internal::support::is_constant_evaluated())
 		{
-			const auto power = ccm::pow<double>(static_cast<double>(base), static_cast<double>(exp));
-			return _internal::support::fp::deterministic_result(static_cast<long double>(power), base, exp);
+			return _internal::rt::pow_rt(base, exp);
 		}
-		else
-#endif
+
+		const T reference = _internal::gen::pow_gen(base, exp);
+		if constexpr (!std::is_same_v<T, double> && _internal::builtin::has_constexpr_pow<T> &&
+					  _internal::support::fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST)
 		{
-			if (!_internal::support::is_constant_evaluated())
+			if (_internal::builtin::can_fold(reference, base, exp))
 			{
-				return _internal::rt::pow_rt(base, exp);
+				return _internal::builtin::pow_ct(base, exp);
 			}
-
-			const T reference = _internal::gen::pow_gen(base, exp);
-			if constexpr (!std::is_same_v<T, double> && _internal::builtin::has_constexpr_pow<T> &&
-						  _internal::support::fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST)
-			{
-				if (_internal::builtin::can_fold(reference, base, exp))
-				{
-					return _internal::builtin::pow_ct(base, exp);
-				}
-			}
-
-			return reference;
 		}
+
+		return reference;
 	}
 
 	/**
