@@ -24,11 +24,11 @@ jobs:
       commit: ${{ steps.checkout.outputs.commit }}
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
         with:
           egress-policy: audit
 
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         id: checkout
         with:
           persist-credentials: false
@@ -56,7 +56,7 @@ jobs:
         run: uv run --locked --no-dev ccmath verify out/release
 
       - name: Save release assets
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ccmath-${{ steps.prepare.outputs.version }}-assets
           path: out/release/assets
@@ -64,7 +64,7 @@ jobs:
           compression-level: 0
 
       - name: Save registry entries
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ccmath-${{ steps.prepare.outputs.version }}-registries
           path: out/release/registries
