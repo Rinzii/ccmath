@@ -155,6 +155,16 @@ TEST(CcmathInternalSupportTests, BitCountsRespectWordWidth)
 	static_assert(support::rotr(std::uint8_t{0x81}, -1) == 0x03);
 	static_assert(support::rotr(std::uint64_t{1}, 65) == (std::uint64_t{1} << 63));
 	static_assert(support::rotl(1U, std::numeric_limits<int>::min()) == 1U);
+
+#ifdef CCM_TYPES_HAS_INT128
+	constexpr __uint128_t high = __uint128_t{1} << 127;
+	static_assert(support::countl_zero(__uint128_t{1}) == 127);
+	static_assert(support::countr_zero(high) == 127);
+	static_assert(support::bit_width(high) == 128);
+	static_assert(support::popcount(high | 1U) == 2);
+	static_assert(support::rotl(high, 1) == 1);
+	static_assert(support::rotr(__uint128_t{1}, 1) == high);
+#endif
 }
 
 TEST(CcmathInternalSupportTests, FloatingPointConversionsAndArithmetic)

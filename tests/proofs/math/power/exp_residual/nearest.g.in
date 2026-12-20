@@ -2,13 +2,19 @@
 @rnd = float<ieee_64,@mode@>;
 o = @offset@;
 x = rnd(xx); t = rnd(x+o); r = rnd(t-o); d = rnd(x-r);
+upper = rnd(r+0.5); lower = rnd(r-0.5);
 plus = rnd(x-rnd(r+1)); minus = rnd(x-rnd(r-1));
 
 # The centered offset keeps both signs in the unit-spaced range. Strict corrections leave ties unchanged.
 { x in [@lower@,@upper@] -> r in [@lower@,@upper@] /\ @FIX(rnd(r+1),0) /\ @FIX(rnd(r-1),0) /\ @FIX(r,0) /\ d in [@dmin@,@dmax@] /\
-  (not d <= 0.5 -> plus in [-0.5,0.5]) /\ (not d >= -0.5 -> minus in [-0.5,0.5]) }
+  upper-(r+0.5) in [0,0] /\ lower-(r-0.5) in [0,0] /\
+  (not x-upper <= 0 -> d >= 0.5 /\ x-rnd(r+1) in [-0.5,0.5] /\ plus in [-0.5,0.5]) /\
+  (not x-lower >= 0 -> d <= -0.5 /\ x-rnd(r-1) in [-0.5,0.5] /\ minus in [-0.5,0.5]) /\
+  (x-upper <= 0 /\ x-lower >= 0 -> d in [-0.5,0.5] /\ x-r in [-0.5,0.5]) }
 
 x-r -> -((r-(t-o))+(t-(x+o)));
+x-upper -> ((x-r)-0.5) - (upper-(r+0.5));
+x-lower -> ((x-r)+0.5) - (lower-(r-0.5));
 x-rnd(r+1) -> ((x-r)-1) - (rnd(r+1)-(r+1));
 x-rnd(r-1) -> ((x-r)+1) - (rnd(r-1)-(r-1));
 $ x-r in (-0.5,0.5);

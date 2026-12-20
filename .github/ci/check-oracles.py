@@ -37,7 +37,7 @@ def campaigns(no_builtin, coremath, cross_libm):
         add("cross-libm-pow-smoke", "--corpus=quick --format=json --output=cross-libm-pow-quick.json", target="cross-libm-pow")
     for precision, functions in (
         ("double", "exp exp2 expm1 log log1p log2 log10 sin cos tan asin acos atan cbrt sqrt tgamma lgamma"),
-        ("float", "exp log sin sqrt tgamma lgamma"),
+        ("float", "exp log sin cos tan sqrt tgamma lgamma"),
     ):
         for fn in functions.split():
             add(f"mpfr-unary-{fn}-{precision}", f"--function={fn} --type={precision} --mode=quick --count=20000 --rounding-modes=all", target="mpfr-unary")

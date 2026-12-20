@@ -5,6 +5,7 @@ cmake_minimum_required(VERSION 3.18)
 get_filename_component(include_dir "${CMAKE_CURRENT_LIST_DIR}/../../../../../include/ccmath" ABSOLUTE)
 include("${CMAKE_CURRENT_LIST_DIR}/../source.cmake")
 read_header(source __internal/types/double_double.hpp)
+read_header(support __internal/support/math_support.hpp)
 
 string(FIND "${source}" "constexpr DoubleDouble split(" start)
 string(FIND "${source}" "constexpr DoubleDouble exact_add(" end)
@@ -31,6 +32,18 @@ check_operations(circuit split "t1 = C * a;" "t2 = a - t1;" "hi = t1 + t2;" "ret
 check_operations(circuit dekker_mult
     "split(a)" "split(b)" "hi = a * b;" "(as.hi * bs.hi) - hi"
     "(as.hi * bs.lo) + t1" "(as.lo * bs.hi) + t2" "(as.lo * bs.lo) + t3")
+check_operations(circuit two_sum CONSECUTIVE
+    "two_sum(double a, double b) { DoubleDouble sum{};"
+    "support::two_sum(sum.hi, sum.lo, a, b);"
+    "return sum; }")
+check_operations(support two_sum CONSECUTIVE
+    "two_sum(T & s, T & t, T a, T b) {"
+    "s = fp::narrow_eval(a + b);"
+    "T const a_prime = fp::narrow_eval(s - b);"
+    "T const b_prime = s - a_prime;"
+    "T const delta_a = a - a_prime;"
+    "T const delta_b = b - b_prime;"
+    "t = delta_a + delta_b; }")
 check_operations(circuit fma_round_to_odd "dekker_mult(x, y)" "two_sum(z, u.hi)"
     "add_round_to_odd(t.lo, u.lo)" "return t.hi + v;")
 check_operations(circuit exact_fma_ct_product_in_range

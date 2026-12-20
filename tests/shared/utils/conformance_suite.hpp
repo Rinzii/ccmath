@@ -52,7 +52,7 @@ namespace ccm::test
 
 		using namespace ccm::_internal::support::fenv;
 		constexpr bool reports_exceptions = (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0;
-		if (!reports_exceptions && (std_flags & expected_flags_mask) != 0)
+		if (!reports_exceptions && (ccm_flags & expected_flags_mask) == 0 && (std_flags & expected_flags_mask) != 0)
 		{
 			GTEST_SKIP() << "CCMath floating-point exception reporting is disabled";
 		}

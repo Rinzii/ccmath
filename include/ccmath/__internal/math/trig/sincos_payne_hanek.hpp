@@ -303,8 +303,8 @@ namespace ccm::_internal::impl::sincos_ph
 	{
 		static_assert(Divisor == 2 || Divisor == 8);
 		// The top four bits hold the multiple modulo 16.
-		constexpr int width = std::numeric_limits<Fixed>::digits - 4;
-		constexpr Fixed one = Fixed{1} << width;
+		constexpr int width = support::value_bits<Fixed> - 4;
+		const Fixed one		= Fixed{1} << width;
 		const auto integral = static_cast<unsigned>(fraction >> width);
 		fraction &= one - 1;
 		const bool increment = fraction >= (one >> 1);
@@ -324,7 +324,7 @@ namespace ccm::_internal::impl::sincos_ph
 	constexpr unsigned finish_reduction(Fixed fraction, bool negative, T & y, T * tail) noexcept
 	{
 		using Out			= support::fp::FPBits<T>;
-		constexpr int width = std::numeric_limits<Fixed>::digits - 4;
+		constexpr int width = support::value_bits<Fixed> - 4;
 		const unsigned k	= center_fraction<Divisor>(fraction, negative);
 
 		const int leading = support::countl_zero(fraction) - 4;
