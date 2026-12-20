@@ -6,6 +6,7 @@
 #include <ccmath/__internal/support/fenv/fenv_support.hpp>
 #include <ccmath/__internal/support/fenv/rounding_mode.hpp>
 #include <ccmath/__internal/support/fp/directional_rounding_utils.hpp>
+#include <ccmath/__internal/support/fp/nearest_integer.hpp>
 #include <ccmath/__internal/support/fp/range_result.hpp>
 #include <ccmath/__internal/types/sign.hpp>
 
@@ -85,6 +86,31 @@ TEST(CcmathRoundingMode, ObservesChangesWithoutAlteringFlags)
 			EXPECT_EQ(std::fegetround(), mode);
 		}
 	}
+}
+
+TEST(CcmathRoundingMode, NearestIntegerAroundHalf)
+{
+	using ccm::_internal::support::fp::nearest_integer;
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+
+	ccm::test::ForEachRoundingMode(
+		[](int)
+		{
+			volatile float below_f = 0x1.fffffep-2F;
+			volatile float above_f = 0x1.000002p-1F;
+			EXPECT_EQ(nearest_integer(below_f), 0.0F);
+			EXPECT_EQ(nearest_integer(-below_f), 0.0F);
+			EXPECT_EQ(nearest_integer(above_f), 1.0F);
+			EXPECT_EQ(nearest_integer(-above_f), -1.0F);
+
+			volatile double below = 0x1.fffffffffffffp-2;
+			volatile double above = 0x1.0000000000001p-1;
+			EXPECT_EQ(nearest_integer(below), 0.0);
+			EXPECT_EQ(nearest_integer(-below), 0.0);
+			EXPECT_EQ(nearest_integer(above), 1.0);
+			EXPECT_EQ(nearest_integer(-above), -1.0);
+		});
 }
 
 TEST(CcmathRoundingMode, SmallCorrectionsFollowActiveMode)

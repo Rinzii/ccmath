@@ -1040,6 +1040,23 @@ The proof runners for binary32 and binary64 are in
     \texttt{common\_math\_constants.hpp} and the coefficients from
     \texttt{pow\_impl.hpp} and \texttt{powf\_impl.hpp}. It checks the Gappa
     circuits against the headers and prints the bounds from Gappa and Sollya.
+  \item \path{first_reduction/source.cmake} checks the call from
+    \texttt{exact\_add} in \texttt{double\_double.hpp} to
+    \texttt{fast\_two\_sum} in \texttt{math\_support.hpp}.
+    For the first reduction, \path{first_reduction/reduction.g} verifies
+    that the two limbs sum to $1+dx$. The exponent check in
+    \path{exact_fma/check.cmake} follows \texttt{two\_sum} to its six
+    operations in the same header.
+  \item \path{exp_residual/nearest.g.in} models the binary64 reduction in
+    \path{nearest_integer.hpp} through \texttt{nearest\_integer\_with\_offset}.
+    For $|x|\leq 2^{17}$, the offset $3\cdot 2^{51}$ gives an initial integer $r$.
+    Both thresholds $r\pm\tfrac12$ are exact. Outside them, the rounded
+    $x-r$ has magnitude at least $\tfrac12$, so the strict comparisons
+    correct $r$. Both real and rounded residuals then lie in
+    $[-\tfrac12,\tfrac12]$. Omitting corrections requires nearest, ties to even.
+    Both local Gappa checks assume gradual underflow and separate binary64
+    operations in each IEEE rounding mode, so \texttt{narrow\_eval} is the
+    identity. They exclude excess precision, zero signs and exception flags.
   \item For the 80-bit kernel,
     \texttt{tools/proofs/math/power/generate\_powl\_ld80\_tables.py} emits
     \texttt{powl\_ld80\_tables.hpp} from the refit minimax polynomials and the
@@ -1048,10 +1065,12 @@ The proof runners for binary32 and binary64 are in
     coefficients against that header before invoking Sollya.
 \end{enumerate}
 
-From the repository root, replay the binary32 and binary64 polynomial checks with:
+Run the polynomial, exponent and residual checks from the repository root.
 
 \begin{lstlisting}[language=bash]
 cmake -P tests/proofs/math/power/polynomial/check.cmake
+cmake -P tests/proofs/math/power/exact_fma/check.cmake
+cmake -P tests/proofs/math/power/exp_residual/check.cmake
 \end{lstlisting}
 
 Gappa certificates:

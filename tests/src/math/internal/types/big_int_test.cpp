@@ -970,6 +970,12 @@ TEST(CcmathInternalTypesTests, BigIntUnsignedArithmeticMatchesReference)
 			expect_bigint_equals_ref(lhs * rhs, full_product.template truncate_low<256>());
 			expect_bigint_equals_ref(lhs.ful_mul(rhs), full_product);
 
+			const auto scalar_product = lhs_ref.full_mul(rhs_ref.template truncate_low<64>());
+			Big scaled				  = lhs;
+			const auto carry		  = scaled.mul(rhs[0]);
+			expect_bigint_equals_ref(scaled, scalar_product.template truncate_low<256>());
+			EXPECT_EQ(carry, scalar_product.template slice<64>(256).to_u64());
+
 			if (!rhs_ref.is_zero())
 			{
 				const auto [expected_q, expected_r] = lhs_ref.divmod(rhs_ref);

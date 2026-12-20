@@ -273,6 +273,11 @@ namespace ccm::_internal::impl
 
 		scale = support::bit_cast<double>(sign_bits);
 
+		if (scale >= 0.5 && scale <= 2.0)
+		{
+			return (scale - 1.0) + scale * tmp;
+		}
+
 		return scale + scale * tmp - 1.0;
 	}
 

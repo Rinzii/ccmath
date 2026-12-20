@@ -15,8 +15,6 @@
 #include "../../predef/optimization.hpp" // IWYU pragma: keep
 #include "../../predef/unlikely.hpp"
 #include "../../support/bits.hpp"
-#include "../../support/fenv/fenv_support.hpp"
-#include "../../support/fenv/host_fenv.hpp"
 #include "../../support/fp/fp_bits.hpp"
 #include "../../support/fp/range_result.hpp"
 #include "../../support/is_constant_evaluated.hpp"
@@ -26,7 +24,6 @@
 #include "sincos_float_data.hpp"
 #include "sincos_payne_hanek.hpp"
 
-#include <cerrno>
 #include <cstdint> // IWYU pragma: keep
 
 /// \cond CCMATH_INTERNAL
@@ -67,24 +64,7 @@ namespace ccm::_internal::impl
 			{
 				if (CCM_UNLIKELY(x_abs >= 0x7f80'0000U))
 				{
-					if (xbits.is_signaling_nan())
-					{
-						support::fenv::raise_except_if_required(CCM_FE_INVALID);
-						return FPBits::quiet_nan().get_val();
-					}
-
-					if (x_abs == 0x7f80'0000U)
-					{
-						support::fenv::set_errno_if_required(EDOM);
-						support::fenv::raise_except_if_required(CCM_FE_INVALID);
-						// sin/cos of an infinity is a domain error, so return a canonical quiet NaN.
-						// Forming it as x + quiet_nan is ill-formed in a constant expression, which
-						// rejects floating-point arithmetic that produces a NaN.
-						return FPBits::quiet_nan().get_val();
-					}
-
-					// x is a quiet NaN here. Return it unchanged so its sign and payload survive.
-					return x;
+					return support::fp::trig_nonfinite_result<float>(x);
 				}
 
 				k = sincos_ph::payne_hanek_reduce(static_cast<double>(x), reduced);

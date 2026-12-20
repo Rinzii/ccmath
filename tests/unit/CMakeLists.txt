@@ -7,7 +7,7 @@ ccmath_add_suite(simple misc DIRECTORY ../src/math/misc)
 ccmath_add_suite(simple nearest DIRECTORY ../src/math/nearest)
 ccmath_add_suite(simple power DIRECTORY ../src/math/power
         EXCLUDE pow_constexpr_rounding_config_test.cpp sqrt_constexpr_rounding_config_test.cpp)
-ccmath_add_suite(simple trigonometric DIRECTORY ../src/math/trig)
+ccmath_add_suite(simple trigonometric DIRECTORY ../src/math/trig EXCLUDE tan_constexpr_rounding_config_test.cpp)
 ccmath_add_suite(simple ext DIRECTORY ../src/ext EXCLUDE constexpr_smoke_test.cpp)
 ccmath_add_suite(simple internal-types DIRECTORY ../src/math/internal/types)
 ccmath_add_suite(simple internal-support DIRECTORY ../src/math/internal/support)
@@ -39,6 +39,10 @@ foreach (mode UPWARD DOWNWARD TOWARDZERO)
 
     ccmath_add_suite(simple constexpr-sqrt-${mode_name} OWN_MAIN
             SOURCES ../src/math/power/sqrt_constexpr_rounding_config_test.cpp
+            DEFINITIONS CCM_CONSTEXPR_ROUNDING_MODE=FE_${mode})
+
+    ccmath_add_suite(simple constexpr-tan-${mode_name} OWN_MAIN
+            SOURCES ../src/math/trig/tan_constexpr_rounding_config_test.cpp
             DEFINITIONS CCM_CONSTEXPR_ROUNDING_MODE=FE_${mode})
 
     if (NOT mode STREQUAL "TOWARDZERO")
