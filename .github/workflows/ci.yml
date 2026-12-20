@@ -152,7 +152,6 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libmpfr-dev libgmp-dev pkg-config
       - env:
-          FULL: ${{ needs.scope.outputs.full }}
           EXAMPLES: ${{ needs.scope.outputs.examples }}
           BENCHMARKS: ${{ needs.scope.outputs.benchmarks }}
           SHOWCASE: ${{ needs.scope.outputs.showcase }}

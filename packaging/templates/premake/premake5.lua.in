@@ -49,6 +49,7 @@ function ccmath.buildoptions()
     local flags = {}
     for _, option in ipairs(options) do
         if option.non_msvc_flag and selected(option) and not string.match(_ACTION or "", "^vs") then
+            print("Warning: " .. option.name .. " adds " .. option.non_msvc_flag .. " to targets using CCMath.")
             table.insert(flags, option.non_msvc_flag)
         end
     end

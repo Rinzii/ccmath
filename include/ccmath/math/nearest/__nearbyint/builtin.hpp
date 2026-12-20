@@ -12,6 +12,7 @@
 
 // ReSharper disable once CppUnusedIncludeDirective
 #include "../../../__internal/math/accel/builtins/builtin_helpers.hpp"
+#include "../../../__internal/predef/has_builtin.hpp"
 #include "../../../__internal/support/always_false.hpp"
 
 #include <type_traits>
@@ -104,6 +105,17 @@ namespace ccm::_internal::builtin
 			return T{};
 		}
 	}
+
+#if defined(__clang__) && CCM_HAS_BUILTIN(__builtin_elementwise_nearbyint)
+	#define CCMATH_HAS_BUILTIN_ELEMENTWISE_NEARBYINT 1
+
+	using Float32x2 = float __attribute__((ext_vector_type(2)));
+
+	[[nodiscard]] inline Float32x2 elementwise_nearbyint_rt(Float32x2 x) noexcept
+	{
+		return __builtin_elementwise_nearbyint(x);
+	}
+#endif
 
 	template <typename T>
 	auto nearbyint_rt(T x) -> std::enable_if_t<has_runtime_nearbyint<T>, T>

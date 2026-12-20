@@ -12,7 +12,7 @@ function(ccmath_get_pow_validation_configuration_name OUT_VAR)
         list(APPEND _parts "force-fma")
     endif ()
 
-    if (CCMATH_DISABLE_RUNTIME_SIMD)
+    if (CCMATH_DISABLE_RUNTIME_SIMD OR CCMATH_ENABLE_DETERMINISTIC)
         list(APPEND _parts "no-simd")
     endif ()
 

@@ -1,12 +1,19 @@
 include("subprojects/ccmath/premake5.lua")
 
+newoption {
+    trigger = "cppdialect",
+    value = "DIALECT",
+    description = "C++ standard for the example",
+    default = "C++[[ cpp_standard ]]",
+}
+
 workspace "[[ example ]]"
     configurations { "Release" }
 
 project "[[ example ]]"
     kind "ConsoleApp"
     language "C++"
-    cppdialect "C++[[ cpp_standard ]]"
+    cppdialect (_OPTIONS["cppdialect"])
     targetdir "bin"
     files { "[[ example ]].cpp", "common/**.hpp" }
     includedirs { "common" }

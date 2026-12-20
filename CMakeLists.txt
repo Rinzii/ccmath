@@ -4,9 +4,20 @@ project(ccmath VERSION 0.4.0 LANGUAGES CXX)
 
 add_library(ccmath INTERFACE)
 add_library(ccmath::ccmath ALIAS ccmath)
-set(CCMATH_DESIRED_CXX_STANDARD cxx_std_17 CACHE STRING "Minimum C++ standard for CCMath")
-target_compile_features(ccmath INTERFACE ${CCMATH_DESIRED_CXX_STANDARD})
+target_compile_features(ccmath INTERFACE cxx_std_17)
 target_include_directories(ccmath INTERFACE "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
+
+if (CMAKE_CXX_STANDARD MATCHES "^(98|11|14)$")
+    message(WARNING "Targets linking CCMath require at least C++17. CMake may raise their language standard.")
+endif ()
+
+if (CCMATH_DESIRED_CXX_STANDARD MATCHES "^cxx_std_(98|11|14)$")
+    message(FATAL_ERROR "CCMath requires C++17 or newer. Remove CCMATH_DESIRED_CXX_STANDARD or select a supported standard.")
+elseif (CCMATH_DESIRED_CXX_STANDARD AND CMAKE_CXX_STANDARD AND NOT CCMATH_DESIRED_CXX_STANDARD STREQUAL "cxx_std_${CMAKE_CXX_STANDARD}")
+    message(WARNING "CCMath uses CMAKE_CXX_STANDARD=${CMAKE_CXX_STANDARD} and ignores CCMATH_DESIRED_CXX_STANDARD=${CCMATH_DESIRED_CXX_STANDARD}.")
+elseif (CCMATH_DESIRED_CXX_STANDARD)
+    target_compile_features(ccmath INTERFACE "$<BUILD_INTERFACE:${CCMATH_DESIRED_CXX_STANDARD}>")
+endif ()
 
 include(cmake/LibraryOptions.cmake)
 

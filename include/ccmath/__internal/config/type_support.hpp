@@ -13,6 +13,10 @@
 #include <cfloat>  // LDBL_MANT_DIG
 #include <cstdint> // UINT64_MAX, __SIZEOF_INT128__
 
+#if defined(CCM_CONFIG_DETERMINISTIC) && (defined(__FAST_MATH__) || defined(_M_FP_FAST) || (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__ > 0))
+	#error "CCMath deterministic mode requires fast math and finite-only math to be disabled"
+#endif
+
 #ifdef UINT64_MAX
 	#define CCM_TYPES_HAS_INT64
 #endif // UINT64_MAX

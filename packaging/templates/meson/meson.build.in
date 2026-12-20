@@ -10,6 +10,7 @@ if [[ "not " if option.inverse else "" ]]get_option('[[ option.inverse or option
     ccmath_args += '-DCCM_CONFIG_[[ option.definition ]]'
 {% if option.non_msvc_flag %}
     if meson.get_compiler('cpp').get_id() != 'msvc'
+        warning('CCMath [[ option.name ]] adds [[ option.non_msvc_flag ]] to targets using CCMath.')
         ccmath_args += '[[ option.non_msvc_flag ]]'
     endif
 {% endif %}

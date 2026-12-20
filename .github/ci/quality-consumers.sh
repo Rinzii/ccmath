@@ -34,7 +34,7 @@ case "$mode" in
             grep -F 'DoubleRuntimeMatchesGenericKernel'
         ;;
     installed)
-        cmake -S "${3:-$root}" -B "$workspace/library" -G Ninja -DCCMATH_INSTALL=ON
+        cmake -S "${3:-$root}" -B "$workspace/library" -G Ninja -DCCMATH_INSTALL=ON -DCCMATH_DESIRED_CXX_STANDARD=cxx_std_20
         cmake --install "$workspace/library" --prefix "$workspace/prefix"
         cmake -S "$consumer" -B "$workspace/installed" -G Ninja -DCCMATH_PACKAGE_PREFIX="$workspace/prefix"
         cmake --build "$workspace/installed"
