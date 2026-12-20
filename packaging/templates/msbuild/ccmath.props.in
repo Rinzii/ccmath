@@ -2,7 +2,8 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)[[ include_dir ]];%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <LanguageStandard Condition="'%(LanguageStandard)' == '' Or '%(LanguageStandard)' == 'Default' Or '%(LanguageStandard)' == 'stdcpp14'">stdcpp[[ cpp_standard ]]</LanguageStandard>
+      <CCMathDefaultStandard Condition="'%(LanguageStandard)' == '' Or '%(LanguageStandard)' == 'Default'">true</CCMathDefaultStandard>
+      <LanguageStandard Condition="'%(CCMathDefaultStandard)' == 'true'">stdcpp[[ cpp_standard ]]</LanguageStandard>
     </ClCompile>
   </ItemDefinitionGroup>
 {% for option in options %}
@@ -11,9 +12,18 @@
       <PreprocessorDefinitions>CCM_CONFIG_[[ option.definition ]];%(PreprocessorDefinitions)</PreprocessorDefinitions>
 {% if option.non_msvc_flag %}
       <AdditionalOptions Condition="'$(PlatformToolset)' == 'ClangCL'">%(AdditionalOptions) /clang:[[ option.non_msvc_flag ]]</AdditionalOptions>
-      <FloatingPointModel Condition="'$(PlatformToolset)' != 'ClangCL'">Strict</FloatingPointModel>
+      <FloatingPointModel Condition="'$(PlatformToolset)' != 'ClangCL' And ('%(FloatingPointModel)' == '' Or '%(FloatingPointModel)' == 'Precise')">Strict</FloatingPointModel>
 {% endif %}
     </ClCompile>
   </ItemDefinitionGroup>
 {% endfor %}
+  <Target Name="CCMathCheckCompilerSettings" BeforeTargets="ClCompile">
+    <Warning Condition="'%(ClCompile.CCMathDefaultStandard)' == 'true' And '%(ClCompile.LanguageStandard)' == 'stdcpp[[ cpp_standard ]]'"
+             Text="CCMath selected C++[[ cpp_standard ]] because no C++ standard was specified." />
+    <Error Condition="'%(ClCompile.LanguageStandard)' == 'stdcpp14'" Text="CCMath requires C++[[ cpp_standard ]] or newer." />
+    <Error Condition="'$(CCMATH_DETERMINISTIC)' == 'true' And '$(PlatformToolset)' != 'ClangCL' And '%(ClCompile.FloatingPointModel)' != 'Strict'"
+           Text="CCMath deterministic mode requires /fp:strict. Select Strict or disable deterministic mode." />
+    <Warning Condition="'$(CCMATH_DETERMINISTIC)' == 'true'"
+             Text="CCMath deterministic mode disables runtime SIMD and uses /fp:strict on MSVC or -ffp-contract=off on ClangCL." />
+  </Target>
 </Project>
