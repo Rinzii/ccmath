@@ -470,14 +470,18 @@ namespace ccm::_internal::gen
 #endif
 		{
 			const double x = static_cast<double>(num);
+			if constexpr (!builtin::target_cpu_has_fma && !std::is_same_v<T, float>)
+			{
+				if (bits.get_exponent() < -1)
+				{
+					return tan_detail::evaluate(num, x, 0.0, 0, tan_detail::COEFFS, tan_detail::COEFFS_LO);
+				}
+			}
+
 			types::DoubleDouble reduced{};
 			double * const tail = std::is_same_v<T, float> ? nullptr : &reduced.lo;
 			unsigned k{};
-			if (!builtin::target_cpu_has_fma && !std::is_same_v<T, float> && bits.get_exponent() < -1)
-			{
-				reduced.hi = x;
-			}
-			else if (bits.get_exponent() < 22)
+			if (bits.get_exponent() < 22)
 			{
 				k = _internal::impl::sincos_double_detail::sincos_range_reduction_small<2>(x, reduced.hi, tail);
 			}
