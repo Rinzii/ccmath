@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "../__internal/support/fp/range_result.hpp"
 #include "../math/nearest/floor.hpp"
 
 #include <type_traits>
@@ -40,7 +41,7 @@ namespace ccm::ext
 		template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 		constexpr T repeat(T value, T length) noexcept
 		{
-			return value - (ccm::floor(value / length) * length);
+			return _internal::support::fp::deterministic_result(value - (ccm::floor(value / length) * length), value, length);
 		}
 	} // namespace unsafe
 

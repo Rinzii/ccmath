@@ -9,6 +9,7 @@
  */
 
 #include "utils/std_compare.hpp"
+#include "utils/test_runtime.hpp"
 
 #include <gtest/gtest.h>
 
@@ -54,3 +55,25 @@ TEST(CcmathBasicTests, Min)
 	ccm::test::ExpectSameAsStd(ccm::fmin(0.0F, -1), std::fmin(0.0F, -1));
 	ccm::test::ExpectSameAsStd(ccm::fmin(-1.0F, -1), std::fmin(-1.0F, -1));
 }
+
+#ifdef CCM_CONFIG_DETERMINISTIC
+TEST(CcmathBasicTests, MinDeterministicSignedZero)
+{
+	const auto check = [](auto x, auto y, bool negative)
+	{
+		x = ccm::test::runtime_value(x);
+		y = ccm::test::runtime_value(y);
+		ccm::test::ExpectSignedZero(ccm::min(x, y), negative);
+		ccm::test::ExpectSignedZero(ccm::fmin(x, y), negative);
+	};
+
+	check(0.0F, -0.0F, true);
+	check(-0.0F, 0.0F, true);
+	check(0.0F, 0.0F, false);
+	check(-0.0F, -0.0F, true);
+	check(0.0, -0.0, true);
+	check(-0.0, 0.0, true);
+	check(0.0, 0.0, false);
+	check(-0.0, -0.0, true);
+}
+#endif

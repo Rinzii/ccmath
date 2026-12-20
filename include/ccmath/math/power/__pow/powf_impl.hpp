@@ -591,6 +591,9 @@ namespace ccm::_internal::gen::impl
 				return r_upper;
 			}
 
+#ifdef CCM_CONFIG_EXIT_ON_ROUNDING_FAILURE
+			return pow_wide<float>(static_cast<double>(m_x), ex, static_cast<double>(y), static_cast<int>(hm_i / 64), sign);
+#else
 			// Scale lower part of 2^(hi + mid)
 			DoubleDouble exp2_hi_mid_dd{};
 			if (idx_y != 0)
@@ -604,6 +607,7 @@ namespace ccm::_internal::gen::impl
 			const double r_dd = powf_double_double(idx_x, dx, y6, lo6_hi, exp2_hi_mid_dd);
 
 			return narrow_powf(r_dd);
+#endif
 		}
 
 	} // namespace internal::impl

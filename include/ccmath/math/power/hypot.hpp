@@ -75,7 +75,7 @@ namespace ccm
 	constexpr auto hypot(Arithmetic1 x, Arithmetic2 y) noexcept -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>
 	{
 		using shared_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
-		return ccm::hypot(static_cast<shared_type>(x), static_cast<shared_type>(y));
+		return ccm::hypot(_internal::support::cmath_promote<shared_type>(x), _internal::support::cmath_promote<shared_type>(y));
 	}
 
 	/**
@@ -157,7 +157,9 @@ namespace ccm
 	constexpr auto hypot(Arithmetic1 x, Arithmetic2 y, Arithmetic3 z) noexcept -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2, Arithmetic3>
 	{
 		using shared_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2, Arithmetic3>;
-		return ccm::hypot(static_cast<shared_type>(x), static_cast<shared_type>(y), static_cast<shared_type>(z));
+		return ccm::hypot(_internal::support::cmath_promote<shared_type>(x),
+						  _internal::support::cmath_promote<shared_type>(y),
+						  _internal::support::cmath_promote<shared_type>(z));
 	}
 
 	/**

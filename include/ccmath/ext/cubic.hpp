@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include "../__internal/support/fp/range_result.hpp"
+
 #include <type_traits>
 
 namespace ccm::ext
@@ -45,7 +47,7 @@ namespace ccm::ext
 
 		const T t2 = t * t;
 
-		return (a0 * t * t2) + (a1 * t2) + (a2 * t) + a3;
+		return _internal::support::fp::deterministic_result((a0 * t * t2) + (a1 * t2) + (a2 * t) + a3, y0, y1, y2, y3, t);
 	}
 
 	/**

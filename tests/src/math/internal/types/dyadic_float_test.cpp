@@ -38,6 +38,27 @@ TEST(CcmathInternalTypesTests, DyadicFloatQuickSubAndNegation)
 	EXPECT_EQ((-a).sign, ccm::_internal::types::Sign::NEG);
 }
 
+TEST(CcmathInternalTypesTests, DyadicFloatAdditionAcrossWholeMantissa)
+{
+	using Wide = ccm::_internal::types::DyadicFloat<256>;
+	constexpr Wide one{1.0};
+	constexpr Wide tiny{0x1p-256};
+	static_assert(quick_add(tiny, one).generic_as<double, false>() == 1.0);
+	static_assert(quick_add(one, tiny).generic_as<double, false>() == 1.0);
+
+	for (const double sign : {-1.0, 1.0})
+	{
+		const Float128 large{sign * 1.5};
+
+		for (const double value : {0x1p-128, 0x1p-129, -0x1p-128, -0x1p-129})
+		{
+			const Float128 small{value};
+			EXPECT_EQ(to_double(quick_add(small, large)), sign * 1.5);
+			EXPECT_EQ(to_double(quick_add(large, small)), sign * 1.5);
+		}
+	}
+}
+
 TEST(CcmathInternalTypesTests, DyadicFloatRoundedMulMatchesQuickMulNearOne)
 {
 	const Float128 a(1.125);

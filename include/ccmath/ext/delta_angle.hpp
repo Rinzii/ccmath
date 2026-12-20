@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "../__internal/support/fp/range_result.hpp"
 #include "../math/numbers.hpp"
 #include "repeat.hpp"
 
@@ -47,7 +48,7 @@ namespace ccm::ext
 			delta -= two_pi;
 		}
 
-		return delta;
+		return _internal::support::fp::deterministic_result(delta, current, target);
 	}
 
 	/**

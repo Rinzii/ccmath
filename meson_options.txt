@@ -48,6 +48,11 @@ option('enable_nonstandard_extensions',
        value : false,
        description : 'Enable nonstandard overloads',
 )
+option('exit_on_rounding_failure',
+       type : 'boolean',
+       value : false,
+       description : 'Exit if the final rounding check is inconclusive',
+)
 option('deterministic',
        type : 'boolean',
        value : false,

@@ -17,6 +17,7 @@
 #include "../../../__internal/support/bits.hpp"
 #include "../../../__internal/support/fenv/rounding_mode.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/fp/range_result.hpp"
 #include "../../../__internal/support/is_constant_evaluated.hpp"
 #include "../../../__internal/types/sign.hpp"
 
@@ -361,7 +362,7 @@ namespace ccm::_internal::gen
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	CCM_ALWAYS_INLINE constexpr T sqrt_gen(T num)
 	{
-		return internal::impl::sqrt_impl(num);
+		return support::fp::deterministic_result(internal::impl::sqrt_impl(num), num);
 	}
 
 } // namespace ccm::_internal::gen

@@ -527,13 +527,17 @@ namespace ccm::_internal::types
 		}
 
 		// Align exponents
-		if (a.exponent > b.exponent)
+		if (a.exponent != b.exponent)
 		{
-			b.shift_right(static_cast<unsigned>(a.exponent - b.exponent));
-		}
-		else if (b.exponent > a.exponent)
-		{
-			a.shift_right(static_cast<unsigned>(b.exponent - a.exponent));
+			const auto & larger = a.exponent > b.exponent ? a : b;
+			auto & smaller		= a.exponent > b.exponent ? b : a;
+			const auto shift	= static_cast<unsigned>(larger.exponent) - static_cast<unsigned>(smaller.exponent);
+			if (shift >= Bits)
+			{
+				return larger;
+			}
+
+			smaller.shift_right(shift);
 		}
 
 		DyadicFloat<Bits> result;

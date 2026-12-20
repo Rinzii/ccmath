@@ -12,6 +12,7 @@
 
 #include "../../../__internal/math/trig/sincos_double_impl.hpp"
 #include "../../../__internal/math/trig/sincos_float_impl.hpp"
+#include "../../../__internal/support/fp/range_result.hpp"
 
 #include <type_traits>
 
@@ -22,6 +23,11 @@ namespace ccm::_internal::gen
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T sin_gen(T num) noexcept
 	{
+		if (support::fp::is_deterministic_nan(num))
+		{
+			return support::fp::nan_from_inputs(num);
+		}
+
 		if constexpr (std::is_same_v<T, float>)
 		{
 			return _internal::sin_float(num);

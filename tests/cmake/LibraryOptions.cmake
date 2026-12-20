@@ -28,6 +28,8 @@ ccmath_option(DISABLE_SYSTEM_MATH DISABLE_SYSTEM_MATH
         "Disable MSVC system math")
 ccmath_option(ENABLE_NONSTANDARD_EXTENSIONS NONSTANDARD_EXTENSIONS
         "Enable nonstandard overloads")
+ccmath_option(EXIT_ON_ROUNDING_FAILURE EXIT_ON_ROUNDING_FAILURE
+        "Exit if the final rounding check is inconclusive")
 ccmath_option(ENABLE_DETERMINISTIC DETERMINISTIC
         "Use deterministic math kernels" "-ffp-contract=off")
 
