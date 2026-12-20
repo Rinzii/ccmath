@@ -262,7 +262,7 @@ namespace ccm::_internal::types
 				val				 = acc.advance(carry);
 			}
 
-			return acc.carry();
+			return acc.sum();
 		}
 
 		template <typename word, size_t O, size_t M, size_t N>
