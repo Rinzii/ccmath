@@ -26,16 +26,19 @@ def run_consumer(mode: str, workspace: Path, *args: Path) -> None:
 
 
 def verify_msbuild(consumer: Path) -> None:
-    project = ["dotnet", "msbuild", "msbuild.proj", "-nologo"]
+    project = ["dotnet", "msbuild", "msbuild.proj", "-nologo", "-t:ClCompile"]
     include = consumer / "subprojects/ccmath" / INCLUDE
     cases = (
-        ("v143", "", False),
-        ("v143", "stdcpp14", True),
-        ("ClangCL", "Default", False),
-        ("ClangCL", "stdcpp20", True),
+        ("v143", "", "Precise", False),
+        ("v143", "", "Precise", True),
+        ("v143", "stdcpp20", "", True),
+        ("v143", "stdcpp20", "Strict", True),
+        ("v143", "stdcpp20", "Fast", False),
+        ("ClangCL", "Default", "", False),
+        ("ClangCL", "stdcpp20", "Precise", True),
     )
-    for toolset, standard, deterministic in cases:
-        options = [f"-p:PlatformToolset={toolset}", f"-p:ConsumerStandard={standard}"]
+    for toolset, standard, model, deterministic in cases:
+        options = [f"-p:PlatformToolset={toolset}", f"-p:ConsumerStandard={standard}", f"-p:ConsumerFP={model}"]
         if deterministic:
             options.append("-p:CCMATH_DETERMINISTIC=true")
 
@@ -49,7 +52,7 @@ def verify_msbuild(consumer: Path) -> None:
             "LanguageStandard": f"stdcpp{CPP_STANDARD}" if standard in ("", "Default") else standard,
             "PreprocessorDefinitions": "CCM_CONFIG_DETERMINISTIC;CONSUMER" if deterministic else "CONSUMER",
             "AdditionalOptions": f"/W3 /clang:{FP_FLAG}" if deterministic and toolset == "ClangCL" else "/W3",
-            "FloatingPointModel": "Strict" if deterministic and toolset != "ClangCL" else None,
+            "FloatingPointModel": "Strict" if deterministic and toolset != "ClangCL" else model or None,
         }
         for key, value in expected.items():
             if item.get(key) != value:
@@ -59,7 +62,7 @@ def verify_msbuild(consumer: Path) -> None:
         ("ConsumerStandard=stdcpp14", f"CCMath requires C++{CPP_STANDARD}"),
         ("ConsumerFP=Fast", "CCMath deterministic mode requires /fp:strict"),
     ):
-        command = [*project, "-t:ClCompile", "-p:PlatformToolset=v143", "-p:CCMATH_DETERMINISTIC=true", f"-p:{setting}"]
+        command = [*project, "-p:PlatformToolset=v143", "-p:CCMATH_DETERMINISTIC=true", f"-p:{setting}"]
         run = subprocess.run(command, cwd=consumer, capture_output=True, text=True, check=False)
         if run.returncode == 0 or diagnostic not in run.stdout + run.stderr:
             raise ValueError(f"Expected a CCMath diagnostic for {setting}")

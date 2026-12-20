@@ -12,7 +12,7 @@
       <PreprocessorDefinitions>CCM_CONFIG_[[ option.definition ]];%(PreprocessorDefinitions)</PreprocessorDefinitions>
 {% if option.non_msvc_flag %}
       <AdditionalOptions Condition="'$(PlatformToolset)' == 'ClangCL'">%(AdditionalOptions) /clang:[[ option.non_msvc_flag ]]</AdditionalOptions>
-      <FloatingPointModel Condition="'$(PlatformToolset)' != 'ClangCL' And '%(FloatingPointModel)' == ''">Strict</FloatingPointModel>
+      <FloatingPointModel Condition="'$(PlatformToolset)' != 'ClangCL' And ('%(FloatingPointModel)' == '' Or '%(FloatingPointModel)' == 'Precise')">Strict</FloatingPointModel>
 {% endif %}
     </ClCompile>
   </ItemDefinitionGroup>

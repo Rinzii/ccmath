@@ -65,7 +65,7 @@
     <ClCompile>
       <PreprocessorDefinitions>CCM_CONFIG_DETERMINISTIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalOptions Condition="'$(PlatformToolset)' == 'ClangCL'">%(AdditionalOptions) /clang:-ffp-contract=off</AdditionalOptions>
-      <FloatingPointModel Condition="'$(PlatformToolset)' != 'ClangCL' And '%(FloatingPointModel)' == ''">Strict</FloatingPointModel>
+      <FloatingPointModel Condition="'$(PlatformToolset)' != 'ClangCL' And ('%(FloatingPointModel)' == '' Or '%(FloatingPointModel)' == 'Precise')">Strict</FloatingPointModel>
     </ClCompile>
   </ItemDefinitionGroup>
   <Target Name="CCMathCheckCompilerSettings" BeforeTargets="ClCompile">
