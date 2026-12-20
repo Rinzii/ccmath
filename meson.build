@@ -35,6 +35,9 @@ endif
 if get_option('enable_nonstandard_extensions')
     ccmath_args += '-DCCM_CONFIG_NONSTANDARD_EXTENSIONS'
 endif
+if get_option('exit_on_rounding_failure')
+    ccmath_args += '-DCCM_CONFIG_EXIT_ON_ROUNDING_FAILURE'
+endif
 if get_option('deterministic')
     ccmath_args += '-DCCM_CONFIG_DETERMINISTIC'
     if meson.get_compiler('cpp').get_id() != 'msvc'

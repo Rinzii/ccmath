@@ -9,6 +9,7 @@ _OPTIONS = {
     "disable_reduced_precision_powl": ("CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL", ""),
     "disable_system_math": ("CCM_CONFIG_DISABLE_SYSTEM_MATH", ""),
     "enable_nonstandard_extensions": ("CCM_CONFIG_NONSTANDARD_EXTENSIONS", ""),
+    "exit_on_rounding_failure": ("CCM_CONFIG_EXIT_ON_ROUNDING_FAILURE", ""),
     "deterministic": ("CCM_CONFIG_DETERMINISTIC", "-ffp-contract=off"),
 }
 

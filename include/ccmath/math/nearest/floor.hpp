@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "../../__internal/support/fp/range_result.hpp"
 #include "../../__internal/support/is_constant_evaluated.hpp"
 #include "__floor/builtin.hpp"
 #include "__floor/kernel.hpp"
@@ -39,6 +40,11 @@ namespace ccm
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T floor(T num) noexcept
 	{
+		if (_internal::support::fp::is_deterministic_nan(num))
+		{
+			return _internal::support::fp::nan_from_inputs(num);
+		}
+
 		if constexpr (_internal::builtin::has_constexpr_floor<T>)
 		{
 			if (_internal::support::is_constant_evaluated())

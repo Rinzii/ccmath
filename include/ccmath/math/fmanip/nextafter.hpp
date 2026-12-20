@@ -70,7 +70,7 @@ namespace ccm
 	constexpr auto nextafter(Arithmetic1 from, Arithmetic2 to) noexcept -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>
 	{
 		using result_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
-		return ccm::nextafter(static_cast<result_type>(from), static_cast<result_type>(to));
+		return ccm::nextafter(_internal::support::cmath_promote<result_type>(from), _internal::support::cmath_promote<result_type>(to));
 	}
 
 	/**

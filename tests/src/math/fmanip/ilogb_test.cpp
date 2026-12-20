@@ -24,7 +24,7 @@ TEST(CcmathFmanipTests, ILogbMatchesStdDouble)
 	for (double input : ccm::test::samples::kIlogbProbeDouble)
 	{
 		SCOPED_TRACE(input);
-		EXPECT_EQ(ccm::ilogb(input), std::ilogb(input));
+		EXPECT_EQ(ccm::ilogb(input), input == 0 ? ccm::ilogb_zero : std::ilogb(input));
 	}
 }
 
@@ -33,17 +33,28 @@ TEST(CcmathFmanipTests, ILogbMatchesStdFloat)
 	for (float input : ccm::test::samples::kIlogbProbeFloat)
 	{
 		SCOPED_TRACE(input);
-		EXPECT_EQ(ccm::ilogb(input), std::ilogb(input));
+		EXPECT_EQ(ccm::ilogb(input), input == 0 ? ccm::ilogb_zero : std::ilogb(input));
 	}
 }
 
 TEST(CcmathFmanipTests, ILogbSpecialValues)
 {
-	EXPECT_EQ(ccm::ilogb(std::numeric_limits<double>::quiet_NaN()), std::ilogb(std::numeric_limits<double>::quiet_NaN()));
-	EXPECT_EQ(ccm::ilogb(std::numeric_limits<double>::infinity()), std::ilogb(std::numeric_limits<double>::infinity()));
-	EXPECT_EQ(ccm::ilogb(-std::numeric_limits<double>::infinity()), std::ilogb(-std::numeric_limits<double>::infinity()));
-	EXPECT_EQ(ccm::ilogb(0.0), std::ilogb(0.0));
-	EXPECT_EQ(ccm::ilogb(-0.0), std::ilogb(-0.0));
+#ifdef CCM_CONFIG_DETERMINISTIC
+	static_assert(ccm::ilogb_zero == std::numeric_limits<int>::min());
+	static_assert(ccm::ilogb_nan == std::numeric_limits<int>::min());
+#else
+	static_assert(ccm::ilogb_zero == FP_ILOGB0);
+	static_assert(ccm::ilogb_nan == FP_ILOGBNAN);
+#endif
+	static_assert(ccm::ilogb_infinite == std::numeric_limits<int>::max());
+
+	EXPECT_EQ(ccm::ilogb(std::numeric_limits<double>::quiet_NaN()), ccm::ilogb_nan);
+	EXPECT_EQ(ccm::ilogb(std::numeric_limits<double>::infinity()), ccm::ilogb_infinite);
+	EXPECT_EQ(ccm::ilogb(-std::numeric_limits<double>::infinity()), ccm::ilogb_infinite);
+	EXPECT_EQ(ccm::ilogb(0.0), ccm::ilogb_zero);
+	EXPECT_EQ(ccm::ilogb(-0.0), ccm::ilogb_zero);
+	EXPECT_EQ(ccm::ilogbf(-0.0F), ccm::ilogb_zero);
+	EXPECT_EQ(ccm::ilogbl(std::numeric_limits<long double>::quiet_NaN()), ccm::ilogb_nan);
 }
 
 TEST(CcmathFmanipTests, ILogbInteger)

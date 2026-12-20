@@ -39,7 +39,7 @@ namespace ccm::_internal::impl
 		using Storage = typename Bits::storage_type;
 		if (exp == 0 || bits.is_inf_or_nan())
 		{
-			return bits.get_val();
+			return support::fp::deterministic_result(bits.get_val(), bits.get_val());
 		}
 
 		// Beyond this distance even the smallest or largest finite input is out of range.

@@ -15,8 +15,10 @@
 #include "../../../__internal/predef/unlikely.hpp"		  // IWYU pragma: keep
 #include "../../../__internal/support/fenv/fenv_support.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/fp/range_result.hpp"
 #include "../../../__internal/support/is_constant_evaluated.hpp"
 #include "../__fmod/fmod_impl.hpp"
+#include "../__fmod/kernel.hpp"
 #include "../__fmod/policy.hpp"
 
 #include <cerrno>
@@ -88,17 +90,24 @@ namespace ccm::_internal::gen
 		const Bits y_bits{y};
 		if (CCM_UNLIKELY(!x_bits.is_finite() || y_bits.is_nan() || y_bits.is_zero()))
 		{
-			if (!support::is_constant_evaluated())
+			if constexpr (support::fp::deterministic_math)
+			{
+				*quo = 0;
+				return remainder_nan(x, y);
+			}
+			else if (!support::is_constant_evaluated())
 			{
 				return (x * y) / (x * y);
 			}
-
-			if (!x_bits.is_nan() && !y_bits.is_nan())
+			else
 			{
-				support::fenv::set_errno_if_required(EDOM);
-			}
+				if (!x_bits.is_nan() && !y_bits.is_nan())
+				{
+					support::fenv::set_errno_if_required(EDOM);
+				}
 
-			return Bits::quiet_nan().get_val();
+				return Bits::quiet_nan().get_val();
+			}
 		}
 
 		if constexpr (std::numeric_limits<T>::digits > std::numeric_limits<double>::digits)

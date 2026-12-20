@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "../__internal/support/fp/range_result.hpp"
 #include "../math/expo/exp2.hpp"
 
 namespace ccm::ext
@@ -38,7 +39,7 @@ namespace ccm::ext
 	constexpr T lerp_smooth(T a, T b, T t, T h)
 	{
 		// ReSharper disable once CppRedundantParentheses
-		return b + ((a - b) * ccm::exp2<T>(-t / h));
+		return _internal::support::fp::deterministic_result<T>(b + ((a - b) * ccm::exp2<T>(-t / h)), a, b, t, h);
 	}
 
 	/**

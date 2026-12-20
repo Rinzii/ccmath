@@ -70,7 +70,7 @@ namespace ccm
 	constexpr auto fdim(T x, U y) -> _internal::support::cmath_result_t<T, U>
 	{
 		using shared_type = _internal::support::cmath_result_t<T, U>;
-		return ccm::fdim<shared_type>(static_cast<shared_type>(x), static_cast<shared_type>(y));
+		return ccm::fdim<shared_type>(_internal::support::cmath_promote<shared_type>(x), _internal::support::cmath_promote<shared_type>(y));
 	}
 
 	/**

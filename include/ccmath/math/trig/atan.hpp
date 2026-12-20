@@ -18,6 +18,7 @@
 
 #include "../../__internal/math/trig/inv_trig_impl.hpp"
 #include "../../__internal/support/fenv/rounding_mode.hpp"
+#include "../../__internal/support/fp/range_result.hpp"
 #include "../../__internal/support/is_constant_evaluated.hpp"
 #include "__atan/builtin.hpp"
 #include "__atan/policy.hpp"
@@ -40,6 +41,11 @@ namespace ccm
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T atan(T num)
 	{
+		if (_internal::support::fp::is_deterministic_nan(num))
+		{
+			return _internal::support::fp::nan_from_inputs(num);
+		}
+
 		if (!_internal::support::is_constant_evaluated())
 		{
 			return _internal::rt::atan_rt(num);

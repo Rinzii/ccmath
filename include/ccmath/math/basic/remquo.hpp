@@ -77,7 +77,7 @@ namespace ccm
 	constexpr auto remquo(Arithmetic1 x, Arithmetic2 y, int * quo) -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>
 	{
 		using shared_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
-		return ccm::remquo<shared_type>(static_cast<shared_type>(x), static_cast<shared_type>(y), quo);
+		return ccm::remquo<shared_type>(_internal::support::cmath_promote<shared_type>(x), _internal::support::cmath_promote<shared_type>(y), quo);
 	}
 
 	/**
