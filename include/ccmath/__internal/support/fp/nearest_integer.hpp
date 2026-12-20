@@ -18,6 +18,7 @@
 #include "../../predef/optimization.hpp" // IWYU pragma: keep
 #include "../../predef/unlikely.hpp"	 // IWYU pragma: keep
 #include "../is_constant_evaluated.hpp"
+#include "fp_bits.hpp"
 #include "narrow_eval.hpp"
 
 /// \cond CCMATH_INTERNAL
@@ -31,22 +32,20 @@ namespace ccm::_internal::support::fp
 
 		// An extended sum can round twice even in round-to-nearest mode.
 #ifdef CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY
-		if constexpr (!has_excess_precision<T>)
-		{
-			return r;
-		}
+		if constexpr (has_excess_precision<T>)
 #endif
-
-		if (!is_constant_evaluated())
 		{
-			const T diff = x - r;
-			if (CCM_UNLIKELY(diff > T{0.5}))
+			if (!is_constant_evaluated() && CCM_UNLIKELY(FPBits<T>::abs_value(x - r) >= T{0.5}))
 			{
-				return r + T{1};
-			}
-			if (CCM_UNLIKELY(diff < T{-0.5}))
-			{
-				return r - T{1};
+				if (x > r + T{0.5})
+				{
+					return r + T{1};
+				}
+
+				if (x < r - T{0.5})
+				{
+					return r - T{1};
+				}
 			}
 		}
 
