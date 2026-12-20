@@ -81,7 +81,7 @@ namespace ccm
 	constexpr auto atan2(Arithmetic1 y, Arithmetic2 x) -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>
 	{
 		using result_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
-		return ccm::atan2<result_type>(static_cast<result_type>(y), static_cast<result_type>(x));
+		return ccm::atan2<result_type>(_internal::support::cmath_promote<result_type>(y), _internal::support::cmath_promote<result_type>(x));
 	}
 
 	/**

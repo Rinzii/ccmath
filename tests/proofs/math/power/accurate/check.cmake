@@ -38,7 +38,7 @@ check_operations(pow "accurate fallback"
     "if (!clamped)"
     "if (small_fraction && scale != 1.0 && dd == 0.0"
     "if (dd == 0.0)"
-    "dd = pow_double_double(idx_x, dx, m_x, static_cast<double>(e_x), y6, sign, scale);")
+    "dd = pow_double_double(idx_x, dx, m_x, static_cast<double>(e_x), y6, sign, scale, !small_fraction);")
 
 source_array(powdata DoubleDouble LOG2_R2_DD 193)
 source_array(common double R2 193)
@@ -49,6 +49,51 @@ if(NOT pow MATCHES "constexpr Wide ln2 *[{] *types::Sign::POS, *-256, *types::UI
     message(FATAL_ERROR "Missing wide ln2 limbs")
 endif()
 set(wide_ln2 "0x${CMAKE_MATCH_4}${CMAKE_MATCH_3}${CMAKE_MATCH_2}${CMAKE_MATCH_1}p-256")
+if(NOT pow MATCHES "constexpr int error_log2_ulps *= *([0-9]+);")
+    message(FATAL_ERROR "Missing pow_wide rounding margin")
+endif()
+set(wide_margin "${CMAKE_MATCH_1}")
+read_header(dyadic __internal/types/dyadic_float.hpp)
+check_operations(dyadic "wide reciprocal"
+    "template <size_t Bits, size_t StartBits = 32>"
+    "approx_reciprocal(const DyadicFloat<Bits> & a)"
+    "static_cast<std::uint64_t>(0xFFFFFFFFFFFFFFFFULL) / static_cast<std::uint64_t>(a.mantissa >> (Bits - StartBits))"
+    "ok_bits = StartBits - 1;"
+    "while (ok_bits < Bits)"
+    "x = quick_mul(x, quick_sub(two, quick_mul(a, x)));"
+    "ok_bits = (2 * ok_bits) - 1;")
+check_operations(pow "wide power interval"
+    "using Wide = types::DyadicFloat<256>;"
+    "if (mantissa >= 1.5)"
+    "mantissa *= 0.5;"
+    "++exponent;"
+    "offset = multiply_add(Wide{static_cast<double>(exponent)}, Wide{y}, Wide{-static_cast<double>(scale)});"
+    "quick_mul(offset, ln2)"
+    "quick_mul(Wide{mantissa - 1.0}, approx_reciprocal(quick_add(Wide{mantissa}, Wide{1.0})))"
+    "square = quick_mul(z, z);"
+    "for (unsigned k = 3; k <= 113; k += 2)"
+    "term = quick_mul(term, square);"
+    "if (term.exponent < z.exponent - 256)"
+    "quotient.mantissa.div_uint_half_times_pow_2(k, 0);"
+    "sum = quick_add(sum, quotient.normalize());"
+    "remainder = multiply_add(Wide{2.0 * y}, sum, remainder);"
+    "remainder.get_unbiased_exponent() < -32"
+    "squarings = tiny ? 0 : 16;"
+    "mul_pow_2(remainder, -squarings)"
+    "Wide power{1.0};"
+    "for (unsigned k = tiny ? 7U : 16U; k > 0; --k)"
+    "power = quick_mul(power, reduced);"
+    "power.mantissa.div_uint_half_times_pow_2(k, 0);"
+    "power = quick_add(Wide{1.0}, power.normalize());"
+    "for (int i = 0; i < squarings; ++i)"
+    "power = quick_mul(power, power);"
+    "power.exponent += scale;"
+    "if (final_rounding)"
+    "constexpr int error_log2_ulps = ${wide_margin};"
+    "error{types::Sign::POS, power.exponent + error_log2_ulps, types::UInt<256>{1}}"
+    "lower(quick_sub(power, error).generic_as<T, false>())"
+    "upper(quick_add(power, error).generic_as<T, false>())"
+    "lower.uintval() != upper.uintval()")
 if(SMOKE)
     return()
 endif()
@@ -60,7 +105,7 @@ list(JOIN POW_LOG2_COEFFS "," fast_coeffs)
 set(exp_bounds 2 -5 -13 -21 -29 -38 -47 -57 -66 -76)
 list(JOIN exp_bounds "," exp_limbs)
 list(JOIN EXP2_MID1 "," exp_rows)
-replay_run(sollya --noprompt --warnonstderr "${here}/tables.sollya" --args "${R2}" "${LOG2_R2_DD}" "${POW_DD_LOG2P_COEFFS}" "${reciprocal}" "${logrows}" "${fast_coeffs}" "${exp_rows}" "${POW_DD_EXP2_COEFFS}" "${exp_limbs}" "${zmax}" "${wide_ln2}" "${POW_FAST_ERR_BASE}" "${POW_FAST_Y6_LIMIT}")
+replay_run(sollya --noprompt --warnonstderr "${here}/tables.sollya" --args "${R2}" "${LOG2_R2_DD}" "${POW_DD_LOG2P_COEFFS}" "${reciprocal}" "${logrows}" "${fast_coeffs}" "${exp_rows}" "${POW_DD_EXP2_COEFFS}" "${exp_limbs}" "${zmax}" "${wide_ln2}" "${POW_FAST_ERR_BASE}" "${POW_FAST_Y6_LIMIT}" "${wide_margin}")
 if(NOT output MATCHES "(^|\n)PASS accurate tables$")
     message(FATAL_ERROR "${output}")
 endif()

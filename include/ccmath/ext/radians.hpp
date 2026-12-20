@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "../__internal/support/fp/range_result.hpp"
 #include "../math/numbers.hpp"
 
 #include <type_traits>
@@ -36,6 +37,11 @@ namespace ccm::ext
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T radians(T degrees) noexcept
 	{
+		if (_internal::support::fp::is_deterministic_nan(degrees))
+		{
+			return _internal::support::fp::nan_from_inputs(degrees);
+		}
+
 		return (numbers::pi_v<T> * degrees) / static_cast<T>(180);
 	}
 

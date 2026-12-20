@@ -264,14 +264,21 @@ TEST(CcmathTrigKernelRegression, TangentSpecialValues)
 			const auto nan	= Bits::quiet_nan(sign, 0x123);
 			check(Bits::zero(sign), Bits::zero(sign), 0, 0);
 			check(nan, nan, 0, 0);
-			check(Bits::signaling_nan(sign), Bits::quiet_nan(), 0, FE_INVALID);
+#ifdef CCM_CONFIG_DETERMINISTIC
+			check(Bits::signaling_nan(sign, 0x123), nan, 0, FE_INVALID);
+#else
+			check(Bits::signaling_nan(sign, 0x123), Bits::quiet_nan(), 0, FE_INVALID);
+#endif
 			check(Bits::inf(sign), Bits::quiet_nan(), EDOM, FE_INVALID);
+
 			if constexpr (std::is_same_v<T, double>)
 			{
 				const auto signed_bits = [sign](double x)
 				{
 					return Bits(sign.is_neg() ? -x : x);
 				};
+
+				check(signed_bits(0x1p-967), signed_bits(away ? 0x1.0000000000001p-967 : 0x1p-967), 0, FE_INEXACT);
 				check(signed_bits(0x1.20000ffffffe6p-2), signed_bits(away ? 0x1.27d79c9699fbp-2 : 0x1.27d79c9699fafp-2), 0, FE_INEXACT);
 				check(signed_bits(0.5), signed_bits(away ? 0x1.17b4f5bf3474bp-1 : 0x1.17b4f5bf3474ap-1), 0, FE_INEXACT);
 				check(signed_bits(0x1.921fb54442d18p-1), signed_bits(away ? 1.0 : 0x1.fffffffffffffp-1), 0, FE_INEXACT);
@@ -284,6 +291,7 @@ TEST(CcmathTrigKernelRegression, TangentSpecialValues)
 				check(signed_bits(0x1.0000000000001p-6), signed_bits(upper ? 0x1.000555777854ap-6 : 0x1.0005557778549p-6), 0, FE_INEXACT);
 				check(signed_bits(0x1.fffffffffffffp-12), signed_bits(upper ? 0x1.0000015555577p-11 : 0x1.0000015555576p-11), 0, FE_INEXACT);
 			}
+
 			for (const auto tiny : {Bits::min_subnormal(sign), Bits::max_subnormal(sign), Bits::min_normal(sign), Bits(sign.is_neg() ? -cutoff : cutoff)})
 			{
 				const bool subnormal = tiny.is_subnormal();

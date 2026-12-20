@@ -13,6 +13,7 @@
 #include "../../../__internal/predef/unlikely.hpp"
 #include "../../../__internal/support/fenv/fenv_support.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/fp/range_result.hpp"
 #include "../../../__internal/support/is_constant_evaluated.hpp"
 #include "fmod_impl.hpp"
 
@@ -24,6 +25,20 @@ namespace ccm::_internal::gen
 {
 
 	template <typename T>
+	[[nodiscard]] constexpr T remainder_nan(T x, T y) noexcept
+	{
+		using Bits = support::fp::FPBits<T>;
+		if (Bits{x}.is_nan() || Bits{y}.is_nan())
+		{
+			return support::fp::nan_from_inputs(x, y);
+		}
+
+		support::fenv::set_errno_if_required(EDOM);
+		support::fenv::raise_except_if_required(CCM_FE_INVALID);
+		return Bits::quiet_nan().get_val();
+	}
+
+	template <typename T>
 	constexpr T fmod_gen(T x, T y) noexcept
 	{
 		// Special edge cases for floating-point types.
@@ -32,6 +47,14 @@ namespace ccm::_internal::gen
 			using FPBits_t = typename support::fp::FPBits<T>;
 			const FPBits_t x_bits(x);
 			const FPBits_t y_bits(y);
+
+			if constexpr (support::fp::deterministic_math)
+			{
+				if (CCM_UNLIKELY(!x_bits.is_finite() || y_bits.is_nan() || y_bits.is_zero()))
+				{
+					return remainder_nan(x, y);
+				}
+			}
 
 			// A quiet NaN takes precedence over a zero dividend in constant evaluation.
 			if (y_bits.is_nan())

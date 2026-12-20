@@ -450,7 +450,7 @@ namespace ccm::_internal::gen
 			constexpr T correction = std::numeric_limits<T>::epsilon() * static_cast<T>(0.125);
 			if (!support::is_constant_evaluated() && digits <= 53 && bits.get_exponent() >= std::numeric_limits<T>::min_exponent + digits + 1)
 			{
-				return support::fp::narrow_eval(support::multiply_add(num, correction, num));
+				return support::fp::narrow_eval(num * correction + num);
 			}
 
 			return support::fp::round_with_small_correction(num, bits.sign());

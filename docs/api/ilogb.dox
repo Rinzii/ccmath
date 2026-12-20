@@ -13,13 +13,13 @@
  * \par Special values
  * Subnormal values are normalized before extracting the exponent.
  *
- * | Argument | Integer result |
- * |----------|----------------|
- * | Either zero | \c FP_ILOGB0 |
- * | Either infinity | \c INT_MAX |
- * | NaN | \c FP_ILOGBNAN |
+ * | Argument | CCMath constant | Default | Deterministic |
+ * |----------|-----------------|---------|---------------|
+ * | Either zero | \c ccm::ilogb_zero | \c FP_ILOGB0 | \c INT_MIN |
+ * | Either infinity | \c ccm::ilogb_infinite | \c INT_MAX | \c INT_MAX |
+ * | NaN | \c ccm::ilogb_nan | \c FP_ILOGBNAN | \c INT_MIN |
  *
- * The values for zero and NaN depend on the platform. They may coincide.
+ * NaN can share a return value with zero or infinity. Use ccm::fpclassify on the input to tell them apart.
  *
  * \par Error handling
  * Zero, infinity, and NaN can raise FE_INVALID and set errno to EDOM at runtime.
@@ -35,6 +35,9 @@
  * {
  *     static_assert(ccm::ilogb(-12) == 3);
  *     static_assert(ccm::ilogb(0.75) == -1);
+ *     static_assert(ccm::ilogb(-0.0) == ccm::ilogb_zero);
+ *     static_assert(ccm::ilogb(std::numeric_limits<double>::quiet_NaN()) == ccm::ilogb_nan);
+ *     static_assert(ccm::ilogb(std::numeric_limits<double>::infinity()) == ccm::ilogb_infinite);
  *
  *     const double smallest = std::numeric_limits<double>::min();
  *     return ccm::ilogb(smallest) == std::numeric_limits<double>::min_exponent - 1 ? 0 : 1;

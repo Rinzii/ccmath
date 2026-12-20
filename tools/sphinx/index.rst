@@ -123,6 +123,7 @@ distance to a point from its coordinates:
 
       * :doc:`Browse the public API <api>`
       * :doc:`Check accuracy and rounding <accuracy>`
+      * :doc:`Use deterministic mode <deterministic>`
 
 Community and contributing
 --------------------------
@@ -137,6 +138,7 @@ on the library itself, start with the :doc:`developer guide <developer/index>`.
 
    api
    Accuracy <accuracy>
+   deterministic
    Examples <gallery/index>
    Build options <get-started>
 

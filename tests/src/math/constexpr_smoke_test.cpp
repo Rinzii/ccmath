@@ -95,7 +95,7 @@ TEST(CcmathMathConstexprSmokeTest, AllImplementedFunctions)
 	static_assert(ccm::remainder(7.0, 3.0) == 1.0);
 	static_assert(remquo_smoke());
 
-	static_assert(ccm::fpclassify(1.0) == FP_NORMAL);
+	static_assert(ccm::fpclassify(1.0) == ccm::fp_normal);
 	static_assert(ccm::isfinite(1.0));
 	static_assert(ccm::isgreater(1.0, 0.0));
 	static_assert(ccm::isgreaterequal(1.0, 1.0));
@@ -173,8 +173,8 @@ TEST(CcmathMathConstexprSmokeTest, DomainAndSpecialInputs)
 	static_assert(ccm::isnan(ccm::acos(2.0)));
 	static_assert(ccm::isnan(ccm::pow(-1.0, 0.5)));
 	static_assert(ccm::tgamma(0.0) == std::numeric_limits<double>::infinity());
-	static_assert(ccm::ilogb(0.0) == FP_ILOGB0);
-	static_assert(ccm::ilogb(std::numeric_limits<double>::quiet_NaN()) == FP_ILOGBNAN);
+	static_assert(ccm::ilogb(0.0) == ccm::ilogb_zero);
+	static_assert(ccm::ilogb(std::numeric_limits<double>::quiet_NaN()) == ccm::ilogb_nan);
 
 	// sin/cos of an infinity is a domain error. The generic kernel must yield a NaN that is
 	// usable in a constant expression. The old code built it as x + quiet_nan, which constant

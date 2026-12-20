@@ -14,6 +14,7 @@
 #include "../../../__internal/predef/unlikely.hpp"
 #include "../../../__internal/support/fenv/fenv_support.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/fp/range_result.hpp"
 #include "builtin.hpp"
 #include "kernel.hpp"
 
@@ -42,7 +43,7 @@ namespace ccm::_internal::rt
 		}
 		else if constexpr (builtin::has_runtime_sqrt<T>)
 		{
-			return builtin::sqrt_rt(num);
+			return support::fp::deterministic_result(builtin::sqrt_rt(num), num);
 		}
 		else
 		{

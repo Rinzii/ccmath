@@ -58,7 +58,7 @@ namespace ccm
 
 		if (CCM_UNLIKELY(_internal::gen::isnan_gen(num)))
 		{
-			return std::numeric_limits<T>::quiet_NaN();
+			return _internal::support::fp::deterministic_result(std::numeric_limits<T>::quiet_NaN(), num);
 		}
 
 		if (num == std::numeric_limits<T>::infinity())
@@ -75,9 +75,7 @@ namespace ccm
 
 		if (num < static_cast<T>(-1))
 		{
-			_internal::support::fenv::set_errno_if_required(EDOM);
-			_internal::support::fenv::raise_except_if_required(CCM_FE_INVALID);
-			return -std::numeric_limits<T>::quiet_NaN();
+			return _internal::support::fp::log_domain_error(-std::numeric_limits<T>::quiet_NaN());
 		}
 
 		if (!_internal::support::is_constant_evaluated())

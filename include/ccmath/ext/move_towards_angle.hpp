@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "../__internal/support/fp/range_result.hpp"
 #include "delta_angle.hpp"
 #include "move_towards.hpp"
 
@@ -40,7 +41,7 @@ namespace ccm::ext
 	constexpr T move_towards_angle(T current, T target, T max_delta) noexcept
 	{
 		const T delta = ext::delta_angle(current, target);
-		return ext::move_towards(current, current + delta, max_delta);
+		return _internal::support::fp::deterministic_result(ext::move_towards(current, current + delta, max_delta), current, target, max_delta);
 	}
 
 	/**

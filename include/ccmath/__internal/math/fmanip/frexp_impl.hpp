@@ -12,6 +12,7 @@
 
 #include "../../predef/unlikely.hpp"
 #include "../../support/fp/fp_bits.hpp"
+#include "../../support/fp/range_result.hpp"
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::impl
@@ -32,7 +33,12 @@ namespace ccm::_internal::impl
 
 		if (CCM_UNLIKELY(bits.is_inf_or_nan()))
 		{
-			return x;
+			if constexpr (support::fp::deterministic_math)
+			{
+				exp = 0;
+			}
+
+			return support::fp::deterministic_result(x, x);
 		}
 
 		int exponent = bits.get_exponent();

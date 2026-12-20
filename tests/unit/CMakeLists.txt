@@ -20,6 +20,12 @@ ccmath_add_suite(simple math-fast SOURCES ../src/math/internal/support/rounding_
 ccmath_add_suite(simple float-intermediates SOURCES ../src/math/trig/trig_kernel_regression_test.cpp
         DEFINITIONS CCM_MATH=CCM_MATH_INTERMEDIATE_COMP_IN_FLOAT)
 
+if (NOT CCMATH_EXIT_ON_ROUNDING_FAILURE)
+    ccmath_add_suite(simple exit-on-rounding-failure SOURCES ../src/math/internal/support/rounding_mode_test.cpp
+            ../src/math/power/pow_correct_rounding_test.cpp
+            DEFINITIONS CCM_CONFIG_EXIT_ON_ROUNDING_FAILURE)
+endif ()
+
 ccmath_add_suite(simple constexpr-fmaf-upward OWN_MAIN
         SOURCES ../src/math/basic/fma_constexpr_upward_config_test.cpp
         DEFINITIONS CCM_CONSTEXPR_ROUNDING_MODE=FE_UPWARD)

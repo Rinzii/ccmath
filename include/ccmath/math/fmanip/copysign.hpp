@@ -68,7 +68,7 @@ namespace ccm
 	constexpr auto copysign(Arithmetic1 mag, Arithmetic2 sgn) -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>
 	{
 		using result_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
-		return ccm::copysign(static_cast<result_type>(mag), static_cast<result_type>(sgn));
+		return ccm::copysign(_internal::support::cmath_promote<result_type>(mag), _internal::support::cmath_promote<result_type>(sgn));
 	}
 
 	/**
