@@ -13,8 +13,20 @@ _OPTIONS = {
     "deterministic": ("CCM_CONFIG_DETERMINISTIC", "-ffp-contract=off"),
 }
 
+def _cxxopts_impl(ctx):
+    flags = " ".join(ctx.attr.flags)
+    if flags:
+        print("Warning: CCMath adds %s to C++ targets using the ccmath wrapper." % flags)
+    return [platform_common.TemplateVariableInfo({"CCMATH_CXXOPTS": flags})]
+
+_cxxopts = rule(
+    implementation = _cxxopts_impl,
+    attrs = {"flags": attr.string_list()},
+)
+
 def declare_ccmath_options():
     defines = []
+    flags = []
     for option, (macro, flag) in _OPTIONS.items():
         enabled = {"ccmath_" + option: "true"}
         native.config_setting(
@@ -30,26 +42,25 @@ def declare_ccmath_options():
                 flag_values = {"@rules_cc//cc/compiler:compiler": "msvc-cl"},
                 visibility = ["//visibility:public"],
             )
+            flags = flags + select({
+                ":" + option + "_msvc": [],
+                ":" + option: [flag],
+                "//conditions:default": [],
+            })
 
         defines = defines + select({
             ":" + option: [macro],
             "//conditions:default": [],
         })
 
+    _cxxopts(name = "ccmath_cxxopts", flags = flags, visibility = ["//visibility:public"])
     return defines
 
-def ccmath(rule, *, name, deps = [], cxxopts = [], **kwargs):
-    for option, (_, flag) in _OPTIONS.items():
-        if flag:
-            cxxopts = cxxopts + select({
-                Label("//:" + option + "_msvc"): [],
-                Label("//:" + option): [flag],
-                "//conditions:default": [],
-            })
-
+def ccmath(rule, *, name, deps = [], cxxopts = [], toolchains = [], **kwargs):
     rule(
         name = name,
         deps = deps + [Label("//:ccmath")],
-        cxxopts = cxxopts,
+        cxxopts = cxxopts + ["$(CCMATH_CXXOPTS)"],
+        toolchains = toolchains + [Label("//:ccmath_cxxopts")],
         **kwargs
     )

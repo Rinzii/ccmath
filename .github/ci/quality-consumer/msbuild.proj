@@ -3,6 +3,7 @@
     <ClCompile>
       <AdditionalIncludeDirectories>common</AdditionalIncludeDirectories>
       <LanguageStandard>$(ConsumerStandard)</LanguageStandard>
+      <FloatingPointModel Condition="'$(ConsumerFP)' != ''">$(ConsumerFP)</FloatingPointModel>
       <PreprocessorDefinitions>CONSUMER</PreprocessorDefinitions>
       <AdditionalOptions>/W3</AdditionalOptions>
     </ClCompile>
@@ -11,4 +12,5 @@
   <ItemGroup>
     <ClCompile Include="main.cpp" />
   </ItemGroup>
+  <Target Name="ClCompile" />
 </Project>

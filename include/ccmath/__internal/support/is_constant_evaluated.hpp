@@ -26,6 +26,14 @@
 	#define CCMATH_HAS_BUILTIN_IS_CONSTANT_EVALUATED
 #endif
 
+#ifndef CCM_IF_CONSTEVAL
+	#if defined(__cpp_if_consteval) && __cpp_if_consteval >= 202106L
+		#define CCM_IF_CONSTEVAL if consteval
+	#else
+		#define CCM_IF_CONSTEVAL if (__builtin_is_constant_evaluated())
+	#endif
+#endif
+
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::support
 {
