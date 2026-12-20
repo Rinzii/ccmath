@@ -17,7 +17,7 @@ jobs:
 
         steps:
             - name: Mark new feature requests as unapproved
-              uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+              uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
               with:
                   github-token: ${{ secrets.GITHUB_TOKEN }}
                   script: |
@@ -57,7 +57,7 @@ jobs:
 
         steps:
             - name: Clear unapproved when an admin approves
-              uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+              uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
               with:
                   github-token: ${{ secrets.GITHUB_TOKEN }}
                   script: |
