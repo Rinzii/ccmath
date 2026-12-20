@@ -71,6 +71,9 @@ To keep the usual angle-bracket includes, add the parent directory to the includ
 c++ -std=c++17 -Iinclude -c main.cpp
 ```
 
+Use the same CCMath options and target instruction set in every translation unit.
+Both affect [which inline definitions your program uses](SECURITY.md#using-ccmath-with-untrusted-input).
+
 ## Installation
 
 ### CMake

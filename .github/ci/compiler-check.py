@@ -36,7 +36,9 @@ def version_condition(family, version):
     if family == "aocc":
         return "defined(__clang__) && !defined(__apple_build_version__)"
     if family == "msvc":
-        return f"defined(_M_X64) && !defined(__clang__) && _MSC_VER == {major * 100 + minor}"
+        compiler = major * 100 + minor
+        build = f" && _MSC_FULL_VER == {compiler * 100000 + micro}" if patch else ""
+        return f"defined(_M_X64) && !defined(__clang__) && _MSC_VER == {compiler}{build}"
     if family == "icx":
         if version == "2021.1.2":
             return "__INTEL_LLVM_COMPILER == 202110"

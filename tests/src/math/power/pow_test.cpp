@@ -72,6 +72,68 @@ TEST(CcmathPowerTests, PowFloatingOverloadsAreConstexpr)
 #endif
 }
 
+#if defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80) && !defined(CCM_CONFIG_DETERMINISTIC)
+TEST(CcmathPowerTests, PowLongDoubleInfiniteAndZeroBases)
+{
+	constexpr long double inf{std::numeric_limits<long double>::infinity()};
+	constexpr long double boundary{0x1p63L};
+	constexpr long double folded{ccm::pow(-inf, -boundary)};
+	static_assert(folded == 0.0L && !ccm::signbit(folded));
+
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+	ASSERT_EQ(std::fesetround(FE_TONEAREST), 0);
+
+	const long double zero = ccm::pow(runtime_value(-inf), runtime_value(-boundary));
+	EXPECT_TRUE(zero == 0.0L && !std::signbit(zero));
+
+	const auto expect = [](long double base, long double exponent, long double expected)
+	{
+		SCOPED_TRACE(::testing::Message() << std::hexfloat << "base=" << base << " exponent=" << exponent);
+		ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+		const int saved_errno{errno};
+		errno = 0;
+		const long double actual{ccm::pow(runtime_value(base), runtime_value(exponent))};
+		const int observed_errno{errno};
+		errno = saved_errno;
+		const int flags{ccm::test::CurrentFenvExceptions()};
+
+		EXPECT_EQ(actual, expected);
+		EXPECT_EQ(std::signbit(actual), std::signbit(expected));
+
+		using namespace ccm::_internal::support::fenv;
+		constexpr int errors{ccm_math_err_handling()};
+		const bool pole{base == 0.0L && exponent < 0.0L};
+		EXPECT_EQ(observed_errno, (pole && (errors & get_mode(ccm_math_err_mode::eErrno)) != 0) ? ERANGE : 0);
+		EXPECT_EQ(flags, (pole && (errors & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0) ? FE_DIVBYZERO : 0);
+	};
+
+	for (const long double magnitude : {2.0L, boundary - 0.5L, boundary})
+	{
+		expect(-inf, -magnitude, 0.0L);
+		expect(-inf, magnitude, inf);
+		expect(-0.0L, -magnitude, inf);
+		expect(-0.0L, magnitude, 0.0L);
+	}
+
+	for (const long double magnitude : {3.0L, boundary - 1.0L, boundary + 1.0L})
+	{
+		expect(-inf, -magnitude, -0.0L);
+		expect(-inf, magnitude, -inf);
+		expect(-0.0L, -magnitude, -inf);
+		expect(-0.0L, magnitude, -0.0L);
+	}
+
+	for (const long double magnitude : {boundary, boundary + 1.0L})
+	{
+		expect(inf, -magnitude, 0.0L);
+		expect(inf, magnitude, inf);
+		expect(0.0L, -magnitude, inf);
+		expect(0.0L, magnitude, 0.0L);
+	}
+}
+#endif
+
 TEST(CcmathPowerTests, PowQuinticCoefficientOrder)
 {
 	using ccm::_internal::gen::impl::internal::impl::pow_quintic;

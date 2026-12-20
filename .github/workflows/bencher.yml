@@ -48,7 +48,8 @@ jobs:
           : "${BENCHER_API_KEY:?Set the BENCHER_API_KEY repository secret to a project API key.}"
 
       - name: Install report dependencies
-        run: python -m pip install -r benchmarks/campaign/requirements.txt
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r .github/ci/requirements-bench.txt
 
       - name: Install LLVM Clang, GCC and benchmark dependencies
         run: |
@@ -117,7 +118,7 @@ jobs:
           accuracy="$RUNNER_TEMP/bench-accuracy"
           mkdir -p "$accuracy"
           cp benchmarks/campaign/{accuracy_math.py,accuracy_types.py,report_accuracy.py,bencher_accuracy.sh} "$accuracy/"
-          python -m pip install --only-binary=:all: --target "$accuracy/dependencies" gmpy2==2.3.0
+          python -m pip install --require-hashes --only-binary=:all: --target "$accuracy/dependencies" -r .github/ci/requirements-accuracy.txt
           python_path=$(command -v python)
           printf 'BENCHER_ACCURACY_DIR=%s\nBENCHER_ACCURACY_PYTHON=%s\n' "$accuracy" "$python_path" >> "$GITHUB_ENV"
           PYTHONPATH="$accuracy:$accuracy/dependencies" BENCHER_ACCURACY_PYTHON="$python_path" \
@@ -179,7 +180,8 @@ jobs:
           python-version: '3.13'
 
       - name: Install report dependencies
-        run: python -m pip install -r benchmarks/campaign/requirements.txt
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r .github/ci/requirements-bench.txt
 
       - name: Download both measurements from this attempt
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
@@ -212,6 +214,11 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        with:
+          egress-policy: audit
+
       - name: Check out the benchmarked commit
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:

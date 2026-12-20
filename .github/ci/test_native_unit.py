@@ -33,6 +33,14 @@ class GoogleTestExecutionTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.verify()
 
+    def test_signed_integer_boundary_must_run_on_x87(self):
+        self.case("PowlLd80SpecialCases", "InfiniteBaseAtSignedIntegerBoundary", result="skipped",
+                  reason="x87 80-bit long double required")
+        self.verify(digits=53)
+        self.verify(digits=113)
+        with self.assertRaises(ValueError):
+            self.verify(digits=64)
+
     def test_skip_must_match_the_case_reason_abi_mode_and_compiler(self):
         skipped = self.case("PowlLd80BoundedInt", "SignedZeroResults", result="skipped",
                             reason="x87 80-bit long double required")

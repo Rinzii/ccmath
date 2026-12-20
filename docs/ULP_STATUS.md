@@ -21,6 +21,31 @@ If one of these results is wrong, we count it as a failure and leave it out of b
 You can [test the public function or the generic implementation](../tests/shared/oracle/README.md#measuring-ulp-error).
 The results can differ if the public function calls a compiler builtin.
 
+## Boundary cases
+
+On macOS ARM64 with Apple Clang 21, we compared [lgamma for float](../tests/src/math/misc/lgamma_test.cpp) with MPFR 4.2.2 at 256 bits, rounded to binary32.
+For each rounding mode we checked 42,113 inputs, including neighbors of negative poles, 1, 2 and −0x1.9c0102p+1.
+The largest error was 0 ULP for both the public function and the generic kernel in each mode.
+On a separate sample of 26 float inputs, the public function on Windows x64 with MSVC 19.27 and 19.51 reached 2 ULP in nearest and downward rounding and 1 ULP in upward and toward-zero rounding.
+
+For double, we measured the following maximum errors in ULP against MPFR on ARM64. The central interval, recurrence and root samples use 192-bit references.
+
+| Sample | Path | Inputs per mode | Nearest | Upward | Downward | Toward zero |
+|---|---|---:|---:|---:|---:|---:|
+| [2.375, 3.375] | Generic | 1,048,576 | 1 | 2 | 1 | 1 |
+| [2.375, 3.375] | Public | 1,048,576 | 3 | 4 | 3 | 3 |
+| (3.375, 8) | Generic | 524,288 | 2 | 4 | 3 | 3 |
+| Recurrence, including inputs near −2.875 | Generic | 524,288 | 2 | 3 | 3 | 2 |
+| Neighborhoods of roots | Generic | 16,384 | 1 | 4 | 4 | 3 |
+| Reduction and overflow boundaries | Generic | 41,541 | 2 | 3 | 3 | 3 |
+| Reduction and overflow boundaries | Public | 41,541 | 2 | 3 | 3 | 3 |
+
+The root sample reached 4 ULP at −0x1.3a7fc9600f86cp+1 in upward and downward rounding.
+The [Sollya check](../tests/proofs/README.md#central-interval-of-lgamma-for-double) covers the central polynomial only.
+
+On the same ARM64 host, [generic hypot](../tests/src/math/power/hypot_cbrt_test.cpp) matched MPFR on 13,456 float and 16,144 double cases per mode near overflow, including the overflow and inexact flags.
+These samples leave the full-domain measurements below unchanged.
+
 ## Updating the tables
 
 From the repository root, [run the measurements](../tools/measure_ulp.sh) and then regenerate the tables.

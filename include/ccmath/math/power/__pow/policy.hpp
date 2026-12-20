@@ -47,6 +47,17 @@ namespace ccm::_internal::rt
 				return gen::pow_gen<T>(base, exp);
 			}
 
+	#ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT80
+			if constexpr (std::is_same_v<T, long double>)
+			{
+				const support::fp::FPBits<T> bits(base);
+				if (CCM_UNLIKELY(bits.is_inf() || bits.is_zero()))
+				{
+					return gen::pow_gen(base, exp);
+				}
+			}
+	#endif
+
 			return builtin::pow_rt(base, exp);
 		}
 #endif

@@ -1,0 +1,59 @@
+dieonerrormode = on!;
+prec = 224!;
+center = parse(__argv[0]);
+coeffs = parse("[|" @ __argv[1] @ "|]");
+if length(coeffs) != 17 then quit;
+
+p = 0;
+for i from 0 to length(coeffs)-1 do {
+    p = p + coeffs[i]*(x + 2.875 - center)^i;
+};
+
+y = x + 32;
+s = (y - 1/2)*log(y) - y + log(2*pi)/2
+    + 1/(12*y) - 1/(360*y^3) + 1/(1260*y^5) - 1/(1680*y^7) + 1/(1188*y^9);
+
+for i from 0 to 31 do s = s - log(x+i);
+
+t = taylorform(s, 36, 2.875, [2.375;3.375], absolute);
+err = t[2] + [-1;0]*evaluate(691/(360360*x^11), [34.375;35.375]);
+for i from 0 to 36 do err = err + t[1][i]*[-0.5;0.5]^i;
+
+diffPoly = canonical(p - t[0]);
+
+procedure spacing(r) { return 2^(floor(sup(log2(abs(r))))-52); };
+
+maximum = 0;
+for j from 0 to 3 do {
+    domain = [-0.5+j/4;-0.25+j/4];
+    bound = sup(infnorm(diffPoly,domain)) + sup(abs(err));
+    if !(bound < 2^-55) then quit;
+
+    for k from 0 to 63 do {
+        d = [k;k+1]/256 + inf(domain) + 2.875 - center;
+        v = [coeffs[16];coeffs[16]];
+        delta = [0;0];
+        for i from 15 to 1 by -1 do {
+            prod = d*v;
+            mulErr = spacing(prod);
+            partial = prod + [-1;1]*mulErr + coeffs[i];
+            addErr = spacing(partial);
+            v = partial + [-1;1]*addErr;
+            delta = abs(d)*delta + mulErr + addErr;
+        };
+
+        last = d*v;
+        lastErr = spacing(last);
+        low = inf(last + coeffs[0] + [-1;1]*(lastErr+bound));
+        delta = abs(d)*delta + lastErr;
+        if !(low > 0) then quit;
+
+        unit = 2^(floor(inf(log2([low;low])))-52);
+        maximum = max(maximum,sup((delta+bound)/unit));
+    };
+
+    print(domain, "approximation", round(bound,24,RU));
+};
+
+if maximum < 4 then print("PASS lgamma polynomial", round(maximum,24,RU));
+quit;

@@ -29,7 +29,10 @@ namespace ccm::_internal::rt
 	[[nodiscard]] T remainder_rt(T x, T y) noexcept
 	{
 #ifdef CCM_CONFIG_SYSTEM_MATH
-		return gen::preserve_remainder_zero(detail::sys::remainder_call(x, y), x);
+		if (gen::use_builtin_remainder(x, y))
+		{
+			return gen::preserve_remainder_zero(detail::sys::remainder_call(x, y), x);
+		}
 #else
 		if constexpr (builtin::has_runtime_remainder<T>)
 		{
@@ -38,11 +41,11 @@ namespace ccm::_internal::rt
 				return gen::preserve_remainder_zero(builtin::remainder_rt(x, y), x);
 			}
 		}
+#endif
 
 		// remquo rounds the quotient to nearest, ties to even.
 		int quotient = 0;
 		return gen::remquo_gen<T>(x, y, &quotient);
-#endif
 	}
 
 } // namespace ccm::_internal::rt

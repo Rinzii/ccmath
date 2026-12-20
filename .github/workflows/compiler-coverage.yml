@@ -53,8 +53,7 @@ jobs:
       - env:
           FAMILY: ${{ matrix.family }}
           VERSION: ${{ matrix.version }}
-          PROFILE: ${{ matrix.profile }}
-        run: bash .github/ci/compiler-linux.sh "$FAMILY" "$VERSION" "$PROFILE"
+        run: bash .github/ci/compiler-linux.sh "$FAMILY" "$VERSION"
       - if: >-
           success() && steps.restore.outcome == 'success' && steps.restore.outputs.cache-hit != 'true' &&
           (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
@@ -71,7 +70,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON((inputs.full || github.event_name == 'schedule') && '[{"version":"19.27","profile":"floor","runner":"windows-2022"},{"version":"19.52","profile":"current","runner":"windows-2025-vs2026"}]' || '[{"version":"19.27","profile":"floor","runner":"windows-2022"}]') }}
+        include: ${{ fromJSON((inputs.full || github.event_name == 'schedule') && '[{"version":"19.27","profile":"floor","runner":"windows-2022"},{"version":"19.52.37032","profile":"current","runner":"windows-2025-vs2026"}]' || '[{"version":"19.27","profile":"floor","runner":"windows-2022"}]') }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
@@ -83,19 +82,22 @@ jobs:
         run: .github/ci/compiler-windows.ps1 $env:VERSION $env:PROFILE
 
   apple:
-    name: Apple Clang (Xcode 27.2)
+    name: Apple Clang (Xcode 27.3)
     runs-on: xcode-27
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
           persist-credentials: false
       - run: |
-          test "$(xcodebuild -version)" = "$(printf 'Xcode 27.2\nBuild version 27B52')"
+          test -d "$DEVELOPER_DIR"
+          test "$(xcodebuild -version)" = "$(printf 'Xcode 27.3\nBuild version 27C47')"
+          cxx=$(xcrun --find clang++)
+          "$cxx" --version | grep -F '(clang-2100.5.3.3)'
           SDKROOT=$(xcrun --show-sdk-path)
           export SDKROOT
-          python3 .github/ci/compiler-check.py apple 21.0.0 "$(xcrun --find clang++)" --run-consumer
+          python3 .github/ci/compiler-check.py apple 21.0.0 "$cxx" --run-consumer
 
   legacy-apple:
     name: Apple Clang 12.0.0 (Xcode 12.4 floor)

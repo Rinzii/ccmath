@@ -81,8 +81,8 @@ namespace ccm::_internal::impl
 		{
 			const auto steps	= static_cast<int>(support::fp::nearest_integer(x - data::k_gamma_base));
 			const double offset = x - (data::k_gamma_base + steps);
-			types::DoubleDouble product{1.0, 0.0};
-			for (int j = 0; j < (steps < 0 ? -steps : steps); ++j)
+			types::DoubleDouble product{steps < 0 ? x : 1.0, 0.0};
+			for (int j = steps < 0 ? 1 : 0; j < (steps < 0 ? -steps : steps); ++j)
 			{
 				product = gamma_product(product, types::two_sum(x, static_cast<double>(steps < 0 ? j : -j - 1)));
 			}

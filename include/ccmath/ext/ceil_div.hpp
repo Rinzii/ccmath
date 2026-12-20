@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include <limits>
 #include <type_traits>
 
 namespace ccm::ext
@@ -43,6 +44,11 @@ namespace ccm::ext
 		// Divide first, then add the correction, so there is no pre-division addition that can overflow.
 		if constexpr (std::is_signed_v<T>)
 		{
+			if (value == std::numeric_limits<T>::min() && divisor == -1)
+			{
+				return std::numeric_limits<T>::max();
+			}
+
 			const bool quotient_positive = (value < 0) == (divisor < 0);
 			return static_cast<T>(value / divisor + (value % divisor != 0 && quotient_positive));
 		}

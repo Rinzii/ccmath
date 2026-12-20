@@ -15,7 +15,9 @@
 
 #include <ccmath/ccmath.hpp>
 
+#include <cfenv>
 #include <cmath>
+#include <iomanip>
 #include <limits>
 #include <type_traits>
 
@@ -43,6 +45,8 @@ TEST(CcmathBasicTests, RemainderCompileTime)
 	// A half-way quotient rounds to even.
 	static_assert(make_remainder(2.0, 1.0) == 0.0, "remainder(2, 1) must round the tie to 0");
 	static_assert(make_remainder(3.0, 2.0) == -1.0, "remainder(3, 2) must be -1");
+	static_assert(make_remainder(0x1.00000006bp-999, 0x0.0f3p-1022) == 0x0.0798p-1022);
+	static_assert(make_remainder(0x1.000000251p-999, 0x0.0f3p-1022) == -0x0.0798p-1022);
 
 	// remainder of a finite value by an infinity is that finite value.
 	static_assert(remainder_by_inf(3.0) == 3.0, "remainder(3, inf) must be 3");
@@ -105,6 +109,67 @@ TEST(CcmathBasicTests, RemainderExactMultipleWithSubnormalDivisor)
 				EXPECT_EQ(std::signbit(remquo), std::signbit(dividend));
 				EXPECT_EQ(quotient % 8, 0);
 			}
+		});
+}
+
+TEST(CcmathBasicTests, RemainderQuotientParity)
+{
+	ccm::test::ForEachRoundingModeOrSkip(
+		[](int mode)
+		{
+			const auto check = [](double dividend, double divisor, double expected, int bits)
+			{
+				for (const int sx : {-1, 1})
+				{
+					for (const int sy : {-1, 1})
+					{
+						const volatile double x = sx * dividend;
+						const volatile double y = sy * divisor;
+						SCOPED_TRACE(::testing::Message() << std::hexfloat << x << ", " << y);
+						const double rem = ccm::remainder(x, y);
+						EXPECT_EQ(rem, sx * expected);
+						EXPECT_EQ(std::signbit(rem), std::signbit(sx * expected));
+
+						int quotient{};
+						const double remquo = ccm::remquo(x, y, &quotient);
+						EXPECT_EQ(remquo, sx * expected);
+						EXPECT_EQ(std::signbit(remquo), std::signbit(sx * expected));
+						EXPECT_EQ(quotient % 8, sx * sy * bits);
+
+						int generic_quotient{};
+						const double generic = ccm::_internal::gen::remquo_gen(x, y, &generic_quotient);
+						EXPECT_EQ(generic, sx * expected);
+						EXPECT_EQ(std::signbit(generic), std::signbit(sx * expected));
+						EXPECT_EQ(generic_quotient % 8, sx * sy * bits);
+					}
+				}
+			};
+
+			constexpr double divisor{0x0.0f3p-1022};
+			constexpr double half{0x0.0798p-1022};
+			constexpr double step{0x1p-1051};
+			constexpr double even{0x1.00000006bp-999};
+			constexpr double odd{even + divisor};
+			check(even - step, divisor, half - step, 4);
+			check(even, divisor, half, 4);
+			check(even + step, divisor, step - half, 5);
+			check(odd - step, divisor, half - step, 5);
+			check(odd, divisor, -half, 6);
+			check(odd + step, divisor, step - half, 6);
+			check(even - half, divisor, 0.0, 4);
+			check(0x1.00000006bp23, 0x0.0f3p0, 0x0.0798p0, 4);
+
+			constexpr double unit = std::numeric_limits<double>::denorm_min();
+			check(2 * unit, 3 * unit, -unit, 1);
+			check(2 * unit, 5 * unit, 2 * unit, 0);
+			check(3 * unit, 5 * unit, -2 * unit, 1);
+			check(7 * unit, 5 * unit, 2 * unit, 1);
+			check(8 * unit, 5 * unit, -2 * unit, 2);
+
+			constexpr double minimum = std::numeric_limits<double>::min();
+			check(minimum / 2, minimum + unit, minimum / 2, 0);
+			check((minimum / 2) + unit, minimum + unit, -minimum / 2, 1);
+			EXPECT_EQ(std::fegetround(), mode);
 		});
 }
 

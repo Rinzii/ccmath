@@ -152,7 +152,7 @@ namespace ccm::_internal::impl
 
 		if (exponent > Bits::exponent_bias)
 		{
-			result = support::fp::constant_overflow<T>();
+			result = support::fp::overflow_result<T>();
 			return true;
 		}
 
@@ -165,10 +165,11 @@ namespace ccm::_internal::impl
 			}
 		}
 
-		if (compare(units << 1) != 0)
+		const bool inexact = compare(units << 1) != 0;
+		if (inexact)
 		{
-			constexpr int mode = support::fenv::constant_eval_rounding_mode();
-			if constexpr (mode == CCM_FE_TONEAREST)
+			int mode = support::fenv::get_rounding_mode();
+			if (mode == CCM_FE_TONEAREST)
 			{
 				const int midpoint = compare((units << 1) + 1);
 				if (midpoint > 0 || (midpoint == 0 && (units & 1) != 0))
@@ -176,7 +177,7 @@ namespace ccm::_internal::impl
 					++units;
 				}
 			}
-			else if constexpr (mode == CCM_FE_UPWARD)
+			else if (mode == CCM_FE_UPWARD)
 			{
 				++units;
 			}
@@ -193,8 +194,13 @@ namespace ccm::_internal::impl
 			++exponent;
 		}
 
+		if (inexact && exponent <= Bits::exponent_bias)
+		{
+			support::fenv::raise_except_if_required(CCM_FE_INEXACT);
+		}
+
 		result = exponent > Bits::exponent_bias
-					 ? support::fp::constant_overflow<T>()
+					 ? support::fp::overflow_result<T>()
 					 : Bits::create_value(types::Sign::POS, static_cast<Storage>(units < one ? 0 : exponent + Bits::exponent_bias), units).get_val();
 		return true;
 	}
@@ -232,6 +238,14 @@ namespace ccm::_internal::impl
 			const T tmp = x;
 			x			= y;
 			y			= tmp;
+		}
+
+		if (CCM_UNLIKELY(x > fp_bits_t::max_normal().get_val() * static_cast<T>(0.5)))
+		{
+			if (T rounded{}; hypot_range(x, y, static_cast<T>(0), rounded))
+			{
+				return rounded;
+			}
 		}
 
 		const T ratio = y / x;

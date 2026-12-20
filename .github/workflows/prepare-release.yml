@@ -144,3 +144,31 @@ jobs:
             })
 
             await core.summary.addLink(`Review CCMath ${TAG}`, release.html_url).write()
+
+  attest:
+    needs: [prepare, draft]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      attestations: write
+      id-token: write
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        with:
+          egress-policy: audit
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ccmath-${{ needs.prepare.outputs.version }}-assets
+          path: assets
+
+      - name: Verify downloaded archives
+        working-directory: assets
+        run: sha256sum --strict --check SHA256SUMS
+
+      - name: Record build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-checksums: assets/SHA256SUMS

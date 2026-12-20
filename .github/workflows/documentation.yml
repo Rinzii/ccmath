@@ -39,7 +39,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y doxygen
-          python -m pip install -r tools/sphinx/requirements.txt
+          python -m pip install --require-hashes --only-binary=:all: -r .github/ci/requirements-docs.txt
 
       - name: Build public and internal documentation
         run: |

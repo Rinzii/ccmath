@@ -84,7 +84,11 @@ if __name__ == "__main__":
     matrix = runpy.run_path(str(Path(__file__).with_name("compiler-matrix.py")))["LINUX"]
     pins = {family: version for family, version, profile, _ in matrix if profile == "current"}
     assert pins["edg-gnu"] == pins["edg-default"]
-    pins.update({"Xcode": "27.2", "Visual Studio": Path(__file__).with_name("compiler-visual-studio-version.txt").read_text().strip()})
+    pins.update({"Xcode": "27.3", "Visual Studio": "18.13.2"})
+    hosted = Path(__file__).with_name("compiler-visual-studio-version.txt").read_text().strip()
+    if hosted != pins["Visual Studio"]:
+        print(f"::notice::windows-2025-vs2026 pins Visual Studio {hosted}, stable pin is {pins['Visual Studio']}", flush=True)
+
     failed = False
     with ThreadPoolExecutor(max_workers=len(feeds)) as pool:
         futures = {family: pool.submit(feed) for family, feed in feeds.items()}

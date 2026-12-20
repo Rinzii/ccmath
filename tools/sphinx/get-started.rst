@@ -19,6 +19,9 @@ header search path. With a checkout in ``vendor/ccmath``, use:
 
    $ c++ -std=c++17 -Ivendor/ccmath/include -c main.cpp
 
+Use the same CCMath options and target instruction set in every translation
+unit. Both affect the inline definitions in the headers.
+
 Include ``<ccmath/ccmath.hpp>`` for the main math functions. If you only
 need one function, see the header listed on its page, for example
 :doc:`functions/sqrt` or :doc:`functions/hypot`.
