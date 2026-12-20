@@ -17,6 +17,7 @@
 #pragma once
 
 #include "../../__internal/support/fenv/fenv_support.hpp"
+#include "../../__internal/support/fenv/rounding_mode.hpp"
 #include "../../__internal/support/is_constant_evaluated.hpp"
 #include "__sqrt/builtin.hpp"
 #include "__sqrt/kernel.hpp"
@@ -51,7 +52,9 @@ namespace ccm
 		}
 
 		const T reference = _internal::gen::sqrt_gen<T>(num);
-		if constexpr (_internal::builtin::has_constexpr_sqrt<T>)
+
+		// Builtin folding can ignore the configured rounding direction.
+		if constexpr (_internal::builtin::has_constexpr_sqrt<T> && _internal::support::fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST)
 		{
 			if (_internal::builtin::can_fold(reference, num))
 			{

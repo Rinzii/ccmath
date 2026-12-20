@@ -11,13 +11,13 @@
 #pragma once
 
 #include "../../../__internal/config/type_support.hpp"
+#include "../../../__internal/predef/attributes/always_inline.hpp"
+#include "../../../__internal/predef/likely.hpp"
 #include "../../../__internal/predef/simd_vectorize.hpp"
-#include "../../../__internal/predef/unlikely.hpp" // IWYU pragma: keep
 #include "../../../__internal/support/bits.hpp"
 #include "../../../__internal/support/fenv/rounding_mode.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
 #include "../../../__internal/support/is_constant_evaluated.hpp"
-#include "../../../__internal/types/int128_types.hpp"
 #include "../../../__internal/types/sign.hpp"
 
 #include <cstdint>
@@ -182,9 +182,9 @@ namespace ccm::_internal::gen
 					default: break;
 					}
 
-					// Extract output
+					// Rounding can carry into the exponent.
 					support::fp::FPBits<long double> out(0.0L);
-					out.set_biased_exponent(static_cast<storage_type>(x_exp));
+					out.set_biased_exponent(y >> (Bits::fraction_length + 1));
 					out.set_implicit_bit(true);
 					out.set_mantissa(y & (one - 1));
 
@@ -204,8 +204,64 @@ namespace ccm::_internal::gen
 				return root;
 			}
 
+			struct ReciprocalSqrtCoefficients
+			{
+				std::uint16_t intercept;
+				std::uint16_t slope;
+			};
+
+			// Sollya fpminimax(1/sqrt(x + 1/(2*unit)), 1, [|15, 16|], interval, fixed, relative), refined in generate_sqrt_table.sollya.
+			inline constexpr ReciprocalSqrtCoefficients RSQRT_COEFFS[96] = {
+				{0xbe8bU, 0x7d19U}, {0xbbaeU, 0x778bU}, {0xb8ebU, 0x7258U}, {0xb64cU, 0x6d8dU}, {0xb3c8U, 0x6914U}, {0xb161U, 0x64ecU}, {0xaf13U, 0x610aU},
+				{0xacd2U, 0x5d57U}, {0xaaa7U, 0x59dfU}, {0xa899U, 0x56aaU}, {0xa69dU, 0x53a4U}, {0xa4b0U, 0x50c6U}, {0xa2d5U, 0x4e13U}, {0xa105U, 0x4b7fU},
+				{0x9f4bU, 0x4918U}, {0x9d8eU, 0x46baU}, {0x9bffU, 0x44a6U}, {0x9a5dU, 0x4284U}, {0x98d4U, 0x408dU}, {0x9757U, 0x3eafU}, {0x95e7U, 0x3ceaU},
+				{0x9488U, 0x3b42U}, {0x9319U, 0x398fU}, {0x91c8U, 0x3807U}, {0x907fU, 0x368fU}, {0x8f39U, 0x3521U}, {0x8e04U, 0x33ccU}, {0x8cd2U, 0x3280U},
+				{0x8ba7U, 0x3141U}, {0x8a75U, 0x3000U}, {0x895aU, 0x2edcU}, {0x8870U, 0x2deeU}, {0x8718U, 0x2c96U}, {0x862fU, 0x2bb1U}, {0x8529U, 0x2ab3U},
+				{0x8435U, 0x29caU}, {0x8336U, 0x28daU}, {0x824cU, 0x2801U}, {0x8157U, 0x2721U}, {0x806eU, 0x264fU}, {0x7f8dU, 0x2587U}, {0x7eb2U, 0x24c7U},
+				{0x7dd4U, 0x2407U}, {0x7d01U, 0x2353U}, {0x7c30U, 0x22a3U}, {0x7b66U, 0x21fbU}, {0x7a9dU, 0x2156U}, {0x79c5U, 0x20a7U}, {0x791bU, 0x201fU},
+				{0x784eU, 0x1f7dU}, {0x779cU, 0x1ef2U}, {0x76e0U, 0x1e61U}, {0x7623U, 0x1dd1U}, {0x757dU, 0x1d54U}, {0x74cdU, 0x1cd1U}, {0x741bU, 0x1c4eU},
+				{0x7376U, 0x1bd6U}, {0x72bdU, 0x1b51U}, {0x722cU, 0x1aeaU}, {0x7187U, 0x1a76U}, {0x70f3U, 0x1a0fU}, {0x7059U, 0x19a5U}, {0x6fb6U, 0x1936U},
+				{0x6f23U, 0x18d3U}, {0x6e90U, 0x1871U}, {0x6e00U, 0x1812U}, {0x6d6dU, 0x17b2U}, {0x6ce8U, 0x175cU}, {0x6c5dU, 0x1703U}, {0x6bcfU, 0x16a9U},
+				{0x6b56U, 0x165dU}, {0x6ac2U, 0x1601U}, {0x6a40U, 0x15b1U}, {0x69c0U, 0x1563U}, {0x693dU, 0x1514U}, {0x68b4U, 0x14c2U}, {0x6837U, 0x1478U},
+				{0x67cfU, 0x143bU}, {0x6749U, 0x13edU}, {0x66ccU, 0x13a5U}, {0x6678U, 0x1375U}, {0x65e9U, 0x1324U}, {0x6587U, 0x12edU}, {0x650bU, 0x12a8U},
+				{0x6497U, 0x1268U}, {0x6436U, 0x1233U}, {0x63cdU, 0x11faU}, {0x6356U, 0x11baU}, {0x62edU, 0x1182U}, {0x6285U, 0x114bU}, {0x621eU, 0x1115U},
+				{0x61bcU, 0x10e2U}, {0x615fU, 0x10b2U}, {0x60e2U, 0x1072U}, {0x60a1U, 0x1051U}, {0x6026U, 0x1013U},
+			};
+
+			template <int FractionBits>
+			[[nodiscard]] constexpr std::uint64_t normalized_sqrt(std::uint64_t mantissa) noexcept
+			{
+				// A Q16 input selects a Q32 reciprocal estimate while the product retains 30 fraction bits.
+				const auto scaled  = FractionBits == 23 ? mantissa << 7 : mantissa >> 22;
+				const auto & coeff = RSQRT_COEFFS[(scaled >> 25) - 32];
+				const auto inverse = (std::uint64_t{coeff.intercept} << 17) - coeff.slope * (scaled >> 14);
+				const auto product = (scaled * inverse) >> 32;
+
+				// Bias the Newton factor down so the Q30 root never exceeds the exact root.
+				const auto factor  = (std::uint64_t{3} << 30) - 1 - ((product * inverse) >> 32);
+				const auto refined = product * factor;
+
+				std::uint64_t root{};
+				if constexpr (FractionBits == 23)
+				{
+					root = (refined + (std::uint64_t{1} << 37)) >> 38;
+				}
+				else
+				{
+					// Multiply the exact Q60 remainder by the refined Q29 reciprocal to recover the low 22 bits.
+					const auto high		  = refined >> 31;
+					const auto reciprocal = (inverse * factor) >> 34;
+					const auto remainder  = (mantissa << 8) - high * high;
+					root				  = (high << 22) + ((remainder * reciprocal + (std::uint64_t{1} << 37)) >> 38);
+				}
+
+				// The estimate is the floor or one higher, so only an overshoot sets bit 63 of the modular residual.
+				const auto residual = (mantissa << FractionBits) - root * root;
+				return root - (residual >> 63);
+			}
+
 			template <typename T>
-			static constexpr std::enable_if_t<std::is_floating_point_v<T>, T> sqrt_calc_bits(const support::fp::FPBits<T> & bits)
+			static CCM_ALWAYS_INLINE constexpr std::enable_if_t<std::is_floating_point_v<T>, T> sqrt_calc_bits(const support::fp::FPBits<T> & bits)
 			{
 				using FPBits_t			   = support::fp::FPBits<T>;
 				using storage_type		   = typename FPBits_t::storage_type;
@@ -214,15 +270,23 @@ namespace ccm::_internal::gen
 				int x_exp			= bits.get_exponent();
 				storage_type x_mant = bits.get_mantissa();
 
-				// If we have denormal values, normalize it.
-				if (bits.is_subnormal())
+				if (CCM_LIKELY(bits.uintval() >= FPBits_t::min_normal().uintval() && bits.uintval() < FPBits_t::inf().uintval()))
 				{
-					++x_exp; // ensure that x_exp is the correct exponent of one bit.
+					x_mant |= one;
+				}
+				else if (!bits.is_neg() && bits.is_subnormal() && !bits.is_zero())
+				{
+					++x_exp;
 					normalize<T>(x_exp, x_mant);
+				}
+				// Preserve signed zeros and NaN payloads before rejecting negative inputs.
+				else if (bits.is_zero() || bits.is_nan() || bits == FPBits_t::inf())
+				{
+					return bits.get_val();
 				}
 				else
 				{
-					x_mant |= one;
+					return -FPBits_t::quiet_nan().get_val();
 				}
 
 				// Ensure that the exponent is even.
@@ -235,112 +299,67 @@ namespace ccm::_internal::gen
 				storage_type y = one;
 				storage_type r = x_mant - one;
 
-				storage_type current_bit = one >> 1;
-
-				// A double-width integer gives Newton iteration the exact remainder needed for rounding.
-				using Wide = std::conditional_t<sizeof(storage_type) <= 4, std::uint64_t, types::uint128_t>;
-				if constexpr (std::is_integral_v<Wide> && sizeof(Wide) >= 2 * sizeof(storage_type))
+				// Rounding needs the floor of the root and its exact remainder.
+				if constexpr (FPBits_t::fraction_length == 23 || FPBits_t::fraction_length == 52)
 				{
-					if (support::is_constant_evaluated())
+					constexpr int fraction_bits = FPBits_t::fraction_length;
+					const auto root				= normalized_sqrt<fraction_bits>(x_mant);
+					y							= static_cast<storage_type>(root);
+					r							= static_cast<storage_type>((static_cast<std::uint64_t>(x_mant) << fraction_bits) - root * root);
+				}
+				else
+				{
+					for (storage_type current_bit = one >> 1; current_bit; current_bit >>= 1)
 					{
-						const auto radicand = static_cast<Wide>(x_mant) << FPBits_t::fraction_length;
-						const auto root		= integer_sqrt(radicand, static_cast<Wide>(one << 1));
-						y					= static_cast<storage_type>(root);
-						r					= static_cast<storage_type>(radicand - root * root);
-						current_bit			= 0;
+						r <<= 1;
+						const storage_type tmp = (y << 1) + current_bit; // 2*y(n - 1) + 2^(-n-1)
+						if (r >= tmp)
+						{
+							r -= tmp;
+							y += current_bit;
+						}
 					}
 				}
 
-				for (; current_bit; current_bit >>= 1)
+				// Keep mode non-const to avoid trial constant evaluation.
+				if (int mode = support::fenv::get_rounding_mode(); CCM_LIKELY(mode == CCM_FE_TONEAREST))
 				{
-					r <<= 1;
-					const storage_type tmp = (y << 1) + current_bit; // 2*y(n - 1) + 2^(-n-1)
-					if (r >= tmp)
-					{
-						r -= tmp;
-						y += current_bit;
-					}
-				}
-
-				// We perform one more iteration to ensure that the result is correctly rounded.
-				bool round_bit{false};
-
-				r <<= 2;
-
-				if (const storage_type tmp = (y << 2) + 1; r >= tmp)
-				{
-					r -= tmp;
-					round_bit = true;
-				}
-
-				// Remove the hidden bit and append the exponent field.
-				x_exp = ((x_exp >> 1) + FPBits_t::exponent_bias);
-
-				y			   = (y - one) | (static_cast<storage_type>(x_exp) << FPBits_t::fraction_length);
-				const auto lsb = static_cast<bool>(y & 1); // Least significant bit
-
-				switch (support::fenv::get_rounding_mode())
-				{
-				case CCM_FE_TONEAREST:
-					// Round to nearest, ties to even
-					if (round_bit && (lsb || (r != 0)))
+					// The squared midpoint adds y + 1/4, which an integer remainder cannot equal.
+					if (r > y)
 					{
 						++y;
 					}
-
-					break;
-				case CCM_FE_UPWARD:
-					if (round_bit || (r != 0))
-					{
-						++y;
-					}
-
-					break;
-				default: break;
 				}
+				else if (r != 0 && mode == CCM_FE_UPWARD)
+				{
+					++y;
+				}
+
+				// The leading significand bit supplies one unit of the biased exponent.
+				const auto exponent = static_cast<storage_type>((x_exp >> 1) + FPBits_t::exponent_bias - 1);
+				y += exponent << FPBits_t::fraction_length;
 
 				return support::bit_cast<T>(y);
 			}
 
-			// This calculates the square root of any IEEE-754 floating point number using the shift and add algorithm.
-			// The function accounts for all rounding modes and special cases.
 			template <typename T>
-			static constexpr std::enable_if_t<std::is_floating_point_v<T>, T> sqrt_impl(T x) // NOLINT
+			static CCM_ALWAYS_INLINE constexpr std::enable_if_t<std::is_floating_point_v<T>, T> sqrt_impl(T x) // NOLINT
 			{
+				// The x87 format stores its leading significand bit explicitly.
 				if constexpr (Is80BitLongDouble_v<T>)
 				{
 					return bit80::sqrt_calc_80bits(x);
 				}
 				else
 				{
-					// IEEE floating points formats.
-					using FPBits_t = support::fp::FPBits<T>;
-					const FPBits_t bits(x);
-
-					// lut_double_sqrt_first_256
-					//  Handle special cases where the bits are +Inf, ±0, or ±NaN
-					if (CCM_UNLIKELY(bits == FPBits_t::inf(types::Sign::POS) || bits.is_zero() || bits.is_nan()))
-					{
-						return x;
-					}
-
-					constexpr auto flt_nan = FPBits_t::quiet_nan().get_val();
-
-					// Handle special cases where the bits are -Inf or -num
-					if (CCM_UNLIKELY(bits.is_neg()))
-					{
-						return -flt_nan;
-					}
-
-					// If we didn't encounter any special cases, we can calculate the square root normally.
-					return sqrt_calc_bits<T>(bits);
+					return sqrt_calc_bits<T>(support::fp::FPBits<T>{x});
 				}
 			}
 		} // namespace impl
 	} // namespace internal
 
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	constexpr T sqrt_gen(T num)
+	CCM_ALWAYS_INLINE constexpr T sqrt_gen(T num)
 	{
 		return internal::impl::sqrt_impl(num);
 	}

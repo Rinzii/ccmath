@@ -21,7 +21,7 @@ namespace ccm::_internal::simd
 {
 	[[nodiscard]] inline auto rounded_probe() noexcept
 	{
-	#ifdef CCMATH_COMPILER_MSVC
+	#if defined(CCMATH_COMPILER_MSVC) || defined(__AARCH64EB__)
 		static CCM_CONSTINIT const volatile float magnitude = 0.75F;
 		const float positive								= magnitude;
 		#ifdef CCMATH_HAS_SIMD_SSE4_1

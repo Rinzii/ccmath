@@ -1,0 +1,82 @@
+dieonerrormode = on!;
+prec = 256!;
+unit = 2^16;
+width = unit/32;
+
+procedure hex16(n) {
+    var digits, s, k;
+    digits = "0123456789abcdef";
+    s = "U";
+    for k from 1 to 4 do {
+        s = digits[n - 16*floor(n/16)] @ s;
+        n = floor(n/16);
+    };
+    return "0x" @ s;
+};
+
+procedure seed_error(lo, hi, c, d) {
+    var a, m, n, lower, upper;
+    a = c*2^17;
+    lower = min(lo*(a-d*lo)^2, hi*(a-d*hi)^2);
+
+    // The upper endpoint error peaks at an integer next to the stationary point of (m+1)*(a-d*m)^2.
+    m = max(lo, min(hi, floor((a-2*d)/(3*d))));
+    n = min(hi, m+1);
+    upper = max((m+1)*(a-d*m)^2, (n+1)*(a-d*n)^2);
+    return round(max(1-sqrt(lower)/2^40, sqrt(upper)/2^40-1), 128, RU);
+};
+
+procedure refine(lo, hi, p) {
+    var bound, lower, upper, dmin, dmax, cmin, cmax, c, d, m, err, best, bestc, bestd;
+    var ymax, beta, newton, distance, inverse_error;
+    bound = seed_error(lo, hi, 2^15*coeff(p, 0), -unit*coeff(p, 1));
+    lower = (1-bound)*2^40;
+    upper = (1+bound)*2^40;
+
+    // Any better line must satisfy the same bounds at both ends of the interval.
+    dmin = max(1, ceil((lower/sqrt(lo)-upper/sqrt(hi+1))/(hi-lo)));
+    dmax = min(unit-1, floor((upper/sqrt(lo+1)-lower/sqrt(hi))/(hi-lo)));
+
+    best = 1;
+    for d from dmin to dmax do {
+        cmin = 0;
+        cmax = unit-1;
+        for m in [|lo, lo+width/2, hi|] do {
+            cmin = max(cmin, ceil((lower/sqrt(m)+m*d)/2^17));
+            cmax = min(cmax, floor((upper/sqrt(m+1)+m*d)/2^17));
+        };
+
+        for c from cmin to cmax do {
+            err = seed_error(lo, hi, c, d);
+            if err < best then {
+                best = err;
+                bestc = c;
+                bestd = d;
+            };
+        };
+    };
+
+    // In Q30 units these limits bound the final correction error by (8^2/2 + 8*9)/256 ulp.
+    ymax = sqrt((hi+1)/unit);
+    beta = 2+best;
+    newton = 2^30*best^2*(3+best)/2;
+    distance = ymax*newton + beta*(3/2-(1-best)^2) + beta^2*(1+best)/2^31 + ymax*(1+best)/2 + 1;
+    inverse_error = max(newton + (1+best)/2 + 2*ymax, (1+best)^2*beta/2);
+    if best > bound || best > 1/20000 || distance >= 8 || inverse_error >= 9 then {
+        print("Insufficient precision at bucket", lo);
+        quit;
+    };
+
+    return "{" @ hex16(bestc) @ ", " @ hex16(bestd) @ "},";
+};
+
+// The half-unit offset centers the fit on each truncated Q16 bucket.
+for i from 32 to 127 do {
+    lo = i*width;
+    hi = lo+width-1;
+    interval = [lo/unit; hi/unit];
+    p = fpminimax(1/sqrt(x + 1/(2*unit)), 1, [|15, 16|], interval, fixed, relative);
+    print(refine(lo, hi, p));
+};
+
+quit;

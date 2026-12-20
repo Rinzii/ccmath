@@ -12,6 +12,7 @@
 // https://github.com/actions/runner-images/issues/10004#
 // NOLINTNEXTLINE
 
+#include "ccmath/__internal/types/int128_types.hpp"
 #include "ccmath/ccmath.hpp"
 #include "utils/fenv_fixture.hpp"
 #include "utils/fp_matcher.hpp"
@@ -20,12 +21,15 @@
 
 #include <cerrno>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 
 TEST(CcmathPowerTests, SqrtEvaluatesInConstantExpressions)
 {
 	static_assert(ccm::sqrt(0.0) == 0.0);
 	static_assert(ccm::sqrt(2.25) == 1.5);
+	static_assert(ccm::sqrt(0x1.0000008000001p0) == 0x1.0000004p0);
+
 	constexpr double sqrt_two = ccm::sqrt(2.0);
 	EXPECT_DOUBLE_EQ(sqrt_two, std::sqrt(2.0));
 }
@@ -51,12 +55,69 @@ TEST(CcmathPowerTests, SqrtRuntimeRounding)
 	}
 }
 
+template <int FractionBits>
+void CheckSqrtSeedBoundaries()
+{
+	using ccm::_internal::gen::internal::impl::normalized_sqrt;
+	using ccm::_internal::types::uint128_t;
+
+	constexpr std::uint64_t one = std::uint64_t{1} << FractionBits;
+	constexpr auto step			= one >> 16;
+	for (auto start = one; start < 4 * one; start += step)
+	{
+		for (const auto mantissa : {start, start + step - 1})
+		{
+			const auto radicand = static_cast<uint128_t>(mantissa) << FractionBits;
+			const auto root		= static_cast<uint128_t>(normalized_sqrt<FractionBits>(mantissa));
+			ASSERT_LE(root * root, radicand);
+			ASSERT_GT((root + 1) * (root + 1), radicand);
+		}
+	}
+}
+
+TEST(CcmathPowerTests, SqrtGenericSeedBoundaries)
+{
+	CheckSqrtSeedBoundaries<23>();
+	CheckSqrtSeedBoundaries<52>();
+}
+
+TEST(CcmathPowerTests, SqrtGenericRoundingAtSquareBoundaries)
+{
+	using ccm::_internal::gen::sqrt_gen;
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+
+	for (const int mode : ccm::test::kCcmathRoundingModes)
+	{
+		const ccm::test::ScopedRoundingMode rounding(mode);
+		ASSERT_TRUE(rounding.active());
+		const bool round_up = mode == FE_UPWARD || mode == FE_TONEAREST;
+
+		volatile float below_square			= 0x1.000004p0F;
+		volatile double below_square_double = 0x1.0000008p0;
+		EXPECT_EQ(sqrt_gen(below_square), round_up ? 0x1.000002p0F : 1.0F);
+		EXPECT_EQ(sqrt_gen(below_square_double), round_up ? 0x1.0000004p0 : 0x1.0000003ffffffp0);
+
+		volatile double square		 = 0x1.0000008000001p0;
+		volatile double above_square = 0x1.0000008000002p0;
+		EXPECT_EQ(sqrt_gen(square), 0x1.0000004p0);
+		EXPECT_EQ(sqrt_gen(above_square), mode == FE_UPWARD ? 0x1.0000004000001p0 : 0x1.0000004p0);
+
+		volatile float below_four		  = 0x1.fffffep1F;
+		volatile double below_four_double = 0x1.fffffffffffffp1;
+		EXPECT_EQ(sqrt_gen(below_four), mode == FE_UPWARD ? 2.0F : 0x1.fffffep0F);
+		EXPECT_EQ(sqrt_gen(below_four_double), mode == FE_UPWARD ? 2.0 : 0x1.fffffffffffffp0);
+	}
+}
+
 TEST(CcmathPowerTests, SqrtRuntimeSubnormals)
 {
 	volatile float x  = 0x1p-148F;
 	volatile double y = 0x1p-1074;
 	EXPECT_EQ(ccm::sqrtf(x), 0x1p-74F);
 	EXPECT_EQ(ccm::sqrt(y), 0x1p-537);
+	EXPECT_EQ(ccm::_internal::gen::sqrt_gen(x), 0x1p-74F);
+	EXPECT_EQ(ccm::_internal::gen::sqrt_gen(y), 0x1p-537);
 }
 
 template <typename T>
