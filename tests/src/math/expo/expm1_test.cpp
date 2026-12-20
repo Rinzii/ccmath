@@ -15,6 +15,7 @@
 #include "utils/math_samples.hpp"
 #include "utils/std_compare.hpp"
 #include "utils/test_runtime.hpp"
+#include "utils/ulp_distance.hpp"
 #include "utils/ulp_suite.hpp"
 
 #include <gtest/gtest.h>
@@ -72,6 +73,21 @@ TEST(CcmathExponentialTests, Expm1MatchesLibm)
 	ccm::test::ExpectUlpUnaryOver(ccm::test::samples::kExpoDouble, ccm::expm1<double>, static_cast<double (*)(double)>(std::expm1));
 	ccm::test::ExpectUlpUnaryOver(ccm::test::samples::kExpoFloat, ccm::expm1<float>, static_cast<float (*)(float)>(std::expm1));
 	ccm::test::ExpectUnaryMatchesStd(0.1323242190755991, ccm::expm1<double>, static_cast<double (*)(double)>(std::expm1));
+}
+
+TEST(CcmathExponentialTests, Expm1TableReduction)
+{
+	const ccm::test::ScopedFenvEnvironment saved_environment;
+	ASSERT_TRUE(saved_environment.active());
+
+	ccm::test::ForEachRoundingModeOrSkip(
+		[](int mode)
+		{
+			const double expected	   = mode == FE_UPWARD || mode == FE_TOWARDZERO ? -0x1.f009b84ee488fp-3 : -0x1.f009b84ee489p-3;
+			const float expected_float = mode == FE_DOWNWARD ? -0x1.f009bap-3F : -0x1.f009b8p-3F;
+			EXPECT_LE(ccm::test::ulp::distance_or_max(ccm::_internal::gen::expm1_gen(ccm::test::runtime_value(-0x1.1cp-2)), expected), 1U);
+			EXPECT_LE(ccm::test::ulp::distance_or_max(ccm::_internal::gen::expm1_gen(ccm::test::runtime_value(-0x1.1cp-2F)), expected_float), 1U);
+		});
 }
 
 TEST(CcmathExponentialTests, Expm1NegativeInfinityIsExactInEveryMode)
