@@ -18,6 +18,7 @@
 
 #include "../../__internal/predef/unlikely.hpp"
 #include "../../__internal/support/fenv/fenv_support.hpp"
+#include "../../__internal/support/fp/range_result.hpp"
 #include "../../__internal/support/is_constant_evaluated.hpp"
 #include "../compare/__isnan/kernel.hpp"
 #include "__log/builtin.hpp"
@@ -67,9 +68,7 @@ namespace ccm
 		// If the argument is negative, -NaN is returned.
 		if (num < static_cast<T>(0))
 		{
-			_internal::support::fenv::set_errno_if_required(EDOM);
-			_internal::support::fenv::raise_except_if_required(CCM_FE_INVALID);
-			return -std::numeric_limits<T>::quiet_NaN();
+			return _internal::support::fp::log_domain_error(-std::numeric_limits<T>::quiet_NaN());
 		}
 
 		// If the argument is +∞, +∞ is returned.
@@ -81,7 +80,7 @@ namespace ccm
 		// If the argument is NaN, NaN is returned.
 		if (CCM_UNLIKELY(_internal::gen::isnan_gen(num)))
 		{
-			return std::numeric_limits<T>::quiet_NaN();
+			return _internal::support::fp::deterministic_result(std::numeric_limits<T>::quiet_NaN(), num);
 		}
 
 		if (!_internal::support::is_constant_evaluated())

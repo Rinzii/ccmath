@@ -18,6 +18,7 @@
 
 #include "../../__internal/support/cmath_result.hpp"
 #include "../../__internal/support/fenv/rounding_mode.hpp"
+#include "../../__internal/support/fp/range_result.hpp"
 #include "../../__internal/support/is_constant_evaluated.hpp"
 #include "__pow/builtin.hpp"
 #include "__pow/kernel.hpp"
@@ -49,7 +50,8 @@ namespace ccm
 		// through ccm::_internal::gen::pow_gen for internal use.
 		if constexpr (std::is_same_v<T, long double>)
 		{
-			return static_cast<long double>(ccm::pow<double>(static_cast<double>(base), static_cast<double>(exp)));
+			const auto power = ccm::pow<double>(static_cast<double>(base), static_cast<double>(exp));
+			return _internal::support::fp::deterministic_result(static_cast<long double>(power), base, exp);
 		}
 		else
 #endif
@@ -85,7 +87,7 @@ namespace ccm
 	constexpr auto pow(Arithmetic1 base, Arithmetic2 exp) -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>
 	{
 		using result_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
-		return ccm::pow<result_type>(static_cast<result_type>(base), static_cast<result_type>(exp));
+		return ccm::pow<result_type>(_internal::support::cmath_promote<result_type>(base), _internal::support::cmath_promote<result_type>(exp));
 	}
 
 	/**

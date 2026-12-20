@@ -25,6 +25,7 @@
 #include "../unreachable.hpp"
 #include "directional_rounding_utils.hpp"
 #include "fp_bits.hpp"
+#include "range_result.hpp"
 
 #include <cerrno>
 #include <cstddef>
@@ -196,7 +197,7 @@ namespace ccm::_internal::support::fp
 
 			if (CCM_UNLIKELY(x_bits.is_nan() || y_bits.is_nan() || z_bits.is_nan()))
 			{
-				if (x_bits.is_signaling_nan() || y_bits.is_signaling_nan() || z_bits.is_signaling_nan())
+				if (!deterministic_math && (x_bits.is_signaling_nan() || y_bits.is_signaling_nan() || z_bits.is_signaling_nan()))
 				{
 					fenv::raise_except_if_required(CCM_FE_INVALID);
 				}
@@ -210,6 +211,12 @@ namespace ccm::_internal::support::fp
 				{
 					fenv::set_errno_if_required(EDOM);
 					fenv::raise_except_if_required(CCM_FE_INVALID);
+				}
+
+				if constexpr (deterministic_math)
+				{
+					result = nan_from_inputs(x_bits.get_val(), y_bits.get_val(), z_bits.get_val());
+					return true;
 				}
 
 				if (x_bits.is_quiet_nan())
@@ -754,7 +761,7 @@ namespace ccm::_internal::support::fp
 				}
 			}
 
-			return fused;
+			return deterministic_result(fused, x, y, z);
 		}
 		else
 		{

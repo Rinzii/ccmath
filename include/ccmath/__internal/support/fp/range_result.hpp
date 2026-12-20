@@ -17,10 +17,66 @@
 #include "fp_bits.hpp"
 
 #include <cerrno>
+#include <type_traits>
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::support::fp
 {
+#ifdef CCM_CONFIG_DETERMINISTIC
+	inline constexpr bool deterministic_math = true;
+#else
+	inline constexpr bool deterministic_math = false;
+#endif
+
+	template <typename T>
+	[[nodiscard]] constexpr bool is_deterministic_nan(T value) noexcept
+	{
+		return deterministic_math && FPBits<T>{value}.is_nan();
+	}
+
+	template <typename T, typename... Args>
+	[[nodiscard]] constexpr T nan_from_inputs(T first, Args... rest) noexcept
+	{
+		using Bits = FPBits<T>;
+		if ((Bits{first}.is_signaling_nan() || ... || FPBits<Args>{rest}.is_signaling_nan()))
+		{
+			fenv::raise_except_if_required(CCM_FE_INVALID);
+		}
+
+		auto nan		  = Bits::quiet_nan();
+		const auto select = [&nan](auto value)
+		{
+			using Source = FPBits<decltype(value)>;
+			static_assert(Source::fraction_length >= Bits::fraction_length);
+			const Source bits(value);
+			if (!bits.is_nan())
+			{
+				return false;
+			}
+
+			const auto fraction = bits.get_mantissa() >> (Source::fraction_length - Bits::fraction_length);
+			nan					= Bits::quiet_nan(bits.sign(), static_cast<typename Bits::storage_type>(fraction));
+			return true;
+		};
+
+		static_cast<void>((select(first) || ... || select(rest)));
+		return nan.get_val();
+	}
+
+	template <typename T, typename... Args>
+	[[nodiscard]] constexpr T deterministic_result(T value, Args... inputs) noexcept
+	{
+		if constexpr (deterministic_math && std::is_floating_point_v<T>)
+		{
+			if (FPBits<T>{value}.is_nan())
+			{
+				return nan_from_inputs(inputs...);
+			}
+		}
+
+		return value;
+	}
+
 	template <typename T>
 	[[nodiscard]] constexpr T round_with_small_correction(T x, types::Sign correction) noexcept
 	{
@@ -48,6 +104,14 @@ namespace ccm::_internal::support::fp
 	}
 
 	template <typename T>
+	[[nodiscard]] constexpr T log_domain_error(T default_nan) noexcept
+	{
+		fenv::set_errno_if_required(EDOM);
+		fenv::raise_except_if_required(CCM_FE_INVALID);
+		return deterministic_math ? FPBits<T>::quiet_nan(types::Sign::NEG).get_val() : default_nan;
+	}
+
+	template <typename T>
 	[[nodiscard]] constexpr T log_exceptional_result(T x) noexcept
 	{
 		const FPBits<T> bits(x);
@@ -60,6 +124,11 @@ namespace ccm::_internal::support::fp
 
 		if (bits.is_nan())
 		{
+			if constexpr (deterministic_math)
+			{
+				return nan_from_inputs(x);
+			}
+
 			if (bits.is_signaling_nan())
 			{
 				fenv::raise_except_if_required(CCM_FE_INVALID);
@@ -71,9 +140,7 @@ namespace ccm::_internal::support::fp
 
 		if (bits.is_neg())
 		{
-			fenv::set_errno_if_required(EDOM);
-			fenv::raise_except_if_required(CCM_FE_INVALID);
-			return FPBits<T>::quiet_nan().get_val();
+			return log_domain_error(FPBits<T>::quiet_nan().get_val());
 		}
 
 		return x;

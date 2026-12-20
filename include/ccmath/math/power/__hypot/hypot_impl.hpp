@@ -102,6 +102,12 @@ namespace ccm::_internal::impl
 		{
 			if (bits.is_nan())
 			{
+				if constexpr (support::fp::deterministic_math)
+				{
+					result = support::fp::nan_from_inputs(x, y, z);
+					return true;
+				}
+
 				result = Bits::quiet_nan(bits.sign(), bits.get_mantissa()).get_val();
 				return true;
 			}
@@ -215,13 +221,13 @@ namespace ccm::_internal::impl
 			return fp_bits_t::inf().get_val();
 		}
 
-		if (CCM_UNLIKELY(gen::isnan_gen(x)))
+		if (CCM_UNLIKELY(gen::isnan_gen(x) || gen::isnan_gen(y)))
 		{
-			return x + y;
-		}
+			if constexpr (support::fp::deterministic_math)
+			{
+				return support::fp::nan_from_inputs(x, y);
+			}
 
-		if (CCM_UNLIKELY(gen::isnan_gen(y)))
-		{
 			return x + y;
 		}
 

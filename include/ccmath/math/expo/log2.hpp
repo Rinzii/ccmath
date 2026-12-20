@@ -18,6 +18,7 @@
 
 #include "../../__internal/config/compiler/apple_clang.hpp"
 #include "../../__internal/support/fenv/fenv_support.hpp"
+#include "../../__internal/support/fp/range_result.hpp"
 #include "../../__internal/support/is_constant_evaluated.hpp"
 #include "../compare/__isnan/kernel.hpp"
 #include "../compare/__signbit/kernel.hpp"
@@ -67,27 +68,19 @@ namespace ccm
 		// If the argument is NaN, NaN is returned.
 		if (_internal::gen::isnan_gen(num) || num == std::numeric_limits<T>::infinity())
 		{
-			return num;
+			return _internal::support::fp::deterministic_result(num, num);
 		}
 
 // If the argument is negative, -NaN is returned
 #ifdef CCMATH_COMPILER_APPLE_CLANG // Apple clang returns +qNaN
-		if (_internal::gen::signbit_gen(num))
-		{
-			_internal::support::fenv::set_errno_if_required(EDOM);
-			_internal::support::fenv::raise_except_if_required(CCM_FE_INVALID);
-
-			return std::numeric_limits<T>::quiet_NaN();
-		}
+		constexpr T domain_nan = std::numeric_limits<T>::quiet_NaN();
 #else // All other major compilers return -qNaN
+		constexpr T domain_nan = -std::numeric_limits<T>::quiet_NaN();
+#endif
 		if (_internal::gen::signbit_gen(num))
 		{
-			_internal::support::fenv::set_errno_if_required(EDOM);
-			_internal::support::fenv::raise_except_if_required(CCM_FE_INVALID);
-
-			return -std::numeric_limits<T>::quiet_NaN();
+			return _internal::support::fp::log_domain_error(domain_nan);
 		}
-#endif
 
 		if (!_internal::support::is_constant_evaluated())
 		{

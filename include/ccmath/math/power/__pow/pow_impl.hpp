@@ -1262,6 +1262,11 @@ namespace ccm::_internal::gen::impl
 
 			if (has_nan)
 			{
+				if constexpr (support::fp::deterministic_math)
+				{
+					return support::fp::nan_from_inputs(base, exp);
+				}
+
 				return std::numeric_limits<double>::quiet_NaN();
 			}
 

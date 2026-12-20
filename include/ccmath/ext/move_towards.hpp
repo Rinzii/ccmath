@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "../__internal/support/fp/range_result.hpp"
 #include "../math/basic/fabs.hpp"
 
 #include <type_traits>
@@ -45,7 +46,7 @@ namespace ccm::ext
 			return target;
 		}
 
-		return current + ((delta > T(0)) ? max_delta : -max_delta);
+		return _internal::support::fp::deterministic_result(current + ((delta > T{0}) ? max_delta : -max_delta), current, target, max_delta);
 	}
 
 	/**

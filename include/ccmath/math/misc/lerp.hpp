@@ -17,6 +17,7 @@
 #pragma once
 
 #include "../../__internal/support/cmath_result.hpp"
+#include "../../__internal/support/fp/range_result.hpp"
 #include "../compare/__isnan/kernel.hpp"
 
 #include <type_traits>
@@ -41,12 +42,17 @@ namespace ccm
 	{
 		if (_internal::gen::isnan_gen(a) || _internal::gen::isnan_gen(b) || _internal::gen::isnan_gen(t))
 		{
+			if constexpr (_internal::support::fp::deterministic_math)
+			{
+				return _internal::support::fp::nan_from_inputs(a, b, t);
+			}
+
 			return a + b + t;
 		}
 
 		if ((a <= 0 && b >= 0) || (a >= 0 && b <= 0))
 		{
-			return t * b + (1 - t) * a;
+			return _internal::support::fp::deterministic_result(t * b + (1 - t) * a, a, b, t);
 		}
 
 		if (t == 1)
@@ -54,7 +60,7 @@ namespace ccm
 			return b;
 		}
 
-		const T x = a + t * (b - a);
+		const T x = _internal::support::fp::deterministic_result(a + t * (b - a), a, b, t);
 		if ((t > 1) == (b > a))
 		{
 			return b < x ? x : b;
@@ -77,7 +83,9 @@ namespace ccm
 	constexpr auto lerp(T a, U b, V t) noexcept -> _internal::support::cmath_result_t<T, U, V>
 	{
 		using result_type = _internal::support::cmath_result_t<T, U, V>;
-		return lerp(static_cast<result_type>(a), static_cast<result_type>(b), static_cast<result_type>(t));
+		return lerp(_internal::support::cmath_promote<result_type>(a),
+					_internal::support::cmath_promote<result_type>(b),
+					_internal::support::cmath_promote<result_type>(t));
 	}
 
 	/**

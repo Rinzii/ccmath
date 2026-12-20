@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include "../__internal/support/fp/range_result.hpp"
+
 #include <type_traits>
 
 namespace ccm::ext
@@ -39,7 +41,7 @@ namespace ccm::ext
 		template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 		constexpr T unlerp(T start, T end, T value) noexcept
 		{
-			return (value - start) / (end - start);
+			return _internal::support::fp::deterministic_result((value - start) / (end - start), start, end, value);
 		}
 	} // namespace unsafe
 

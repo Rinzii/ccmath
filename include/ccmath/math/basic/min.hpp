@@ -80,7 +80,7 @@ namespace ccm
 		using shared_type = std::common_type_t<T, U>;
 
 		// Then cast the arguments to the common type and call the single argument version
-		return static_cast<shared_type>(min<shared_type>(static_cast<shared_type>(x), static_cast<shared_type>(y)));
+		return static_cast<shared_type>(min<shared_type>(_internal::support::cmath_promote<shared_type>(x), _internal::support::cmath_promote<shared_type>(y)));
 	}
 
 	/**
@@ -111,7 +111,7 @@ namespace ccm
 		using shared_type = _internal::support::cmath_result_t<T, U>;
 
 		// Then cast the arguments to the common type and call the single argument version
-		return min<shared_type>(static_cast<shared_type>(x), static_cast<shared_type>(y));
+		return min<shared_type>(_internal::support::cmath_promote<shared_type>(x), _internal::support::cmath_promote<shared_type>(y));
 	}
 
 	/**

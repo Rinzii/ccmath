@@ -131,7 +131,7 @@ namespace ccm::_internal::impl
 
 		if (CCM_UNLIKELY(bits.is_nan()))
 		{
-			return x;
+			return support::fp::deterministic_result(x, x);
 		}
 
 		if (CCM_UNLIKELY(bits.is_inf()))
@@ -171,7 +171,7 @@ namespace ccm::_internal::impl
 		}
 
 		const T complement = acos_impl(x);
-		if (support::is_constant_evaluated() && gen::isnan_gen(complement))
+		if ((support::fp::deterministic_math || support::is_constant_evaluated()) && gen::isnan_gen(complement))
 		{
 			return complement;
 		}
@@ -253,6 +253,11 @@ namespace ccm::_internal::impl
 
 		if (CCM_UNLIKELY(gen::isnan_gen(y) || gen::isnan_gen(x)))
 		{
+			if constexpr (support::fp::deterministic_math)
+			{
+				return support::fp::nan_from_inputs(y, x);
+			}
+
 			if (support::is_constant_evaluated())
 			{
 				return fp_bits_t::quiet_nan().get_val();
@@ -374,7 +379,7 @@ namespace ccm::_internal::impl
 	{
 		if (gen::isnan_gen(x))
 		{
-			return x;
+			return support::fp::deterministic_result(x, x);
 		}
 
 		if (x < -1.0L || x > 1.0L)

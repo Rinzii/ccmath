@@ -12,6 +12,7 @@
 
 #include "../../../__internal/support/fenv/fenv_support.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/fp/range_result.hpp"
 
 #include <type_traits>
 
@@ -25,15 +26,15 @@ namespace ccm::_internal::gen
 	{
 
 		support::fp::FPBits<TFrom> from_bits(from);
-		if (from_bits.is_nan())
-		{
-			return from;
-		}
-
 		support::fp::FPBits<TTo> const to_bits(to);
-		if (to_bits.is_nan())
+		if (from_bits.is_nan() || to_bits.is_nan())
 		{
-			return static_cast<TFrom>(to);
+			if constexpr (support::fp::deterministic_math)
+			{
+				return support::fp::nan_from_inputs(from, to);
+			}
+
+			return from_bits.is_nan() ? from : static_cast<TFrom>(to);
 		}
 
 		// This evaluation will only work so long as 'Arithmetic2' is a greater than or equal to the precision of 'Arithmetic1'
@@ -72,15 +73,10 @@ namespace ccm::_internal::gen
 	{
 		using FPBits_t = support::fp::FPBits<long double>;
 		FPBits_t from_bits(from);
-		if (from_bits.is_nan())
-		{
-			return from;
-		}
-
 		const FPBits_t to_bits(to);
-		if (to_bits.is_nan())
+		if (from_bits.is_nan() || to_bits.is_nan())
 		{
-			return to;
+			return nextafter_gen(from, to);
 		}
 
 		if (from == to)

@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "../__internal/support/fp/range_result.hpp"
 #include "delta_angle.hpp"
 
 #include <type_traits>
@@ -38,7 +39,7 @@ namespace ccm::ext
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T lerp_angle(T start, T end, T t) noexcept
 	{
-		return start + (ext::delta_angle(start, end) * t);
+		return _internal::support::fp::deterministic_result(start + (ext::delta_angle(start, end) * t), start, end, t);
 	}
 
 	/**
