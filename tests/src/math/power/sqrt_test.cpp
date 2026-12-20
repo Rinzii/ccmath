@@ -28,7 +28,18 @@ TEST(CcmathPowerTests, SqrtEvaluatesInConstantExpressions)
 {
 	static_assert(ccm::sqrt(0.0) == 0.0);
 	static_assert(ccm::sqrt(2.25) == 1.5);
+
+	static_assert(ccm::sqrtf(0x1.000002p0F) == 1.0F);
+	static_assert(ccm::sqrtf(0x1.000004p0F) == 0x1.000002p0F);
+	static_assert(ccm::sqrt(0x1.0000000000001p0) == 1.0);
+	static_assert(ccm::sqrt(0x1.0000000000002p0) == 0x1.0000000000001p0);
 	static_assert(ccm::sqrt(0x1.0000008000001p0) == 0x1.0000004p0);
+
+	static_assert(ccm::sqrtf(0x1.600462p0F) == 0x1.2c31a4p0F);
+	static_assert(ccm::sqrt(0x1.600002p0) == 0x1.2c2fc66f96b4p0);
+
+	static_assert(ccm::sqrtf(0x1p-149F) == 0x1.6a09e6p-75F);
+	static_assert(ccm::sqrt(0x1p-1073) == 0x1.6a09e667f3bcdp-537);
 
 	constexpr double sqrt_two = ccm::sqrt(2.0);
 	EXPECT_DOUBLE_EQ(sqrt_two, std::sqrt(2.0));

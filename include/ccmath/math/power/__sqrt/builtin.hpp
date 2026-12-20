@@ -12,6 +12,7 @@
 
 // ReSharper disable once CppUnusedIncludeDirective
 #include "../../../__internal/math/accel/builtins/builtin_helpers.hpp"
+#include "../../../__internal/predef/has_builtin.hpp"
 #include "../../../__internal/support/always_false.hpp"
 
 #include <type_traits>
@@ -107,6 +108,16 @@ namespace ccm::_internal::builtin
 			return T{};
 		}
 	}
+
+#if defined(__clang__) && CCM_HAS_BUILTIN(__builtin_elementwise_sqrt)
+	#define CCMATH_HAS_BUILTIN_ELEMENTWISE_SQRT 1
+
+	template <typename T>
+	[[nodiscard]] auto elementwise_sqrt_rt(T x) noexcept -> std::enable_if_t<is_valid_builtin_type<T>, T>
+	{
+		return __builtin_elementwise_sqrt(x);
+	}
+#endif
 
 	template <typename T>
 	auto sqrt_rt(T x) -> std::enable_if_t<has_runtime_sqrt<T>, T>

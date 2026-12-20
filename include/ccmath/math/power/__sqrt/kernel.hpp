@@ -14,6 +14,7 @@
 #include "../../../__internal/predef/attributes/always_inline.hpp"
 #include "../../../__internal/predef/likely.hpp"
 #include "../../../__internal/predef/simd_vectorize.hpp"
+#include "../../../__internal/support/bit_cast.hpp"
 #include "../../../__internal/support/bits.hpp"
 #include "../../../__internal/support/fenv/rounding_mode.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
@@ -74,6 +75,17 @@ namespace ccm::_internal::gen
 
 		namespace impl
 		{
+			template <typename UInt>
+			[[nodiscard]] constexpr UInt integer_sqrt(UInt value, UInt root) noexcept
+			{
+				for (auto next = (root + value / root) / 2; next < root; next = (root + value / root) / 2)
+				{
+					root = next;
+				}
+
+				return root;
+			}
+
 			namespace bit80
 			{
 				// This has to be defined for sqrt_impl to work as it still needs to see that this function exists
@@ -123,8 +135,13 @@ namespace ccm::_internal::gen
 					storage_type y = one;
 					storage_type r = x_mant - one;
 
-					if (support::is_constant_evaluated())
+					CCM_IF_CONSTEVAL
 					{
+	#ifdef CCM_TYPES_HAS_INT128
+						const auto radicand = x_mant << Bits::fraction_length;
+						y					= integer_sqrt(radicand, one << 1);
+						r					= radicand - y * y;
+	#else
 						for (storage_type current_bit = one >> 1; current_bit != 0U; current_bit >>= 1)
 						{
 							r <<= 1;
@@ -134,6 +151,7 @@ namespace ccm::_internal::gen
 								y += current_bit;
 							}
 						}
+	#endif
 					}
 					else // If we are not in a constant evaluated context, we can vectorize the loop.
 					{
@@ -194,17 +212,6 @@ namespace ccm::_internal::gen
 #endif
 			} // namespace bit80
 
-			template <typename UInt>
-			[[nodiscard]] constexpr UInt integer_sqrt(UInt value, UInt root) noexcept
-			{
-				for (auto next = (root + value / root) / 2; next < root; next = (root + value / root) / 2)
-				{
-					root = next;
-				}
-
-				return root;
-			}
-
 			struct ReciprocalSqrtCoefficients
 			{
 				std::uint16_t intercept;
@@ -228,6 +235,37 @@ namespace ccm::_internal::gen
 				{0x6497U, 0x1268U}, {0x6436U, 0x1233U}, {0x63cdU, 0x11faU}, {0x6356U, 0x11baU}, {0x62edU, 0x1182U}, {0x6285U, 0x114bU}, {0x621eU, 0x1115U},
 				{0x61bcU, 0x10e2U}, {0x615fU, 0x10b2U}, {0x60e2U, 0x1072U}, {0x60a1U, 0x1051U}, {0x6026U, 0x1013U},
 			};
+
+			template <int FractionBits>
+			[[nodiscard]] constexpr std::uint64_t rounded_sqrt_ct(std::uint64_t mantissa) noexcept
+			{
+				const auto radicand = mantissa << (60 - FractionBits);
+				std::uint64_t root	= 0x1'2000'0000ULL - 0xd200'0000'0000'0000ULL / ((radicand >> 31) + 0xd000'0000ULL);
+				root				= (root + radicand / root) >> 1;
+
+				if constexpr (FractionBits == 23)
+				{
+					root = (root + radicand / root) >> 8;
+				}
+				else
+				{
+					root = (root - 2 + radicand / root) >> 1;
+					root = (root << 22) + (((radicand - root * root) << 21) / root);
+				}
+
+				if constexpr (support::fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST)
+				{
+					return root + ((root * (root + 1) - (mantissa << FractionBits)) >> 63);
+				}
+				else if constexpr (support::fenv::constant_eval_rounding_mode() == CCM_FE_UPWARD)
+				{
+					return root + ((root * root - (mantissa << FractionBits)) >> 63);
+				}
+				else
+				{
+					return root - (((mantissa << FractionBits) - root * root) >> 63);
+				}
+			}
 
 			template <int FractionBits>
 			[[nodiscard]] constexpr std::uint64_t normalized_sqrt(std::uint64_t mantissa) noexcept
@@ -359,9 +397,41 @@ namespace ccm::_internal::gen
 		} // namespace impl
 	} // namespace internal
 
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true, typename Bits = support::fp::FPBits<T>,
+			  typename UInt = typename Bits::storage_type>
 	CCM_ALWAYS_INLINE constexpr T sqrt_gen(T num)
 	{
+		if constexpr (Bits::fraction_length == 23 || Bits::fraction_length == 52)
+		{
+			CCM_IF_CONSTEVAL
+			{
+				enum : UInt
+				{
+					fraction_bits = Bits::fraction_length,
+					fraction_mask = Bits::fraction_mask,
+					exponent_mask = Bits::exponent_mask,
+					exponent_bias = Bits::exponent_bias,
+					one			  = fraction_mask + 1
+				};
+
+				const auto bits = builtin::bit_cast_ct<UInt>(num);
+				if (bits != 0 && bits < exponent_mask)
+				{
+					int exponent  = static_cast<int>((bits >> fraction_bits) + (exponent_bias - 2));
+					UInt mantissa = (bits & fraction_mask) | one;
+					if (bits < one)
+					{
+						++exponent;
+						mantissa = bits;
+						internal::normalize<T>(exponent, mantissa);
+					}
+
+					return builtin::bit_cast_ct<T>((static_cast<UInt>(exponent >> 1) << fraction_bits) +
+												   static_cast<UInt>(internal::impl::rounded_sqrt_ct<fraction_bits>(mantissa << (exponent & 1))));
+				}
+			}
+		}
+
 		return support::fp::deterministic_result(internal::impl::sqrt_impl(num), num);
 	}
 

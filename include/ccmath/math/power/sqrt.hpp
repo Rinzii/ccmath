@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "../../__internal/config/errno_constants.hpp"
 #include "../../__internal/support/fenv/fenv_support.hpp"
 #include "../../__internal/support/fenv/rounding_mode.hpp"
 #include "../../__internal/support/is_constant_evaluated.hpp"
@@ -41,28 +42,31 @@ namespace ccm
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T sqrt(T num)
 	{
-		if (!_internal::support::is_constant_evaluated())
+		CCM_IF_CONSTEVAL
 		{
-			return _internal::rt::sqrt_rt<T>(num);
-		}
-
-		if (num < T(0))
-		{
-			_internal::support::fenv::set_errno_if_required(EDOM);
-		}
-
-		const T reference = _internal::gen::sqrt_gen<T>(num);
-
-		// Builtin folding can ignore the configured rounding direction.
-		if constexpr (_internal::builtin::has_constexpr_sqrt<T> && _internal::support::fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST)
-		{
-			if (_internal::builtin::can_fold(reference, num))
+#ifndef CCMATH_HAS_PERMISSIVE_ERRNO_CONSTANTS
+			if (num < T{0})
 			{
-				return _internal::builtin::sqrt_ct(num);
+				_internal::support::fenv::set_errno_if_required(EDOM);
 			}
+#endif
+
+			// Builtin folding can ignore the configured rounding direction.
+			if constexpr (_internal::builtin::has_constexpr_sqrt<T> && _internal::support::fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST)
+			{
+				const T reference = _internal::gen::sqrt_gen<T>(num);
+				if (_internal::builtin::can_fold(reference, num))
+				{
+					return _internal::builtin::sqrt_ct(num);
+				}
+
+				return reference;
+			}
+
+			return _internal::gen::sqrt_gen<T>(num);
 		}
 
-		return reference;
+		return _internal::rt::sqrt_rt<T>(num);
 	}
 
 	/**
