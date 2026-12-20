@@ -6,10 +6,7 @@ TYPE_NAMES = {
 }
 
 
-def function_label(symbol, workload, input_types, output_types):
-    if not symbol or not input_types or not output_types:
-        return symbol
-
+def signature_types(symbol, workload, input_types, output_types):
     args = [TYPE_NAMES.get(typ, typ) for typ in input_types]
     outputs = [TYPE_NAMES.get(typ, typ) for typ in output_types]
     leaf = symbol.rsplit("::", 1)[-1]
@@ -22,7 +19,16 @@ def function_label(symbol, workload, input_types, output_types):
         args.append("int*")
     elif leaf in {"modf", "modff", "modfl"} and len(outputs) == 2:
         args.append(outputs[1] + "*")
-    elif len(outputs) > 1:
+
+    return args, outputs
+
+
+def function_label(symbol, workload, input_types, output_types):
+    if not symbol or not input_types or not output_types:
+        return symbol
+
+    args, outputs = signature_types(symbol, workload, input_types, output_types)
+    if len(outputs) > 1 and len(args) == len(input_types):
         return f"{symbol} [inputs: {', '.join(args)}] returns {', '.join(outputs)}"
 
     return f"{symbol}({', '.join(args)}) returns {outputs[0]}"

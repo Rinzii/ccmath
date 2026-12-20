@@ -11,6 +11,16 @@
     "edge_rows": [["-inf"],[-1],["-0"],[0],["denorm_min"],["min"],[1],["max"],["inf"],["nan"]]
   },
   {
+    "name": "fpclassify_integer",
+    "symbol": "ccm::fpclassify",
+    "inputs": ["i32"],
+    "outputs": ["i32"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::fpclassify(x);",
+    "oracle": "fpclassify",
+    "edge_rows": [[-16],[-1],[0],[1],[16]]
+  },
+  {
     "name": "isfinite",
     "symbol": "ccm::isfinite",
     "expand": ["f64","f32","ld"],
@@ -134,8 +144,17 @@
     "domains": ["signed","signed"],
     "ccm": "r0 = ccm::isgreater(x, y);",
     "oracle": "isgreater",
-    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]],
-    "unavailable_overloads": [{"signature": "isgreater(int, int)","reason": "The arithmetic overload calls itself with the same integral argument type and never reaches the floating-point overload."}]
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
+  },
+  {
+    "name": "isgreater_integer",
+    "symbol": "ccm::isgreater",
+    "inputs": ["i32","i32"],
+    "outputs": ["bool"],
+    "domains": ["bounded_int","bounded_int"],
+    "ccm": "r0 = ccm::isgreater(x, y);",
+    "oracle": "isgreater",
+    "edge_rows": [[-1,-1],[0,0],[3,4],[4,3]]
   },
   {
     "name": "isgreater_mixed",
@@ -156,8 +175,17 @@
     "domains": ["signed","signed"],
     "ccm": "r0 = ccm::isgreaterequal(x, y);",
     "oracle": "isgreaterequal",
-    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]],
-    "unavailable_overloads": [{"signature": "isgreaterequal(int, int)","reason": "The arithmetic overload calls itself with the same integral argument type and never reaches the floating-point overload."}]
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
+  },
+  {
+    "name": "isgreaterequal_integer",
+    "symbol": "ccm::isgreaterequal",
+    "inputs": ["i32","i32"],
+    "outputs": ["bool"],
+    "domains": ["bounded_int","bounded_int"],
+    "ccm": "r0 = ccm::isgreaterequal(x, y);",
+    "oracle": "isgreaterequal",
+    "edge_rows": [[-1,-1],[0,0],[3,4],[4,3]]
   },
   {
     "name": "isgreaterequal_mixed",
@@ -178,8 +206,17 @@
     "domains": ["signed","signed"],
     "ccm": "r0 = ccm::isless(x, y);",
     "oracle": "isless",
-    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]],
-    "unavailable_overloads": [{"signature": "isless(int, int)","reason": "The arithmetic overload calls itself with the same integral argument type and never reaches the floating-point overload."}]
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
+  },
+  {
+    "name": "isless_integer",
+    "symbol": "ccm::isless",
+    "inputs": ["i32","i32"],
+    "outputs": ["bool"],
+    "domains": ["bounded_int","bounded_int"],
+    "ccm": "r0 = ccm::isless(x, y);",
+    "oracle": "isless",
+    "edge_rows": [[-1,-1],[0,0],[3,4],[4,3]]
   },
   {
     "name": "isless_mixed",
@@ -200,8 +237,17 @@
     "domains": ["signed","signed"],
     "ccm": "r0 = ccm::islessequal(x, y);",
     "oracle": "islessequal",
-    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]],
-    "unavailable_overloads": [{"signature": "islessequal(int, int)","reason": "The arithmetic overload calls itself with the same integral argument type and never reaches the floating-point overload."}]
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
+  },
+  {
+    "name": "islessequal_integer",
+    "symbol": "ccm::islessequal",
+    "inputs": ["i32","i32"],
+    "outputs": ["bool"],
+    "domains": ["bounded_int","bounded_int"],
+    "ccm": "r0 = ccm::islessequal(x, y);",
+    "oracle": "islessequal",
+    "edge_rows": [[-1,-1],[0,0],[3,4],[4,3]]
   },
   {
     "name": "islessequal_mixed",
@@ -222,8 +268,17 @@
     "domains": ["signed","signed"],
     "ccm": "r0 = ccm::islessgreater(x, y);",
     "oracle": "islessgreater",
-    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]],
-    "unavailable_overloads": [{"signature": "islessgreater(int, int)","reason": "The arithmetic overload calls itself with the same integral argument type and never reaches the floating-point overload."}]
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
+  },
+  {
+    "name": "islessgreater_integer",
+    "symbol": "ccm::islessgreater",
+    "inputs": ["i32","i32"],
+    "outputs": ["bool"],
+    "domains": ["bounded_int","bounded_int"],
+    "ccm": "r0 = ccm::islessgreater(x, y);",
+    "oracle": "islessgreater",
+    "edge_rows": [[-1,-1],[0,0],[3,4],[4,3]]
   },
   {
     "name": "islessgreater_mixed",

@@ -135,6 +135,23 @@ class BlockTests(unittest.TestCase):
                     path.write_text(json.dumps({"context": {**self.context, **context}, "benchmarks": observations}))
                     verify_block(path, names, 1, "digest", self.environment)
 
+    def test_interrupted_timing_rejects_the_block(self):
+        name = self.cases[0]["name"]
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "block.json"
+            for unit, scale in (("ns", 1e9), ("us", 1e6), ("ms", 1e3), ("s", 1)):
+                for wall, cpu, interrupted in ((2.01, 0.015, True), (1.01, 0.015, False), (4, 2.5, False)):
+                    with self.subTest(unit=unit, wall=wall, cpu=cpu):
+                        row = {"name": name, "run_type": "iteration", "threads": 1, "iterations": 590,
+                               "time_unit": unit, "real_time": wall * scale / 590, "cpu_time": cpu * scale / 590,
+                               "items_per_second": 590 * 4096 / wall}
+                        path.write_text(json.dumps({"context": self.context, "benchmarks": [row]}))
+                        if interrupted:
+                            with self.assertRaisesRegex(ValueError, "interrupted"):
+                                verify_block(path, [name], 1, "digest", self.environment)
+                        else:
+                            verify_block(path, [name], 1, "digest", self.environment)
+
     def test_failure_retains_status_and_refuses_overwrite(self):
         with TemporaryDirectory() as tmp, patch("run.tempfile.gettempdir", return_value=tmp):
             destination = Path(tmp) / "pilot"

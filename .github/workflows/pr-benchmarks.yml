@@ -1,6 +1,13 @@
 name: Changed function timings
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'include/ccmath/math/**'
+      - 'include/ccmath/__internal/math/**'
+      - '!**/CMakeLists.txt'
+      - '!**/*.md'
   pull_request:
     branches: [main]
     paths:
@@ -13,37 +20,63 @@ permissions:
   contents: read
 
 concurrency:
-  group: pr-function-timings-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: function-timings-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   compare:
-    name: Compare changed functions with main
+    name: Check changed functions for regressions
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 45
     env:
       CXX: clang++
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 2
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Select affected functions
         id: select
+        env:
+          BASE: ${{ github.event.before || 'HEAD^1' }}
         run: |
-          git worktree add --quiet --detach "$RUNNER_TEMP/ccmath-main" HEAD^1
+          git worktree add --quiet --detach "$RUNNER_TEMP/ccmath-main" "$BASE"
           python3 benchmarks/campaign/pr_bench.py select "$RUNNER_TEMP/ccmath-main" . > "$RUNNER_TEMP/workloads.json"
           echo "selected=$(jq 'length > 0' "$RUNNER_TEMP/workloads.json")" >> "$GITHUB_OUTPUT"
           echo "measure=$(jq 'any(.[]; .cases | length > 0)' "$RUNNER_TEMP/workloads.json")" >> "$GITHUB_OUTPUT"
 
-      - name: Install Google Benchmark
-        if: steps.select.outputs.measure == 'true'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libbenchmark-dev
-
-      - name: Compare main and PR timings
+      - name: Compare base and candidate timings
         if: steps.select.outputs.selected == 'true'
         run: |
-          python3 benchmarks/campaign/pr_bench.py compare "$RUNNER_TEMP/workloads.json" "$RUNNER_TEMP/pr-bench" "$GITHUB_STEP_SUMMARY"
+          python3 benchmarks/campaign/pr_bench.py compare "$RUNNER_TEMP/workloads.json" "$RUNNER_TEMP/pr-bench" \
+            "$GITHUB_STEP_SUMMARY" --evidence "$RUNNER_TEMP/paired"
+          if [[ -s "$RUNNER_TEMP/paired/regressions.json" ]]; then
+            echo "PAIRED_REGRESSIONS=true" >> "$GITHUB_ENV"
+          fi
+
+      - name: Retain paired observations
+        if: steps.select.outputs.measure == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: paired-regressions-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/workloads.json
+            ${{ runner.temp }}/paired
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Install Bencher CLI
+        if: github.event_name == 'push' && env.PAIRED_REGRESSIONS == 'true' && vars.BENCHER_PROJECT != ''
+        uses: bencherdev/bencher@84810886803c29ed27b62832b4846f1f3a09fcdd
+
+      - name: Track paired regressions on main
+        if: github.event_name == 'push' && env.PAIRED_REGRESSIONS == 'true' && vars.BENCHER_PROJECT != ''
+        env:
+          BENCHER_PROJECT: ${{ vars.BENCHER_PROJECT }}
+          BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
+        run: |
+          bencher run --project "$BENCHER_PROJECT" --branch "$GITHUB_REF_NAME" --hash "$GITHUB_SHA" \
+            --testbed github-x64-clang --adapter json_v1 --threshold-measure paired-ratio \
+            --threshold-metric value --threshold-test static --threshold-upper-boundary 1.10 \
+            -- cat "$RUNNER_TEMP/paired/regressions.json"

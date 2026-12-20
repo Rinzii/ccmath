@@ -80,6 +80,24 @@ class PrPlanTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "sqrt changed its domains"):
             self.select({"ccm::sqrt"}, {"ccm::sqrt"})
 
+    def test_replaced_workload_is_never_built_with_stale_result_type(self):
+        old = dict(self.row, name="sqrt_old", outputs=["f32"])
+        (self.main / self.family).write_text(json.dumps([old]))
+        planned = self.select({"ccm::sqrt"}, {"ccm::sqrt"})
+        self.assertEqual(planned["main"]["cases"], [])
+        self.assertEqual(planned["main"]["symbols"], [])
+        self.assertEqual(planned["pr"]["cases"], ["sqrt"])
+        with patch("pr_bench.revision", side_effect=["main-sha", "pr-sha"]), \
+                patch("pr_bench.build", side_effect=[None, self.pr]), patch("pr_bench.measure", return_value="") as measured:
+            report = compare(planned, self.pr)
+        self.assertIn("sqrt_old", report)
+        self.assertEqual(measured.call_args.args[2:], (set(), {"ccm::sqrt"}))
+
+    def test_removed_function_keeps_base_workloads(self):
+        planned = self.select({"ccm::sqrt"}, set())
+        self.assertEqual(planned["main"]["cases"], ["sqrt"])
+        self.assertEqual(planned["main"]["symbols"], ["ccm::sqrt"])
+
     def test_revision_drift_stops_before_build(self):
         planned = self.select({"ccm::sqrt"}, {"ccm::sqrt"})
         with patch("pr_bench.revision", side_effect=["main-sha", "other-sha"]), patch("pr_bench.build") as build:

@@ -217,17 +217,25 @@
     "outputs": ["T"],
     "domains": ["signed","signed"],
     "ccm": "r0 = ccm::atan2(x, y);",
-    "oracle": "atan2",
-    "unavailable_overloads": [
-      {
-        "signature": "ccm::atan2(int,int)",
-        "reason": "The two-argument overload excludes integral input types."
-      },
-      {
-        "signature": "ccm::atan2(float,double)",
-        "reason": "The two-argument overload cannot deduce one input type."
-      }
-    ]
+    "oracle": "atan2"
+  },
+  {
+    "name": "atan2_i32",
+    "symbol": "ccm::atan2",
+    "inputs": ["i32","i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int","bounded_int"],
+    "ccm": "r0 = ccm::atan2(x, y);",
+    "oracle": "atan2"
+  },
+  {
+    "name": "atan2_f32_f64",
+    "symbol": "ccm::atan2",
+    "inputs": ["f32","f64"],
+    "outputs": ["f64"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::atan2(x, y);",
+    "oracle": "atan2"
   },
   {
     "name": "atan2f",

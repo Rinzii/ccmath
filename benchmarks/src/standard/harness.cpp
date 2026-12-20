@@ -1,3 +1,4 @@
+#include "fp_constants.hpp"
 #include "kernels.hpp"
 #include "shared/batch.hpp"
 #include "shared/benchmark_environment.hpp"
@@ -22,6 +23,10 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#if defined(__APPLE__) && defined(__x86_64__)
+	#include <sys/sysctl.h>
+#endif
 
 namespace
 {
@@ -72,6 +77,7 @@ namespace
 		std::string references{"{}"};
 		Kernel header{};
 		std::string_view profile{"ordinary"};
+		std::size_t count{batch_size};
 	};
 
 	std::string workload_name(const Function & function, std::string_view profile)
@@ -84,7 +90,7 @@ namespace
 
 	std::string timing_prefix(const Function & function, std::string_view profile)
 	{
-		return std::string("standard/") + function.precision + '/' + workload_name(function, profile) + '/';
+		return std::string(function.latency ? "latency/" : "standard/") + function.precision + '/' + workload_name(function, profile) + '/';
 	}
 
 	std::vector<Row> timing_rows()
@@ -94,7 +100,7 @@ namespace
 		{
 			const auto prefix = timing_prefix(function, "ordinary");
 			const auto begin  = rows.size();
-			rows.push_back({prefix + "ccmath_public", &function, "ccmath_public", "public API"});
+			rows.push_back({prefix + function.variant, &function, function.variant, function.category});
 #ifdef CCM_BENCHMARK_COMPARISONS
 			std::ostringstream references;
 			for (std::size_t i = 0; i < native_providers.size(); ++i)
@@ -111,6 +117,15 @@ namespace
 					{
 						references << ",\"fp_constants\":{\"FP_INFINITE\":1,\"FP_NAN\":2,\"FP_NORMAL\":4,\"FP_SUBNORMAL\":8,\"FP_ZERO\":16}";
 					}
+
+	#ifdef CCM_BENCH_SUITE
+					if (rows.size() == begin + 1)
+					{
+						NativeBinding baseline{source.baseline, peer.entry, "CCMath default", {}};
+						rows.push_back({prefix + "ccmath_pointer", &function, "ccmath_pointer", "CCMath via pointer", baseline, peer.kernel});
+					}
+	#endif
+
 					rows.push_back({prefix + variant, &function, variant, "native library", source, peer.kernel});
 				}
 				else
@@ -129,6 +144,20 @@ namespace
 				references << '}';
 			}
 
+	#ifdef CCM_BENCH_SUITE
+			references << ",\"ccmath_pointer\":{";
+			if (rows.size() > begin + 1)
+			{
+				const auto & baseline = rows[begin + 1].binding;
+				references << "\"function\":" << std::quoted(baseline.symbol) << ",\"library\":" << std::quoted(baseline.owner);
+			}
+			else
+			{
+				references << "\"unavailable\":\"No matching native entry point\"";
+			}
+			references << '}';
+	#endif
+
 			constexpr std::array labels{
 	#ifdef CCM_BENCH_BOOST_SOURCE
 				CCM_BENCH_BOOST_SOURCE,
@@ -138,7 +167,9 @@ namespace
 	#ifdef CCM_BENCH_HAS_GCEM
 				CCM_BENCH_GCEM_SOURCE,
 	#endif
+	#ifndef CCM_BENCH_SUITE
 				"CCMath generic",
+	#endif
 			};
 
 			for (std::size_t i = 0; i < header_variants.size(); ++i)
@@ -161,21 +192,28 @@ namespace
 				references << '}';
 			}
 			references << '}';
+
 			for (auto i = begin; i < rows.size(); ++i)
 			{
 				rows[i].references = references.str();
 			}
 #endif
 
-			if (function.hard_inputs)
+			const auto end{rows.size()};
+			for (const auto & profile : function.profiles)
 			{
-				const auto hard_prefix = timing_prefix(function, "hard");
-				const auto end{rows.size()};
+				if (profile.name == "ordinary")
+				{
+					continue;
+				}
+
+				const auto profile_prefix = timing_prefix(function, profile.name);
 				for (auto i = begin; i < end; ++i)
 				{
 					Row row{rows[i]};
-					row.name.assign(hard_prefix).append(row.variant);
-					row.profile = "hard";
+					row.name.assign(profile_prefix).append(row.variant);
+					row.profile = profile.name;
+					row.count	= profile.count;
 					rows.push_back(std::move(row));
 				}
 			}
@@ -189,7 +227,7 @@ namespace
 		return std::string(function.precision) + '_' + workload;
 	}
 
-	Dataset load(const Function & function, const std::string & workload, bool timed)
+	Dataset load(const Function & function, const std::string & workload, std::size_t expected)
 	{
 		const auto path		  = corpus_directory / (prefix(function, workload) + ".bin");
 		const auto bytes	  = fs::file_size(path);
@@ -199,7 +237,7 @@ namespace
 			row_bytes += function.inputs[i].wire_bytes;
 		}
 
-		if (!bytes || bytes % row_bytes || (timed && bytes / row_bytes != batch_size))
+		if (!bytes || bytes % row_bytes || (expected && bytes / row_bytes != expected))
 		{
 			throw std::runtime_error("Invalid corpus size: " + path.string());
 		}
@@ -247,7 +285,7 @@ namespace
 		}
 
 #endif
-		run(row.header ? row.header : row.function->ccmath_public, &dataset.inputs.views);
+		run(row.header ? row.header : row.function->implementation, &dataset.inputs.views);
 	}
 
 	void write_platform(std::ostream & stream)
@@ -262,6 +300,31 @@ namespace
 		}
 
 		ccm::bench::write_environment(stream);
+#ifdef CCM_BENCH_SUITE
+	#if defined(__aarch64__) || defined(_M_ARM64) || defined(_M_ARM64EC)
+		stream << ",\"target_arch\":\"arm64\"";
+	#elif defined(__x86_64__) || defined(_M_X64)
+		stream << ",\"target_arch\":\"x64\"";
+	#endif
+	#if defined(__APPLE__) && defined(__x86_64__)
+		int translated{};
+		std::size_t size = sizeof(translated);
+		if (sysctlbyname("sysctl.proc_translated", &translated, &size, nullptr, 0) == 0)
+		{
+			stream << ",\"rosetta\":" << ccm::bench::json_flag(translated);
+		}
+	#endif
+	#ifdef _LIBCPP_VERSION
+		stream << ",\"standard_library\":\"libc++ " << _LIBCPP_VERSION << '"';
+	#elif defined(__GLIBCXX__)
+		stream << ",\"standard_library\":\"libstdc++ " << _GLIBCXX_RELEASE << " (" << __GLIBCXX__ << ")\"";
+	#elif defined(_MSVC_STL_VERSION)
+		stream << ",\"standard_library\":\"MSVC STL " << _MSVC_STL_VERSION << " (" << _MSVC_STL_UPDATE << ")\"";
+	#else
+		stream << ",\"standard_library\":\"Unidentified C++ standard library\"";
+	#endif
+#endif
+
 #ifdef CCM_BENCHMARK_COMPARISONS
 		stream << ",\"comparisons_enabled\":true,\"timing_references\":[";
 		for (std::size_t i = 0; i < native_providers.size(); ++i)
@@ -274,11 +337,16 @@ namespace
 			stream << ',' << std::quoted(variant);
 		}
 
+	#ifdef CCM_BENCH_SUITE
+		stream << ",\"ccmath_pointer\"";
+	#endif
+
 		stream << ']';
 #else
 		stream << ",\"comparisons_enabled\":false,\"timing_references\":[]";
 #endif
 		stream << ',' << line.substr(1, line.size() - 2);
+		write_fp_constants(stream);
 	}
 
 	void describe(const std::vector<Row> & rows)
@@ -292,6 +360,8 @@ namespace
 			const auto workload = workload_name(*row.function, row.profile);
 			const auto path		= corpus_directory / (prefix(*row.function, workload) + ".bin");
 			std::cout << separator << "{\"name\":" << std::quoted(ccm::bench::reported_name(row)) << ",\"precision\":" << std::quoted(row.function->precision)
+					  << ",\"measurement\":\"" << (row.function->latency ? "latency" : "throughput") << "\",\"batch_size\":" << row.count
+					  << ",\"profile\":" << std::quoted(row.profile) << ",\"case_id\":" << std::quoted(row.function->name)
 					  << ",\"workload\":" << std::quoted(workload) << ",\"variant\":" << std::quoted(row.variant)
 					  << ",\"category\":" << std::quoted(row.category) << ",\"input_file\":" << std::quoted(path.string()) << ',' << row.function->metadata
 					  << ",\"references\":" << row.references;
@@ -299,6 +369,25 @@ namespace
 			{
 				std::cout << ",\"source_symbol\":" << std::quoted(row.binding.symbol) << ",\"source_library\":" << std::quoted(row.binding.owner);
 			}
+			else if (row.function->source_expression)
+			{
+				std::cout << ",\"source_expression\":" << row.function->source_expression;
+			}
+
+#if defined(CCM_BENCHMARK_COMPARISONS) && defined(CCM_BENCH_SUITE)
+			if (row.native)
+			{
+				const auto & peers = row.function->native;
+				const auto adapter = std::find_if(peers.begin(),
+												  peers.end(),
+												  [&](const NativePeer & peer)
+												  {
+													  return peer.kernel == row.native;
+												  });
+				std::cout << ",\"adapter\":" << std::quoted(adapter->adapter);
+			}
+#endif
+
 			std::cout << '}';
 			separator = ",";
 		}
@@ -327,7 +416,7 @@ namespace
 		return output;
 	}
 
-	void dump(const fs::path & directory, const std::vector<Row> & rows)
+	void dump(const fs::path & directory, const std::vector<Row> & rows, bool latency)
 	{
 		fs::create_directories(directory);
 		auto manifest = create(directory / "manifest.json");
@@ -337,23 +426,28 @@ namespace
 		const char * separator = "";
 		for (const auto & function : std::span(functions, function_count))
 		{
+			if (function.latency != latency)
+			{
+				continue;
+			}
+
 			const auto first = std::find_if(rows.begin(),
 											rows.end(),
 											[&](const Row & row)
 											{
 												return row.function == &function;
 											});
-			for (const std::string_view profile : {"ordinary", "edges", "hard"})
-			{
-				if (profile == "hard" && !function.hard_inputs)
-				{
-					continue;
-				}
 
+			std::vector<Profile> profiles(function.profiles.begin(), function.profiles.end());
+#ifndef CCM_BENCH_SUITE
+			profiles.insert(profiles.begin() + 1, Profile{"edges", 0});
+#endif
+			for (const auto & [profile, count] : profiles)
+			{
 				const bool timed{profile != "edges"};
 				const auto workload	  = workload_name(function, profile);
 				const auto stem		  = prefix(function, workload);
-				auto dataset		  = load(function, workload, timed);
+				auto dataset		  = load(function, workload, count);
 				const auto input_name = stem + ".inputs.bin";
 				auto inputs			  = create(directory / input_name);
 				for (std::size_t i = 0; i < function.arity; ++i)
@@ -416,7 +510,7 @@ namespace
 
 	void measure(benchmark::State & state, const Row & row)
 	{
-		auto dataset = load(*row.function, workload_name(*row.function, row.profile), true);
+		auto dataset = load(*row.function, workload_name(*row.function, row.profile), row.count);
 		ccm::bench::check_environment();
 		run_kernel(row,
 				   dataset,
@@ -445,9 +539,9 @@ int main(int argc, char ** argv)
 			return 0;
 		}
 
-		if (argc == 3 && std::string(argv[1]) == "--dump")
+		if (argc == 3 && (std::string_view{argv[1]} == "--dump" || std::string_view{argv[1]} == "--dump-latency"))
 		{
-			dump(argv[2], rows);
+			dump(argv[2], rows, std::string_view{argv[1]} == "--dump-latency");
 			return 0;
 		}
 

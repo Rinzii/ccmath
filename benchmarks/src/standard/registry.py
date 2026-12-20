@@ -133,21 +133,52 @@ def write_kernel(row, variant, body, prelude=()):
     native_kernel = variant.startswith("native_")
     batch = "NativeBatch" if native_kernel else "Planes"
     native = "input->planes" if native_kernel else "(*input)"
-    input_vars = [f"const auto {var} = static_cast<const {CPP_TYPES[typ]} *>({native}[{i}])[index];"
-                  for i, (var, typ) in enumerate(zip(OPERANDS, row["inputs"]))]
+    chain = row.get("latency")
+    offset = "index ^ dependency" if chain else "index"
+    arguments = row.get("kernel_inputs", row["inputs"])
+    input_vars = []
+    for i, (var, typ) in enumerate(zip(OPERANDS, row["inputs"])):
+        value = f"static_cast<const {CPP_TYPES[typ]} *>({native}[{i}])[{offset}]"
+        if arguments[i] != typ:
+            value = f"static_cast<{CPP_TYPES[arguments[i]]}>({value})"
+
+        input_vars.append(f"const auto {var} = {value};")
+
     result_vars = [f"{CPP_TYPES[typ]} r{i}{{}};" for i, typ in enumerate(row["outputs"])]
     stores = [f"static_cast<{CPP_TYPES[typ]} *>((*output)[{i}])[index] = r{i};" for i, typ in enumerate(row["outputs"])]
 
+    if chain:
+        prelude = [*prelude, "const auto mask = dependency_mask;", "std::size_t dependency = 0;"]
+        stores.append("dependency = std::bit_cast<std::array<unsigned char, sizeof(r0)>>(r0)[0] & mask;")
+
     declaration = f"void measure_{row['name']}_{variant}(const {batch} *input, Planes *output, std::size_t count)"
+    if row.get("packed"):
+        return declaration + ";", "\n".join([declaration, "{", *body, "}"])
+
     implementation = "\n".join([declaration, "{", *["    " + s for s in prelude],
                                 "    for (std::size_t index = 0; index < count; ++index)", "    {",
                                 *["        " + s for s in input_vars + result_vars + body + stores], "    }", "}"])
     return declaration + ";", implementation
 
 
-def generate_kernels(families, directory, wire_sizes, comparisons=True, *, gcem=False):
+def scalar_entry(row, api, name):
+    names = list(OPERANDS[:len(row["inputs"])])
+    if len(row["outputs"]) == 2:
+        names.append("out")
+
+    parameters = ", ".join(f"{typ} {var}" for typ, var in zip(api.parameters, names, strict=True))
+    declaration = f"{api.result} {name}({parameters})"
+    call = row["ccm"].removeprefix("r0 = ").replace("tokens[x]", "x").replace("&r1", "out").replace(", r1)", ", *out)")
+    if api.arguments == ["static_cast<double>(x)"]:
+        call = call.replace("(x)", "(static_cast<long double>(x))")
+
+    return declaration + ";", "\n".join([declaration, "{", "    return " + call, "}"])
+
+
+def generate_kernels(families, directory, wire_sizes, comparisons=True, *, gcem=False, mode=None):
     if comparisons:
         from header_kernels import header_call
+
     entries = []
     declarations = []
     header_libraries = (("boost_math", "CCM_BENCH_HAS_BOOST"),)
@@ -158,8 +189,11 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True, *, gcem=
         if any(extension_workload(row) for row in rows):
             raise ValueError(f"Extension workloads are outside the public math benchmark catalog: {family}")
 
-        includes = {"ccmath/ccmath.hpp", "algorithm", "bit", "cfenv", "cmath", "cstdint", "cstdlib",
+        includes = {"algorithm", "bit", "cfenv", "cmath", "cstdint", "cstdlib",
                     "limits", "numeric", "type_traits", "utility"}
+        if mode != "platform":
+            includes.add("ccmath/ccmath.hpp")
+
         for row in rows:
             includes.update(row.get("headers", []))
         header_calls = {}
@@ -178,18 +212,40 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True, *, gcem=
                 '[[maybe_unused]] static constexpr const char *tokens[] = {"", "0", "1", "42"};']
         for row in rows:
             def emit(variant, body, prelude=()):
+                if row.get("latency"):
+                    variant += "_latency"
+
                 declaration, implementation = write_kernel(row, variant, body, prelude)
                 declarations.append(declaration)
                 text.append(implementation)
                 return f"measure_{row['name']}_{variant}"
 
-            kernels = [emit("ccmath_public", [row["ccm"]])]
             def specs(types):
                 return "{{" + ",".join(f"{{sizeof({CPP_TYPES[t]}), {wire_sizes[t]}}}" for t in types) + "}}"
+
+            variant = mode or "ccmath_public"
+            category = {"ccmath_public": "public API", "platform": "standard library"}.get(variant, "CCMath implementation")
+            if family in ("application", "control"):
+                category = family
+
+            body = row.get("body", [row["ccm"]])
+            if mode in ("ccmath_public", "ccmath_deterministic", "ccmath_no_simd", "platform") and family not in ("application", "control"):
+                call = body[0].removeprefix("r0 = ").removesuffix(";")
+                body = [f"static_assert(std::is_same_v<decltype(r0), decltype({call})>);", *body]
+
+            kernels = [emit(variant, body)]
+            profiles = row.get("profiles", [("ordinary", 4096)] + ([("hard", 4096)] if row.get("hard_profile") else []))
+            profile_table = "profiles_" + row["name"]
+            if not row.get("latency"):
+                entries_cpp = ",".join(f'{{"{key}",{count}}}' for key, count in profiles)
+                declarations.append(f"constexpr Profile {profile_table}[] = {{{entries_cpp}}};")
+
+            expression = json.dumps(json.dumps(row["source_expression"])) if "source_expression" in row else "nullptr"
             fields = [json.dumps(row["name"]), json.dumps(row["precision"]),
                       json.dumps(json.dumps(metadata(row), ensure_ascii=True, separators=(",", ":"))[1:-1]),
-                      str(len(row["inputs"])), str(len(row["outputs"])), specs(row["inputs"]), specs(row["outputs"]),
-                      "true" if row.get("hard_profile") else "false"]
+                      expression, str(len(row["inputs"])), str(len(row["outputs"])), specs(row["inputs"]), specs(row["outputs"]),
+                      profile_table, json.dumps(variant), json.dumps(category), json.dumps(bool(row.get("latency")))]
+
             if not comparisons:
                 entries.append("{" + ",".join(fields + kernels) + "}")
                 continue
@@ -197,17 +253,32 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True, *, gcem=
             native_peers = []
             adapters = {}
             for provider in native_kernels.PROVIDERS:
-                api = native_kernels.native_call(row, CPP_TYPES, provider, wire_sizes["ld"])
+                api = None if family in ("application", "control") else native_kernels.native_call(row, CPP_TYPES, provider, wire_sizes["ld"])
                 if api:
                     pointer = f"{api.result} (*)({', '.join(api.parameters)})"
                     operands = ", ".join(api.arguments)
                     if (pointer, operands) not in adapters:
-                        adapters[pointer, operands] = emit("native_" + provider, [f"r0 = call({operands});"],
-                                [f"const auto call = reinterpret_cast<{pointer}>(input->address);"])
-                    spec = [json.dumps(api.symbol), '""', f"resolve_native<{pointer}>", adapters[pointer, operands]]
+                        adapter = f"native_scalar_{len(adapters)}" if mode else "native_" + provider
+                        kernel = emit(adapter, [f"r0 = call({operands});"],
+                                      [f"const auto call = reinterpret_cast<{pointer}>(input->address);"])
+                        name = ""
+                        if mode == "ccmath_public":
+                            name = f"scalar_{row['name']}_{len(adapters)}"
+                            if not row.get("latency"):
+                                declaration, implementation = scalar_entry(row, api, name)
+                                declarations.append(declaration)
+                                text.append(implementation)
+
+                        baseline = ", " + name if name else ""
+                        adapters[pointer, operands] = [f"resolve_native<{pointer}{baseline}>", kernel,
+                                                       json.dumps(kernel), json.dumps(name)]
+
+                    spec = [json.dumps(api.symbol), '""', *adapters[pointer, operands]]
                 else:
                     spec = ['""', json.dumps(native_kernels.unavailable(row)), "nullptr", "nullptr"]
+
                 native_peers.append("{" + ",".join(spec) + "}")
+
             kernels.append("{{" + ",".join(native_peers) + "}}")
 
             header_peers = []
@@ -221,7 +292,7 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True, *, gcem=
                     fn = f"{macro}_KERNEL({fn})"
                 header_peers.append("{" + ",".join([json.dumps(symbol), json.dumps(reason), fn]) + "}")
 
-            op = ccmath_path_operation(row)
+            op = ccmath_path_operation(row) if not mode else None
             if op:
                 result = row["outputs"][0]
                 arguments = ", ".join(var if typ == result else f"static_cast<{CPP_TYPES[result]}>({var})"
@@ -229,7 +300,7 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True, *, gcem=
                 symbol = f"ccm::_internal::gen::{op}_gen"
                 measured = emit("ccmath_generic", [f"r0 = {symbol}({arguments});"])
                 header_peers.append("{" + ", ".join([json.dumps(symbol), '""', measured]) + "}")
-            else:
+            elif not mode:
                 header_peers.append('{"", "Outside the scalar runtime comparison scope.", nullptr}')
 
             kernels.append("{{" + ",".join(header_peers) + "}}")

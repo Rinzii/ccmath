@@ -3,6 +3,7 @@ cmake_minimum_required(VERSION 3.20 FATAL_ERROR)
 project(ccmath-benchmark LANGUAGES CXX)
 
 option(CCM_BENCH_ALL "Enable all benchmarks" OFF)
+option(CCM_BENCH_SUITE "Build isolated throughput and latency executables" OFF)
 option(CCM_BENCHMARK_COMPARISONS "Benchmark comparisons with external math libraries" ON)
 option(CCM_BENCHMARK_GCEM "Benchmark GCEM runtime comparisons" OFF)
 
@@ -55,9 +56,13 @@ if (CCM_BENCH_ALL AND NOT CMAKE_CROSSCOMPILING AND NOT MSVC AND CMAKE_CXX_COMPIL
     set(_standard_default ON)
 endif ()
 option(CCM_BENCH_STANDARD_CAMPAIGN "Enable the benchmark campaign for public math and extension functions" ${_standard_default})
-if (CCM_BENCH_STANDARD_CAMPAIGN)
+if (CCM_BENCH_STANDARD_CAMPAIGN OR CCM_BENCH_SUITE)
     add_subdirectory(src/standard standard)
-    add_dependencies(ccm_benchmark_all ccm_benchmark_standard)
+    if (CCM_BENCH_SUITE)
+        add_dependencies(ccm_benchmark_all ccm_benchmark_suite)
+    else ()
+        add_dependencies(ccm_benchmark_all ccm_benchmark_standard)
+    endif ()
 endif ()
 
 if (TARGET ccm_benchmark_standard AND CCM_BENCHMARK_COMPARISONS AND CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin)$"

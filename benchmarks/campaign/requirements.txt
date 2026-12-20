@@ -1,2 +1,3 @@
 -r requirements-timing.txt
 gmpy2==2.3.0
+reportlab==5.1.3

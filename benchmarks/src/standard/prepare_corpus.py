@@ -93,6 +93,14 @@ def interval(domain):
     return DOMAINS[domain] if isinstance(domain, str) else domain
 
 
+def ordinary_seed(row):
+    name = row.get("input_source", row["name"])
+    if name in LEGACY:
+        return 2026120500 + LEGACY.index(name)
+
+    return int.from_bytes(hashlib.sha256(name.encode()).digest()[:8], "little")
+
+
 def ordinary(row, specs, rng):
     planes = []
     for typ, domain in zip(row["inputs"], row["domains"]):
@@ -113,9 +121,13 @@ def ordinary(row, specs, rng):
 
 def hard(row, specs, rng):
     samples = [hard_values(row, specs, rng) for _ in range(COUNT)]
+    return encode_samples(row, specs, samples)
+
+
+def encode_samples(row, specs, samples):
     planes = (b"".join(encode(value, typ, specs) for value in plane)
               for typ, plane in zip(row["inputs"], zip(*samples), strict=True))
-    return b"".join(planes), COUNT
+    return b"".join(planes), len(samples)
 
 
 def legacy_edges(function, arity):
@@ -149,7 +161,8 @@ def edges(row, specs):
     return b"".join(encode(x, typ, specs) for plane, typ in zip(zip(*rows), row["inputs"]) for x in plane), len(rows)
 
 
-def prepare(directory, output, platform, comparisons=True, function="", *, families_dir=FAMILIES_DIR, cases=None, gcem=False):
+def prepare(directory, output, platform, comparisons=True, function="", *, families_dir=FAMILIES_DIR, cases=None,
+            gcem=False, suite=False):
     families = load_families(function, families_dir=families_dir, cases=cases)
     if not families:
         raise ValueError("No public benchmark descriptors")
@@ -164,8 +177,23 @@ def prepare(directory, output, platform, comparisons=True, function="", *, famil
              "wire_bytes": wire, "tokens": TOKENS, "fp_constants": platform["fp_constants"]}
     directory.mkdir(parents=True, exist_ok=True)
     output.mkdir(parents=True, exist_ok=True)
-    generate_kernels(families, output, wire, comparisons, gcem=gcem)
     unavailable = {}
+    if suite:
+        from suite_inputs import draw_seed, primary, stress_samples
+        from suite_kernels import applications, constant_result, controls, extra_profiles, generate_suite
+
+        for family, rows in families.items():
+            for row in rows:
+                if constant_result(row):
+                    unavailable[row["name"]] = {"symbol": row["symbol"], "signature": row["name"],
+                                                "reason": "The input types determine a constant result."}
+
+            families[family] = [row for row in rows if row["name"] not in unavailable]
+
+        if not function and not cases:
+            families["application"] = list(applications())
+            families["control"] = list(controls())
+
     for rows in families.values():
         for row in rows:
             for entry in row.get("unavailable_overloads", []):
@@ -174,10 +202,26 @@ def prepare(directory, output, platform, comparisons=True, function="", *, famil
     specs["unavailable"] = list(unavailable.values())
 
     datasets = []
+    filenames = set()
+
+    def save(row, profile, contents, n, seed, selection):
+        workload = f"{row['name']}_{profile}"
+        filename = f"{row['precision']}_{workload}.bin"
+        if filename in filenames:
+            raise ValueError(f"Duplicate benchmark corpus: {filename}")
+
+        filenames.add(filename)
+        (directory / filename).write_bytes(contents)
+        datasets.append({"precision": row["precision"], "profile": workload, "arity": len(row["inputs"]),
+                         "n": n, "binary_file": filename, "binary_sha256": hashlib.sha256(contents).hexdigest(),
+                         **selection, "seed": seed, **metadata(row)})
+        if profile != "edges":
+            row.setdefault("profiles", []).append((profile, n))
+
     for rows in families.values():
         for row in rows:
             name = row["name"]
-            seed = 2026120500 + LEGACY.index(name) if name in LEGACY else int.from_bytes(hashlib.sha256(name.encode()).digest()[:8], "little")
+            seed = ordinary_seed(row)
             profiles = ("ordinary", "edges", "hard") if row["hard_profile"] else ("ordinary", "edges")
             for profile in profiles:
                 workload = f"{name}_{profile}"
@@ -186,6 +230,7 @@ def prepare(directory, output, platform, comparisons=True, function="", *, famil
                 try:
                     if profile == "ordinary":
                         contents, n = ordinary(row, specs, random.Random(profile_seed))
+                        common = contents
                     elif profile == "edges":
                         contents, n = edges(row, specs)
                     else:
@@ -195,11 +240,32 @@ def prepare(directory, output, platform, comparisons=True, function="", *, famil
                 except (ValueError, TypeError, KeyError, OverflowError) as error:
                     raise ValueError(f"Invalid corpus for {workload}: {error}") from error
 
-                filename = f"{row['precision']}_{workload}.bin"
-                (directory / filename).write_bytes(contents)
-                datasets.append({"precision": row["precision"], "profile": workload, "arity": len(row["inputs"]),
-                                 "n": n, "binary_file": filename, "binary_sha256": hashlib.sha256(contents).hexdigest(),
-                                 **selection, "seed": profile_seed, **metadata(row)})
+                save(row, profile, contents, n, profile_seed, selection)
+
+            if suite and not cases:
+                if primary(row):
+                    second_seed = draw_seed(name, "holdout")
+                    contents, n = ordinary(row, specs, random.Random(second_seed))
+                    save(row, "holdout", contents, n, second_seed, {"domains": row["domains"]})
+
+                for profile, profile_seed, focus, samples in stress_samples(row, specs, COUNT):
+                    values = list(samples)
+                    if profile != "structured":
+                        random.Random(profile_seed).shuffle(values)
+
+                    contents, n = encode_samples(row, specs, values)
+                    save(row, profile, contents, n, profile_seed, {"distribution": profile, "focus": focus})
+
+                for profile, contents, n in extra_profiles(row, specs, seed, COUNT, common):
+                    save(row, profile, contents, n, seed, {"distribution": profile})
+
+    if suite:
+        if "simd" in platform:
+            specs["simd"] = platform["simd"]
+
+        specs["simd_cases"] = generate_suite(families, output, wire, comparisons, gcem, platform.get("simd"))
+    else:
+        generate_kernels(families, output, wire, comparisons, gcem=gcem)
 
     legacy = {r["profile"]: r for r in json.loads(Path(__file__).with_name("corpus.json").read_text())["datasets"]}
     for entry in datasets:
@@ -221,7 +287,8 @@ def prepare(directory, output, platform, comparisons=True, function="", *, famil
                 path.unlink()
 
     manifest.write_text(json.dumps({"datasets": datasets, **specs}, indent=2) + "\n")
-    (directory / "platform.json").write_text(json.dumps(specs, separators=(",", ":")))
+    platform_fields = {key: value for key, value in specs.items() if key != "fp_constants"}
+    (directory / "platform.json").write_text(json.dumps(platform_fields, separators=(",", ":")))
     return families.keys()
 
 
@@ -231,5 +298,6 @@ if __name__ == "__main__":
                        sys.argv[5] if len(sys.argv) > 5 else "",
                        families_dir=Path(sys.argv[6]) if len(sys.argv) > 6 else FAMILIES_DIR,
                        cases=sys.argv[7].split(";") if len(sys.argv) > 7 and sys.argv[7] else None,
-                       gcem=len(sys.argv) > 8 and sys.argv[8].upper() in ("ON", "TRUE", "1", "YES"))
+                       gcem=len(sys.argv) > 8 and sys.argv[8].upper() in ("ON", "TRUE", "1", "YES"),
+                       suite=len(sys.argv) > 9 and sys.argv[9] == "ON")
     print(";".join(families))

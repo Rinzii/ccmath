@@ -1,0 +1,197 @@
+name: Benchmarks
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Benchmark builds
+        type: choice
+        default: all
+        required: true
+        options:
+          - all
+          - windows-msvc
+          - windows-x64-msvc
+          - windows-arm64-msvc
+  schedule:
+    - cron: '17 4 * * 0'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmarks-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      builds: ${{ steps.matrix.outputs.builds }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - id: matrix
+        env:
+          TARGET: ${{ inputs.target || 'all' }}
+        run: |
+          builds=$(python3 .github/ci/benchmark-matrix.py "$TARGET")
+          echo "builds=$builds" >> "$GITHUB_OUTPUT"
+
+  measure:
+    needs: plan
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.builds) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+
+      - name: Install measurement dependencies
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r .github/ci/requirements-runtime.txt
+
+      - name: Install Linux compilers and counter support
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang-18 g++-13 lld libpfm4-dev make time
+
+      - name: Install Intel LibM
+        if: runner.os == 'Linux' && runner.arch == 'X64'
+        run: bash benchmarks/campaign/install_intel_oneapi.sh
+
+      - name: Locate LLVM inspection tools
+        if: runner.os == 'macOS'
+        run: |
+          if ! test -x "$(brew --prefix llvm)/bin/llvm-size"; then
+            brew install llvm
+          fi
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+
+      - name: Build and measure native Unix executables
+        if: runner.os != 'Windows'
+        env:
+          CXX: ${{ matrix.compiler }}
+        run: |
+          build="$RUNNER_TEMP/build"
+          options=()
+          probes=(--require-library core_math --require-library openlibm)
+          if [[ "$RUNNER_ARCH" == ARM64 ]]; then
+            probes+=(--require-library arm_libm)
+          fi
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            options+=(-DCMAKE_C_COMPILER=/usr/bin/clang-18 -DBENCHMARK_ENABLE_LIBPFM=ON)
+            probes+=(--check-api /usr/bin/clang++-18 --require-library glibc_libm --require-library llvm_libc --require-library musl)
+            if [[ -n ${ONEAPI_LIBDIR:-} ]]; then
+              options+=("-DCCM_BENCH_INTEL_LIBM=$ONEAPI_LIBDIR/libimf.so")
+            fi
+            if [[ "$CXX" == /usr/bin/g++-13 ]]; then
+              probes+=(--compile-compiler "$CXX" --gcem-include "$build/_deps/pow_reference_gcem-src/include")
+            fi
+          else
+            options+=(-DCMAKE_C_COMPILER=/usr/bin/clang)
+            probes+=(--check-api "$CXX")
+          fi
+          cmake -S . -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DCCMATH_BUILD_EXAMPLES=OFF -DCCMATH_BUILD_TESTS=OFF -DCCMATH_BUILD_BENCHMARKS=ON \
+            -DCCM_BENCH_STANDARD_CAMPAIGN=ON -DCCM_BENCH_SUITE=ON -DCCM_BENCH_NEAREST=OFF \
+            -DCCM_BENCHMARK_COMPARISONS=ON -DCCM_BENCHMARK_GCEM=ON "${options[@]}"
+          cmake --build "$build" --target ccm_benchmark_suite --parallel 3
+          python benchmarks/campaign/suite.py --build-dir "$build" --output "$RUNNER_TEMP/evidence" "${probes[@]}"
+
+      - name: Build and measure native MSVC executables
+        if: runner.os == 'Windows'
+        shell: cmd
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do set "VS=%%i"
+          call "%VS%\Common7\Tools\VsDevCmd.bat" -arch=%ARCH% -host_arch=%ARCH% || exit /b 1
+          cmake -S . -B "%RUNNER_TEMP%\build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON ^
+            -DCCMATH_BUILD_EXAMPLES=OFF -DCCMATH_BUILD_TESTS=OFF -DCCMATH_BUILD_BENCHMARKS=ON ^
+            -DCCM_BENCH_STANDARD_CAMPAIGN=ON -DCCM_BENCH_SUITE=ON -DCCM_BENCH_NEAREST=OFF ^
+            -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCCM_BENCHMARK_COMPARISONS=OFF || exit /b 1
+          cmake --build "%RUNNER_TEMP%\build" --target ccm_benchmark_suite --parallel 3 || exit /b 1
+          python benchmarks/campaign/suite.py --build-dir "%RUNNER_TEMP%\build" --output "%RUNNER_TEMP%\evidence"
+
+      - name: Retain raw blocks, build evidence and accuracy results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: evidence-${{ matrix.name }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: error
+          retention-days: 90
+
+  report:
+    needs: [plan, measure]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+
+      - name: Install analysis dependencies
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r .github/ci/requirements-bench.txt
+
+      - name: Test the analysis
+        run: python -m unittest discover -s benchmarks/campaign
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: evidence-*-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/runs
+
+      - name: Collect matching results and render one PDF
+        env:
+          BUILDS: ${{ needs.plan.outputs.builds }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          args=()
+          prior=$(gh run list --workflow benchmarks.yml --branch "$GITHUB_REF_NAME" --event schedule \
+            --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [[ -n "$prior" ]] && gh api "repos/$GITHUB_REPOSITORY/actions/runs/$prior/artifacts" \
+              --jq '.artifacts[] | select(.name == "benchmark-history" and .expired == false) | .id' | grep -q .; then
+            gh run download "$prior" --name benchmark-history --dir "$RUNNER_TEMP/prior"
+            args+=(--previous "$RUNNER_TEMP/prior/history.json")
+          fi
+          while read -r name; do
+            args+=(--evidence "$RUNNER_TEMP/runs/evidence-$name-$GITHUB_RUN_ATTEMPT")
+          done < <(jq -r '.include[].name' <<< "$BUILDS")
+          python benchmarks/campaign/report.py "${args[@]}" --output "$RUNNER_TEMP/report/ccmath-benchmarks.pdf" \
+            --snapshot "$RUNNER_TEMP/report/summary.json" --preview "$RUNNER_TEMP/report/comparison.svg" \
+            --history "$RUNNER_TEMP/history.json"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: benchmark-history
+          path: ${{ runner.temp }}/history.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ccmath-benchmarks-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/report
+          if-no-files-found: error
+          retention-days: 90

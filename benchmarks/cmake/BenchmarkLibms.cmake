@@ -10,7 +10,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/BenchmarkReferences.cmake)
 
 if (CMAKE_CROSSCOMPILING OR NOT CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin)$"
     OR NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|aarch64|arm64)$")
-    message(STATUS "OpenLibm and AOCL-LibM benchmarks are unavailable on this target")
+    message(STATUS "External math library builds are unavailable on this target")
     return()
 endif ()
 
@@ -64,11 +64,11 @@ ccm_bench_add_libm(openlibm JuliaMath/openlibm
     91a8e0b21c3f2188d01a1dd57454673a1a6f2230be7e5d235e5d4878dee9424f
     1788337120 openlibm openlibm "LICENSE.md")
 
-if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+if (CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$" AND NOT CMAKE_OSX_ARCHITECTURES MATCHES "x86_64")
     set(CCMATH_BENCH_ARM_LIBM_REVISION "4be260a5117480382690c6d8c300bc784e927d76" CACHE INTERNAL "Benchmark library source revision")
     set(CCMATH_BENCH_ARM_LIBM_ARCHIVE_SHA256 "fa645b8c252ba7cfebb6a8b59b643ce726130115df31a62376e4aedd7ec33d96" CACHE INTERNAL "Benchmark library source archive digest")
     set(arm_prefix "${CMAKE_CURRENT_BINARY_DIR}/libms/arm_libm")
-    set(arm_library "${arm_prefix}/lib/libccm_bench_arm_libm.so")
+    set(arm_library "${arm_prefix}/lib/libccm_bench_arm_libm${CMAKE_SHARED_LIBRARY_SUFFIX}")
     ExternalProject_Add(ccm_bench_arm_libm
         PREFIX "${arm_prefix}"
         URL "https://codeload.github.com/ARM-software/optimized-routines/tar.gz/${CCMATH_BENCH_ARM_LIBM_REVISION}"
@@ -86,46 +86,57 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aar
     target_compile_definitions(ccm_bench_libms INTERFACE "CCM_BENCH_ARM_LIBM_PATH=\"${arm_library}\"")
 endif ()
 
-if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
-    set(CCM_BENCH_INTEL_LIBM "" CACHE FILEPATH "Intel compiler runtime libimf.so, with libintlc.so.5 alongside it")
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(CCM_BENCH_CORE_MATH "" CACHE FILEPATH "CORE-MATH benchmark shared library override")
-    if (CCM_BENCH_INTEL_LIBM)
-        get_filename_component(intel_directory "${CCM_BENCH_INTEL_LIBM}" DIRECTORY)
-        ccm_bench_stage_libm(ccm_bench_libms intel_libm libimf.so "${CCM_BENCH_INTEL_LIBM}" "${intel_directory}/libintlc.so.5")
-        target_compile_definitions(ccm_bench_libms INTERFACE
-            "CCM_BENCH_INTEL_RUNTIME_PATH=\"${CMAKE_CURRENT_BINARY_DIR}/libms/intel_libm/lib/libintlc.so.5\"")
-    endif ()
+endif ()
 
-    if (CCM_BENCH_CORE_MATH)
-        ccm_bench_stage_libm(ccm_bench_libms core_math libccm_bench_core_math.so "${CCM_BENCH_CORE_MATH}")
+if (CCM_BENCH_CORE_MATH AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    ccm_bench_stage_libm(ccm_bench_libms core_math libccm_bench_core_math.so "${CCM_BENCH_CORE_MATH}")
+else ()
+    include(${CMAKE_CURRENT_LIST_DIR}/BenchmarkCoreMath.cmake)
+    add_dependencies(ccm_bench_libms ccm_bench_core_math)
+    target_compile_definitions(ccm_bench_libms INTERFACE "CCM_BENCH_CORE_MATH_PATH=\"${CCM_BENCH_CORE_MATH_BUILT_PATH}\"")
+endif ()
+
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    if (CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+        set(musl_arch aarch64)
     else ()
-        include(${CMAKE_CURRENT_LIST_DIR}/BenchmarkCoreMath.cmake)
-        if (TARGET ccm_bench_core_math)
-            add_dependencies(ccm_bench_libms ccm_bench_core_math)
-            target_compile_definitions(ccm_bench_libms INTERFACE "CCM_BENCH_CORE_MATH_PATH=\"${CCM_BENCH_CORE_MATH_BUILT_PATH}\"")
-        endif ()
+        set(musl_arch x86_64)
     endif ()
 
     find_program(CCM_BENCH_MAKE NAMES gmake make REQUIRED)
+    set(CCMATH_BENCH_MUSL_REVISION "1.2.5" CACHE INTERNAL "musl source version")
+    set(CCMATH_BENCH_MUSL_ARCHIVE_SHA256 "a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4" CACHE INTERNAL "Benchmark library source archive digest")
     set(musl_prefix "${CMAKE_CURRENT_BINARY_DIR}/libms/musl")
     set(musl_library "${musl_prefix}/lib/libccm_bench_musl.so")
     ExternalProject_Add(ccm_bench_musl
         PREFIX "${musl_prefix}"
         URL
-            "https://distfiles.alpinelinux.org/distfiles/v3.21/musl-1.2.5.tar.gz"
-            "https://musl.libc.org/releases/musl-1.2.5.tar.gz"
-        URL_HASH SHA256=a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4
+            "https://distfiles.alpinelinux.org/distfiles/v3.21/musl-${CCMATH_BENCH_MUSL_REVISION}.tar.gz"
+            "https://musl.libc.org/releases/musl-${CCMATH_BENCH_MUSL_REVISION}.tar.gz"
+        URL_HASH "SHA256=${CCMATH_BENCH_MUSL_ARCHIVE_SHA256}"
         DOWNLOAD_EXTRACT_TIMESTAMP FALSE
         BUILD_IN_SOURCE TRUE
         CONFIGURE_COMMAND ""
         BUILD_COMMAND "${CMAKE_COMMAND}" "-Dmake=${CCM_BENCH_MAKE}" "-Dcompiler=${CMAKE_C_COMPILER}"
-            "-Dlibrary=${musl_library}" -P "${CMAKE_CURRENT_LIST_DIR}/BuildMuslMath.cmake"
+            "-Darch=${musl_arch}" "-Dlibrary=${musl_library}" -P "${CMAKE_CURRENT_LIST_DIR}/BuildMuslMath.cmake"
         BUILD_BYPRODUCTS "${musl_library}" "${musl_prefix}/lib/COPYRIGHT"
         INSTALL_COMMAND ""
         EXCLUDE_FROM_ALL TRUE)
     ExternalProject_Add_StepDependencies(ccm_bench_musl build "${CMAKE_CURRENT_LIST_DIR}/BuildMuslMath.cmake")
     add_dependencies(ccm_bench_libms ccm_bench_musl)
     target_compile_definitions(ccm_bench_libms INTERFACE "CCM_BENCH_MUSL_PATH=\"${musl_library}\"")
+endif ()
+
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
+    set(CCM_BENCH_INTEL_LIBM "" CACHE FILEPATH "Intel compiler runtime libimf.so, with libintlc.so.5 alongside it")
+    if (CCM_BENCH_INTEL_LIBM)
+        get_filename_component(intel_directory "${CCM_BENCH_INTEL_LIBM}" DIRECTORY)
+        ccm_bench_stage_libm(ccm_bench_libms intel_libm libimf.so "${CCM_BENCH_INTEL_LIBM}" "${intel_directory}/libintlc.so.5")
+        target_compile_definitions(ccm_bench_libms INTERFACE
+            "CCM_BENCH_INTEL_RUNTIME_PATH=\"${CMAKE_CURRENT_BINARY_DIR}/libms/intel_libm/lib/libintlc.so.5\"")
+    endif ()
 
     include(CheckCXXSourceCompiles)
     check_cxx_source_compiles("#include <features.h>
