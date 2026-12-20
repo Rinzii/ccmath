@@ -219,28 +219,24 @@ namespace ccm::_internal::support::fp
 				if constexpr (deterministic_math)
 				{
 					result = nan_from_inputs(x_bits.get_val(), y_bits.get_val(), z_bits.get_val());
-					return true;
 				}
-
-				if (x_bits.is_quiet_nan())
+				else if (x_bits.is_quiet_nan())
 				{
 					result = propagate_quiet_nan(x_bits);
-					return true;
 				}
-
-				if (y_bits.is_quiet_nan())
+				else if (y_bits.is_quiet_nan())
 				{
 					result = propagate_quiet_nan(y_bits);
-					return true;
 				}
-
-				if (z_bits.is_quiet_nan())
+				else if (z_bits.is_quiet_nan())
 				{
 					result = propagate_quiet_nan(z_bits);
-					return true;
+				}
+				else
+				{
+					result = FPBits<T>::quiet_nan().get_val();
 				}
 
-				result = FPBits<T>::quiet_nan().get_val();
 				return true;
 			}
 

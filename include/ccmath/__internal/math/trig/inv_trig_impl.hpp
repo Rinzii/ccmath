@@ -257,13 +257,10 @@ namespace ccm::_internal::impl
 			{
 				return support::fp::nan_from_inputs(y, x);
 			}
-
-			if (support::is_constant_evaluated())
+			else
 			{
-				return fp_bits_t::quiet_nan().get_val();
+				return support::is_constant_evaluated() ? fp_bits_t::quiet_nan().get_val() : y + x;
 			}
-
-			return y + x;
 		}
 
 		if (CCM_UNLIKELY(gen::isinf_gen(x)))

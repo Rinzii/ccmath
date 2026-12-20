@@ -33,8 +33,10 @@ namespace ccm::_internal::gen
 			{
 				return support::fp::nan_from_inputs(from, to);
 			}
-
-			return from_bits.is_nan() ? from : static_cast<TFrom>(to);
+			else
+			{
+				return from_bits.is_nan() ? from : static_cast<TFrom>(to);
+			}
 		}
 
 		// This evaluation will only work so long as 'Arithmetic2' is a greater than or equal to the precision of 'Arithmetic1'

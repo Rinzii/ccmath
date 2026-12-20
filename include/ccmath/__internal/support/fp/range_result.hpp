@@ -128,14 +128,15 @@ namespace ccm::_internal::support::fp
 			{
 				return nan_from_inputs(x);
 			}
-
-			if (bits.is_signaling_nan())
+			else if (bits.is_signaling_nan())
 			{
 				fenv::raise_except_if_required(CCM_FE_INVALID);
 				return FPBits<T>::quiet_nan().get_val();
 			}
-
-			return x;
+			else
+			{
+				return x;
+			}
 		}
 
 		if (bits.is_neg())

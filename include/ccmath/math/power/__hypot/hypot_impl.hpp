@@ -105,10 +105,12 @@ namespace ccm::_internal::impl
 				if constexpr (support::fp::deterministic_math)
 				{
 					result = support::fp::nan_from_inputs(x, y, z);
-					return true;
+				}
+				else
+				{
+					result = Bits::quiet_nan(bits.sign(), bits.get_mantissa()).get_val();
 				}
 
-				result = Bits::quiet_nan(bits.sign(), bits.get_mantissa()).get_val();
 				return true;
 			}
 		}
@@ -227,8 +229,10 @@ namespace ccm::_internal::impl
 			{
 				return support::fp::nan_from_inputs(x, y);
 			}
-
-			return x + y;
+			else
+			{
+				return x + y;
+			}
 		}
 
 		x = support::is_constant_evaluated() ? gen::abs(x) : rt::fabs_rt(x);

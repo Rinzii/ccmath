@@ -95,18 +95,19 @@ namespace ccm::_internal::gen
 				*quo = 0;
 				return remainder_nan(x, y);
 			}
-
-			if (!support::is_constant_evaluated())
+			else if (!support::is_constant_evaluated())
 			{
 				return (x * y) / (x * y);
 			}
-
-			if (!x_bits.is_nan() && !y_bits.is_nan())
+			else
 			{
-				support::fenv::set_errno_if_required(EDOM);
-			}
+				if (!x_bits.is_nan() && !y_bits.is_nan())
+				{
+					support::fenv::set_errno_if_required(EDOM);
+				}
 
-			return Bits::quiet_nan().get_val();
+				return Bits::quiet_nan().get_val();
+			}
 		}
 
 		if constexpr (std::numeric_limits<T>::digits > std::numeric_limits<double>::digits)

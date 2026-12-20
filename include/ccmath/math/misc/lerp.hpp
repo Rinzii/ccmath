@@ -46,8 +46,10 @@ namespace ccm
 			{
 				return _internal::support::fp::nan_from_inputs(a, b, t);
 			}
-
-			return a + b + t;
+			else
+			{
+				return a + b + t;
+			}
 		}
 
 		if ((a <= 0 && b >= 0) || (a >= 0 && b <= 0))

@@ -40,13 +40,14 @@ namespace ccm::_internal::gen
 			{
 				return support::fp::nan_from_inputs(x, y);
 			}
-
-			if (!support::is_constant_evaluated())
+			else if (!support::is_constant_evaluated())
 			{
 				return x + y;
 			}
-
-			return x_bits.is_nan() ? x : y;
+			else
+			{
+				return x_bits.is_nan() ? x : y;
+			}
 		}
 
 		if (x <= y)
