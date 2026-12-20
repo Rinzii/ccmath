@@ -26,7 +26,7 @@ def run_consumer(mode: str, workspace: Path, *args: Path) -> None:
 
 
 def verify_msbuild(consumer: Path) -> None:
-    project = ["dotnet", "msbuild", "msbuild.proj", "-nologo", "-getItem:ClCompile"]
+    project = ["dotnet", "msbuild", "msbuild.proj", "-nologo"]
     include = consumer / "subprojects/ccmath" / INCLUDE
     cases = (
         ("v143", "", False),
@@ -39,13 +39,14 @@ def verify_msbuild(consumer: Path) -> None:
         if deterministic:
             options.append("-p:CCMATH_DETERMINISTIC=true")
 
-        (item,) = json.loads(subprocess.check_output([*project, *options], cwd=consumer))["Items"]["ClCompile"]
+        output = subprocess.check_output([*project, "-getItem:ClCompile", *options], cwd=consumer)
+        (item,) = json.loads(output)["Items"]["ClCompile"]
         directory, inherited = item["AdditionalIncludeDirectories"].split(";")
         if not include.samefile(directory) or inherited != "common":
             raise ValueError(f"{toolset} did not preserve the include directories")
 
         expected = {
-            "LanguageStandard": "stdcpp20" if standard == "stdcpp20" else f"stdcpp{CPP_STANDARD}",
+            "LanguageStandard": f"stdcpp{CPP_STANDARD}" if standard in ("", "Default") else standard,
             "PreprocessorDefinitions": "CCM_CONFIG_DETERMINISTIC;CONSUMER" if deterministic else "CONSUMER",
             "AdditionalOptions": f"/W3 /clang:{FP_FLAG}" if deterministic and toolset == "ClangCL" else "/W3",
             "FloatingPointModel": "Strict" if deterministic and toolset != "ClangCL" else None,
@@ -53,6 +54,15 @@ def verify_msbuild(consumer: Path) -> None:
         for key, value in expected.items():
             if item.get(key) != value:
                 raise ValueError(f"{toolset} {key}: expected {value}, got {item.get(key)}")
+
+    for setting, diagnostic in (
+        ("ConsumerStandard=stdcpp14", f"CCMath requires C++{CPP_STANDARD}"),
+        ("ConsumerFP=Fast", "CCMath deterministic mode requires /fp:strict"),
+    ):
+        command = [*project, "-t:ClCompile", "-p:PlatformToolset=v143", "-p:CCMATH_DETERMINISTIC=true", f"-p:{setting}"]
+        run = subprocess.run(command, cwd=consumer, capture_output=True, text=True, check=False)
+        if run.returncode == 0 or diagnostic not in run.stdout + run.stderr:
+            raise ValueError(f"Expected a CCMath diagnostic for {setting}")
 
 
 def verify_bazel(consumer: Path, version: str) -> None:

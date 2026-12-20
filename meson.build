@@ -41,6 +41,7 @@ endif
 if get_option('deterministic')
     ccmath_args += '-DCCM_CONFIG_DETERMINISTIC'
     if meson.get_compiler('cpp').get_id() != 'msvc'
+        warning('CCMath deterministic adds -ffp-contract=off to targets using CCMath.')
         ccmath_args += '-ffp-contract=off'
     endif
 endif

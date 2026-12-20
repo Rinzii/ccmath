@@ -2,7 +2,8 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <LanguageStandard Condition="'%(LanguageStandard)' == '' Or '%(LanguageStandard)' == 'Default' Or '%(LanguageStandard)' == 'stdcpp14'">stdcpp17</LanguageStandard>
+      <CCMathDefaultStandard Condition="'%(LanguageStandard)' == '' Or '%(LanguageStandard)' == 'Default'">true</CCMathDefaultStandard>
+      <LanguageStandard Condition="'%(CCMathDefaultStandard)' == 'true'">stdcpp17</LanguageStandard>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(CCMATH_DISABLE_RUNTIME_SIMD)' == 'true'">
@@ -64,7 +65,16 @@
     <ClCompile>
       <PreprocessorDefinitions>CCM_CONFIG_DETERMINISTIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalOptions Condition="'$(PlatformToolset)' == 'ClangCL'">%(AdditionalOptions) /clang:-ffp-contract=off</AdditionalOptions>
-      <FloatingPointModel Condition="'$(PlatformToolset)' != 'ClangCL'">Strict</FloatingPointModel>
+      <FloatingPointModel Condition="'$(PlatformToolset)' != 'ClangCL' And '%(FloatingPointModel)' == ''">Strict</FloatingPointModel>
     </ClCompile>
   </ItemDefinitionGroup>
+  <Target Name="CCMathCheckCompilerSettings" BeforeTargets="ClCompile">
+    <Warning Condition="'%(ClCompile.CCMathDefaultStandard)' == 'true' And '%(ClCompile.LanguageStandard)' == 'stdcpp17'"
+             Text="CCMath selected C++17 because no C++ standard was specified." />
+    <Error Condition="'%(ClCompile.LanguageStandard)' == 'stdcpp14'" Text="CCMath requires C++17 or newer." />
+    <Error Condition="'$(CCMATH_DETERMINISTIC)' == 'true' And '$(PlatformToolset)' != 'ClangCL' And '%(ClCompile.FloatingPointModel)' != 'Strict'"
+           Text="CCMath deterministic mode requires /fp:strict. Select Strict or disable deterministic mode." />
+    <Warning Condition="'$(CCMATH_DETERMINISTIC)' == 'true'"
+             Text="CCMath deterministic mode disables runtime SIMD and uses /fp:strict on MSVC or -ffp-contract=off on ClangCL." />
+  </Target>
 </Project>

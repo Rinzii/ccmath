@@ -7,3 +7,17 @@ foreach (component IN LISTS ccmath_FIND_COMPONENTS)
 endforeach ()
 
 include("${CMAKE_CURRENT_LIST_DIR}/ccmath-targets.cmake")
+
+if (CMAKE_CXX_STANDARD MATCHES "^(98|11|14)$")
+    message(WARNING "Targets linking CCMath require at least C++[[ cpp_standard ]]. CMake may raise their language standard.")
+endif ()
+
+get_target_property(_ccmath_definitions ccmath::ccmath INTERFACE_COMPILE_DEFINITIONS)
+if ("CCM_CONFIG_DETERMINISTIC" IN_LIST _ccmath_definitions)
+    message(WARNING "CCMath deterministic mode disables runtime SIMD and adds -ffp-contract=off to non-MSVC C++ compilations.")
+endif ()
+
+if (_ccmath_definitions MATCHES "CCM_CONFIG_MSVC_ZC_CMATH" AND CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+    message(WARNING "This CCMath package adds /Zc:cmath to MSVC C++ targets using CCMath.")
+endif ()
+unset(_ccmath_definitions)
