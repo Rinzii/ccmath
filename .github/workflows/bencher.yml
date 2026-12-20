@@ -167,7 +167,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           args=()
-          prior=$(gh run list --workflow benchmarks.yml --branch "$GITHUB_REF_NAME" --event schedule \
+          prior=$(gh run list --workflow bencher.yml --branch "$GITHUB_REF_NAME" --event schedule \
             --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
           if [[ -n "$prior" ]] && gh api "repos/$GITHUB_REPOSITORY/actions/runs/$prior/artifacts" \
               --jq '.artifacts[] | select(.name == "benchmark-history" and .expired == false) | .id' | grep -q .; then

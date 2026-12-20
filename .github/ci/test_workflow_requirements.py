@@ -35,7 +35,7 @@ class WorkflowRequirementsTest(unittest.TestCase):
 
     def test_linux_wheels(self):
         for workflow, inputs, expected in (
-            ("benchmarks", "benchmarks/campaign/requirements.txt", ["runtime", "bench"]),
+            ("bencher", "benchmarks/campaign/requirements.txt", ["runtime", "bench"]),
             ("documentation", "tools/sphinx/requirements.txt", ["docs"]),
         ):
             commands = (ROOT / ".github/workflows" / f"{workflow}.yml").read_text().splitlines()
