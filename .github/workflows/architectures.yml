@@ -55,11 +55,27 @@ jobs:
       - name: Refresh host package indexes for QEMU
         run: sudo apt-get -o Acquire::Retries=3 update --error-on=any
 
+      - name: Fetch and verify the FreeBSD powerpc64 VM profile
+        if: matrix.guest == 'FreeBSD' && matrix.arch == 'powerpc64'
+        id: profile
+        timeout-minutes: 2
+        run: |
+          vm_dir=$(mktemp -d /tmp/ccmath-vm.XXXXXXXX)
+          builder=v2.2.9
+          profile=freebsd-14.4-powerpc64.profile.json
+          destination="$vm_dir/freebsd/$builder/$profile"
+
+          curl --fail --location --no-progress-meter --connect-timeout 5 --max-time 25 --retry 2 \
+            --create-dirs --output "$destination" "https://github.com/anyvm-org/freebsd-builder/releases/download/$builder/$profile"
+          echo "7643c456302cc1235343197f40b6c46ded447f3bb36511a8b99c858dd8fa57fe  $destination" | sha256sum -c -
+          echo "dir=$vm_dir" >> "$GITHUB_OUTPUT"
+
       - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b
         if: matrix.guest == 'FreeBSD'
         with:
           release: '14.4'
           arch: ${{ matrix.arch }}
+          data-dir: ${{ steps.profile.outputs.dir }}
           sync: tar
           copyback: false
           run: sh .github/ci/vm-consumer.sh FreeBSD ${{ matrix.arch }}

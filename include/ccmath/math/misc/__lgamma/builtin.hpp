@@ -53,7 +53,9 @@ namespace ccm::_internal::builtin
 
 	template <typename T>
 	inline constexpr bool has_runtime_lgamma =
-#ifdef CCMATH_HAS_BUILTIN_LGAMMA
+#if defined(CCMATH_HAS_BUILTIN_LGAMMA) && defined(__MINGW32__)
+		is_valid_transcendental_builtin_type<T> && std::is_same_v<T, long double>;
+#elif defined(CCMATH_HAS_BUILTIN_LGAMMA)
 		is_valid_transcendental_builtin_type<T>;
 #else
 		false;

@@ -141,7 +141,7 @@ def allowed_power_skips(digits, mode, msvc):
         allow("PowlLd80IntegerClass", reason, "ParityThresholdsAroundTwoTo62ThroughTwoTo65", "HalfIntegersAreNonInteger",
               "NegativeBaseParityMatchesStdPow", "NonIntegerNegativeBaseIsDomainError")
         allow("PowlLd80SpecialCases", reason, "IdentityAndNaNRules", "ZeroBaseAndPoleBehavior",
-              "InfiniteBaseAndExponent", "NegativeBaseIntegerParity")
+              "InfiniteBaseAndExponent", "InfiniteBaseAtSignedIntegerBoundary", "NegativeBaseIntegerParity")
 
     if digits != 53:
         allow("PowlLd64Alias", "long double is not double-shaped on this platform", "SelectsDoubleShapedPath",

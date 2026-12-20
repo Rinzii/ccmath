@@ -11,6 +11,7 @@
 #include "ccmath/__internal/config/long_double_format.hpp"
 #include "ccmath/ccmath.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
+#include "utils/test_runtime.hpp"
 #include "utils/ulp_suite.hpp"
 
 #include <gtest/gtest.h>
@@ -79,6 +80,23 @@ TEST(PowlLd80SpecialCases, InfiniteBaseAndExponent)
 	ExpectPowlMatchesStd(2.0L, -std::numeric_limits<long double>::infinity());
 	ExpectPowlMatchesStd(-std::numeric_limits<long double>::infinity(), 0.5L);
 	EXPECT_EQ(ccm::_internal::gen::pow_gen(1.0L, std::numeric_limits<long double>::infinity()), 1.0L);
+}
+
+TEST(PowlLd80SpecialCases, InfiniteBaseAtSignedIntegerBoundary)
+{
+	REQUIRE_POWL_LD80();
+
+	using ccm::_internal::gen::pow_gen;
+	using ccm::test::runtime_value;
+	constexpr long double inf{std::numeric_limits<long double>::infinity()};
+	constexpr long double exponent{-0x1p63L};
+	const long double zero{pow_gen(runtime_value(-inf), runtime_value(exponent))};
+	EXPECT_TRUE(zero == 0.0L && !std::signbit(zero));
+
+	const long double below = pow_gen(runtime_value(-inf), runtime_value(std::nextafter(exponent, -inf)));
+	const long double above = pow_gen(runtime_value(-inf), runtime_value(std::nextafter(exponent, 0.0L)));
+	EXPECT_TRUE(below == 0.0L && std::signbit(below));
+	EXPECT_TRUE(above == 0.0L && !std::signbit(above));
 }
 
 TEST(PowlLd80SpecialCases, NegativeBaseIntegerParity)

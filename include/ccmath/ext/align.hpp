@@ -19,6 +19,8 @@
 #include "../__internal/support/bits.hpp"
 
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <type_traits>
 
 namespace ccm::ext
@@ -56,6 +58,7 @@ namespace ccm::ext
 	{
 		static_assert(alignment != 0, "Alignment must be non-zero");
 		static_assert(_internal::support::has_single_bit(alignment), "Alignment must be a power of two");
+		static_assert(alignment - 1 <= static_cast<std::uintmax_t>(std::numeric_limits<T>::max()), "Alignment is too large for T");
 
 		if constexpr (mode == AR::Direction::eUp)
 		{
@@ -77,7 +80,12 @@ namespace ccm::ext
 			 *   	value up to the nearest multiple of alignment.
 			 */
 			const T align_mask = static_cast<T>(alignment - 1);
-			return (value + align_mask) & ~align_mask;
+			if (value > static_cast<T>(std::numeric_limits<T>::max() - align_mask))
+			{
+				return T{};
+			}
+
+			return static_cast<T>((value + align_mask) & ~align_mask);
 		}
 		else
 		{
@@ -96,7 +104,7 @@ namespace ccm::ext
 			 *     value down to the nearest multiple of alignment.
 			 */
 			const T align_mask = static_cast<T>(alignment - 1);
-			return value & ~align_mask;
+			return static_cast<T>(value & ~align_mask);
 		}
 	}
 

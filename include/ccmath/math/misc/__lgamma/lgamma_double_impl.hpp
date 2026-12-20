@@ -43,6 +43,27 @@ namespace ccm::_internal::impl
 	{
 		using fp_bits = support::fp::FPBits<double>;
 
+		inline constexpr double k_scaled_stirling_threshold = 0x1p1000;
+		inline constexpr double k_reflection_threshold		= -32.0;
+		inline constexpr double k_log_gamma_center			= 0x1.4ep+1;
+		inline constexpr double k_log_gamma_coeffs[]		= {0x1.753887fb60e69p-2,
+															   0x1.82c6e571bd481p-1,
+															   0x1.dcf9e914df8c4p-3,
+															   -0x1.2375fb2d21fe1p-5,
+															   0x1.07362bcd5f6afp-7,
+															   -0x1.196a22a5ab411p-9,
+															   0x1.4a3ee7b5ca388p-11,
+															   -0x1.9aad8f2887897p-13,
+															   0x1.0977fb7fe6ad1p-14,
+															   -0x1.60c1980044130p-16,
+															   0x1.de4e78fce8316p-18,
+															   -0x1.495155eb7cdafp-19,
+															   0x1.ca5b3c7f88ef0p-21,
+															   -0x1.3cc7271ded76dp-22,
+															   0x1.9657474e938abp-24,
+															   -0x1.986bebcb1fc6dp-26,
+															   0x1.be2e00dea18f0p-29};
+
 		constexpr double log_abs(double x) noexcept
 		{
 			return gen::log_gen(support::is_constant_evaluated() ? gen::abs(x) : rt::fabs_rt(x));
@@ -60,19 +81,75 @@ namespace ccm::_internal::impl
 			return types::exact_fma(x, log_x - 1.0, tail_log);
 		}
 
-		constexpr double log_gamma_reduce(double x) noexcept
+		constexpr double log_gamma_central(double x) noexcept
 		{
-			const auto reduced	   = detail::gamma_reduce(x);
-			const auto product	   = reduced.product.hi < 0.0 ? types::DoubleDouble{-reduced.product.hi, -reduced.product.lo} : reduced.product;
-			const double numerator = detail::gamma_polynomial<data::k_gamma_double_coeffs>(reduced.offset);
-			if (!reduced.divide)
+			return detail::gamma_polynomial<k_log_gamma_coeffs>(x - k_log_gamma_center);
+		}
+
+		constexpr float log_gamma_shifted_float(double x) noexcept
+		{
+			const int steps = static_cast<int>(data::k_gamma_base + 0.5 - x);
+			double product	= x;
+			for (int i = 1; i < steps; ++i)
 			{
-				return gen::log_gen(numerator * product.hi);
+				product *= x + static_cast<double>(i);
 			}
 
-			if (numerator < 0.5 * product.hi || numerator > 1.5 * product.hi)
+			return static_cast<float>(log_gamma_central(x + static_cast<double>(steps)) - log_abs(product));
+		}
+
+		template <unsigned CompensatedTerms>
+		constexpr types::DoubleDouble gamma_numerator(double offset) noexcept
+		{
+			constexpr auto last = std::extent_v<decltype(data::k_gamma_double_coeffs)> - 1;
+			static_assert(last % 2 == 1 && CompensatedTerms % 2 == 0 && CompensatedTerms < last);
+
+			const double square = offset * offset;
+			double odd			= data::k_gamma_double_coeffs[last];
+			double even			= data::k_gamma_double_coeffs[last - 1];
+			for (auto i = last - 1; i > CompensatedTerms; i -= 2)
 			{
-				return gen::log_gen(numerator / product.hi);
+				odd	 = support::multiply_add(square, odd, data::k_gamma_double_coeffs[i - 1]);
+				even = support::multiply_add(square, even, data::k_gamma_double_coeffs[i - 2]);
+			}
+
+			types::DoubleDouble f{support::multiply_add(offset, odd, even), 0.0};
+			for (auto i = CompensatedTerms; i > 0; --i)
+			{
+				const double term	  = f.hi * offset;
+				const double residual = types::exact_fma(f.hi, offset, -term) + f.lo * offset;
+				const auto sum		  = types::two_sum(data::k_gamma_double_coeffs[i - 1], term);
+				f					  = {sum.hi, sum.lo + (data::k_gamma_double_coeffs_lo[i - 1] + residual)};
+			}
+
+			return f;
+		}
+
+		constexpr double log_gamma_reduce(double x) noexcept
+		{
+			if (x >= data::k_gamma_base - 0.5 && x <= data::k_gamma_base + 0.5)
+			{
+				return log_gamma_central(x);
+			}
+
+			const auto reduced = detail::gamma_reduce(x);
+			const auto product = reduced.product.hi < 0.0 ? types::DoubleDouble{-reduced.product.hi, -reduced.product.lo} : reduced.product;
+			if (!reduced.divide)
+			{
+				return gen::log_gen(gamma_numerator<0>(reduced.offset).hi * product.hi);
+			}
+
+			if (product.hi < 0.5 || product.hi > 8.0)
+			{
+				return gen::log_gen(detail::gamma_polynomial<data::k_gamma_double_coeffs>(reduced.offset) / product.hi);
+			}
+
+			const auto numerator = gamma_numerator<4>(reduced.offset);
+			if (gen::abs(numerator.hi - product.hi) >= 0x1p-6 * product.hi)
+			{
+				const double quotient = numerator.hi / product.hi;
+				const double residual = types::exact_fma(-quotient, product.hi, numerator.hi) + (numerator.lo - quotient * product.lo);
+				return gen::log_gen(quotient) + residual / numerator.hi;
 			}
 
 			constexpr auto last = std::extent_v<decltype(data::k_gamma_double_coeffs)> - 1;
@@ -84,8 +161,10 @@ namespace ccm::_internal::impl
 				f				= types::exact_add(sum.hi, sum.lo + (data::k_gamma_double_coeffs_lo[i - 1] + term.lo));
 			}
 
-			const double difference = (f.hi - product.hi) + (f.lo - product.lo);
-			return gen::log1p_gen(difference / product.hi);
+			const auto difference = types::two_sum(f.hi - product.hi, f.lo - product.lo);
+			const double fraction = difference.hi / product.hi;
+			const double residual = types::exact_fma(-fraction, product.hi, difference.hi) + (difference.lo - fraction * product.lo);
+			return gen::log1p_gen(fraction) + residual / f.hi;
 		}
 
 	} // namespace lgamma_detail
@@ -111,7 +190,7 @@ namespace ccm::_internal::impl
 			return fp_bits::inf().get_val();
 		}
 
-		if (x >= 0x1p1000)
+		if (x >= lgamma_detail::k_scaled_stirling_threshold)
 		{
 			// The first binary64 argument whose log-gamma exceeds the finite range.
 			if (x >= 0x1.754d9278b51a8p1014)
@@ -149,7 +228,7 @@ namespace ccm::_internal::impl
 			return lgamma_detail::stirling(x);
 		}
 
-		if (CCM_UNLIKELY(x < -32.0))
+		if (CCM_UNLIKELY(x < lgamma_detail::k_reflection_threshold))
 		{
 			const double fraction = x - support::fp::nearest_integer(x);
 			return gen::log_gen(numbers::pi_v<double>) - lgamma_detail::log_abs(x) - lgamma_detail::log_abs(gen::sin_gen(numbers::pi_v<double> * fraction)) -
@@ -164,6 +243,11 @@ namespace ccm::_internal::impl
 		if (support::is_constant_evaluated() && x >= 0x1.895f1cp121F && support::fp::FPBits<float>(x).is_finite())
 		{
 			return support::fp::constant_overflow<float>();
+		}
+
+		if (support::fp::FPBits<float>(x).is_finite() && x > 0.0F && x <= data::k_gamma_base - 0.5 && !detail::is_integer(x))
+		{
+			return lgamma_detail::log_gamma_shifted_float(x);
 		}
 
 		return static_cast<float>(lgamma_double_impl(static_cast<double>(x)));
