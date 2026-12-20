@@ -10,26 +10,20 @@
 
 #pragma once
 
-#include "../../support/bits.hpp"
+#include "../../support/fp/narrow_eval.hpp"
 #include "../../support/fp/range_result.hpp"
+#include "../../types/fp_types.hpp"
 
-#include <cfloat>
 #include <limits>
 #include <type_traits>
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::impl
 {
-
-#if FLT_EVAL_METHOD == 1
-	// check if the type is the same as float
-	template <typename T>
-	inline constexpr bool check_excess_precision = std::is_same_v<T, float>;
-#else
-	// check if the type is the same as float or double
-	template <typename T>
-	inline constexpr bool check_excess_precision = std::is_same_v<T, float> || std::is_same_v<T, double>;
-#endif
+	[[nodiscard]] constexpr double narrow_eval(ccm::double_t value) noexcept
+	{
+		return support::fp::narrow_eval(static_cast<double>(value));
+	}
 
 	// Classify the argument before the polynomial can overflow in constant evaluation.
 	template <bool MinusOne, typename T>
@@ -92,23 +86,6 @@ namespace ccm::_internal::impl
 		}
 
 		return false;
-	}
-
-	template <typename T>
-	constexpr T narrow_eval(T x)
-	{
-#if FLT_EVAL_METHOD == 0
-		return x;
-#else // TODO: Not sure if this works correctly on non-FLT_EVAL_METHOD == 0 systems. Needs testing.
-		T math_narrow_eval_tmp = x;
-		if constexpr (check_excess_precision<T>)
-		{
-			volatile T volatile_tmp = _internal::support::bit_cast<volatile T>(math_narrow_eval_tmp);
-			math_narrow_eval_tmp	= volatile_tmp;
-		}
-
-		return math_narrow_eval_tmp;
-#endif
 	}
 
 } // namespace ccm::_internal::impl

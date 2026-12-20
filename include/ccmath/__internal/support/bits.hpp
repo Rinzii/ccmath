@@ -16,12 +16,16 @@
 #include "bit_cast.hpp"				 // IWYU pragma: export
 #include "type_traits.hpp"
 
+#include <climits>
 #include <limits>
 #include <type_traits>
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::support
 {
+
+	template <typename T>
+	inline constexpr int value_bits = std::numeric_limits<T>::digits != 0 ? std::numeric_limits<T>::digits : static_cast<int>(sizeof(T) * CHAR_BIT);
 
 	template <typename T, std::enable_if_t<traits::ccm_is_unsigned_v<T> && !std::is_same_v<T, bool>, bool> = true>
 	constexpr bool has_single_bit(T x) noexcept
@@ -32,7 +36,7 @@ namespace ccm::_internal::support
 	template <typename T>
 	[[nodiscard]] constexpr std::enable_if_t<traits::ccm_is_unsigned_v<T> && !std::is_same_v<T, bool>, T> rotl(T value, int count) noexcept
 	{
-		constexpr int digits = std::numeric_limits<T>::digits;
+		constexpr int digits = value_bits<T>;
 		const int offset	 = count % digits;
 		if (offset == 0)
 		{
@@ -46,7 +50,7 @@ namespace ccm::_internal::support
 	template <typename T>
 	[[nodiscard]] constexpr std::enable_if_t<traits::ccm_is_unsigned_v<T> && !std::is_same_v<T, bool>, T> rotr(T value, int count) noexcept
 	{
-		return rotl(value, -(count % std::numeric_limits<T>::digits));
+		return rotl(value, -(count % value_bits<T>));
 	}
 
 	template <typename T>
@@ -70,7 +74,7 @@ namespace ccm::_internal::support
 	#endif
 
 		int count = 0;
-		for (int i = 0; i < std::numeric_limits<T>::digits; ++i)
+		for (int i = 0; i < value_bits<T>; ++i)
 		{
 			count += static_cast<int>((value >> i) & 1U);
 		}
@@ -82,7 +86,7 @@ namespace ccm::_internal::support
 	template <typename T>
 	[[nodiscard]] constexpr std::enable_if_t<traits::ccm_is_unsigned_v<T>, int> countr_zero(T value)
 	{
-		constexpr int digits = std::numeric_limits<T>::digits;
+		constexpr int digits = value_bits<T>;
 		if (value == 0)
 		{
 			return digits;
@@ -114,7 +118,7 @@ namespace ccm::_internal::support
 		// Bisection method
 		int zero_bits = 0;
 		int shift	  = digits >> 1;
-		T mask		  = std::numeric_limits<T>::max() >> shift;
+		T mask		  = static_cast<T>(-1) >> shift;
 		while (shift)
 		{
 			if ((value & mask) == 0)
@@ -134,7 +138,7 @@ namespace ccm::_internal::support
 	template <typename T>
 	[[nodiscard]] constexpr std::enable_if_t<traits::ccm_is_unsigned_v<T>, int> countl_zero(T value)
 	{
-		constexpr int digits = std::numeric_limits<T>::digits;
+		constexpr int digits = value_bits<T>;
 		if (value == 0)
 		{
 			return digits;
@@ -192,7 +196,7 @@ namespace ccm::_internal::support
 	template <typename T>
 	[[nodiscard]] constexpr std::enable_if_t<traits::ccm_is_unsigned_v<T>, int> bit_width(T value)
 	{
-		return std::numeric_limits<T>::digits - countl_zero(value);
+		return value_bits<T> - countl_zero(value);
 	}
 
 	template <typename T>

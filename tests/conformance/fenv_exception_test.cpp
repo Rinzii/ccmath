@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "ccmath/__internal/support/fenv/fenv_support.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
 #include "utils/conformance_suite.hpp"
 #include "utils/test_runtime.hpp"
@@ -67,26 +68,6 @@ TEST(CcmathFenvExceptionTests, DomainErrorsRaiseInvalidLikeStd)
 		[]
 		{
 			consume(std::log1p(runtime_value(-2.0)));
-		},
-		FE_INVALID);
-	ccm::test::ExpectFenvFlagsMatchStd(
-		[]
-		{
-			consume(ccm::fmod(runtime_value(1.0), runtime_value(0.0)));
-		},
-		[]
-		{
-			consume(std::fmod(runtime_value(1.0), runtime_value(0.0)));
-		},
-		FE_INVALID);
-	ccm::test::ExpectFenvFlagsMatchStd(
-		[]
-		{
-			consume(ccm::fmod(runtime_value(std::numeric_limits<double>::infinity()), runtime_value(1.0)));
-		},
-		[]
-		{
-			consume(std::fmod(runtime_value(std::numeric_limits<double>::infinity()), runtime_value(1.0)));
 		},
 		FE_INVALID);
 	ccm::test::ExpectFenvFlagsMatchStd(
@@ -210,6 +191,37 @@ TEST(CcmathFenvExceptionTests, DomainErrorsRaiseInvalidLikeStd)
 			consume(std::pow(runtime_value(-1.0), runtime_value(0.5)));
 		},
 		FE_INVALID);
+}
+
+TEST(CcmathFenvExceptionTests, FmodDomainErrors)
+{
+	CCMATH_SKIP_MSVC_FENV_EXCEPTIONS();
+
+	const auto check = [](double x, double y)
+	{
+		SCOPED_TRACE(x);
+		const auto call = [x, y]
+		{
+			consume(ccm::fmod(runtime_value(x), runtime_value(y)));
+		};
+
+#ifdef CCM_CONFIG_DETERMINISTIC
+		using namespace ccm::_internal::support::fenv;
+		constexpr bool reports_exceptions = (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0;
+		ccm::test::ExpectFenvFlags(call, reports_exceptions ? FE_INVALID : 0, FE_INVALID);
+#else
+		ccm::test::ExpectFenvFlagsMatchStd(
+			call,
+			[x, y]
+			{
+				consume(std::fmod(runtime_value(x), runtime_value(y)));
+			},
+			FE_INVALID);
+#endif
+	};
+
+	check(1.0, 0.0);
+	check(std::numeric_limits<double>::infinity(), 1.0);
 }
 
 TEST(CcmathFenvExceptionTests, DomainErrorsIndependentOfRoundingMode)

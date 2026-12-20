@@ -55,7 +55,7 @@ if (CCMATH_ENABLE_MPFR_TESTS AND TARGET ccmath::mpfr_oracle)
     # and exhaustive binary32) come from tools/measure_ulp.sh, not from these ctests, so these stay
     # bounded and do not write the canonical summary JSON the doc generator consumes.
     set(double_functions exp exp2 expm1 log log1p log2 log10 sin cos tan asin acos atan cbrt sqrt tgamma lgamma)
-    set(float_functions exp log sin sqrt tgamma lgamma)
+    set(float_functions exp log sin cos tan sqrt tgamma lgamma)
     foreach (precision IN ITEMS double float)
         foreach (fn IN LISTS ${precision}_functions)
             ccmath_oracle_test(mpfr-unary-${fn}-${precision} TARGET mpfr-unary TIMEOUT 300

@@ -288,7 +288,7 @@ TEST(CcmathBasicTests, DeterministicSignalingNan)
 		T whole{};
 		return Bits{ccm::ceil(x)}.uintval() == expected && Bits{ccm::floor(x)}.uintval() == expected && Bits{ccm::nearbyint(x)}.uintval() == expected &&
 			   Bits{ccm::rint(x)}.uintval() == expected && Bits{ccm::round(x)}.uintval() == expected && Bits{ccm::trunc(x)}.uintval() == expected &&
-			   Bits{ccm::ldexp(x, 1)}.uintval() == expected && Bits{ccm::scalbn(x, 1)}.uintval() == expected &&
+			   Bits{ccm::tan(x)}.uintval() == expected && Bits{ccm::ldexp(x, 1)}.uintval() == expected && Bits{ccm::scalbn(x, 1)}.uintval() == expected &&
 			   Bits{ccm::scalbln(x, 1L)}.uintval() == expected && Bits{ccm::modf(x, &whole)}.uintval() == expected && Bits{whole}.uintval() == expected;
 	};
 
