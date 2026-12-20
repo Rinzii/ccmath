@@ -25,12 +25,12 @@ jobs:
       BUILD_DIR: /opt/ccmath-bencher-build
     steps:
       - name: Check out CCMath
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.13'
 
@@ -127,7 +127,7 @@ jobs:
 
       - name: Install Bencher CLI
         if: matrix.architecture == 'x64'
-        uses: bencherdev/bencher@c1af422ce465c0caec8070ec00e1966ba24c0ef1
+        uses: bencherdev/bencher@84810886803c29ed27b62832b4846f1f3a09fcdd
 
       - name: Measure on Bencher Intel v1
         if: matrix.architecture == 'x64'
@@ -157,7 +157,7 @@ jobs:
 
       - name: Save benchmark evidence
         if: ${{ (success() || failure()) && env.BENCHER_EVIDENCE != '' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: benchmark-evidence-${{ matrix.architecture }}-${{ github.run_attempt }}
           path: ${{ env.BENCHER_EVIDENCE }}
@@ -170,12 +170,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Check out CCMath
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.13'
 
@@ -197,7 +197,7 @@ jobs:
             --output "$RUNNER_TEMP/ccmath-benchmarks"
 
       - name: Upload the complete Markdown report and charts
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ccmath-benchmarks-${{ github.run_attempt }}
           path: ${{ runner.temp }}/ccmath-benchmarks/
@@ -215,12 +215,12 @@ jobs:
       pull-requests: write
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
         with:
           egress-policy: audit
 
       - name: Check out the benchmarked commit
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false

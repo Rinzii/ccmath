@@ -24,7 +24,7 @@ jobs:
 
         steps:
             - name: Check for Merge Conflicts
-              uses: eps1lon/actions-label-merge-conflict@e62d7a53ff8be8b97684bffb6cfbbf3fc1115e2e # v3.0.0
+              uses: eps1lon/actions-label-merge-conflict@0273be72a0bbd58fcd71d0d6c02c209b50d1e5e1 # v3.1.0
               with:
                   dirtyLabel: "S: Merge Conflict"
                   repoToken: ${{ secrets.GITHUB_TOKEN }}

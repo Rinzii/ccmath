@@ -17,7 +17,7 @@ jobs:
         target: [s390x-linux-gnu, arm-linux-gnueabihf]
         include: ${{ fromJSON(github.event_name == 'schedule' && '[{"target":"riscv64-linux-gnu"}]' || '[]') }}
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
@@ -48,7 +48,7 @@ jobs:
           - {guest: Debian, arch: x86_64}
           - {guest: Debian, arch: ppc64le, cxxflags: -mabi=ieeelongdouble}
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
@@ -70,7 +70,7 @@ jobs:
           echo "7643c456302cc1235343197f40b6c46ded447f3bb36511a8b99c858dd8fa57fe  $destination" | sha256sum -c -
           echo "dir=$vm_dir" >> "$GITHUB_OUTPUT"
 
-      - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b
+      - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915
         if: matrix.guest == 'FreeBSD'
         with:
           release: '14.4'
@@ -111,7 +111,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
@@ -138,7 +138,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
