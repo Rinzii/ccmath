@@ -17,10 +17,7 @@
 #pragma once
 
 #include "../../__internal/support/cmath_result.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__copysign/builtin.hpp"
 #include "__copysign/kernel.hpp"
-#include "__copysign/policy.hpp"
 
 #include <type_traits>
 
@@ -41,19 +38,7 @@ namespace ccm
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T copysign(T mag, T sgn)
 	{
-		if constexpr (_internal::builtin::has_constexpr_copysign<T>)
-		{
-			return _internal::builtin::copysign_ct(mag, sgn);
-		}
-		else
-		{
-			if (!_internal::support::is_constant_evaluated())
-			{
-				return _internal::rt::copysign_rt(mag, sgn);
-			}
-
-			return _internal::gen::copysign_gen(mag, sgn);
-		}
+		return _internal::gen::copysign_gen(mag, sgn);
 	}
 
 	/**

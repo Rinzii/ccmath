@@ -37,15 +37,19 @@ TEST(CcmathFmanipTests, ScalbnFloat)
 
 TEST(CcmathFmanipTests, ScalbnLongDouble)
 {
-	// TODO(IanP): scalbn long double tests need native ld80/ld128 bit access. Delegates to double for now.
-	/*
+	using L = std::numeric_limits<long double>;
+	static_assert(ccm::scalbn(7.0L, -4) == 0.4375L);
+	static_assert(ccm::scalbn(1.0L, L::min_exponent - L::digits) == L::denorm_min());
+	static_assert(ccm::scalbn(L::denorm_min(), L::digits - 1) == L::min());
+	EXPECT_EQ(ccm::scalbn(L::min(), 1 - L::digits), L::denorm_min());
+	EXPECT_EQ(ccm::scalbln(L::max(), 1L - L::max_exponent), 2.0L - L::epsilon());
+	EXPECT_TRUE(std::signbit(ccm::scalbn(-0.0L, 10)));
 	EXPECT_EQ(ccm::scalbn(7.0L, -4), std::scalbn(7.0L, -4));
 	EXPECT_EQ(ccm::scalbn(1.0L, -1074), std::scalbn(1.0L, -1074));
-	EXPECT_EQ(ccm::scalbn(std::nextafter(1, 0), 1024), std::scalbn(std::nextafter(1, 0), 1024));
+	EXPECT_EQ(ccm::scalbn(std::nextafter(1.0L, 0.0L), 1024), std::scalbn(std::nextafter(1.0L, 0.0L), 1024));
 	EXPECT_EQ(ccm::scalbn(-0.0L, 10), std::scalbn(-0.0L, 10));
 	EXPECT_EQ(ccm::scalbn(-std::numeric_limits<long double>::infinity(), -1), std::scalbn(-std::numeric_limits<long double>::infinity(), -1));
 	EXPECT_EQ(ccm::scalbn(1.0L, 1024), std::scalbn(1.0L, 1024));
-	*/
 }
 
 TEST(CcmathFmanipTests, ScalblnMatchesStd)

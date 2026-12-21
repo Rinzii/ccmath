@@ -16,10 +16,7 @@
 
 #pragma once
 
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__logb/builtin.hpp"
-#include "__logb/kernel.hpp"
-#include "__logb/policy.hpp"
+#include "__logb/logb_impl.hpp"
 
 #include <type_traits>
 
@@ -39,21 +36,7 @@ namespace ccm
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T logb(T num) noexcept
 	{
-		if (!_internal::support::is_constant_evaluated())
-		{
-			return _internal::rt::logb_rt(num);
-		}
-
-		const T reference = _internal::gen::logb_gen(num);
-		if constexpr (_internal::builtin::has_constexpr_logb<T>)
-		{
-			if (_internal::builtin::can_fold(reference, num))
-			{
-				return _internal::builtin::logb_ct(num);
-			}
-		}
-
-		return reference;
+		return _internal::impl::logb_impl(num);
 	}
 
 	/**

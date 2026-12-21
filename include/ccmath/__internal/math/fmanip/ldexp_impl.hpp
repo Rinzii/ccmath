@@ -21,8 +21,9 @@
 #include "../../support/fenv/rounding_mode.hpp"
 #include "../../support/fp/fp_bits.hpp"
 #include "../../support/fp/range_result.hpp"
+#include "../../support/is_constant_evaluated.hpp"
 #include "../../types/normalized_float.hpp"
-#include "../accel/simd.hpp"
+#include "../accel/scalar.hpp"
 
 #include <cerrno>
 #include <climits>
@@ -37,9 +38,15 @@ namespace ccm::_internal::impl
 	{
 		using Bits	  = support::fp::FPBits<T>;
 		using Storage = typename Bits::storage_type;
-		if (exp == 0 || bits.is_inf_or_nan())
+		if (bits.is_nan())
 		{
-			return support::fp::deterministic_result(bits.get_val(), bits.get_val());
+			return support::fp::nan_from_inputs(bits.get_val());
+		}
+
+		// Check NaNs first since Clang can turn the zero test into a floating-point comparison.
+		if (exp == 0 || bits.is_inf() || bits.is_zero())
+		{
+			return bits.get_val();
 		}
 
 		// Beyond this distance even the smallest or largest finite input is out of range.
@@ -118,34 +125,21 @@ namespace ccm::_internal::impl
 		return bits.is_normal() && exp >= lower && exp < upper;
 	}
 
-	template <typename T>
-	[[nodiscard]] bool try_scale_normal(T & x, int exp) noexcept
-	{
-		if constexpr (rt::SimdMath<T>::available)
-		{
-			using Bits = support::fp::FPBits<T>;
-			if (can_scale_normal(Bits{x}, exp))
-			{
-				x = rt::SimdMath<T>::template add_bits<Bits::fraction_length>(rt::simd_input(x), exp);
-				return true;
-			}
-		}
-
-		return false;
-	}
-
 	template <typename T, typename U>
 	constexpr std::enable_if_t<std::is_floating_point_v<T> && std::is_integral_v<U>, T> ldexp_impl(T x, U exp)
 	{
 		using Bits = support::fp::FPBits<T>;
 		Bits bits(x);
-		if (bits.is_zero())
-		{
-			return x;
-		}
-
 		if (can_scale_normal(bits, exp))
 		{
+			if constexpr (rt::ScalarMath<T>::available)
+			{
+				if (!support::is_constant_evaluated())
+				{
+					return rt::ScalarMath<T>::template add_bits<Bits::fraction_length>(rt::scalar_input(x), static_cast<int>(exp));
+				}
+			}
+
 			bits.set_biased_exponent(static_cast<typename Bits::storage_type>(bits.get_biased_exponent() + static_cast<int>(exp)));
 			return bits.get_val();
 		}
