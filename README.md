@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/resources/ccmath-logo.svg" width="320" alt="CCMath">
+  <img src="docs/resources/ccmath-logo.svg" width="512" alt="CCMath">
 </p>
 
 # CCMath
