@@ -437,6 +437,10 @@ namespace
 											{
 												return row.function == &function;
 											});
+			if (first == rows.end())
+			{
+				continue;
+			}
 
 			std::vector<Profile> profiles(function.profiles.begin(), function.profiles.end());
 #ifndef CCM_BENCH_SUITE
@@ -541,7 +545,13 @@ int main(int argc, char ** argv)
 
 		if (argc == 3 && (std::string_view{argv[1]} == "--dump" || std::string_view{argv[1]} == "--dump-latency"))
 		{
-			dump(argv[2], rows, std::string_view{argv[1]} == "--dump-latency");
+			std::vector<Row> selected;
+			ccm::bench::register_in_campaign_order(rows,
+												   [&](const Row & row)
+												   {
+													   selected.push_back(row);
+												   });
+			dump(argv[2], selected, std::string_view{argv[1]} == "--dump-latency");
 			return 0;
 		}
 

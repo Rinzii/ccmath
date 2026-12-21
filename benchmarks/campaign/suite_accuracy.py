@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -39,9 +40,14 @@ def quality_by_case(accuracy):
     return comparisons
 
 
-def checked_dump(binary, folder, cases, measurement):
+def checked_dump(binary, folder, cases, measurement, order=None):
     command = "--dump" if measurement == "throughput" else "--dump-latency"
-    subprocess.run([binary, command, folder], check=True)
+    env = os.environ.copy()
+    env.pop("CCMATH_BENCHMARK_ORDER", None)
+    if order:
+        env["CCMATH_BENCHMARK_ORDER"] = str(order)
+
+    subprocess.run([binary, command, folder], check=True, env=env)
     manifest = json.loads((folder / "manifest.json").read_bytes())
     expected = {(case["precision"], case["workload"], case["variant"]): case for case in cases
                 if case["measurement"] == measurement}
@@ -65,7 +71,7 @@ def checked_dump(binary, folder, cases, measurement):
     return manifest, observed
 
 
-def collect(binaries, registrations, output):
+def collect(binaries, registrations, output, *, subset=False):
     with TemporaryDirectory() as scratch:
         directory = Path(scratch)
         combined = {}
@@ -74,8 +80,13 @@ def collect(binaries, registrations, output):
             with TemporaryDirectory(dir=directory) as workspace:
                 cases = registrations[mode]["cases"]
                 folder = Path(workspace) / mode
-                manifest, throughput = checked_dump(binary, folder, cases, "throughput")
-                _, latency = checked_dump(binary, Path(workspace) / (mode + "-latency"), cases, "latency")
+                order = None
+                if subset:
+                    order = Path(workspace) / "cases.txt"
+                    order.write_text("".join(row["name"] + "\n" for row in cases))
+
+                manifest, throughput = checked_dump(binary, folder, cases, "throughput", order)
+                _, latency = checked_dump(binary, Path(workspace) / (mode + "-latency"), cases, "latency", order)
                 for key, hashes in latency.items():
                     if hashes != throughput[key]:
                         raise ValueError(f"Dependency chain changed outputs for {key}")

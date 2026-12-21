@@ -18,6 +18,7 @@ import corpus_audit
 import environment
 import public_api
 import run
+import shards
 import suite_accuracy
 
 
@@ -304,7 +305,7 @@ def counters_for(binary, sample, cache):
     return []
 
 
-def measure(binaries, registrations, plan, output, counters, seconds, warmup):
+def measure(binaries, registrations, plan, output, counters, seconds, warmup, *, worker_options=None):
     raw = output / "raw"
     raw.mkdir()
     environment.write_json(output / "schedule.json", plan)
@@ -331,7 +332,7 @@ def measure(binaries, registrations, plan, output, counters, seconds, warmup):
             path = raw / f"{index}.json"
             subprocess.run([binaries[mode], *options, f"--benchmark_out={path}",
                             f"--benchmark_context=plan_sha256={digest},block_id={block}"],
-                           env=env, check=True, stdout=subprocess.DEVNULL, stderr=log)
+                           env=env, check=True, stdout=subprocess.DEVNULL, stderr=log, **(worker_options or {}))
             expected = {key: json.dumps(registrations[mode][key]) if key in ("ftz", "daz") else registrations[mode][key]
                         for key in ("timing_backend", "rounding", "ftz", "daz")}
             context = run.verify_block(path, names, block, digest, expected)["context"]
@@ -411,11 +412,16 @@ def summarize(cases, samples, counts, accuracy, resamples, seed):
     return rows
 
 
-def compiler_probes(compiler, function, repetitions, gcem):
+def compiler_probes(compiler, function, repetitions, gcem, symbols=None):
     identity = compile_bench.compiler_identification(compiler)
     resources = {}
     omissions = []
     rows = list(compile_bench.workloads(function, direct=True))
+    if symbols is not None:
+        rows = [row for row in rows if row["symbol"] in symbols]
+        if not rows:
+            return None
+
     if not rows:
         raise ValueError("No matching constant initialization probes")
 
@@ -426,7 +432,19 @@ def compiler_probes(compiler, function, repetitions, gcem):
             "measurements": resources, "summary": timings, "omissions": omissions}
 
 
-def collect(args):
+def measurement_host(args, registrations):
+    host = environment.host_info(None if os.name == "nt" and args.stabilize else args.cpu)
+    host.update({key: registrations[DEFAULT][key] for key in ("target_arch", "rosetta") if key in registrations[DEFAULT]})
+    if os.environ.get("ImageVersion"):
+        host["runner_image"] = os.environ["ImageVersion"]
+
+    if args.guest_host:
+        host["guest_host"] = args.guest_host
+
+    return host
+
+
+def prepare(args):
     build = args.build_dir.resolve()
     cache = cache_values(build)
     binaries = binaries_for(build)
@@ -444,18 +462,12 @@ def collect(args):
         declarations = public_api.select_functions(inventory["functions"], cache.get("CCM_BENCHMARK_FUNCTION") or None)
         environment.write_json(output / "coverage.json", public_api.coverage_report(declarations, registrations[DEFAULT]))
 
-    host = environment.host_info(args.cpu)
-    host.update({key: registrations[DEFAULT][key] for key in ("target_arch", "rosetta") if key in registrations[DEFAULT]})
-    if args.guest_host:
-        host["guest_host"] = args.guest_host
-
+    host = measurement_host(args, registrations)
     build_record = collect_build(build, output, binaries, cache)
     build_record["references"] = reference_libraries(registrations)
     environment.write_json(output / "build.json", build_record)
-    cases = {row["name"]: row for model in registrations.values() for row in model["cases"]}
-    counters = counters_for(binaries[DEFAULT], next(iter(cases)), cache)
     configuration = {"blocks": args.blocks, "seconds": args.seconds, "warmup": args.warmup,
-                     "seed": SEED, "resamples": args.resamples, "counters": counters}
+                     "seed": SEED, "resamples": args.resamples, "counters": []}
     sources = environment.source_evidence(ROOT, output)
     dirty = bool(sources["untracked_sources"] or (output / sources["tracked_changes"]["file"]).stat().st_size)
     manifest = {"version": VERSION, "commit": sources["git_commit"], "dirty": dirty, "started": run.now(), "host": host,
@@ -465,37 +477,117 @@ def collect(args):
                 "compiler_path": cache["CMAKE_CXX_COMPILER"], "flags": build_record["flags"],
                 "configuration": configuration, "corpus_sha256": environment.sha256(corpus_file),
                 "long_double": corpus["long_double"], "simd": corpus.get("simd"), "workflow": os.environ.get("GITHUB_RUN_ID"),
-                "attempt": os.environ.get("GITHUB_RUN_ATTEMPT"), "runner": os.environ.get("RUNNER_ENVIRONMENT", "local")}
-    environment.write_json(output / "manifest.json", manifest)
+                "attempt": os.environ.get("GITHUB_RUN_ATTEMPT"), "runner": os.environ.get("CCM_BENCH_RUNNER", "local")}
 
-    plan = list(schedule(registrations, args.blocks, SEED))
-    manifest["compiler"], manifest["google_benchmark"] = measure(
-        binaries, registrations, plan, output, counters, args.seconds, args.warmup)
-    samples, counts = observations(output, plan, cases, args.blocks, counters)
-    for mode, binary in binaries.items():
-        if environment.sha256(binary) != build_record["binaries"][mode]["binary_sha256"]:
-            raise ValueError(f"Executable changed during timing: {mode}")
+    return binaries, registrations, build_record, manifest
 
-    if registrations != registrations_for(binaries, corpus):
-        raise ValueError("Benchmark registration changed during timing")
 
-    if build_record["references"] != reference_libraries(registrations):
-        raise ValueError("Reference libraries changed during timing")
-
-    print("Checking outputs and MPFR accuracy", flush=True)
-    accuracy = suite_accuracy.collect(binaries, registrations, output)
-    rows = summarize(cases, samples, counts, accuracy, args.resamples, SEED)
-    environment.write_json(output / "metrics.json", rows)
-    if args.compile_compiler:
-        print("Measuring compilation and constant initialization", flush=True)
-        probes = compiler_probes(args.compile_compiler, cache.get("CCM_BENCHMARK_FUNCTION"),
-                                 args.compile_repetitions, args.gcem_include)
-        environment.write_json(output / "compile.json", probes)
-
+def finish(output, manifest):
     manifest["completed"] = run.now()
     manifest["files"] = {p.relative_to(output).as_posix(): environment.sha256(p)
                          for p in output.rglob("*") if p.is_file() and p.name != "manifest.json"}
     environment.write_json(output / "manifest.json", manifest)
+
+
+def restore(args):
+    build = args.build_dir.resolve()
+    manifest = shards.unpack(args.bundle, build)
+    record = run.read_json(build / "build.json")
+    extension = ".exe" if os.name == "nt" else ""
+    binaries = {mode: build / "benchmarks" / f"ccm_benchmark_{TARGETS[mode]}{extension}" for mode in record["binaries"]}
+    for mode, binary in binaries.items():
+        if environment.sha256(binary) != record["binaries"][mode]["binary_sha256"]:
+            raise ValueError(f"Executable does not match the build: {mode}")
+
+    corpus = run.read_json(build / "benchmarks/standard/corpus/corpus.json")
+    registration = registrations_for(binaries, corpus)
+    if registration != run.read_json(build / "registration.json") or reference_libraries(registration) != record["references"]:
+        raise ValueError("Worker registrations or libraries differ from the build")
+
+    controls = None
+    if args.stabilize:
+        import stability
+
+        controls = stability.settle(args.cpu)
+
+    host = measurement_host(args, registration)
+    if controls:
+        host.update(stability=controls, selected_cpu=controls["cpu"], affinity=controls["allowed"] or None)
+
+    if runtime_library(host) != manifest["runtime_library"]:
+        raise ValueError("Worker uses a different runtime library")
+
+    if os.environ.get("CCM_BENCH_RUNNER", "local") != manifest["runner"]:
+        raise ValueError("Build and measurement runner types differ")
+
+    args.output.mkdir(parents=True)
+    manifest.update(host=host, started=run.now(), shard=args.shard, parent=environment.sha256(build / "manifest.json"))
+    manifest.pop("completed")
+    manifest.pop("files")
+
+    return binaries, registration, record, manifest
+
+
+def collect(args):
+    build = args.build_dir.resolve()
+    output = args.output.resolve()
+    symbols = None
+    if args.shard is not None:
+        binaries, registered, build_record, manifest = restore(args)
+        registrations = shards.select(registered, manifest["placement"], args.shard)
+        symbols = {row["symbol"] for row in registrations[DEFAULT]["cases"]}
+    else:
+        binaries, registered, build_record, manifest = prepare(args)
+        registrations = registered
+        if args.parts is not None:
+            manifest.update(parts=args.parts, placement=shards.assignment(registered, args.parts), build_root=str(build),
+                            compile_compiler=args.compile_compiler, compile_repetitions=args.compile_repetitions)
+            finish(output, manifest)
+            shards.pack(args.bundle, build, binaries, output, ROOT, args.gcem_include)
+            return
+
+    cases = {row["name"]: row for model in registrations.values() for row in model["cases"]}
+    config = manifest["configuration"]
+    counters = counters_for(binaries[DEFAULT], next(iter(cases)), build_record["settings"])
+    config["counters"] = counters
+    worker_options = {}
+    if args.stabilize:
+        import stability
+
+        worker_options = stability.worker_options()
+        manifest["host"]["stability"]["process_options"] = worker_options
+
+    environment.write_json(output / "manifest.json", manifest)
+
+    plan = list(schedule(registrations, config["blocks"], config["seed"]))
+    manifest["compiler"], manifest["google_benchmark"] = measure(
+        binaries, registrations, plan, output, counters, config["seconds"], config["warmup"], worker_options=worker_options)
+    samples, counts = observations(output, plan, cases, config["blocks"], counters)
+    for mode, binary in binaries.items():
+        if environment.sha256(binary) != build_record["binaries"][mode]["binary_sha256"]:
+            raise ValueError(f"Executable changed during timing: {mode}")
+
+    if registered != registrations_for(binaries, run.read_json(build / "benchmarks/standard/corpus/corpus.json")):
+        raise ValueError("Benchmark registration changed during timing")
+
+    if build_record["references"] != reference_libraries(registered):
+        raise ValueError("Reference libraries changed during timing")
+
+    print("Checking outputs and MPFR accuracy", flush=True)
+    accuracy = suite_accuracy.collect({mode: binaries[mode] for mode in registrations}, registrations, output,
+                                      subset=args.shard is not None)
+    rows = summarize(cases, samples, counts, accuracy, config["resamples"], config["seed"])
+    environment.write_json(output / "metrics.json", rows)
+    compiler = manifest.get("compile_compiler", args.compile_compiler)
+    if compiler:
+        print("Measuring compilation and constant initialization", flush=True)
+        include = build / "gcem/include" if args.shard is not None else args.gcem_include
+        probes = compiler_probes(compiler, build_record["settings"].get("CCM_BENCHMARK_FUNCTION"),
+                                 manifest.get("compile_repetitions", args.compile_repetitions), include, symbols)
+        if probes:
+            environment.write_json(output / "compile.json", probes)
+
+    finish(output, manifest)
     print(f"Measured {len(rows)} cases across {len(binaries)} builds", flush=True)
 
 
@@ -504,7 +596,7 @@ def main():
     parser.add_argument("--build-dir", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--blocks", type=int, default=12)
-    parser.add_argument("--seconds", type=float, default=run.SAMPLE_SECONDS)
+    parser.add_argument("--seconds", type=float, default=0.032 if os.name == "nt" else run.SAMPLE_SECONDS)
     parser.add_argument("--warmup", type=float, default=run.WARMUP_SECONDS)
     parser.add_argument("--resamples", type=int, default=10000)
     parser.add_argument("--cpu", type=int)
@@ -514,7 +606,18 @@ def main():
     parser.add_argument("--compile-compiler")
     parser.add_argument("--compile-repetitions", type=int, default=7)
     parser.add_argument("--gcem-include", type=Path)
+    parser.add_argument("--bundle", type=Path)
+    parser.add_argument("--stabilize", action="store_true")
+    split = parser.add_mutually_exclusive_group()
+    split.add_argument("--parts", type=int)
+    split.add_argument("--shard", type=int)
     args = parser.parse_args()
+    if args.stabilize and args.shard is None:
+        parser.error("--stabilize requires --shard")
+
+    if (args.bundle is not None) != (args.parts is not None or args.shard is not None):
+        parser.error("Use --bundle with --parts to prepare a build or --shard to measure it")
+
     if (args.blocks < 3 or args.compile_repetitions < 3 or args.resamples < 1000 or
             not all(math.isfinite(x) and x > 0 for x in (args.seconds, args.warmup))):
         parser.error("Require at least 3 blocks, 1000 bootstrap draws and positive timing and warmup durations")

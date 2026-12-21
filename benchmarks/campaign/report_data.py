@@ -7,6 +7,7 @@ from xml.etree import ElementTree
 
 import environment
 import report_accuracy
+import shards
 from run import UNITS_PER_SECOND, read_json, speed_change, speed_tenths, verify_block, wall_gap_seconds
 from suite import DEFAULT, POINTER, VERSION, baseline_for, bootstrap_draws, check_call_paths, observations, paired_speedup, schedule, summarize
 from suite_accuracy import quality_by_case
@@ -79,7 +80,7 @@ def check_files(directory, manifest):
 
     files = {p.relative_to(directory).as_posix(): environment.sha256(p)
              for p in directory.rglob("*") if p.is_file() and p != directory / "manifest.json"}
-    if files != manifest["files"] or files["corpus.json"] != manifest["corpus_sha256"]:
+    if files != manifest["files"] or ("shard" not in manifest and files["corpus.json"] != manifest["corpus_sha256"]):
         raise ValueError(f"Changed or missing evidence in {directory}")
 
 
@@ -244,13 +245,105 @@ def build_name(manifest):
     return f"{system} {arch}{translation}, {manifest['compiler']}"
 
 
+def measurement_directories(directory, manifest, registration):
+    if "parts" not in manifest:
+        yield directory, manifest, registration
+        return
+
+    count = manifest["parts"]
+    placement = shards.assignment(registration, count)
+    if manifest["placement"] != placement:
+        raise ValueError("Function assignment differs from the build")
+
+    parts = [directory.with_name(f"{directory.name}-part-{i}") for i in range(1, count + 1)]
+    if set(parts) != set(directory.parent.glob(directory.name + "-part-*")):
+        raise ValueError(f"Missing or unexpected shards for {directory.name}")
+
+    digest = environment.sha256(directory / "manifest.json")
+    for i, folder in enumerate(parts, 1):
+        worker = read_json(folder / "manifest.json")
+        check_files(folder, worker)
+        if worker.get("parent") != digest or worker.get("shard") != i:
+            raise ValueError(f"Wrong build or duplicate shard in {folder}")
+
+        fields = ("version", "commit", "workflow", "attempt", "flags", "parts", "placement", "runtime_library",
+                  "standard_library", "corpus_sha256", "long_double", "simd", "dirty", "runner", "compile_compiler",
+                  "compile_repetitions")
+        settings = dict(worker["configuration"], counters=[])
+        if settings != manifest["configuration"] or any(worker[field] != manifest[field] for field in fields):
+            raise ValueError(f"Worker settings differ from the build in {folder}")
+
+        yield folder, worker, shards.select(registration, placement, i)
+
+
+def read_measurements(directory, manifest, registration):
+    metrics = []
+    reference = {}
+    probes = []
+    workers = []
+    timing = {"observations": 0, "over_10_percent": 0, "max_gap_seconds": 0}
+    for folder, worker, assigned in measurement_directories(directory, manifest, registration):
+        for key in ("compiler", "google_benchmark"):
+            if worker[key] != manifest.setdefault(key, worker[key]):
+                raise ValueError(f"Inconsistent {key} in {folder}")
+
+        rows = read_json(folder / "metrics.json")
+        accuracy = read_json(folder / "accuracy.json") if "accuracy.json" in worker["files"] else {}
+        if accuracy:
+            if reference and reference != accuracy["reference"]:
+                raise ValueError("Inconsistent accuracy references")
+
+            reference = accuracy["reference"]
+
+        diagnostics, effects, raw = verify_metrics(folder, worker, assigned, rows, accuracy)
+        for key in ("observations", "over_10_percent"):
+            timing[key] += diagnostics[key]
+
+        timing["max_gap_seconds"] = max(timing["max_gap_seconds"], diagnostics["max_gap_seconds"])
+        for row in rows:
+            key = row["precision"], row["workload"], row["measurement"], row["variant"]
+            row["blocks"] = raw[key]
+            if key in effects:
+                row["input_change"] = effects[key]
+
+        metrics.extend(rows)
+        probe = read_json(folder / "compile.json") if "compile.json" in worker["files"] else None
+        if "shard" in worker and manifest.get("compile_compiler"):
+            symbols = {row["symbol"] for row in assigned[DEFAULT]["cases"]}
+            shards.verify_probes(probe, symbols, manifest["compile_repetitions"])
+
+        if probe:
+            probes.append(probe)
+
+        if "shard" in worker:
+            workers.append({"number": worker["shard"], "host": worker["host"], "started": worker["started"],
+                            "counters": worker["configuration"]["counters"],
+                            "completed": worker["completed"], "cases": len(rows), "timing": diagnostics})
+
+    if workers:
+        host = dict(workers[0]["host"])
+        manifest["host"] = host
+        manifest["started"] = min(worker["started"] for worker in workers)
+        manifest["completed"] = max(worker["completed"] for worker in workers)
+        manifest["workers"] = workers
+        manifest["configuration"]["counters"] = sorted(set.intersection(*(set(w["counters"]) for w in workers)))
+        models = {cpu_label(worker["host"]) for worker in workers}
+        if len(models) > 1:
+            host["cpu_model"] = f"{len(models)} CPU models"
+            host.pop("guest_host", None)
+
+        host["shard_count"] = len(workers)
+        positions = {row["workload"]: index for index, row in enumerate(registration[DEFAULT]["cases"])}
+        metrics.sort(key=lambda row: positions[row["workload"]])
+
+    return metrics, timing, reference, shards.merge_probes(probes)
+
+
 def load_run(directory):
     manifest = read_json(directory / "manifest.json")
     check_files(directory, manifest)
     registration = read_json(directory / "registration.json")
-    metrics = read_json(directory / "metrics.json")
-    accuracy = read_json(directory / "accuracy.json") if "accuracy.json" in manifest["files"] else {}
-    timing, effects, raw = verify_metrics(directory, manifest, registration, metrics, accuracy)
+    metrics, timing, reference, probes = read_measurements(directory, manifest, registration)
     inputs = checked_inputs(read_json(directory / "input-audit.json"), metrics)
     for item in read_json(directory / "corpus.json")["datasets"]:
         if "domains" in item and item["profile"] in inputs:
@@ -259,10 +352,8 @@ def load_run(directory):
     name = build_name(manifest)
     groups = defaultdict(lambda: defaultdict(dict))
     for row in metrics:
-        key = row["precision"], row["workload"], row["measurement"], row["variant"]
-        row["blocks"] = raw[key]
-        if key in effects:
-            row["input_change"] = effects[key]
+        if "placement" in manifest:
+            inputs[row["workload"]]["shard"] = manifest["placement"][row["symbol"]]
 
         groups[row["precision"], row["case_id"], row["profile"]][row["variant"]][row["measurement"]] = row
 
@@ -300,12 +391,12 @@ def load_run(directory):
             "libraries": library_info(builds, manifest, registration), "timing": timing, "inputs": inputs,
             "c_compiler": builds["settings"].get("CCMATH_BENCH_LIBM_C_COMPILER_VERSION"),
             "kernels": kernels, "imports": {name: sorted(slots) for name, slots in imports.items() if slots},
-            "rows": len(metrics), "reference": accuracy.get("reference", {}),
-            "compile": read_json(directory / "compile.json") if "compile.json" in manifest["files"] else None}
+            "rows": len(metrics), "reference": reference, "compile": probes}
 
 
 def cpu_label(host):
-    return host["guest_host"] + " (guest)" if host.get("guest_host") else host["cpu_model"]
+    label = host["guest_host"] + " (guest)" if host.get("guest_host") else host["cpu_model"]
+    return f"{host['shard_count']} runners / {label}" if "shard_count" in host else label
 
 
 def check_runs(runs, workflow=None):
@@ -369,6 +460,23 @@ def speed_direction(speed):
     return ""
 
 
+def worker_summary(worker):
+    host = worker["host"]
+    controls = host.get("stability", {})
+    power = host.get("frequency_governor")
+    if controls.get("power_scheme"):
+        power = controls["power_scheme"].partition("(")[2].rstrip(")") or controls["power_scheme"]
+
+    priority = "Above normal" if controls.get("process_options", {}).get("creationflags") else None
+    if "nice" in controls:
+        priority = f"nice {controls['nice']}"
+
+    return {"number": worker["number"], "cpu": cpu_label(host), "core": host["selected_cpu"],
+            "os": host.get("os_version") or host["kernel"], "load": controls.get("before_percent"),
+            "quiet": controls.get("quiet"), "power": power, "priority": priority, "cases": worker["cases"],
+            "timing": worker["timing"], "image": host.get("runner_image")}
+
+
 def snapshot(run):
     manifest = run["manifest"]
     host = manifest["host"]
@@ -385,7 +493,7 @@ def snapshot(run):
             profile = "application"
 
         audit = run["inputs"][providers[DEFAULT]["throughput"]["workload"]]
-        sample = {key: audit[key] for key in ("case", "count", "distinct", "focus") if key in audit}
+        sample = {key: audit[key] for key in ("case", "count", "distinct", "focus", "shard") if key in audit}
         samples.setdefault(precision, {}).setdefault(profile, {})[name] = sample
         values = {}
         for provider in PROVIDERS:
@@ -428,6 +536,7 @@ def snapshot(run):
     controls = {typ: providers[DEFAULT]["latency"] for (typ, _, _), providers in run["groups"].items()
                 if providers[DEFAULT]["throughput"]["family"] == "control"}
     return {"name": run["name"], "cpu": cpu_label(host), "date": manifest["started"][:10],
+            "workers": [worker_summary(worker) for worker in manifest.get("workers", [])],
             "identity": {typ: row["ns"][0] for typ, row in controls.items()},
             "identityCycles": {typ: row["counters"]["cycles"] for typ, row in controls.items() if "cycles" in row["counters"]},
             "commit": manifest["commit"], "dirty": manifest["dirty"], "runner": manifest["runner"],
@@ -645,6 +754,11 @@ def history_point(run):
     settings["standard_library"] = manifest.get("standard_library")
     settings["host"] = {key: manifest["host"].get(key) for key in ("system", "machine", "target_arch", "rosetta", "cpu_model", "os_version", "kernel",
                                                                    "guest_host", "virtualization")}
+    if "workers" in manifest:
+        settings["placement"] = manifest["placement"]
+        settings["workers"] = [{k: summary[k] for k in ("cpu", "os", "priority", "power")} for summary in
+                               map(worker_summary, manifest["workers"])]
+
     digest = sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest()
     series = {name: {mode: providers[DEFAULT][mode]["ns"] for mode in MODES}
               for precision, name, profile, providers in display_rows(run)

@@ -15,7 +15,7 @@ from explorer import distribution_labels
 from function_labels import signature_types
 from report_data import COMPARISONS, DEFAULT, FAMILIES, FEATURED, MATH_LIBRARIES, MODES, PALETTE, POINTER, PROFILES, PROVIDERS, TINTS, TYPES, WARNINGS
 from suite import baseline_for
-from report_data import INKS, MARKS, canonical, cpu_label, display_rows, scale_ticks, speed_change, speed_direction, standard_call, standard_label
+from report_data import INKS, MARKS, canonical, cpu_label, display_rows, scale_ticks, speed_change, speed_direction, standard_call, standard_label, worker_summary
 from report_accuracy import distance_label
 
 
@@ -459,6 +459,18 @@ def machine(pdf, run, index):
     page(pdf, run["name"], f"{cpu_label(host)}   /   {meta['runtime_library']}   /   {meta['runner']}", run)
     cpu = host["selected_cpu"]
     controls = f"CPU {cpu}" if cpu is not None else "No affinity lock"
+    controls += f", core reservation {host['core_reservation']}, governor {host['frequency_governor'] or 'unreported'}"
+    system = f"{host['system']} {host.get('os_version') or host['kernel']}, {host['machine']}, {host['logical_cpus']} logical CPUs"
+    if "workers" in meta:
+        workers = [worker_summary(worker) for worker in meta["workers"]]
+        pinned = sum(worker["core"] is not None for worker in workers)
+        busy = sum(worker["quiet"] is False for worker in workers)
+        controls = f"{pinned} of {len(workers)} pinned. Physical core reservation unverified."
+        if busy:
+            controls += f" {busy} above 5% load at start."
+
+        system = f"{host['system']} {', '.join(sorted({w['os'] for w in workers}))}, {host['machine']}"
+
     counters = ", ".join(config["counters"]) or "Unavailable"
     ld = meta["long_double"]["mant_dig"]
     precision = "same precision as double" if ld == 53 else "extended precision"
@@ -469,8 +481,8 @@ def machine(pdf, run, index):
         ("Estimation", f"{config['resamples']:,} paired bootstrap draws, seed {config['seed']}"),
         ("Wall vs CPU time", f"Wall time exceeded CPU time by over 10% in {timing['over_10_percent']:,} of {timing['observations']:,} samples. "
                              f"Largest gap {fmt(1000 * timing['max_gap_seconds'])} ms."),
-        ("CPU controls", f"{controls}, core reservation {host['core_reservation']}, governor {host['frequency_governor'] or 'unreported'}"),
-        ("Operating system", f"{host['system']} {host.get('os_version') or host['kernel']}, {host['machine']}, {host['logical_cpus']} logical CPUs"),
+        ("CPU controls", controls),
+        ("Operating system", system),
         ("Long double", f"{ld} significand bits, {precision}"),
         ("Tools", f"{meta.get('standard_library', PROVIDERS['platform'])}, Google Benchmark {meta['google_benchmark']}, {run['reference'].get('version', 'MPFR unavailable')}"),
         ("Counters", counters),
@@ -498,7 +510,36 @@ def machine(pdf, run, index):
         text(pdf, LEFT, 519, "Identity chain (not subtracted)     " + "     /     ".join(controls), 9, MUTED)
 
     text(pdf, LEFT, 540, f"{run['rows']:,} timed cases", 9, MUTED)
+    if "workers" in meta:
+        link(pdf, RIGHT - 170, 540, "Runner assignments", f"p{pdf.getPageNumber() + 1}", 170)
+
     pdf.showPage()
+
+
+def runner_table(pdf, run):
+    meta = run["manifest"]
+    if "workers" not in meta:
+        return
+
+    run["sections"]["Runners"] = pdf.getPageNumber()
+    rows = []
+    for worker in map(worker_summary, meta["workers"]):
+        number = worker["number"]
+        functions = sorted(symbol.removeprefix("ccm::") for symbol, shard in meta["placement"].items() if shard == number)
+        settings = [worker["cpu"], ", ".join(v for v in (worker["priority"], worker["power"]) if v)]
+        load = f"{worker['load']:.1f}%" if worker["load"] is not None else "–"
+        if worker["quiet"] is False:
+            load += " !"
+
+        timing = worker["timing"]
+        delayed = timing["over_10_percent"] / timing["observations"]
+        rows.append([str(number), ", ".join(functions), [line for line in settings if line],
+                     str(worker["core"]) if worker["core"] is not None else "–", load, f"{delayed:.1%}", f"{worker['cases']:,}"])
+
+    table(pdf, run, "Runner assignments", "Each function stays on one runner for every library, input and repetition.",
+          ["Runner", "Functions", "Processor and settings", "CPU", "Start load", "Wall gap", "Cases"],
+          [48, 294, 216, 40, 64, 65, 55], rows, labels=3, wrap=(1,),
+          note="CPU is the pinned logical processor. ! marks load above 5%. Wall gap counts samples with elapsed time over 110% of CPU time.")
 
 
 def vertical_scale(pdf, left, right, bottom, height, highest):
@@ -1487,6 +1528,7 @@ def document(pdf, runs):
 
         families = {key: dict(sorted(entries.items())) for key, entries in families.items()}
         machine(pdf, run, index)
+        runner_table(pdf, run)
         function_index(pdf, run, families)
         paired_chart(pdf, run)
         accuracy_summary(pdf, run)

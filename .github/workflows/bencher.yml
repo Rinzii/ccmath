@@ -28,6 +28,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       builds: ${{ steps.matrix.outputs.builds }}
+      shards: ${{ steps.matrix.outputs.shards }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -38,16 +39,18 @@ jobs:
           TARGET: ${{ inputs.target || 'all' }}
         run: |
           builds=$(python3 .github/ci/benchmark-matrix.py "$TARGET")
+          shards=$(python3 .github/ci/benchmark-matrix.py "$TARGET" --measure)
           echo "builds=$builds" >> "$GITHUB_OUTPUT"
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
 
-  measure:
+  build:
     needs: plan
-    name: ${{ matrix.name }}
+    name: Build ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.builds) }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 350
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -79,10 +82,12 @@ jobs:
           fi
           echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
 
-      - name: Build and measure native Unix executables
+      - name: Prepare native Unix executables
         if: runner.os != 'Windows'
         env:
+          CCM_BENCH_RUNNER: ${{ runner.environment }}
           CXX: ${{ matrix.compiler }}
+          PARTS: ${{ matrix.parts }}
         run: |
           build="$RUNNER_TEMP/build"
           options=()
@@ -108,13 +113,16 @@ jobs:
             -DCCM_BENCH_STANDARD_CAMPAIGN=ON -DCCM_BENCH_SUITE=ON -DCCM_BENCH_NEAREST=OFF \
             -DCCM_BENCHMARK_COMPARISONS=ON -DCCM_BENCHMARK_GCEM=ON "${options[@]}"
           cmake --build "$build" --target ccm_benchmark_suite --parallel 3
-          python benchmarks/campaign/suite.py --build-dir "$build" --output "$RUNNER_TEMP/evidence" "${probes[@]}"
+          python benchmarks/campaign/suite.py --build-dir "$build" --output "$RUNNER_TEMP/evidence" \
+            --bundle "$RUNNER_TEMP/runtime.tar.gz" --parts "$PARTS" "${probes[@]}"
 
-      - name: Build and measure native MSVC executables
+      - name: Prepare native MSVC executables
         if: runner.os == 'Windows'
         shell: cmd
         env:
+          CCM_BENCH_RUNNER: ${{ runner.environment }}
           ARCH: ${{ matrix.arch }}
+          PARTS: ${{ matrix.parts }}
         run: |
           for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do set "VS=%%i"
           call "%VS%\Common7\Tools\VsDevCmd.bat" -arch=%ARCH% -host_arch=%ARCH% || exit /b 1
@@ -123,9 +131,19 @@ jobs:
             -DCCM_BENCH_STANDARD_CAMPAIGN=ON -DCCM_BENCH_SUITE=ON -DCCM_BENCH_NEAREST=OFF ^
             -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCCM_BENCHMARK_COMPARISONS=OFF || exit /b 1
           cmake --build "%RUNNER_TEMP%\build" --target ccm_benchmark_suite --parallel 3 || exit /b 1
-          python benchmarks/campaign/suite.py --build-dir "%RUNNER_TEMP%\build" --output "%RUNNER_TEMP%\evidence"
+          python benchmarks/campaign/suite.py --build-dir "%RUNNER_TEMP%\build" --output "%RUNNER_TEMP%\evidence" ^
+            --bundle "%RUNNER_TEMP%\runtime.tar.gz" --parts %PARTS%
 
-      - name: Retain raw blocks, build evidence and accuracy results
+      - name: Transfer the native executables and corpus
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: runtime-${{ matrix.name }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/runtime.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Retain build evidence and function assignments
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: evidence-${{ matrix.name }}-${{ github.run_attempt }}
@@ -133,10 +151,96 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+  measure:
+    needs: [plan, build]
+    name: ${{ matrix.name }} (${{ matrix.shard }}/${{ matrix.parts }})
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(vars.CCMATH_BENCHMARK_RUNNERS || '40') }}
+      matrix: ${{ fromJSON(needs.plan.outputs.shards) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+
+      - name: Install measurement dependencies
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r .github/ci/requirements-runtime.txt
+
+      - name: Install Linux runtime dependencies
+        if: runner.os == 'Linux'
+        env:
+          CXX: ${{ matrix.compiler }}
+        run: |
+          packages=(libpfm4)
+          if [[ "$CXX" == /usr/bin/g++-13 ]]; then
+            packages+=(g++-13 time)
+          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends "${packages[@]}"
+
+      - name: Install Intel LibM
+        if: runner.os == 'Linux' && runner.arch == 'X64'
+        run: bash benchmarks/campaign/install_intel_oneapi.sh --runtime-only
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: runtime-${{ matrix.name }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}
+
+      - name: Measure paired comparisons on Unix
+        if: runner.os != 'Windows'
+        env:
+          CCM_BENCH_RUNNER: ${{ runner.environment }}
+          SHARD: ${{ matrix.shard }}
+          OMP_NUM_THREADS: '1'
+          OPENBLAS_NUM_THREADS: '1'
+          VECLIB_MAXIMUM_THREADS: '1'
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            for policy in /sys/devices/system/cpu/cpufreq/policy*; do
+              if [[ -r "$policy/scaling_available_governors" ]] && grep -qw performance "$policy/scaling_available_governors"; then
+                echo performance | sudo -n tee "$policy/scaling_governor" || echo "Governor is read-only"
+              fi
+            done
+          fi
+
+          sudo -n renice -10 -p "$$" || echo "Priority unchanged"
+          python benchmarks/campaign/suite.py --build-dir "$RUNNER_TEMP/build" --output "$RUNNER_TEMP/evidence" \
+            --bundle "$RUNNER_TEMP/runtime.tar.gz" --shard "$SHARD" --stabilize
+
+      - name: Measure paired comparisons on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          CCM_BENCH_RUNNER: ${{ runner.environment }}
+          SHARD: ${{ matrix.shard }}
+          OMP_NUM_THREADS: '1'
+          OPENBLAS_NUM_THREADS: '1'
+        run: |
+          powercfg /setactive SCHEME_MIN
+          if ($LASTEXITCODE -ne 0) { Write-Host "Power scheme unchanged" }
+
+          python benchmarks/campaign/suite.py --build-dir "$env:RUNNER_TEMP/build" --output "$env:RUNNER_TEMP/evidence" --bundle "$env:RUNNER_TEMP/runtime.tar.gz" --shard $env:SHARD --stabilize
+
+      - name: Retain raw blocks and accuracy results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: evidence-${{ matrix.name }}-${{ github.run_attempt }}-part-${{ matrix.shard }}
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: error
+          retention-days: 90
+
   report:
     needs: [plan, measure]
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 60
     permissions:
       actions: read
       contents: read
@@ -158,7 +262,7 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          pattern: evidence-*-${{ github.run_attempt }}
+          pattern: evidence-*
           path: ${{ runner.temp }}/runs
 
       - name: Collect matching results and render one PDF

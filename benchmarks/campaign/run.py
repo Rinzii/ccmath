@@ -248,7 +248,7 @@ def verify_block(path, order, block_id, plan_hash, expected_environment, *, libr
         for field in ("real_time", "cpu_time", "items_per_second"):
             value = row.get(field)
             if type(value) not in (float, int) or not math.isfinite(value) or value <= 0:
-                raise ValueError(f"{path.name}: {row['name']} has invalid {field}")
+                raise ValueError(f"{path.name}: {row['name']} has invalid {field} {value!r}")
 
         gap = wall_gap_seconds(row)
         if gap > 1 and row["real_time"] > 2 * row["cpu_time"]:

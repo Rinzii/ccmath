@@ -17,8 +17,18 @@ printf 'deb [arch=amd64 signed-by=%s] https://apt.repos.intel.com/oneapi all mai
   sudo tee /etc/apt/sources.list.d/ccmath-intel-oneapi.list > /dev/null
 sudo apt-get update -qq
 
-packages=("intel-oneapi-compiler-shared-runtime-$release=$version" "intel-oneapi-compiler-dpcpp-cpp-common-$release=$version")
+packages=("intel-oneapi-compiler-shared-runtime-$release=$version")
+if [[ ${1:-} != --runtime-only ]]; then
+  packages+=("intel-oneapi-compiler-dpcpp-cpp-common-$release=$version")
+fi
 sudo apt-get install -y --no-install-recommends "${packages[@]}"
+
+test -s "$compiler_root/lib/libimf.so"
+test -s "$compiler_root/lib/libintlc.so.5"
+printf 'ONEAPI_LIBDIR=%s/lib\n' "$compiler_root" >> "$GITHUB_ENV"
+if [[ ${1:-} == --runtime-only ]]; then
+  exit 0
+fi
 
 staging=$(mktemp -d "$RUNNER_TEMP/intel-oneapi-redistributables.XXXXXX")
 (
@@ -28,13 +38,10 @@ staging=$(mktemp -d "$RUNNER_TEMP/intel-oneapi-redistributables.XXXXXX")
 )
 redist="$staging/credist.txt"
 
-test -s "$compiler_root/lib/libimf.so"
-test -s "$compiler_root/lib/libintlc.so.5"
 test -s "$redist"
 test -s "$docs/licensing/c/LICENSE"
 test -s "$docs/licensing/c/third-party-programs.txt"
 {
-  printf 'ONEAPI_LIBDIR=%s/lib\n' "$compiler_root"
   printf 'ONEAPI_REDIST=%s\n' "$redist"
   printf 'ONEAPI_LICENSE=%s/licensing/c/LICENSE\n' "$docs"
   printf 'ONEAPI_NOTICES=%s/licensing/c/third-party-programs.txt\n' "$docs"
