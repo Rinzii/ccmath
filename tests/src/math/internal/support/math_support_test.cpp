@@ -516,14 +516,14 @@ TEST(CcmathInternalSupportTests, FPBitsRespectX87IntegerBit)
 
 TEST(CcmathInternalSupportTests, FloatMultiplyAddAtMidpoints)
 {
-	using Fma		  = ccm::_internal::support::multiply_add_builtin<float, false>;
+	using ccm::_internal::support::fused_multiply_add;
 	constexpr float x = 1.0F + 0x1p-12F;
-	static_assert(Fma::call(x, x, 0x1p-53F) == 0x1.002002p0F);
-	static_assert(Fma::call(x, x, -0x1p-53F) == 0x1.002p0F);
-	static_assert(Fma::call(-x, x, -0x1p-53F) == -0x1.002002p0F);
-	static_assert(Fma::call(x, x, 0.0F) == 0x1.002p0F);
-	static_assert(Fma::call(0x1p-126F, 0.5F, 0.0F) == 0x1p-127F);
-	static_assert(Fma::call(1.0F, 2.0F, -2.0F) == 0.0F);
+	static_assert(fused_multiply_add(x, x, 0x1p-53F) == 0x1.002002p0F);
+	static_assert(fused_multiply_add(x, x, -0x1p-53F) == 0x1.002p0F);
+	static_assert(fused_multiply_add(-x, x, -0x1p-53F) == -0x1.002002p0F);
+	static_assert(fused_multiply_add(x, x, 0.0F) == 0x1.002p0F);
+	static_assert(fused_multiply_add(0x1p-126F, 0.5F, 0.0F) == 0x1p-127F);
+	static_assert(fused_multiply_add(1.0F, 2.0F, -2.0F) == 0.0F);
 	SUCCEED();
 }
 
@@ -560,7 +560,7 @@ TEST(CcmathInternalSupportTests, PolynomialHornerOrder)
 	SUCCEED();
 }
 
-#ifdef CCMATH_TARGET_CPU_HAS_FMA
+#ifdef CCMATH_USE_FUSED_MULTIPLY_ADD
 TEST(CcmathInternalSupportTests, MultiplyAddPreservesProductResidual)
 {
 	volatile double x = 1.0 + 0x1p-27;

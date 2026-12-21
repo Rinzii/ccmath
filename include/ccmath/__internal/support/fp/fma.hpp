@@ -10,13 +10,17 @@
 
 #pragma once
 
-#include "../../../math/basic/__fma/builtin.hpp"
 #include "../../config/arch/targets/arm.hpp"
-#include "../../math/accel/simd.hpp"
+#include "../../math/accel/scalar.hpp"
+#include "../../predef/attributes/always_inline.hpp"
+#include "../../predef/attributes/never_inline.hpp"
+#include "../../predef/likely.hpp"
+#include "../../predef/optimization.hpp"
 #include "../../predef/unlikely.hpp"
 #include "../../types/big_int.hpp"
 #include "../../types/dyadic_float.hpp"
 #include "../../types/sign.hpp"
+#include "../bit_cast.hpp"
 #include "../bits.hpp"
 #include "../fenv/fenv_support.hpp"
 #include "../fenv/host_fenv.hpp"
@@ -25,6 +29,7 @@
 #include "../unreachable.hpp"
 #include "directional_rounding_utils.hpp"
 #include "fp_bits.hpp"
+#include "narrow_eval.hpp"
 #include "range_result.hpp"
 
 #include <cerrno>
@@ -39,6 +44,31 @@ namespace ccm::_internal::support::fp
 
 	namespace fma_internal
 	{
+#ifdef CCMATH_RUNTIME_FMA
+		// These exponent limits keep the product and any nonzero sum normal even after cancellation.
+		template <typename T>
+		[[nodiscard]] constexpr bool in_hardware_range(T x) noexcept
+		{
+			using Bits			= FPBits<T>;
+			constexpr int limit = (Bits::exponent_bias - 1) / 2 - Bits::fraction_length;
+			const Bits bits(x);
+			return bits.is_zero() || static_cast<unsigned>(bits.get_exponent() + limit) <= 2U * limit;
+		}
+
+		template <typename T>
+		[[nodiscard]] inline bool can_use_hardware_fma(T x, T y, T z) noexcept
+		{
+	#ifdef CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY
+			// The software FMA honors the configured mode even if MXCSR differs.
+			if (_MM_GET_ROUNDING_MODE() != _MM_ROUND_NEAREST)
+			{
+				return false;
+			}
+	#endif
+			return cpu_features().fma && in_hardware_range(x) && in_hardware_range(y) && in_hardware_range(z);
+		}
+#endif
+
 		template <typename T>
 		inline constexpr bool tininess_before =
 #ifdef CCM_TARGET_ARCH_ARM
@@ -205,15 +235,14 @@ namespace ccm::_internal::support::fp
 					}
 				}
 
-				// Apple ARM raises FE_INVALID for inf * 0 even with a quiet NaN addend.
-#if defined(__APPLE__) && (defined(__aarch64__) || defined(__arm__))
+				// Some FMA instructions skip invalid for 0 times infinity if the addend is a quiet NaN.
 				if (CCM_UNLIKELY((x_bits.is_zero() && y_bits.is_inf()) || (x_bits.is_inf() && y_bits.is_zero())))
-#else
-				if (CCM_UNLIKELY(!z_bits.is_quiet_nan() && ((x_bits.is_zero() && y_bits.is_inf()) || (x_bits.is_inf() && y_bits.is_zero()))))
-#endif
 				{
-					fenv::set_errno_if_required(EDOM);
-					fenv::raise_except_if_required(CCM_FE_INVALID);
+					if (!is_constant_evaluated())
+					{
+						fenv::set_errno_if_required(EDOM);
+						fenv::raise_except_if_required(CCM_FE_INVALID);
+					}
 				}
 
 				if constexpr (deterministic_math)
@@ -660,6 +689,166 @@ namespace ccm::_internal::support::fp
 			// Computing in double and casting to float can round twice.
 			return fixed_fma<float, ShouldSignalExceptions>(x, y, z);
 		}
+
+#if (defined(CCMATH_HAS_SCALAR_SSE2) || defined(CCMATH_HAS_SCALAR_NEON64)) && !defined(CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY) &&                              \
+	defined(CCM_CONFIG_HAS_FENV) && !defined(CCM_MATH_HAS_NO_EXCEPT)
+		// Above 2^54 all binary64 midpoints are even so the odd bit preserves the rounding direction. See RuntimeFma.lean.
+		[[nodiscard]] CCM_ALWAYS_INLINE double round_scaled(std::uint64_t sum, int scale) noexcept
+		{
+			using Bits			= FPBits<double>;
+			using U				= std::uint64_t;
+			using S				= std::int64_t;
+			const double factor = Bits(static_cast<U>(scale + Bits::exponent_bias) << 52).get_val();
+			volatile S operand	= support::bit_cast<S>(sum);
+			return rounding_barrier(static_cast<double>(operand)) * factor;
+		}
+
+		[[nodiscard]] CCM_NEVER_INLINE inline bool try_wide_fmaf(float x, float y, float z, float & output) noexcept
+		{
+			using Bits = FPBits<float>;
+			if (!Bits(x).is_normal() || !Bits(y).is_normal() || !Bits(z).is_normal())
+				return false;
+
+			const double product		 = static_cast<double>(x) * y;
+			const double sum			 = rounding_barrier(product) + static_cast<double>(z);
+			constexpr std::uint64_t half = std::uint64_t{1} << 28;
+			constexpr auto lo			 = FPBits<double>(0x1p-126).uintval();
+			constexpr auto hi			 = FPBits<double>(0x1.fffffep+127).uintval();
+			const auto word				 = FPBits<double>(sum).abs().uintval();
+			if (word - lo - 1 >= hi - lo - 1 || (word & (2 * half - 1)) == half)
+				return false;
+			output = rounding_barrier(static_cast<float>(sum));
+			return true;
+		}
+
+		[[nodiscard]] CCM_NEVER_INLINE inline bool try_scaled_fma(double x, double y, double z, double & output) noexcept
+		{
+			using Bits = FPBits<double>;
+			using U	   = std::uint64_t;
+
+			const Bits a(x), b(y), c(z);
+			if (!a.is_normal() || !b.is_normal() || !c.is_normal())
+				return false;
+
+			// In units of 2^(exp-104), the product fits in 106 bits and the addend is shifted by 52+gap.
+			const int exp	= a.get_exponent() + b.get_exponent();
+			const int gap	= c.get_exponent() - exp;
+			const int large = gap > 0 ? c.get_exponent() : exp;
+			if (static_cast<unsigned>(large + 960) > 1980U)
+				return false;
+
+			constexpr U one	   = U{1} << 52;
+			const auto product = types::multiword::mul2<U>(a.get_mantissa() | one, b.get_mantissa() | one);
+			const U addend	   = c.get_mantissa() | one;
+			const U flip	   = U{0} - ((a.uintval() ^ b.uintval()) >> 63);
+			const U minus	   = U{0} - (c.uintval() >> 63);
+			U sum{};
+			int scale{};
+
+			// Keep the low bit odd when we discard nonzero bits so the final conversion rounds correctly.
+			if (gap > 20)
+			{
+				// Only the sticky bit depends on the low word.
+				const int cut = gap - 21;
+				U p			  = 1;
+				if (cut < 42)
+				{
+					const U high = product[1] >> cut;
+					p			 = high | static_cast<U>(product[0] != 0 || (high << cut) != product[1]);
+				}
+				const U r = addend << 9;
+				sum		  = ((p ^ flip) - flip) + ((r ^ minus) - minus);
+				scale	  = c.get_exponent() - 61;
+			}
+			else if (gap < -7)
+			{
+				// Round a smaller opposite-sign addend away from zero to preserve the floor of the sum.
+				U lo{}, hi{};
+				bool sticky = false;
+				if (gap >= -52)
+				{
+					const int left = gap + 52;
+					lo			   = addend << left;
+					hi			   = (addend >> 1) >> (63 - left);
+				}
+				else if (gap >= -104)
+				{
+					const int right = -gap - 52;
+					lo				= addend >> right;
+					sticky			= (lo << right) != addend;
+				}
+				else
+					sticky = true;
+				const U invert = flip ^ minus;
+				U carry{};
+				const U low		  = support::add_with_carry<U>(product[0], lo ^ invert, invert & static_cast<U>(!sticky), carry);
+				const U high	  = product[1] + (hi ^ invert) + carry;
+				const U magnitude = (high << 20) | (low >> 44) | static_cast<U>(sticky || ((low << 20) != 0));
+				sum				  = (magnitude ^ flip) - flip;
+				scale			  = exp - 60;
+			}
+			else
+			{
+				// Leave enough room for the signed sum to fit in 63 magnitude bits.
+				const int shift	  = gap > 1 ? 43 + gap : 44;
+				const int shift_z = 52 + gap - shift;
+				const U reduced	  = (product[1] << (64 - shift)) | (product[0] >> shift);
+				const U p		  = reduced | static_cast<U>((product[0] << (64 - shift)) != 0);
+				const U r		  = addend << shift_z;
+				sum				  = ((p ^ flip) - flip) + ((r ^ minus) - minus);
+				scale			  = exp + shift - 104;
+				if (sum + (U{1} << 54) < (U{1} << 55))
+					return false;
+			}
+			output = round_scaled(sum, scale);
+			return true;
+		}
+
+		[[nodiscard]] CCM_ALWAYS_INLINE bool try_normal_fmaf(float x, float y, float z, float & output) noexcept
+		{
+			if (CCM_UNLIKELY((!regular_exponents<32>(x, y, z))))
+				return try_wide_fmaf(x, y, z, output);
+
+			// The product is exact in binary64 so we only need to check for double rounding at binary32 midpoints.
+			const double product			= static_cast<double>(x) * y;
+			const double sum				= rounding_barrier(product) + static_cast<double>(z);
+			constexpr std::uint64_t halfway = std::uint64_t{1} << 28;
+			if (CCM_UNLIKELY((FPBits<double>(sum).uintval() & (2 * halfway - 1)) == halfway))
+				return false;
+			output = rounding_barrier(static_cast<float>(sum));
+			return true;
+		}
+
+		[[nodiscard]] CCM_ALWAYS_INLINE bool try_normal_fma(double x, double y, double z, double & output) noexcept
+		{
+			using Bits = FPBits<double>;
+			using U	   = std::uint64_t;
+
+			const Bits a(x), b(y), c(z);
+			const int exp = a.get_exponent() + b.get_exponent();
+			const int gap = c.get_exponent() - exp;
+			if (CCM_UNLIKELY((!regular_exponents<512>(x, y, z) || static_cast<unsigned>(gap + 7) > 17U)))
+				return try_scaled_fma(x, y, z, output);
+
+			// Prescale both factors so the high word gives the truncated significand.
+			constexpr U one	   = U{1} << 52;
+			const int offset   = gap > 1 ? gap - 1 : 0;
+			const U ax		   = (a.uintval() << 11) | (U{1} << 63);
+			const U by		   = (b.get_mantissa() | one) << (9 - offset);
+			const auto product = types::multiword::mul2<U>(ax, by);
+			const U p		   = product[1] | static_cast<U>(product[0] != 0);
+			const U r		   = (c.get_mantissa() | one) << (8 + gap - offset);
+			const U flip	   = U{0} - ((a.uintval() ^ b.uintval()) >> 63);
+			const U minus	   = U{0} - (c.uintval() >> 63);
+			const U sum		   = ((p ^ flip) - flip) + ((r ^ minus) - minus);
+			// Cancellation can put a midpoint on the odd grid so we need the full product.
+			if (CCM_UNLIKELY(sum + (U{1} << 54) < (U{1} << 55)))
+				return false;
+			const int scale = exp + offset - 60;
+			output			= round_scaled(sum, scale);
+			return true;
+		}
+#endif
 	} // namespace fma_internal
 
 	// Quiet FMA adapted from LLVM libc/src/__support/FPUtil/generic/FMA.h.
@@ -681,7 +870,7 @@ namespace ccm::_internal::support::fp
 	}
 
 	template <typename T>
-	[[nodiscard]] constexpr std::enable_if_t<std::is_floating_point_v<T>, T> public_fma(T x, T y, T z)
+	[[nodiscard]] CCM_NEVER_INLINE constexpr std::enable_if_t<std::is_floating_point_v<T>, T> public_fma(T x, T y, T z)
 	{
 		if constexpr (std::is_same_v<T, float>)
 		{
@@ -697,81 +886,78 @@ namespace ccm::_internal::support::fp
 		}
 	}
 
-	template <typename T, bool HasConstexprBuiltinFma = builtin::has_constexpr_fma<T>>
-	struct dispatch_fma_constexpr_builtin
-	{
-		static constexpr T tonearest(T /*unused*/, T /*unused*/, T /*unused*/)
-		{
-			return T{};
-		}
-	};
-
 	template <typename T>
-	struct dispatch_fma_constexpr_builtin<T, true>
-	{
-		static constexpr T tonearest(T x, T y, T z)
-		{
-			return builtin::fma_ct(x, y, z);
-		}
-	};
-
-	template <typename T>
-	[[nodiscard]] constexpr std::enable_if_t<std::is_floating_point_v<T>, T> dispatch_fma(T x, T y, T z)
+	[[nodiscard]] CCM_ALWAYS_INLINE constexpr std::enable_if_t<std::is_floating_point_v<T>, T> dispatch_fma(T x, T y, T z)
 	{
 		if (is_constant_evaluated())
 		{
-			const T reference = public_fma(x, y, z);
-			if constexpr (builtin::has_constexpr_fma<T>)
-			{
-				if (fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST && builtin::can_fold(reference, x, y, z))
-				{
-					return dispatch_fma_constexpr_builtin<T>::tonearest(x, y, z);
-				}
-			}
-
-			return reference;
+			return public_fma(x, y, z);
 		}
 
-		if constexpr (builtin::runtime_builtin_fma_trusted<T>)
+		if constexpr (rt::has_native_fma<T>)
 		{
-			T fused{};
-			if constexpr (rt::SimdMath<T>::has_fma)
+			// Keep nonzero residuals normal even with DAZ or FTZ enabled.
+			constexpr unsigned radius = std::numeric_limits<T>::digits == 24 ? 32U : 128U;
+			if (CCM_LIKELY(regular_exponents<radius>(x, y, z)))
 			{
-				fused = round_in_current_mode<builtin::fma_rt<T>>(x, y, z);
+				return round_in_current_mode<rt::ScalarMath<T>::fmadd>(rt::scalar_input(x), rt::scalar_input(y), rt::scalar_input(z));
 			}
-			else
+#if defined(CCMATH_HAS_SCALAR_SSE2)
+			if (CCM_UNLIKELY((_mm_getcsr() & 0x8040U) != 0))
 			{
-				// The compiler may fold the builtin assuming round-to-nearest.
-				if (CCM_UNLIKELY(!fenv::rounding_mode_is_round_to_nearest()))
+				return public_fma(x, y, z);
+			}
+			if constexpr ((fenv::ccm_math_err_handling() & fenv::get_mode(fenv::ccm_math_err_mode::eErrnoExcept)) == 0)
+			{
+				// Hardware FMA can raise invalid before we check the result.
+				if (CCM_UNLIKELY(!FPBits<T>(x).is_finite() || !FPBits<T>(y).is_finite() || !FPBits<T>(z).is_finite()))
 				{
 					return public_fma(x, y, z);
 				}
-
-				fused = builtin::fma_rt(x, y, z);
 			}
+
+			const T fused = round_in_current_mode<rt::ScalarMath<T>::fmadd>(rt::scalar_input(x), rt::scalar_input(y), rt::scalar_input(z));
 
 			constexpr bool reports_errno = (fenv::ccm_math_err_handling() & fenv::get_mode(fenv::ccm_math_err_mode::eErrno)) != 0;
-			if constexpr (reports_errno || builtin::has_fma3)
+			const auto magnitude		 = FPBits<T>(fused).abs().uintval();
+			if (CCM_UNLIKELY(magnitude >= FPBits<T>::max_normal().uintval() || (reports_errno && magnitude <= FPBits<T>::min_normal().uintval())))
 			{
-				const auto magnitude = FPBits<T>(fused).abs().uintval();
-				if (CCM_UNLIKELY(magnitude >= FPBits<T>::max_normal().uintval() || (reports_errno && magnitude <= FPBits<T>::min_normal().uintval())))
-				{
-					return public_fma(x, y, z);
-				}
+				return public_fma(x, y, z);
 			}
 
-			return deterministic_result(fused, x, y, z);
+			return fused;
+#else
+			return public_fma(x, y, z);
+#endif
 		}
 		else
 		{
+#ifdef CCMATH_RUNTIME_FMA
+			if constexpr (rt::ScalarMath<T>::available && (fenv::ccm_math_err_handling() & fenv::get_mode(fenv::ccm_math_err_mode::eErrnoExcept)) != 0)
+			{
+				if (fma_internal::can_use_hardware_fma(x, y, z))
+				{
+					return round_in_current_mode<rt::ScalarMath<T>::fmadd>(rt::scalar_input(x), rt::scalar_input(y), rt::scalar_input(z));
+				}
+			}
+#endif
+#if (defined(CCMATH_HAS_SCALAR_SSE2) || defined(CCMATH_HAS_SCALAR_NEON64)) && !defined(CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY) &&                              \
+	defined(CCM_CONFIG_HAS_FENV) && !defined(CCM_MATH_HAS_NO_EXCEPT)
+			if constexpr (std::is_same_v<T, float> && !has_excess_precision<float>)
+			{
+				float result{};
+				if (CCM_LIKELY(fma_internal::try_normal_fmaf(x, y, z, result)))
+					return result;
+			}
+			else if constexpr (get_fp_type<T>() == FPType::eBinary64 && !has_excess_precision<double>)
+			{
+				double result{};
+				if (CCM_LIKELY(fma_internal::try_normal_fma(static_cast<double>(x), static_cast<double>(y), static_cast<double>(z), result)))
+					return static_cast<T>(result);
+			}
+#endif
 			return public_fma(x, y, z);
 		}
-	}
-
-	template <typename T>
-	[[nodiscard]] std::enable_if_t<std::is_floating_point_v<T>, T> dispatch_runtime_fma(T x, T y, T z) noexcept
-	{
-		return dispatch_fma(x, y, z);
 	}
 
 } // namespace ccm::_internal::support::fp

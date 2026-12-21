@@ -28,9 +28,20 @@ foreach(name IN ITEMS MIN_OPERAND_EXPONENT MIN_TERM_EXPONENT MAX_EXPONENT SPLIT_
     list(APPEND bounds "${CMAKE_MATCH_1}")
 endforeach()
 
-check_operations(circuit split "t1 = C * a;" "t2 = a - t1;" "hi = t1 + t2;" "return {hi, a - hi};")
+check_operations(source "rounded product" CONSECUTIVE
+    "dekker_product(double a, double b)"
+    "if (!support::is_constant_evaluated()) return support::fp::rounding_barrier(a*b);"
+    "return a*b;")
+check_operations(circuit "runtime sticky inexact"
+    "constexpr unsigned check = _MM_EXCEPT_INEXACT | _MM_MASK_INEXACT;"
+    "if ((_mm_getcsr() & (check | _MM_ROUND_MASK)) == check)"
+    "const int ex = exact_fma_ct_exponent(x);"
+    "const int ey = exact_fma_ct_exponent(y);"
+    "const int ez = exact_fma_ct_exponent(z);"
+    "if (exact_fma_ct_product_in_range(ex, ey) && exact_fma_ct_addend_in_range(ez)) { return fma_round_to_odd(x, y, z); }")
+check_operations(circuit split "t1 = dekker_product(C, a);" "t2 = a - t1;" "hi = t1 + t2;" "return {hi, a - hi};")
 check_operations(circuit dekker_mult
-    "split(a)" "split(b)" "hi = a * b;" "(as.hi * bs.hi) - hi"
+    "split(a)" "split(b)" "hi = dekker_product(a, b);" "(as.hi * bs.hi) - hi"
     "(as.hi * bs.lo) + t1" "(as.lo * bs.hi) + t2" "(as.lo * bs.lo) + t3")
 check_operations(circuit two_sum CONSECUTIVE
     "two_sum(double a, double b) { DoubleDouble sum{};"

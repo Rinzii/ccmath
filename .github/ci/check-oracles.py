@@ -22,6 +22,7 @@ def campaigns(no_builtin, coremath, cross_libm):
     add("mpfr-references")
     for name in (
         "small-correction",
+        "common-fma", "exact-fma",
     ):
         add("mpfr-" + name)
     add("mpfr-big-int")
