@@ -93,11 +93,6 @@ namespace ccm::_internal
 
 	} // namespace impl
 
-	constexpr float log_float(float num) noexcept
-	{
-		return impl::log_float_impl(num);
-	}
-
 } // namespace ccm::_internal
 
 /// \endcond

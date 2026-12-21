@@ -335,7 +335,7 @@ namespace ccm::_internal::gen::impl
 				case 0x4000'0000: // x = 2.0f
 					if (!pow_kernel_detail::uses_directed_constexpr_rounding() && (y >= -126.0F || is_integer(y)))
 					{
-						return _internal::exp2_float(y);
+						return _internal::impl::exp2_float_impl(y);
 					}
 
 					break;

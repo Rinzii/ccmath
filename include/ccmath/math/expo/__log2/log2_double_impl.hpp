@@ -88,7 +88,7 @@ namespace ccm::_internal
 			{
 				if (intX == 0 || intX >= Bits::exponent_mask)
 				{
-					return support::fp::log_exceptional_result(x);
+					return support::fp::log_exceptional_result<true>(x);
 				}
 
 				// x is subnormal, normalize it.
@@ -134,11 +134,6 @@ namespace ccm::_internal
 			return lowPart + remSqr * polynomialTerm + highPart;
 		}
 	} // namespace impl
-
-	constexpr double log2_double(double num) noexcept
-	{
-		return impl::log2_double_impl(num);
-	}
 
 } // namespace ccm::_internal
 

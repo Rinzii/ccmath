@@ -10,57 +10,52 @@
 
 #pragma once
 
-#include "../__exp/kernel.hpp"
-#include "expm1_impl.hpp"
+#include "../../../__internal/math/expo/exp_double_impl.hpp"
+#include "../../../__internal/math/expo/exp_float_impl.hpp"
+#include "../../../__internal/math/expo/extended.hpp"
+#include "../../../__internal/support/is_constant_evaluated.hpp"
 
+#include <limits>
 #include <type_traits>
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::gen
 {
 
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	// The hyperbolic functions still need full precision internally when deterministic expm1 returns a binary64 result.
+	template <typename T, bool Intermediate = false>
 	constexpr T expm1_gen(T num) noexcept
 	{
 		if constexpr (std::is_same_v<T, float>)
 		{
-			return _internal::expm1_float(num);
+			return _internal::impl::expm1_float_impl(num);
 		}
 		else if constexpr (std::is_same_v<T, double>)
 		{
-			return _internal::expm1_double(num);
+			return _internal::impl::expm1_double_impl(num);
+		}
+		else if constexpr (std::numeric_limits<T>::digits > std::numeric_limits<double>::digits)
+		{
+#if defined(CCM_CONFIG_DETERMINISTIC)
+			// The result just above -1 depends on the destination precision under upward and toward-zero rounding.
+			if (!Intermediate && !support::is_constant_evaluated())
+			{
+				// Check for overflow before narrowing so we still report ERANGE.
+				if (support::fp::FPBits<T>(num).is_finite())
+				{
+					if (num >= T(1024))
+						return static_cast<T>(support::fp::overflow_result<double>());
+					if (num <= -T(1024))
+						return static_cast<T>(_internal::impl::expm1_large_negative<double>());
+				}
+				return static_cast<T>(_internal::impl::expm1_double_impl(static_cast<double>(num)));
+			}
+#endif
+			return _internal::impl::extended::exponential<_internal::impl::extended::Exponential::minus_one>(num);
 		}
 		else
 		{
-			if constexpr (std::numeric_limits<T>::max_exponent > std::numeric_limits<double>::max_exponent)
-			{
-				if (support::is_constant_evaluated() && support::fp::FPBits<T>(num).is_finite())
-				{
-					if (num > T(700))
-					{
-						return exp_wide_range(num);
-					}
-
-					if (num < T(-64))
-					{
-						if (num >= -T(std::numeric_limits<T>::digits))
-						{
-							return exp_wide_range(num) - T(1);
-						}
-
-						const int mode = support::fenv::constant_eval_rounding_mode();
-						return mode == CCM_FE_UPWARD || mode == CCM_FE_TOWARDZERO ? -T(1) + std::numeric_limits<T>::epsilon() / T(2) : -T(1);
-					}
-
-					if (support::fp::FPBits<T>(num).abs().get_val() <= std::numeric_limits<double>::min())
-					{
-						(void)support::fp::constant_inexact_subnormal(num);
-						return num;
-					}
-				}
-			}
-
-			return _internal::expm1_long_double(num);
+			return static_cast<T>(_internal::impl::expm1_double_impl(static_cast<double>(num)));
 		}
 	}
 

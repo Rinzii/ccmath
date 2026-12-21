@@ -207,14 +207,6 @@ namespace ccm::_internal::support::fp
 	}
 
 	template <typename T>
-	[[nodiscard]] constexpr T log_domain_error(T default_nan) noexcept
-	{
-		fenv::set_errno_if_required(EDOM);
-		fenv::raise_except_if_required(CCM_FE_INVALID);
-		return deterministic_math ? FPBits<T>::quiet_nan(types::Sign::NEG).get_val() : default_nan;
-	}
-
-	template <typename T>
 	[[nodiscard]] constexpr T domain_error(T default_nan, types::Sign deterministic_sign = types::Sign::NEG) noexcept
 	{
 		fenv::set_errno_if_required(EDOM);

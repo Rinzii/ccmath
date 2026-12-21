@@ -37,7 +37,7 @@ namespace ccm::_internal
 			constexpr auto min_normal = Bits::min_normal().uintval();
 			auto intX				  = support::bit_cast<std::uint32_t>(x);
 
-			// log2(1) handled in public log2(). Keep impl path consistent for direct calls.
+			// Return positive zero even in downward rounding mode.
 			if (CCM_UNLIKELY(intX == 0x3f800000))
 			{
 				return 0.0F;
@@ -45,12 +45,9 @@ namespace ccm::_internal
 
 			if (CCM_UNLIKELY(intX - min_normal >= Bits::exponent_mask - min_normal))
 			{
-				// TODO: Maybe handle division by zero here?
-
-				// If x is NaN, return NaN
 				if (intX == 0 || intX >= Bits::exponent_mask)
 				{
-					return support::fp::log_exceptional_result(x);
+					return support::fp::log_exceptional_result<true>(x);
 				}
 
 				// If x is subnormal, normalize it
@@ -85,11 +82,6 @@ namespace ccm::_internal
 			return static_cast<float>(result);
 		}
 	} // namespace impl
-
-	constexpr float log2_float(float num) noexcept
-	{
-		return impl::log2_float_impl(num);
-	}
 
 } // namespace ccm::_internal
 

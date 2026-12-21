@@ -78,7 +78,7 @@ namespace ccm::_internal::support::helpers
 
 		constexpr double exp10_double_impl(double exp) noexcept
 		{
-			return _internal::exp2_double(exp * LOG2_10);
+			return _internal::impl::exp2_double_impl(exp * LOG2_10);
 		}
 
 		constexpr double exp10_double_double_impl(double exp) noexcept
@@ -98,10 +98,10 @@ namespace ccm::_internal::support::helpers
 			// / FE_UNDERFLOW and sets errno at the float boundary rather than the double one.
 			if (t >= 128.0 || t < -149.0)
 			{
-				return _internal::exp2_float(static_cast<float>(t));
+				return _internal::impl::exp2_float_impl(static_cast<float>(t));
 			}
 
-			return static_cast<float>(_internal::exp2_double(t));
+			return static_cast<float>(_internal::impl::exp2_double_impl(t));
 		}
 	} // namespace impl
 
