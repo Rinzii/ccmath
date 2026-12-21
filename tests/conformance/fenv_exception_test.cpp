@@ -437,6 +437,64 @@ TEST(CcmathFenvExceptionTests, RangeErrorsRaiseOverflowOrUnderflowLikeStd)
 		FE_UNDERFLOW);
 }
 
+#if defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80) || defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
+TEST(CcmathFenvExceptionTests, ExtendedSubnormalPowers)
+{
+	constexpr int mask = FE_UNDERFLOW | FE_INEXACT | FE_INVALID | FE_OVERFLOW;
+	const auto check   = [](long double x, long double y, int flags)
+	{
+		ccm::test::ExpectFenvFlags(
+			[x, y]
+			{
+				consume(ccm::_internal::gen::pow_gen(runtime_value(x), runtime_value(y)));
+			},
+			flags,
+			mask);
+	};
+
+	check(0x3p-8200L, 2.0L, 0);
+	check(-0x3p-5464L, 3.0L, 0);
+	check(0x9p-10928L, 1.5L, 0);
+	check(0x1p-16384L, 0x1.fff8p-1L, 0);
+	check(std::nextafter(0x3p-8200L, 1.0L), 2.0L, FE_UNDERFLOW | FE_INEXACT);
+	check(std::nextafter(0x9p-10928L, 0.0L), 1.5L, FE_UNDERFLOW | FE_INEXACT);
+}
+
+TEST(CcmathFenvExceptionTests, ExtendedExponentialUnderflow)
+{
+	constexpr int mask = FE_UNDERFLOW | FE_INEXACT;
+	for (long double x : {-16383.0L, -16382.0L, 1200.0L})
+	{
+		ccm::test::ExpectFenvFlags(
+			[x]
+			{
+				consume(ccm::_internal::gen::exp2_gen(runtime_value(x)));
+			},
+			0,
+			mask);
+	}
+
+	for (long double x : {-16382.03125L, -16382.0625L, -16382.25L, -16383.5L})
+	{
+		ccm::test::ExpectFenvFlags(
+			[x]
+			{
+				consume(ccm::_internal::gen::exp2_gen(runtime_value(x)));
+			},
+			mask,
+			mask);
+	}
+
+	ccm::test::ExpectFenvFlags(
+		[]
+		{
+			consume(ccm::_internal::gen::exp_gen(runtime_value(-0xb.16cc3dab98e5cc1p+10L)));
+		},
+		mask,
+		mask);
+}
+#endif
+
 TEST(CcmathFenvExceptionTests, ExactNonExceptionalCallsDoNotRaiseFlags)
 {
 	ccm::test::ExpectFenvFlags(

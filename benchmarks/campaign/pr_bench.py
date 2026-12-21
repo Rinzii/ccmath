@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+from environment import host_info, sha256, write_json
 from pr_functions import changed_functions
 from pr_measure import measure
 
@@ -51,6 +52,12 @@ def plan(main, pr):
 
     base, base_rows = selection(main, base_sha, base_names, fallback)
     candidate, pr_rows = selection(pr, pr_sha, pr_names, fallback)
+    retired = [name for name in base["cases"] if name not in pr_rows and base_rows[name]["symbol"] in candidate["symbols"]]
+    if retired:
+        base["retired"] = retired
+        base["cases"] = sorted(base_rows.keys() - set(retired))
+        base["symbols"] = sorted({base_rows[name]["symbol"] for name in base["cases"]})
+
     for name in base_rows.keys() & pr_rows.keys():
         for field in ("symbol", "ccm", "inputs", "outputs", "domains", "channels"):
             if base_rows[name][field] != pr_rows[name][field]:
@@ -84,7 +91,7 @@ def comparison_side(side):
     return selection(Path(side["source"]), side["revision"], retained, Path(side["families"]))[0]
 
 
-def compare(planned, directory):
+def compare(planned, directory, *, evidence=None, stabilize=False):
     if not planned or not any(math_symbols(side["symbols"] + side["unmeasured"]) for side in planned.values()):
         return "No public function benchmarks were affected.\n"
 
@@ -93,9 +100,28 @@ def compare(planned, directory):
     base_binary = build(main, directory / "main")
     pr_binary = build(pr, directory / "pr")
     if base_binary or pr_binary:
-        report = measure(base_binary, pr_binary, set(main["symbols"]), set(pr["symbols"]))
+        if stabilize:
+            from stability import stable_host
+
+            host = stable_host(None)
+        elif evidence is not None:
+            host = host_info(None)
+
+        report = measure(base_binary, pr_binary, set(main["symbols"]), set(pr["symbols"]), evidence=evidence)
+        if evidence is not None:
+            builds = {}
+            for side, binary, config in (("main", base_binary, main), ("pr", pr_binary, pr)):
+                if binary:
+                    commands = json.loads((directory / side / "compile_commands.json").read_bytes())
+                    builds[side] = {"revision": config["revision"], "binary_sha256": sha256(binary), "compilation": commands}
+
+            write_json(evidence / "environment.json", {"host": host, "builds": builds})
     else:
         report = "No timings are available for the selected functions.\n"
+
+    if main.get("retired"):
+        report += "\nRetired workloads excluded from comparison\n\n"
+        report += "".join(f"- {name}\n" for name in main["retired"])
 
     unmeasured = sorted(set(main["unmeasured"]) | set(pr["unmeasured"]))
     if unmeasured:
@@ -104,7 +130,7 @@ def compare(planned, directory):
             sides = ", ".join(label for label, side in (("main", main), ("PR", pr)) if symbol in side["unmeasured"])
             report += f"- `{symbol}` ({sides})\n"
 
-    return report + f"\nMain {main['revision'][:12]}, PR merge {pr['revision'][:12]}.\n"
+    return report + f"\nBase {main['revision'][:12]}, candidate {pr['revision'][:12]}.\n"
 
 
 def main():
@@ -117,12 +143,14 @@ def main():
     run.add_argument("plan", type=Path)
     run.add_argument("build_directory", type=Path)
     run.add_argument("summary", type=Path)
+    run.add_argument("--evidence", type=Path)
+    run.add_argument("--stabilize", action="store_true")
     args = parser.parse_args()
 
     if args.command == "select":
         print(json.dumps(plan(args.main_tree, args.pr_tree)))
     else:
-        report = compare(json.loads(args.plan.read_text()), args.build_directory)
+        report = compare(json.loads(args.plan.read_text()), args.build_directory, evidence=args.evidence, stabilize=args.stabilize)
         with args.summary.open("a", encoding="utf-8") as summary:
             summary.write(report)
 

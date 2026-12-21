@@ -1,15 +1,14 @@
 import argparse
-import base64
 import hashlib
 import json
 from collections import Counter
 from itertools import groupby
 from pathlib import Path
 from textwrap import fill
-import zlib
 
 import gmpy2
 
+from accuracy import reference_description, typed_reference
 from accuracy_math import evaluate_with
 from accuracy_types import BinaryFormat, wire_format
 
@@ -44,6 +43,11 @@ MPFR_OPERATIONS = {
     "acos", "acosh", "asin", "asinh", "atan", "atan2", "atanh", "cbrt", "copysign", "cos",
     "cosh", "exp", "exp2", "expm1", "floor", "fmod", "hypot", "log", "log10", "log1p", "log2",
     "pow", "sin", "sinh", "sqrt", "tan", "tanh", "trunc",
+}
+TARGET_OPERATIONS = {
+    "abs", "ceil", "fdim", "fma", "fmax", "fmin", "frexp", "hypot3", "ldexp", "lerp", "logb", "modf",
+    "nearbyint", "nextafter", "nextdown", "nexttoward", "nextup", "remainder", "remquo", "rint", "round",
+    "scalbln", "scalbn",
 }
 
 
@@ -152,12 +156,14 @@ def provider_order(name):
     return name != GENERIC, LABELS.get(name, name), name
 
 
-def eligible(row, profile):
+def eligible(row, profile, *, suite=False, all_profiles=False):
     sample = row["workload"].rsplit("_", 1)[-1]
     floats = {"f32", "f64", "ld"}
-    return (sample in SAMPLES and (profile is None or sample == profile)
-            and row["operation"] in MPFR_OPERATIONS
-            and set(row["input_types"]) <= floats | {"i32"}
+    operations = MPFR_OPERATIONS | TARGET_OPERATIONS | {"gamma", "lgamma"} if suite else MPFR_OPERATIONS
+    measured = sample in SAMPLES or (suite and (all_profiles or sample in ("holdout", "transition", "stratified")))
+    return (measured and (profile is None or sample == profile)
+            and row["operation"] in operations
+            and set(row["input_types"]) <= floats | ({"i32", "long"} if suite else {"i32"})
             and bool(set(row["output_types"]) & floats))
 
 
@@ -195,7 +201,7 @@ def mpfr_reference(operation, inputs, planes, output):
     return words, dict(precision_counts)
 
 
-def analyze(dump, profile=None):
+def analyze(dump, profile=None, *, suite=False, all_profiles=False):
     directory = dump.resolve()
     manifest_bytes = (directory / "manifest.json").read_bytes()
     manifest = json.loads(manifest_bytes)
@@ -209,7 +215,7 @@ def analyze(dump, profile=None):
         workload = dataset["workload"]
         sample = workload.rsplit("_", 1)[-1]
         symbol = dataset["symbol"]
-        if not eligible(dataset, profile):
+        if not eligible(dataset, profile, suite=suite, all_profiles=all_profiles):
             continue
 
         precision = dataset["precision"]
@@ -221,10 +227,10 @@ def analyze(dump, profile=None):
         input_types = dataset["input_types"]
         output_types = dataset["output_types"]
         output_planes = dataset["output_planes"]
-        if GENERIC not in output_planes:
+        if not suite and GENERIC not in output_planes:
             continue
 
-        names = sorted(output_planes.keys() - EXCLUDED, key=provider_order)
+        names = sorted(output_planes if suite else output_planes.keys() - EXCLUDED, key=provider_order)
         if count < 1 or not names or len(input_types) != dataset["arity"]:
             raise ValueError(f"invalid dataset: {precision}/{workload}")
 
@@ -233,6 +239,12 @@ def analyze(dump, profile=None):
 
         inputs = [wire_format(name, manifest) for name in input_types]
         input_planes, input_hash = read_planes(directory, dataset["inputs"], inputs, count)
+        outputs = [wire_format(name, manifest) for name in output_types]
+        operation = dataset["operation"]
+        channels = None
+        if operation in TARGET_OPERATIONS:
+            channels, _ = typed_reference(operation, input_planes, inputs, outputs, {})
+
         for index, (channel, output_type) in enumerate(zip(dataset["channels"], output_types, strict=True)):
             context = {
                 "function": symbol, "operation": dataset["operation"], "precision": precision,
@@ -241,7 +253,7 @@ def analyze(dump, profile=None):
                 "output_type": output_type, "channel": channel, "count": count,
             }
 
-            fmt = wire_format(output_type, manifest)
+            fmt = outputs[index]
             if not isinstance(fmt, BinaryFormat):
                 skipped_channels.append(context)
                 continue
@@ -260,11 +272,16 @@ def analyze(dump, profile=None):
 
                 providers.append(provider)
 
-            reference_words, precision_counts = mpfr_reference(context["operation"], inputs, input_planes, fmt)
+            if channels is None:
+                reference_words, precision_counts = mpfr_reference(operation, inputs, input_planes, fmt)
+                reference = {"certified_inputs_by_mpfr_precision": precision_counts}
+            else:
+                reference_words = channels[index]
+                reference = {"evaluation": reference_description(operation, inputs, outputs)}
+
             reference_output = prepare_output(fmt, reference_words)
             reference_bytes = b"".join(word.to_bytes(fmt.size, "little") for word in reference_words)
-            context["reference"] = {"output_sha256": hashlib.sha256(reference_bytes).hexdigest(),
-                                    "certified_inputs_by_mpfr_precision": precision_counts}
+            context["reference"] = {"output_sha256": hashlib.sha256(reference_bytes).hexdigest(), **reference}
             pairs = [{"left": "mpfr", "right": name,
                       **measure_pair(reference_output, output[name], input_planes, inputs, fmt)}
                      for name in names]
@@ -285,7 +302,8 @@ def analyze(dump, profile=None):
             "version": gmpy2.mpfr_version(),
             "binding": f"gmpy2 {gmpy2.version()}",
             "rounding": "IEEE round-to-nearest, ties to even, with subnormals",
-            "verification": "Directed MPFR bounds agree after rounding to the registered output format",
+            "verification": ("Per-channel target-format evaluation or matching directed MPFR bounds" if suite else
+                             "Directed MPFR bounds agree after rounding to the registered output format"),
         },
     }
 
@@ -436,10 +454,10 @@ def render(report, output):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Measure ULP differences from a directed MPFR reference on Bencher")
+    parser = argparse.ArgumentParser(description="Compare a benchmark dump with directed MPFR bounds.")
     parser.add_argument("dump", nargs="?", type=Path)
     parser.add_argument("--profile", choices=tuple(SAMPLES))
-    parser.add_argument("--bencher-output", type=Path)
+    parser.add_argument("--output", type=Path)
     parser.add_argument("--eligible", type=Path)
     args = parser.parse_args()
     if args.eligible:
@@ -448,18 +466,11 @@ def main():
             raise ValueError("The benchmark registration cases must be a list")
         print("true" if any(row["variant"] == GENERIC and eligible(row, args.profile) for row in cases) else "false")
         return 0
-    if args.dump is None or args.bencher_output is None:
-        parser.error("Specify a benchmark dump and --bencher-output")
+    if args.dump is None or args.output is None:
+        parser.error("Specify a benchmark dump and --output")
 
     report = analyze(args.dump, profile=args.profile)
-    counts = {}
-    for case in report["cases"]:
-        name = f"accuracy/{case['sample_class']}/{case['workload']}/{case['channel']}"
-        counts[name] = [{"measures": {"input-count": {"value": case["count"]}}}]
-
-    args.bencher_output.write_text(json.dumps(counts))
-    packed = zlib.compress(json.dumps(report, separators=(",", ":")).encode(), level=9)
-    print("CCMath accuracy: " + base64.b64encode(packed).decode())
+    args.output.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

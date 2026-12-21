@@ -4,3 +4,17 @@
       content="default-src 'self'; connect-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'">
 {{ super() }}
 {% endblock %}
+{% block extrahead %}
+{{ super() }}
+{% if pagename in ("index", "benchmarks") %}
+<script defer src="{{ pathto('_static/bench-display.js', 1) }}"></script>
+{% endif %}
+{% if pagename == "index" %}
+<script type="application/json" id="benchmark-snapshot">{{ benchmark_snapshot | tojson }}</script>
+<script defer src="{{ pathto('_static/ccmath-benchmarks.js', 1) }}"></script>
+{% elif pagename == "benchmarks" %}
+<link rel="stylesheet" href="{{ pathto('_static/benchmark-explorer.css', 1) }}">
+<script type="application/json" id="benchmark-catalog">{{ benchmark_catalog | tojson }}</script>
+<script defer src="{{ pathto('_static/benchmark-explorer.js', 1) }}"></script>
+{% endif %}
+{% endblock %}

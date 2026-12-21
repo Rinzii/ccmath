@@ -10,10 +10,9 @@
 
 #pragma once
 
-#include "../../../__internal/math/policy/type_split.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
 #include "builtin.hpp"
-#include "expm1_impl.hpp"
+#include "kernel.hpp"
 
 #include <type_traits>
 
@@ -37,11 +36,7 @@ namespace ccm::_internal::rt
 		}
 		else
 		{
-			const auto scalar = [](T value)
-			{
-				return detail::dispatch_float_double(value, _internal::expm1_float, _internal::expm1_double);
-			};
-			return scalar(num);
+			return gen::expm1_gen(num);
 		}
 	}
 

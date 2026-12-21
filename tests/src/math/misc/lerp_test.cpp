@@ -23,6 +23,49 @@ TEST(CcmathBasicTests, LerpStaticAssert)
 	static_assert(ccm::lerp(1, 2, 0.5) == 1.5, "lerp has failed testing that it is static_assert-able!");
 	static_assert(std::is_same_v<decltype(ccm::lerp(1.0F, 2, 0.5F)), double>);
 	static_assert(ccm::lerp(16777216.0F, 16777218, 0.5F) == 16777217.0);
+	static_assert(ccm::lerp(0, 3, 2) == 6);
+	static_assert(ccm::lerp(1, -2, 1.0 / 3) == 0x1p-54);
+	static_assert(ccm::lerp(2.0, 2.0, std::numeric_limits<double>::infinity()) == 2);
+}
+
+TEST(CcmathBasicTests, LerpCancellation)
+{
+	const auto check = [](auto one)
+	{
+		using T			 = decltype(one);
+		using Limits	 = std::numeric_limits<T>;
+		const T third	 = one / 3;
+		const T expected = Limits::epsilon() / (Limits::digits % 2 == 0 ? -4 : 4);
+		EXPECT_EQ(ccm::lerp(one, -2 * one, third), expected);
+		EXPECT_EQ(ccm::lerp(-Limits::max(), Limits::max(), one / 2), 0);
+		EXPECT_EQ(ccm::lerp(-Limits::max(), Limits::max(), one), Limits::max());
+		EXPECT_EQ(ccm::lerp(-Limits::max(), one, 0 * one), -Limits::max());
+		EXPECT_EQ(ccm::lerp(-Limits::max(), one, one), one);
+		EXPECT_EQ(ccm::lerp(one, 3 * one, -one / 2), 0);
+		EXPECT_EQ(ccm::lerp(0 * one, one, Limits::infinity()), Limits::infinity());
+		EXPECT_EQ(ccm::lerp(one, 0 * one, Limits::infinity()), -Limits::infinity());
+	};
+
+	check(1.0F);
+	check(1.0);
+	check(1.0L);
+
+	EXPECT_EQ(ccm::lerp(-0x1.c4f0dap+85F, -0x1.0e7b04p+103F, 0x1.becfc8p-2F), -0x1.d816dap+101F);
+	EXPECT_EQ(ccm::lerp(0x1.f9e5f4p+82F, -0x1.81c876p+122F, 0x1.4fb4eap-40F), 0x1.c98c96p+50F);
+	EXPECT_EQ(ccm::lerp(0x1.4b5148p+41F, 0x1.558302p+64F, 0.5F), 0x1.558304p+63F);
+	EXPECT_EQ(ccm::lerp(0x1.d8ed7ep+79F, 0x1.d8ed7cp+79F, -0x1.93a068p+30F), 0x1.975242p+86F);
+}
+
+TEST(CcmathBasicTests, LerpIntegralEndpoints)
+{
+	using Limits = std::numeric_limits<double>;
+	EXPECT_EQ(ccm::lerp(-2147483647 - 1, 2147483647U, 0.5), -0.5);
+	EXPECT_EQ(ccm::lerp(0, -1, 0), 0);
+	EXPECT_EQ(ccm::lerp(-1, 0, 1), 0);
+	EXPECT_EQ(ccm::lerp(4, 4, Limits::infinity()), 4);
+	EXPECT_EQ(ccm::lerp(4, -4, Limits::infinity()), -Limits::infinity());
+	EXPECT_TRUE(std::isnan(ccm::lerp(1, 1, Limits::quiet_NaN())));
+	EXPECT_EQ(ccm::lerp(1LL << 60, 1LL, 0x1.fffffffffffffp-1), 129);
 }
 
 TEST(CcmathBasicTests, LerpFloat)

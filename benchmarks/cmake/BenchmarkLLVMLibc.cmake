@@ -32,24 +32,24 @@ endif ()
 
 enable_language(C)
 include(ExternalProject)
+set(CCMATH_BENCH_LLVM_LIBC_REVISION "20.1.2-0ubuntu1~24.04.3" CACHE INTERNAL "LLVM libc package version")
+set(CCMATH_BENCH_LLVM_LIBC_ARCHIVE_SHA256 "${llvm_libc_sha256}" CACHE INTERNAL "LLVM libc binary package digest")
 get_filename_component(llvm_libc_linker_directory "${CCM_BENCH_LLD}" DIRECTORY)
 set(llvm_libc_prefix "${CMAKE_CURRENT_BINARY_DIR}/libms/llvm_libc")
 set(llvm_libc_directory "${llvm_libc_prefix}/lib")
 set(CCM_BENCH_LLVM_LIBC_BUILT_PATH "${llvm_libc_directory}/libccm_bench_llvm_libc.so")
 
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
-get_filename_component(llvm_libc_registry "${CMAKE_CURRENT_LIST_DIR}/../src/standard" ABSOLUTE)
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${llvm_libc_registry}/registry.py")
-execute_process(
-    COMMAND "${Python3_EXECUTABLE}" -B -c "from registry import CCMATH_PATH_ARITIES; print(';'.join(CCMATH_PATH_ARITIES))"
-    WORKING_DIRECTORY "${llvm_libc_registry}"
-    OUTPUT_VARIABLE llvm_libc_operations
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-    COMMAND_ERROR_IS_FATAL ANY)
+set(llvm_libc_all_precisions ceil copysign fabs fdim floor fmax fmin fmod frexp ilogb ldexp logb modf
+    nan nearbyint nextafter nextdown nexttoward nextup remainder remquo rint round scalbln scalbn sqrt trunc)
+set(llvm_libc_symbols acosf asinf atanf)
+foreach (op IN LISTS llvm_libc_all_precisions)
+    list(APPEND llvm_libc_symbols "${op}" "${op}f" "${op}l")
+endforeach ()
 
-set(llvm_libc_symbols ${llvm_libc_operations})
-list(TRANSFORM llvm_libc_operations APPEND f)
-list(APPEND llvm_libc_symbols ${llvm_libc_operations} copysignl floorl fmodl logbl sqrtl truncl)
+foreach (op IN ITEMS atan2 cbrt cos exp exp2 expm1 fma hypot log log10 log1p log2 pow sin tan)
+    list(APPEND llvm_libc_symbols "${op}" "${op}f")
+endforeach ()
+
 set(llvm_libc_exports)
 foreach (symbol IN LISTS llvm_libc_symbols)
     list(APPEND llvm_libc_exports "-Wl,-u,${symbol},--defsym,ccm_llvm_${symbol}=${symbol}")
@@ -57,8 +57,8 @@ endforeach ()
 
 ExternalProject_Add(ccm_bench_llvm_libc
     PREFIX "${llvm_libc_prefix}"
-    URL "${llvm_libc_archive}/pool/universe/l/llvm-toolchain-20/libllvmlibc-20-dev_20.1.2-0ubuntu1~24.04.3_${llvm_libc_arch}.deb"
-    URL_HASH "SHA256=${llvm_libc_sha256}"
+    URL "${llvm_libc_archive}/pool/universe/l/llvm-toolchain-20/libllvmlibc-20-dev_${CCMATH_BENCH_LLVM_LIBC_REVISION}_${llvm_libc_arch}.deb"
+    URL_HASH "SHA256=${CCMATH_BENCH_LLVM_LIBC_ARCHIVE_SHA256}"
     DOWNLOAD_NO_EXTRACT TRUE
     CONFIGURE_COMMAND ""
     BUILD_COMMAND "${CMAKE_COMMAND}" -E tar xf <DOWNLOADED_FILE>

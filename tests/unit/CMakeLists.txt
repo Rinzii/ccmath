@@ -58,6 +58,7 @@ ccmath_add_suite(simple abs-nonstandard-extensions OWN_MAIN
 
 set(constexpr_math_sources
         ../src/math/constexpr_smoke_test.cpp
+        ../src/math/extended_precision_test.cpp
         ../src/math/constexpr_errno_test.cpp
         ../src/math/errno_arithmetic_test.cpp
         ../src/math/errno_transcendentals_test.cpp)

@@ -44,21 +44,7 @@ namespace ccm
 			return _internal::rt::acos_rt(num);
 		}
 
-		T reference{};
-		if constexpr (std::is_same_v<T, float>)
-		{
-			reference = _internal::impl::acos_float(num);
-		}
-		else if constexpr (std::is_same_v<T, double>)
-		{
-			reference = _internal::impl::acos_double(num);
-		}
-		else
-		{
-			// Check the original argument before narrowing can round it to an endpoint.
-			reference = _internal::impl::asin_acos_long_double<_internal::impl::acos_double>(num);
-		}
-
+		const T reference = _internal::impl::acos_impl(num);
 		if constexpr (_internal::builtin::has_constexpr_acos<T>)
 		{
 			if (_internal::builtin::can_fold(reference, num))

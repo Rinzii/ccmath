@@ -31,6 +31,7 @@ def campaigns(no_builtin, coremath, cross_libm):
     for target, log_name in (("mpfr-fma", "mpfr-fma-double"), ("mpfr-fmaf", "mpfr-fmaf")):
         add(target, f"--mode=quick --path=public_default,software_fallback,quiet_generic --rounding-modes=all --log-output={log_name}.json")
     add("mpfr-powl", "--mode=quick --json-output=mpfr-powl.json")
+    add("mpfr-extended")
     add("powl-characterization", "--json-output=powl-platform.json")
     add("pow-search-smoke", "--mode=near-one --count=256 --path=public_default", target="pow-search")
     if cross_libm:

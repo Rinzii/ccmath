@@ -4,6 +4,50 @@ CCMath documentation
 CCMath is a header-only math library for C++17 and later. Its functions follow
 the naming of ``<cmath>`` and live in the ``ccm`` namespace.
 
+Benchmarks
+----------
+
+.. raw:: html
+
+   <div id="benchmark-view" hidden>
+     <p class="bench-host" role="status"></p>
+     <div class="bench-settings">
+       <label>Build<select id="bench-build"></select></label>
+       <label>Type<select id="bench-type"></select></label>
+       <label>Measurement<select id="bench-metric"></select></label>
+       <label>Inputs<select id="bench-input"></select></label>
+       <label>Group<select id="bench-functions"></select></label>
+     </div>
+     <div id="bench-results">
+       <fieldset class="bench-libraries">
+         <legend class="visually-hidden">Compare libraries</legend>
+       </fieldset>
+       <div class="bench-axis">
+         <div class="bench-scale" aria-live="polite"></div>
+         <label>Function<select id="bench-inspect"></select></label>
+         <label><input type="checkbox" id="bench-scale-by-function" checked>Scale each function separately</label>
+       </div>
+       <div class="bench-chart" tabindex="0" role="group" aria-label="Function comparison. Use the arrow keys to inspect a function."></div>
+       <div class="bench-key">
+         <span class="bench-faster">+ faster</span>
+         <span class="bench-slower">− slower</span>
+         <span class="bench-reference"></span>
+         Shading means the paired 95% interval excludes 0%.
+       </div>
+       <div class="bench-values" aria-live="polite" aria-atomic="true"></div>
+       <a id="bench-open" href="benchmarks.html">Open benchmark explorer</a>
+       <details class="bench-details">
+         <summary>Measurements and accuracy</summary>
+         <p class="bench-method"></p>
+         <div class="bench-table" role="region" aria-label="Detailed comparison" tabindex="0"></div>
+         <p class="bench-build-info"></p>
+       </details>
+     </div>
+   </div>
+
+`Full report (PDF) <ccmath-benchmarks.pdf>`_ |
+`Methodology <https://github.com/Rinzii/ccmath/tree/main/benchmarks>`_
+
 .. _install:
 
 Installation
@@ -137,6 +181,7 @@ on the library itself, start with the :doc:`developer guide <developer/index>`.
    :maxdepth: 1
 
    api
+   Benchmark explorer <benchmarks>
    Accuracy <accuracy>
    deterministic
    Examples <gallery/index>

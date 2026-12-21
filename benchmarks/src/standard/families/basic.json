@@ -183,10 +183,10 @@
     "edge_rows": [[0,1,"-0"],["-0",2,"-0"],[1,0,"-0"],["inf",0,1],["inf",2,"-inf"],["max",2,"-inf"],[1.0000001192092896,0.9999998807907104,-1],["denorm_min",2,0]]
   },
   {
-    "name": "fma_integer",
+    "name": "fma_i32",
     "symbol": "ccm::fma",
     "inputs": ["i32","i32","i32"],
-    "outputs": ["i32"],
+    "outputs": ["f64"],
     "domains": ["bounded_int","bounded_int","bounded_int"],
     "ccm": "r0 = ccm::fma(x, y, z);",
     "oracle": "fma",
@@ -211,8 +211,17 @@
     "domains": ["signed","positive"],
     "ccm": "r0 = ccm::fmod(x, y);",
     "oracle": "fmod",
-    "edge_rows": [[0,-2],["-0",2],[1,2],[3,2],[5,2],[-3,2],[3,-2],[-16,2],[17,2],[19,2],["denorm_min",2],["max","inf"],["inf",2],[1,0],["nan",1],[1,"nan"]],
-    "unavailable_overloads": [{"signature": "fmod(float, double)","reason": "The two-parameter template declares both function parameters as T, so a mixed call cannot deduce U."}]
+    "edge_rows": [[0,-2],["-0",2],[1,2],[3,2],[5,2],[-3,2],[3,-2],[-16,2],[17,2],[19,2],["denorm_min",2],["max","inf"],["inf",2],[1,0],["nan",1],[1,"nan"]]
+  },
+  {
+    "name": "fmod_mixed",
+    "symbol": "ccm::fmod",
+    "inputs": ["f32","f64"],
+    "outputs": ["f64"],
+    "domains": ["signed","positive"],
+    "ccm": "r0 = ccm::fmod(x, y);",
+    "oracle": "fmod",
+    "edge_rows": [[0,2],[-3,2],[5,-3],["-0",2],[1,0]]
   },
   {
     "name": "fmodf",
@@ -289,13 +298,22 @@
   {
     "name": "min_mixed",
     "symbol": "ccm::min",
-    "unavailable_overloads": [{"signature": "double min(int, double)","reason": "The mixed overload returns its first operand's type. min(2, 1.5) returns the integer 1."}],
     "inputs": ["f64","f32"],
     "outputs": ["f64"],
     "domains": ["signed","signed"],
     "ccm": "r0 = ccm::min(x, y);",
     "oracle": "fmin",
     "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
+  },
+  {
+    "name": "min_i32_f64",
+    "symbol": "ccm::min",
+    "inputs": ["i32","f64"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int","signed"],
+    "ccm": "r0 = ccm::min(x, y);",
+    "oracle": "fmin",
+    "edge_rows": [[2,1.5],[0,"-0"],[-1,3],[0,"nan"]]
   },
   {
     "name": "min_integer",
@@ -316,8 +334,17 @@
     "domains": ["signed","signed"],
     "ccm": "r0 = ccm::fmax(x, y);",
     "oracle": "fmax",
-    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]],
-    "unavailable_overloads": [{"signature": "fmax(int, int)","reason": "Both the same-type and the integer template match this call equally well."}]
+    "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
+  },
+  {
+    "name": "fmax_integer",
+    "symbol": "ccm::fmax",
+    "inputs": ["i32","i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int","bounded_int"],
+    "ccm": "r0 = ccm::fmax(x, y);",
+    "oracle": "fmax",
+    "edge_rows": [[0,0],[-1,1],[2,-1]]
   },
   {
     "name": "fmaxf",
@@ -371,10 +398,10 @@
     "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
   },
   {
-    "name": "fmin_integer",
+    "name": "fmin_i32",
     "symbol": "ccm::fmin",
     "inputs": ["i32","i32"],
-    "outputs": ["i32"],
+    "outputs": ["f64"],
     "domains": ["bounded_int","bounded_int"],
     "ccm": "r0 = ccm::fmin(x, y);",
     "oracle": "fmin",
@@ -454,7 +481,6 @@
   {
     "name": "remquo",
     "symbol": "ccm::remquo",
-    "unavailable_overloads": [{"signature": "remquo(int, int, int*)", "reason": "The arithmetic overload recurses with the same integral arguments because its common type is int."}],
     "expand": ["f64","f32","ld"],
     "inputs": ["T","T"],
     "outputs": ["T","i32"],
@@ -463,6 +489,17 @@
     "oracle": "remquo",
     "channels": ["remainder","quotient"],
     "edge_rows": [[0,-2],["-0",2],[1,2],[3,2],[5,2],[-3,2],[3,-2],[-16,2],[17,2],[19,2],["denorm_min",2],["max","inf"],["inf",2],[1,0],["nan",1],[1,"nan"]]
+  },
+  {
+    "name": "remquo_integer",
+    "symbol": "ccm::remquo",
+    "inputs": ["i32","i32"],
+    "outputs": ["f64","i32"],
+    "domains": ["bounded_int",[1,16]],
+    "ccm": "r0 = ccm::remquo(x, y, &r1);",
+    "oracle": "remquo",
+    "channels": ["remainder","quotient"],
+    "edge_rows": [[-9,2],[-3,2],[3,2],[5,2]]
   },
   {
     "name": "remquof",

@@ -68,12 +68,12 @@
 
 /**
  * \fn long double ccm::frexpl(long double x, int * exp)
- * Without a constexpr builtin, constant evaluation converts the input to double first. On wider formats this can change both the fraction and the exponent.
+ * The generic implementation extracts the fraction and exponent from the original long double.
  * \see \ref ccm_frexp_special_values "Special values and errors".
  */
 
 /**
  * \fn long double ccm::frexpl(long double x, int & exp)
- * The reference overload uses the same conversion as the pointer overload during constant evaluation.
+ * The reference overload uses the same decomposition as the pointer overload.
  * \see \ref ccm_frexp_special_values "Special values and errors".
  */

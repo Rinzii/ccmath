@@ -230,8 +230,7 @@ namespace
 		result.test_case = test_case;
 		result.path		 = classify_powl_gen_path(test_case.base, test_case.exponent);
 
-		if (result.path == PowlImplementationPath::Ld80Unsupported || result.path == PowlImplementationPath::Ld128Unsupported ||
-			result.path == PowlImplementationPath::UnknownUnsupported)
+		if (result.path == PowlImplementationPath::Ld80Unsupported || result.path == PowlImplementationPath::UnknownUnsupported)
 		{
 			result.disposition = powl_case_disposition::skipped_unsupported;
 			return result;

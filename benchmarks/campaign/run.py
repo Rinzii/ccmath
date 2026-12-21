@@ -1,6 +1,5 @@
 import argparse
 import datetime
-import fcntl
 import json
 import math
 import os
@@ -15,6 +14,9 @@ from public_api import NATIVE_LIBRARIES
 
 
 EXCLUDED_VARIANTS = {"mpfr", "ccmath_builtin"}
+SAMPLE_SECONDS = 0.01
+WARMUP_SECONDS = 0.003
+UNITS_PER_SECOND = {"ns": 1e9, "us": 1e6, "ms": 1e3, "s": 1}
 
 
 def now():
@@ -23,6 +25,23 @@ def now():
 
 def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def speed_tenths(ratio):
+    return math.floor(ratio * 1000 + 0.5) - 1000
+
+
+def speed_change(ratio):
+    tenths = speed_tenths(ratio)
+    if not tenths:
+        return "0%"
+
+    if tenths == -1000:
+        return "≈−100%"
+
+    sign = "+" if tenths > 0 else "−"
+    amount = abs(tenths) / 10
+    return f"{sign}{amount:g}%"
 
 
 def options(argv):
@@ -195,6 +214,14 @@ def schedule(groups, count, rng):
     return blocks
 
 
+class InterruptedMeasurement(ValueError):
+    pass
+
+
+def wall_gap_seconds(row):
+    return (row["real_time"] - row["cpu_time"]) * row["iterations"] / UNITS_PER_SECOND[row["time_unit"]]
+
+
 def verify_block(path, order, block_id, plan_hash, expected_environment, *, library_build_types=("release",)):
     document = read_json(path)
     context = document["context"]
@@ -212,6 +239,7 @@ def verify_block(path, order, block_id, plan_hash, expected_environment, *, libr
     if [r["name"] for r in iterations] != order:
         raise ValueError(f"{path.name}: missing, repeated, or out-of-order observation")
 
+    interruption = None
     for row in iterations:
         if row.get("error_occurred") or row.get("skipped") or row.get("error_message") or row.get("skip_message"):
             raise ValueError(f"{path.name}: failed or skipped case {row['name']}")
@@ -219,13 +247,22 @@ def verify_block(path, order, block_id, plan_hash, expected_environment, *, libr
         if row.get("threads") != 1 or row.get("repetitions", 1) != 1 or row.get("repetition_index", 0) != 0:
             raise ValueError(f"{path.name}: unexpected threads or repetitions for {row['name']}")
 
-        if row.get("time_unit") not in {"ns", "us", "ms", "s"} or type(row.get("iterations")) is not int or row["iterations"] < 1:
+        if row.get("time_unit") not in UNITS_PER_SECOND or type(row.get("iterations")) is not int or row["iterations"] < 1:
             raise ValueError(f"{path.name}: invalid timing unit or iteration count")
 
         for field in ("real_time", "cpu_time", "items_per_second"):
             value = row.get(field)
-            if type(value) not in (float, int) or not math.isfinite(value) or value <= 0:
-                raise ValueError(f"{path.name}: {row['name']} has invalid {field}")
+            if type(value) not in (float, int) or not math.isfinite(value) or value < 0 or (value == 0 and field != "cpu_time"):
+                raise ValueError(f"{path.name}: {row['name']} has invalid {field} {value!r}")
+
+        gap = wall_gap_seconds(row)
+        if row["cpu_time"] == 0:
+            interruption = f"{path.name}: no recorded CPU time for {row['name']}"
+        elif gap > 1 and row["real_time"] > 2 * row["cpu_time"]:
+            interruption = f"{path.name}: interrupted measurement for {row['name']} ({gap:.2f} s off CPU)"
+
+    if interruption:
+        raise InterruptedMeasurement(interruption)
 
     return document
 
@@ -373,6 +410,8 @@ def collect(args, state):
 
 
 def main(argv=None):
+    import fcntl
+
     args = options(argv)
     args.output.mkdir(parents=True, exist_ok=False)
     state = {"status": "running", "started_at": now(), "completed_blocks": [], "raw_sha256": {}, "invocations": []}

@@ -1,18 +1,8 @@
-import argparse
-import base64
-import json
-import os
-import zlib
 from collections import Counter
-from pathlib import Path
-from time import sleep
-from urllib.error import URLError
-from urllib.request import Request, urlopen
 from uuid import UUID
 
 
 CONSOLE = "https://bencher.dev/console/projects/"
-API = "https://api.bencher.dev/v0/projects/"
 SPEC = "intel-v1"
 
 
@@ -91,69 +81,3 @@ def check_accuracy_cases(report, accuracy):
 
     if expected != measured or len(expected) != len(accuracy["cases"]):
         raise ValueError(f"Bencher report {report['uuid']} differs from the MPFR workload counts")
-
-
-def fetch_report(project, report_id):
-    request = Request(f"{API}{project}/reports/{report_id}", headers={"Accept": "application/json"})
-    for delay in (0, 1, 3):
-        sleep(delay)
-        try:
-            with urlopen(request, timeout=30) as response:
-                return json.load(response)
-        except URLError:
-            if delay == 3:
-                raise
-
-
-def main():
-    parser = argparse.ArgumentParser(description="Save a processed Intel v1 report and its guest CPU evidence.")
-    parser.add_argument("log", type=Path)
-    parser.add_argument("output", type=Path)
-    parser.add_argument("--project", required=True)
-    parser.add_argument("--branch", required=True)
-    parser.add_argument("--commit", required=True)
-    parser.add_argument("--testbed", required=True)
-    parser.add_argument("--adapter", choices=("cpp_google", "json"), required=True)
-    parser.add_argument("--kind", choices=("runtime", "compile", "accuracy"), required=True)
-    parser.add_argument("--compiler")
-    parser.add_argument("--repetitions", type=int, required=True)
-    parser.add_argument("--run-url", default=os.environ.get("BENCHER_WORKFLOW_URL"))
-    args = parser.parse_args()
-    if not args.project or not all(character in "abcdefghijklmnopqrstuvwxyz0123456789-" for character in args.project):
-        parser.error("Invalid Bencher project slug")
-
-    log = args.log.read_text()
-    job, report_id, cpus = capture_identity(log, args.project)
-    report = fetch_report(args.project, report_id)
-    validate_report(report, job, report_id, args.commit, args.branch, args.testbed, args.adapter)
-    compiler = args.compiler
-    if args.kind == "compile":
-        compilers = {row["variant"]["parameters"]["compiler"] for iteration in report["results"] for row in iteration}
-        if len(compilers) != 1:
-            raise ValueError("Expected one measured compiler for a compile batch")
-        compiler = compilers.pop()
-    if not compiler:
-        parser.error("--compiler is required for runtime and accuracy evidence")
-
-    evidence = {
-        "project": args.project, "branch": args.branch, "commit": args.commit,
-        "compiler": compiler, "repetitions": args.repetitions, "testbed": args.testbed,
-        "kind": args.kind, "runUrl": args.run_url, "cpus": cpus, "job": job, "report": report,
-    }
-    if args.kind == "runtime":
-        prefix = "Benchmark guest case: "
-        names = [line.removeprefix(prefix) for line in log.splitlines() if line.startswith(prefix)]
-        check_runtime_cases(report, names)
-        evidence["expectedCases"] = names
-
-    if args.kind == "accuracy":
-        packed = unique_line(log.splitlines(), "CCMath accuracy: ")
-        evidence["accuracy"] = json.loads(zlib.decompress(base64.b64decode(packed, validate=True)))
-        check_accuracy_cases(report, evidence["accuracy"])
-    with (args.output / f"report-{report_id}.json").open("x") as output:
-        json.dump(evidence, output)
-        output.write("\n")
-
-
-if __name__ == "__main__":
-    main()

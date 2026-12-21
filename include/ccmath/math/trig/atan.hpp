@@ -51,7 +51,7 @@ namespace ccm
 			return _internal::rt::atan_rt(num);
 		}
 
-		const T reference = _internal::impl::atan_impl<T, double>(num);
+		const T reference = _internal::impl::atan_impl(num);
 		if constexpr (_internal::builtin::has_constexpr_atan<T>)
 		{
 			if (_internal::support::fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST && _internal::builtin::can_fold(reference, num))

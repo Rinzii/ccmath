@@ -113,7 +113,8 @@ TEST(CcmathPowFenvTests, GenericZeroAndInfiniteBases)
 		{
 			check(std::numeric_limits<float>::infinity());
 			check(std::numeric_limits<double>::infinity());
-#if !defined(CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL) || defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT64) || defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80)
+#if !defined(CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL) || defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT64) || defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80) ||           \
+	defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
 			check(std::numeric_limits<long double>::infinity());
 #endif
 		});

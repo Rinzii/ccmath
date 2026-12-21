@@ -22,6 +22,7 @@
 #include "__hypot/kernel.hpp"
 #include "__hypot/policy.hpp"
 
+#include <limits>
 #include <type_traits>
 
 namespace ccm
@@ -86,6 +87,11 @@ namespace ccm
 		template <typename T>
 		constexpr T hypot3(T x, T y, T z) noexcept
 		{
+			if constexpr (std::numeric_limits<T>::digits > std::numeric_limits<double>::digits)
+			{
+				return hypot_extended(x, y, z);
+			}
+
 			if (_internal::support::is_constant_evaluated())
 			{
 				if (T result{}; _internal::impl::hypot_range(x, y, z, result))

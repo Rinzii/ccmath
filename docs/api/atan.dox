@@ -48,6 +48,6 @@
 
 /**
  * \fn long double ccm::atanl(long double num)
- * Except for very small arguments, the generic implementation evaluates the inverse tangent in double precision.
+ * On binary80 and binary128, the generic implementation reduces the angle in long double.
  * \see \ref ccm_atan_special_values "Special values and errors".
  */

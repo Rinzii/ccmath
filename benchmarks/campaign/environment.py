@@ -22,6 +22,11 @@ def sha256(path):
     return digest.hexdigest()
 
 
+def evidence_hashes(directory):
+    return {path.relative_to(directory).as_posix(): sha256(path)
+            for path in directory.rglob("*") if path.is_file() and path != directory / "manifest.json"}
+
+
 def write_json(path, value):
     pending = path.with_suffix(path.suffix + ".tmp")
     pending.write_text(json.dumps(value, indent=2, allow_nan=False) + "\n", encoding="utf-8")
@@ -114,9 +119,10 @@ def host_info(cpu):
     if system == "Linux":
         cpuinfo = proc_fields(Path("/proc/cpuinfo"))
         flags = cpuinfo.get("flags", cpuinfo.get("Features", "")).split()
+        arm = " ".join(cpuinfo[k] for k in ("CPU implementer", "CPU architecture", "CPU part", "CPU revision") if k in cpuinfo)
         memory = proc_fields(Path("/proc/meminfo")).get("MemTotal", "").split()
         cpudir = Path(f"/sys/devices/system/cpu/cpu{cpu}")
-        info.update(cpu_model=cpuinfo.get("model name", cpuinfo.get("Hardware", info["cpu_model"])),
+        info.update(cpu_model=cpuinfo.get("model name", cpuinfo.get("Hardware", arm or info["cpu_model"])),
                     cpu_flags=flags, memory_bytes=int(memory[0]) * 1024 if memory else None,
                     virtualization="guest hypervisor flag" if "hypervisor" in flags else "unverified",
                     frequency_governor=optional_text(cpudir / "cpufreq/scaling_governor"),
@@ -126,12 +132,18 @@ def host_info(cpu):
                     boost=optional_text(Path("/sys/devices/system/cpu/cpufreq/boost")),
                     intel_no_turbo=optional_text(Path("/sys/devices/system/cpu/intel_pstate/no_turbo")),
                     cgroup=cgroup_limits(optional_text(Path("/proc/self/cgroup")), optional_text(Path("/proc/self/mountinfo"))))
+        if Path("/etc/os-release").is_file():
+            info["os_version"] = platform.freedesktop_os_release()["PRETTY_NAME"]
     elif system == "Darwin":
         info["cpu_model"] = output(["sysctl", "-n", "machdep.cpu.brand_string"])
         info["memory_bytes"] = int(output(["sysctl", "-n", "hw.memsize"]))
         vm = subprocess.run(["sysctl", "-n", "kern.hv_vmm_present"], capture_output=True, text=True)
         info["virtualization"] = "guest reported by sysctl" if vm.stdout.strip() == "1" else "unverified"
         info["os_version"] = platform.mac_ver()[0]
+    elif system == "Windows":
+        info["os_version"] = platform.version()
+        info["cpu_model"] = output(["powershell", "-NoProfile", "-Command",
+                                    "(Get-CimInstance Win32_Processor | Select-Object -First 1).Name"]) or info["cpu_model"]
 
     return info
 
@@ -146,10 +158,11 @@ def save_command(command, destination):
 
 
 def source_evidence(root, directory):
-    relevant = ["CMakeLists.txt", "benchmarks", "cmake", "include", "thirdparty/CMakeLists.txt"]
+    relevant = ["CMakeLists.txt", "benchmarks", "cmake", "include", "thirdparty/CMakeLists.txt", ":(exclude)benchmarks/reports"]
     revision = output(["git", "-C", root, "rev-parse", "HEAD"])
     git = ["git", "-C", root]
-    patch = save_command([*git, "diff", "--no-ext-diff", "--binary", "HEAD", "--", *relevant],
+    patch = save_command([*git, "diff", "--no-ext-diff", "--binary", "--full-index", "--no-renames",
+                          "--no-color", "--diff-algorithm=myers", "--unified=3", "HEAD", "--", *relevant],
                          directory / "tracked-changes.patch")
     paths = subprocess.check_output([*git, "ls-files", "--others", "--exclude-standard", "-z", "--", *relevant])
     changes = {}
@@ -256,19 +269,34 @@ def build_evidence(binary, build, directory):
         shutil.copyfile(link_files[0], directory / "link.txt")
         records["build_commands"] = {"file": "link.txt", "sha256": sha256(directory / "link.txt")}
 
+    records.update(binary_evidence(binary, directory))
+    write_json(directory / "build.json", records)
+    return compiler.splitlines()[0]
+
+
+def binary_evidence(binary, directory):
+    records = {"binary_sha256": sha256(binary), "binary_bytes": binary.stat().st_size}
     disassembler = shutil.which("llvm-objdump") or shutil.which("objdump")
     if not disassembler:
         raise ValueError("install llvm-objdump or objdump to record the linked kernels")
 
     records["disassembly"] = save_command([disassembler, "-d", "--demangle", binary], directory / "disassembly.txt")
-    records["symbols"] = save_command(["nm", "-C", binary], directory / "symbols.txt")
+    if platform.system() == "Windows":
+        link_map = directory / "link-map.txt"
+        shutil.copyfile(binary.with_suffix(".map"), link_map)
+        records["symbols"] = {"file": link_map.name, "sha256": sha256(link_map)}
+    else:
+        records["symbols"] = save_command([shutil.which("llvm-nm") or "nm", "-C", binary], directory / "symbols.txt")
+
     if platform.system() == "Darwin":
         records["symbol_stubs"] = save_command(["otool", "-Iv", binary], directory / "indirect-symbols.txt")
 
     audit_path = directory / "kernel-audit.json"
     write_json(audit_path, audit(directory))
     records["kernel_audit"] = {"file": audit_path.name, "sha256": sha256(audit_path)}
-    loader = ["otool", "-L"] if platform.system() == "Darwin" else ["ldd"]
+    loader = {"Darwin": ["otool", "-L"], "Windows": [disassembler, "-p"]}.get(platform.system(), ["ldd"])
     records["libraries"] = save_command([*loader, binary], directory / "libraries.txt")
-    write_json(directory / "build.json", records)
-    return compiler.splitlines()[0]
+    sections = output([shutil.which("llvm-size") or "size", "--format=sysv", binary])
+    records["text_bytes"] = sum(int(line.split()[1]) for line in sections.splitlines()
+                                if line.split() and line.split()[0] in {".text", "__text"})
+    return records
