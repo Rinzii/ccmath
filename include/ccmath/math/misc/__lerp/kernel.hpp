@@ -14,7 +14,8 @@ namespace ccm::_internal::gen
 	template <typename T>
 	[[nodiscard]] CCM_ALWAYS_INLINE constexpr T lerp_fma(T weight, T delta, T base) noexcept
 	{
-		if constexpr (builtin::runtime_builtin_fma_trusted<T> && !support::fp::deterministic_math)
+		if constexpr (builtin::runtime_builtin_fma_enabled && builtin::has_runtime_fma<T> && builtin::runtime_builtin_fma_long_double_supported<T> &&
+					  !support::fp::deterministic_math)
 		{
 			if (!support::is_constant_evaluated())
 			{
