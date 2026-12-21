@@ -1258,35 +1258,26 @@ namespace ccm::_internal::gen::impl
 			FPBits_t const base_bits(base);
 			FPBits_t const exp_bits(exp);
 
-			const auto base_abs = base_bits.uintval() & ~FPBits_t::sign_mask;
-			const auto exp_abs	= exp_bits.uintval() & ~FPBits_t::sign_mask;
-			const bool has_nan	= base_abs > FPBits_t::exponent_mask || exp_abs > FPBits_t::exponent_mask;
-
-			// Inspect the bits to avoid a floating-point comparison on a signaling NaN. UCRT returns quietly while glibc and Apple libm raise invalid.
-#ifndef _WIN32
-			if (has_nan && (base_bits.is_signaling_nan() || exp_bits.is_signaling_nan()))
-			{
-				support::fenv::raise_except_if_required(CCM_FE_INVALID);
-			}
-#endif
-
-			// pow(x, +/-0) = 1 even for NaN x.
-			if (exp_abs == 0)
-			{
-				return 1.0;
-			}
-
+			const auto base_abs				 = base_bits.uintval() & ~FPBits_t::sign_mask;
+			const auto exp_abs				 = exp_bits.uintval() & ~FPBits_t::sign_mask;
 			constexpr std::uint64_t one_bits = FPBits_t::one().uintval();
+			const bool has_nan				 = base_abs > FPBits_t::exponent_mask || exp_abs > FPBits_t::exponent_mask;
 
-			// pow(1, y) = 1 even for NaN y.
-			if (base_bits.uintval() == one_bits)
+			// pow(x, +/-0) and pow(1, y) return one even when the other operand is NaN.
+			const auto returns_one = [&]()
 			{
-				return 1.0;
-			}
+				return exp_abs == 0 || base_bits.uintval() == one_bits;
+			};
 
-			if (has_nan)
+			if (CCM_UNLIKELY(has_nan || returns_one()))
 			{
-				return support::fp::deterministic_result(std::numeric_limits<double>::quiet_NaN(), base, exp);
+				// A signaling NaN raises invalid even when the result is one.
+				if (base_bits.is_signaling_nan() || exp_bits.is_signaling_nan())
+				{
+					support::fenv::raise_except_if_required(CCM_FE_INVALID);
+				}
+
+				return returns_one() ? 1.0 : support::fp::deterministic_result(std::numeric_limits<double>::quiet_NaN(), base, exp);
 			}
 
 			if (base_abs == 0)

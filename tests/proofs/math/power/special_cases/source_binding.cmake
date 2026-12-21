@@ -34,7 +34,9 @@ check_operations(impl "negative base"
     "if (is_odd_integer(exp))" "sign = FPBits_t::sign_mask;"
     "base = base_bits.abs().get_val();")
 
-check_operations(bits countr_zero "countr_zero(T value)" "digits = std::numeric_limits<T>::digits;"
+check_operations(bits countr_zero
+        "value_bits = std::numeric_limits<T>::digits != 0 ? std::numeric_limits<T>::digits : static_cast<int>(sizeof(T) * CHAR_BIT);"
+        "countr_zero(T value)" "digits = value_bits<T>;"
         "if (value == 0)" "return digits;"
         "digits <= std::numeric_limits<unsigned>::digits" "__builtin_ctz(static_cast<unsigned>(value))"
         "digits <= std::numeric_limits<unsigned long long>::digits" "__builtin_ctzll(static_cast<unsigned long long>(value))"

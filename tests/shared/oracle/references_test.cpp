@@ -12,6 +12,41 @@ namespace
 {
 	using namespace ccm::test::oracle;
 
+	TEST(OracleConversion, OverflowAndUnderflowUseRequestedRounding)
+	{
+		using L = std::numeric_limits<long double>;
+		mpfr_scratch<1> ref;
+		ref.ensure(2 * L::digits);
+		for (int ambient : {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO})
+		{
+			ScopedMpfrRoundingMode restore(ambient);
+			ASSERT_TRUE(restore);
+			for (int sign : {-1, 1})
+			{
+				const auto outward = sign > 0 ? MPFR_RNDU : MPFR_RNDD;
+				const auto inward  = sign > 0 ? MPFR_RNDD : MPFR_RNDU;
+				mpfr_set_si_2exp(ref.out, sign, L::max_exponent + 2, MPFR_RNDN);
+				EXPECT_EQ(mpfr_get_bounded_ld(ref.out, inward), sign * L::max());
+				EXPECT_EQ(mpfr_get_bounded_ld(ref.out, MPFR_RNDZ), sign * L::max());
+				EXPECT_EQ(mpfr_get_bounded_ld(ref.out, outward), sign * L::infinity());
+				EXPECT_EQ(mpfr_get_bounded_ld(ref.out, MPFR_RNDN), sign * L::infinity());
+				// Half of the smallest subnormal is a tie with signed zero.
+				mpfr_set_si_2exp(ref.out, sign, L::min_exponent - L::digits - 1, MPFR_RNDN);
+				EXPECT_EQ(mpfr_get_bounded_ld(ref.out, outward), sign * L::denorm_min());
+				for (auto mode : {inward, MPFR_RNDZ, MPFR_RNDN})
+				{
+					const long double value = mpfr_get_bounded_ld(ref.out, mode);
+					EXPECT_EQ(value, 0.0L);
+					EXPECT_EQ(std::signbit(value), sign < 0);
+				}
+				mpfr_mul_ui(ref.out, ref.out, 3, MPFR_RNDN);
+				EXPECT_EQ(mpfr_get_bounded_ld(ref.out, MPFR_RNDN), sign * (2 * L::denorm_min()));
+				EXPECT_EQ(mpfr_get_bounded_ld(ref.out, inward), sign * L::denorm_min());
+			}
+			EXPECT_EQ(std::fegetround(), ambient);
+		}
+	}
+
 	TEST(OracleMajority, EachParticipantCanDisagree)
 	{
 		EXPECT_EQ(majority(1.0, 1.0, 1.0).agreement, Agreement::unanimous);
@@ -74,15 +109,19 @@ namespace
 		const auto lower   = independent_reference("pow", 2.0, 0.5, 0.0, FE_DOWNWARD);
 		const auto upper   = independent_reference("pow", 2.0, 0.5, 0.0, FE_UPWARD);
 		EXPECT_EQ(std::fegetround(), original);
-		if (lower.source == "CORE-MATH")
-		{
-			EXPECT_EQ(lower.value, 0x1.6a09e667f3bccp+0);
-			EXPECT_EQ(upper.value, 0x1.6a09e667f3bcdp+0);
-		}
-		else
-		{
-			EXPECT_EQ(lower.source, "platform libm");
-		}
+		EXPECT_EQ(lower.source, "CORE-MATH");
+		EXPECT_EQ(lower.value, 0x1.6a09e667f3bccp+0);
+		EXPECT_EQ(upper.value, 0x1.6a09e667f3bcdp+0);
+	}
+
+	TEST(OracleReferences, DirectedRoundingForTranscendentals)
+	{
+		// These inputs produced three distinct votes with the Windows CRT.
+		const auto upper = independent_reference("exp", -0x1p-26, 0.0, 0.0, FE_UPWARD);
+		const auto lower = independent_reference("log10", 10.0, 0.0, 0.0, FE_DOWNWARD);
+		EXPECT_EQ(upper.source, "CORE-MATH");
+		EXPECT_EQ(upper.value, 0x1.ffffff8000001p-1);
+		EXPECT_EQ(lower.value, 1.0);
 	}
 
 	TEST(OracleReferences, SoftFloatArithmetic)

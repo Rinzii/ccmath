@@ -221,20 +221,8 @@ namespace ccm::_internal::gen::impl
 
 			if (CCM_UNLIKELY(xbits.is_nan() || ybits.is_nan()))
 			{
-#ifndef _WIN32
-				if (xbits.is_signaling_nan() || ybits.is_signaling_nan())
-				{
-					support::fenv::raise_except_if_required(CCM_FE_INVALID);
-				}
-#endif
-
-				if (y_abs == 0 || x_u == 0x3f80'0000)
-				{
-					return 1.0F;
-				}
-
-				const auto nan = xbits.is_nan() ? xbits : ybits;
-				return FloatBits::quiet_nan(nan.sign(), nan.get_mantissa()).get_val();
+				const float nan = support::fp::nan_from_inputs(x, y);
+				return y_abs == 0 || x_u == 0x3f80'0000 ? 1.0F : nan;
 			}
 
 			// The single precision number that is closest to 1 is (1 - 2^-24)
