@@ -290,7 +290,7 @@ html[data-theme="dark"] #benchmark-view { --bench-ink: #1e1d1a; }
 	font-weight: 600;
 	font-size: .84rem;
 }
-.bench-settings select {
+.bench-settings select, .bench-axis select {
 	display: block;
 	width: 100%;
 	min-height: 2.45rem;
@@ -332,6 +332,17 @@ html[data-theme="dark"] .bench-fill { fill: var(--bench-dark); }
 }
 .bench-axis { flex-wrap: wrap; justify-content: space-between; }
 .bench-axis label { cursor: pointer; min-height: 2.1rem; }
+.bench-axis select { margin: 0; width: auto; max-width: 100%; }
+.bench-axis label:has(select) { flex-wrap: wrap; min-width: 0; }
+.bench-scale { flex-basis: 100%; }
+.bench-scale strong {
+	display: inline-block;
+	padding: .1rem .4rem;
+	margin-right: .4rem;
+	background: var(--pst-color-text-base);
+	color: var(--pst-color-background);
+	border-radius: .2rem;
+}
 .bench-scale, .bench-method, .bench-build-info, .bench-key { font-size: .84rem; color: var(--pst-color-text-muted); }
 .bench-method, .bench-build-info { margin: .6rem 0; overflow-wrap: anywhere; }
 .bench-method:empty { display: none; }
@@ -421,7 +432,7 @@ html[data-theme="dark"] .bench-warning { color: #ffb9d3; background: #541531; }
 @media (max-width: 575px) {
 	.bench-settings { grid-template-columns: 1fr; }
 	.bench-settings label { display: grid; grid-template-columns: 6.7rem minmax(0, 1fr); align-items: center; }
-	.bench-settings select { font-size: 1rem; min-height: 2.75rem; }
+	.bench-settings select, .bench-axis select { font-size: 1rem; min-height: 2.75rem; }
 	.bench-libraries label { min-height: 2.5rem; }
 	.bench-libraries { gap: 0 .75rem; }
 }

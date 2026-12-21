@@ -9,3 +9,6 @@
 *.jpg	-text
 *.ttf	-text
 *.bmp	-text
+*.pdf	binary
+
+benchmarks/reports/* linguist-generated
