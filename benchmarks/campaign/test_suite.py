@@ -482,6 +482,22 @@ class MeasurementTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Changed"):
             report_data.check_files(self.root, manifest)
 
+    def test_output_checks_include_both_nested_manifests(self):
+        manifest = {"version": suite.VERSION, "shard": 1}
+        environment.write_json(self.root / "manifest.json", manifest)
+        paths = [self.root / "path-checks" / mode / "manifest.json" for mode in report_data.MODES]
+        for path in paths:
+            path.parent.mkdir(parents=True)
+            environment.write_json(path, {"mode": path.parent.name})
+
+        suite.finish(self.root, manifest)
+        recorded = json.loads((self.root / "manifest.json").read_bytes())
+        self.assertEqual(recorded["files"], {p.relative_to(self.root).as_posix(): environment.sha256(p) for p in paths})
+        report_data.check_files(self.root, recorded)
+        environment.write_json(paths[1], {"changed": True})
+        with self.assertRaisesRegex(ValueError, "Changed"):
+            report_data.check_files(self.root, recorded)
+
     def test_interrupted_measurements_repeat_the_whole_pair(self):
         for model in self.registration.values():
             model.update(timing_backend="google_benchmark", rounding="nearest", ftz=False, daz=False)

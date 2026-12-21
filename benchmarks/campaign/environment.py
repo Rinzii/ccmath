@@ -22,6 +22,11 @@ def sha256(path):
     return digest.hexdigest()
 
 
+def evidence_hashes(directory):
+    return {path.relative_to(directory).as_posix(): sha256(path)
+            for path in directory.rglob("*") if path.is_file() and path != directory / "manifest.json"}
+
+
 def write_json(path, value):
     pending = path.with_suffix(path.suffix + ".tmp")
     pending.write_text(json.dumps(value, indent=2, allow_nan=False) + "\n", encoding="utf-8")

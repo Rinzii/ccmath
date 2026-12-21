@@ -79,8 +79,7 @@ def check_files(directory, manifest):
     if manifest["version"] != VERSION or not manifest.get("completed"):
         raise ValueError(f"Unsupported or incomplete benchmark run in {directory}")
 
-    files = {p.relative_to(directory).as_posix(): environment.sha256(p)
-             for p in directory.rglob("*") if p.is_file() and p != directory / "manifest.json"}
+    files = environment.evidence_hashes(directory)
     if files != manifest["files"] or ("shard" not in manifest and files["corpus.json"] != manifest["corpus_sha256"]):
         raise ValueError(f"Changed or missing evidence in {directory}")
 

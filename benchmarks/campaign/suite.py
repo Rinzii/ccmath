@@ -515,8 +515,7 @@ def prepare(args):
 
 def finish(output, manifest):
     manifest["completed"] = run.now()
-    manifest["files"] = {p.relative_to(output).as_posix(): environment.sha256(p)
-                         for p in output.rglob("*") if p.is_file() and p.name != "manifest.json"}
+    manifest["files"] = environment.evidence_hashes(output)
     environment.write_json(output / "manifest.json", manifest)
 
 
