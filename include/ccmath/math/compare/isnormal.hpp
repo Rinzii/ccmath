@@ -16,14 +16,8 @@
 
 #pragma once
 
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "../basic/__fabs/kernel.hpp"
-#include "../basic/__fabs/policy.hpp"
-#include "__isinf/kernel.hpp"
-#include "__isnan/kernel.hpp"
-#include "__isnormal/builtin.hpp"
+#include "../../__internal/support/fp/fp_bits.hpp"
 
-#include <limits>
 #include <type_traits>
 
 namespace ccm
@@ -42,15 +36,8 @@ namespace ccm
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr bool isnormal(T num) noexcept
 	{
-		if constexpr (_internal::builtin::has_constexpr_isnormal<T>)
-		{
-			return _internal::builtin::isnormal_ct(num);
-		}
-		else
-		{
-			const T magnitude = _internal::support::is_constant_evaluated() ? _internal::gen::abs(num) : _internal::rt::fabs_rt(num);
-			return num != static_cast<T>(0) && !_internal::gen::isnan_gen(num) && !_internal::gen::isinf_gen(num) && magnitude >= std::numeric_limits<T>::min();
-		}
+		// Keep the comparison for signaling NaNs.
+		return num != static_cast<T>(0) && _internal::support::fp::FPBits<T>(num).is_normal();
 	}
 
 	/**

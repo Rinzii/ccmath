@@ -17,10 +17,7 @@
 #pragma once
 
 #include "../../__internal/support/cmath_result.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__min/builtin.hpp"
 #include "__min/kernel.hpp"
-#include "__min/policy.hpp"
 
 #include <type_traits>
 
@@ -41,28 +38,7 @@ namespace ccm
 	template <typename T>
 	constexpr T min(const T x, const T y) noexcept
 	{
-		if constexpr (std::is_floating_point_v<T>)
-		{
-			if (!_internal::support::is_constant_evaluated())
-			{
-				return _internal::rt::fmin_rt(x, y);
-			}
-
-			const T reference = _internal::gen::min(x, y);
-			if constexpr (_internal::builtin::has_constexpr_fmin<T>)
-			{
-				if (_internal::builtin::can_fold(reference, x, y))
-				{
-					return _internal::builtin::fmin_ct(x, y);
-				}
-			}
-
-			return reference;
-		}
-		else
-		{
-			return _internal::gen::min(x, y);
-		}
+		return _internal::gen::min(x, y);
 	}
 
 	/**

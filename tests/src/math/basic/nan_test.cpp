@@ -157,6 +157,10 @@ TEST(CcmathBasicTests, DeterministicNanPropagation)
 		const auto signaling = ccm::test::runtime_value(Bits::signaling_nan(Sign::NEG, 0x12345).get_val());
 		const auto inf		 = ccm::test::runtime_value(Bits::inf().get_val());
 
+		EXPECT_EQ(Bits{ccm::sqrt(ccm::test::runtime_value(-one))}.uintval(), Bits::quiet_nan().uintval());
+		EXPECT_EQ(Bits{ccm::log(ccm::test::runtime_value(-one))}.uintval(), Bits::quiet_nan(Sign::NEG).uintval());
+		EXPECT_EQ(Bits{ccm::log2(ccm::test::runtime_value(-one))}.uintval(), Bits::quiet_nan(Sign::NEG).uintval());
+		EXPECT_EQ(Bits{ccm::log10(ccm::test::runtime_value(-one))}.uintval(), Bits::quiet_nan(Sign::NEG).uintval());
 		EXPECT_EQ(Bits{ccm::sqrt(signaling)}.uintval(), first.uintval());
 		EXPECT_EQ(Bits{ccm::log2(signaling)}.uintval(), first.uintval());
 		EXPECT_EQ(Bits{ccm::logb(signaling)}.uintval(), first.uintval());

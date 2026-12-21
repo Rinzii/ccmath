@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "../../../__internal/math/accel/simd.hpp"
+#include "../../../__internal/math/accel/scalar.hpp"
 #include "../../../__internal/predef/unlikely.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
 #include "kernel.hpp"
@@ -31,9 +31,9 @@ namespace ccm::_internal::rt
 			return gen::fdim(x, y);
 		}
 
-		if constexpr (SimdMath<T>::available)
+		if constexpr (ScalarMath<T>::available)
 		{
-			return SimdMath<T>::positive_difference(simd_input(x), simd_input(y));
+			return ScalarMath<T>::positive_difference(scalar_input(x), scalar_input(y));
 		}
 		else
 		{

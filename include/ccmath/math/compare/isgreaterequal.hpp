@@ -17,7 +17,6 @@
 #pragma once
 
 #include "../../__internal/support/cmath_result.hpp"
-#include "__isgreaterequal/builtin.hpp"
 #include "__isunordered/kernel.hpp"
 
 #include <type_traits>
@@ -37,16 +36,13 @@ namespace ccm
 	 * \return true if x is greater than or equal to y, false otherwise.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	constexpr bool isgreaterequal(T x, T y) noexcept
+	CCM_ALWAYS_INLINE constexpr bool isgreaterequal(T x, T y) noexcept
 	{
-		if constexpr (_internal::builtin::has_constexpr_isgreaterequal<T>)
-		{
-			return _internal::builtin::isgreaterequal_ct(x, y);
-		}
-		else
-		{
-			return !_internal::gen::isunordered_gen(x, y) && (x >= y);
-		}
+		using Bits = _internal::support::fp::FPBits<T>;
+		const Bits a(x), b(y);
+		if (_internal::gen::isunordered_gen(x, y))
+			return false;
+		return _internal::gen::order_key<false>(a) >= _internal::gen::order_key<false>(b);
 	}
 
 	/**
@@ -61,7 +57,7 @@ namespace ccm
 	constexpr auto isgreaterequal(Arithmetic1 x, Arithmetic2 y) noexcept -> _internal::support::enable_if_arithmetic_t<bool, Arithmetic1, Arithmetic2>
 	{
 		using shared_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
-		return ccm::isgreaterequal(static_cast<shared_type>(x), static_cast<shared_type>(y));
+		return ccm::isgreaterequal(_internal::support::cmath_promote<shared_type>(x), _internal::support::cmath_promote<shared_type>(y));
 	}
 
 	/**

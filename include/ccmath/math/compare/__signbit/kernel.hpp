@@ -11,7 +11,6 @@
 #pragma once
 
 #include "../../../__internal/support/fp/fp_bits.hpp"
-#include "builtin.hpp"
 
 #include <type_traits>
 
@@ -22,15 +21,7 @@ namespace ccm::_internal::gen
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr bool signbit_gen(T num) noexcept
 	{
-		if constexpr (builtin::has_constexpr_signbit<T>)
-		{
-			return builtin::signbit_ct(num);
-		}
-		else
-		{
-			// Check for the sign of +0.0 and -0.0 with bit_cast
-			return support::fp::FPBits<T>(num).is_neg();
-		}
+		return support::fp::FPBits<T>(num).is_neg();
 	}
 
 } // namespace ccm::_internal::gen
