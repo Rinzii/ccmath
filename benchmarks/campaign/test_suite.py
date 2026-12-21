@@ -482,6 +482,79 @@ class MeasurementTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Changed"):
             report_data.check_files(self.root, manifest)
 
+    def test_interrupted_measurements_repeat_the_whole_pair(self):
+        for model in self.registration.values():
+            model.update(timing_backend="google_benchmark", rounding="nearest", ftz=False, daz=False)
+
+        plan = list(suite.schedule(self.registration, 2, 21))
+        binaries = {mode: mode for mode in self.registration}
+        calls = []
+
+        def measure(folder, cpu):
+            calls.clear()
+            folder.mkdir()
+
+            def invoke(command, **options):
+                calls.append(command[0])
+                path = Path(next(arg.split("=", 1)[1] for arg in command if arg.startswith("--benchmark_out=")))
+                names = Path(options["env"]["CCMATH_BENCHMARK_ORDER"]).read_text().splitlines()
+                context = {"compiler": "MSVC", "library_version": "1.9", "library_build_type": "release",
+                           "rounding": "nearest", "timing_backend": "google_benchmark", "ftz": "false", "daz": "false",
+                           "plan_sha256": environment.sha256(folder / "schedule.json"), "block_id": plan[int(path.stem)]["block"]}
+                rows = [{"name": name, "threads": 1, "iterations": 2_000_000, "run_type": "iteration", "time_unit": "ns",
+                         "real_time": 16, "items_per_second": 5e8, "cpu_time": cpu(len(calls))} for name in names]
+                path.write_text(json.dumps({"context": context, "benchmarks": rows}))
+
+            with patch("suite.subprocess.run", side_effect=invoke):
+                return suite.measure(binaries, self.registration, plan, folder, [], 0.032, 0.003)
+
+        folder = self.root / "recovered"
+        self.assertEqual(measure(folder, lambda index: 0 if index == 2 else 16), ("MSVC", "1.9"))
+        order = [job["mode"] for job in plan]
+        self.assertEqual(calls, order[:3] + order)
+        rejected = folder / "rejected" / "0-1"
+        self.assertEqual(sorted(p.name for p in rejected.iterdir()), ["0.json", "1.json", "2.json"])
+        self.assertEqual(json.loads((rejected / "1.json").read_bytes())["benchmarks"][0]["cpu_time"], 0)
+        self.assertEqual(json.loads((folder / "raw/1.json").read_bytes())["benchmarks"][0]["cpu_time"], 16)
+        manifest = {"configuration": {"blocks": 2, "resamples": 1000, "seed": 21, "counters": []},
+                    "files": {"schedule.json": environment.sha256(folder / "schedule.json")},
+                    "compiler": "MSVC", "google_benchmark": "1.9", "standard_library": "libc++ 220106"}
+        for row in self.cases.values():
+            row["operation"] = "identity"
+
+        checks = [{"precision": "f64", "workload": "abs_ordinary", "variant": mode, "outputs": ["b" * 64],
+                   "checked_latency": True} for mode in self.registration]
+        environment.write_json(folder / "checksums.json", checks)
+        metrics = suite.summarize(self.cases, {key: [2, 2] for key in self.cases}, {}, {}, 1000, 21)
+
+        def validate():
+            return report_data.verify_metrics(folder, manifest, self.registration, metrics, {})[0]
+
+        self.assertEqual(validate(), {"observations": 12, "over_10_percent": 0, "max_gap_seconds": 0, "rejected_blocks": 1})
+        skipped = rejected.with_name("0-2")
+        rejected.rename(skipped)
+        with self.assertRaisesRegex(ValueError, "skipped attempt"):
+            validate()
+
+        skipped.rename(rejected)
+        (rejected / "1.json").rename(folder / "interruption.json")
+        with self.assertRaisesRegex(ValueError, "Incomplete rejected"):
+            validate()
+
+        (rejected / "1.json").write_bytes((folder / "raw/1.json").read_bytes())
+        with self.assertRaisesRegex(ValueError, "valid paired block"):
+            validate()
+
+        with self.assertRaisesRegex(ValueError, "CPU time"):
+            measure(self.root / "repeated", lambda _: 0)
+
+        self.assertEqual(calls, order[:3] * 3)
+        for number, bad in enumerate([-1, False, None, float("nan")]):
+            with self.subTest(cpu=bad), self.assertRaisesRegex(ValueError, "invalid cpu_time"):
+                measure(self.root / str(number), lambda _: bad)
+
+            self.assertEqual(calls, order[:1])
+
     def test_report_recomputes_intervals_and_rejects_incomplete_output_checks(self):
         for row in self.cases.values():
             row["operation"] = "identity"

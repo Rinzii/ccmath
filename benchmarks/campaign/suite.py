@@ -1,5 +1,6 @@
 import argparse
 from collections import defaultdict
+from itertools import groupby
 import json
 import math
 import os
@@ -24,6 +25,7 @@ import suite_accuracy
 
 VERSION = 2
 SEED = 0x51B3DE
+BLOCK_ATTEMPTS = 3
 DEFAULT = "ccmath_public"
 POINTER = "ccmath_pointer"
 TARGETS = {DEFAULT: "standard", "ccmath_generic": "generic", "ccmath_deterministic": "deterministic",
@@ -287,6 +289,11 @@ def schedule(registrations, blocks, seed):
                     yield {"block": block, "mode": mode, "cases": names}
 
 
+def paired_blocks(plan):
+    for block, jobs in groupby(enumerate(plan), key=lambda entry: entry[1]["block"]):
+        yield block, list(jobs)
+
+
 def counters_for(binary, sample, cache):
     if cache.get("BENCHMARK_ENABLE_LIBPFM") != "ON":
         return []
@@ -318,30 +325,48 @@ def measure(binaries, registrations, plan, output, counters, seconds, warmup, *,
     if counters:
         options.append("--benchmark_perf_counters=" + ",".join(counters))
 
-    compiler = None
-    version = None
-    previous = -1
+    def measure_job(index, job, log):
+        block, mode, names = job["block"], job["mode"], job["cases"]
+        order.write_text("\n".join(names) + "\n")
+        path = raw / f"{index}.json"
+        subprocess.run([binaries[mode], *options, f"--benchmark_out={path}",
+                        f"--benchmark_context=plan_sha256={digest},block_id={block}"],
+                       env=env, check=True, stdout=subprocess.DEVNULL, stderr=log, **(worker_options or {}))
+        expected = {key: json.dumps(registrations[mode][key]) if key in ("ftz", "daz") else registrations[mode][key]
+                    for key in ("timing_backend", "rounding", "ftz", "daz")}
+        context = run.verify_block(path, names, block, digest, expected)["context"]
+        return context["compiler"], context["library_version"]
+
+    toolchain = None
     with (output / "runner.log").open("xb") as log:
-        for index, job in enumerate(plan):
-            block, mode, names = job["block"], job["mode"], job["cases"]
-            if block != previous:
-                print(f"Measuring paired block {block + 1}", flush=True)
-                previous = block
+        for block, jobs in paired_blocks(plan):
+            print(f"Measuring paired block {block + 1}", flush=True)
+            for attempt in range(1, BLOCK_ATTEMPTS + 1):
+                interruption = None
+                for index, job in jobs:
+                    try:
+                        current = measure_job(index, job, log)
+                    except run.InterruptedMeasurement as error:
+                        interruption = error
+                        continue
 
-            order.write_text("\n".join(names) + "\n")
-            path = raw / f"{index}.json"
-            subprocess.run([binaries[mode], *options, f"--benchmark_out={path}",
-                            f"--benchmark_context=plan_sha256={digest},block_id={block}"],
-                           env=env, check=True, stdout=subprocess.DEVNULL, stderr=log, **(worker_options or {}))
-            expected = {key: json.dumps(registrations[mode][key]) if key in ("ftz", "daz") else registrations[mode][key]
-                        for key in ("timing_backend", "rounding", "ftz", "daz")}
-            context = run.verify_block(path, names, block, digest, expected)["context"]
-            compiler = compiler or context["compiler"]
-            version = version or context["library_version"]
-            if (context["compiler"], context["library_version"]) != (compiler, version):
-                raise ValueError("Inconsistent runtime compiler or Google Benchmark version")
+                    toolchain = toolchain or current
+                    if current != toolchain:
+                        raise ValueError("Inconsistent runtime compiler or Google Benchmark version")
 
-    return compiler, version
+                if not interruption:
+                    break
+
+                if attempt == BLOCK_ATTEMPTS:
+                    raise interruption
+
+                print(f"Repeating paired block {block + 1} after {interruption}", flush=True)
+                rejected = output / "rejected" / f"{block}-{attempt}"
+                rejected.mkdir(parents=True)
+                for index, _ in jobs:
+                    (raw / f"{index}.json").rename(rejected / f"{index}.json")
+
+    return toolchain
 
 
 def observations(output, plan, cases, blocks, counters):

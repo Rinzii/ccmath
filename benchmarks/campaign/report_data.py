@@ -8,8 +8,9 @@ from xml.etree import ElementTree
 import environment
 import report_accuracy
 import shards
-from run import UNITS_PER_SECOND, read_json, speed_change, speed_tenths, verify_block, wall_gap_seconds
-from suite import DEFAULT, POINTER, VERSION, baseline_for, bootstrap_draws, check_call_paths, observations, paired_speedup, schedule, summarize
+from run import InterruptedMeasurement, UNITS_PER_SECOND, read_json, speed_change, speed_tenths, verify_block, wall_gap_seconds
+from suite import (BLOCK_ATTEMPTS, DEFAULT, POINTER, VERSION, baseline_for, bootstrap_draws, check_call_paths,
+                   observations, paired_blocks, paired_speedup, schedule, summarize)
 from suite_accuracy import quality_by_case, quality_for, verify_paths
 
 
@@ -102,6 +103,38 @@ def profile_effects(cases, samples, config):
     return effects
 
 
+def verify_rejections(directory, plan, read_job):
+    if not directory.exists():
+        return 0
+
+    checked = set()
+    for block, jobs in paired_blocks(plan):
+        for attempt in range(1, BLOCK_ATTEMPTS):
+            folder = directory / f"{block}-{attempt}"
+            if not folder.exists():
+                break
+
+            if set(folder.iterdir()) != {folder / f"{index}.json" for index, _ in jobs}:
+                raise ValueError(f"Incomplete rejected block in {folder}")
+
+            interrupted = False
+            for index, job in jobs:
+                try:
+                    read_job(folder, index, job)
+                except InterruptedMeasurement:
+                    interrupted = True
+
+            if not interrupted:
+                raise ValueError(f"Rejected a valid paired block in {folder}")
+
+            checked.add(folder)
+
+    if checked != set(directory.iterdir()):
+        raise ValueError("Unexpected rejected block or skipped attempt")
+
+    return len(checked)
+
+
 def verify_metrics(directory, manifest, registration, metrics, accuracy):
     config = manifest["configuration"]
     plan = read_json(directory / "schedule.json")
@@ -123,6 +156,13 @@ def verify_metrics(directory, manifest, registration, metrics, accuracy):
             cases[key] = row
             names.add(row["name"])
 
+    def read_job(folder, index, job):
+        expected = {"compiler": manifest["compiler"], "library_version": manifest["google_benchmark"],
+                    "rounding": "nearest", "timing_backend": "google_benchmark",
+                    **{key: json.dumps(registration[job["mode"]][key]) for key in ("ftz", "daz")}}
+        return verify_block(folder / f"{index}.json", job["cases"], job["block"], manifest["files"]["schedule.json"], expected)
+
+    rejected = verify_rejections(directory / "rejected", plan, read_job)
     delayed = 0
     longest_gap = 0
     cpu_totals = set()
@@ -130,11 +170,7 @@ def verify_metrics(directory, manifest, registration, metrics, accuracy):
     positions = [0] * config["blocks"]
     by_name = {row["name"]: row for row in cases.values()}
     for index, job in enumerate(plan):
-        path = directory / "raw" / f"{index}.json"
-        block = verify_block(path, job["cases"], job["block"], manifest["files"]["schedule.json"],
-                             {"compiler": manifest["compiler"], "library_version": manifest["google_benchmark"],
-                              "rounding": "nearest", "timing_backend": "google_benchmark",
-                              **{key: json.dumps(registration[job["mode"]][key]) for key in ("ftz", "daz")}})
+        block = read_job(directory / "raw", index, job)
         for row in block["benchmarks"]:
             if row["run_type"] != "iteration":
                 continue
@@ -191,6 +227,9 @@ def verify_metrics(directory, manifest, registration, metrics, accuracy):
 
     verify_paths(directory, accuracy, cases, checked)
     timing = {"observations": len(cases) * config["blocks"], "over_10_percent": delayed, "max_gap_seconds": longest_gap}
+    if rejected:
+        timing["rejected_blocks"] = rejected
+
     step = math.gcd(*cpu_totals)
     if len(cpu_totals) > 1 and step >= 1_000_000:
         timing["cpu_step_ms"] = step / 1e6
@@ -310,6 +349,9 @@ def read_measurements(directory, manifest, registration):
         diagnostics, effects, raw = verify_metrics(folder, worker, assigned, rows, accuracy)
         for key in ("observations", "over_10_percent"):
             timing[key] += diagnostics[key]
+
+        if "rejected_blocks" in diagnostics:
+            timing["rejected_blocks"] = timing.get("rejected_blocks", 0) + diagnostics["rejected_blocks"]
 
         timing["max_gap_seconds"] = max(timing["max_gap_seconds"], diagnostics["max_gap_seconds"])
         if "cpu_step_ms" in diagnostics:

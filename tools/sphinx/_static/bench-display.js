@@ -49,7 +49,10 @@ const benchDisplay = (() => {
 	}
 
 	function clockNote(timing) {
-		return timing?.cpu_step_ms ? " CPU totals in " + timing.cpu_step_ms + " ms steps can exaggerate gaps." : "";
+		const step = timing?.cpu_step_ms ? " CPU totals in " + timing.cpu_step_ms + " ms steps can exaggerate gaps." : "";
+		const blocks = timing?.rejected_blocks;
+		const repeats = blocks ? " Reran " + blocks + " interrupted paired block" + (blocks === 1 ? "." : "s.") : "";
+		return step + repeats;
 	}
 
 	function addPatterns(view, report) {

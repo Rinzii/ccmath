@@ -480,6 +480,10 @@ def machine(pdf, run, index):
     ld = meta["long_double"]["mant_dig"]
     precision = "same precision as double" if ld == 53 else "extended precision"
     timing = run["timing"]
+    duration = f"{config['blocks']} blocks, {config['warmup'] * 1000:g} ms warmup and {config['seconds'] * 1000:g} ms minimum per block"
+    if timing.get("rejected_blocks"):
+        duration += f". Reran {timing['rejected_blocks']} interrupted paired block{'s' if timing['rejected_blocks'] != 1 else ''} across this build."
+
     gaps = (f"Wall time exceeded CPU time by over 10% in {timing['over_10_percent']:,} of {timing['observations']:,} samples. "
             f"Largest gap {fmt(1000 * timing['max_gap_seconds'])} ms.")
     if "cpu_step_ms" in timing:
@@ -487,7 +491,7 @@ def machine(pdf, run, index):
 
     rows = [
         ("Build flags", " ".join(meta["flags"])),
-        ("Time per case", f"{config['blocks']} blocks, {config['warmup'] * 1000:g} ms warmup and {config['seconds'] * 1000:g} ms minimum per block"),
+        ("Time per case", duration),
         ("Estimation", f"{config['resamples']:,} paired bootstrap draws, seed {config['seed']}"),
         ("Wall vs CPU time", gaps),
         ("CPU controls", controls),
