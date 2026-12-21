@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 
@@ -15,19 +16,22 @@ breathe_projects = {
 breathe_default_project = "CCMath"
 
 html_theme = "pydata_sphinx_theme"
-html_context = {"default_mode": "auto"}
+html_context = {
+    "default_mode": "auto",
+    "docs_url": (os.environ.get("READTHEDOCS_CANONICAL_URL") or "https://ccmath.readthedocs.io/en/latest").rstrip("/"),
+}
 html_title = "CCMath"
 html_show_sourcelink = False
 html_copy_source = False
 html_show_search_summary = False
-html_logo = "_static/ccmath-header-light.png"
+html_logo = "../../docs/resources/ccmath-logo.svg"
 templates_path = ["_templates"]
 html_sidebars = {"index": ["gallery-preview.html"]}
 html_static_path = ["_static"]
 html_css_files = ["ccmath.css"]
 html_js_files = ["ccmath-api.js"]
 html_theme_options = {
-    "logo": {"image_dark": "_static/ccmath-header-dark.png", "alt_text": "CCMath home"},
+    "logo": {"alt_text": "CCMath home"},
     "github_url": "https://github.com/Rinzii/ccmath",
     "navbar_align": "content",
     "header_links_before_dropdown": 2,
