@@ -65,6 +65,18 @@ namespace ccm::_internal::simd
 			}
 		}
 
+		[[nodiscard]] static T second(vector_type x) noexcept
+		{
+			if constexpr (std::is_same_v<T, float>)
+			{
+				return vgetq_lane_f32(x, 1);
+			}
+			else
+			{
+				return vgetq_lane_f64(x, 1);
+			}
+		}
+
 		[[nodiscard]] static T first(vector_type x) noexcept
 		{
 			if constexpr (std::is_same_v<T, float>)

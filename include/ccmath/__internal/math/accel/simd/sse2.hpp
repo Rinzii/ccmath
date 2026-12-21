@@ -73,6 +73,18 @@ namespace ccm::_internal::simd
 			}
 		}
 
+		[[nodiscard]] static T second(vector_type x) noexcept
+		{
+			if constexpr (std::is_same_v<T, float>)
+			{
+				return _mm_cvtss_f32(_mm_shuffle_ps(x, x, _MM_SHUFFLE(1, 1, 1, 1)));
+			}
+			else
+			{
+				return _mm_cvtsd_f64(_mm_unpackhi_pd(x, x));
+			}
+		}
+
 		[[nodiscard]] static T first(vector_type x) noexcept
 		{
 			if constexpr (std::is_same_v<T, float>)

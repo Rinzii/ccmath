@@ -11,7 +11,7 @@
 #pragma once
 
 #include "../../../__internal/math/trig/sincos_double_impl.hpp"
-#include "../../../__internal/math/trig/sincos_float_impl.hpp"
+#include "../../../__internal/predef/attributes/always_inline.hpp"
 #include "../../../__internal/support/fp/range_result.hpp"
 
 #include <type_traits>
@@ -21,25 +21,14 @@ namespace ccm::_internal::gen
 {
 
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	constexpr T cos_gen(T num) noexcept
+	CCM_ALWAYS_INLINE constexpr T cos_gen(T num) noexcept
 	{
-		if (support::fp::is_deterministic_nan(num))
+		if (support::fp::needs_explicit_nan(num))
 		{
 			return support::fp::nan_from_inputs(num);
 		}
 
-		if constexpr (std::is_same_v<T, float>)
-		{
-			return _internal::cos_float(num);
-		}
-		else if constexpr (std::is_same_v<T, double>)
-		{
-			return _internal::cos_double(num);
-		}
-		else
-		{
-			return static_cast<T>(_internal::cos_double(static_cast<double>(num)));
-		}
+		return _internal::impl::sincos_double_detail::sincos_eval<false>(num);
 	}
 
 } // namespace ccm::_internal::gen

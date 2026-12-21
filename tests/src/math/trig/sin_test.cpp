@@ -15,6 +15,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <initializer_list>
 #include <limits>
 
 TEST(CcmathTrigonometricTests, ConstexprSmoke)
@@ -63,10 +64,16 @@ TEST(CcmathTrigonometricTests, DomainEdgeCasesMatchLibm)
 	ccm::test::ExpectDomainEdgeMatchesStd(inf_d, ccm::tan<double>, static_cast<double (*)(double)>(std::tan));
 }
 
-TEST(CcmathTrigonometricTests, LargeMagnitudeReductionMatchesStd)
+TEST(CcmathTrigonometricTests, LargeMagnitudeReductionMatchesMpfr)
 {
-	const double huge = 0x1.0p500;
-	ccm::test::ExpectSameFloatingAsStd(ccm::sin(huge), std::sin(huge));
-	ccm::test::ExpectSameFloatingAsStd(ccm::cos(huge), std::cos(huge));
-	ccm::test::ExpectSameFloatingAsStd(ccm::sin(-huge), std::sin(-huge));
+	// The Win32 CRT can lose the quadrant here. Regenerate these values with tools/proofs/math/check_references.py.
+	constexpr double huge	= 0x1.0p500;
+	constexpr double sine	= 0x1.b78f3ff6b537bp-2;
+	constexpr double cosine = 0x1.ce6de5cd1db81p-1;
+	for (double x : {huge, -huge})
+	{
+		volatile double input = x;
+		EXPECT_LE(ulp_difference(ccm::sin(input), x < 0 ? -sine : sine), 1);
+		EXPECT_LE(ulp_difference(ccm::cos(input), cosine), 1);
+	}
 }

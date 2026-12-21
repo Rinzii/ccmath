@@ -33,6 +33,11 @@ if (CCMATH_ENABLE_MPFR_TESTS AND TARGET ccmath::mpfr_oracle)
     target_link_libraries(ccmath-rigorous-mpfr-packed-remainders PRIVATE ccmath-packed-remainders)
     ccmath_oracle_test(mpfr-packed-remainders TIMEOUT 180)
 
+    ccmath_oracle_target(mpfr mpfr-tangent mpfr_tangent.cpp)
+    ccmath_oracle_test(mpfr-tangent TIMEOUT 180)
+    ccmath_oracle_target(mpfr mpfr-sincos mpfr_sincos.cpp)
+    ccmath_oracle_test(mpfr-sincos TIMEOUT 240)
+
     ccmath_oracle_target(mpfr mpfr-small-correction mpfr_small_correction.cpp)
     ccmath_oracle_test(mpfr-small-correction TIMEOUT 180)
     ccmath_oracle_target(mpfr mpfr-small-powers mpfr_small_powers.cpp)

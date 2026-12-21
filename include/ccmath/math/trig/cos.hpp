@@ -16,10 +16,8 @@
 
 #pragma once
 
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__cos/builtin.hpp"
+#include "../../__internal/predef/attributes/always_inline.hpp"
 #include "__cos/kernel.hpp"
-#include "__cos/policy.hpp"
 
 #include <type_traits>
 
@@ -37,23 +35,9 @@ namespace ccm
 	 * \return The cosine in [-1, 1], or NaN for an infinite angle.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
-	constexpr T cos(T num)
+	CCM_ALWAYS_INLINE constexpr T cos(T num)
 	{
-		if (!_internal::support::is_constant_evaluated())
-		{
-			return _internal::rt::cos_rt(num);
-		}
-
-		const T reference = _internal::gen::cos_gen(num);
-		if constexpr (_internal::builtin::has_constexpr_cos<T>)
-		{
-			if (_internal::builtin::can_fold(reference, num))
-			{
-				return _internal::builtin::cos_ct(num);
-			}
-		}
-
-		return reference;
+		return _internal::gen::cos_gen(num);
 	}
 
 	/**
