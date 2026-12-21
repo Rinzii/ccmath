@@ -505,6 +505,31 @@ def standard_label(standard_library):
     return standard_library.partition(" (")[0] if standard_library else PROVIDERS["platform"]
 
 
+def target_label(symbol):
+    if symbol.startswith("?"):
+        name, _, scope = symbol.removeprefix("??$").removeprefix("?").partition("@")
+        if name.isidentifier() and "@@" in scope:
+            return name
+
+    if symbol.startswith("_ZN3ccm"):
+        rest = symbol.removeprefix("_ZN3ccm")
+        while rest and rest[0] in "0123456789":
+            token = rest.lstrip("0123456789")
+            digits = len(rest) - len(token)
+            if digits > len(str(len(token))):
+                break
+
+            length = int(rest[:digits])
+            name, rest = token[:length], token[length:]
+            if not name.isidentifier():
+                break
+
+            if rest.startswith(("I", "E")):
+                return name
+
+    return symbol
+
+
 def speed_direction(speed):
     _, low, high = speed
     if speed_tenths(low) > 0:
@@ -583,9 +608,11 @@ def snapshot(run):
                 fields["call"] = standard_call(measurements["throughput"])
 
             if provider in (DEFAULT, "platform"):
-                fields["linked"] = {mode: {"calls": row["targets"], "instructions": row["instructions"]}
-                                    for mode, row in measurements.items()}
+                fields["linked"] = {}
                 for mode, row in measurements.items():
+                    targets = row["targets"]
+                    calls = [target_label(t) for t in targets] if targets is not None else None
+                    fields["linked"][mode] = {"calls": calls, "instructions": row["instructions"]}
                     if "imports" in row:
                         fields["linked"][mode]["imports"] = row["imports"]
 

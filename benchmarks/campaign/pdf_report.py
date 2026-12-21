@@ -6,6 +6,7 @@ from statistics import median
 from tempfile import TemporaryDirectory
 
 from matplotlib import get_data_path
+from reportlab.lib.textsplit import wordSplit
 from reportlab.lib.utils import simpleSplit
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
@@ -15,7 +16,7 @@ from explorer import distribution_labels
 from function_labels import signature_types
 from report_data import COMPARISONS, DEFAULT, FAMILIES, FEATURED, MATH_LIBRARIES, MODES, PALETTE, POINTER, PROFILES, PROVIDERS, TINTS, TYPES, WARNINGS
 from suite import baseline_for
-from report_data import INKS, MARKS, canonical, cpu_label, display_rows, scale_ticks, speed_change, speed_direction, standard_call, standard_label, worker_summary
+from report_data import INKS, MARKS, canonical, cpu_label, display_rows, scale_ticks, speed_change, speed_direction, standard_call, standard_label, target_label, worker_summary
 from report_accuracy import distance_label
 
 
@@ -205,9 +206,9 @@ def cover(pdf, runs):
             y = 446 + spacing * (index // 4)
             link(pdf, x, y, f"{title}    {number}", f"p{number}", 175, 10)
 
-    link(pdf, LEFT, 546, "Methods and limits", "p2", 120, 10)
+    link(pdf, LEFT, 551, "Methods and limits", "p2", 120, 10)
     if len(runs) > 1 and any(r["history"][-1]["series"] for r in runs):
-        link(pdf, LEFT + 152, 546, "Compare platforms", "p3", 126, 10)
+        link(pdf, LEFT + 152, 551, "Compare platforms", "p3", 126, 10)
 
     pdf.showPage()
 
@@ -276,12 +277,18 @@ def bar(pdf, key, x, top, width, height):
 def function_index(pdf, run, families):
     pdf.bookmarkPage(run["index"])
     page(pdf, "Function index", "", run)
-    sections = run["sections"]
+    sections = [(f"{section}  {number}", f"p{number}") for section, number in run["sections"].items()]
     columns = len(sections) if len(sections) <= 7 else math.ceil(len(sections) / 2)
-    spacing = (RIGHT - LEFT) / columns
-    for index, (section, number) in enumerate(sections.items()):
-        position = LEFT + index % columns * spacing
-        link(pdf, position, 119 + index // columns * 17, f"{section}  {number}", f"p{number}", spacing - 7)
+    widths = [max(pdfmetrics.stringWidth(label, "Bold", 1) for label, _ in sections[i::columns]) for i in range(columns)]
+    size = min(9, (RIGHT - LEFT - 8 * columns) / sum(widths))
+    gap = (RIGHT - LEFT - size * sum(widths)) / columns
+    for i, (label, target) in enumerate(sections):
+        if i % columns == 0:
+            position = LEFT
+
+        width = size * widths[i % columns]
+        link(pdf, position, 119 + i // columns * 17, label, target, width + 1, size)
+        position += width + gap
 
     y = 140 if len(sections) <= columns else 157
     for family, names in families.items():
@@ -369,11 +376,22 @@ def number_cell(pdf, x, y, width, height, cell):
     text(pdf, x + width - 4, y, cell, 8.4, color, bold, right=True, width=width - 8)
 
 
+def wrap_cell(cell, width):
+    lines = []
+    for part in simpleSplit(cell, "Regular", 8.4, width):
+        if pdfmetrics.stringWidth(part, "Regular", 8.4) <= width:
+            lines.append(part)
+        else:
+            lines.extend(segment for _, segment in wordSplit(part, width, "Regular", 8.4))
+
+    return lines
+
+
 def table(pdf, run, title, caption, headers, widths, rows, *, labels=1, note="", limit=27, group=None, level=None,
           library=None, index=False, related=None, destinations=None, comparisons=False, wrap=(), metric=None):
     scale = (RIGHT - LEFT) / sum(widths)
     if wrap:
-        rows = [[simpleSplit(cell, "Regular", 8.4, widths[j] * scale - 9) if j in wrap else cell
+        rows = [[wrap_cell(cell, widths[j] * scale - 9) if j in wrap else cell
                  for j, cell in enumerate(row)] for row in rows]
 
     paired = {i for row in rows for i, cell in enumerate(row) if isinstance(cell, tuple)}
@@ -1374,7 +1392,7 @@ def call_targets(calls, imports=None):
 
     labels = set()
     for call in calls:
-        symbol = call.partition("(")[0]
+        symbol = target_label(call).partition("(")[0]
         if "OUTLINED_FUNCTION_" in symbol:
             labels.add("outlined helper")
         elif "clang_call_terminate" in symbol:

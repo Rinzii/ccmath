@@ -952,6 +952,39 @@ class NavigationTests(unittest.TestCase):
         pages = list(pdf_report.chunks(wrapped, 2, lambda row: row[0], split_overloads=True))
         self.assertEqual(pages, [[row] for row in wrapped])
 
+    def test_function_index_keeps_four_digit_section_links(self):
+        names = ["Build", "Runners", "Throughput", "Latency", "Accuracy", "Output differences", "SIMD packs",
+                 "Runtime SIMD", "Speed and accuracy", "Input order", "Difficult inputs", "Applications", "Input sets",
+                 "Second draw", "Libraries", "History", "Overloads", "C++ calls", "Compilation", "Code", "Counters"]
+        sections = dict(zip(names, range(2017, 2017 + len(names))))
+        run = {"index": "index0", "sections": sections}
+
+        def draw(pdf, runs):
+            with patch.object(pdf, "drawString") as labels, patch.object(pdf, "linkRect") as links:
+                pdf_report.function_index(pdf, run, {})
+
+            self.assertEqual([call.args[2] for call in labels.call_args_list], [f"{k}  {n}" for k, n in sections.items()])
+            right = {}
+            for call, number in zip(links.call_args_list, sections.values(), strict=True):
+                self.assertEqual(call.args[1], f"p{number}")
+                x, y, end, _ = call.args[2]
+                self.assertGreaterEqual(x, right.get(y, pdf_report.LEFT))
+                self.assertLessEqual(end, pdf_report.RIGHT)
+                right[y] = end
+
+        with TemporaryDirectory() as folder, patch("pdf_report.document", draw), patch("pdf_report.page"):
+            pdf_report.render([run], Path(folder) / "index.pdf")
+
+    def test_linked_names_preserve_c_symbols_and_shorten_recognized_cpp_names(self):
+        for symbol, label in (
+                ("??$_Common_lerp@N@std@@YANNNN@Z", "_Common_lerp"),
+                ("?exp2_double_impl@impl@_internal@ccm@@YANN@Z", "exp2_double_impl"),
+                ("_ZN3ccm9_internal3gen10remquo_genIdTnNSt9enable_ifIXntsr3stdE13is_integral_vIT_EEbE4typeELb1EEES4_S4_S4_Pi", "remquo_gen"),
+                ("sin@plt", "sin@plt"), ("__imp_roundf", "__imp_roundf"), ("_ZN3ccm42bad", "_ZN3ccm42bad"),
+                ("_ZN3ccm3%abI", "_ZN3ccm3%abI"), ("??0vector@std@@", "??0vector@std@@")):
+            self.assertEqual(report_data.target_label(symbol), label)
+            self.assertEqual(pdf_report.call_targets([symbol]), label)
+
     def test_family_index_links_each_page_number_once(self):
         run = {"pages": {"cos": 45, "sin": 47}}
         rows = [["cos", "double"], ["cos", "float"], ["sin", "double"]]
@@ -980,7 +1013,8 @@ class NavigationTests(unittest.TestCase):
         self.assertEqual(notes(rows[1:]), "Hard (large angles)")
 
     def test_pdf_keeps_large_times_and_binary128_calls_in_full(self):
-        targets = [f"__{op}tf3@plt" for op in ("add", "sub", "mul", "div")] + ["__extenddftf2@plt", "__netf2@plt", "sqrtl@plt"]
+        opaque = "unrecognized_" + "linked_symbol_" * 6
+        targets = [f"__{op}tf3@plt" for op in ("add", "sub", "mul", "div")] + ["__extenddftf2@plt", "__netf2@plt", "sqrtl@plt", opaque]
         batch = {"symbol": "ccm::hypot", "case_id": "hypot3_ld", "family": "power", "input_types": ["ld"] * 3,
                  "output_types": ["ld"], "targets": targets, "instructions": []}
         run = {"manifest": {"standard_library": "libstdc++ 13", "runtime_library": "glibc 2.39"}, "sections": {},
@@ -1010,7 +1044,7 @@ class NavigationTests(unittest.TestCase):
         self.assertEqual(pdf_report.fmt(0.000024), "2.4e-5")
         self.assertEqual(pdf_report.fmt(234567), "2.3e5")
         for target in targets:
-            self.assertIn(target, " ".join(drawn))
+            self.assertIn(target, "".join(drawn))
 
     def test_library_colors_are_shared_and_distinct(self):
         self.assertEqual(report_data.PALETTE.keys(), report_data.PROVIDERS.keys())
