@@ -17,7 +17,7 @@
 #pragma once
 
 #include "../../__internal/support/cmath_result.hpp"
-#include "__fmod/policy.hpp"
+#include "__fmod/fmod_impl.hpp"
 
 #include <type_traits>
 
@@ -38,7 +38,7 @@ namespace ccm
 	template <typename Real, std::enable_if_t<std::is_floating_point_v<Real>, bool> = true>
 	constexpr Real fmod(Real x, Real y)
 	{
-		return _internal::impl::fmod_impl_check(x, y);
+		return _internal::impl::remainder_kernel<false>(x, y);
 	}
 
 	/**

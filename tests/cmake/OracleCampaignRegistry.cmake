@@ -4,6 +4,9 @@ if (CCMATH_ENABLE_MPFR_TESTS AND TARGET ccmath::mpfr_oracle)
     ccmath_oracle_target(mpfr mpfr-references references_test.cpp)
     ccmath_oracle_test(mpfr-references TIMEOUT 60)
 
+    ccmath_oracle_target(mpfr mpfr-reductions mpfr_reductions.cpp)
+    ccmath_oracle_test(mpfr-reductions TIMEOUT 180)
+
     ccmath_oracle_target(mpfr mpfr-small-correction mpfr_small_correction.cpp)
     ccmath_oracle_test(mpfr-small-correction TIMEOUT 180)
     ccmath_oracle_target(mpfr mpfr-big-int big_int_gmp.cpp)

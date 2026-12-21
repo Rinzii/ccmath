@@ -16,10 +16,9 @@
 
 #pragma once
 
+#include "../../__internal/predef/attributes/always_inline.hpp"
 #include "../../__internal/support/cmath_result.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__remainder/policy.hpp"
-#include "__remquo/kernel.hpp"
+#include "__fmod/fmod_impl.hpp"
 
 #include <type_traits>
 
@@ -38,16 +37,9 @@ namespace ccm
 	 * \return The signed remainder or NaN for an infinite dividend or zero divisor.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	constexpr T remainder(T x, T y)
+	CCM_ALWAYS_INLINE constexpr T remainder(T x, T y)
 	{
-		if (!_internal::support::is_constant_evaluated())
-		{
-			return _internal::rt::remainder_rt(x, y);
-		}
-
-		// remainder is the remainder component of remquo.
-		int quotient = 0;
-		return _internal::gen::remquo_gen<T>(x, y, &quotient);
+		return _internal::impl::remainder_kernel<true>(x, y);
 	}
 
 	/**

@@ -65,10 +65,13 @@ if (TARGET ccm_benchmark_standard AND CCM_BENCHMARK_COMPARISONS AND CMAKE_SYSTEM
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
     execute_process(
         COMMAND "${Python3_EXECUTABLE}" -B -c [=[
-from registry import CCMATH_PATH_ARITIES
+from registry import CCMATH_PATH_ARITIES, OPERANDS, generic_symbol
 for op, arity in CCMATH_PATH_ARITIES.items():
     kernel = {1: "Unary", 2: "Binary"}[arity]
-    print(f'if (operation == "{op}") return run<{kernel}>("{op}", argument, ccm::_internal::gen::{op}_gen<double>);')
+    names = OPERANDS[:arity]
+    params = ", ".join("double " + name for name in names)
+    call = f'{generic_symbol(op)}({", ".join(names)})'
+    print(f'if (operation == "{op}") return run<{kernel}>("{op}", argument, +[]({params}) {{ return {call}; }});')
 ]=]
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/src/standard"
         OUTPUT_VARIABLE profile_calls

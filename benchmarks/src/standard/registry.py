@@ -21,6 +21,19 @@ CCMATH_PATH_ARITIES = {
 }
 
 
+def generic_symbol(op):
+    if op == "fmod":
+        return "ccm::_internal::impl::remainder_kernel<false>"
+    if op == "logb":
+        return "ccm::_internal::impl::logb_impl"
+    return f"ccm::_internal::gen::{op}_gen"
+
+
+def generic_header(family, op):
+    header = f"{op}_impl" if op in ("fmod", "logb") else "kernel"
+    return f"ccmath/math/{family}/__{op}/{header}.hpp"
+
+
 def expand_value(value, typ):
     if isinstance(value, list):
         return [expand_value(item, typ) for item in value]
@@ -226,7 +239,7 @@ def generate_kernels(families, directory, wire_sizes, comparisons=True, *, gcem=
                 result = row["outputs"][0]
                 arguments = ", ".join(var if typ == result else f"static_cast<{CPP_TYPES[result]}>({var})"
                                       for var, typ in zip(OPERANDS, row["inputs"]))
-                symbol = f"ccm::_internal::gen::{op}_gen"
+                symbol = generic_symbol(op)
                 measured = emit("ccmath_generic", [f"r0 = {symbol}({arguments});"])
                 header_peers.append("{" + ", ".join([json.dumps(symbol), '""', measured]) + "}")
             else:

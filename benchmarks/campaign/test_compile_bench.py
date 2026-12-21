@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from compile_bench import FLAGS, ROOT, common_inputs, hard_inputs, is_gcc, main, measure, probe_modes, render_source, report
 from compile_bench import supports_gcc_builtin, workloads
+from registry import generic_symbol
 
 
 class CompileBenchmarks(unittest.TestCase):
@@ -145,6 +146,13 @@ class CompileBenchmarks(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     render_source(row, mode, 8, "ccmath_builtin")
 
+    def test_direct_probes_include_existing_headers(self):
+        for row in workloads(None, direct=True):
+            with self.subTest(workload=row["name"]):
+                source = render_source(row, "runtime", 8, "ccmath_generic")
+                header = source.split('"')[1]
+                self.assertTrue((ROOT / "include" / header).is_file(), header)
+
     def test_direct_compile_report_alternates_generic_peer_and_control(self):
         row = next(workloads("ccm::sin"))
         with patch("compile_bench.compile_once", return_value=100) as compile_call:
@@ -170,7 +178,7 @@ class CompileBenchmarks(unittest.TestCase):
             with self.subTest(workload=row["name"]):
                 generic = render_source(row, "constant-init", 8, "ccmath_generic")
                 builtin = render_source(row, "constant-init", 8, "gcc_builtin")
-                self.assertEqual(builtin, generic.split("\n\n", 1)[1].replace(f"ccm::_internal::gen::{name}_gen", f"__builtin_{name}{suffix}"))
+                self.assertEqual(builtin, generic.split("\n\n", 1)[1].replace(generic_symbol(name), f"__builtin_{name}{suffix}"))
                 with self.assertRaisesRegex(ValueError, "constant initialization"):
                     render_source(row, "runtime", 8, "gcc_builtin")
 

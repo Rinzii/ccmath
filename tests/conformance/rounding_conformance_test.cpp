@@ -215,7 +215,7 @@ TEST(CcmathRoundingConformanceTests, FmodRemainderIndependentOfRoundingMode)
 			ccm::test::ExpectFpEq(ccm::fmod(runtime_value(7.5), runtime_value(2.0)), 1.5);
 			ccm::test::ExpectFpEq(ccm::fmod(runtime_value(-10.0), runtime_value(3.0)), -1.0);
 			ccm::test::ExpectFpEq(ccm::fmod(runtime_value(1e30), runtime_value(3.0)), 1.0);
-			ccm::test::ExpectFpEq(ccm::_internal::fmod(runtime_value(1e300), runtime_value(7.0)), 1.0);
+			ccm::test::ExpectFpEq(ccm::_internal::impl::remainder_kernel<false>(runtime_value(1e300), runtime_value(7.0)), 1.0);
 
 			ccm::test::ExpectFpEq(ccm::remainder(runtime_value(5.0), runtime_value(3.0)), -1.0);
 			ccm::test::ExpectFpEq(ccm::remainder(runtime_value(7.5), runtime_value(2.0)), -0.5);

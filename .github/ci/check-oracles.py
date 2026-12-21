@@ -20,6 +20,7 @@ def campaigns(no_builtin, coremath, cross_libm):
     path = "runtime_no_builtin,generic_modeled_domain" if no_builtin else "public_default"
     double_suffix = "nobuiltin" if no_builtin else "public_default"
     add("mpfr-references")
+    add("mpfr-reductions")
     for name in (
         "small-correction",
         "common-fma", "exact-fma",

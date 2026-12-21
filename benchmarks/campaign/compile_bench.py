@@ -17,7 +17,7 @@ sys.path.insert(0, str(STANDARD))
 from hard_inputs import hard_values
 from header_kernels import header_call
 from prepare_corpus import interval
-from registry import CPP_TYPES, OPERANDS, ccmath_path_operation, load_families
+from registry import CPP_TYPES, OPERANDS, ccmath_path_operation, generic_header, generic_symbol, load_families
 
 
 FUNCTIONS = ("ccm::pow", "ccm::sqrt", "ccm::sin", "ccm::cos")
@@ -108,8 +108,8 @@ def render_source(row, mode, count, implementation="ccmath", profile="common"):
             include = ""
             call = f"{gcc_builtin(row)}({arguments})"
         else:
-            include = f'#include "ccmath/math/{row["family"]}/__{symbol}/kernel.hpp"\n\n'
-            call = f"ccm::_internal::gen::{symbol}_gen({arguments})"
+            include = f'#include "{generic_header(row["family"], symbol)}"\n\n'
+            call = f"{generic_symbol(symbol)}({arguments})"
     elif implementation == "ccmath":
         include = f'#include "ccmath/math/{row["family"]}/{symbol}.hpp"\n\n'
         call = f"ccm::{symbol}({', '.join(names)})"
