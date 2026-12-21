@@ -1,8 +1,3 @@
-if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING AND
-        CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|aarch64|arm64)$" AND NOT TARGET ccm_bench_llvm_libm)
-    include(../../benchmarks/cmake/BenchmarkLLVMLibc.cmake)
-endif ()
-
 function(ccmath_add_showcase_bench TARGET SOURCE)
     add_executable(${TARGET} ${SOURCE})
     target_link_libraries(${TARGET} PRIVATE ccmath::ccmath benchmark::benchmark)

@@ -9,12 +9,11 @@
 
 #include <ccmath/ccmath.hpp>
 
-#include <cmath>
-
 namespace
 {
-	constexpr double kInput = -2.375;
-	static_assert(ccm::abs(kInput) == 2.375);
+	constexpr double kInput	   = -2.375;
+	constexpr double kExpected = 2.375;
+	static_assert(ccm::abs(kInput) == kExpected);
 } // namespace
 
 int main()
@@ -22,12 +21,13 @@ int main()
 	ccm::examples::banner("constexpr abs");
 
 	constexpr auto compiled = ccm::abs(kInput);
-	const auto runtime		= ccm::abs(kInput);
+	volatile double input	= kInput;
+	const auto runtime		= ccm::abs(input);
 
 	ccm::examples::print_row("input", kInput);
 	ccm::examples::print_row("constexpr result", compiled);
 	ccm::examples::print_row("runtime result", runtime);
-	ccm::examples::print_row("std::abs reference", std::abs(kInput));
+	ccm::examples::print_row("expected", kExpected);
 
-	return compiled == runtime && compiled == std::abs(kInput) ? 0 : 1;
+	return compiled == runtime && compiled == kExpected ? 0 : 1;
 }
