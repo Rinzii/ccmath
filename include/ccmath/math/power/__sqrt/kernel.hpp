@@ -16,6 +16,7 @@
 #include "../../../__internal/predef/simd_vectorize.hpp"
 #include "../../../__internal/support/bit_cast.hpp"
 #include "../../../__internal/support/bits.hpp"
+#include "../../../__internal/support/fenv/fenv_support.hpp"
 #include "../../../__internal/support/fenv/rounding_mode.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
 #include "../../../__internal/support/fp/range_result.hpp"
@@ -164,6 +165,11 @@ namespace ccm::_internal::gen
 								y += current_bit;
 							}
 						}
+					}
+
+					if (!support::is_constant_evaluated() && r != 0)
+					{
+						support::fenv::raise_inexact_if_required();
 					}
 
 					// We perform one more iteration to ensure that the result is correctly rounded.
@@ -358,6 +364,11 @@ namespace ccm::_internal::gen
 							y += current_bit;
 						}
 					}
+				}
+
+				if (!support::is_constant_evaluated() && r != 0)
+				{
+					support::fenv::raise_inexact_if_required();
 				}
 
 				// Keep mode non-const to avoid trial constant evaluation.

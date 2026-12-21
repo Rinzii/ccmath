@@ -7,6 +7,20 @@ if (CCMATH_ENABLE_MPFR_TESTS AND TARGET ccmath::mpfr_oracle)
     ccmath_oracle_target(mpfr mpfr-reductions mpfr_reductions.cpp)
     ccmath_oracle_test(mpfr-reductions TIMEOUT 180)
 
+    # Compile the actual user loops with consumer options. The MPFR driver
+    # alone needs the strict fenv options supplied by ccmath_oracle_target.
+    ccmath_oracle_target(mpfr mpfr-user-loops mpfr_user_loops.cpp)
+    foreach (side IN ITEMS independent native)
+        add_library(ccmath-loops-${side} OBJECT ../shared/oracle/user_loops.cpp)
+        target_link_libraries(ccmath-loops-${side} PRIVATE ccmath-test-headers)
+        target_link_libraries(ccmath-rigorous-mpfr-user-loops PRIVATE ccmath-loops-${side})
+    endforeach ()
+    target_compile_definitions(ccmath-loops-native PRIVATE CCMATH_COMPARE_NATIVE)
+    ccmath_oracle_test(mpfr-user-loops TIMEOUT 180)
+
+    ccmath_oracle_target(mpfr mpfr-sqrt-extended mpfr_sqrt_extended.cpp)
+    ccmath_oracle_test(mpfr-sqrt-extended TIMEOUT 180)
+
     ccmath_oracle_target(mpfr mpfr-small-correction mpfr_small_correction.cpp)
     ccmath_oracle_test(mpfr-small-correction TIMEOUT 180)
     ccmath_oracle_target(mpfr mpfr-big-int big_int_gmp.cpp)
@@ -33,6 +47,8 @@ if (CCMATH_ENABLE_MPFR_TESTS AND TARGET ccmath::mpfr_oracle)
 
     ccmath_oracle_target(mpfr mpfr-common-fma mpfr_common_fma.cpp)
     ccmath_oracle_test(mpfr-common-fma TIMEOUT 180)
+    ccmath_oracle_target(mpfr mpfr-hypot mpfr_hypot.cpp)
+    ccmath_oracle_test(mpfr-hypot TIMEOUT 240)
     ccmath_oracle_target(mpfr mpfr-exact-fma mpfr_exact_fma.cpp)
     ccmath_oracle_test(mpfr-exact-fma TIMEOUT 180)
     ccmath_oracle_target(mpfr mpfr-fma mpfr_fma_double.cpp)

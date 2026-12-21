@@ -267,7 +267,7 @@ namespace ccm::_internal::gen::impl
 							return FloatBits::quiet_nan().get_val();
 						}
 
-						if (!support::is_constant_evaluated() && rt::has_simd_sqrt<float>)
+						if (!support::is_constant_evaluated() && rt::has_native_sqrt<float>)
 						{
 							return rt::sqrt_rt(x);
 						}
