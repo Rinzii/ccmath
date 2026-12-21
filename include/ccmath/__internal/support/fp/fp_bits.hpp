@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include "../../config/arch/check_scalar_support.hpp"
 #include "../../predef/attributes/pure.hpp"
 #include "../../predef/likely.hpp"
 #include "../../types/int128_types.hpp"
@@ -22,6 +23,11 @@
 #include "../always_false.hpp"
 #include "../bits.hpp"
 #include "../math_support.hpp"
+#if defined(CCMATH_HAS_SCALAR_SSE2) && defined(CCMATH_COMPILER_MSVC)
+	#include "../is_constant_evaluated.hpp"
+
+	#include <emmintrin.h>
+#endif
 #include "../type_traits.hpp"
 
 #if __SIZEOF_LONG_DOUBLE__ == 12
@@ -767,6 +773,17 @@ namespace ccm::_internal::support::fp
 		// A value-only sign mask avoids constructing two FPBits objects during constant evaluation.
 		[[nodiscard]] static constexpr T abs_value(T x)
 		{
+
+#if defined(CCMATH_HAS_SCALAR_SSE2) && defined(CCMATH_COMPILER_MSVC)
+			// Otherwise MSVC on Win32 can split each double into two words on the stack.
+			if constexpr (get_fp_type<T>() == FPType::eBinary64)
+			{
+				if (!is_constant_evaluated())
+				{
+					return static_cast<T>(_mm_cvtsd_f64(_mm_andnot_pd(_mm_set_sd(-0.0), _mm_set_sd(static_cast<double>(x)))));
+				}
+			}
+#endif
 			return bit_cast<T>(bit_cast<storage_type>(x) & BASE::exponent_significand_mask);
 		}
 

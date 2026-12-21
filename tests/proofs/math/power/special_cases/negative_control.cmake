@@ -66,6 +66,7 @@ configure_file("${original}/${pow_header}" "${shadow}/${pow_header}" COPYONLY)
 set(pow_header ccmath/__internal/support/bits.hpp)
 file(READ "${original}/${pow_header}" production)
 reject_header("digits = value_bits<T>;" "digits = 32;" bits "countr_zero")
+reject_header("_BitScanForward64(&index" "_BitScanReverse64(&index" bits "countr_zero")
 reject_header("__builtin_ctzll(static_cast<unsigned long long>(value))" "__builtin_ctz(static_cast<unsigned>(value))" bits "countr_zero")
 
 replay_run(sollya --noprompt --warnonstderr "${CMAKE_CURRENT_LIST_DIR}/huge_exponent.sollya" --args 0x1p62)

@@ -23,11 +23,17 @@
 		#include <cstdio>
 		#include <type_traits>
 	#endif
-	#include <cstdlib>
+	#include <stdlib.h> // EXIT_FAILURE, exit
 #endif
 
 #if defined(CCM_CONFIG_HAS_FENV) && !defined(CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY)
 	#include "../../math/accel/simd/rounding.hpp"
+// MSVC also uses MXCSR for scalar arithmetic on 32-bit x86 with SSE2 enabled.
+	#if !defined(CCMATH_HAS_ROUNDING_PROBE) && defined(CCMATH_HAS_SCALAR_SSE2) &&                                                                              \
+		(defined(CCM_TARGET_ARCH_X86_64) || (defined(_MSC_VER) && defined(_M_IX86_FP) && _M_IX86_FP >= 2))
+		#include <xmmintrin.h>
+		#define CCMATH_READ_MXCSR_ROUNDING 1
+	#endif
 #endif
 
 // CCM_CONSTEXPR_ROUNDING_MODE defaults to nearest, ties to even.
@@ -53,7 +59,7 @@ namespace ccm::_internal::support::fenv
 
 		std::fputc('\n', stderr);
 	#endif
-		std::exit(EXIT_FAILURE);
+		::exit(EXIT_FAILURE);
 	}
 #endif
 
@@ -112,17 +118,19 @@ namespace ccm::_internal::support::fenv
 
 	namespace internal
 	{
-#ifdef CCMATH_HAS_SIMD_ROUNDING_PROBE
-		inline constexpr int modes_by_zero_mask[]{CCM_FE_TONEAREST, CCM_FE_DOWNWARD, CCM_FE_UPWARD, CCM_FE_TOWARDZERO};
+#if defined(CCMATH_HAS_ROUNDING_PROBE) || defined(CCMATH_READ_MXCSR_ROUNDING)
+		inline constexpr int rounding_modes[]{CCM_FE_TONEAREST, CCM_FE_DOWNWARD, CCM_FE_UPWARD, CCM_FE_TOWARDZERO};
 #endif
 
 		[[nodiscard]] inline int rt_get_rounding_mode() noexcept
 		{
 #if defined(CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY) || !defined(CCM_CONFIG_HAS_FENV)
 			return CCM_FE_TONEAREST;
-#elif defined(CCMATH_HAS_SIMD_ROUNDING_PROBE)
-			return modes_by_zero_mask[simd::rounding_zero_mask()];
-#elif defined(CCMATH_HAS_SIMD_SSE2) && CCM_HAS_BUILTIN(__builtin_flt_rounds) && !defined(_WIN32)
+#elif defined(CCMATH_HAS_ROUNDING_PROBE)
+			return rounding_modes[simd::rounding_zero_mask()];
+#elif defined(CCMATH_READ_MXCSR_ROUNDING)
+			return rounding_modes[_MM_GET_ROUNDING_MODE() >> 13];
+#elif defined(CCMATH_HAS_SCALAR_SSE2) && CCM_HAS_BUILTIN(__builtin_flt_rounds) && !defined(_WIN32)
 			const int mode = __builtin_flt_rounds();
 			if (CCM_LIKELY(mode == 1))
 			{
@@ -171,9 +179,11 @@ namespace ccm::_internal::support::fenv
 
 #if defined(CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY) || !defined(CCM_CONFIG_HAS_FENV)
 		return true;
-#elif defined(CCMATH_HAS_SIMD_ROUNDING_PROBE)
+#elif defined(CCMATH_HAS_ROUNDING_PROBE)
 		return simd::rounds_to_nearest();
-#elif defined(CCMATH_HAS_SIMD_SSE2) && CCM_HAS_BUILTIN(__builtin_flt_rounds) && !defined(_WIN32) && !defined(CCM_CONFIG_EXIT_ON_ROUNDING_FAILURE)
+#elif defined(CCMATH_READ_MXCSR_ROUNDING)
+		return _MM_GET_ROUNDING_MODE() == _MM_ROUND_NEAREST;
+#elif defined(CCMATH_HAS_SCALAR_SSE2) && CCM_HAS_BUILTIN(__builtin_flt_rounds) && !defined(_WIN32) && !defined(CCM_CONFIG_EXIT_ON_ROUNDING_FAILURE)
 		return __builtin_flt_rounds() == 1;
 #else
 		return internal::rt_get_rounding_mode() == CCM_FE_TONEAREST;

@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "ccmath/__internal/math/accel/scalar.hpp"
 #include "ccmath/__internal/math/accel/simd.hpp"
 #include "ccmath/__internal/support/bits.hpp"
 #include "ccmath/__internal/support/fp/cast.hpp"
@@ -165,6 +166,29 @@ TEST(CcmathInternalSupportTests, BitCountsRespectWordWidth)
 	static_assert(support::rotl(high, 1) == 1);
 	static_assert(support::rotr(__uint128_t{1}, 1) == high);
 #endif
+}
+
+TEST(CcmathInternalSupportTests, RuntimeBitScansRespectWordWidth)
+{
+	namespace support = ccm::_internal::support;
+	const auto check  = [](auto zero)
+	{
+		using Word			= decltype(zero);
+		constexpr int width = std::numeric_limits<Word>::digits;
+		volatile Word word	= zero;
+		EXPECT_EQ(support::countl_zero(word), width);
+		EXPECT_EQ(support::countr_zero(word), width);
+		for (int i = 0; i < width; ++i)
+		{
+			word = static_cast<Word>(Word{1} << i);
+			EXPECT_EQ(support::countl_zero(word), width - 1 - i);
+			EXPECT_EQ(support::countr_zero(word), i);
+		}
+	};
+	check(std::uint8_t{});
+	check(std::uint16_t{});
+	check(std::uint32_t{});
+	check(std::uint64_t{});
 }
 
 TEST(CcmathInternalSupportTests, FloatingPointConversionsAndArithmetic)
@@ -506,6 +530,14 @@ TEST(CcmathInternalSupportTests, FloatMultiplyAddAtMidpoints)
 TEST(CcmathInternalSupportTests, PolynomialAndSelectionAcrossLanes)
 {
 	namespace simd = ccm::_internal::simd;
+#ifdef CCM_CONFIG_DISABLE_RUNTIME_SIMD
+	static_assert(simd::NativePack<float>::lanes == 1);
+	static_assert(simd::NativePack<double>::lanes == 1);
+#endif
+#if defined(CCMATH_HAS_SCALAR_SSE2) || defined(CCMATH_HAS_SCALAR_NEON64)
+	static_assert(ccm::_internal::rt::ScalarMath<float>::available);
+	static_assert(ccm::_internal::rt::ScalarMath<double>::available);
+#endif
 	check_math_pack<simd::Pack<simd::Scalar<float>>>();
 	check_math_pack<simd::Pack<simd::Scalar<double>>>();
 	check_math_pack<simd::NativePack<float>>();

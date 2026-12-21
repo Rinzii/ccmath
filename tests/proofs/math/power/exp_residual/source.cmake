@@ -26,7 +26,11 @@ check_operations(nearest nearest_integer_with_offset CONSECUTIVE
     "} } return r; }")
 
 check_operations(bits abs_value
-    "abs_value(T x) { return bit_cast<T>(bit_cast<storage_type>(x) & BASE::exponent_significand_mask); }")
+    "abs_value(T x) {"
+    "if constexpr (get_fp_type<T>() == FPType::eBinary64) {"
+    "if (!is_constant_evaluated()) {"
+    "return static_cast<T>(_mm_cvtsd_f64(_mm_andnot_pd(_mm_set_sd(-0.0), _mm_set_sd(static_cast<double>(x)))));"
+    "} } #endif return bit_cast<T>(bit_cast<storage_type>(x) & BASE::exponent_significand_mask); }")
 
 check_operations(pow "accurate residual"
     "y6_log2_x = quick_mult(y6, log2_x);"
