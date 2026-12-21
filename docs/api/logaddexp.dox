@@ -1,0 +1,46 @@
+/**
+ * \fn T ccm::logaddexp(T x, T y)
+ * \ingroup expo
+ * \brief Adds two weights given their natural logarithms and returns the logarithm of the sum.
+ * \param x Logarithm of the first weight.
+ * \param y Logarithm of the second weight.
+ * \return \f$\ln(e^x+e^y)\f$.
+ *
+ * Two paths with log weight -1000 each have a combined log weight of about -999.307.
+ * Computing either exponential directly in double precision would give zero under round to nearest.
+ *
+ * \anchor ccm_logaddexp_special_values
+ * \par Special values
+ * A quiet NaN takes precedence over positive infinity. Otherwise, positive infinity gives positive infinity.
+ * Negative infinity represents zero weight. Combining it with another log weight returns that argument, including the sign of zero.
+ * Two negative infinities give negative infinity without a pole error.
+ *
+ * \par Error handling
+ * The final result can underflow, or overflow when rounding upward. Range reporting depends on the build settings.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/expo/logaddexp.hpp>
+ * #include <iostream>
+ * #include <limits>
+ *
+ * int main()
+ * {
+ *     constexpr double unreachable = -std::numeric_limits<double>::infinity();
+ *     constexpr double first = ccm::logaddexp(unreachable, -1000.0);
+ *     static_assert(first == -1000.0);
+ *
+ *     constexpr double combined = ccm::logaddexp(first, -1000.0);
+ *     static_assert(combined > -1000.0 && combined < -999.0);
+ *     std::cout << combined << '\n';
+ * }
+ * \endcode
+ * \see ccm::exp, ccm::log, ccm::log1p.
+ */
+
+/**
+ * \fn auto ccm::logaddexp(Arithmetic1 x, Arithmetic2 y)
+ * \ingroup expo
+ * An integer counts as a double when choosing the common floating-point type.
+ * \see \ref ccm_logaddexp_special_values "Special values and errors".
+ */

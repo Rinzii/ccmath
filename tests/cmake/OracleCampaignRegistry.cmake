@@ -4,6 +4,9 @@ if (CCMATH_ENABLE_MPFR_TESTS AND TARGET ccmath::mpfr_oracle)
     ccmath_oracle_target(mpfr mpfr-references references_test.cpp)
     ccmath_oracle_test(mpfr-references TIMEOUT 60)
 
+    ccmath_oracle_target(mpfr mpfr-logaddexp mpfr_logaddexp.cpp)
+    ccmath_oracle_test(mpfr-logaddexp TIMEOUT 120)
+
     ccmath_oracle_target(mpfr mpfr-big-int big_int_gmp.cpp)
     ccmath_oracle_test(mpfr-big-int TIMEOUT 180 WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 
