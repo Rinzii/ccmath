@@ -10,7 +10,7 @@ import report_accuracy
 import shards
 from run import UNITS_PER_SECOND, read_json, speed_change, speed_tenths, verify_block, wall_gap_seconds
 from suite import DEFAULT, POINTER, VERSION, baseline_for, bootstrap_draws, check_call_paths, observations, paired_speedup, schedule, summarize
-from suite_accuracy import quality_by_case
+from suite_accuracy import quality_by_case, quality_for, verify_paths
 
 
 PROVIDERS = {
@@ -125,6 +125,7 @@ def verify_metrics(directory, manifest, registration, metrics, accuracy):
 
     delayed = 0
     longest_gap = 0
+    cpu_totals = set()
     raw = {row["name"]: {field: [None] * config["blocks"] for field in ("cpu", "iterations", "position")} for row in cases.values()}
     positions = [0] * config["blocks"]
     by_name = {row["name"]: row for row in cases.values()}
@@ -140,6 +141,7 @@ def verify_metrics(directory, manifest, registration, metrics, accuracy):
 
             delayed += row["real_time"] > 1.10 * row["cpu_time"]
             longest_gap = max(longest_gap, wall_gap_seconds(row))
+            cpu_totals.add(round(row["cpu_time"] * row["iterations"] * (1e9 / UNITS_PER_SECOND[row["time_unit"]])))
             sample = raw[row["name"]]
             count = by_name[row["name"]]["batch_size"]
             positions[job["block"]] += 1
@@ -163,11 +165,12 @@ def verify_metrics(directory, manifest, registration, metrics, accuracy):
             raise ValueError(f"Summary disagrees with raw measurements for {key}")
 
         row["speedup"] = estimate["speedup"]
-        if report_accuracy.eligible(source, None, suite=True):
-            summary = pairs[key[0], key[1], key[3]]
+        summary = quality_for(pairs, source)
+        changed = bool(summary and summary.get("different_outputs"))
+        if report_accuracy.eligible(source, None, suite=True, all_profiles=changed):
             floating = [c for c, typ in zip(source["channels"], source["output_types"], strict=True)
                         if typ in ("f32", "f64", "ld")]
-            if (summary["input_sha256"] != source["input_sha256"] or summary != row["accuracy"]
+            if (not summary or summary["input_sha256"] != source["input_sha256"] or summary != row["accuracy"]
                     or sorted(summary["channels"]) != sorted(floating)):
                 raise ValueError(f"Mismatched accuracy and timing for {key}")
         elif row["accuracy"] is not None:
@@ -186,7 +189,12 @@ def verify_metrics(directory, manifest, registration, metrics, accuracy):
     if len(checked) != sum(key[2] == "throughput" for key in cases):
         raise ValueError("Incomplete output checks")
 
+    verify_paths(directory, accuracy, cases, checked)
     timing = {"observations": len(cases) * config["blocks"], "over_10_percent": delayed, "max_gap_seconds": longest_gap}
+    step = math.gcd(*cpu_totals)
+    if len(cpu_totals) > 1 and step >= 1_000_000:
+        timing["cpu_step_ms"] = step / 1e6
+
     for name, values in samples.items():
         raw[name]["wall"] = values
 
@@ -304,6 +312,9 @@ def read_measurements(directory, manifest, registration):
             timing[key] += diagnostics[key]
 
         timing["max_gap_seconds"] = max(timing["max_gap_seconds"], diagnostics["max_gap_seconds"])
+        if "cpu_step_ms" in diagnostics:
+            timing["cpu_step_ms"] = max(timing.get("cpu_step_ms", 0), diagnostics["cpu_step_ms"])
+
         for row in rows:
             key = row["precision"], row["workload"], row["measurement"], row["variant"]
             row["blocks"] = raw[key]
@@ -518,6 +529,15 @@ def snapshot(run):
                 if "cycles" in row["counters"]:
                     fields[mode].append(float(f"{row['counters']['cycles']:.6g}"))
 
+                accuracy = row["accuracy"]
+                if accuracy and (mode == "throughput" or "different_outputs" in accuracy):
+                    record = [accuracy[k] for k in ("p99_ulp", "max_ulp", "nonfinite_class_mismatches",
+                                                     "signed_zero_mismatches", "class")]
+                    if "different_outputs" in accuracy:
+                        record.append(accuracy["different_outputs"])
+
+                    fields["accuracy" if mode == "throughput" else "latencyAccuracy"] = record
+
             if provider == "platform":
                 fields["call"] = standard_call(measurements["throughput"])
 
@@ -527,11 +547,6 @@ def snapshot(run):
                 for mode, row in measurements.items():
                     if "imports" in row:
                         fields["linked"][mode]["imports"] = row["imports"]
-
-            accuracy = measurements["throughput"]["accuracy"]
-            if accuracy:
-                fields["accuracy"] = [accuracy[k] for k in ("p99_ulp", "max_ulp", "nonfinite_class_mismatches",
-                                                            "signed_zero_mismatches", "class")]
 
             values[provider] = fields
 
@@ -660,7 +675,9 @@ def preview(path, view):
                 if direction:
                     add(svg, "rect", x=str(left), y=str(y - 16), width=str(width), height="23", fill=TINTS[direction])
 
-                if values[key].get("accuracy", [None])[-1] in WARNINGS:
+                quality = values[key].get("latencyAccuracy") if mode == "latency" else None
+                quality = quality or values[key].get("accuracy")
+                if quality and quality[4] in WARNINGS:
                     warnings = True
                     add(svg, "text", x=str(left + 3), y=str(y), fill=INKS["warning"],
                         attrib={"font-weight": "bold", "font-size": "15"}).text = "!"

@@ -1,5 +1,5 @@
 (() => {
-	const {element, svg, swatch, number, speedChange, highlight} = benchDisplay;
+	const {element, svg, swatch, number, speedChange, highlight, measuredQuality, clockNote} = benchDisplay;
 	const root = document.getElementById("bench-explorer");
 	const catalog = JSON.parse(document.getElementById("benchmark-catalog").textContent);
 	const assets = new URL("measurements/", document.currentScript.src || document.baseURI);
@@ -230,11 +230,11 @@
 	}
 
 	function included(key, group = sample) {
-		const quality = group.providers[key].accuracy;
+		const quality = measuredQuality(group.providers[key], mode);
 		switch (value("filter")) {
 			case "exact": return quality?.class === "exact";
 			case "one": return ["exact", "within 1 ULP"].includes(quality?.class);
-			case "alert": return warning(quality);
+			case "alert": return warning(quality) || quality?.different_outputs;
 			default: return true;
 		}
 	}
@@ -244,7 +244,7 @@
 		const point = current[mode];
 		const base = group.providers[reference][mode];
 		const speed = reference === catalog.baselines[key] ? point.speedup : paired(base.wall, point.wall);
-		return {key, point, base, quality: current.accuracy, speed};
+		return {key, point, base, quality: measuredQuality(current, mode), speed};
 	}
 
 	function speedLabel(speed) {
@@ -259,6 +259,10 @@
 		if (!quality) return element("span", "Unsampled");
 
 		label.append(highlight(quality.class, warning(quality) ? "warning" : ""));
+		if (quality.different_outputs) {
+			label.append(element("small", quality.different_outputs.toLocaleString("en-US") + " batch/chain differences"));
+		}
+
 		if (quality.max_ulp !== null) {
 			const values = [quality.p99_ulp, quality.max_ulp].map(x => number(Number(x)));
 			label.append(element("small", "p99 / max  " + values.join(" / ")));
@@ -509,7 +513,7 @@
 			const counters = Object.entries(sample.providers[key][mode].counters);
 			if (counters.length) item.append(element("p", counters.map(([key, n]) => number(n) + " " + key.replaceAll("_", " ")).join(", ") + " per result"));
 
-			const quality = sample.providers[key].accuracy;
+			const quality = measuredQuality(sample.providers[key], mode);
 			if (quality) {
 				item.append(element("p", "ULP p99 / max  " + [quality.p99_ulp ?? "N/A", quality.max_ulp ?? "N/A"].join(" / ")),
 					element("p", quality.nonfinite_class_mismatches + " non-finite, " + quality.signed_zero_mismatches +
@@ -540,8 +544,8 @@
 			if (worker.load != null) add("Load at start", worker.load.toFixed(1) + "%" + (worker.quiet === false ? " (above 5%)" : ""));
 
 			const timing = worker.timing;
-			add("Scheduling", timing.over_10_percent.toLocaleString("en-US") + " of " + timing.observations.toLocaleString("en-US") +
-				" samples on this runner exceeded thread CPU time by over 10%. Largest gap " + number(timing.max_gap_seconds * 1000) + " ms.");
+			add("Wall vs CPU time", timing.over_10_percent.toLocaleString("en-US") + " of " + timing.observations.toLocaleString("en-US") +
+				" samples exceeded thread CPU time by over 10%. Largest gap " + number(timing.max_gap_seconds * 1000) + " ms." + clockNote(timing));
 		}
 
 		add("C++ library", run.standardLibrary);
@@ -587,7 +591,7 @@
 				if (!group?.providers[peer]?.[mode] || !group.providers[reference]?.[mode] || !included(peer, group)) continue;
 
 				const row = pair(group, peer);
-				pairs.push({...row, item, referenceQuality: group.providers[reference].accuracy});
+				pairs.push({...row, item, referenceQuality: measuredQuality(group.providers[reference], mode)});
 				if (pairs.length % 5 === 0 && reference !== catalog.baselines[peer]) await new Promise(requestAnimationFrame);
 			}
 		} catch (error) {
@@ -599,7 +603,7 @@
 
 		const screen = value("screen");
 		const entries = pairs.filter(row => {
-			if (screen === "alert") return warning(row.quality) || warning(row.referenceQuality);
+			if (screen === "alert") return [row.quality, row.referenceQuality].some(q => warning(q) || q?.different_outputs);
 
 			return screen === "all" || screen === (tone(row.speed) || "uncertain");
 		});
@@ -660,7 +664,7 @@
 		matrix(byId("compare"), rows, false);
 		byId("pair-title").textContent = run.blocks + " timing blocks";
 		byId("pair-note").textContent = value("clock") === "cpu" ?
-			"Thread CPU time excludes time off the processor. Comparisons above use wall time." :
+			"Comparisons above use wall time." + clockNote(run.workers?.find(item => item.number === sample.shard)?.timing ?? run.timing) :
 			"Lower is better. Each block uses the same input order.";
 		blockTable();
 		drawBlocks();
@@ -675,7 +679,8 @@
 		const rows = [["commit", "local_changes", "build", "cpu", "case", "profile", "seed", "input_sha256", "measurement",
 			"library", "reference", "block", "run_order", "iterations", "batch_size", "wall_ns_per_result", "cpu_ns_per_result",
 			"speed_ratio", "lower_95", "upper_95", "p99_ulp", "max_ulp", "nonfinite_errors", "zero_sign_errors", "noncanonical_pairs",
-			"workflow", "runner", "logical_cpu", "priority", "power", "start_load_percent", "os", "image", "runtime", "flags"]];
+			"workflow", "runner", "logical_cpu", "priority", "power", "start_load_percent", "os", "image", "runtime", "flags",
+			"batch_chain_differences", "cpu_step_ms"]];
 		for (const key of shown) {
 			const {point, quality, speed} = pair(sample, key);
 			for (let i = 0; i < run.blocks; i++) {
@@ -683,7 +688,7 @@
 					library(key), library(reference), i + 1, point.position[i], point.iterations[i], sample.count, point.wall[i], point.cpu[i], ...speed,
 					quality?.p99_ulp, quality?.max_ulp, quality?.nonfinite_class_mismatches, quality?.signed_zero_mismatches, quality?.noncanonical_pairs,
 					run.workflow, sample.shard, worker?.core, worker?.priority, worker?.power, worker?.load, worker?.os, worker?.image,
-					run.runtime, run.flags.join(" ")]);
+					run.runtime, run.flags.join(" "), quality?.different_outputs, (worker?.timing ?? run.timing)?.cpu_step_ms]);
 			}
 		}
 

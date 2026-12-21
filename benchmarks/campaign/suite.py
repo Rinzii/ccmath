@@ -406,7 +406,7 @@ def summarize(cases, samples, counts, accuracy, resamples, seed):
         row["baseline"] = reference
         row["speedup"] = paired_speedup(baseline, values, draws)
         row["counters"] = {key: float(np.median(raw)) for key, raw in counts.get(name, {}).items()}
-        row["accuracy"] = accuracy.get((case["precision"], case["workload"], case["variant"]))
+        row["accuracy"] = suite_accuracy.quality_for(accuracy, case)
         rows.append(row)
 
     return rows

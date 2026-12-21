@@ -44,6 +44,14 @@ const benchDisplay = (() => {
 		return span;
 	}
 
+	function measuredQuality(provider, mode) {
+		return mode === "latency" && provider.latencyAccuracy ? provider.latencyAccuracy : provider.accuracy;
+	}
+
+	function clockNote(timing) {
+		return timing?.cpu_step_ms ? " CPU totals in " + timing.cpu_step_ms + " ms steps can exaggerate gaps." : "";
+	}
+
 	function addPatterns(view, report) {
 		const patterns = {
 			up: "M0 6L6 0", down: "M0 0L6 6", horizontal: "M0 3H6", vertical: "M3 0V6",
@@ -72,5 +80,5 @@ const benchDisplay = (() => {
 		view.prepend(symbols);
 	}
 
-	return {element, svg, swatch, number, speedChange, highlight, addPatterns};
+	return {element, svg, swatch, number, speedChange, highlight, addPatterns, measuredQuality, clockNote};
 })();

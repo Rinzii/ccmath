@@ -156,11 +156,11 @@ def provider_order(name):
     return name != GENERIC, LABELS.get(name, name), name
 
 
-def eligible(row, profile, *, suite=False):
+def eligible(row, profile, *, suite=False, all_profiles=False):
     sample = row["workload"].rsplit("_", 1)[-1]
     floats = {"f32", "f64", "ld"}
     operations = MPFR_OPERATIONS | TARGET_OPERATIONS | {"gamma", "lgamma"} if suite else MPFR_OPERATIONS
-    measured = sample in SAMPLES or (suite and sample in ("holdout", "transition", "stratified"))
+    measured = sample in SAMPLES or (suite and (all_profiles or sample in ("holdout", "transition", "stratified")))
     return (measured and (profile is None or sample == profile)
             and row["operation"] in operations
             and set(row["input_types"]) <= floats | ({"i32", "long"} if suite else {"i32"})
@@ -201,7 +201,7 @@ def mpfr_reference(operation, inputs, planes, output):
     return words, dict(precision_counts)
 
 
-def analyze(dump, profile=None, *, suite=False):
+def analyze(dump, profile=None, *, suite=False, all_profiles=False):
     directory = dump.resolve()
     manifest_bytes = (directory / "manifest.json").read_bytes()
     manifest = json.loads(manifest_bytes)
@@ -215,7 +215,7 @@ def analyze(dump, profile=None, *, suite=False):
         workload = dataset["workload"]
         sample = workload.rsplit("_", 1)[-1]
         symbol = dataset["symbol"]
-        if not eligible(dataset, profile, suite=suite):
+        if not eligible(dataset, profile, suite=suite, all_profiles=all_profiles):
             continue
 
         precision = dataset["precision"]

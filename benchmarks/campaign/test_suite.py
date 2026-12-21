@@ -1,5 +1,6 @@
 from collections import Counter
 from copy import deepcopy
+from hashlib import sha256
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -528,6 +529,16 @@ class MeasurementTests(unittest.TestCase):
         observations["benchmarks"][1]["cpu_time"] = 15
         environment.write_json(first, observations)
         self.assertEqual(validate(), {"observations": 18, "over_10_percent": 1, "max_gap_seconds": 200e-9})
+        for index, job in enumerate(schedule):
+            path = self.root / "raw" / f"{index}.json"
+            block = json.loads(path.read_bytes())
+            for sample in block["benchmarks"]:
+                sample["iterations"] = 2_000_000
+                sample["cpu_time"] = (2 + job["block"] % 2) * 15_625_000 / sample["iterations"]
+
+            environment.write_json(path, block)
+
+        self.assertEqual(validate()["cpu_step_ms"], 15.625)
         with patch.dict(manifest, standard_library="libstdc++ 13"):
             with self.assertRaisesRegex(ValueError, "Inconsistent standard library"):
                 validate()
@@ -612,11 +623,73 @@ class MeasurementTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "source changes"):
                 report_data.check_runs(runs)
 
-    def test_latency_and_throughput_output_must_match(self):
+    def test_output_differences_require_a_reference(self):
         identity = "f64", "abs_ordinary", suite.DEFAULT
         with patch("suite_accuracy.checked_dump", side_effect=[({}, {identity: ["a"]}), ({}, {identity: ["b"]})]):
             with self.assertRaisesRegex(ValueError, "changed outputs"):
                 suite_accuracy.collect({suite.DEFAULT: Path("ccm_benchmark_standard")}, self.registration, self.root)
+
+    def test_independent_batch_and_chain_oracles(self):
+        inputs = np.array([.5, 1.5, 2.5, -.5], dtype="<f4")
+        dataset = {"precision": "f32", "workload": "round_f32_shuffled", "operation": "round", "symbol": "ccm::round",
+                   "channels": ["value"], "arity": 1, "count": len(inputs), "inputs": "inputs.bin", "input_types": ["f32"],
+                   "output_types": ["f32"], "output_planes": {"platform": ["round.bin"]}}
+        rows = [dict(dataset, variant="platform", measurement=mode, batch_size=len(inputs), input_sha256=sha256(inputs).hexdigest())
+                for mode in report_data.MODES]
+
+        def emit(command, **kwargs):
+            _, action, folder = command
+            folder.mkdir()
+            values = np.rint(inputs) if action == "--dump" else np.array([1, 2, 3, -1], dtype="<f4")
+            inputs.tofile(folder / "inputs.bin")
+            values.tofile(folder / "round.bin")
+            environment.write_json(folder / "manifest.json", {"rounding": "nearest", "ftz": False, "daz": False, "datasets": [dataset]})
+
+        with patch("suite_accuracy.subprocess.run", side_effect=emit) as execution:
+            comparisons = suite_accuracy.collect({"platform": Path("ccm_benchmark_platform")}, {"platform": {"cases": rows}}, self.root)
+            self.assertEqual(execution.call_count, 4)
+
+        batch, chain = [suite_accuracy.quality_for(comparisons, row) for row in rows]
+        self.assertEqual(batch["class"], "over 1 ULP")
+        self.assertEqual(chain["class"], "exact")
+        self.assertEqual(batch["different_outputs"], 3)
+        self.assertEqual(chain["different_outputs"], 3)
+        evidence = json.loads((self.root / "accuracy.json").read_bytes())
+        entry, = json.loads((self.root / "checksums.json").read_bytes())
+        key = "f32", "round_f32_shuffled", "throughput", "platform"
+        args = self.root, evidence, {key: rows[0]}, {key: entry}
+        suite_accuracy.verify_paths(*args)
+        with patch.dict(entry, latency_outputs=entry["outputs"]):
+            with self.assertRaisesRegex(ValueError, "path checksum"):
+                suite_accuracy.verify_paths(*args)
+
+        with patch.dict(evidence, path_checks=[]):
+            with self.assertRaisesRegex(ValueError, "Path evidence"):
+                suite_accuracy.verify_paths(*args)
+
+        with patch.dict(rows[0], channels=["value", "other"]):
+            with patch.dict(entry, outputs=entry["outputs"] * 2, latency_outputs=entry["latency_outputs"] * 2):
+                with self.assertRaisesRegex(ValueError, "Incomplete path"):
+                    suite_accuracy.verify_paths(*args)
+
+        with patch.dict(rows[0], operation="floor"):
+            with patch("suite_accuracy.subprocess.run", side_effect=emit), self.assertRaisesRegex(ValueError, "timing inputs"):
+                suite_accuracy.collect({"platform": Path("ccm_benchmark_platform")}, {"platform": {"cases": rows}}, self.root)
+
+        root = self.root / "path-checks"
+        with patch("suite_accuracy.report_accuracy.read_planes", return_value=((inputs,), "")):
+            with self.assertRaisesRegex(ValueError, "Identical outputs"):
+                suite_accuracy.check_paths(root)
+
+    def test_unstable_results_stop_the_campaign(self):
+        row = self.registration[suite.DEFAULT]["cases"][0]
+        key = row["precision"], row["workload"], row["variant"]
+        batch = ({"datasets": [row]}, {key: ["a"]})
+        chain = ({}, {key: ["b"]})
+        for repeats in ([chain], [batch, batch]):
+            with patch("suite_accuracy.checked_dump", side_effect=[batch, chain, *repeats]):
+                with self.assertRaisesRegex(ValueError, "Unstable"):
+                    suite_accuracy.collect({suite.DEFAULT: Path("ccm_benchmark_standard")}, self.registration, self.root)
 
 
 class NavigationTests(unittest.TestCase):

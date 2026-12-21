@@ -69,6 +69,15 @@ class InputComparisonTests(unittest.TestCase):
 
 
 class ExplorerTests(unittest.TestCase):
+    def test_accuracy_follows_the_measured_loop(self):
+        batch = {"class": "over 1 ULP", "p99_ulp": 8192, "max_ulp": 8192, "different_outputs": 3}
+        chain = dict(batch, **{"class": "exact", "p99_ulp": 0, "max_ulp": 0})
+        row = {"blocks": {}, "ns": [1, 1, 1], "speedup": [1, 1, 1], "counters": {}}
+        record = explorer.measurements({"throughput": dict(row, accuracy=batch), "latency": dict(row, accuracy=chain)})
+        self.assertEqual(record["accuracy"]["max_ulp"], "8192")
+        self.assertEqual(record["latencyAccuracy"]["max_ulp"], "0")
+        self.assertEqual(record["latencyAccuracy"]["different_outputs"], 3)
+
     def test_archive_keeps_precision_pairing_and_reproduction_metadata(self):
         config = {"blocks": 3, "resamples": 1000, "seed": 42}
         run = {"manifest": {"configuration": config, "started": "2026-12-20", "corpus_sha256": "a" * 64},

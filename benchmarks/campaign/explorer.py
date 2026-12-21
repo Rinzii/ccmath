@@ -37,14 +37,17 @@ def descriptor(row):
 
 def measurements(modes):
     provider = {}
-    quality = modes["throughput"]["accuracy"]
-    if quality:
-        provider["accuracy"] = {key: quality[key] for key in (
-            "class", "nonfinite_class_mismatches", "noncanonical_pairs", "signed_zero_mismatches")}
-        for key in ("p99_ulp", "max_ulp"):
-            provider["accuracy"][key] = str(quality[key]) if quality[key] is not None else None
-
     for mode, row in modes.items():
+        quality = row["accuracy"]
+        if quality and (mode == "throughput" or "different_outputs" in quality):
+            record = {key: quality[key] for key in (
+                "class", "nonfinite_class_mismatches", "noncanonical_pairs", "signed_zero_mismatches", "different_outputs")
+                if key in quality}
+            for key in ("p99_ulp", "max_ulp"):
+                record[key] = str(quality[key]) if quality[key] is not None else None
+
+            provider["accuracy" if mode == "throughput" else "latencyAccuracy"] = record
+
         item = {**row["blocks"], "median": row["ns"], "counters": row["counters"], "speedup": row["speedup"]}
         if "input_change" in row:
             item["inputChange"] = row["input_change"]

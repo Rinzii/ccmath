@@ -34,6 +34,7 @@ class Highlight:
     tone: str
     mark: bool = True
     delta: str = ""
+    destination: int = 0
 
 
 def library_label(run, key):
@@ -359,6 +360,10 @@ def number_cell(pdf, x, y, width, height, cell):
             text(pdf, x + width - 4, y + 5.2, cell.delta, 8, color, bold, right=True, width=width - 8)
             return
 
+        if cell.destination:
+            bottom = HEIGHT - y + 2.8 - height / 2
+            pdf.linkRect("", f"p{cell.destination}", (x, bottom, x + width, bottom + height), relative=0, thickness=0)
+
         cell = cell.value
 
     text(pdf, x + width - 4, y, cell, 8.4, color, bold, right=True, width=width - 8)
@@ -475,12 +480,16 @@ def machine(pdf, run, index):
     ld = meta["long_double"]["mant_dig"]
     precision = "same precision as double" if ld == 53 else "extended precision"
     timing = run["timing"]
+    gaps = (f"Wall time exceeded CPU time by over 10% in {timing['over_10_percent']:,} of {timing['observations']:,} samples. "
+            f"Largest gap {fmt(1000 * timing['max_gap_seconds'])} ms.")
+    if "cpu_step_ms" in timing:
+        gaps += f" CPU totals in {timing['cpu_step_ms']:g} ms steps can exaggerate gaps."
+
     rows = [
         ("Build flags", " ".join(meta["flags"])),
         ("Time per case", f"{config['blocks']} blocks, {config['warmup'] * 1000:g} ms warmup and {config['seconds'] * 1000:g} ms minimum per block"),
         ("Estimation", f"{config['resamples']:,} paired bootstrap draws, seed {config['seed']}"),
-        ("Wall vs CPU time", f"Wall time exceeded CPU time by over 10% in {timing['over_10_percent']:,} of {timing['observations']:,} samples. "
-                             f"Largest gap {fmt(1000 * timing['max_gap_seconds'])} ms."),
+        ("Wall vs CPU time", gaps),
         ("CPU controls", controls),
         ("Operating system", system),
         ("Long double", f"{ld} significand bits, {precision}"),
@@ -536,10 +545,13 @@ def runner_table(pdf, run):
         rows.append([str(number), ", ".join(functions), [line for line in settings if line],
                      str(worker["core"]) if worker["core"] is not None else "–", load, f"{delayed:.1%}", f"{worker['cases']:,}"])
 
+    note = "CPU is the pinned logical processor. ! marks load above 5%. Wall gap counts samples with elapsed time over 110% of CPU time."
+    if "cpu_step_ms" in run["timing"]:
+        note += " A coarse CPU timer can inflate this count."
+
     table(pdf, run, "Runner assignments", "Each function stays on one runner for every library, input and repetition.",
           ["Runner", "Functions", "Processor and settings", "CPU", "Start load", "Wall gap", "Cases"],
-          [48, 294, 216, 40, 64, 65, 55], rows, labels=3, wrap=(1,),
-          note="CPU is the pinned logical processor. ! marks load above 5%. Wall gap counts samples with elapsed time over 110% of CPU time.")
+          [48, 294, 216, 40, 64, 65, 55], rows, labels=3, wrap=(1,), note=note)
 
 
 def vertical_scale(pdf, left, right, bottom, height, highest):
@@ -1124,10 +1136,37 @@ def accuracy_summary(pdf, run):
         run["sections"]["Accuracy"] = pdf.getPageNumber()
 
     table(pdf, run, "Sampled accuracy",
-          "One sample per typed workload, including aliases. The last two columns count individual output differences.",
+          "One batch sample per typed workload, including aliases. The last two columns count individual output differences.",
           ["Library", "Samples", "Exact", "1 ULP", ">1 ULP", "Disagree", "No finite pairs", "Max ULP", "Non-finite", "Signed zero"],
           [138, 67, 67, 60, 60, 75, 95, 72, 77, 81], rows, library=0, metric="Error",
           note="Non-finite, noncanonical and signed-zero differences take priority over ULP error. Some functions allow either zero sign.")
+
+
+def path_differences(pdf, run):
+    rows = []
+    for (_, case, profile), providers in sorted(run["groups"].items()):
+        for key, modes in providers.items():
+            batch = modes["throughput"]
+            quality = batch["accuracy"]
+            if not quality or not quality.get("different_outputs"):
+                continue
+
+            chain = modes["latency"]
+            changed = f"{quality['different_outputs']:,} / {batch['batch_size']:,}"
+            label = distribution_labels(batch["symbol"].removeprefix("ccm::"))[profile]
+            rows.append([case, label, key, Highlight(changed, "warning"), fmt(batch["ns"][0]), fmt(chain["ns"][0]),
+                         ulps(quality["max_ulp"]), ulps(chain["accuracy"]["max_ulp"]),
+                         quality["class"], chain["accuracy"]["class"]])
+
+    if not rows:
+        return
+
+    run["sections"]["Output differences"] = pdf.getPageNumber()
+    table(pdf, run, "Batch and latency output differences",
+          "The same inputs produced different bits on two runs of each loop. Each path is checked separately against the reference.",
+          ["Case", "Inputs", "Library", "Changed / total", "Batch ns", "Latency ns", "Batch max", "Chain max", "Batch sample", "Chain sample"],
+          [107, 83, 108, 80, 56, 60, 60, 60, 87, 87], rows, labels=3, library=2, wrap=(0, 1),
+          note="Times are ns/call. Maxima are ULP errors. Check both samples before comparing speed. The archive retains both output streams.")
 
 
 def comparison(speed):
@@ -1176,7 +1215,10 @@ def performance(pdf, run, name, groups):
                 p99 = quality["p99_ulp"] if quality else None
                 maximum = quality["max_ulp"] if quality else None
                 category = quality["class"] if quality else ABSENT
-                if category in WARNINGS:
+                if quality and quality.get("different_outputs"):
+                    target = run["sections"]["Output differences"]
+                    category = Highlight(f"Paths p. {target}", "warning", destination=target)
+                elif category in WARNINGS:
                     category = Highlight(category, "warning")
 
                 reference = {DEFAULT: "API baseline", POINTER: "Pointer baseline"}.get(key)
@@ -1193,7 +1235,7 @@ def performance(pdf, run, name, groups):
     headers = ["Input", "Library", "Batch", "M/s", "Batch speed [95% CI]", "Latency", "Latency speed [95% CI]"]
     widths = [80, 92, 39, 40, 122, 44, 122]
     if sampled:
-        headers.extend(["p99 ULP", "Max ULP", "NF", "±0", "MPFR sample"])
+        headers.extend(["p99 ULP", "Max ULP", "NF", "±0", "Batch sample"])
         widths.extend([46, 46, 28, 28, 71])
     else:
         rows = [row[:len(headers)] for row in rows]
@@ -1532,6 +1574,7 @@ def document(pdf, runs):
         function_index(pdf, run, families)
         paired_chart(pdf, run)
         accuracy_summary(pdf, run)
+        path_differences(pdf, run)
         interval_pages(pdf, run)
         input_sets(pdf, run)
         second_draw(pdf, run)
