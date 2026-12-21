@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// An independent, exact oracle for the common remainder kernel. MPFR
-// computes the quotient bits without forming the floating-point quotient.
+#include "ccmath/ext/batch.hpp"
 #include "ccmath/ext/delta_angle.hpp"
 #include "ccmath/ext/repeat.hpp"
 #include "ccmath/math/basic/fmod.hpp"
@@ -23,8 +22,6 @@ namespace
 {
 	using namespace ccm::test::oracle;
 
-	// A binary80 test is useful with all three x87
-	// precision controls. Other formats need only the native setting.
 #ifdef CCM_TEST_X87
 	template <class T>
 	constexpr int precision_passes = std::numeric_limits<T>::digits == 64 ? 3 : 1;
@@ -63,9 +60,7 @@ namespace
 				return false;
 			}
 #ifdef CCM_TEST_X87
-			// FPREM and FPREM1 are exact even when ordinary arithmetic
-			// is restricted to 24 or 53 bits. Use full precision for
-			// constructing the MPFR arguments and checking the result.
+			// FPREM and FPREM1 ignore x87 precision control. Construct the reference at full precision.
 			const auto cw = control_word();
 #endif
 			for (int pass = 0; pass < precision_passes<T>; ++pass)
@@ -147,9 +142,8 @@ namespace
 			mpfr_set_scalar(api.in[1], y);
 			if (mpfr_remainder(api.out, api.in[0], api.in[2], MPFR_RNDN) != 0)
 				return false;
-			// Compare the exact period with twice the MPFR residual.
-			// GCC may load a long double pi through FLDPI, which uses
-			// the current x87 rounding mode even for a constexpr value.
+
+			// GCC can load pi through FLDPI, which respects x87 rounding even for a constexpr value.
 			const T rem = mpfr_get_scalar<T>(api.out, MPFR_RNDN);
 			if (mpfr_mul_2ui(api.out, api.out, 1, MPFR_RNDN) != 0)
 				return false;
@@ -203,6 +197,171 @@ namespace
 	}
 
 	template <typename T>
+	bool packed()
+	{
+		constexpr std::size_t length = 259;
+		using L						 = std::numeric_limits<T>;
+		constexpr int bound			 = L::digits == 24 ? 11 : 14;
+		std::mt19937_64 rng(0x301f0aU);
+		mpfr_scratch<2> api;
+		api.ensure(L::digits);
+		T xs[length + 1]{}, ys[length + 1]{}, values[length + 1]{}, r[length]{}, f[length]{};
+		int q[length + 1]{}, low[length]{};
+		auto * x		  = xs + 1;
+		auto * y		  = ys + 1;
+		auto * out		  = values + 1;
+		auto * quot		  = q + 1;
+		const auto sample = [&]()
+		{
+			const T m	= 1 + std::generate_canonical<T, L::digits>(rng);
+			const int e = static_cast<int>(rng() % (2 * bound)) - bound;
+			return std::scalbn(m, e);
+		};
+		std::size_t total = 0;
+		for (int batch = 0; batch < (L::digits <= 53 ? 352 : 192); ++batch)
+		{
+			for (std::size_t j = 0; j < length; ++j)
+			{
+				x[j] = sample();
+				y[j] = sample();
+				if (batch % 4 == 1)
+				{
+					// Division can round onto an integer or half-integer from the wrong side.
+					const T boundary = T((rng() % 1023) + 1) / 2;
+					y[j]			 = 1 + std::generate_canonical<T, L::digits>(rng);
+					x[j]			 = std::nextafter(y[j] * boundary, (rng() & 1) ? T(0) : L::infinity());
+				}
+				if (batch % 4 == 2)
+				{
+					x[j] = T(1 + rng() % 1999);
+					y[j] = T(2);
+				}
+				if (batch % 4 == 3 && j % 29 == 0)
+				{
+					x[j] = j % 2 == 0 ? T(0) : L::max();
+					y[j] = L::denorm_min();
+				}
+				if (batch >= 128 && batch < 192)
+				{
+					constexpr int ymin = L::digits == 24 ? -32 : -256;
+					constexpr int ymax = L::digits == 24 ? 80 : 512;
+					constexpr int dmin = L::digits == 24 ? -90 : -700;
+					constexpr int dmax = L::digits == 24 ? 23 : 30;
+					const int edge	   = (batch / 4) % 4;
+					const T m		   = 1 + std::generate_canonical<T, L::digits>(rng);
+					y[j]			   = std::scalbn(m, edge == 0 ? ymin : edge == 1 ? ymax - 1 : 0);
+					x[j]			   = std::scalbn(y[j], (batch & 1) != 0 ? dmax : dmin);
+					x[j]			   = std::nextafter(x[j], (batch & 1) != 0 ? T(0) : L::infinity());
+					if (edge == 2)
+					{
+						x[j] = std::nextafter(y[j] * (std::scalbn(T(1), dmax) - T(0.5)), (j & 1U) != 0 ? T(0) : L::infinity());
+					}
+					if (edge == 3 && j % 19 == 0)
+					{
+						y[j] = std::scalbn(T(1), ymax);
+					}
+				}
+				if (batch >= 192)
+				{
+					constexpr int split		= L::digits == 24 ? 12 : 26;
+					constexpr int cutoff	= L::digits == 24 ? 12 : 25;
+					constexpr int limit		= L::digits == 24 ? 23 : 30;
+					constexpr int ymin		= L::digits == 24 ? -32 : -256;
+					constexpr int ymax		= L::digits == 24 ? 79 : 511;
+					const auto k			= (batch - 192) % 10;
+					const std::size_t index = static_cast<std::size_t>((batch - 192) / 10) * (length - 3) + j;
+					const auto low_mask		= (1U << split) - 1;
+					const T lo				= T(k % 2 ? low_mask : static_cast<unsigned>(index) & low_mask) * L::epsilon();
+					const T hi				= k < 3 || k == 8 ? T(2) - std::scalbn(L::epsilon(), split) : T(1);
+					y[j]					= std::scalbn(hi + lo, (j & 1U) ? ymin : ymax);
+					const T edge			= std::scalbn(T(1), k == 8 ? limit : cutoff);
+					const T pivot			= edge * y[j];
+					if (k <= 1 || k == 8 || (k == 9 && (j & 3U) != 1))
+						x[j] = std::nextafter(pivot, T(0));
+					else if (k <= 3 || k == 9)
+						x[j] = pivot;
+					else if (k <= 5)
+						x[j] = std::nextafter(pivot, L::infinity());
+					else
+						x[j] = (edge - (k == 6 ? T(0.5) : T(1.5))) * y[j];
+				}
+				if ((rng() & 1) != 0)
+					x[j] = -x[j];
+				if ((rng() & 1) != 0)
+					y[j] = -y[j];
+				mpfr_set_scalar(api.in[0], x[j]);
+				mpfr_set_scalar(api.in[1], y[j]);
+				long quotient = 0;
+				if (mpfr_remquo(api.out, &quotient, api.in[0], api.in[1], MPFR_RNDN) != 0)
+					return false;
+				low[j] = static_cast<int>(quotient % 8);
+				r[j]   = mpfr_get_scalar<T>(api.out, MPFR_RNDN);
+				if (mpfr_fmod(api.out, api.in[0], api.in[1], MPFR_RNDN) != 0)
+					return false;
+				f[j] = mpfr_get_scalar<T>(api.out, MPFR_RNDN);
+			}
+			for (int mode : {FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO})
+			{
+				if (std::fesetround(mode) != 0)
+					return false;
+				for (int op = 0; op < 3; ++op)
+				{
+					for (std::size_t j = 0; j < length; ++j)
+					{
+						out[j]	= x[j];
+						quot[j] = 42;
+					}
+					if (std::feclearexcept(FE_ALL_EXCEPT) != 0)
+						return false;
+					const int preset = batch % 3 == 0 ? FE_DIVBYZERO : batch % 3 == 1 ? FE_INEXACT : 0;
+					if (preset != 0 && std::feraiseexcept(preset) != 0)
+						return false;
+					const int before = std::fetestexcept(FE_ALL_EXCEPT);
+					errno			 = EILSEQ;
+					if (op == 0)
+						ccm::ext::batch::fmod(out, y, out, length);
+					if (op == 1)
+						ccm::ext::batch::remainder(out, y, out, length);
+					if (op == 2)
+						ccm::ext::batch::remquo(out, y, out, quot, length);
+					const int error = errno;
+					const int after = std::fetestexcept(FE_ALL_EXCEPT);
+					if (before != after || error != EILSEQ || std::fegetround() != mode)
+					{
+						std::fprintf(stderr, "packed p=%d batch=%d op=%d mode=%d flags=%d/%d errno=%d\n", L::digits, batch, op, mode, before, after, error);
+						return false;
+					}
+					for (std::size_t j = 0; j < length; ++j)
+					{
+						const T expected = (op == 0 ? f : r)[j];
+						if (!same(out[j], expected) || (op == 2 && quot[j] != low[j]))
+						{
+							std::fprintf(stderr,
+										 "packed p=%d batch=%d op=%d mode=%d x=%La y=%La got=%La expected=%La q=%d vs %d\n",
+										 L::digits,
+										 batch,
+										 op,
+										 mode,
+										 static_cast<long double>(x[j]),
+										 static_cast<long double>(y[j]),
+										 static_cast<long double>(out[j]),
+										 static_cast<long double>(expected),
+										 quot[j],
+										 low[j]);
+							return false;
+						}
+					}
+					total += length;
+				}
+			}
+			if (std::fesetround(FE_TONEAREST) != 0)
+				return false;
+		}
+		std::printf("%zu exact batch evaluations at precision %d, including all four modes\n", total, L::digits);
+		return true;
+	}
+
+	template <typename T>
 	bool run()
 	{
 		using L = std::numeric_limits<T>;
@@ -248,8 +407,6 @@ namespace
 			count += 2;
 		}
 
-		// Vary both exponents independently and straddle the word-sized
-		// reduction cutoffs. Include ties with both even and odd quotients.
 		std::mt19937_64 rng(0x529C17U);
 		std::uniform_int_distribution<int> exponent(L::min_exponent - L::digits, L::max_exponent - 2);
 		const auto sample = [&rng](int e)
@@ -269,15 +426,12 @@ namespace
 			}
 			count += 2;
 		}
-		// For binary32 and binary64 the upper divisor for 1+epsilon is identical
-		// to that for 1. With x=2^gap the estimate is one high.
-		// Exercise exact upper quotients, low-word wrap, sign and
-		// both parities of a representable tie at every boundary.
+
+		// With x = 2^gap the truncated divisor can overestimate the quotient by one.
 		for (int gap = 0; gap <= 64; ++gap)
 		{
 			const T q = std::scalbn(T(1), gap);
-			// A rounded-up estimate can be 2^(gap+1), even when
-			// x is finite. Its leading product must not overflow.
+			// A rounded-up estimate can reach 2^(gap+1) for finite x.
 			for (int offset = 0; offset <= 2; ++offset)
 			{
 				const T y = std::scalbn(T(1), L::max_exponent - 1 - gap - offset);
@@ -312,8 +466,6 @@ namespace
 		}
 		if constexpr (L::digits == 24 && sizeof(T) == 4)
 		{
-			// Straddle the binary32 direct subtraction guard at each
-			// exponent, including the first permitted divisor binade.
 			constexpr std::uint32_t step = 1U << 21;
 			for (std::uint32_t e = 0; e < 255; ++e)
 				for (std::uint32_t offset : {1U, 3 * step - 1, 3 * step, 4 * step - 1})
@@ -332,9 +484,7 @@ namespace
 		}
 		if constexpr (L::digits == 64)
 		{
-			// The first permitted x87 divisor has biased exponent 65.
-			// Cross this cutoff, the near-tie at gap -1, and the
-			// complete/partial FPREM boundary at gap 64 with all signs.
+			// The x87 divisor cutoff is biased exponent 65. FPREM switches to partial reduction at a gap of 64.
 			for (int e : {L::min_exponent + 62, L::min_exponent + 63, L::min_exponent + 64, 0, L::max_exponent - 66})
 				for (int gap : {-2, -1, 0, 1, 60, 61, 62, 63, 64, 65})
 					for (T a : {T(1), T(1) + L::epsilon(), T(1.5), T(2) - L::epsilon()})
@@ -346,18 +496,13 @@ namespace
 							count += 4;
 						}
 		}
-		// Exercise both reciprocal paths just to either side of every
-		// word boundary. Include normalized moduli close to both ends
-		// of the binade and power-of-two divisors (also subnormal).
+
 		constexpr int lowest = L::min_exponent - L::digits;
 		constexpr int span	 = L::max_exponent - 1 - lowest;
 		for (int distance = 0; distance <= span; ++distance)
 		{
 			if constexpr (L::digits == 64)
 			{
-				// Exercise every exponent prefix in the powering
-				// algorithm with independent significands. This also
-				// covers the last three shifts retained by remquo.
 				const int e = distance < L::max_exponent ? 0 : L::max_exponent - 1 - distance;
 				if (!verify(sample(e + distance), sample(e), api))
 					return false;
@@ -383,5 +528,8 @@ namespace
 
 int main()
 {
-	return wrapping<float>() && wrapping<double>() && wrapping<long double>() && run<float>() && run<double>() && run<long double>() ? 0 : 1;
+	return wrapping<float>() && wrapping<double>() && wrapping<long double>() && run<float>() && run<double>() && run<long double>() && packed<float>() &&
+				   packed<double>() && packed<long double>()
+			   ? 0
+			   : 1;
 }

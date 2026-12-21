@@ -22,7 +22,7 @@ def campaigns(no_builtin, coremath, cross_libm):
     add("mpfr-references")
     add("mpfr-reductions")
     for name in (
-        "user-loops", "sqrt-extended",
+        "user-loops", "sqrt-extended", "packed-sqrt", "packed-remainders",
         "small-correction",
         "common-fma", "exact-fma",
         "hypot",

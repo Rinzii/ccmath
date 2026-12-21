@@ -10,3 +10,6 @@ If the next multiple is too large, align_up returns zero. For a nonnegative size
 
 [ceil_div](ceil_div.hpp) returns zero for a zero divisor.
 Dividing the minimum signed value by −1 returns the maximum value of the type if the quotient is unrepresentable.
+
+[batch.hpp](batch.hpp) provides elementwise operations in `ccm::ext::batch`.
+Use contiguous arrays of the same floating-point type. The output may replace either input or be disjoint from both. The quotient array in `remquo` must be separate. No vector alignment or padding is required.

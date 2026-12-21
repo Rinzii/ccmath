@@ -21,6 +21,18 @@ if (CCMATH_ENABLE_MPFR_TESTS AND TARGET ccmath::mpfr_oracle)
     ccmath_oracle_target(mpfr mpfr-sqrt-extended mpfr_sqrt_extended.cpp)
     ccmath_oracle_test(mpfr-sqrt-extended TIMEOUT 180)
 
+    ccmath_oracle_target(mpfr mpfr-packed-sqrt mpfr_packed_sqrt.cpp)
+    add_library(ccmath-packed-sqrt OBJECT ../shared/oracle/packed_sqrt.cpp)
+    target_link_libraries(ccmath-packed-sqrt PRIVATE ccmath-test-headers)
+    target_link_libraries(ccmath-rigorous-mpfr-packed-sqrt PRIVATE ccmath-packed-sqrt)
+    ccmath_oracle_test(mpfr-packed-sqrt TIMEOUT 180)
+
+    ccmath_oracle_target(mpfr mpfr-packed-remainders mpfr_packed_remainders.cpp)
+    add_library(ccmath-packed-remainders OBJECT ../shared/oracle/packed_remainders.cpp)
+    target_link_libraries(ccmath-packed-remainders PRIVATE ccmath-test-headers)
+    target_link_libraries(ccmath-rigorous-mpfr-packed-remainders PRIVATE ccmath-packed-remainders)
+    ccmath_oracle_test(mpfr-packed-remainders TIMEOUT 180)
+
     ccmath_oracle_target(mpfr mpfr-small-correction mpfr_small_correction.cpp)
     ccmath_oracle_test(mpfr-small-correction TIMEOUT 180)
     ccmath_oracle_target(mpfr mpfr-big-int big_int_gmp.cpp)
