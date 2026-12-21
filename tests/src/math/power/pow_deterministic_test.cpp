@@ -33,8 +33,6 @@ namespace
 	constexpr std::array<double, 6> kExponents = {3.0, -2.0, 0.5, 7.25, -0.75, 100.0};
 } // namespace
 
-// Deterministic mode must route the public runtime entry point through the generic kernel rather
-// than system libm. That makes ccm::pow bit-identical to gen::pow_gen on every host.
 TEST(PowDeterministic, DoubleRuntimeMatchesGenericKernel)
 {
 	for (double base : kBases)
@@ -80,8 +78,6 @@ TEST(PowDeterministic, LongDoubleDelegatesToDouble)
 	}
 }
 
-// Compile-time evaluation also routes through the generic kernel, so a constexpr result is
-// available (the point of a deterministic, libm-free build).
 TEST(PowDeterministic, CompileTimeUsesGenericKernel)
 {
 	constexpr double ct = ccm::pow(2.0, 10.0);

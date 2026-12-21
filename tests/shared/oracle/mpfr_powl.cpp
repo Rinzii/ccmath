@@ -35,8 +35,8 @@ namespace
 		return cases;
 	}
 
-#if defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80)
-	std::vector<pow_case<long double>> build_ld80_special_cases()
+#if defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80) || defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
+	std::vector<pow_case<long double>> build_extended_special_cases()
 	{
 		std::vector<pow_case<long double>> cases;
 		const std::array<long double, 10> special_bases = {
@@ -68,41 +68,41 @@ namespace
 		{
 			for (long double exponent : special_exponents)
 			{
-				cases.push_back({base, exponent, "ld80 special-value matrix"});
+				cases.push_back({base, exponent, "extended special-value matrix"});
 			}
 		}
 
 		return cases;
 	}
 
-	std::vector<pow_case<long double>> build_ld80_bounded_integer_cases()
+	std::vector<pow_case<long double>> build_extended_bounded_integer_cases()
 	{
 		std::vector<pow_case<long double>> cases;
 		for (long double base : {0.5L, 1.0001L, 2.0L, -2.0L, 10.0L})
 		{
 			for (long double exponent : {-1000.0L, -3.0L, -1.0L, 0.0L, 1.0L, 3.0L, 10.0L, 1000.0L, 0x1.0p40L})
 			{
-				cases.push_back({base, exponent, "ld80 bounded integer exponent corpus"});
+				cases.push_back({base, exponent, "extended bounded integer exponent corpus"});
 			}
 		}
 
 		for (long double exponent : {0x1.0p62L, 0x1.0000000000001p62L, 0x1.0p63L})
 		{
-			cases.push_back({-1.0L, exponent, "ld80 parity threshold corpus"});
+			cases.push_back({-1.0L, exponent, "extended parity threshold corpus"});
 		}
 
 		for (long double base : {0.5L, -0.5L, 2.0L, -2.0L, 0.75L, -0.75L, 1.5L, -1.5L})
 		{
 			for (long double exponent : {-65535.0L, -16446.0L, -16445.0L, 16383.0L, 16384.0L, 65535.0L})
 			{
-				cases.push_back({base, exponent, "ld80 integer range boundaries"});
+				cases.push_back({base, exponent, "extended integer range boundaries"});
 			}
 		}
 
 		return cases;
 	}
 
-	std::vector<pow_case<long double>> build_ld80_general_finite_cases()
+	std::vector<pow_case<long double>> build_extended_general_finite_cases()
 	{
 		std::vector<pow_case<long double>> cases;
 		for (long double base : {0.999L, 1.001L, 0.5L, 2.0L, 8.0L, 0x1.0p-20L, 0x1.0p20L})
@@ -113,13 +113,13 @@ namespace
 				{
 					continue;
 				}
-				cases.push_back({base, exponent, "ld80 general finite structured grid"});
+				cases.push_back({base, exponent, "extended general finite structured grid"});
 			}
 		}
 
 		for (long double exponent : {0x1.0p40L, 0x1.0p-40L, 16300.0L, -16300.0L})
 		{
-			cases.push_back({1.0000001L, exponent, "ld80 general finite exponent stress"});
+			cases.push_back({1.0000001L, exponent, "extended general finite exponent stress"});
 		}
 
 		const long double below = std::nextafter(1.0L, 0.0L);
@@ -128,7 +128,7 @@ namespace
 		{
 			for (long double exponent : {-0x1p77L, -0x1p76L, -0x1p62L, -1.5L, -0.5L, -0.25L, 0.25L, 0.5L, 1.5L, 0x1p62L, 0x1p76L, 0x1p77L})
 			{
-				cases.push_back({base, exponent, "ld80 adjacent to one"});
+				cases.push_back({base, exponent, "extended adjacent to one"});
 			}
 		}
 
@@ -137,7 +137,7 @@ namespace
 			const long double boundary = 1.0L + delta;
 			for (long double base : {std::nextafter(boundary, 0.0L), boundary, std::nextafter(boundary, 2.0L)})
 			{
-				cases.push_back({base, 0.5L, "ld80 near-one base boundary"});
+				cases.push_back({base, 0.5L, "extended near-one base boundary"});
 			}
 		}
 
@@ -145,7 +145,7 @@ namespace
 		{
 			for (long double exponent : {-above, -1.0L, -below, below, 1.0L, above})
 			{
-				cases.push_back({base, exponent, "ld80 near-one product boundary"});
+				cases.push_back({base, exponent, "extended near-one product boundary"});
 			}
 		}
 
@@ -155,31 +155,38 @@ namespace
 		{
 			for (long double base : {below, above})
 			{
-				cases.push_back({base, -magnitude, "ld80 near-one tiny exponent"});
-				cases.push_back({base, magnitude, "ld80 near-one tiny exponent"});
+				cases.push_back({base, -magnitude, "extended near-one tiny exponent"});
+				cases.push_back({base, magnitude, "extended near-one tiny exponent"});
 			}
 		}
 
 		const long double below_boundary = std::nextafter(0xf.ep-4L, 0.0L);
 		for (long double exponent : {-0x1p20L, 0x1p20L})
 		{
-			cases.push_back({below_boundary, exponent, "ld80 large exponent below near-one boundary"});
+			cases.push_back({below_boundary, exponent, "extended large exponent below near-one boundary"});
 		}
 
 		for (long double center : {-0xb.0c06a7e60a16448p+17L, 0xb.168e1e3e1157e1ap+17L, 0xb.16ba4e58b0f00a1p+17L})
 		{
-			cases.push_back({0xf.ep-4L, std::nextafter(center, -std::numeric_limits<long double>::infinity()), "ld80 range boundary"});
-			cases.push_back({0xf.ep-4L, center, "ld80 range boundary"});
-			cases.push_back({0xf.ep-4L, std::nextafter(center, std::numeric_limits<long double>::infinity()), "ld80 range boundary"});
+			cases.push_back({0xf.ep-4L, std::nextafter(center, -std::numeric_limits<long double>::infinity()), "extended range boundary"});
+			cases.push_back({0xf.ep-4L, center, "extended range boundary"});
+			cases.push_back({0xf.ep-4L, std::nextafter(center, std::numeric_limits<long double>::infinity()), "extended range boundary"});
 		}
 
+	#ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT128
+		for (long double base : {0x1.ffffffffffffffffffffffffffffp-1L, 0x1.0000000000000000000000000001p0L, 0x1p-16494L, 0x1p16383L})
+		{
+			for (long double y : {-0x1p128L, -0x1p112L, -0.5L, 0.5L, 1.0L, 2.0L, 0x1p112L, 0x1p128L})
+				cases.push_back({base, y, "binary128 precision and range"});
+		}
+	#endif
 		std::mt19937_64 rng(0xC0FFEEULL);
 		std::uniform_real_distribution<long double> bases(0x1p-30L, 0x1p30L);
 		std::uniform_real_distribution<long double> exponents(-500.0L, 500.0L);
 		for (int i = 0; i < 256; ++i)
 		{
 			const long double base = bases(rng);
-			cases.push_back({base, exponents(rng), "ld80 random finite positive base"});
+			cases.push_back({base, exponents(rng), "extended random finite positive base"});
 		}
 
 		return cases;
@@ -230,8 +237,7 @@ namespace
 		result.test_case = test_case;
 		result.path		 = classify_powl_gen_path(test_case.base, test_case.exponent);
 
-		if (result.path == PowlImplementationPath::Ld80Unsupported || result.path == PowlImplementationPath::Ld128Unsupported ||
-			result.path == PowlImplementationPath::UnknownUnsupported)
+		if (result.path == PowlImplementationPath::Ld80Unsupported || result.path == PowlImplementationPath::UnknownUnsupported)
 		{
 			result.disposition = powl_case_disposition::skipped_unsupported;
 			return result;
@@ -486,12 +492,30 @@ int main(int argc, char ** argv)
 	{
 		reports.push_back(run_corpus("ld64_conservative", build_ld64_cases(), rounding_modes, format, precision, max_ulp, target_ulp));
 	}
-#if defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80)
-	else if constexpr (format == ccm::_internal::config::LongDoubleFormat::eX87Extended)
+#if defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80) || defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
+	else if constexpr (format == ccm::_internal::config::LongDoubleFormat::eX87Extended || format == ccm::_internal::config::LongDoubleFormat::eIEEEBinary128)
 	{
-		reports.push_back(run_corpus("ld80_special_cases", build_ld80_special_cases(), rounding_modes, format, precision, max_ulp, target_ulp));
-		reports.push_back(run_corpus("ld80_bounded_integer", build_ld80_bounded_integer_cases(), rounding_modes, format, precision, max_ulp, target_ulp));
-		reports.push_back(run_corpus("ld80_general_finite", build_ld80_general_finite_cases(), rounding_modes, format, precision, max_ulp, target_ulp));
+		reports.push_back(run_corpus(std::numeric_limits<long double>::digits == 113 ? "ld128_special_cases" : "ld80_special_cases",
+									 build_extended_special_cases(),
+									 rounding_modes,
+									 format,
+									 precision,
+									 max_ulp,
+									 target_ulp));
+		reports.push_back(run_corpus(std::numeric_limits<long double>::digits == 113 ? "ld128_bounded_integer" : "ld80_bounded_integer",
+									 build_extended_bounded_integer_cases(),
+									 rounding_modes,
+									 format,
+									 precision,
+									 max_ulp,
+									 target_ulp));
+		reports.push_back(run_corpus(std::numeric_limits<long double>::digits == 113 ? "ld128_general_finite" : "ld80_general_finite",
+									 build_extended_general_finite_cases(),
+									 rounding_modes,
+									 format,
+									 precision,
+									 max_ulp,
+									 target_ulp));
 	}
 #endif
 	else

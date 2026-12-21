@@ -35,27 +35,25 @@ if (CCMATH_ENABLE_MPFR_TESTS AND TARGET ccmath::mpfr_oracle)
 
     ccmath_oracle_target(mpfr mpfr-small-correction mpfr_small_correction.cpp)
     ccmath_oracle_test(mpfr-small-correction TIMEOUT 180)
+    ccmath_oracle_target(mpfr mpfr-small-powers mpfr_small_powers.cpp)
+    ccmath_oracle_test(mpfr-small-powers TIMEOUT 300)
+
     ccmath_oracle_target(mpfr mpfr-big-int big_int_gmp.cpp)
     ccmath_oracle_test(mpfr-big-int TIMEOUT 180 WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 
     ccmath_oracle_target(mpfr mpfr-pow mpfr_pow_double.cpp)
-    if (CCMATH_TEST_DISABLE_RUNTIME_BUILTIN)
-        ccmath_oracle_test(mpfr-pow-nobuiltin TARGET mpfr-pow TIMEOUT 600
-                --mode=quick --path=runtime_no_builtin,generic_modeled_domain --log-output=mpfr-pow-double-nobuiltin.json)
-    else ()
-        ccmath_oracle_test(mpfr-pow TIMEOUT 600
-                --mode=quick --path=public_default --log-output=mpfr-pow-double-public_default.json)
-    endif ()
+    ccmath_oracle_test(mpfr-pow TIMEOUT 600
+            --mode=quick --path=public_default --log-output=mpfr-pow-double-public_default.json)
+    ccmath_oracle_test(mpfr-pow-generic TARGET mpfr-pow TIMEOUT 600
+            --mode=quick --path=generic_runtime,generic_modeled_domain --log-output=mpfr-pow-double-generic.json)
 
     ccmath_oracle_target(mpfr mpfr-powf mpfr_pow_float.cpp)
     ccmath_oracle_test(mpfr-powf TIMEOUT 900
             --mode=quick --path=public_default --log-output=mpfr-powf-public_default.json)
     ccmath_oracle_test(mpfr-powf-reduced TARGET mpfr-powf TIMEOUT 900
             --mode=quick --path=public_default --domain=mantissa-sweep,subnormal-x --log-output=mpfr-powf-reduced-domains.json)
-    if (CCMATH_TEST_DISABLE_RUNTIME_BUILTIN)
-        ccmath_oracle_test(mpfr-powf-nobuiltin TARGET mpfr-powf TIMEOUT 900
-                --mode=quick --path=runtime_no_builtin,generic_modeled_domain --log-output=mpfr-powf-nobuiltin.json)
-    endif ()
+    ccmath_oracle_test(mpfr-powf-generic TARGET mpfr-powf TIMEOUT 900
+            --mode=quick --path=generic_runtime,generic_modeled_domain --log-output=mpfr-powf-generic.json)
 
     ccmath_oracle_target(mpfr mpfr-common-fma mpfr_common_fma.cpp)
     ccmath_oracle_test(mpfr-common-fma TIMEOUT 180)

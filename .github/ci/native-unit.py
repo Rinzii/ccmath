@@ -126,7 +126,7 @@ def write_assertion_report(destination, ctest_report, targets, reports):
         Path(destination).write_text(json.dumps(sorted(signatures)), encoding="utf-8")
 
 
-def allowed_power_skips(digits, mode, msvc):
+def allowed_power_skips(digits, mode):
     skips = {}
 
     def allow(suite, reason, *cases):
@@ -149,16 +149,12 @@ def allowed_power_skips(digits, mode, msvc):
         allow("PowlFallbackPolicy", "double-shaped long double required", "Ld64AliasIsNotReducedPrecision")
 
     if digits != 113:
-        allow("PowlUnsupportedTier", "binary128 or unknown long double required", "DetectsBinary128OrUnknown",
-              "PolicySelectsFallbackOrUnsupported")
+        allow("PowlExtendedPolicy", "binary128 or unknown long double required", "DetectsBinary128OrUnknown",
+              "UsesNativePrecisionOrExplicitFallback")
 
     if mode != "deterministic":
         allow("PowDeterministic", "CCMATH_ENABLE_DETERMINISTIC is OFF; deterministic guarantees are not in effect.",
               "DisabledWithoutFlag")
-
-    if msvc:
-        allow("CcmathPowerTests", "fenv exception flags are not reliable under MSVC", "PowZeroPoleRaisesDivByZero",
-              "PowNegBaseNonIntExpRaisesInvalid")
 
     return skips
 
@@ -340,7 +336,7 @@ def main():
 
     system = platform.system()
     digits = long_double_digits(system, arch, args.family)
-    skips = allowed_power_skips(digits, args.mode, system == "Windows" and args.family == "MSVC")
+    skips = allowed_power_skips(digits, args.mode)
     for name, target in targets.items():
         if name not in failed_targets and name not in standalone:
             check(verify_google_test, executable_path(build, target), name, reports, skips)
@@ -354,7 +350,7 @@ def main():
         check(verify_cases, reports, "PowDeterministic", DETERMINISTIC_CASES)
 
     if args.mode == "strict-powl" or (arch == "arm64" and platform.system() == "Linux" and args.mode == "default"):
-        check(verify_cases, reports, "PowlUnsupportedTier", {"DetectsBinary128OrUnknown", "PolicySelectsFallbackOrUnsupported"})
+        check(verify_cases, reports, "PowlExtendedPolicy", {"DetectsBinary128OrUnknown", "UsesNativePrecisionOrExplicitFallback"})
 
     destination = os.environ.get("CI_FAILURE_REPORT")
     if destination and Path(destination).is_absolute() and outcome.returncode == 8 and not failures:

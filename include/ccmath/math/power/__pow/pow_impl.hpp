@@ -15,6 +15,7 @@
 #pragma once
 
 #include "../../../__internal/config/compiler/msvc.hpp"
+#include "../../../__internal/math/accel/scalar.hpp"
 #include "../../../__internal/math/fmanip/ldexp_impl.hpp"
 #include "../../../__internal/predef/attributes/always_inline.hpp"
 #include "../../../__internal/predef/attributes/const.hpp"
@@ -37,7 +38,6 @@
 #include "../../../__internal/types/dyadic_float.hpp"
 #include "../../../__internal/types/optional.hpp"
 #include "../../../__internal/types/sign.hpp"
-#include "../../basic/__fma/builtin.hpp"
 #include "../__sqrt/kernel.hpp"
 #include "../__sqrt/policy.hpp"
 #include "dyadic_rounding.hpp"
@@ -641,7 +641,8 @@ namespace ccm::_internal::gen::impl
 					}
 				}
 
-				const double magnitude = static_cast<double>(units) * 0x1.0p-1074;
+				// The rounded count is already the binary64 encoding. Win32 can convert integer zero to -0 when rounding downward.
+				const double magnitude = support::bit_cast<double>(static_cast<std::uint64_t>(units));
 				return neg ? -magnitude : magnitude;
 			}
 
@@ -707,7 +708,8 @@ namespace ccm::_internal::gen::impl
 			}
 		} // namespace pow_int_detail
 
-		[[nodiscard]] constexpr types::DyadicFloat<256> pow_wide_value(double mantissa, int exponent, double y, int scale, std::uint64_t sign) noexcept
+		template <typename T>
+		[[nodiscard]] constexpr types::DyadicFloat<256> pow_wide_value(T mantissa, int exponent, T y, int scale, std::uint64_t sign) noexcept
 		{
 			using Wide = types::DyadicFloat<256>;
 			constexpr Wide ln2{
@@ -885,11 +887,13 @@ namespace ccm::_internal::gen::impl
 			return result;
 		}
 
-		// The bounds allow separate roundings here, avoiding software FMA in constant expressions.
+		// The bound allows both fused and separate roundings so MSVC can skip the intrinsics here.
+		template <bool Bounded = false>
 		[[nodiscard]] constexpr double pow_madd(double x, double y, double z) noexcept
 		{
-			return support::is_constant_evaluated() && support::fenv::configured_rounding_mode == CCM_FE_TONEAREST ? (x * y) + z
-																												   : support::multiply_add(x, y, z);
+			return Bounded || (support::is_constant_evaluated() && support::fenv::configured_rounding_mode == CCM_FE_TONEAREST)
+					   ? (x * y) + z
+					   : support::multiply_add(x, y, z);
 		}
 
 		// Choose the rounding path once for both Horner steps.
@@ -899,13 +903,16 @@ namespace ccm::_internal::gen::impl
 																												   : support::polyeval(x, c0, c1, c2);
 		}
 
-		template <std::size_t First = 0>
+		template <std::size_t First = 0, bool Bounded = false>
 		[[nodiscard]] constexpr double pow_quintic(double x, double x2, const double (&coeffs)[First + 6]) noexcept
 		{
-			const double c0 = pow_madd(x, coeffs[First + 1], coeffs[First]);
-			const double c1 = pow_madd(x, coeffs[First + 3], coeffs[First + 2]);
-			const double c2 = pow_madd(x, coeffs[First + 5], coeffs[First + 4]);
-			return pow_quadratic(x2, c0, c1, c2);
+			const double c0 = pow_madd<Bounded>(x, coeffs[First + 1], coeffs[First]);
+			const double c1 = pow_madd<Bounded>(x, coeffs[First + 3], coeffs[First + 2]);
+			const double c2 = pow_madd<Bounded>(x, coeffs[First + 5], coeffs[First + 4]);
+			if constexpr (Bounded)
+				return c0 + x2 * (c1 + x2 * c2);
+			else
+				return pow_quadratic(x2, c0, c1, c2);
 		}
 
 		// LLVM libc pow uses the same table reduction and interval test:
@@ -1008,7 +1015,7 @@ namespace ccm::_internal::gen::impl
 
 		[[nodiscard]] constexpr bool pow_uses_runtime_fma() noexcept
 		{
-			return builtin::target_cpu_has_fma && !support::is_constant_evaluated();
+			return rt::use_fused_multiply_add && !support::is_constant_evaluated();
 		}
 
 		template <bool FastOnly = false>
@@ -1263,7 +1270,6 @@ namespace ccm::_internal::gen::impl
 			constexpr std::uint64_t one_bits = FPBits_t::one().uintval();
 			const bool has_nan				 = base_abs > FPBits_t::exponent_mask || exp_abs > FPBits_t::exponent_mask;
 
-			// pow(x, +/-0) and pow(1, y) return one even when the other operand is NaN.
 			const auto returns_one = [&]()
 			{
 				return exp_abs == 0 || base_bits.uintval() == one_bits;

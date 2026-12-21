@@ -98,7 +98,7 @@ TEST(OracleCampaign, OnlyModeledPathRequiresPositiveFiniteInputs)
 {
 	using ccm::test::pow_path::validation_path;
 	EXPECT_FALSE(oracle::skip_pow_case(validation_path::generic_runtime, -2.0, 3.0));
-	EXPECT_FALSE(oracle::skip_pow_case(validation_path::runtime_no_builtin, -2.0, 0.5));
+	EXPECT_FALSE(oracle::skip_pow_case(validation_path::generic_runtime, -2.0, 0.5));
 	EXPECT_TRUE(oracle::skip_pow_case(validation_path::generic_modeled_domain, -2.0, 3.0));
 	EXPECT_FALSE(oracle::skip_pow_case(validation_path::generic_modeled_domain, 2.0, 3.0));
 }

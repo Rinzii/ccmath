@@ -1,9 +1,7 @@
 #pragma once
 
 #include "ccmath/ccmath.hpp"
-#include "ccmath/math/power/__pow/builtin.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
-#include "ccmath/math/power/__pow/policy.hpp"
 #include "utils/campaign_metadata.hpp"
 #include "utils/test_runtime.hpp"
 
@@ -22,8 +20,6 @@ namespace ccm::test::pow_path
 		public_default,
 		generic_runtime,
 		generic_modeled_domain,
-		runtime_no_builtin,
-		runtime_builtin,
 	};
 
 	inline std::string path_name(validation_path path)
@@ -33,8 +29,6 @@ namespace ccm::test::pow_path
 		case validation_path::public_default		: return "public_default";
 		case validation_path::generic_runtime		: return "generic_runtime";
 		case validation_path::generic_modeled_domain: return "generic_modeled_domain";
-		case validation_path::runtime_no_builtin	: return "runtime_no_builtin";
-		case validation_path::runtime_builtin		: return "runtime_builtin";
 		}
 		return "unknown";
 	}
@@ -56,16 +50,6 @@ namespace ccm::test::pow_path
 			return validation_path::generic_modeled_domain;
 		}
 
-		if (raw == "runtime_no_builtin")
-		{
-			return validation_path::runtime_no_builtin;
-		}
-
-		if (raw == "runtime_builtin")
-		{
-			return validation_path::runtime_builtin;
-		}
-
 		return std::nullopt;
 	}
 
@@ -83,18 +67,6 @@ namespace ccm::test::pow_path
 		case validation_path::public_default:
 		case validation_path::generic_runtime:
 		case validation_path::generic_modeled_domain: return {true, {}};
-		case validation_path::runtime_no_builtin:
-#if defined(CCM_CONFIG_ENFORCE_COMPILE_TIME_MATH)
-			return {true, {}};
-#else
-			return {false, "runtime_no_builtin requires CCMATH_TEST_DISABLE_RUNTIME_BUILTIN=ON at configure time"};
-#endif
-		case validation_path::runtime_builtin:
-			if constexpr (ccm::_internal::builtin::has_runtime_pow<T>)
-			{
-				return {true, {}};
-			}
-			return {false, "runtime_builtin is unavailable on this toolchain"};
 		}
 		return {false, "unknown path"};
 	}
@@ -119,19 +91,6 @@ namespace ccm::test::pow_path
 			}
 		case validation_path::generic_runtime:
 		case validation_path::generic_modeled_domain: return ccm::_internal::gen::pow_gen(ccm::test::runtime_value(base), ccm::test::runtime_value(exponent));
-		case validation_path::runtime_no_builtin	: return ccm::_internal::rt::pow_rt(ccm::test::runtime_value(base), ccm::test::runtime_value(exponent));
-		case validation_path::runtime_builtin:
-			// pow_rt is only defined where has_runtime_pow<T> holds (GCC/Clang). On other
-			// toolchains this path reports unsupported via path_is_supported, but the switch must
-			// still compile, so fall back to the generic kernel in the discarded branch.
-			if constexpr (ccm::_internal::builtin::has_runtime_pow<T>)
-			{
-				return ccm::_internal::builtin::pow_rt(ccm::test::runtime_value(base), ccm::test::runtime_value(exponent));
-			}
-			else
-			{
-				return ccm::_internal::gen::pow_gen(ccm::test::runtime_value(base), ccm::test::runtime_value(exponent));
-			}
 		}
 		return ccm::_internal::gen::pow_gen(ccm::test::runtime_value(base), ccm::test::runtime_value(exponent));
 	}
@@ -144,7 +103,7 @@ namespace ccm::test::pow_path
 		std::string platform;
 		std::string optimization_mode;
 		std::string fma_enabled;
-		std::string builtin_available;
+		std::string implementation;
 		std::string simd_available;
 	};
 
@@ -158,7 +117,7 @@ namespace ccm::test::pow_path
 			ccm::test::platform_id(),
 			ccm::test::optimization_mode(),
 			ccm::test::fma_status(),
-			ccm::test::pow_builtin_status<T>(),
+			ccm::test::pow_implementation_name<T>(),
 			ccm::test::simd_status(),
 		};
 	}
@@ -173,7 +132,7 @@ namespace ccm::test::pow_path
 			<< "\"platform\": \"" << report.platform << "\","
 			<< "\"optimization_mode\": \"" << report.optimization_mode << "\","
 			<< "\"fma_enabled\": \"" << report.fma_enabled << "\","
-			<< "\"builtin_available\": \"" << report.builtin_available << "\","
+			<< "\"implementation\": \"" << report.implementation << "\","
 			<< "\"simd_available\": \"" << report.simd_available << "\""
 			<< "}";
 		return oss.str();

@@ -49,7 +49,6 @@ TEST(CcmathPowerUlpTests, PowDouble)
 	}
 }
 
-// [c.math]/1: validates the generic double fallback used for constant evaluation and non-builtin runtime paths.
 TEST(CcmathPowerUlpTests, PowGenDouble)
 {
 	for (double base : ccm::test::samples::kPowBases)
@@ -316,7 +315,6 @@ TEST(CcmathPowerUlpTests, PowHugeExponentClampThreshold)
 			ccm::test::ExpectSameFloatingAsStd(ccm::pow(base, exp), std::pow(base, exp), 1);
 			ccm::test::ExpectSameFloatingAsStd(ccm::pow(base, -exp), std::pow(base, -exp), 1);
 
-			// The clamp itself lives in the generic kernel, which builtin platforms bypass.
 			ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(base, exp), std::pow(base, exp), 1);
 			ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(base, -exp), std::pow(base, -exp), 1);
 		}
@@ -406,9 +404,8 @@ TEST(CcmathPowerUlpTests, PowfZivFallbackRegressionCases)
 		SCOPED_TRACE(exp);
 		EXPECT_EQ(ccm::_internal::support::bit_cast<std::uint32_t>(ccm::_internal::gen::pow_gen(base, exp)), test_case.expected_bits)
 			<< "powf(" << base << ", " << exp << ") expected " << expected;
-		// The public entry point may route to the platform libm, which only promises faithful
-		// rounding, so it gets the 1 ulp bound rather than the exact MPFR bits.
-		ccm::test::ExpectSameFloatingAsStd(ccm::powf(base, exp), expected, 1);
+		EXPECT_EQ(ccm::_internal::support::bit_cast<std::uint32_t>(ccm::powf(base, exp)), test_case.expected_bits)
+			<< "public powf(" << base << ", " << exp << ") expected " << expected;
 	}
 }
 

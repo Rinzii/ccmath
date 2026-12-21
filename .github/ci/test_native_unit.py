@@ -24,8 +24,8 @@ class GoogleTestExecutionTest(unittest.TestCase):
             ET.SubElement(case, "skipped", message=f"power_test.cpp:23\n{reason}\n")
         return case
 
-    def verify(self, digits=53, mode="default", msvc=False, target="ccmath-simple-power"):
-        skips = native["allowed_power_skips"](digits, mode, msvc)
+    def verify(self, digits=53, mode="default", target="ccmath-simple-power"):
+        skips = native["allowed_power_skips"](digits, mode)
         native["verify_google_test_cases"](target, self.registered, self.execution, skips)
 
     def test_skipped_enabled_case_with_a_completed_sibling(self):
@@ -62,7 +62,6 @@ class GoogleTestExecutionTest(unittest.TestCase):
             self.verify(mode="deterministic")
         self.case("CcmathPowerTests", "PowZeroPoleRaisesDivByZero", result="skipped",
                   reason="fenv exception flags are not reliable under MSVC")
-        self.verify(msvc=True)
         with self.assertRaises(ValueError):
             self.verify()
 

@@ -10,8 +10,8 @@
 
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
-#include "ccmath/math/power/__pow/policy.hpp"
 #include "ccmath/math/power/pow.hpp"
+#include "ccmath/math/power/sqrt.hpp"
 #include "pow_rounding.hpp"
 #include "utils/fenv_fixture.hpp"
 #include "utils/fp_matcher.hpp"
@@ -268,8 +268,6 @@ TEST(CcmathPowCorrectRounding, UnresolvedFinalRounding)
 	EXPECT_EQ(pow_wide(1.0, 1, -1075.0, -1075, 0, false), 0.0);
 
 #ifdef CCM_CONFIG_EXIT_ON_ROUNDING_FAILURE
-	static_assert(!ccm::_internal::builtin::has_runtime_pow<double> && !ccm::_internal::builtin::has_runtime_pow<float>);
-	static_assert(!ccm::_internal::builtin::has_constexpr_pow<double> && !ccm::_internal::builtin::has_constexpr_pow<float>);
 	#if defined(GTEST_HAS_DEATH_TEST) && GTEST_HAS_DEATH_TEST
 		#ifdef CCM_CONFIG_FREESTANDING
 	constexpr auto diagnostic = "";
@@ -286,16 +284,31 @@ TEST(CcmathPowCorrectRounding, UnresolvedFinalRounding)
 
 TEST(CcmathPowCorrectRounding, UnderflowMidpoints)
 {
-	using ccm::_internal::rt::is_pow_underflow_midpoint;
 	using ccm::test::runtime_value;
 
-	static_assert(is_pow_underflow_midpoint(-2.0, -1075.0));
-	static_assert(is_pow_underflow_midpoint(0x1p-1024, 1075.0 / 1024.0));
-	static_assert(is_pow_underflow_midpoint(0x1p-128F, 150.0F / 128.0F));
-	static_assert(!is_pow_underflow_midpoint(-4.0, -537.5));
-	static_assert(!is_pow_underflow_midpoint(2.0, -1075.0 + 0x1p-42));
-	static_assert(!is_pow_underflow_midpoint(2.0, -1075.0 - 0x1p-42));
-	static_assert(!is_pow_underflow_midpoint(3.0, -1075.0));
+#ifdef CCMATH_HAS_PERMISSIVE_ERRNO_CONSTANTS
+	// These were formerly predicates on a dispatch policy. Check the
+	// signed result of the independent algorithm at translation time too.
+	using D = ccm::_internal::support::fp::FPBits<double>;
+	using F = ccm::_internal::support::fp::FPBits<float>;
+	static_assert(D{ccm::pow(-2.0, -1075.0)}.uintval() == 0x8000000000000000ULL);
+	static_assert(D{ccm::pow(0x1p-1024, 1075.0 / 1024.0)}.uintval() == 0);
+	static_assert(F{ccm::powf(0x1p-128F, 150.0F / 128.0F)}.uintval() == 0);
+	static_assert(D{ccm::pow(-4.0, -537.5)}.is_nan());
+	static_assert(D{ccm::pow(2.0, -1075.0 + 0x1p-42)}.uintval() == 1);
+	static_assert(D{ccm::pow(2.0, -1075.0 - 0x1p-42)}.uintval() == 0);
+	static_assert(D{ccm::pow(3.0, -1075.0)}.uintval() == 0);
+#endif
+
+	// Check the public result on either side of a halfway underflow.
+	{
+		const ccm::test::ScopedRoundingMode nearest(FE_TONEAREST);
+		ASSERT_TRUE(nearest.active());
+		EXPECT_TRUE(std::isnan(ccm::pow(runtime_value(-4.0), -537.5)));
+		ccm::test::ExpectFpEq(ccm::pow(runtime_value(2.0), -1075.0 + 0x1p-42), 0x1p-1074);
+		ccm::test::ExpectFpEq(ccm::pow(runtime_value(2.0), -1075.0 - 0x1p-42), 0.0);
+		ccm::test::ExpectFpEq(ccm::pow(runtime_value(3.0), -1075.0), 0.0);
+	}
 
 	for (const auto mode : kModes)
 	{
@@ -405,6 +418,77 @@ TEST(CcmathPowCorrectRounding, ExactFractionalPowersAllModes)
 			EXPECT_EQ(to_bits(got), to_bits(c.expected));
 		}
 	}
+}
+
+namespace
+{
+	template <typename T>
+	void constant_operands_in_current_mode()
+	{
+		// The inputs must stay constant. Volatile inputs would hide constant
+		// folding and loop-invariant code motion across fesetround.
+		constexpr T step  = std::numeric_limits<T>::epsilon();
+		constexpr T above = T(1) + step;
+		constexpr T below = T(1) - step / 2;
+		const ccm::test::ScopedFenvEnvironment env;
+		ASSERT_TRUE(env.active());
+		for (const int mode : kModes)
+		{
+			SCOPED_TRACE(::testing::Message() << "precision=" << std::numeric_limits<T>::digits << " mode=" << mode);
+			ASSERT_EQ(std::fesetround(mode), 0);
+			const bool up	 = mode == FE_UPWARD;
+			const auto check = [](auto operation, T expected)
+			{
+				ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+				volatile T result = operation();
+				using namespace ccm::_internal::support::fenv;
+				if constexpr ((ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0)
+				{
+					EXPECT_EQ(ccm::test::CurrentFenvExceptions(), FE_INEXACT);
+				}
+				EXPECT_EQ(static_cast<T>(result), expected);
+			};
+
+			// Both roots are just below their nearest midpoints. The square and cube
+			// just exceed their linear terms by less than half an ulp.
+			check(
+				[]
+				{
+					return ccm::sqrt(above);
+				},
+				up ? above : T(1));
+			check(
+				[]
+				{
+					return ccm::pow(below, T(0.5));
+				},
+				up ? T(1) : below);
+			check(
+				[]
+				{
+					return ccm::pow(above, T(2));
+				},
+				T(1) + (up ? 3 : 2) * step);
+			check(
+				[]
+				{
+					return ccm::pow(above, T(3));
+				},
+				T(1) + (up ? 4 : 3) * step);
+			check(
+				[]
+				{
+					return ccm::pow(above, T(-1));
+				},
+				up ? below : T(1) - step);
+		}
+	}
+} // namespace
+
+TEST(CcmathPowCorrectRounding, ConstantOperandsInCurrentMode)
+{
+	constant_operands_in_current_mode<float>();
+	constant_operands_in_current_mode<double>();
 }
 
 TEST(CcmathPowCorrectRounding, FastPathAllModes)

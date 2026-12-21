@@ -2,10 +2,6 @@
 
 function(ccmath_get_pow_validation_configuration_name OUT_VAR)
     set(_parts "")
-    if (CCMATH_TEST_DISABLE_RUNTIME_BUILTIN)
-        list(APPEND _parts "no-builtin")
-    endif ()
-
     if (CCMATH_TEST_DISABLE_FMA)
         list(APPEND _parts "no-fma")
     elseif (CCMATH_TEST_FORCE_FMA)
@@ -37,8 +33,8 @@ function(ccmath_apply_pow_validation_options TARGET)
         target_compile_options(${TARGET} PRIVATE -frounding-math)
     endif ()
 
-    if (CCMATH_TEST_DISABLE_RUNTIME_BUILTIN)
-        target_compile_definitions(${TARGET} PRIVATE CCM_CONFIG_ENFORCE_COMPILE_TIME_MATH)
+    if (CCMATH_TEST_DISABLE_FMA)
+        target_compile_definitions(${TARGET} PRIVATE CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA)
     endif ()
 
     if (CCMATH_TEST_DISABLE_FMA AND CCMATH_TEST_FORCE_FMA)

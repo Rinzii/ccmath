@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: ${{ fromJSON(inputs.full && '["default","no-builtin","force-fma","no-fma"]' || '["default"]') }}
+        mode: ${{ fromJSON(inputs.full && '["default","force-fma","no-fma"]' || '["default"]') }}
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
         with:

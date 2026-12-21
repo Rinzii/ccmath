@@ -27,14 +27,14 @@ def verify_fma(build, enabled):
     arguments += ["-dM", "-E"]
     macros = subprocess.check_output(arguments, cwd=pow_compile["directory"], text=True)
     definitions = {line.split()[1] for line in macros.splitlines() if line.startswith("#define ")}
-    for macro in ("__FMA__", "CCMATH_TARGET_CPU_HAS_FMA"):
+    for macro in ("__FMA__", "CCMATH_HAS_SCALAR_FMA3"):
         if (macro in definitions) != enabled:
             raise ValueError(f"The pow oracle's {macro} does not match FMA={enabled}")
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["default", "no-builtin", "force-fma", "no-fma"])
+    parser.add_argument("mode", choices=["default", "force-fma", "no-fma"])
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--standard", type=int, default=20)
     parser.add_argument("--build-dir", type=Path, default=Path("build-rigorous"))
@@ -53,13 +53,15 @@ def main():
     cross_libm = args.mode == "default" and not args.quick
     configure = ["cmake", "-S", ".", "-B", build]
     if windows:
-        configure += [
-            "-G", "Visual Studio 17 2022", "-A", "x64",
-            f"-DCMAKE_TOOLCHAIN_FILE={Path(os.environ['VCPKG_ROOT']) / 'scripts/buildsystems/vcpkg.cmake'}",
-            f"-DVCPKG_MANIFEST_DIR={Path('cmake/vcpkg').resolve()}",
-        ]
-        if installed := os.environ.get("VCPKG_INSTALLED_DIR"):
-            configure.append(f"-DVCPKG_INSTALLED_DIR={Path(installed).resolve()}")
+        configure += ["-A", "x64"]
+        manifest = Path("cmake/vcpkg").resolve()
+        if (manifest / "vcpkg.json").is_file():
+            configure += [
+                f"-DCMAKE_TOOLCHAIN_FILE={Path(os.environ['VCPKG_ROOT']) / 'scripts/buildsystems/vcpkg.cmake'}",
+                f"-DVCPKG_MANIFEST_DIR={manifest}",
+            ]
+            if installed := os.environ.get("VCPKG_INSTALLED_DIR"):
+                configure.append(f"-DVCPKG_INSTALLED_DIR={Path(installed).resolve()}")
     else:
         configure += ["-G", "Ninja", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"]
 
@@ -70,7 +72,6 @@ def main():
         "-DCCMATH_ENABLE_MPFR_TESTS=ON", "-DCCMATH_ENABLE_SEARCH_TOOLS=ON",
         "-DCCMATH_ENABLE_COREMATH_TESTS=ON", f"-DCCMATH_COREMATH_ROOT={args.coremath_root.resolve()}",
         f"-DCCMATH_ENABLE_CROSS_LIBM_TESTS={'ON' if cross_libm else 'OFF'}",
-        f"-DCCMATH_TEST_DISABLE_RUNTIME_BUILTIN={'OFF' if args.mode == 'default' else 'ON'}",
         f"-DCCMATH_TEST_FORCE_FMA={'ON' if args.mode == 'force-fma' else 'OFF'}",
         f"-DCCMATH_TEST_DISABLE_FMA={'ON' if args.mode == 'no-fma' else 'OFF'}",
         "-DCCMATH_ENABLE_AGGRESSIVE_WARNINGS=ON", "-DCCMATH_ENABLE_WARNINGS_AS_ERRORS=ON",
@@ -119,9 +120,6 @@ def main():
 
     if cross_libm:
         check.append("--cross-libm")
-
-    if args.mode != "default":
-        check.append("--no-builtin")
 
     if reporting and not args.quick:
         check += ["--failure-report", reports / "extended.json"]

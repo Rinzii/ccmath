@@ -2,7 +2,6 @@
 set(include_dir "${headers}/ccmath")
 include("${CMAKE_CURRENT_LIST_DIR}/../source.cmake")
 read_header(public math/power/pow.hpp)
-read_header(policy "${pow_dir}/policy.hpp")
 read_header(kernel "${pow_dir}/kernel.hpp")
 read_header(impl "${pow_dir}/pow_impl.hpp")
 read_header(fp __internal/support/fp/fp_bits.hpp)
@@ -10,15 +9,8 @@ read_header(bits __internal/support/bits.hpp)
 read_header(sign __internal/types/sign.hpp)
 
 check_operations(public "pow dispatch"
-    "if (!_internal::support::is_constant_evaluated())"
-    "return _internal::rt::pow_rt(base, exp);"
-    "reference = _internal::gen::pow_gen(base, exp);")
-check_operations(policy "pow_rt"
-    "builtin::has_runtime_pow<T>"
-    "!support::fenv::rounding_mode_is_round_to_nearest() || pow_needs_generic_kernel(base, exp)"
-    "return gen::pow_gen<T>(base, exp);"
-    "return builtin::pow_rt(base, exp);"
-    "return gen::pow_gen<T>(base, exp);")
+    "constexpr T pow(T base, T exp)"
+    "return _internal::gen::pow_gen(base, exp);")
 check_operations(kernel "pow_gen" "std::is_same_v<T, double>" "return impl::pow_impl(base, exp);")
 check_operations(impl "pow_impl" "return internal::impl::pow_impl(base, exp);")
 

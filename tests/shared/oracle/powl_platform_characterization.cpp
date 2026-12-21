@@ -34,10 +34,8 @@ namespace
 	{
 #if defined(CCM_CONFIG_DETERMINISTIC)
 		return "deterministic_double";
-#elif defined(CCM_CONFIG_ENFORCE_COMPILE_TIME_MATH)
-		return "generic_runtime";
 #else
-		return ccm::_internal::builtin::has_runtime_pow<long double> ? "runtime_builtin" : "generic_runtime";
+		return "generic_runtime";
 #endif
 	}
 

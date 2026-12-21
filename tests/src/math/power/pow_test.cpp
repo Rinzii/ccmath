@@ -29,20 +29,31 @@
 #include <limits>
 #include <type_traits>
 
-#if defined(_MSC_VER) && !defined(__clang__)
-	#define CCMATH_SKIP_MSVC_FENV() GTEST_SKIP() << "fenv exception flags are not reliable under MSVC"
-#else
-	#define CCMATH_SKIP_MSVC_FENV() static_cast<void>(0)
-#endif
-
 namespace
 {
 	using ccm::test::runtime_value;
 
-	template <typename T>
-	void consume(T value)
+	void check_pow_exception(double base, double exponent, int flag)
 	{
-		[[maybe_unused]] volatile T sink = value;
+		SCOPED_TRACE(::testing::Message() << "base=" << base << " exponent=" << exponent);
+		using namespace ccm::_internal::support::fenv;
+		constexpr bool reports = (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0;
+		const auto power	   = [=]
+		{
+			[[maybe_unused]] volatile double result = ccm::pow(runtime_value(base), runtime_value(exponent));
+		};
+
+		ccm::test::ExpectFenvFlags(power, reports ? flag : 0);
+		if constexpr (reports)
+		{
+			ccm::test::ExpectFenvFlagsMatchStd(
+				power,
+				[=]
+				{
+					[[maybe_unused]] volatile double result = std::pow(runtime_value(base), runtime_value(exponent));
+				},
+				flag);
+		}
 	}
 } // namespace
 
@@ -54,7 +65,7 @@ TEST(CcmathPowerTests, PowFloatingOverloadsAreConstexpr)
 	static_assert(ccm::pow(2.0, 3.0) == 8.0, "ccm::pow must be usable in constant evaluation");
 
 	#if defined(CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL) && !defined(CCM_CONFIG_DETERMINISTIC) && !defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT64) &&              \
-		!defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80)
+		!defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80) && !defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
 	static_assert(ccm::isnan(ccm::powl(2.0L, 3.0L)));
 	static_assert(ccm::isnan(ccm::powl(2.0L, 0.0L)));
 	static_assert(ccm::isnan(ccm::powl(2.0L, 10.0L)));
@@ -478,84 +489,18 @@ TEST(CcmathPowerTests, PowNaNPropagation)
 
 TEST(CcmathPowerTests, PowZeroPoleRaisesDivByZero)
 {
-	CCMATH_SKIP_MSVC_FENV();
-
-	// pow(0, -1) should raise FE_DIVBYZERO
-	ccm::test::ExpectFenvFlagsMatchStd(
-		[]
-		{
-			consume(ccm::pow(runtime_value(0.0), runtime_value(-1.0)));
-		},
-		[]
-		{
-			consume(std::pow(runtime_value(0.0), runtime_value(-1.0)));
-		},
-		FE_DIVBYZERO);
-
-	// pow(0, -2) should raise FE_DIVBYZERO
-	ccm::test::ExpectFenvFlagsMatchStd(
-		[]
-		{
-			consume(ccm::pow(runtime_value(0.0), runtime_value(-2.0)));
-		},
-		[]
-		{
-			consume(std::pow(runtime_value(0.0), runtime_value(-2.0)));
-		},
-		FE_DIVBYZERO);
-
-	// pow(-0, -3) should raise FE_DIVBYZERO
-	ccm::test::ExpectFenvFlagsMatchStd(
-		[]
-		{
-			consume(ccm::pow(runtime_value(-0.0), runtime_value(-3.0)));
-		},
-		[]
-		{
-			consume(std::pow(runtime_value(-0.0), runtime_value(-3.0)));
-		},
-		FE_DIVBYZERO);
-
-	// pow(0, -0.5) should raise FE_DIVBYZERO
-	ccm::test::ExpectFenvFlagsMatchStd(
-		[]
-		{
-			consume(ccm::pow(runtime_value(0.0), runtime_value(-0.5)));
-		},
-		[]
-		{
-			consume(std::pow(runtime_value(0.0), runtime_value(-0.5)));
-		},
-		FE_DIVBYZERO);
+	check_pow_exception(0.0, -1.0, FE_DIVBYZERO);
+	check_pow_exception(0.0, -2.0, FE_DIVBYZERO);
+	check_pow_exception(-0.0, -3.0, FE_DIVBYZERO);
+	check_pow_exception(0.0, -0.5, FE_DIVBYZERO);
 }
 
 // FE_INVALID: pow(x, y) for finite x < 0 and finite non-integer y.
 
 TEST(CcmathPowerTests, PowNegBaseNonIntExpRaisesInvalid)
 {
-	CCMATH_SKIP_MSVC_FENV();
-
-	ccm::test::ExpectFenvFlagsMatchStd(
-		[]
-		{
-			consume(ccm::pow(runtime_value(-1.0), runtime_value(0.5)));
-		},
-		[]
-		{
-			consume(std::pow(runtime_value(-1.0), runtime_value(0.5)));
-		},
-		FE_INVALID);
-
-	ccm::test::ExpectFenvFlagsMatchStd(
-		[]
-		{
-			consume(ccm::pow(runtime_value(-2.0), runtime_value(1.5)));
-		},
-		[]
-		{
-			consume(std::pow(runtime_value(-2.0), runtime_value(1.5)));
-		},
-		FE_INVALID);
+	check_pow_exception(-1.0, 0.5, FE_INVALID);
+	check_pow_exception(-2.0, 1.5, FE_INVALID);
 }
 
 // Overflow: pow with large positive results should match std overflow behavior.
@@ -644,21 +589,22 @@ TEST(CcmathPowerTests, PowNegInfBaseNegativeNonIntegerExponent)
 	ccm::test::ExpectFpEq(ccm::powf(-std::numeric_limits<float>::infinity(), -0.5F), 0.0F);
 }
 
-// x^-1 must be the correctly rounded reciprocal in every rounding mode. The integer-exponent
-// kernel reciprocates an exact single-double divisor with IEEE division, which is correctly
-// rounded, rather than a Newton step that could re-round the last bit to the wrong neighbor.
-//
-// This asserts the property of ccmath's own generic kernel, so it calls pow_gen directly. The
-// public ccm::pow delegates to the platform libm under round-to-nearest, and some libm builds
-// (e.g. glibc) return a pow(x, -1) that is one ULP off the IEEE reciprocal.
+// A Newton refinement can undo the correct rounding of a single binary64 division.
 TEST(CcmathPowerTests, PowNegativeOneExponentMatchesDivision)
 {
-	for (const std::uint64_t base_bits : {0x3f4fffffffffffffULL, 0x3fdfffffffffffffULL, 0x3fefffffffffffffULL, 0x3fffffffffffffffULL, 0x408fffffffffffffULL})
-	{
-		const double base = ccm::_internal::support::bit_cast<double>(base_bits);
-		EXPECT_EQ(ccm::_internal::support::bit_cast<std::uint64_t>(ccm::_internal::gen::pow_gen(base, -1.0)),
-				  ccm::_internal::support::bit_cast<std::uint64_t>(1.0 / base));
-	}
+	ccm::test::ForEachRoundingMode(
+		[](int)
+		{
+			for (const std::uint64_t base_bits :
+				 {0x3f4fffffffffffffULL, 0x3fdfffffffffffffULL, 0x3fefffffffffffffULL, 0x3fffffffffffffffULL, 0x408fffffffffffffULL})
+			{
+				SCOPED_TRACE(base_bits);
+				const double base	= runtime_value(ccm::_internal::support::bit_cast<double>(base_bits));
+				const auto expected = ccm::_internal::support::bit_cast<std::uint64_t>(runtime_value(1.0) / base);
+				EXPECT_EQ(ccm::_internal::support::bit_cast<std::uint64_t>(ccm::_internal::gen::pow_gen(base, -1.0)), expected);
+				EXPECT_EQ(ccm::_internal::support::bit_cast<std::uint64_t>(ccm::pow(base, runtime_value(-1.0))), expected);
+			}
+		});
 }
 
 // Constexpr evaluation: All special cases should work at compile time.
