@@ -11,6 +11,7 @@
 #pragma once
 
 #include "../../../__internal/math/policy/type_split.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
 #include "builtin.hpp"
 #include "gamma_impl.hpp"
 #include "system.hpp" // IWYU pragma: keep
@@ -26,6 +27,14 @@ namespace ccm::_internal::rt
 	[[nodiscard]] T gamma_rt(T num) noexcept
 	{
 #ifdef CCM_CONFIG_SYSTEM_MATH
+		if constexpr (std::is_same_v<T, float>)
+		{
+			if (support::fp::FPBits<T>{num}.is_neg())
+			{
+				return _internal::gamma_float(num);
+			}
+		}
+
 		return detail::sys::gamma_call(num);
 #else
 		if constexpr (builtin::has_runtime_gamma<T>)
