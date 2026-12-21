@@ -125,6 +125,17 @@ class StabilityTests(unittest.TestCase):
         self.assertTrue(settings["quiet"])
         self.assertEqual(settings["nice"], -10)
 
+    def test_no_affinity_waits_for_startup_activity_to_subside(self):
+        process = Mock(spec=["nice"])
+        readings = [[92, 92]] * 40 + [[2, 2]] * 10
+        with patch.object(stability.psutil, "Process", return_value=process), \
+             patch.object(stability.psutil, "cpu_percent", side_effect=readings), \
+             patch.object(stability.platform, "system", return_value="Darwin"):
+            settings = stability.settle(None)
+
+        self.assertTrue(settings["quiet"])
+        self.assertEqual((settings["before_percent"], settings["wait_seconds"]), (2, 25))
+
     def test_no_affinity_and_busy_host(self):
         process = Mock(spec=["nice"])
         with patch.object(stability.psutil, "Process", return_value=process), \
@@ -135,7 +146,7 @@ class StabilityTests(unittest.TestCase):
                 stability.settle(0)
 
         self.assertIsNone(settings["cpu"])
-        self.assertEqual(settings["wait_seconds"], 15)
+        self.assertEqual(settings["wait_seconds"], 120)
         self.assertEqual(settings["before_percent"], 20)
         self.assertFalse(settings["quiet"])
 
