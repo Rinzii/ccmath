@@ -149,7 +149,7 @@ jobs:
           name: evidence-${{ matrix.name }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/evidence
           if-no-files-found: error
-          retention-days: 90
+          retention-days: 1
 
   measure:
     needs: [plan, build]
@@ -199,20 +199,9 @@ jobs:
         env:
           CCM_BENCH_RUNNER: ${{ runner.environment }}
           SHARD: ${{ matrix.shard }}
-          OMP_NUM_THREADS: '1'
-          OPENBLAS_NUM_THREADS: '1'
-          VECLIB_MAXIMUM_THREADS: '1'
         run: |
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            for policy in /sys/devices/system/cpu/cpufreq/policy*; do
-              if [[ -r "$policy/scaling_available_governors" ]] && grep -qw performance "$policy/scaling_available_governors"; then
-                echo performance | sudo -n tee "$policy/scaling_governor" || echo "Governor is read-only"
-              fi
-            done
-          fi
-
-          sudo -n renice -10 -p "$$" || echo "Priority unchanged"
-          python benchmarks/campaign/suite.py --build-dir "$RUNNER_TEMP/build" --output "$RUNNER_TEMP/evidence" \
+          bash .github/ci/benchmark-exec.sh python benchmarks/campaign/suite.py \
+            --build-dir "$RUNNER_TEMP/build" --output "$RUNNER_TEMP/evidence" \
             --bundle "$RUNNER_TEMP/runtime.tar.gz" --shard "$SHARD" --stabilize
 
       - name: Measure paired comparisons on Windows
@@ -235,7 +224,7 @@ jobs:
           name: evidence-${{ matrix.name }}-${{ github.run_attempt }}-part-${{ matrix.shard }}
           path: ${{ runner.temp }}/evidence
           if-no-files-found: error
-          retention-days: 90
+          retention-days: 1
 
   report:
     needs: [plan, measure]
@@ -265,7 +254,7 @@ jobs:
           pattern: evidence-*
           path: ${{ runner.temp }}/runs
 
-      - name: Collect matching results and render one PDF
+      - name: Verify measurements and package the report
         env:
           BUILDS: ${{ needs.plan.outputs.builds }}
           GH_TOKEN: ${{ github.token }}
@@ -281,21 +270,29 @@ jobs:
           while read -r name; do
             args+=(--evidence "$RUNNER_TEMP/runs/evidence-$name-$GITHUB_RUN_ATTEMPT")
           done < <(jq -r '.include[].name' <<< "$BUILDS")
-          python benchmarks/campaign/report.py "${args[@]}" --output "$RUNNER_TEMP/report/ccmath-benchmarks.pdf" \
-            --snapshot "$RUNNER_TEMP/report/summary.json" --preview "$RUNNER_TEMP/report/comparison.svg" \
-            --history "$RUNNER_TEMP/history.json"
+          python benchmarks/campaign/report.py "${args[@]}" --package "$RUNNER_TEMP/report"
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - name: Keep the history for the next weekly run
+        if: github.event_name == 'schedule'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: benchmark-history
-          path: ${{ runner.temp }}/history.json
+          path: ${{ runner.temp }}/report/history.json
           if-no-files-found: error
           overwrite: true
           retention-days: 90
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - name: Upload the complete benchmark report
+        id: bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ccmath-benchmarks-${{ github.run_attempt }}
           path: ${{ runner.temp }}/report
           if-no-files-found: error
           retention-days: 90
+
+      - name: Link the combined download
+        env:
+          URL: ${{ steps.bundle.outputs.artifact-url }}
+        run: |
+          echo "[Download all benchmarks]($URL) including the PDF, offline explorer, raw evidence and history" >> "$GITHUB_STEP_SUMMARY"

@@ -433,7 +433,13 @@ def compiler_probes(compiler, function, repetitions, gcem, symbols=None):
 
 
 def measurement_host(args, registrations):
-    host = environment.host_info(None if os.name == "nt" and args.stabilize else args.cpu)
+    if args.stabilize:
+        from stability import stable_host
+
+        host = stable_host(args.cpu)
+    else:
+        host = environment.host_info(args.cpu)
+
     host.update({key: registrations[DEFAULT][key] for key in ("target_arch", "rosetta") if key in registrations[DEFAULT]})
     if os.environ.get("ImageVersion"):
         host["runner_image"] = os.environ["ImageVersion"]
@@ -504,16 +510,7 @@ def restore(args):
     if registration != run.read_json(build / "registration.json") or reference_libraries(registration) != record["references"]:
         raise ValueError("Worker registrations or libraries differ from the build")
 
-    controls = None
-    if args.stabilize:
-        import stability
-
-        controls = stability.settle(args.cpu)
-
     host = measurement_host(args, registration)
-    if controls:
-        host.update(stability=controls, selected_cpu=controls["cpu"], affinity=controls["allowed"] or None)
-
     if runtime_library(host) != manifest["runtime_library"]:
         raise ValueError("Worker uses a different runtime library")
 
@@ -612,8 +609,8 @@ def main():
     split.add_argument("--parts", type=int)
     split.add_argument("--shard", type=int)
     args = parser.parse_args()
-    if args.stabilize and args.shard is None:
-        parser.error("--stabilize requires --shard")
+    if args.stabilize and args.parts is not None:
+        parser.error("--stabilize applies to measurements only")
 
     if (args.bundle is not None) != (args.parts is not None or args.shard is not None):
         parser.error("Use --bundle with --parts to prepare a build or --shard to measure it")

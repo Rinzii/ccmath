@@ -44,6 +44,7 @@ class WorkflowRequirementsTest(unittest.TestCase):
     def test_linux_wheels(self):
         for workflow, inputs, expected in (
             ("bencher", "benchmarks/campaign/requirements.txt", ["runtime", "runtime", "bench"]),
+            ("pr-benchmarks", "benchmarks/campaign/requirements.txt", ["runner"]),
             ("documentation", "tools/sphinx/requirements.txt", ["docs"]),
         ):
             commands = (ROOT / ".github/workflows" / f"{workflow}.yml").read_text().splitlines()
@@ -70,5 +71,7 @@ class WorkflowRequirementsTest(unittest.TestCase):
                     direct = {spec.lower() for spec, *_ in packages(ROOT / inputs)}
                     if name == "runtime":
                         self.assertEqual(pinned, {spec for spec in direct if spec.startswith(("gmpy2==", "numpy==", "psutil=="))})
+                    elif name == "runner":
+                        self.assertEqual(pinned, {spec for spec in direct if spec.startswith("psutil==")})
                     else:
                         self.assertFalse(direct - pinned)

@@ -31,6 +31,29 @@ class PrPlanTest(unittest.TestCase):
             self.assertIn("No public function", compare(planned, self.pr))
             build.assert_not_called()
 
+    def test_measure_on_quiet_cpu_after_both_builds(self):
+        planned = self.select({"ccm::sqrt"}, {"ccm::sqrt"})
+        evidence = self.pr / "paired"
+        evidence.mkdir()
+        order = []
+
+        def build(side, path):
+            order.append(side["revision"])
+            path.mkdir(parents=True)
+            (path / "compile_commands.json").write_text("[]")
+            return self.pr / self.family
+
+        def settle(cpu):
+            order.append("pin")
+            return {"selected_cpu": 2, "stability": {"before_percent": 1.0}}
+
+        with patch("pr_bench.revision", side_effect=["main-sha", "pr-sha"]), patch("pr_bench.build", build), \
+             patch("stability.stable_host", settle), patch("pr_bench.measure", side_effect=lambda *a, **kw: order.append("time") or ""):
+            compare(planned, self.pr / "build", evidence=evidence, stabilize=True)
+
+        self.assertEqual(order, ["main-sha", "pr-sha", "pin", "time"])
+        self.assertEqual(json.loads((evidence / "environment.json").read_bytes())["host"]["selected_cpu"], 2)
+
     def test_addition_and_missing_descriptor(self):
         planned = self.select(set(), {"ccm::sqrt"})
         self.assertEqual(planned["main"]["cases"], [])

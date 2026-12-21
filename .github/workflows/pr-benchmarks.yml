@@ -39,18 +39,29 @@ jobs:
       - name: Select affected functions
         id: select
         env:
-          BASE: ${{ github.event.before || 'HEAD^1' }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           git worktree add --quiet --detach "$RUNNER_TEMP/ccmath-main" "$BASE"
           python3 benchmarks/campaign/pr_bench.py select "$RUNNER_TEMP/ccmath-main" . > "$RUNNER_TEMP/workloads.json"
           echo "selected=$(jq 'length > 0' "$RUNNER_TEMP/workloads.json")" >> "$GITHUB_OUTPUT"
           echo "measure=$(jq 'any(.[]; .cases | length > 0)' "$RUNNER_TEMP/workloads.json")" >> "$GITHUB_OUTPUT"
 
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        if: steps.select.outputs.measure == 'true'
+        with:
+          python-version: '3.13'
+
+      - name: Install CPU measurement support
+        if: steps.select.outputs.measure == 'true'
+        run: |
+          python3 -m pip install --require-hashes --only-binary=:all: -r .github/ci/requirements-runner.txt
+
       - name: Compare base and candidate timings
         if: steps.select.outputs.selected == 'true'
         run: |
-          python3 benchmarks/campaign/pr_bench.py compare "$RUNNER_TEMP/workloads.json" "$RUNNER_TEMP/pr-bench" \
-            "$GITHUB_STEP_SUMMARY" --evidence "$RUNNER_TEMP/paired"
+          bash .github/ci/benchmark-exec.sh python3 benchmarks/campaign/pr_bench.py compare \
+            "$RUNNER_TEMP/workloads.json" "$RUNNER_TEMP/pr-bench" "$GITHUB_STEP_SUMMARY" \
+            --evidence "$RUNNER_TEMP/paired" --stabilize
           if [[ -s "$RUNNER_TEMP/paired/regressions.json" ]]; then
             echo "PAIRED_REGRESSIONS=true" >> "$GITHUB_ENV"
           fi

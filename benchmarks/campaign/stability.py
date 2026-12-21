@@ -7,7 +7,7 @@ import subprocess
 
 import psutil
 
-from environment import optional_text
+from environment import host_info, optional_text
 
 
 def sibling_mask(cpu):
@@ -64,3 +64,11 @@ def worker_options():
         return {"creationflags": subprocess.ABOVE_NORMAL_PRIORITY_CLASS}
 
     return {}
+
+
+def stable_host(cpu):
+    controls = settle(cpu)
+    host = host_info(controls["cpu"] if hasattr(os, "sched_getaffinity") else None)
+    host.update(stability=controls, selected_cpu=controls["cpu"], affinity=controls["allowed"] or None)
+
+    return host

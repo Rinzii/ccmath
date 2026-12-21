@@ -91,7 +91,7 @@ def comparison_side(side):
     return selection(Path(side["source"]), side["revision"], retained, Path(side["families"]))[0]
 
 
-def compare(planned, directory, *, evidence=None):
+def compare(planned, directory, *, evidence=None, stabilize=False):
     if not planned or not any(math_symbols(side["symbols"] + side["unmeasured"]) for side in planned.values()):
         return "No public function benchmarks were affected.\n"
 
@@ -100,7 +100,11 @@ def compare(planned, directory, *, evidence=None):
     base_binary = build(main, directory / "main")
     pr_binary = build(pr, directory / "pr")
     if base_binary or pr_binary:
-        if evidence is not None:
+        if stabilize:
+            from stability import stable_host
+
+            host = stable_host(None)
+        elif evidence is not None:
             host = host_info(None)
 
         report = measure(base_binary, pr_binary, set(main["symbols"]), set(pr["symbols"]), evidence=evidence)
@@ -140,12 +144,13 @@ def main():
     run.add_argument("build_directory", type=Path)
     run.add_argument("summary", type=Path)
     run.add_argument("--evidence", type=Path)
+    run.add_argument("--stabilize", action="store_true")
     args = parser.parse_args()
 
     if args.command == "select":
         print(json.dumps(plan(args.main_tree, args.pr_tree)))
     else:
-        report = compare(json.loads(args.plan.read_text()), args.build_directory, evidence=args.evidence)
+        report = compare(json.loads(args.plan.read_text()), args.build_directory, evidence=args.evidence, stabilize=args.stabilize)
         with args.summary.open("a", encoding="utf-8") as summary:
             summary.write(report)
 

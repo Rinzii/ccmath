@@ -156,9 +156,13 @@ def verify_metrics(directory, manifest, registration, metrics, accuracy):
     for row, estimate in zip(metrics, estimates, strict=True):
         key = row["precision"], row["workload"], row["measurement"], row["variant"]
         source = cases[key]
-        if row != estimate:
+        speedup = row.get("speedup")
+        if (not isinstance(speedup, list) or len(speedup) != 3 or
+                not all(math.isclose(a, b, rel_tol=32 * math.ulp(1.0)) for a, b in zip(speedup, estimate["speedup"], strict=True)) or
+                dict(row, speedup=estimate["speedup"]) != estimate):
             raise ValueError(f"Summary disagrees with raw measurements for {key}")
 
+        row["speedup"] = estimate["speedup"]
         if report_accuracy.eligible(source, None, suite=True):
             summary = pairs[key[0], key[1], key[3]]
             floating = [c for c, typ in zip(source["channels"], source["output_types"], strict=True)

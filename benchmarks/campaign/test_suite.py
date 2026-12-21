@@ -532,7 +532,15 @@ class MeasurementTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Inconsistent standard library"):
                 validate()
 
-        metrics[0]["speedup"][2] = 1.5
+        metrics[0]["speedup"][2] = 1.0 + 2 * np.spacing(1.0)
+        validate()
+        self.assertEqual(metrics[0]["speedup"], [1.0, 1.0, 1.0])
+        metrics[0]["ns"][0] = np.nextafter(2.0, 3.0)
+        with self.assertRaisesRegex(ValueError, "Summary disagrees"):
+            validate()
+
+        metrics[0]["ns"][0] = 2.0
+        metrics[0]["speedup"][2] = 1.0 + 1e-12
         with self.assertRaisesRegex(ValueError, "Summary disagrees"):
             validate()
 
