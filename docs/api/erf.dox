@@ -1,0 +1,39 @@
+/**
+ * \fn T ccm::erf(T x)
+ * The error function is odd and approaches 1 as its argument increases. Use ccm::erfc to compute the small positive tail directly.
+ *
+ * \anchor ccm_erf_special_values
+ * \par Special values
+ * Either signed zero is preserved. The result at either infinity is 1 with the sign of the argument. A quiet NaN gives NaN.
+ *
+ * \par Error handling
+ * The result can underflow for very small nonzero arguments. Range reporting follows the build settings.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/misc/erf.hpp>
+ * #include <iostream>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::erf(0) == 0.0);
+ *     std::cout << ccm::erf(0.5) << '\n';
+ * }
+ * \endcode
+ * \see ccm::erfc
+ */
+
+/**
+ * \fn double ccm::erf(Integer x)
+ * \see \ref ccm_erf_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::erff(float x)
+ * \see \ref ccm_erf_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::erfl(long double x)
+ * \see \ref ccm_erf_special_values "Special values and errors".
+ */

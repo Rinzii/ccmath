@@ -1,5 +1,6 @@
 import argparse
 import os
+import re
 import subprocess
 import sys
 from collections import Counter
@@ -149,6 +150,9 @@ def main():
             if not function and "#include" not in source and "int main(" not in source:
                 continue
 
+            if re.search(r"\b(?:_internal|ccm\s*::\s*detail)\b|ccmath/[^>\s]*/__|ccmath/__", source):
+                print(f"{page.relative_to(root)}:{block.sourceline}: example uses a private CCMath API", file=sys.stderr)
+                failures += 1
             examples += 1
             function_examples += function
             if subprocess.run(compiler, input=source, text=True).returncode:

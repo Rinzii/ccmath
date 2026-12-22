@@ -2,7 +2,7 @@ Error reporting and rounding modes
 ==================================
 
 In ``ccmath/math/expo/log.hpp`` the public overload handles zero and
-negative arguments before selecting a builtin or generic implementation.
+negative arguments separately from the kernel for positive finite inputs.
 This keeps the return value and the requests to report the error together.
 
 .. list-table::

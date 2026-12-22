@@ -1,0 +1,39 @@
+/**
+ * \fn T ccm::cosh(T x)
+ * \anchor ccm_cosh_special_values
+ * \par Special values
+ * Both signed zeros give 1. Either infinity gives positive infinity. A quiet NaN gives NaN.
+ *
+ * \par Error handling
+ * At large magnitudes the result may overflow. Range reporting follows the build settings.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/hyper/cosh.hpp>
+ * #include <iostream>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::cosh(0) == 1.0);
+ *
+ *     std::cout << ccm::cosh(-1.0) << '\n';
+ *     std::cout << ccm::cosh(1.0) << '\n';
+ * }
+ * \endcode
+ * \see ccm::acosh, ccm::sinh
+ */
+
+/**
+ * \fn double ccm::cosh(Integer x)
+ * \see \ref ccm_cosh_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::coshf(float x)
+ * \see \ref ccm_cosh_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::coshl(long double x)
+ * \see \ref ccm_cosh_special_values "Special values and errors".
+ */

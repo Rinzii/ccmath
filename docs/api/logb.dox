@@ -16,7 +16,7 @@
  * A subnormal input gives the exponent it would have after normalization.
  *
  * \par Error handling
- * A zero argument is a pole. The generic implementation can raise FE_DIVBYZERO at runtime. Builtins follow the platform's error reporting.
+ * A zero argument is a pole and can raise FE_DIVBYZERO at runtime.
  * For any finite nonzero input the exponent is exact and independent of rounding.
  *
  * \par Example

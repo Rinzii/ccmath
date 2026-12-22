@@ -68,7 +68,7 @@
 
 /**
  * \fn long double ccm::frexpl(long double x, int * exp)
- * Without a constexpr builtin, constant evaluation converts the input to double first. On wider formats this can change both the fraction and the exponent.
+ * The exponent is extracted from the original floating-point representation.
  * \see \ref ccm_frexp_special_values "Special values and errors".
  */
 

@@ -51,6 +51,6 @@
 
 /**
  * \fn long double ccm::expm1l(long double num)
- * The generic implementation usually evaluates in double precision. Constant evaluation handles some very large and very small arguments directly in long double on wider formats.
+ * On extended formats, the reduced polynomial and the final scaling use long double.
  * \see \ref ccm_expm1_special_values "Special values and errors".
  */

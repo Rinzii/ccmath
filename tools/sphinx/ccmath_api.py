@@ -348,7 +348,7 @@ def describe_function(section, content, family, name):
 
     add_sections(section, content, qualified_name(family[name]))
     owner = next(iter(family))
-    if name != owner:
+    if name != owner and not any("example" in part["ids"] for part in section.findall(nodes.section)):
         label = "ccm-" + function_anchor(qualified_name(family[owner])) + "-example"
         link = addnodes.pending_xref(refdomain="std", reftype="ref", reftarget=label, refexplicit=True)
         link["classes"].append("shared-example")

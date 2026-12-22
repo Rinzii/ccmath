@@ -41,6 +41,6 @@
 
 /**
  * \fn long double ccm::cbrtl(long double num)
- * Constant evaluation and the generic runtime implementation evaluate the cube root in double precision. A wider input can lose precision or range.
+ * For extended formats, the kernel normalizes the significand before refining the root in long double.
  * \see \ref ccm_cbrt_special_values "Special values and errors".
  */

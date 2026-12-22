@@ -1,0 +1,39 @@
+/**
+ * \fn T ccm::sinh(T x)
+ * \anchor ccm_sinh_special_values
+ * \par Special values
+ * Both signed zeros and infinities keep their signs. A quiet NaN gives NaN.
+ *
+ * \par Error handling
+ * At large magnitudes the result may overflow. Range reporting follows the build settings.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/hyper/sinh.hpp>
+ * #include <iostream>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::sinh(0) == 0.0);
+ *
+ *     std::cout << ccm::sinh(-0.5) << '\n';
+ *     std::cout << ccm::sinh(1.0) << '\n';
+ * }
+ * \endcode
+ * \see ccm::asinh, ccm::cosh
+ */
+
+/**
+ * \fn double ccm::sinh(Integer x)
+ * \see \ref ccm_sinh_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::sinhf(float x)
+ * \see \ref ccm_sinh_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::sinhl(long double x)
+ * \see \ref ccm_sinh_special_values "Special values and errors".
+ */

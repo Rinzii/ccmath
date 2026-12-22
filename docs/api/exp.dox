@@ -50,6 +50,6 @@
 
 /**
  * \fn long double ccm::expl(long double num)
- * The generic implementation uses double precision for ordinary exponents. On formats with a wider exponent range, constant evaluation can scale large or small results in long double.
+ * On extended formats, the reduced polynomial and the final scaling use long double.
  * \see \ref ccm_exp_special_values "Special values and errors".
  */
