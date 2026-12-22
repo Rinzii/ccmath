@@ -16,11 +16,7 @@
 
 #pragma once
 
-#include "../../__internal/support/fp/range_result.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__trunc/builtin.hpp"
-#include "__trunc/kernel.hpp"
-#include "__trunc/policy.hpp"
+#include "../../__internal/math/nearest/integral_round.hpp"
 
 #include <type_traits>
 
@@ -40,25 +36,7 @@ namespace ccm
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T trunc(T num) noexcept
 	{
-		if (_internal::support::fp::is_deterministic_nan(num))
-		{
-			return _internal::support::fp::nan_from_inputs(num);
-		}
-
-		if constexpr (_internal::builtin::has_constexpr_trunc<T>)
-		{
-			if (_internal::support::is_constant_evaluated())
-			{
-				return _internal::builtin::trunc_ct(num);
-			}
-		}
-
-		if (_internal::support::is_constant_evaluated())
-		{
-			return _internal::gen::trunc_gen(num);
-		}
-
-		return _internal::rt::trunc_rt(num);
+		return _internal::rt::fixed_round<_internal::support::fp::rounding_mode::eTowardZero>(num);
 	}
 
 	/**

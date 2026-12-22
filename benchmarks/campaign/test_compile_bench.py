@@ -146,6 +146,16 @@ class CompileBenchmarks(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     render_source(row, mode, 8, "ccmath_builtin")
 
+    def test_direct_rounding_probes_select_the_requested_direction(self):
+        for name, direction in (("floor", "eDownward"), ("trunc", "eTowardZero")):
+            row = next(workloads(f"ccm::{name}", direct=True))
+            for mode in ("runtime", "constant-init"):
+                with self.subTest(operation=name, mode=mode):
+                    source = render_source(row, mode, 8, "ccmath_generic")
+                    self.assertIn('#include "ccmath/__internal/math/nearest/integral_round.hpp"', source)
+                    fp = "ccm::_internal::support::fp"
+                    self.assertIn(f"return {fp}::directional_round<{fp}::rounding_mode::{direction}>(x);", source)
+
     def test_direct_probes_include_existing_headers(self):
         for row in workloads(None, direct=True):
             with self.subTest(workload=row["name"]):

@@ -23,6 +23,7 @@ def campaigns(coremath, cross_libm):
         "user-loops", "sqrt-extended", "packed-sqrt", "packed-remainders",
         "tangent", "atan", "sincos", "asin", "small-correction",
         "small-powers", "common-fma", "exact-fma",
+        "rounding",
         "hypot",
     ):
         add("mpfr-" + name)

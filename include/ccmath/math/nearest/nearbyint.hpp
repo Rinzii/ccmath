@@ -16,11 +16,7 @@
 
 #pragma once
 
-#include "../../__internal/support/fenv/rounding_mode.hpp"
-#include "../../__internal/support/fp/directional_rounding_utils.hpp"
-#include "../../__internal/support/fp/range_result.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__nearbyint/policy.hpp"
+#include "../../__internal/math/nearest/integral_round.hpp"
 
 #include <type_traits>
 
@@ -40,18 +36,7 @@ namespace ccm
 	template <class T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T nearbyint(T num) noexcept
 	{
-		if (_internal::support::fp::is_deterministic_nan(num))
-		{
-			return _internal::support::fp::nan_from_inputs(num);
-		}
-
-		if (!_internal::support::is_constant_evaluated())
-		{
-			return _internal::rt::nearbyint_rt(num);
-		}
-
-		constexpr auto rounding_mode{_internal::support::fenv::get_rounding_mode()};
-		return _internal::support::fp::directional_round(num, rounding_mode);
+		return _internal::rt::current_round<false>(num);
 	}
 
 	/**

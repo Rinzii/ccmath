@@ -21,7 +21,13 @@ CCMATH_PATH_ARITIES = {
 }
 
 
+ROUNDING_KERNELS = {"floor": "eDownward", "trunc": "eTowardZero"}
+
+
 def generic_symbol(op):
+    if op in ROUNDING_KERNELS:
+        fp = "ccm::_internal::support::fp"
+        return f"{fp}::directional_round<{fp}::rounding_mode::{ROUNDING_KERNELS[op]}>"
     if op == "fmod":
         return "ccm::_internal::impl::remainder_kernel<false>"
     if op == "logb":
@@ -30,6 +36,8 @@ def generic_symbol(op):
 
 
 def generic_header(family, op):
+    if op in ROUNDING_KERNELS:
+        return "ccmath/__internal/math/nearest/integral_round.hpp"
     header = f"{op}_impl" if op in ("fmod", "logb") else "kernel"
     return f"ccmath/math/{family}/__{op}/{header}.hpp"
 

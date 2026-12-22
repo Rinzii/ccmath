@@ -16,10 +16,7 @@
 
 #pragma once
 
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__modf/builtin.hpp"
 #include "__modf/modf_impl.hpp"
-#include "__modf/policy.hpp"
 
 #include <type_traits>
 
@@ -40,19 +37,7 @@ namespace ccm
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T modf(T x, T * iptr) noexcept
 	{
-		if (!_internal::support::is_constant_evaluated())
-		{
-			return _internal::rt::modf_rt(x, *iptr);
-		}
-
-		if constexpr (_internal::builtin::has_constexpr_modf<T>)
-		{
-			return _internal::builtin::modf_ct(x, iptr);
-		}
-		else
-		{
-			return _internal::impl::modf_impl(x, iptr);
-		}
+		return _internal::impl::modf_impl(x, iptr);
 	}
 
 	/**
