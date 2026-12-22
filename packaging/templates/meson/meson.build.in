@@ -11,11 +11,22 @@ if [[ "not " if option.inverse else "" ]]get_option('[[ option.inverse or option
 {% if option.non_msvc_flag %}
     if meson.get_compiler('cpp').get_id() != 'msvc'
         warning('CCMath [[ option.name ]] adds [[ option.non_msvc_flag ]] to targets using CCMath.')
-        ccmath_args += '[[ option.non_msvc_flag ]]'
+        ccmath_args += meson.get_compiler('cpp').get_argument_syntax() == 'msvc' ? '/clang:[[ option.non_msvc_flag ]]' : '[[ option.non_msvc_flag ]]'
     endif
 {% endif %}
 endif
 {% endfor %}
+
+if host_machine.cpu_family() in ['x86', 'x86_64'] and not get_option('deterministic') and not get_option('freestanding')
+    compiler = meson.get_compiler('cpp')
+    ms = compiler.get_argument_syntax() == 'msvc'
+    avx2 = ms ? '/arch:AVX2' : '-mavx2'
+    if not get_option('enable_runtime_cpu_detection') and get_option('simd_prefer') == 'avx2' and compiler.has_argument(avx2)
+        ccmath_args += avx2
+    elif host_machine.cpu_family() == 'x86'
+        ccmath_args += ms ? '/arch:SSE2' : '-msse2'
+    endif
+endif
 
 ccmath_inc = include_directories('[[ include_dir ]]')
 ccmath_dep = declare_dependency(

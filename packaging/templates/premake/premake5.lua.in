@@ -26,6 +26,13 @@ for _, option in ipairs(options) do
     }
 end
 
+newoption {
+    trigger = "ccmath-simd-prefer",
+    description = "x86 target when building without runtime CPU detection",
+    allowed = { { "avx2", "AVX2" }, { "sse2", "SSE2" } },
+    default = "avx2",
+}
+
 function ccmath.include_dirs()
     return { path.join(root, "[[ include_dir ]]") }
 end
@@ -61,4 +68,10 @@ function ccmath.use()
     includedirs(ccmath.include_dirs())
     defines(ccmath.defines())
     buildoptions(ccmath.buildoptions())
+    if _OPTIONS["ccmath-deterministic"] ~= "true" and _OPTIONS["ccmath-freestanding"] ~= "true" then
+        local portable = _OPTIONS["ccmath-enable-runtime-cpu-detection"] == "true" or _OPTIONS["ccmath-simd-prefer"] == "sse2"
+        filter "architecture:x86 or x86_64"
+            vectorextensions(portable and "SSE2" or "AVX2")
+        filter {}
+    end
 end

@@ -8,6 +8,16 @@ ccmath_args = []
 if not get_option('enable_runtime_simd')
     ccmath_args += '-DCCM_CONFIG_DISABLE_RUNTIME_SIMD'
 endif
+if get_option('enable_runtime_cpu_detection')
+    ccmath_args += '-DCCM_CONFIG_ENABLE_RUNTIME_CPU_DETECTION'
+endif
+if get_option('disable_runtime_builtin_fma')
+    ccmath_args += '-DCCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA'
+    if meson.get_compiler('cpp').get_id() != 'msvc'
+        warning('CCMath disable_runtime_builtin_fma adds -ffp-contract=off to targets using CCMath.')
+        ccmath_args += meson.get_compiler('cpp').get_argument_syntax() == 'msvc' ? '/clang:-ffp-contract=off' : '-ffp-contract=off'
+    endif
+endif
 if get_option('disable_inline_asm')
     ccmath_args += '-DCCM_CONFIG_DISABLE_INLINE_ASM'
 endif
@@ -29,9 +39,6 @@ endif
 if get_option('disable_reduced_precision_powl')
     ccmath_args += '-DCCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL'
 endif
-if get_option('disable_system_math')
-    ccmath_args += '-DCCM_CONFIG_DISABLE_SYSTEM_MATH'
-endif
 if get_option('enable_nonstandard_extensions')
     ccmath_args += '-DCCM_CONFIG_NONSTANDARD_EXTENSIONS'
 endif
@@ -42,7 +49,18 @@ if get_option('deterministic')
     ccmath_args += '-DCCM_CONFIG_DETERMINISTIC'
     if meson.get_compiler('cpp').get_id() != 'msvc'
         warning('CCMath deterministic adds -ffp-contract=off to targets using CCMath.')
-        ccmath_args += '-ffp-contract=off'
+        ccmath_args += meson.get_compiler('cpp').get_argument_syntax() == 'msvc' ? '/clang:-ffp-contract=off' : '-ffp-contract=off'
+    endif
+endif
+
+if host_machine.cpu_family() in ['x86', 'x86_64'] and not get_option('deterministic') and not get_option('freestanding')
+    compiler = meson.get_compiler('cpp')
+    ms = compiler.get_argument_syntax() == 'msvc'
+    avx2 = ms ? '/arch:AVX2' : '-mavx2'
+    if not get_option('enable_runtime_cpu_detection') and get_option('simd_prefer') == 'avx2' and compiler.has_argument(avx2)
+        ccmath_args += avx2
+    elif host_machine.cpu_family() == 'x86'
+        ccmath_args += ms ? '/arch:SSE2' : '-msse2'
     endif
 endif
 

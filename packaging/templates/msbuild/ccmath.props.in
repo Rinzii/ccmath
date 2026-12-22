@@ -6,6 +6,11 @@
       <LanguageStandard Condition="'%(CCMathDefaultStandard)' == 'true'">stdcpp[[ cpp_standard ]]</LanguageStandard>
     </ClCompile>
   </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="('$(Platform)' == 'x64' Or '$(Platform)' == 'Win32' Or '$(Platform)' == 'x86') And '$(CCMATH_DETERMINISTIC)' != 'true' And '$(CCMATH_FREESTANDING)' != 'true'">
+    <ClCompile>
+      <EnableEnhancedInstructionSet Condition="'$(CCMATH_ENABLE_RUNTIME_CPU_DETECTION)' != 'true' And '$(CCMATH_SIMD_PREFER)' != 'SSE2' And '$(CCMATH_SIMD_PREFER)' != 'LOWEST' And ('%(EnableEnhancedInstructionSet)' == '' Or '%(EnableEnhancedInstructionSet)' == 'NotSet')">AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
+    </ClCompile>
+  </ItemDefinitionGroup>
 {% for option in options %}
   <ItemDefinitionGroup Condition="'$(CCMATH_[[ option.name | upper ]])' == 'true'">
     <ClCompile>

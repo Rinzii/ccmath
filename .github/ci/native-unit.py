@@ -21,8 +21,6 @@ MODE_OPTIONS = {
     "no-fenv": ["CCMATH_DISABLE_FENV=ON"],
     "no-errno": ["CCMATH_DISABLE_ERRNO=ON"],
     "strict-powl": ["CCMATH_DISABLE_REDUCED_PRECISION_POWL=ON"],
-    "generic-msvc": ["CCMATH_DISABLE_SYSTEM_MATH=ON"],
-    "zc-cmath": ["CCMATH_ENABLE_MSVC_ZC_CMATH=ON"],
 }
 
 MODE_DEFINITIONS = {
@@ -31,8 +29,6 @@ MODE_DEFINITIONS = {
     "no-fenv": "CCM_CONFIG_DISABLE_FENV",
     "no-errno": "CCM_CONFIG_DISABLE_ERRNO",
     "strict-powl": "CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL",
-    "generic-msvc": "CCM_CONFIG_DISABLE_SYSTEM_MATH",
-    "zc-cmath": "CCM_CONFIG_MSVC_ZC_CMATH",
 }
 
 SIMPLE_SUITES = {
@@ -84,13 +80,10 @@ def verify_build(build, target, expected_id, standard, mode):
             raise ValueError("Deterministic mode lost its FP contraction option")
 
         if mode in ("lowest", "highest"):
-            expected_isa = "-march=x86-64" if mode == "lowest" else "-march=x86-64-v3"
-            selected_isa = [flag for flag in flags.split() if flag.startswith("-march=")]
+            expected_isa = "-msse2" if mode == "lowest" else "-march=x86-64-v3"
+            selected_isa = [flag for flag in flags.split() if flag.startswith(("-march=", "-msse", "-mavx"))]
             if selected_isa[-1:] != [expected_isa]:
                 raise ValueError(f"Expected {expected_isa} for {mode}, found {selected_isa}")
-
-        if mode == "zc-cmath" and "/Zc:cmath" not in flags:
-            raise ValueError("MSVC did not enable /Zc:cmath")
 
 
 def verify_simple_suites(report, required):
@@ -265,7 +258,7 @@ def main():
 
     configure = ["cmake", "-S", ".", "-B", build]
     if args.compiler in ("cl", "clang-cl"):
-        vs2026 = arch == "arm64" or args.mode == "zc-cmath"
+        vs2026 = arch == "arm64"
         generator = "Visual Studio 18 2026" if vs2026 else "Visual Studio 17 2022"
         configure += ["-G", generator, "-A", "ARM64" if arch == "arm64" else "x64"]
         if args.compiler == "clang-cl":
