@@ -12,24 +12,22 @@
 
 #pragma once
 
-#include "../../../math/basic/__fabs/kernel.hpp"
-#include "../../../math/basic/__fabs/policy.hpp"
-#include "../../../math/compare/__isinf/kernel.hpp"
-#include "../../../math/compare/__isnan/kernel.hpp"
-#include "../../../math/numbers.hpp"
 #include "../../../math/power/__sqrt/kernel.hpp"
 #include "../../../math/power/__sqrt/policy.hpp"
+#include "../../predef/attributes/always_inline.hpp"
+#include "../../predef/likely.hpp"
 #include "../../predef/unlikely.hpp"
 #include "../../support/fenv/fenv_support.hpp"
 #include "../../support/fenv/host_fenv.hpp"
 #include "../../support/fp/fp_bits.hpp"
 #include "../../support/fp/range_result.hpp"
 #include "../../support/is_constant_evaluated.hpp"
-#include "../../support/multiply_add.hpp"
-#include "../../support/poly_eval.hpp"
+#include "asin_table.hpp"
 #include "inv_trig_data.hpp"
 
 #include <cerrno>
+#include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <type_traits>
 
@@ -39,394 +37,199 @@ namespace ccm::_internal::impl
 
 	namespace inv_trig_detail
 	{
-		// Evaluates the asin(x)/x approximation polynomial from inv_trig_data (argument x^2) in
-		// parallel Estrin form, for |x| <= 1/2.
-		template <typename T>
-		constexpr T asin_eval(T xsq) noexcept
-		{
-			using namespace inv_trig_data;
+		// hi is on the same 2^-40 grid as the high words in ASIN_CELLS.
+		inline constexpr double ASIN_PI_HI = 0x1.921fb54443p0;
+		inline constexpr double ASIN_PI_LO = -0x1.73dcb3b399d74p-43;
+		inline constexpr double SIGNS[]	   = {1.0, -1.0};
 
-			const T x4 = xsq * xsq;
-			const T c0 = support::multiply_add(xsq, static_cast<T>(k_asin_coeffs[1]), static_cast<T>(k_asin_coeffs[0]));
-			const T c1 = support::multiply_add(xsq, static_cast<T>(k_asin_coeffs[3]), static_cast<T>(k_asin_coeffs[2]));
-			const T c2 = support::multiply_add(xsq, static_cast<T>(k_asin_coeffs[5]), static_cast<T>(k_asin_coeffs[4]));
-			const T c3 = support::multiply_add(xsq, static_cast<T>(k_asin_coeffs[7]), static_cast<T>(k_asin_coeffs[6]));
-			const T c4 = support::multiply_add(xsq, static_cast<T>(k_asin_coeffs[9]), static_cast<T>(k_asin_coeffs[8]));
-			const T c5 = support::multiply_add(xsq, static_cast<T>(k_asin_coeffs[11]), static_cast<T>(k_asin_coeffs[10]));
-			const T x8 = x4 * x4;
-			const T d0 = support::multiply_add(x4, c1, c0);
-			const T d1 = support::multiply_add(x4, c3, c2);
-			const T d2 = support::multiply_add(x4, c5, c4);
-			return support::polyeval(x8, d0, d1, d2);
+		template <std::size_t N>
+		[[nodiscard]] CCM_ALWAYS_INLINE constexpr double asin_poly(double z, const double (&p)[N]) noexcept
+		{
+			static_assert(N == 11 || N == 13);
+			const double z2 = z * z;
+			const double z4 = z2 * z2;
+			const double z8 = z4 * z4;
+			const double a	= (p[0] + z * p[1]) + z2 * (p[2] + z * p[3]);
+			const double b	= (p[4] + z * p[5]) + z2 * (p[6] + z * p[7]);
+			const double c	= p[8] + z * p[9];
+			if constexpr (N == 11)
+				return (a + z4 * b) + z8 * (c + z2 * p[10]);
+			else
+				return (a + z4 * b) + z8 * ((c + z2 * (p[10] + z * p[11])) + z4 * p[12]);
 		}
 
-		// Two regions. For |x| <= 1/2, acos(x) = pi/2 - asin(x) via the asin polynomial. For
-		// |x| > 1/2, acos(|x|) = 2 asin(sqrt((1-|x|)/2)), reflected to pi - r when x < 0.
-		template <typename T>
-		constexpr T acos_kernel(T x) noexcept
+		// Keeping 26 bits makes ASIN_PI_HI - head exact for 2^-27 <= |x| <= 1/2.
+		[[nodiscard]] CCM_ALWAYS_INLINE constexpr double asin_head(double x) noexcept
 		{
-			using namespace inv_trig_data;
-			using fp_bits_t = support::fp::FPBits<T>;
-
-			const T ax = support::is_constant_evaluated() ? gen::abs(x) : rt::fabs_rt(x);
-
-			if (ax <= static_cast<T>(0.5))
-			{
-				if (ax < static_cast<T>(0x1.0p-10))
-				{
-					return static_cast<T>(k_pi_over_2) + support::multiply_add(static_cast<T>(-0x1.5555555555555p-3) * x, x * x, -x);
-				}
-
-				const T xsq = x * x;
-				const T x3	= x * xsq;
-				const T r	= asin_eval<T>(xsq);
-				return support::multiply_add(-x3, r, static_cast<T>(k_pi_over_2) - x);
-			}
-
-			fp_bits_t pos_bits(ax);
-			const T xd = pos_bits.get_val();
-			const T u  = support::multiply_add(static_cast<T>(-0.5), xd, static_cast<T>(0.5));
-			const T cv = static_cast<T>(2) * (support::is_constant_evaluated() ? gen::sqrt_gen(u) : rt::sqrt_rt(u));
-			const T r3 = asin_eval<T>(u);
-			const T r  = support::multiply_add(cv * u, r3, cv);
-			return x < static_cast<T>(0) ? static_cast<T>(k_pi) - r : r;
+			using Bits = support::fp::FPBits<double>;
+			return Bits(static_cast<std::uint64_t>(Bits(x).uintval() & 0xfffffffff8000000ULL)).get_val();
 		}
 
-		template <typename T>
-		constexpr T asin_small_impl(T x) noexcept
+		// The high word of 1 - |x| selects the cell independently of the rounding mode.
+		template <bool Cosine>
+		[[nodiscard]] CCM_ALWAYS_INLINE constexpr double asin_cell(double a, double sign) noexcept
 		{
-			const T ax = support::is_constant_evaluated() ? gen::abs(x) : rt::fabs_rt(x);
+			const auto word	  = static_cast<unsigned>(support::fp::FPBits<double>(1.0 - a).uintval() >> 32);
+			const unsigned j  = (0x3fe08000U - word) >> 16;
+			const auto & cell = ASIN_CELLS[j];
+			const auto & p	  = cell.coeff;
+			const double z	  = a - cell.center;
+			const double z2	  = z * z;
+			const double z4	  = z2 * z2;
+			const double low  = (p[0] + z * p[1]) + z2 * (p[2] + z * p[3]);
+			const double high = (p[4] + z * p[5]) + z2 * (p[6] + z * p[7]);
+			const double poly = low + z4 * high;
+			if constexpr (Cosine)
+				return (ASIN_PI_HI - sign * cell.hi) + ((ASIN_PI_LO - sign * cell.lo) - (sign * z) * poly);
+			else
+				return sign * cell.hi + (sign * cell.lo + (sign * z) * poly);
+		}
 
-			// asin(x) = x + x^3/6 + O(x^5). The cubic coefficient is +1/6 (this fast path previously
-			// used -1/6, which underran by ~x^3/3 over the tiny-|x| band).
-			if (ax < static_cast<T>(0x1.0p-14))
-			{
-				return x + x * x * x * static_cast<T>(0x1.5555555555555p-3);
-			}
+		// Use acos(a) = 2*asin(sqrt((1-a)/2)) to avoid cancellation near one.
+		template <bool Cosine>
+		[[nodiscard]] CCM_ALWAYS_INLINE constexpr float asin_float(double a, bool outer, unsigned neg) noexcept
+		{
+			const double z			 = outer ? (1.0 - a) * 0.5 : a * a;
+			const double r			 = outer ? (support::is_constant_evaluated() ? gen::sqrt_gen(z) : rt::sqrt_unchecked(z)) : a;
+			const double poly		 = asin_poly(z, inv_trig_data::k_asinf_coeffs);
+			const double arc		 = r + (r * z) * poly;
+			constexpr double half_pi = 0x1.921fb54442d18p0;
+			const double sign		 = SIGNS[neg];
+			if constexpr (Cosine)
+				return static_cast<float>(outer ? (neg ? 2 * half_pi - 2 * arc : 2 * arc) : half_pi - sign * arc);
+			else
+				return static_cast<float>(sign * (outer ? half_pi - 2 * arc : arc));
+		}
 
-			// Float evaluates in double then rounds once. The same-type path is in the else so it is
-			// discarded rather than left unreachable for the float instantiation (MSVC C4702).
-			if constexpr (sizeof(T) == sizeof(float))
-			{
-				const double dx	 = static_cast<double>(x);
-				const double xsq = dx * dx;
-				const double r	 = asin_eval<double>(xsq);
-				return static_cast<T>(dx + dx * xsq * r);
-			}
+		// Recover the root residual from the exact difference u - h*h before subtracting from pi/2.
+		template <bool Cosine>
+		[[nodiscard]] CCM_ALWAYS_INLINE constexpr double asin_endpoint(double a, bool neg) noexcept
+		{
+			const double u	   = (1.0 - a) * 0.5;
+			const double r	   = support::is_constant_evaluated() ? gen::sqrt_gen(u) : rt::sqrt_unchecked(u);
+			const double h	   = asin_head(r);
+			const double delta = (u - h * h) / (r + h);
+			const double tail  = delta + (r * u) * asin_poly(u, inv_trig_data::k_asin_coeffs);
+			if constexpr (Cosine)
+				return neg ? 2 * ((ASIN_PI_HI - h) + (ASIN_PI_LO - tail)) : 2 * (h + tail);
 			else
 			{
-				const T xsq = x * x;
-				const T r	= asin_eval<T>(xsq);
-				return x + x * xsq * r;
+				const double head = ASIN_PI_HI - 2 * h;
+				const double rest = ASIN_PI_LO - 2 * tail;
+				return neg ? -head - rest : head + rest;
 			}
 		}
-	} // namespace inv_trig_detail
 
-	template <typename T>
-	constexpr T acos_impl(T x) noexcept
-	{
-		using fp_bits_t = support::fp::FPBits<T>;
-
-		fp_bits_t bits(x);
-
-		if (CCM_UNLIKELY(bits.is_nan()))
+		template <bool Cosine, typename T>
+		[[nodiscard]] CCM_ALWAYS_INLINE constexpr T asin_acos(T x) noexcept
 		{
-			return support::fp::deterministic_result(x, x);
-		}
-
-		if (CCM_UNLIKELY(bits.is_inf()))
-		{
-			support::fenv::set_errno_if_required(EDOM);
-			support::fenv::raise_except_if_required(CCM_FE_INVALID);
-			return fp_bits_t::quiet_nan().get_val();
-		}
-
-		const T ax = support::is_constant_evaluated() ? gen::abs(x) : rt::fabs_rt(x);
-		if (ax > static_cast<T>(1))
-		{
-			support::fenv::set_errno_if_required(EDOM);
-			support::fenv::raise_except_if_required(CCM_FE_INVALID);
-			return fp_bits_t::quiet_nan().get_val();
-		}
-
-		if (ax == static_cast<T>(1))
-		{
-			return x < static_cast<T>(0) ? static_cast<T>(numbers::pi_v<T>) : static_cast<T>(0);
-		}
-
-		return inv_trig_detail::acos_kernel(x);
-	}
-
-	template <typename T>
-	constexpr T asin_impl(T x) noexcept
-	{
-		if (x == static_cast<T>(0))
-		{
-			return x;
-		}
-
-		if ((support::is_constant_evaluated() ? gen::abs(x) : rt::fabs_rt(x)) <= static_cast<T>(0.5))
-		{
-			return inv_trig_detail::asin_small_impl(x);
-		}
-
-		const T complement = acos_impl(x);
-		if ((support::fp::deterministic_math || support::is_constant_evaluated()) && gen::isnan_gen(complement))
-		{
-			return complement;
-		}
-
-		return static_cast<T>(numbers::pi_v<T>) / static_cast<T>(2) - complement;
-	}
-
-	template <typename T, typename EvaluationType = std::conditional_t<std::is_same_v<T, float>, double, T>>
-	constexpr T atan_impl(T x) noexcept
-	{
-		const support::fp::FPBits<T> bits(x);
-		if (bits.get_exponent() < -(std::numeric_limits<T>::digits + 1) / 2)
-		{
-			return support::fp::round_with_small_correction(x, bits.is_neg() ? types::Sign::POS : types::Sign::NEG);
-		}
-
-		// The |x|<=1 path composes sqrt, a division, and asin. In float those roundings compound to
-		// ~5 ULP. Evaluate float atan through the double kernel and round once (double atan is within
-		// a couple of double ULP, so the float result is effectively correctly rounded). The double
-		// path lives in the else so it is discarded for float rather than left as unreachable code,
-		// which MSVC rejects under /W4 (C4702).
-		if constexpr (!std::is_same_v<T, EvaluationType>)
-		{
-			return static_cast<T>(atan_impl(static_cast<EvaluationType>(x)));
-		}
-		else
-		{
-			if (CCM_UNLIKELY(gen::isnan_gen(x)))
+			using Bits = support::fp::FPBits<T>;
+			using Eval = std::common_type_t<T, double>;
+			const Bits bits(x);
+			constexpr int digits = std::numeric_limits<T>::digits;
+			constexpr Eval hi	 = Eval(0x1.921fb54442p0L);
+			constexpr Eval lo	 = Eval(0x1.a308d313198a2e03707344a40938p-41L);
+			if constexpr (digits == 24 || digits == 53)
 			{
-				return x;
-			}
-
-			const bool neg = x < static_cast<T>(0);
-			const T ax	   = support::is_constant_evaluated() ? gen::abs(x) : rt::fabs_rt(x);
-
-			if (CCM_UNLIKELY(gen::isinf_gen(ax)))
-			{
-				return neg ? -static_cast<T>(numbers::pi_v<T>) / static_cast<T>(2) : static_cast<T>(numbers::pi_v<T>) / static_cast<T>(2);
-			}
-
-			if (ax > static_cast<T>(1))
-			{
-				const T pi_over_2 = static_cast<T>(numbers::pi_v<T>) / static_cast<T>(2);
-				const T recip	  = static_cast<T>(1) / ax;
-
-				T small{};
-				if (recip < static_cast<T>(0x1.0p-14))
+				const auto ax = bits.abs().uintval();
+				// The cubic correction is below half a spacing even for subnormals.
+				constexpr auto lower = Bits(T(digits == 24 ? 0x1p-12 : 0x1p-27)).uintval();
+				if (ax < lower)
 				{
-					const T recip_sq = recip * recip;
-					small			 = recip + recip_sq * recip * static_cast<T>(-0x1.5555555555555p-2);
+					if constexpr (Cosine)
+						return static_cast<T>(hi + (lo - static_cast<Eval>(x)));
+					else
+						return support::fp::round_with_small_correction(x, bits.sign());
+				}
+				constexpr auto half = Bits(T(0.5)).uintval();
+				if constexpr (digits == 24)
+				{
+					if (CCM_LIKELY(ax < Bits(T(1)).uintval()))
+						return asin_float<Cosine>(Bits::abs_value(x), ax > half, static_cast<unsigned>(bits.uintval() >> 31));
 				}
 				else
 				{
-					small = atan_impl(recip);
+					if (CCM_LIKELY(ax <= Bits(T(0x1.fp-1)).uintval()))
+					{
+						if (ax <= half)
+						{
+							const double v	  = static_cast<double>(x);
+							const double z	  = v * v;
+							const double tail = (v * z) * asin_poly(z, inv_trig_data::k_asin_coeffs);
+							if constexpr (Cosine)
+							{
+								const double h = asin_head(v);
+								return (ASIN_PI_HI - h) + (ASIN_PI_LO - ((v - h) + tail));
+							}
+							else
+								return v + tail;
+						}
+						return asin_cell<Cosine>(static_cast<double>(Bits::abs_value(x)), SIGNS[bits.uintval() >> 63]);
+					}
 				}
-
-				return neg ? -pi_over_2 + small : pi_over_2 - small;
 			}
 
-			if (ax < static_cast<T>(0x1.0p-14))
+			if (CCM_UNLIKELY(bits.is_nan()))
+				return support::fp::nan_from_inputs(x);
+			const Eval a = bits.abs().get_val();
+			if (CCM_UNLIKELY(bits.abs().uintval() > Bits(T(1)).uintval()))
 			{
-				const T ax_sq = ax * ax;
-				const T val	  = ax + ax_sq * ax * static_cast<T>(-0x1.5555555555555p-2);
-				return neg ? -val : val;
+				support::fenv::set_errno_if_required(EDOM);
+				support::fenv::raise_except_if_required(CCM_FE_INVALID);
+				return Bits::quiet_nan().get_val();
 			}
 
-			const T root = support::is_constant_evaluated() ? gen::sqrt_gen(static_cast<T>(1) + ax * ax) : rt::sqrt_rt(static_cast<T>(1) + ax * ax);
-			return asin_impl(neg ? -ax / root : ax / root);
-		}
-	}
-
-	// Resolves the atan2 special values (NaN, infinite, or zero operands, including signed zero)
-	// first, then reduces the general case to atan(y/x) with a quadrant correction by the sign
-	// of x.
-	template <typename T>
-	constexpr T atan2_impl(T y, T x) noexcept
-	{
-		using fp_bits_t = support::fp::FPBits<T>;
-
-		if (CCM_UNLIKELY(gen::isnan_gen(y) || gen::isnan_gen(x)))
-		{
-			if constexpr (support::fp::deterministic_math)
+			if (CCM_UNLIKELY(bits.abs().uintval() == Bits(T(1)).uintval()))
 			{
-				return support::fp::nan_from_inputs(y, x);
+				if constexpr (Cosine)
+					return bits.is_neg() ? static_cast<T>(Eval{2} * (hi + lo)) : T{0};
+				else
+					return static_cast<T>(bits.is_neg() ? -hi - lo : hi + lo);
 			}
+
+			if constexpr (digits <= 53)
+				return static_cast<T>(asin_endpoint<Cosine>(static_cast<double>(a), bits.is_neg()));
 			else
 			{
-				return support::is_constant_evaluated() ? fp_bits_t::quiet_nan().get_val() : y + x;
-			}
-		}
-
-		if (CCM_UNLIKELY(gen::isinf_gen(x)))
-		{
-			const T pi = static_cast<T>(numbers::pi_v<T>);
-
-			if (x > static_cast<T>(0))
-			{
-				if (CCM_UNLIKELY(gen::isinf_gen(y)))
+				if (bits.get_exponent() < -(digits + 1) / 2)
 				{
-					if (y > static_cast<T>(0))
-					{
-						return pi / static_cast<T>(4);
-					}
-
-					if (y < static_cast<T>(0))
-					{
-						return -pi / static_cast<T>(4);
-					}
-
-					return y;
+					if constexpr (Cosine)
+						return static_cast<T>(hi + (lo - static_cast<Eval>(x)));
+					else
+						return support::fp::round_with_small_correction(x, bits.sign());
 				}
-
-				if (y > static_cast<T>(0))
+				if (a <= Eval(0.5))
 				{
-					return static_cast<T>(0);
+					const Eval v	= x;
+					const Eval tail = inv_trig_data::inverse_tail<false>(v);
+					return static_cast<T>(Cosine ? (hi - v) + (lo - tail) : v + tail);
 				}
-
-				if (y < static_cast<T>(0))
+				const Eval u	= (Eval{1} - a) * Eval(0.5);
+				const Eval r	= support::is_constant_evaluated() ? gen::sqrt_gen(u) : rt::sqrt_unchecked(u);
+				const Eval tail = inv_trig_data::inverse_tail<false>(r);
+				if constexpr (Cosine)
+					return static_cast<T>(bits.is_neg() ? Eval{2} * ((hi - r) + (lo - tail)) : Eval{2} * (r + tail));
+				else
 				{
-					return static_cast<T>(-0.0);
+					const Eval head = hi - Eval{2} * r;
+					const Eval rest = lo - Eval{2} * tail;
+					return static_cast<T>(bits.is_neg() ? -head - rest : head + rest);
 				}
-
-				return y;
 			}
-
-			if (CCM_UNLIKELY(gen::isinf_gen(y)))
-			{
-				if (y > static_cast<T>(0))
-				{
-					return static_cast<T>(3) * pi / static_cast<T>(4);
-				}
-
-				if (y < static_cast<T>(0))
-				{
-					return -static_cast<T>(3) * pi / static_cast<T>(4);
-				}
-
-				return fp_bits_t(y).is_neg() ? -pi : pi;
-			}
-
-			if (y > static_cast<T>(0))
-			{
-				return pi;
-			}
-
-			if (y < static_cast<T>(0))
-			{
-				return -pi;
-			}
-
-			return fp_bits_t(y).is_neg() ? -pi : pi;
 		}
 
-		if (CCM_UNLIKELY(gen::isinf_gen(y)))
-		{
-			const T pi_over_2 = static_cast<T>(numbers::pi_v<T>) / static_cast<T>(2);
-			return fp_bits_t(y).is_neg() ? -pi_over_2 : pi_over_2;
-		}
+	} // namespace inv_trig_detail
 
-		if (CCM_UNLIKELY(x == static_cast<T>(0)))
-		{
-			const T pi_over_2 = static_cast<T>(numbers::pi_v<T>) / static_cast<T>(2);
-
-			if (y > static_cast<T>(0))
-			{
-				return pi_over_2;
-			}
-
-			if (y < static_cast<T>(0))
-			{
-				return -pi_over_2;
-			}
-
-			if (fp_bits_t(x).is_neg())
-			{
-				const T pi = static_cast<T>(numbers::pi_v<T>);
-				return fp_bits_t(y).is_neg() ? -pi : pi;
-			}
-
-			return y;
-		}
-
-		const T ratio = y / x;
-		T angle		  = atan_impl(ratio);
-
-		if (x < static_cast<T>(0))
-		{
-			// Negative zero lies on the negative side of the branch cut.
-			if (!fp_bits_t(y).is_neg())
-			{
-				return angle + static_cast<T>(numbers::pi_v<T>);
-			}
-
-			return angle - static_cast<T>(numbers::pi_v<T>);
-		}
-
-		return angle;
+	template <typename T>
+	CCM_ALWAYS_INLINE constexpr T acos_impl(T x) noexcept
+	{
+		return inv_trig_detail::asin_acos<true>(x);
 	}
 
-	template <auto Evaluate>
-	constexpr long double asin_acos_long_double(long double x) noexcept
+	template <typename T>
+	CCM_ALWAYS_INLINE constexpr T asin_impl(T x) noexcept
 	{
-		if (gen::isnan_gen(x))
-		{
-			return support::fp::deterministic_result(x, x);
-		}
-
-		if (x < -1.0L || x > 1.0L)
-		{
-			support::fenv::set_errno_if_required(EDOM);
-			support::fenv::raise_except_if_required(CCM_FE_INVALID);
-			return std::numeric_limits<long double>::quiet_NaN();
-		}
-
-		return static_cast<long double>(Evaluate(static_cast<double>(x)));
-	}
-
-	inline constexpr float acos_float(float x) noexcept
-	{
-		return acos_impl(x);
-	}
-
-	inline constexpr double acos_double(double x) noexcept
-	{
-		return acos_impl(x);
-	}
-
-	inline constexpr float asin_float(float x) noexcept
-	{
-		return asin_impl(x);
-	}
-
-	inline constexpr double asin_double(double x) noexcept
-	{
-		return asin_impl(x);
-	}
-
-	inline constexpr float atan_float(float x) noexcept
-	{
-		return atan_impl(x);
-	}
-
-	inline constexpr double atan_double(double x) noexcept
-	{
-		return atan_impl(x);
-	}
-
-	inline constexpr float atan2_float(float y, float x) noexcept
-	{
-		return atan2_impl(y, x);
-	}
-
-	inline constexpr double atan2_double(double y, double x) noexcept
-	{
-		return atan2_impl(y, x);
+		return inv_trig_detail::asin_acos<false>(x);
 	}
 
 } // namespace ccm::_internal::impl

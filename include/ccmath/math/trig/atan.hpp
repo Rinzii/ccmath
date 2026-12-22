@@ -16,12 +16,8 @@
 
 #pragma once
 
-#include "../../__internal/math/trig/inv_trig_impl.hpp"
-#include "../../__internal/support/fenv/rounding_mode.hpp"
-#include "../../__internal/support/fp/range_result.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__atan/builtin.hpp"
-#include "__atan/policy.hpp"
+#include "../../__internal/math/trig/atan_impl.hpp"
+#include "../../__internal/predef/attributes/always_inline.hpp"
 
 #include <type_traits>
 
@@ -39,28 +35,9 @@ namespace ccm
 	 * \return An angle in [-π/2, π/2] radians.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
-	constexpr T atan(T num)
+	CCM_ALWAYS_INLINE constexpr T atan(T num)
 	{
-		if (_internal::support::fp::is_deterministic_nan(num))
-		{
-			return _internal::support::fp::nan_from_inputs(num);
-		}
-
-		if (!_internal::support::is_constant_evaluated())
-		{
-			return _internal::rt::atan_rt(num);
-		}
-
-		const T reference = _internal::impl::atan_impl<T, double>(num);
-		if constexpr (_internal::builtin::has_constexpr_atan<T>)
-		{
-			if (_internal::support::fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST && _internal::builtin::can_fold(reference, num))
-			{
-				return _internal::builtin::atan_ct(num);
-			}
-		}
-
-		return reference;
+		return _internal::impl::atan_impl(num);
 	}
 
 	/**

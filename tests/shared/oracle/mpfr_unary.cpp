@@ -342,14 +342,7 @@ namespace
 				"ccm::asin",
 				[](T x) -> T
 				{
-					if constexpr (std::is_same_v<T, float>)
-					{
-						return ccm::_internal::impl::asin_float(ccm::test::runtime_value(x));
-					}
-					else
-					{
-						return ccm::_internal::impl::asin_double(ccm::test::runtime_value(x));
-					}
+					return ccm::_internal::impl::asin_impl(ccm::test::runtime_value(x));
 				},
 				[](T x)
 				{
@@ -372,14 +365,7 @@ namespace
 				"ccm::acos",
 				[](T x) -> T
 				{
-					if constexpr (std::is_same_v<T, float>)
-					{
-						return ccm::_internal::impl::acos_float(ccm::test::runtime_value(x));
-					}
-					else
-					{
-						return ccm::_internal::impl::acos_double(ccm::test::runtime_value(x));
-					}
+					return ccm::_internal::impl::acos_impl(ccm::test::runtime_value(x));
 				},
 				[](T x)
 				{
@@ -402,14 +388,7 @@ namespace
 				"ccm::atan",
 				[](T x) -> T
 				{
-					if constexpr (std::is_same_v<T, float>)
-					{
-						return ccm::_internal::impl::atan_float(ccm::test::runtime_value(x));
-					}
-					else
-					{
-						return ccm::_internal::impl::atan_double(ccm::test::runtime_value(x));
-					}
+					return ccm::_internal::impl::atan_impl(ccm::test::runtime_value(x));
 				},
 				[](T x)
 				{

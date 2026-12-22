@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "ccmath/__internal/math/trig/atan_impl.hpp"
 #include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
 #include "ccmath/ccmath.hpp"
 #include "ccmath/math/numbers.hpp"
@@ -185,8 +186,8 @@ TEST(CcmathTrigonometricTests, Atan2SignedZeroWithFiniteNegativeX)
 	volatile double zero_d = -0.0;
 	volatile double x_d	   = -1.0;
 
-	EXPECT_EQ(ccm::_internal::impl::atan2_float(zero_f, x_f), -ccm::numbers::pi_v<float>);
-	EXPECT_EQ(ccm::_internal::impl::atan2_double(zero_d, x_d), -ccm::numbers::pi_v<double>);
+	EXPECT_EQ(ccm::_internal::impl::atan2_impl(zero_f, x_f), -ccm::numbers::pi_v<float>);
+	EXPECT_EQ(ccm::_internal::impl::atan2_impl(zero_d, x_d), -ccm::numbers::pi_v<double>);
 	EXPECT_FLOAT_EQ(ccm::atan2f(zero_f, x_f), -ccm::numbers::pi_v<float>);
 	EXPECT_DOUBLE_EQ(ccm::atan2(zero_d, x_d), -ccm::numbers::pi_v<double>);
 }
