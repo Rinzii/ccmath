@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [s390x-linux-gnu, arm-linux-gnueabihf]
+        target: [s390x-linux-gnu, arm-linux-gnueabihf, i686-linux-gnu]
         include: ${{ fromJSON(github.event_name == 'schedule' && '[{"target":"riscv64-linux-gnu"}]' || '[]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

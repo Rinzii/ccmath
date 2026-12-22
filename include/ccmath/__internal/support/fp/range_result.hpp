@@ -29,10 +29,7 @@
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::support::fp
 {
-	// Test several exponents with one unsigned comparison. Subtract the
-	// lower endpoint in the raw encoding, then OR the offsets. The sign
-	// bit can only affect itself. A negative offset wraps above the
-	// power-of-two width, even when the original sign was set.
+	// Offsets below the lower bound wrap outside the interval. OR preserves any bits above the power-of-two width.
 	template <unsigned Radius, typename T, typename... More>
 	[[nodiscard]] CCM_ALWAYS_INLINE constexpr bool regular_exponents(T first, More... rest) noexcept
 	{
@@ -56,8 +53,7 @@ namespace ccm::_internal::support::fp
 	template <typename T>
 	[[nodiscard]] constexpr bool needs_explicit_nan(T value) noexcept
 	{
-		// When reporting is disabled, quieting through arithmetic or a
-		// hardware rounding instruction could still raise invalid.
+		// Arithmetic can still raise invalid on a signaling NaN when reporting is disabled.
 		constexpr bool raises = (fenv::ccm_math_err_handling() & fenv::get_mode(fenv::ccm_math_err_mode::eErrnoExcept)) != 0;
 		return (deterministic_math || !raises || is_constant_evaluated()) && FPBits<T>{value}.is_nan();
 	}
@@ -105,8 +101,7 @@ namespace ccm::_internal::support::fp
 		return value;
 	}
 
-	// Reading a volatile scale keeps the inexact operation observable
-	// even if a caller passes a constant and discards the result.
+	// Keep the operation observable even if the input is constant and the caller discards the result.
 	template <class T>
 	inline const volatile T correction_scale = sizeof(T) == 4 ? T{0x1p-26} : T{0x1p-55};
 
@@ -125,8 +120,6 @@ namespace ccm::_internal::support::fp
 		if (mode == (correction.is_neg() ? CCM_FE_DOWNWARD : CCM_FE_UPWARD) || (!away_from_zero && mode == CCM_FE_TOWARDZERO))
 		{
 			bits = bits.step_magnitude(away_from_zero);
-			// Rounding an outward correction of the largest finite
-			// magnitude can cross the overflow boundary.
 			if (bits.is_inf())
 			{
 				fenv::set_errno_if_required(ERANGE);
@@ -154,19 +147,11 @@ namespace ccm::_internal::support::fp
 		constexpr bool raises = (fenv::ccm_math_err_handling() & fenv::get_mode(fenv::ccm_math_err_mode::eErrnoExcept)) != 0;
 		if constexpr (raises && !has_excess_precision<T> && (get_fp_type<T>() == FPType::eBinary32 || get_fp_type<T>() == FPType::eBinary64))
 		{
-			// The caller has established the sign of a correction smaller
-			// than either half spacing. Any nonzero amount inside the same
-			// half spacing gives the same result in all four modes.
-			// For precision p, |x| * 2^(-p-2) is at most a quarter of
-			// the smaller spacing, including at a power of two. Require
-			// this product to be normal. The upper bound covers |x|<4.
+			// A normal step of |x| * 2^(-p-2) stays within a quarter of the smaller spacing even at powers of two.
 			constexpr unsigned least = FPBits<T>::fraction_length + 4;
 			const unsigned e		 = bits.get_biased_exponent();
 			if (!is_constant_evaluated() && e - least <= FPBits<T>::exponent_bias + 1U - least)
 			{
-				// Multiplication by a power of two is exact in this interval.
-				// Keep x signed so callers that know the direction relative
-				// to x need neither an absolute value nor a sign test.
 				const T step						 = x * correction_scale<T>;
 				const T result						 = bits.sign() == correction ? x + step : x - step;
 				[[maybe_unused]] volatile T observed = result;
@@ -184,6 +169,17 @@ namespace ccm::_internal::support::fp
 		const FPBits<T> bits(bit_cast<typename FPBits<T>::storage_type>(x));
 		if (bits.is_quiet_nan())
 		{
+#if defined(CCM_TARGET_ARCH_X86_32) && !defined(_MSC_VER)
+			// GCC can move the x87 load ahead of the quiet-bit check even with SSE2 enabled.
+			if constexpr (sizeof(T) <= sizeof(double))
+			{
+				if (!is_constant_evaluated())
+				{
+					const volatile auto encoding = bits.uintval();
+					return FPBits<T>(encoding).get_val();
+				}
+			}
+#endif
 			return x;
 		}
 
@@ -221,9 +217,7 @@ namespace ccm::_internal::support::fp
 
 		if (bits.is_nan())
 		{
-			// Construct a quiet encoding before returning a floating value.
-			// On i386, selecting the original input as a possible return
-			// value can put a signaling NaN on the x87 stack too early.
+			// On i386, returning x can load a signaling NaN onto the x87 stack before we quiet it.
 			return nan_from_inputs(x);
 		}
 
