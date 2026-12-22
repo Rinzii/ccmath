@@ -38,7 +38,7 @@ MODE_DEFINITIONS = {
 SIMPLE_SUITES = {
     "ccmath-simple-basic", "ccmath-simple-compare", "ccmath-simple-exponential",
     "ccmath-simple-fmanip", "ccmath-simple-nearest", "ccmath-simple-power",
-    "ccmath-simple-trigonometric", "ccmath-simple-ext", "ccmath-simple-internal-types",
+    "ccmath-simple-hyperbolic", "ccmath-simple-trigonometric", "ccmath-simple-ext", "ccmath-simple-internal-types",
     "ccmath-simple-internal-support", "ccmath-simple-constexpr-fmaf-upward",
     "ccmath-simple-abs-nonstandard-extensions", "ccmath-simple-math-constexpr",
     "ccmath-simple-ext-constexpr", "ccmath-simple-system-math-coexistence", "ccmath-simple-misc",
