@@ -124,6 +124,28 @@ namespace
 		EXPECT_EQ(lower.value, 1.0);
 	}
 
+	TEST(OracleReferences, CoreMathConstantsRespectDirectedRounding)
+	{
+		constexpr double inf = std::numeric_limits<double>::infinity();
+		for (int mode : {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO})
+		{
+			const auto result = independent_reference("pow", -inf, 0.5, 0.0, mode);
+			EXPECT_EQ(result.source, "CORE-MATH");
+			EXPECT_EQ(result.value, inf);
+		}
+
+		// Positive results below the smallest subnormal round up to it.
+		EXPECT_EQ(independent_reference("pow", 0x1p-20F, 0x1p20F, 0.0F, FE_UPWARD).value, std::numeric_limits<float>::denorm_min());
+		EXPECT_EQ(independent_reference("exp2", -1075.0, 0.0, 0.0, FE_UPWARD).value, std::numeric_limits<double>::denorm_min());
+
+		// The corrections are smaller than one ULP near +1 and -1.
+		EXPECT_EQ(independent_reference("pow", 0x1.ef0fea1f6285p+643, 0x1.90328f4df7f32p-962, 0.0, FE_UPWARD).value, 0x1.0000000000001p+0);
+		for (int mode : {FE_UPWARD, FE_TOWARDZERO})
+		{
+			EXPECT_EQ(independent_reference("expm1", -0x1.2b737ade2f1bap+5, 0.0, 0.0, mode).value, -0x1.fffffffffffffp-1);
+		}
+	}
+
 	TEST(OracleReferences, SoftFloatArithmetic)
 	{
 		EXPECT_EQ(independent_reference("sqrt", 4.0).source, "SoftFloat");

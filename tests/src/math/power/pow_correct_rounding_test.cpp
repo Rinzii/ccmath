@@ -287,8 +287,6 @@ TEST(CcmathPowCorrectRounding, UnderflowMidpoints)
 	using ccm::test::runtime_value;
 
 #ifdef CCMATH_HAS_PERMISSIVE_ERRNO_CONSTANTS
-	// These were formerly predicates on a dispatch policy. Check the
-	// signed result of the independent algorithm at translation time too.
 	using D = ccm::_internal::support::fp::FPBits<double>;
 	using F = ccm::_internal::support::fp::FPBits<float>;
 	static_assert(D{ccm::pow(-2.0, -1075.0)}.uintval() == 0x8000000000000000ULL);
@@ -300,7 +298,6 @@ TEST(CcmathPowCorrectRounding, UnderflowMidpoints)
 	static_assert(D{ccm::pow(3.0, -1075.0)}.uintval() == 0);
 #endif
 
-	// Check the public result on either side of a halfway underflow.
 	{
 		const ccm::test::ScopedRoundingMode nearest(FE_TONEAREST);
 		ASSERT_TRUE(nearest.active());
@@ -308,6 +305,15 @@ TEST(CcmathPowCorrectRounding, UnderflowMidpoints)
 		ccm::test::ExpectFpEq(ccm::pow(runtime_value(2.0), -1075.0 + 0x1p-42), 0x1p-1074);
 		ccm::test::ExpectFpEq(ccm::pow(runtime_value(2.0), -1075.0 - 0x1p-42), 0.0);
 		ccm::test::ExpectFpEq(ccm::pow(runtime_value(3.0), -1075.0), 0.0);
+
+		if constexpr (std::numeric_limits<long double>::digits == 64 && std::numeric_limits<long double>::min_exponent == -16381)
+		{
+			// In binary80, 2^-16446 is half the smallest subnormal.
+			const long double halfway = ccm::pow(runtime_value(2.0L), -16446.0L);
+			EXPECT_EQ(halfway, 0.0L);
+			EXPECT_FALSE(std::signbit(halfway));
+			EXPECT_EQ(ccm::pow(runtime_value(2.0L), -16445.0L), std::numeric_limits<long double>::denorm_min());
+		}
 	}
 
 	for (const auto mode : kModes)
@@ -425,8 +431,7 @@ namespace
 	template <typename T>
 	void constant_operands_in_current_mode()
 	{
-		// The inputs must stay constant. Volatile inputs would hide constant
-		// folding and loop-invariant code motion across fesetround.
+		// Volatile inputs would hide constant folding and reuse across fesetround calls.
 		constexpr T step  = std::numeric_limits<T>::epsilon();
 		constexpr T above = T(1) + step;
 		constexpr T below = T(1) - step / 2;
@@ -449,8 +454,7 @@ namespace
 				EXPECT_EQ(static_cast<T>(result), expected);
 			};
 
-			// Both roots are just below their nearest midpoints. The square and cube
-			// just exceed their linear terms by less than half an ulp.
+			// Both roots fall just below a midpoint. The square and cube exceed their linear terms by less than half an ulp.
 			check(
 				[]
 				{

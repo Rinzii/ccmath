@@ -35,16 +35,14 @@ endif ()
 # GCC 15 defaults to C23 where glibc math.h defines issignaling. CORE-MATH pow.h redefines it.
 set_target_properties(coremath_oracle PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS ON)
 
-# CORE-MATH uses C extensions such as __int128 that cl.exe cannot compile.
-# Keep the compiler override local to the oracle's C sources.
+# CORE-MATH needs C extensions such as __int128 that cl.exe lacks.
 if (CMAKE_C_COMPILER_ID STREQUAL "MSVC")
     find_program(CCMATH_CLANG_CL NAMES clang-cl HINTS
             "${CMAKE_GENERATOR_INSTANCE}/VC/Tools/Llvm/x64/bin" "$ENV{VCINSTALLDIR}/Tools/Llvm/x64/bin")
     if (NOT CCMATH_CLANG_CL)
         message(FATAL_ERROR "Install the Visual Studio Clang tools or set CCMATH_COREMATH_ROOT to a prebuilt CORE-MATH installation")
     endif ()
-    # Replacing cl.exe also replaces the implicit target selected by
-    # its bin directory. clang-cl defaults to the host architecture.
+    # clang-cl defaults to the host architecture even when cl.exe targets a different one.
     if (CMAKE_C_COMPILER_ARCHITECTURE_ID STREQUAL "X86")
         target_compile_options(coremath_oracle PRIVATE --target=i686-pc-windows-msvc)
     elseif (CMAKE_C_COMPILER_ARCHITECTURE_ID STREQUAL "ARM64")
@@ -76,17 +74,17 @@ if (NOT MSVC AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
 endif ()
 
 if (MSVC)
-    # On Win32 sqrtf is inline in the SDK. The oracle tests positive
-    # integer significands for perfect squares. Emit sqrtss for that
-    # builtin while keeping strict rounding and its exception flags.
+    # The Win32 SDK inlines sqrtf, so use sqrtss for the perfect-square check.
     if (CMAKE_C_COMPILER_ARCHITECTURE_ID STREQUAL "X86")
         set_property(SOURCE "${CORE_MATH_SOURCE_DIR}/src/binary32/pow/powf.c"
                 APPEND PROPERTY COMPILE_OPTIONS /clang:-fno-math-errno)
     endif ()
     target_compile_definitions(coremath_oracle PRIVATE __WIN32__=1)
-    target_compile_options(coremath_oracle PRIVATE /O2 /fp:strict)
+    target_compile_options(coremath_oracle PRIVATE /O2 /fp:strict
+            "/FI${CMAKE_CURRENT_SOURCE_DIR}/clang_cl_constants.h")
 else ()
-    target_compile_options(coremath_oracle PRIVATE -O2 -fno-fast-math -ffp-contract=off)
+    # Without -frounding-math, GCC can fold small corrections in round-to-nearest mode.
+    target_compile_options(coremath_oracle PRIVATE -O2 -fno-fast-math -ffp-contract=off -frounding-math)
 endif ()
 
 include(GNUInstallDirs)
