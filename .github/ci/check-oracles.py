@@ -21,7 +21,7 @@ def campaigns(coremath, cross_libm):
     add("mpfr-reductions")
     for name in (
         "user-loops", "sqrt-extended", "packed-sqrt", "packed-remainders",
-        "tangent", "atan", "sincos", "asin", "small-correction",
+        "tangent", "atan", "erf", "sincos", "asin", "small-correction",
         "small-powers", "common-fma", "exact-fma",
         "rounding",
         "hypot",

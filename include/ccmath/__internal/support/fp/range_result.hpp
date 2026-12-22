@@ -54,12 +54,6 @@ namespace ccm::_internal::support::fp
 #endif
 
 	template <typename T>
-	[[nodiscard]] constexpr bool is_deterministic_nan(T value) noexcept
-	{
-		return deterministic_math && FPBits<T>{value}.is_nan();
-	}
-
-	template <typename T>
 	[[nodiscard]] constexpr bool needs_explicit_nan(T value) noexcept
 	{
 		// When reporting is disabled, quieting through arithmetic or a

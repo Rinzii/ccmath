@@ -37,6 +37,9 @@ if (CCMATH_ENABLE_MPFR_TESTS AND TARGET ccmath::mpfr_oracle)
     ccmath_oracle_test(mpfr-tangent TIMEOUT 180)
     ccmath_oracle_target(mpfr mpfr-atan mpfr_atan.cpp)
     ccmath_oracle_test(mpfr-atan TIMEOUT 180)
+    ccmath_oracle_target(mpfr mpfr-erf mpfr_erf.cpp)
+    ccmath_oracle_test(mpfr-erf TIMEOUT 300)
+
     ccmath_oracle_target(mpfr mpfr-sincos mpfr_sincos.cpp)
     ccmath_oracle_test(mpfr-sincos TIMEOUT 240)
 
