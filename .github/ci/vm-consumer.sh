@@ -14,3 +14,9 @@ fi
 c++ --version
 c++ -std=c++17 "$@" -Iinclude .github/ci/builtin_bit_cast_floor.cpp .github/ci/quality-consumer/main.cpp -o /tmp/ccmath-consumer
 /tmp/ccmath-consumer
+
+# On PowerPC, the compiler can use a different helper for binary128 comparisons at -O2.
+if [ "$guest_os" = Linux ] && [ "$guest_arch" = ppc64le ]; then
+  c++ -std=c++17 -O2 -ffp-contract=off -frounding-math "$@" -Iinclude tests/independence/probe.cpp -o /tmp/ccmath-probe
+  /tmp/ccmath-probe
+fi

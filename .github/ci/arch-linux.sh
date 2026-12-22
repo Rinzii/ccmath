@@ -35,3 +35,10 @@ run_suite "$prefix-public" .github/ci/builtin_bit_cast_floor.cpp \
 for test_name in CcmathCompareTests.Fpclassify CcmathCompareTests.Signbit CcmathCompareTests.SignbitLongDouble; do
   grep -F "[       OK ] $test_name (" "$prefix-public.log"
 done
+
+# Poison the platform math headers and check the target object, its
+# relocations and the imports of the binary that runs under QEMU.
+NM="$target-nm" OBJDUMP="$target-objdump" QEMU_LD_PREFIX="/usr/$target" \
+  python3 tests/independence/check.py --cxx "$compiler" --runner "$emulator" \
+    --flag=-ffp-contract=off --flag=-frounding-math \
+    --profile default deterministic freestanding --minimal-link
