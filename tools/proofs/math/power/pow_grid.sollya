@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Rounding the slope to a multiple of 2^-27 keeps its product with a 2^-25 grid point on the same grid as the high word.
+prec = 300!;
+display = hexadecimal!;
+dieonerrormode = on!;
+d = [-1/256;1/128];
+z = [-9/16;9/16];
+h = 369/256;
+lg = fpminimax(log2(1+x),[|1,...,7|],[|D...|],d,absolute,floating,h*x);
+print("LOG", coeff(lg,1)-h);
+for j from 2 to 7 do print("LOG",coeff(lg,j));
+ep = fpminimax(2^(x/64),[|1,...,6|],[|DD,D...|],z,absolute,floating,1);
+s = coeff(ep,1);
+a = round(s,D,RN);
+print("LINEAR",a,s-a);
+for j from 2 to 6 do print("EXP",coeff(ep,j));
+for i from 0 to 63 do {
+    deriv = 2^(i/64)*s;
+    hi = round(1+deriv,28,RN)-1;
+    lo = round(deriv-hi,D,RN);
+    print("SLOPE",hi,lo);
+};
+print("LOG_ERROR",sup(supnorm(lg,log2(1+x),d,absolute,1b-16)));
+print("EXP_ERROR",sup(supnorm(ep,2^(x/64),z,absolute,1b-16)));
+quit;

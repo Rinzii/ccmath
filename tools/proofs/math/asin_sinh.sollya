@@ -1,0 +1,17 @@
+// The Taylor series removes the singularity at zero.
+prec=256!;
+display=hexadecimal!;
+a=0; s=0; ca=1; cs=1;
+for j from 1 to 52 do {
+  ca=ca*(2*j-1)^2/(2*j*(2*j+1));
+  cs=cs/(2*j*(2*j+1));
+  a=a+ca*x^(j-1);
+  s=s+cs*x^(j-1);
+};
+for n in [|6,7,8,10,11,12,13|] do {
+  if (n<9) then { f=s; z=[0;1]; } else { f=a; z=[0;1/4]; };
+  p=fpminimax(f,n,[|D...|],z,absolute,floating);
+  for j from 0 to n do print("FIT",n,coeff(p,j));
+  print("norm",n,infnorm(x*(p-f),z)+2^(-100));
+};
+quit;

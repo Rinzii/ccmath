@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// The radius includes both index rounding and the error in the reduced angle.
+prec=256!;
+display=hexadecimal!;
+verbosity=0!;
+dieonerrormode=on!;
+ps=1;pc=1;a=1;b=1;
+for j from 1 to 16 do {
+ a=-a/(2*j*(2*j+1));
+ b=-b/(2*j*(2*j-1));
+ ps=ps+a*x^j;
+ pc=pc+b*x^j;
+};
+procedure fit(n,d) {
+ var s,c,t,i,mset;
+ mset=[|1|];
+ if (d==2) then mset=[|1,2|];
+ if (d==3) then mset=[|1,2,3|];
+ if (d==4) then mset=[|1,2,3,4|];
+ if (d==5) then mset=[|1,2,3,4,5|];
+ if n==1 then t=[1b-80;1/4] else t=[1b-80;(pi/(2*n)+1b-23)^2];
+ s=fpminimax(ps,mset,[|D...|],t,floating,absolute,1);
+ c=fpminimax(pc,mset,[|D...|],t,floating,absolute,1);
+ for i from 1 to d do print("PAIR",n,d,coeff(s,i),coeff(c,i));
+ print("ESTIMATE",n,d,dirtyinfnorm(ps-s,t),dirtyinfnorm(pc-c,t));
+};
+// n=1 denotes the direct interval |x| <= 1/2, not a reduction grid.
+fit(1,4);fit(1,5);fit(32,1);fit(32,2);fit(16,2);fit(16,3);fit(8,2);
+fit(8,3);fit(4,3);fit(4,4);fit(2,4);fit(2,5);
+quit;
