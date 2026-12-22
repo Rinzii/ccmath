@@ -7,8 +7,7 @@ if (CCMATH_ENABLE_MPFR_TESTS AND TARGET ccmath::mpfr_oracle)
     ccmath_oracle_target(mpfr mpfr-reductions mpfr_reductions.cpp)
     ccmath_oracle_test(mpfr-reductions TIMEOUT 180)
 
-    # Compile the actual user loops with consumer options. The MPFR driver
-    # alone needs the strict fenv options supplied by ccmath_oracle_target.
+    # Only the MPFR driver needs strict rounding. Compile the loops with the consumer's options.
     ccmath_oracle_target(mpfr mpfr-user-loops mpfr_user_loops.cpp)
     foreach (side IN ITEMS independent native)
         add_library(ccmath-loops-${side} OBJECT ../shared/oracle/user_loops.cpp)
@@ -49,6 +48,9 @@ if (CCMATH_ENABLE_MPFR_TESTS AND TARGET ccmath::mpfr_oracle)
     ccmath_oracle_test(mpfr-small-correction TIMEOUT 180)
     ccmath_oracle_target(mpfr mpfr-small-powers mpfr_small_powers.cpp)
     ccmath_oracle_test(mpfr-small-powers TIMEOUT 300)
+
+    ccmath_oracle_target(mpfr mpfr-public mpfr_public.cpp)
+    ccmath_oracle_test(mpfr-public TIMEOUT 300)
 
     ccmath_oracle_target(mpfr mpfr-big-int big_int_gmp.cpp)
     ccmath_oracle_test(mpfr-big-int TIMEOUT 180 WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")

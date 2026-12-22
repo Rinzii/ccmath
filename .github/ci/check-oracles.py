@@ -27,6 +27,7 @@ def campaigns(coremath, cross_libm):
         "hypot",
     ):
         add("mpfr-" + name)
+    add("mpfr-public")
     add("mpfr-big-int")
     add("mpfr-pow", "--mode=quick --path=public_default --log-output=mpfr-pow-double-public_default.json")
     add("mpfr-pow-generic", "--mode=quick --path=generic_runtime,generic_modeled_domain "
