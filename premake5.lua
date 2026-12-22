@@ -127,6 +127,8 @@ function ccmath.use()
         local portable = _OPTIONS["ccmath-enable-runtime-cpu-detection"] == "true" or _OPTIONS["ccmath-simd-prefer"] == "sse2"
         filter "architecture:x86 or x86_64"
             vectorextensions(portable and "SSE2" or "AVX2")
+        filter { "architecture:x86", "toolset:gcc" }
+            buildoptions { "-mfpmath=sse" }
         filter {}
     end
 end

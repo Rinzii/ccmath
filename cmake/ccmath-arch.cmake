@@ -1,5 +1,3 @@
-# Select the consumer's target, including for an architecture-independent
-# installation. Never run a CPU probe on the build host.
 include(CheckCXXCompilerFlag)
 
 function(ccmath_select_arch target)
@@ -31,7 +29,7 @@ function(ccmath_select_arch target)
         set(preference AVX2)
     endif ()
     if (CCMATH_ENABLE_RUNTIME_CPU_DETECTION OR "CCM_CONFIG_ENABLE_RUNTIME_CPU_DETECTION" IN_LIST definitions)
-        # Never let the compiler assume AVX2 outside the selected functions.
+        # A global AVX2 flag would let the compiler use AVX2 before we check for it.
         set(preference SSE2)
     endif ()
 
@@ -40,7 +38,7 @@ function(ccmath_select_arch target)
         if (CMAKE_SIZEOF_VOID_P EQUAL 4)
             set(sse2 /arch:SSE2)
         else ()
-            # The x64 MSVC default is SSE2. /arch:SSE2 is 32-bit only.
+            # MSVC already defaults to SSE2 on x64.
             set(sse2 "")
         endif ()
     else ()
@@ -60,10 +58,14 @@ function(ccmath_select_arch target)
         string(MAKE_C_IDENTIFIER "CCMATH_HAS_${flag}" supported)
         check_cxx_compiler_flag("${flag}" ${supported})
         if (${supported})
-            # A header-only target must transmit its compile options. Do
-            # not export a flag chosen for the packaging toolchain.
             get_target_property(imported ${target} IMPORTED)
-            set(option "$<$<COMPILE_LANGUAGE:CXX>:${flag}>")
+            set(flags "${flag}")
+
+            # On i686, an x87 load can quiet a signaling NaN before we check its bits.
+            if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+                list(APPEND flags -mfpmath=sse)
+            endif ()
+            set(option "$<$<COMPILE_LANGUAGE:CXX>:${flags}>")
             if (NOT imported)
                 set(option "$<BUILD_INTERFACE:${option}>")
             endif ()

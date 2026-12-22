@@ -2,6 +2,10 @@
 #include <ccmath/ext/batch.hpp>
 #include <ccmath/math/power/sqrt.hpp>
 
+#if defined(__i386__) && defined(__GNUC__) && !defined(__clang__) && !defined(__SSE2_MATH__)
+	#error "Expected SSE2 scalar arithmetic on 32-bit GCC"
+#endif
+
 #if defined(CCMATH_EXPECT_AVX2)
 	#if !defined(__AVX2__) || defined(CCM_CONFIG_ENABLE_RUNTIME_CPU_DETECTION)
 		#error "Expected a static AVX2 target"

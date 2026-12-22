@@ -10,6 +10,8 @@ def _cxxopts_impl(ctx):
         options.append("/arch:AVX2" if ctx.attr.msvc else "-mavx2")
     elif ctx.attr.cpu == "x86_32":
         options.append("/arch:SSE2" if ctx.attr.msvc else "-msse2")
+    if ctx.attr.cpu == "x86_32" and not ctx.attr.msvc:
+        options.append("-mfpmath=sse")
     flags = " ".join(options)
     if flags:
         print("Warning: CCMath adds %s to C++ targets using the ccmath wrapper." % flags)

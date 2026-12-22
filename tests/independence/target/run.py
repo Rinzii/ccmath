@@ -31,12 +31,17 @@ def check(work, args):
                 f"-DCCMATH_EXPECT_TARGET={target}", *flags)
             run("cmake", "--build", build)
             if target != "AVX2" or args.run_avx2:
-                run(build / ("cpu-target.exe" if os.name == "nt" else "cpu-target"))
+                binary = build / ("cpu-target.exe" if os.name == "nt" else "cpu-target")
+                if args.runner:
+                    run(args.runner, binary)
+                else:
+                    run(binary)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cxx", default=os.getenv("CXX"))
+    parser.add_argument("--runner", help="executable for running a cross-compiled target")
     parser.add_argument("--run-avx2", action="store_true", help="also execute on a known AVX2 host")
     with tempfile.TemporaryDirectory(prefix="ccmath-target-") as temp:
         check(Path(temp), parser.parse_args())

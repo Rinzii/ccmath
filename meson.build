@@ -62,6 +62,9 @@ if host_machine.cpu_family() in ['x86', 'x86_64'] and not get_option('determinis
     elif host_machine.cpu_family() == 'x86'
         ccmath_args += ms ? '/arch:SSE2' : '-msse2'
     endif
+    if host_machine.cpu_family() == 'x86' and compiler.get_id() == 'gcc'
+        ccmath_args += '-mfpmath=sse'
+    endif
 endif
 
 ccmath_inc = include_directories('include')

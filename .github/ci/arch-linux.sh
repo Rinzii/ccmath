@@ -5,7 +5,6 @@ target_flags=()
 case "$target" in
   arm-linux-gnueabihf) emulator=qemu-arm ;;
   i686-linux-gnu)
-    # SSE2 arithmetic still returns floating-point values on the x87 stack.
     emulator=qemu-i386
     target_flags=(-msse2 -mfpmath=sse)
     ;;
@@ -42,8 +41,11 @@ for test_name in CcmathCompareTests.Fpclassify CcmathCompareTests.Signbit Ccmath
   grep -F "[       OK ] $test_name (" "$prefix-public.log"
 done
 
-# Poison the platform math headers and check the target object, its
-# relocations and the imports of the binary that runs under QEMU.
+if [[ "$target" == i686-linux-gnu ]]; then
+  QEMU_LD_PREFIX="/usr/$target" python3 tests/independence/target/run.py \
+    --cxx "$compiler" --runner "$emulator"
+fi
+
 audit_flags=()
 for flag in "${target_flags[@]}"; do
   audit_flags+=("--flag=$flag")
