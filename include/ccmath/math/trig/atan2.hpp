@@ -16,16 +16,9 @@
 
 #pragma once
 
-#include "../../__internal/math/trig/inv_trig_impl.hpp"
+#include "../../__internal/math/trig/atan_impl.hpp"
 #include "../../__internal/support/cmath_result.hpp"
-#include "../../__internal/support/fenv/fenv_support.hpp"
-#include "../../__internal/support/fenv/rounding_mode.hpp"
-#include "../../__internal/support/fp/fp_bits.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__atan2/builtin.hpp"
-#include "__atan2/policy.hpp"
 
-#include <cerrno>
 #include <type_traits>
 
 namespace ccm
@@ -45,28 +38,7 @@ namespace ccm
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T atan2(T y, T x)
 	{
-		if (!_internal::support::is_constant_evaluated())
-		{
-			return _internal::rt::atan2_rt(y, x);
-		}
-
-		const T reference = _internal::impl::atan2_impl(y, x);
-
-		// A zero from a finite nonzero ratio is underflow, unlike atan2(0, x) or atan2(y, +inf).
-		if (x > T(0) && y != T(0) && _internal::support::fp::FPBits<T>(x).is_finite() && _internal::support::fp::FPBits<T>(reference).is_subnormal())
-		{
-			_internal::support::fenv::set_errno_if_required(ERANGE);
-		}
-
-		if constexpr (_internal::builtin::has_constexpr_atan2<T>)
-		{
-			if (_internal::support::fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST && _internal::builtin::can_fold(reference, y, x))
-			{
-				return _internal::builtin::atan2_ct(y, x);
-			}
-		}
-
-		return reference;
+		return _internal::impl::atan2_impl(y, x);
 	}
 
 	/**

@@ -6,14 +6,7 @@
 # See LICENSE for more information.
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Regenerate the measured tables in docs/ULP_STATUS.md.
-
-Reads the function registry (tools/ulp_status_registry.json) and the per-function MPFR campaign
-summaries written under tests/rigorous/oracle_logs/ by the mpfr_unary measurement target, then
-rewrites the block between the BEGIN GENERATED and END GENERATED markers in the doc. Functions
-with no completed summary render as measurement pending, so the doc never claims a number that was
-not measured. Run after a sweep (tools/measure_ulp.sh). Running it twice is idempotent.
-"""
+"""Update docs/ULP_STATUS.md with the measured MPFR results."""
 import argparse
 import json
 import os
@@ -70,14 +63,14 @@ TYPES = [
 
 
 def kernel_for_type(symbol, cpp):
-    # The internal-impl kernels are named with a _float or _double suffix and have no dedicated long
-    # double kernel, so long double uses the double one. The gen kernels are T templates, so the same
-    # symbol instantiates at each type.
     if not symbol:
         return ""
-    if symbol.endswith("_float"):
-        base = symbol[: -len("_float")]
-        return symbol if cpp == "float" else base + "_double"
+    if symbol.endswith("_float_impl"):
+        base = symbol[: -len("_float_impl")]
+        if cpp == "long double":
+            function = base.rsplit("::", 1)[-1]
+            return "ccm::{}<long double>".format("tgamma" if function == "gamma" else function)
+        return symbol if cpp == "float" else base + "_double_impl"
     return "{}<{}>".format(symbol, cpp)
 
 

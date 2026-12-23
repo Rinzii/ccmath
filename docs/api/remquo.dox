@@ -51,6 +51,6 @@
 
 /**
  * \fn long double ccm::remquol(long double x, long double y, int * quo)
- * Runtime evaluation converts both operands to double. On wider formats that conversion can change both the remainder and the quotient bits.
+ * The reduction retains the low three bits of the nearest integer quotient, even when the full quotient would overflow.
  * \see \ref ccm_remquo_special_values "Remainder and quotient bits".
  */

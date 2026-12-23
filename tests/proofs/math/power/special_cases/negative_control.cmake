@@ -16,7 +16,7 @@ file(READ "${original}/${pow_header}" production)
 set(shadow "${work}/include")
 get_filename_component(dir "${shadow}/${pow_header}" DIRECTORY)
 file(MAKE_DIRECTORY "${dir}")
-foreach(header ccmath/math/power/pow.hpp ccmath/math/power/__pow/kernel.hpp ccmath/math/power/__pow/policy.hpp ccmath/__internal/support/fp/fp_bits.hpp
+foreach(header ccmath/math/power/pow.hpp ccmath/math/power/__pow/kernel.hpp ccmath/__internal/support/fp/fp_bits.hpp
                ccmath/__internal/support/bits.hpp ccmath/__internal/types/sign.hpp)
     configure_file("${original}/${header}" "${shadow}/${header}" COPYONLY)
 endforeach()
@@ -44,8 +44,8 @@ reject_header("sign = FPBits_t::sign_mask;" "sign = 0;" impl "negative base")
 configure_file("${original}/${pow_header}" "${shadow}/${pow_header}" COPYONLY)
 set(pow_header ccmath/math/power/pow.hpp)
 file(READ "${original}/${pow_header}" production)
-reject_header("_internal::rt::pow_rt(base, exp)" "_internal::rt::pow_rt(exp, base)" public "pow dispatch")
-reject_header("const T reference = _internal::gen::pow_gen(base, exp)" "const T reference = _internal::gen::pow_gen(exp, base)" public "pow dispatch")
+reject_header("_internal::gen::pow_gen(base, exp)" "_internal::gen::pow_gen(exp, base)" public "pow dispatch")
+reject_header("return _internal::gen::pow_gen(base, exp);" "return base;" public "pow dispatch")
 
 configure_file("${original}/${pow_header}" "${shadow}/${pow_header}" COPYONLY)
 set(pow_header ccmath/__internal/support/fp/fp_bits.hpp)
@@ -65,6 +65,8 @@ reject_header("encode(sign, BASE::inf_bits)" "encode(sign, BASE::max_normal_bits
 configure_file("${original}/${pow_header}" "${shadow}/${pow_header}" COPYONLY)
 set(pow_header ccmath/__internal/support/bits.hpp)
 file(READ "${original}/${pow_header}" production)
+reject_header("digits = value_bits<T>;" "digits = 32;" bits "countr_zero")
+reject_header("_BitScanForward64(&index" "_BitScanReverse64(&index" bits "countr_zero")
 reject_header("__builtin_ctzll(static_cast<unsigned long long>(value))" "__builtin_ctz(static_cast<unsigned>(value))" bits "countr_zero")
 
 replay_run(sollya --noprompt --warnonstderr "${CMAKE_CURRENT_LIST_DIR}/huge_exponent.sollya" --args 0x1p62)

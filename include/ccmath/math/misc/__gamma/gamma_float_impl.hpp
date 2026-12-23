@@ -60,42 +60,26 @@ namespace ccm::_internal::impl
 			return fp_bits::inf(xbits.sign()).get_val();
 		}
 
-		if (support::is_constant_evaluated())
-		{
-			if (xbits.abs().get_val() <= 0x1p-128F || x >= 0x1.18522p5F)
-			{
-				return support::fp::constant_overflow<float>(xbits.sign());
-			}
-
-			const double wide	   = gamma_double_impl(static_cast<double>(x));
-			const double magnitude = support::fp::FPBits<double>(wide).abs().get_val();
-			if (magnitude <= 0x1p-150)
-			{
-				return support::fp::constant_underflow<float>(support::fp::FPBits<double>(wide).sign());
-			}
-
-			const auto result = static_cast<float>(wide);
-			if (fp_bits(result).is_subnormal())
-			{
-				support::fenv::set_errno_if_required(ERANGE);
-			}
-
-			return result;
-		}
-
-		if (CCM_UNLIKELY(x >= 0x1.18522p5F || xbits.abs().get_val() <= 0x1p-128F))
+		if (CCM_UNLIKELY(x >= 0x1.18522p5F || xbits.abs().uintval() <= fp_bits(0x1p-128F).uintval()))
 		{
 			return support::fp::overflow_result<float>(xbits.sign());
 		}
 
-		const double result = gamma_double_impl<data::k_gamma_coeffs>(static_cast<double>(x));
-
-		if (CCM_UNLIKELY(xbits.is_neg() && support::fp::FPBits<double>(result).abs().get_val() <= 0x1p-150))
+		const double wide =
+			support::is_constant_evaluated() ? gamma_double_impl(static_cast<double>(x)) : gamma_double_impl<data::k_gamma_coeffs>(static_cast<double>(x));
+		using WideBits = support::fp::FPBits<double>;
+		const WideBits result(wide);
+		// An ordered comparison with a domain NaN can raise invalid.
+		if (CCM_UNLIKELY(result.abs().uintval() <= WideBits(0x1p-150).uintval()))
 		{
-			return support::fp::underflow_result<float>(support::fp::FPBits<double>(result).sign());
+			return support::fp::underflow_result<float>(result.sign());
 		}
-
-		return static_cast<float>(result);
+		const auto narrowed = static_cast<float>(wide);
+		if (CCM_UNLIKELY(fp_bits(narrowed).is_subnormal()))
+		{
+			support::fenv::set_errno_if_required(ERANGE);
+		}
+		return narrowed;
 	}
 
 } // namespace ccm::_internal::impl

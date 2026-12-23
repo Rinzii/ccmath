@@ -16,6 +16,11 @@ TEST(CcmathExtRepeatTest, Smoke)
 {
 	static_assert(ccm::ext::repeat(370.0, 360.0) == 10.0);
 	static_assert(ccm::ext::repeat(-10.0, 360.0) == 350.0);
+	static_assert(ccm::ext::repeat(10.0, -360.0) == -350.0);
+	static_assert(ccm::ext::repeat(-10.0, -360.0) == -10.0);
+	static_assert(ccm::ext::repeat(0x1p+1000, 3.0) == 1.0);
+	static_assert(ccm::ext::repeat(-0x1p+1000, 3.0) == 2.0);
+	static_assert(ccm::ext::repeat(0x1p+1000, 0x1.8p-999) == 0x1p-1000);
 	static_assert(ccm::ext::repeat(5.0, 0.0) == 0.0);
 	static_assert(ccm::ext::unsafe::repeat(370.0, 360.0) == 10.0);
 

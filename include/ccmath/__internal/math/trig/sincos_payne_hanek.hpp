@@ -10,9 +10,10 @@
 
 #pragma once
 
-// Payne-Hanek reduction by pi/8 for sine and cosine, or by pi/2 for tangent.
+// Payne-Hanek reduction uses pi/32 for sine and cosine or pi/2 for tangent.
 
 #include "../../config/type_support.hpp"
+#include "../../predef/attributes/never_inline.hpp"
 #include "../../support/bits.hpp"
 #include "../../support/fp/fp_bits.hpp"
 #include "../../support/fp/narrow_eval.hpp"
@@ -301,9 +302,9 @@ namespace ccm::_internal::impl::sincos_ph
 	template <unsigned Divisor, typename Fixed>
 	constexpr unsigned center_fraction(Fixed & fraction, bool & negative) noexcept
 	{
-		static_assert(Divisor == 2 || Divisor == 8);
-		// The top four bits hold the multiple modulo 16.
-		constexpr int width = support::value_bits<Fixed> - 4;
+		static_assert(Divisor == 2 || Divisor == 32);
+		// For pi/32, keep the same fixed-point product and read two more integer bits.
+		constexpr int width = support::value_bits<Fixed> - (Divisor == 32 ? 6 : 4);
 		const Fixed one		= Fixed{1} << width;
 		const auto integral = static_cast<unsigned>(fraction >> width);
 		fraction &= one - 1;
@@ -324,10 +325,10 @@ namespace ccm::_internal::impl::sincos_ph
 	constexpr unsigned finish_reduction(Fixed fraction, bool negative, T & y, T * tail) noexcept
 	{
 		using Out			= support::fp::FPBits<T>;
-		constexpr int width = support::value_bits<Fixed> - 4;
+		constexpr int width = support::value_bits<Fixed> - (Divisor == 32 ? 6 : 4);
 		const unsigned k	= center_fraction<Divisor>(fraction, negative);
 
-		const int leading = support::countl_zero(fraction) - 4;
+		const int leading = support::countl_zero(fraction) - (Divisor == 32 ? 6 : 4);
 		fraction <<= leading;
 		auto scale = Out::one();
 		scale.set_biased_exponent(static_cast<typename Out::storage_type>(Out::exponent_bias - leading));
@@ -355,12 +356,12 @@ namespace ccm::_internal::impl::sincos_ph
 		return k;
 	}
 
-	template <unsigned Divisor = 8>
-	constexpr unsigned payne_hanek_reduce(double x, double & y, double * tail = nullptr) noexcept
+	template <unsigned Divisor = 32>
+	CCM_NEVER_INLINE constexpr unsigned payne_hanek_reduce(double x, double & y, double * tail = nullptr) noexcept
 	{
 		using Wide = types::uint128_t;
 		const support::fp::FPBits<double> bits(x);
-		// Align the 52 fraction bits of x with 124 fixed-point fraction bits. For 2/pi, shift two fewer.
+		// For 32/pi keep 122 fractional bits. For 2/pi keep 124 and shift two fewer.
 		const auto offset		= static_cast<unsigned>(bits.get_exponent() + (Divisor == 2 ? 70 : 72));
 		const std::size_t index = offset / 64;
 		const unsigned shift	= offset % 64;

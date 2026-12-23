@@ -15,8 +15,7 @@
  * Positive infinity and both signed zeros are returned unchanged. A NaN gives NaN.
  *
  * \par Error handling
- * An argument less than zero, including negative infinity, gives NaN. At runtime a platform square root can also set errno to EDOM or raise FE_INVALID.
- * The generic runtime implementation returns a quiet NaN without setting these indicators.
+ * An argument less than zero, including negative infinity, gives NaN. At runtime a domain error can set errno to EDOM and raise FE_INVALID.
  *
  * \par Example
  * \code{.cpp}

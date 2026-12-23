@@ -49,6 +49,6 @@
 
 /**
  * \fn long double ccm::cosl(long double num)
- * The generic implementation converts the angle to double before range reduction. For a large angle, this can change the phase appreciably.
+ * The reduction uses the full long double significand, including for angles outside the double exponent range.
  * \see \ref ccm_cos_special_values "Special values and errors".
  */

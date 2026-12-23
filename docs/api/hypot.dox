@@ -62,7 +62,7 @@
 
 /**
  * \fn long double ccm::hypot(long double x, long double y, long double z)
- * The generic runtime implementation evaluates the planar distances in double precision.
+ * The computation retains the long double exponent range.
  * \see \ref ccm_hypot_special_values "Special values and errors".
  */
 
@@ -79,6 +79,6 @@
 
 /**
  * \fn long double ccm::hypotl(long double x, long double y)
- * The generic runtime implementation converts both coordinates to double before evaluation.
+ * The computation retains the long double exponent range.
  * \see \ref ccm_hypot_special_values "Special values and errors".
  */

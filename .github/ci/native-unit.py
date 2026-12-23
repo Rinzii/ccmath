@@ -21,8 +21,6 @@ MODE_OPTIONS = {
     "no-fenv": ["CCMATH_DISABLE_FENV=ON"],
     "no-errno": ["CCMATH_DISABLE_ERRNO=ON"],
     "strict-powl": ["CCMATH_DISABLE_REDUCED_PRECISION_POWL=ON"],
-    "generic-msvc": ["CCMATH_DISABLE_SYSTEM_MATH=ON"],
-    "zc-cmath": ["CCMATH_ENABLE_MSVC_ZC_CMATH=ON"],
 }
 
 MODE_DEFINITIONS = {
@@ -31,14 +29,12 @@ MODE_DEFINITIONS = {
     "no-fenv": "CCM_CONFIG_DISABLE_FENV",
     "no-errno": "CCM_CONFIG_DISABLE_ERRNO",
     "strict-powl": "CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL",
-    "generic-msvc": "CCM_CONFIG_DISABLE_SYSTEM_MATH",
-    "zc-cmath": "CCM_CONFIG_MSVC_ZC_CMATH",
 }
 
 SIMPLE_SUITES = {
     "ccmath-simple-basic", "ccmath-simple-compare", "ccmath-simple-exponential",
     "ccmath-simple-fmanip", "ccmath-simple-nearest", "ccmath-simple-power",
-    "ccmath-simple-trigonometric", "ccmath-simple-ext", "ccmath-simple-internal-types",
+    "ccmath-simple-hyperbolic", "ccmath-simple-trigonometric", "ccmath-simple-ext", "ccmath-simple-internal-types",
     "ccmath-simple-internal-support", "ccmath-simple-constexpr-fmaf-upward",
     "ccmath-simple-abs-nonstandard-extensions", "ccmath-simple-math-constexpr",
     "ccmath-simple-ext-constexpr", "ccmath-simple-system-math-coexistence", "ccmath-simple-misc",
@@ -84,13 +80,10 @@ def verify_build(build, target, expected_id, standard, mode):
             raise ValueError("Deterministic mode lost its FP contraction option")
 
         if mode in ("lowest", "highest"):
-            expected_isa = "-march=x86-64" if mode == "lowest" else "-march=x86-64-v3"
-            selected_isa = [flag for flag in flags.split() if flag.startswith("-march=")]
+            expected_isa = "-msse2" if mode == "lowest" else "-march=x86-64-v3"
+            selected_isa = [flag for flag in flags.split() if flag.startswith(("-march=", "-msse", "-mavx"))]
             if selected_isa[-1:] != [expected_isa]:
                 raise ValueError(f"Expected {expected_isa} for {mode}, found {selected_isa}")
-
-        if mode == "zc-cmath" and "/Zc:cmath" not in flags:
-            raise ValueError("MSVC did not enable /Zc:cmath")
 
 
 def verify_simple_suites(report, required):
@@ -126,7 +119,7 @@ def write_assertion_report(destination, ctest_report, targets, reports):
         Path(destination).write_text(json.dumps(sorted(signatures)), encoding="utf-8")
 
 
-def allowed_power_skips(digits, mode, msvc):
+def allowed_power_skips(digits, mode):
     skips = {}
 
     def allow(suite, reason, *cases):
@@ -149,16 +142,12 @@ def allowed_power_skips(digits, mode, msvc):
         allow("PowlFallbackPolicy", "double-shaped long double required", "Ld64AliasIsNotReducedPrecision")
 
     if digits != 113:
-        allow("PowlUnsupportedTier", "binary128 or unknown long double required", "DetectsBinary128OrUnknown",
-              "PolicySelectsFallbackOrUnsupported")
+        allow("PowlExtendedPolicy", "binary128 or unknown long double required", "DetectsBinary128OrUnknown",
+              "UsesNativePrecisionOrExplicitFallback")
 
     if mode != "deterministic":
         allow("PowDeterministic", "CCMATH_ENABLE_DETERMINISTIC is OFF; deterministic guarantees are not in effect.",
               "DisabledWithoutFlag")
-
-    if msvc:
-        allow("CcmathPowerTests", "fenv exception flags are not reliable under MSVC", "PowZeroPoleRaisesDivByZero",
-              "PowNegBaseNonIntExpRaisesInvalid")
 
     return skips
 
@@ -269,7 +258,7 @@ def main():
 
     configure = ["cmake", "-S", ".", "-B", build]
     if args.compiler in ("cl", "clang-cl"):
-        vs2026 = arch == "arm64" or args.mode == "zc-cmath"
+        vs2026 = arch == "arm64"
         generator = "Visual Studio 18 2026" if vs2026 else "Visual Studio 17 2022"
         configure += ["-G", generator, "-A", "ARM64" if arch == "arm64" else "x64"]
         if args.compiler == "clang-cl":
@@ -340,7 +329,7 @@ def main():
 
     system = platform.system()
     digits = long_double_digits(system, arch, args.family)
-    skips = allowed_power_skips(digits, args.mode, system == "Windows" and args.family == "MSVC")
+    skips = allowed_power_skips(digits, args.mode)
     for name, target in targets.items():
         if name not in failed_targets and name not in standalone:
             check(verify_google_test, executable_path(build, target), name, reports, skips)
@@ -354,7 +343,7 @@ def main():
         check(verify_cases, reports, "PowDeterministic", DETERMINISTIC_CASES)
 
     if args.mode == "strict-powl" or (arch == "arm64" and platform.system() == "Linux" and args.mode == "default"):
-        check(verify_cases, reports, "PowlUnsupportedTier", {"DetectsBinary128OrUnknown", "PolicySelectsFallbackOrUnsupported"})
+        check(verify_cases, reports, "PowlExtendedPolicy", {"DetectsBinary128OrUnknown", "UsesNativePrecisionOrExplicitFallback"})
 
     destination = os.environ.get("CI_FAILURE_REPORT")
     if destination and Path(destination).is_absolute() and outcome.returncode == 8 and not failures:

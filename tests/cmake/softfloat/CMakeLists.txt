@@ -79,4 +79,5 @@ target_compile_definitions(ccmath_softfloat PRIVATE SOFTFLOAT_FAST_INT64 SOFTFLO
 if (CMAKE_C_BYTE_ORDER STREQUAL "LITTLE_ENDIAN")
     target_compile_definitions(ccmath_softfloat PRIVATE LITTLEENDIAN=1)
 endif ()
+target_include_directories(ccmath_softfloat SYSTEM INTERFACE "${src}/include")
 target_include_directories(ccmath_softfloat PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${src}/include" "${specialize}")

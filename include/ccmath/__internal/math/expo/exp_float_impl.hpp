@@ -10,7 +10,6 @@
 
 #pragma once
 
-#include "../../../math/compare/__isnan/kernel.hpp"
 #include "../../predef/compiler_suppression/msvc_compiler_suppression.hpp"
 #include "../../predef/unlikely.hpp" // IWYU pragma: keep
 #include "../../support/bits.hpp"
@@ -74,7 +73,7 @@ namespace ccm::_internal::impl
 
 			if (!bits.is_finite())
 			{
-				return x + x;
+				return bits.is_nan() ? support::fp::nan_from_inputs(x) : x;
 			}
 
 			// Handle overflow
@@ -118,8 +117,13 @@ namespace ccm::_internal::impl
 
 	constexpr float expm1_series(float x)
 	{
-		const float x2 = x * x;
-		return x + x2 * (0.5F + x * (0.16666666666666666F + x * (0.041666666666666664F + x * (0.0083333333333333333F + x * 0.0013888888888888889F))));
+		// On |x| <= 1/4 the relative Taylor remainder is below 2^-39.
+		const double z	= x;
+		const double z2 = z * z;
+		const double z4 = z2 * z2;
+		const double lo = (0.5 + z * (1.0 / 6)) + z2 * (1.0 / 24 + z * (1.0 / 120));
+		const double hi = (1.0 / 720 + z * (1.0 / 5040)) + z2 * (1.0 / 40320 + z * (1.0 / 362880));
+		return static_cast<float>(z + z2 * (lo + z4 * hi));
 	}
 
 	constexpr float expm1_float_first_unsaturated = -0x1.154244p+4F;
@@ -147,7 +151,7 @@ namespace ccm::_internal::impl
 
 			if (!bits.is_finite())
 			{
-				return x + x;
+				return bits.is_nan() ? support::fp::nan_from_inputs(x) : x;
 			}
 
 			if (x > 0x1.62e42ep6F)
@@ -186,29 +190,16 @@ namespace ccm::_internal::impl
 			return special;
 		}
 
-		if (x == 0.0F)
+		const support::fp::FPBits<float> bits(x);
+		if (CCM_UNLIKELY(!bits.is_finite()))
 		{
-			return x;
+			if (bits.is_nan())
+				return support::fp::nan_from_inputs(x);
+			return bits.is_neg() ? -1.0F : x;
 		}
-
-		if (support::fp::FPBits<float>(x).abs().uintval() <= support::fp::FPBits<float>(0x1p-25F).uintval())
+		if (bits.abs().uintval() <= support::fp::FPBits<float>(0x1p-25F).uintval())
 		{
 			return support::fp::round_with_small_correction(x, types::Sign::POS);
-		}
-
-		if (CCM_UNLIKELY(gen::isnan_gen(x)))
-		{
-			return std::numeric_limits<float>::quiet_NaN();
-		}
-
-		if (x == std::numeric_limits<float>::infinity())
-		{
-			return std::numeric_limits<float>::infinity();
-		}
-
-		if (x == -std::numeric_limits<float>::infinity())
-		{
-			return -1.0F;
 		}
 
 		if (support::is_constant_evaluated() && support::fenv::constant_eval_rounding_mode() != CCM_FE_TONEAREST && x >= expm1_float_first_unsaturated)
@@ -220,12 +211,6 @@ namespace ccm::_internal::impl
 		if (x >= 0.25F || x <= -0.25F)
 		{
 			return expm1_kernel(x);
-		}
-
-		if (x > 0.0625F || x < -0.0625F)
-		{
-			const float t = expm1_series(x * 0.5F);
-			return t * (t + 2.0F);
 		}
 
 		return expm1_series(x);

@@ -200,30 +200,37 @@
     },
     {
       "name": "Hyperbolic",
+      "by_type": true,
       "functions": [
         {
           "name": "acosh",
-          "class": "not_implemented"
+          "class": "bounded",
+          "symbol": "ccm::acosh"
         },
         {
           "name": "asinh",
-          "class": "not_implemented"
+          "class": "bounded",
+          "symbol": "ccm::asinh"
         },
         {
           "name": "atanh",
-          "class": "not_implemented"
+          "class": "bounded",
+          "symbol": "ccm::atanh"
         },
         {
           "name": "cosh",
-          "class": "not_implemented"
+          "class": "bounded",
+          "symbol": "ccm::cosh"
         },
         {
           "name": "sinh",
-          "class": "not_implemented"
+          "class": "bounded",
+          "symbol": "ccm::sinh"
         },
         {
           "name": "tanh",
-          "class": "not_implemented"
+          "class": "bounded",
+          "symbol": "ccm::tanh"
         }
       ]
     },
@@ -269,7 +276,8 @@
         {
           "name": "hypot",
           "class": "bounded",
-          "note": "Binary argument. Measurement is pending a binary sweep harness."
+          "symbol": "ccm::hypot",
+          "note": "The public MPFR sweep records maximum error separately."
         },
         {
           "name": "pow",
@@ -384,24 +392,25 @@
           "name": "acos",
           "class": "bounded",
           "id": "acos",
-          "symbol": "ccm::_internal::impl::acos_float"
+          "symbol": "ccm::_internal::impl::acos_impl"
         },
         {
           "name": "asin",
           "class": "bounded",
           "id": "asin",
-          "symbol": "ccm::_internal::impl::asin_float"
+          "symbol": "ccm::_internal::impl::asin_impl"
         },
         {
           "name": "atan",
           "class": "bounded",
           "id": "atan",
-          "symbol": "ccm::_internal::impl::atan_float"
+          "symbol": "ccm::_internal::impl::atan_impl"
         },
         {
           "name": "atan2",
           "class": "bounded",
-          "note": "Binary argument. Measurement is pending a binary sweep harness."
+          "symbol": "ccm::atan2",
+          "note": "The public MPFR sweep records maximum error separately."
         },
         {
           "name": "cos",
@@ -428,10 +437,20 @@
       "by_type": true,
       "functions": [
         {
+          "name": "erf",
+          "class": "bounded",
+          "symbol": "ccm::erf"
+        },
+        {
+          "name": "erfc",
+          "class": "bounded",
+          "symbol": "ccm::erfc"
+        },
+        {
           "name": "tgamma",
           "class": "bounded",
           "id": "tgamma",
-          "symbol": "ccm::_internal::gamma_float",
+          "symbol": "ccm::_internal::impl::gamma_float_impl",
           "note": "Listed as gamma in earlier status docs."
         },
         {
@@ -444,7 +463,7 @@
           "name": "lgamma",
           "class": "bounded",
           "id": "lgamma",
-          "symbol": "ccm::_internal::lgamma_float"
+          "symbol": "ccm::_internal::impl::lgamma_float_impl"
         }
       ]
     }

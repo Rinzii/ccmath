@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Near a multiple of pi/2 the vanishing component goes entirely in the low word.
+prec=360!;
+display=hexadecimal!;
+verbosity=0!;
+dieonerrormode=on!;
+ps=1;pc=1;a=1;b=1;
+for j from 1 to 21 do {
+ a=-a/(2*j*(2*j+1));
+ b=-b/(2*j*(2*j-1));
+ ps=ps+a*x^j;
+ pc=pc+b*x^j;
+};
+procedure fit(n,d) {
+ var s,c,t,i,mset;
+ mset=[|1|];
+ if (d==2) then mset=[|1,2|];
+ if (d==3) then mset=[|1,2,3|];
+ if (d==4) then mset=[|1,2,3,4|];
+ if (d==5) then mset=[|1,2,3,4,5|];
+ if (d==6) then mset=[|1,2,3,4,5,6|];
+ if (d==7) then mset=[|1,2,3,4,5,6,7|];
+ if (d==8) then mset=[|1,2,3,4,5,6,7,8|];
+ if n==1 then t=[1b-80;1/4] else t=[1b-80;(pi/(2*n)+1b-23)^2];
+ s=fpminimax(ps,mset,[|D...|],t,floating,absolute,1);
+ c=fpminimax(pc,mset,[|D...|],t,floating,absolute,1);
+ for i from 1 to d do print("PAIR",n,d,coeff(s,i),coeff(c,i));
+ print("ESTIMATE",n,d,dirtyinfnorm(ps-s,t),dirtyinfnorm(pc-c,t));
+};
+// n=1 denotes the direct small-angle branch, |x| <= 1/2.
+fit(1,5);fit(1,6);fit(1,7);
+fit(2,6);fit(2,7);fit(2,8);
+fit(4,5);fit(4,6);
+fit(8,4);fit(8,5);
+fit(10,4);fit(10,5);fit(12,4);fit(14,4);fit(16,2);fit(16,3);fit(16,4);fit(16,5);fit(24,3);fit(32,2);fit(32,3);
+procedure generate(n) {
+ var j,c,q,a,s,t,h,k;
+ for j from 0 to 8*n do {
+  c=j/n;
+  q=floor(2*c/pi+1/2);
+  a=c;
+  if abs(c-q*pi/2)<=17/512 then a=round(q*pi/2,D,RN);
+  s=sin(a);
+  t=cos(a);
+  h=round(s,D,RN);
+  k=round(t,D,RN);
+  if abs(s)<1b-50 then h=0;
+  if abs(t)<1b-50 then k=0;
+  print("COARSE",a,h,k,round(s-h,D,RN),round(t-k,D,RN));
+ };
+};
+generate(32);
+quit;

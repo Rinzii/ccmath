@@ -25,7 +25,7 @@ check_operations(narrow narrow_eval CONSECUTIVE
 
 check_operations(pow pow_uses_runtime_fma
     "pow_uses_runtime_fma() noexcept"
-    "return builtin::target_cpu_has_fma && !support::is_constant_evaluated();")
+    "return rt::use_fused_multiply_add && !support::is_constant_evaluated();")
 
 check_operations(pow "mantissa reduction"
     "base_bits.is_subnormal()" "exponent_adjust = -1074;"

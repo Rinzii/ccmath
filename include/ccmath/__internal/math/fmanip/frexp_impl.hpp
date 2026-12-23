@@ -10,16 +10,24 @@
 
 #pragma once
 
+#include "../../predef/attributes/always_inline.hpp"
 #include "../../predef/unlikely.hpp"
+#include "../../support/bits.hpp"
 #include "../../support/fp/fp_bits.hpp"
 #include "../../support/fp/range_result.hpp"
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::impl
 {
+	// Repeated doubling can get stuck at zero when subnormals are flushed.
+	template <typename T>
+	constexpr int subnormal_shift(const support::fp::FPBits<T> & bits) noexcept
+	{
+		return static_cast<int>(support::fp::FPBits<T>::fraction_length) + 1 - support::bit_width(bits.get_explicit_mantissa());
+	}
 
 	template <typename T>
-	constexpr T frexp_impl(T x, int & exp) noexcept
+	CCM_ALWAYS_INLINE constexpr T frexp_impl(T x, int & exp) noexcept
 	{
 		using fp_bits_t = support::fp::FPBits<T>;
 
@@ -38,25 +46,18 @@ namespace ccm::_internal::impl
 				exp = 0;
 			}
 
-			return support::fp::deterministic_result(x, x);
+			return bits.is_nan() ? support::fp::nan_from_inputs(x) : x;
 		}
-
-		int exponent = bits.get_exponent();
 
 		if (CCM_UNLIKELY(bits.is_subnormal()))
 		{
-			exponent = bits.get_explicit_exponent();
-			T value	 = bits.get_val();
-			while (bits.is_subnormal())
-			{
-				value *= static_cast<T>(2.0);
-				--exponent;
-				bits = fp_bits_t(value);
-			}
+			const int shift = subnormal_shift(bits);
+			exp				= 2 - fp_bits_t::exponent_bias - shift;
+			return fp_bits_t::create_value(bits.sign(), fp_bits_t::exponent_bias - 1, bits.get_explicit_mantissa() << static_cast<unsigned>(shift)).get_val();
 		}
 
+		exp = bits.get_exponent() + 1;
 		bits.set_biased_exponent(static_cast<typename fp_bits_t::storage_type>(fp_bits_t::exponent_bias - 1));
-		exp = exponent + 1;
 		return bits.get_val();
 	}
 

@@ -4,28 +4,79 @@ if (CCMATH_ENABLE_MPFR_TESTS AND TARGET ccmath::mpfr_oracle)
     ccmath_oracle_target(mpfr mpfr-references references_test.cpp)
     ccmath_oracle_test(mpfr-references TIMEOUT 60)
 
+    ccmath_oracle_target(mpfr mpfr-reductions mpfr_reductions.cpp)
+    ccmath_oracle_test(mpfr-reductions TIMEOUT 180)
+
+    # Only the MPFR driver needs strict rounding. Compile the loops with the consumer's options.
+    ccmath_oracle_target(mpfr mpfr-user-loops mpfr_user_loops.cpp)
+    foreach (side IN ITEMS independent native)
+        add_library(ccmath-loops-${side} OBJECT ../shared/oracle/user_loops.cpp)
+        target_link_libraries(ccmath-loops-${side} PRIVATE ccmath-test-headers)
+        target_link_libraries(ccmath-rigorous-mpfr-user-loops PRIVATE ccmath-loops-${side})
+    endforeach ()
+    target_compile_definitions(ccmath-loops-native PRIVATE CCMATH_COMPARE_NATIVE)
+    ccmath_oracle_test(mpfr-user-loops TIMEOUT 180)
+
+    ccmath_oracle_target(mpfr mpfr-sqrt-extended mpfr_sqrt_extended.cpp)
+    ccmath_oracle_test(mpfr-sqrt-extended TIMEOUT 180)
+
+    ccmath_oracle_target(mpfr mpfr-packed-sqrt mpfr_packed_sqrt.cpp)
+    add_library(ccmath-packed-sqrt OBJECT ../shared/oracle/packed_sqrt.cpp)
+    target_link_libraries(ccmath-packed-sqrt PRIVATE ccmath-test-headers)
+    target_link_libraries(ccmath-rigorous-mpfr-packed-sqrt PRIVATE ccmath-packed-sqrt)
+    ccmath_oracle_test(mpfr-packed-sqrt TIMEOUT 180)
+
+    ccmath_oracle_target(mpfr mpfr-packed-remainders mpfr_packed_remainders.cpp)
+    add_library(ccmath-packed-remainders OBJECT ../shared/oracle/packed_remainders.cpp)
+    target_link_libraries(ccmath-packed-remainders PRIVATE ccmath-test-headers)
+    target_link_libraries(ccmath-rigorous-mpfr-packed-remainders PRIVATE ccmath-packed-remainders)
+    ccmath_oracle_test(mpfr-packed-remainders TIMEOUT 180)
+
+    ccmath_oracle_target(mpfr mpfr-tangent mpfr_tangent.cpp)
+    ccmath_oracle_test(mpfr-tangent TIMEOUT 180)
+    ccmath_oracle_target(mpfr mpfr-atan mpfr_atan.cpp)
+    ccmath_oracle_test(mpfr-atan TIMEOUT 180)
+    ccmath_oracle_target(mpfr mpfr-erf mpfr_erf.cpp)
+    ccmath_oracle_test(mpfr-erf TIMEOUT 300)
+
+    ccmath_oracle_target(mpfr mpfr-sincos mpfr_sincos.cpp)
+    ccmath_oracle_test(mpfr-sincos TIMEOUT 240)
+
+    ccmath_oracle_target(mpfr mpfr-asin mpfr_asin.cpp)
+    ccmath_oracle_test(mpfr-asin TIMEOUT 180)
+    ccmath_oracle_target(mpfr mpfr-small-correction mpfr_small_correction.cpp)
+    ccmath_oracle_test(mpfr-small-correction TIMEOUT 180)
+    ccmath_oracle_target(mpfr mpfr-small-powers mpfr_small_powers.cpp)
+    ccmath_oracle_test(mpfr-small-powers TIMEOUT 300)
+
+    ccmath_oracle_target(mpfr mpfr-public mpfr_public.cpp)
+    ccmath_oracle_test(mpfr-public TIMEOUT 300)
+
     ccmath_oracle_target(mpfr mpfr-big-int big_int_gmp.cpp)
     ccmath_oracle_test(mpfr-big-int TIMEOUT 180 WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 
     ccmath_oracle_target(mpfr mpfr-pow mpfr_pow_double.cpp)
-    if (CCMATH_TEST_DISABLE_RUNTIME_BUILTIN)
-        ccmath_oracle_test(mpfr-pow-nobuiltin TARGET mpfr-pow TIMEOUT 600
-                --mode=quick --path=runtime_no_builtin,generic_modeled_domain --log-output=mpfr-pow-double-nobuiltin.json)
-    else ()
-        ccmath_oracle_test(mpfr-pow TIMEOUT 600
-                --mode=quick --path=public_default --log-output=mpfr-pow-double-public_default.json)
-    endif ()
+    ccmath_oracle_test(mpfr-pow TIMEOUT 600
+            --mode=quick --path=public_default --log-output=mpfr-pow-double-public_default.json)
+    ccmath_oracle_test(mpfr-pow-generic TARGET mpfr-pow TIMEOUT 600
+            --mode=quick --path=generic_runtime,generic_modeled_domain --log-output=mpfr-pow-double-generic.json)
 
     ccmath_oracle_target(mpfr mpfr-powf mpfr_pow_float.cpp)
     ccmath_oracle_test(mpfr-powf TIMEOUT 900
             --mode=quick --path=public_default --log-output=mpfr-powf-public_default.json)
     ccmath_oracle_test(mpfr-powf-reduced TARGET mpfr-powf TIMEOUT 900
             --mode=quick --path=public_default --domain=mantissa-sweep,subnormal-x --log-output=mpfr-powf-reduced-domains.json)
-    if (CCMATH_TEST_DISABLE_RUNTIME_BUILTIN)
-        ccmath_oracle_test(mpfr-powf-nobuiltin TARGET mpfr-powf TIMEOUT 900
-                --mode=quick --path=runtime_no_builtin,generic_modeled_domain --log-output=mpfr-powf-nobuiltin.json)
-    endif ()
+    ccmath_oracle_test(mpfr-powf-generic TARGET mpfr-powf TIMEOUT 900
+            --mode=quick --path=generic_runtime,generic_modeled_domain --log-output=mpfr-powf-generic.json)
 
+    ccmath_oracle_target(mpfr mpfr-common-fma mpfr_common_fma.cpp)
+    ccmath_oracle_test(mpfr-common-fma TIMEOUT 180)
+    ccmath_oracle_target(mpfr mpfr-hypot mpfr_hypot.cpp)
+    ccmath_oracle_test(mpfr-hypot TIMEOUT 240)
+    ccmath_oracle_target(mpfr mpfr-rounding mpfr_rounding.cpp)
+    ccmath_oracle_test(mpfr-rounding TIMEOUT 180)
+    ccmath_oracle_target(mpfr mpfr-exact-fma mpfr_exact_fma.cpp)
+    ccmath_oracle_test(mpfr-exact-fma TIMEOUT 180)
     ccmath_oracle_target(mpfr mpfr-fma mpfr_fma_double.cpp)
     ccmath_oracle_target(mpfr mpfr-fmaf mpfr_fma_float.cpp)
     set(fma_args --mode=quick --path=public_default,software_fallback,quiet_generic --rounding-modes=all)

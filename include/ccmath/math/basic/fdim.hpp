@@ -18,7 +18,6 @@
 
 #include "../../__internal/support/cmath_result.hpp"
 #include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__fdim/builtin.hpp"
 #include "__fdim/kernel.hpp"
 #include "__fdim/policy.hpp"
 
@@ -46,16 +45,7 @@ namespace ccm
 			return _internal::rt::fdim_rt(x, y);
 		}
 
-		const T reference = _internal::gen::fdim(x, y);
-		if constexpr (_internal::builtin::has_constexpr_fdim<T>)
-		{
-			if (_internal::builtin::can_fold(reference, x, y))
-			{
-				return _internal::builtin::fdim_ct(x, y);
-			}
-		}
-
-		return reference;
+		return _internal::gen::fdim(x, y);
 	}
 
 	/**

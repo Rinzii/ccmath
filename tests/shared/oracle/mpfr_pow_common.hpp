@@ -1,7 +1,6 @@
 #pragma once
 
 #include "ccmath/__internal/config/long_double_format.hpp"
-#include "ccmath/math/power/__pow/builtin.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
 #include "mpfr_oracle_harness.hpp"
 

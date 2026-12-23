@@ -37,7 +37,7 @@ namespace ccm::ext
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T degrees(T radians) noexcept
 	{
-		if (_internal::support::fp::is_deterministic_nan(radians))
+		if (_internal::support::fp::needs_explicit_nan(radians))
 		{
 			return _internal::support::fp::nan_from_inputs(radians);
 		}

@@ -1,0 +1,21 @@
+prec=256!;
+display=hexadecimal!;
+// The exponent adjustment lets us reconstruct the scale with an integer addition.
+for j from 0 to 31 do {
+    y = round(2^(j/32),D,RN);
+    print("TABLE", (1023 + y - 1)*2^52 - j*2^47);
+};
+s = 2^x;
+r = [-1/32;1/32];
+for n in [|5,6|] do {
+    p = fpminimax(s,[|1,...,n|],[|D...|], r, absolute, floating,1);
+    for j from 1 to n do print("COEFF",j,coeff(p,j));
+    ref = 1;
+    fac=1;
+    for k from 1 to 10 do {
+        fac = fac*k;
+        ref = ref + (log(2)*x)^k / fac;
+    };
+    print("residual",infnorm(p-ref,r)+2^(-80));
+};
+quit;

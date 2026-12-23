@@ -19,8 +19,8 @@
 #include "../../__internal/config/errno_constants.hpp"
 #include "../../__internal/support/fenv/fenv_support.hpp"
 #include "../../__internal/support/fenv/rounding_mode.hpp"
+#include "../../__internal/support/fp/directional_rounding_utils.hpp"
 #include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__sqrt/builtin.hpp"
 #include "__sqrt/kernel.hpp"
 #include "__sqrt/policy.hpp"
 
@@ -51,22 +51,15 @@ namespace ccm
 			}
 #endif
 
-			// Builtin folding can ignore the configured rounding direction.
-			if constexpr (_internal::builtin::has_constexpr_sqrt<T> && _internal::support::fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST)
-			{
-				const T reference = _internal::gen::sqrt_gen<T>(num);
-				if (_internal::builtin::can_fold(reference, num))
-				{
-					return _internal::builtin::sqrt_ct(num);
-				}
-
-				return reference;
-			}
-
 			return _internal::gen::sqrt_gen<T>(num);
 		}
 
+#if !defined(CCMATH_COMPILER_MSVC) && defined(CCM_CONFIG_HAS_FENV)
+		// GCC and Clang can hoist sqrt out of a loop that changes rounding modes.
+		return _internal::support::fp::round_in_current_mode<_internal::rt::sqrt_rt<T>>(num);
+#else
 		return _internal::rt::sqrt_rt<T>(num);
+#endif
 	}
 
 	/**

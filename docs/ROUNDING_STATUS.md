@@ -1,37 +1,49 @@
 ## Rounding Status
 
-We only list functions whose results can depend on the rounding mode.
-An x means we test that mode at runtime. A blank means we haven't verified test coverage.
+An x marks a runtime check against an expected result for that mode.
+A blank means we have no such coverage listed. Passing a sampled check
+does not prove correct rounding for all inputs.
 
-| Feature   | FE_TONEAREST? | FE_UPWARD? | FE_DOWNWARD? | FE_TOWARDZERO? | Notes?                                                                      |
-|-----------|---------------|------------|--------------|----------------|-----------------------------------------------------------------------------|
-| fdim      | x             | x          | x            | x              | [Overflow](../tests/src/math/basic/fdim_test.cpp)                           |
-| fma       | x             | x          | x            | x              | [Float and double against MPFR](../tests/shared/oracle/mpfr_fma_common.hpp) |
-| exp       | x             | x          | x            | x              | Generic float and double.                                                   |
-| exp2      | x             | x          | x            | x              | Generic double.                                                             |
-| expm1     | x             | x          | x            | x              | Generic double.                                                             |
-| log       | x             | x          | x            | x              | Generic float and double.                                                   |
-| log1p     | x             | x          | x            | x              | Generic double.                                                             |
-| log2      | x             | x          | x            | x              | Generic double.                                                             |
-| log10     | x             | x          | x            | x              | Generic double.                                                             |
-| ldexp     | x             | x          | x            | x              | [Underflow and overflow](../tests/src/math/fmanip/ldexp_test.cpp)           |
-| scalbn    | x             | x          | x            | x              | Includes the shared implementation for scalbln.                             |
-| nearbyint | x             | x          | x            | x              | [Float and double](../tests/conformance/rounding_conformance_test.cpp)      |
-| rint      | x             | x          | x            | x              | Float and double.                                                           |
-| cbrt      | x             | x          | x            | x              | Generic double.                                                             |
-| hypot     | x             | x          | x            | x              | [Generic overflow cases](../tests/src/math/power/hypot_cbrt_test.cpp)        |
-| pow       | x             | x          | x            | x              | [Float and double against MPFR and CORE-MATH](../tests/rigorous/README.md)  |
-| sqrt      | x             | x          | x            | x              | Generic float and double.                                                   |
-| acos      | x             | x          | x            | x              | Generic double.                                                             |
-| asin      | x             | x          | x            | x              | Generic double.                                                             |
-| atan      | x             | x          | x            | x              | Generic double.                                                             |
-| atan2     |               |            |              |                |                                                                             |
-| cos       | x             | x          | x            | x              | Generic double.                                                             |
-| sin       | x             | x          | x            | x              | Generic float and double.                                                   |
-| tan       | x             | x          | x            | x              | Generic double.                                                             |
-| gamma     | x             | x          | x            | x              | Generic tgamma for float and double.                                        |
-| lerp      |               |            |              |                |                                                                             |
-| lgamma    | x             | x          | x            | x              | [Generic and public float and double](../tests/src/math/misc/lgamma_test.cpp). |
+The [public MPFR sweep](../tests/shared/oracle/mpfr_public.cpp) covers
+float, double, and long double, including scaling across the normal and subnormal boundary.
+
+| Function  | Nearest       | Upward     | Downward     | Toward zero    | Coverage                                                                                   |
+|-----------|---------------|------------|--------------|----------------|--------------------------------------------------------------------------------------------|
+| fdim      | x             | x          | x            | x              | [Overflow](../tests/src/math/basic/fdim_test.cpp)                                          |
+| fma       | x             | x          | x            | x              | [Float and double against MPFR](../tests/shared/oracle/mpfr_fma_common.hpp)                |
+| exp       | x             | x          | x            | x              | Public sweep and generic float and double.                                                 |
+| exp2      | x             | x          | x            | x              | Public sweep and generic double.                                                           |
+| expm1     | x             | x          | x            | x              | Public sweep.                                                                              |
+| log       | x             | x          | x            | x              | Public sweep.                                                                              |
+| log1p     | x             | x          | x            | x              | Public sweep.                                                                              |
+| log2      | x             | x          | x            | x              | Public sweep.                                                                              |
+| log10     | x             | x          | x            | x              | Public sweep.                                                                              |
+| ldexp     | x             | x          | x            | x              | Public sweep and [range boundaries](../tests/src/math/fmanip/ldexp_test.cpp).              |
+| scalbn    | x             | x          | x            | x              | Public sweep, including scalbln and both exponent widths.                                  |
+| nearbyint | x             | x          | x            | x              | [Integral rounding](../tests/shared/oracle/mpfr_rounding.cpp) and exception flags.         |
+| rint      | x             | x          | x            | x              | [Integral rounding](../tests/shared/oracle/mpfr_rounding.cpp) and exception flags.         |
+| cbrt      | x             | x          | x            | x              | Public sweep.                                                                              |
+| hypot     | x             | x          | x            | x              | Public sweep and [two and three operands](../tests/shared/oracle/mpfr_hypot.cpp).          |
+| pow       | x             | x          | x            | x              | Public sweep and [power campaigns](../tests/rigorous/README.md).                           |
+| sqrt      | x             | x          | x            | x              | Public sweep and [packed inputs](../tests/shared/oracle/mpfr_packed_sqrt.cpp).             |
+| acos      | x             | x          | x            | x              | Public sweep.                                                                              |
+| asin      | x             | x          | x            | x              | Public sweep.                                                                              |
+| atan      | x             | x          | x            | x              | Public sweep.                                                                              |
+| atan2     | x             | x          | x            | x              | Public sweep and [quadrant boundaries](../tests/shared/oracle/mpfr_atan.cpp).              |
+| cos       | x             | x          | x            | x              | Public sweep and [range reduction](../tests/shared/oracle/mpfr_sincos.cpp).                |
+| sin       | x             | x          | x            | x              | Public sweep and [range reduction](../tests/shared/oracle/mpfr_sincos.cpp).                |
+| tan       | x             | x          | x            | x              | Public sweep and [float and double against MPFR](../tests/shared/oracle/mpfr_tangent.cpp). |
+| sinh      | x             | x          | x            | x              | Public sweep.                                                                              |
+| cosh      | x             | x          | x            | x              | Public sweep.                                                                              |
+| tanh      | x             | x          | x            | x              | Public sweep.                                                                              |
+| asinh     | x             | x          | x            | x              | Public sweep.                                                                              |
+| acosh     | x             | x          | x            | x              | Public sweep.                                                                              |
+| atanh     | x             | x          | x            | x              | Public sweep.                                                                              |
+| erf       | x             | x          | x            | x              | [MPFR, including tiny inputs](../tests/shared/oracle/mpfr_erf.cpp).                        |
+| erfc      | x             | x          | x            | x              | [MPFR, including the positive tail](../tests/shared/oracle/mpfr_erf.cpp).                  |
+| tgamma    | x             | x          | x            | x              | Public sweep and generic float and double.                                                 |
+| lerp      |               |            |              |                |                                                                                            |
+| lgamma    | x             | x          | x            | x              | Public sweep and [gamma boundaries](../tests/src/math/misc/lgamma_test.cpp).               |
 
 If you're comparing [measured errors](ULP_STATUS.md#accuracy-by-function), also check [which implementation each test calls](../tests/cmake/OracleCampaignRegistry.cmake).
 For example, our MPFR tests for pow call the public function. Our CORE-MATH tests call the generic implementation with finite, regular inputs.
@@ -45,7 +57,7 @@ CCMath calls <code>std::exit(EXIT_FAILURE)</code> when it detects that it cannot
 Hosted builds print a diagnostic to <code>stderr</code> first. A call that reaches this point cannot be a constant expression.
 
 This applies across the library, including when the host reports an unknown rounding mode.
-The <code>float</code> and <code>double</code> power functions bypass compiler builtins and check whether both ends of the final 256-bit interval round to the same value.
+The <code>float</code> and <code>double</code> power functions check whether both ends of the final 256-bit interval round to the same value.
 
 Inexact results, domain errors, overflow and underflow do not trigger an exit on their own.
 Functions without a final rounding check can still return a misrounded result.

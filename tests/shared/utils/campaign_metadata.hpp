@@ -52,7 +52,7 @@ namespace ccm::test
 
 	inline constexpr const char * fma_status()
 	{
-#if defined(CCMATH_TARGET_CPU_HAS_FMA)
+#if defined(CCMATH_USE_FUSED_MULTIPLY_ADD)
 		return "on";
 #else
 		return "off";
@@ -71,7 +71,7 @@ namespace ccm::test
 	inline std::string fma_configuration_name()
 	{
 #ifdef CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA
-		return "runtime_builtin_disabled";
+		return "software_fma";
 #else
 		return "default";
 #endif
@@ -114,23 +114,15 @@ namespace ccm::test
 	}
 
 	template <typename T>
-	inline constexpr const char * pow_builtin_status()
+	inline constexpr const char * pow_implementation_name()
 	{
-		return ccm::_internal::builtin::has_runtime_pow<T> ? "available" : "unavailable";
+		return "ccmath";
 	}
 
 	template <typename T>
-	inline constexpr const char * fma_builtin_status()
+	inline constexpr const char * fma_implementation_name()
 	{
-		if constexpr (ccm::_internal::builtin::runtime_builtin_fma_trusted<T>)
-		{
-			return "trusted";
-		}
-		if constexpr (ccm::_internal::builtin::has_fma<T>)
-		{
-			return "available";
-		}
-		return "unavailable";
+		return ccm::_internal::rt::has_native_fma<T> ? "native_fma" : "software";
 	}
 
 	inline constexpr const char * simd_status()

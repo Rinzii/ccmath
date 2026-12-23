@@ -16,11 +16,12 @@
 
 #pragma once
 
+#include "../../__internal/math/misc/gamma_central.hpp"
+#include "../../__internal/math/misc/gamma_extended.hpp"
 #include "../../__internal/support/fp/range_result.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__lgamma/lgamma_impl.hpp"
-#include "__lgamma/policy.hpp"
+#include "__lgamma/lgamma_double_impl.hpp"
 
+#include <limits>
 #include <type_traits>
 
 namespace ccm
@@ -39,23 +40,38 @@ namespace ccm
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T lgamma(T num)
 	{
-		if (_internal::support::fp::is_deterministic_nan(num))
+		if (_internal::support::fp::needs_explicit_nan(num))
 		{
 			return _internal::support::fp::nan_from_inputs(num);
 		}
 
-		if (!_internal::support::is_constant_evaluated())
+		if constexpr (std::numeric_limits<T>::digits <= 53)
 		{
-			return _internal::rt::lgamma_rt(num);
+			// Check the original encoding before widening a signaling float NaN.
+			using Bits		  = _internal::support::fp::FPBits<T>;
+			constexpr auto lo = Bits(T(0.5)).uintval();
+			constexpr auto hi = Bits(T(8)).uintval();
+			if (Bits(num).uintval() - lo < hi - lo)
+			{
+				const double x = static_cast<double>(num);
+				const auto raw = _internal::support::fp::FPBits<double>(x).uintval();
+				return _internal::impl::gamma_central<true, T>(x, raw);
+			}
 		}
 
 		if constexpr (std::is_same_v<T, float>)
 		{
-			return _internal::lgamma_float(num);
+			return _internal::impl::lgamma_float_impl(num);
 		}
+#if defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80) || defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
+		else if constexpr (std::is_same_v<T, long double>)
+		{
+			return _internal::impl::ExtendedGamma<T>::template evaluate<true>(num);
+		}
+#endif
 		else
 		{
-			return static_cast<T>(_internal::lgamma_double(static_cast<double>(num)));
+			return static_cast<T>(_internal::impl::lgamma_double_impl(static_cast<double>(num)));
 		}
 	}
 

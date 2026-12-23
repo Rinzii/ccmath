@@ -91,14 +91,14 @@ namespace
 	{
 		using Limits = std::numeric_limits<T>;
 		using namespace ccm::_internal::support::fenv;
-		constexpr bool reports_errno = (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrno)) != 0;
-		const auto check			 = [](T x, T y, T z, T expected, int error)
+		const auto check = [](T x, T y, T z, T expected, int error)
 		{
-			const int saved_errno = errno;
-			errno				  = 0;
-			volatile T fused	  = ccm::fma(runtime_value(x), runtime_value(y), runtime_value(z));
-			const int observed	  = errno;
-			errno				  = saved_errno;
+			constexpr bool reports_errno = (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrno)) != 0;
+			const int saved_errno		 = errno;
+			errno						 = 0;
+			volatile T fused			 = ccm::fma(runtime_value(x), runtime_value(y), runtime_value(z));
+			const int observed			 = errno;
+			errno						 = saved_errno;
 			ccm::test::ExpectFpEq<T>(fused, expected);
 			EXPECT_EQ(observed, reports_errno ? error : 0);
 		};
@@ -156,6 +156,54 @@ TEST(CcmathBasicTests, FmaRuntimeErrors)
 		CheckFmaErrors<long double>(mode);
 	}
 }
+
+#ifdef CCMATH_RUNTIME_FMA
+TEST(CcmathBasicTests, FmaHardwareRangeBoundaries)
+{
+	using ccm::_internal::support::fp::public_fma;
+	using ccm::_internal::support::fp::fma_internal::in_hardware_range;
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+
+	const auto check = [](auto low, auto high)
+	{
+		using T		  = decltype(low);
+		const T below = std::nextafter(low, T{0});
+		const T above = std::nextafter(high, std::numeric_limits<T>::infinity());
+		EXPECT_FALSE(in_hardware_range(below));
+		EXPECT_TRUE(in_hardware_range(-low));
+		EXPECT_TRUE(in_hardware_range(high));
+		EXPECT_FALSE(in_hardware_range(-above));
+		EXPECT_TRUE(in_hardware_range(-T{0}));
+		EXPECT_FALSE(in_hardware_range(std::numeric_limits<T>::quiet_NaN()));
+		EXPECT_FALSE(in_hardware_range(std::numeric_limits<T>::infinity()));
+
+		for (T x : {below, low, high, above})
+		{
+			const T y = T{1} + std::numeric_limits<T>::epsilon();
+			for (T z : {-x, T{0}, T{1}})
+			{
+				ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+				const T reference = public_fma(runtime_value(x), runtime_value(y), runtime_value(z));
+				const int flags	  = ccm::test::CurrentFenvExceptions();
+				ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+				const T actual = ccm::fma(runtime_value(x), runtime_value(y), runtime_value(z));
+				EXPECT_EQ(ccm::test::CurrentFenvExceptions(), flags);
+				EXPECT_TRUE(same_bits(actual, reference));
+			}
+		}
+	};
+
+	for (const int mode : ccm::test::kCcmathRoundingModes)
+	{
+		SCOPED_TRACE(ccm::test::RoundingModeName(mode));
+		const ccm::test::ScopedRoundingMode rounding(mode);
+		ASSERT_TRUE(rounding.active());
+		check(0x1p-40F, 0x1.fffffep40F);
+		check(0x1p-459, 0x1.fffffffffffffp459);
+	}
+}
+#endif
 
 TEST(CcmathBasicTests, FmaSoftwareTininessMatchesMultiplication)
 {

@@ -55,6 +55,6 @@
 
 /**
  * \fn long double ccm::logl(long double num)
- * The generic implementation converts the argument to double before evaluating the logarithm. On wider formats this can lose precision or turn a finite positive value into zero or infinity.
+ * For extended formats the kernel normalizes the original significand and exponent, including subnormal inputs.
  * \see \ref ccm_log_special_values "Special values and errors".
  */

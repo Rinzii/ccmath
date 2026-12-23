@@ -17,7 +17,7 @@
  * A quiet NaN argument gives NaN. Multiplying zero by infinity gives NaN as does adding an infinity to an infinite product of the opposite sign. Otherwise, an infinite factor or addend gives the corresponding signed infinity.
  *
  * \par Error handling
- * An invalid product or sum can raise FE_INVALID at runtime. Overflow and underflow depend on the final sum. For example, twice the largest finite value minus that same value is representable. Runtime exception flags depend on the implementation and build settings. Constant evaluation does not set runtime flags.
+ * With runtime error reporting enabled, an invalid product or sum raises FE_INVALID and sets errno to EDOM. This includes zero times infinity in either order, even if the addend is a quiet NaN. Overflow and underflow depend on the final sum. For example, twice the largest finite value minus that same value is representable. Runtime exception flags depend on the implementation and build settings. Constant evaluation does not set runtime flags.
  *
  * \par Example
  * \code{.cpp}

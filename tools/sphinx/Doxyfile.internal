@@ -1,8 +1,7 @@
 @INCLUDE               = Doxyfile
 PROJECT_NAME           = "CCMath internals"
 XML_OUTPUT             = doxygen-internal-xml
-INPUT                  = include/ccmath/__internal/math/accel/builtins/builtin_helpers.hpp \
-                         include/ccmath/__internal/support/cmath_result.hpp \
+INPUT                  = include/ccmath/__internal/support/cmath_result.hpp \
                          include/ccmath/__internal/support/fenv/fenv_support.hpp \
                          include/ccmath/__internal/support/fenv/rounding_mode.hpp \
                          include/ccmath/__internal/support/fp/fp_bits.hpp \
@@ -15,6 +14,3 @@ INPUT                  = include/ccmath/__internal/math/accel/builtins/builtin_h
 EXCLUDE_PATTERNS       =
 EXCLUDE_SYMBOLS        =
 ENABLED_SECTIONS       = CCMATH_INTERNAL
-MACRO_EXPANSION        = YES
-EXPAND_ONLY_PREDEF     = YES
-PREDEFINED            += CCM_ALWAYS_INLINE=inline CCM_NEVER_INLINE= CCM_ATTR_PURE=

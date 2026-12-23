@@ -9,16 +9,16 @@ We count each row once, including functions from [C23](https://www.open-std.org/
 | Compare                      | 70.6     | Includes the classification and comparison macros in C23. |
 | Exponential                  | 50       |                                                           |
 | Float Manipulation           | 91.7     | Includes scalbln under scalbn.                            |
-| Hyperbolic                   | 0        |                                                           |
+| Hyperbolic                   | 100      |                                                           |
 | Nearest                      | 40       |                                                           |
 | Power                        | 44.4     |                                                           |
 | Special Functions            | 0        |                                                           |
 | Trigonometric                | 50       |                                                           |
 | Misc Functions               | 60       | Includes tgamma under gamma.                              |
 | Narrowing                    | 0        | Each row groups the variants of one operation.            |
-| **Total Library Completion** | **43.4** |                                                           |
+| **Total Library Completion** | **47.8** |                                                           |
 
-> Last Updated: December 19, 2026
+> Last Updated: December 21, 2026
 
 ## Implementation Progress (Functions)
 
@@ -87,12 +87,12 @@ You can also check [which rounding modes we test](ROUNDING_STATUS.md) and [how m
 | nextup                | 100    |                                                                              |
 | nextdown              | 100    |                                                                              |
 | canonicalize          | 0      |                                                                              |
-| acosh                 | 0      |                                                                              |
-| asinh                 | 0      |                                                                              |
-| atanh                 | 0      |                                                                              |
-| cosh                  | 0      |                                                                              |
-| sinh                  | 0      |                                                                              |
-| tanh                  | 0      |                                                                              |
+| acosh                 | 100    |                                                                              |
+| asinh                 | 100    |                                                                              |
+| atanh                 | 100    |                                                                              |
+| cosh                  | 100    |                                                                              |
+| sinh                  | 100    |                                                                              |
+| tanh                  | 100    |                                                                              |
 | ceil                  | 100    |                                                                              |
 | floor                 | 100    |                                                                              |
 | nearbyint             | 100    |                                                                              |
@@ -152,8 +152,8 @@ You can also check [which rounding modes we test](ROUNDING_STATUS.md) and [how m
 | cospi                 | 0      |                                                                              |
 | sinpi                 | 0      |                                                                              |
 | tanpi                 | 0      |                                                                              |
-| erf                   | 0      |                                                                              |
-| erfc                  | 0      |                                                                              |
+| erf                   | 100    |                                                                              |
+| erfc                  | 100    |                                                                              |
 | gamma                 | 100    |                                                                              |
 | lerp                  | 100    |                                                                              |
 | lgamma                | 100    |                                                                              |
@@ -164,6 +164,6 @@ You can also check [which rounding modes we test](ROUNDING_STATUS.md) and [how m
 | ffma, ffmal, dfmal    | 0      |                                                                              |
 | fsqrt, fsqrtl, dsqrtl | 0      |                                                                              |
 
-> Last Updated: December 19, 2026
+> Last Updated: December 21, 2026
 
 For [narrowing operations](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf#page=287), the prefix gives the result type.

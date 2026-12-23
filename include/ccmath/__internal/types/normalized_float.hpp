@@ -16,6 +16,7 @@
 #pragma once
 
 #include "../config/type_support.hpp"
+#include "../support/bits.hpp"
 #include "../support/fp/fp_bits.hpp"
 #include "../support/type_traits.hpp"
 #include "sign.hpp"
@@ -63,6 +64,22 @@ namespace ccm::_internal::types
 		constexpr explicit NormalizedFloat(FPBits bits)
 		{
 			init_from_bits(bits);
+		}
+
+		// The caller already ruled out zero. Checking again can make Clang treat subnormals as zero when DAZ is set.
+		[[nodiscard]] static constexpr NormalizedFloat from_finite_nonzero(FPBits bits)
+		{
+			NormalizedFloat value{};
+			value.sign = bits.sign();
+			if constexpr (support::fp::get_fp_type<T>() == support::fp::FPType::eBinary80)
+			{
+				value.init_from_bits_float80(bits);
+			}
+			else
+			{
+				value.init_from_bits_ieee(bits);
+			}
+			return value;
 		}
 
 		[[nodiscard]] constexpr int cmp(const NormalizedFloat & other) const
@@ -118,31 +135,31 @@ namespace ccm::_internal::types
 	private:
 		static constexpr unsigned evaluate_normalization_shift(StorageType m)
 		{
-			unsigned shift = 0;
-			for (; (ONE & m) == 0 && shift < FPBits::fraction_length; m <<= 1, ++shift)
-			{}
-			return shift;
+			if constexpr (sizeof(StorageType) <= 8)
+			{
+				return m == 0 ? static_cast<unsigned>(FPBits::fraction_length)
+							  : static_cast<unsigned>(support::countl_zero(m) - (FPBits::storage_length - FPBits::fraction_length - 1));
+			}
+			else
+			{
+				unsigned shift = 0;
+				for (; (ONE & m) == 0 && shift < FPBits::fraction_length; m <<= 1, ++shift)
+				{}
+				return shift;
+			}
 		}
 
 		constexpr void init_from_bits(FPBits bits)
 		{
-			sign = bits.sign();
-
 			if (bits.is_inf_or_nan() || bits.is_zero())
 			{
+				sign	 = bits.sign();
 				exponent = 0;
 				mantissa = 0;
 				return;
 			}
 
-			if constexpr (support::fp::get_fp_type<T>() == support::fp::FPType::eBinary80)
-			{
-				init_from_bits_float80(bits);
-			}
-			else
-			{
-				init_from_bits_ieee(bits);
-			}
+			*this = from_finite_nonzero(bits);
 		}
 
 		constexpr void init_from_bits_ieee(FPBits bits)

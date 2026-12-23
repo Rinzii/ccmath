@@ -1,0 +1,39 @@
+/**
+ * \fn T ccm::tanh(T x)
+ * \anchor ccm_tanh_special_values
+ * \par Special values
+ * Both signed zeros retain their signs. The infinities give -1 and 1, respectively. A quiet NaN gives NaN.
+ *
+ * \par Error handling
+ * At large magnitudes the result can round to exactly -1 or 1.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/hyper/tanh.hpp>
+ * #include <iostream>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::tanh(0) == 0.0);
+ *
+ *     std::cout << ccm::tanh(-2.0) << '\n';
+ *     std::cout << ccm::tanh(2.0) << '\n';
+ * }
+ * \endcode
+ * \see ccm::atanh, ccm::sinh
+ */
+
+/**
+ * \fn double ccm::tanh(Integer x)
+ * \see \ref ccm_tanh_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::tanhf(float x)
+ * \see \ref ccm_tanh_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::tanhl(long double x)
+ * \see \ref ccm_tanh_special_values "Special values and errors".
+ */

@@ -3,40 +3,30 @@
     "arity": "unary",
     "type": "double",
     "mpfr": "sqrt",
-    "ccmath_paths": [
-      "public_default",
-      "generic_gen",
-      "runtime_rt",
-      "runtime_simd"
-    ],
+    "ccmath_paths": ["public_default"],
     "compile_probe_inputs": [0.5, 2.0, 1e-10, 1e10],
     "ccmath": {
       "include": "ccmath/math/power/sqrt.hpp",
-      "expr": "ccm::sqrt(x)"
+      "expr": "ccm::sqrt({x})"
     },
     "gcem": {
       "include": "gcem.hpp",
-      "expr": "gcem::sqrt(x)"
+      "expr": "gcem::sqrt({x})"
     }
   },
   "sin": {
     "arity": "unary",
     "type": "double",
     "mpfr": "sin",
-    "ccmath_paths": [
-      "public_default",
-      "generic_gen",
-      "runtime_rt",
-      "runtime_simd"
-    ],
+    "ccmath_paths": ["public_default"],
     "compile_probe_inputs": [0.0, 0.5, 1.0, 0.5235987755982988],
     "ccmath": {
       "include": "ccmath/math/trig/sin.hpp",
-      "expr": "ccm::sin(x)"
+      "expr": "ccm::sin({x})"
     },
     "gcem": {
       "include": "gcem.hpp",
-      "expr": "gcem::sin(x)"
+      "expr": "gcem::sin({x})"
     }
   }
 }

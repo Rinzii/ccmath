@@ -21,9 +21,8 @@ namespace ccm::_internal::gen
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T copysign_gen(T mag, T sgn) noexcept
 	{
-		support::fp::FPBits<T> bits(mag);
-		bits.set_sign(support::fp::FPBits<T>{sgn}.sign());
-		return bits.get_val();
+		using Bits = support::fp::FPBits<T>;
+		return Bits(Bits(mag).abs().uintval() | (Bits(sgn).uintval() & Bits::sign_mask)).get_val();
 	}
 
 } // namespace ccm::_internal::gen

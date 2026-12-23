@@ -845,9 +845,9 @@ TEST(CcmathInternalTypesTests, IntegerLiteralWidthsAndPrefixes)
 	static_assert(0X1'00000000'00000000_u128 == (1_u128 << 64));
 	static_assert(0B1010_u256 == 10_u256);
 	static_assert(18446744073709551617_u256 == (1_u256 << 64) + 1_u256);
-	static_assert(parse_bigint_internal<U>(std::string_view("0x1234", 4)) == 18_u256);
-	static_assert(parse_bigint_internal<U>(std::string_view("-420", 3)) == -42_u256);
-	static_assert(parse_bigint_internal<U>({}) == U{});
+	static_assert(parse_bigint_internal<U>("0x1234", 4) == 18_u256);
+	static_assert(parse_bigint_internal<U>("-420", 3) == -42_u256);
+	static_assert(parse_bigint_internal<U>(nullptr, 0) == U{});
 	static_assert(parse_bigint<U>(nullptr) == U{});
 }
 

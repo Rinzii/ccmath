@@ -1,7 +1,7 @@
 #pragma once
 
+#include "ccmath/__internal/math/accel/scalar.hpp"
 #include "ccmath/__internal/support/fp/fma.hpp"
-#include "ccmath/math/basic/__fma/builtin.hpp"
 #include "oracle_campaign_ternary.hpp"
 #include "utils/math_samples.hpp"
 #include "utils/test_runtime.hpp"

@@ -16,23 +16,9 @@
 
 #pragma once
 
-#include "../../__internal/config/compiler/apple_clang.hpp"
-#include "../../__internal/support/fenv/fenv_support.hpp"
-#include "../../__internal/support/fp/range_result.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "../compare/__isnan/kernel.hpp"
-#include "../compare/__signbit/kernel.hpp"
-#include "__log2/builtin.hpp"
 #include "__log2/kernel.hpp"
-#include "__log2/policy.hpp"
 
-#include <limits>
 #include <type_traits>
-
-#if defined(_MSC_VER) && !defined(__clang__)
-	#include "../../__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
-CCM_DISABLE_MSVC_WARNING(4702)
-#endif
 
 namespace ccm
 {
@@ -50,53 +36,7 @@ namespace ccm
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T log2(T num) noexcept
 	{
-		// If the argument is ±0, -∞ is returned
-		if (num == static_cast<T>(0))
-		{
-			_internal::support::fenv::set_errno_if_required(ERANGE);
-			_internal::support::fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
-
-			return -std::numeric_limits<T>::infinity();
-		}
-
-		// If the argument is 1, exact zero is returned.
-		if (num == static_cast<T>(1))
-		{
-			return static_cast<T>(0);
-		}
-
-		// If the argument is NaN, NaN is returned.
-		if (_internal::gen::isnan_gen(num) || num == std::numeric_limits<T>::infinity())
-		{
-			return _internal::support::fp::deterministic_result(num, num);
-		}
-
-// If the argument is negative, -NaN is returned
-#ifdef CCMATH_COMPILER_APPLE_CLANG // Apple clang returns +qNaN
-		constexpr T domain_nan = std::numeric_limits<T>::quiet_NaN();
-#else // All other major compilers return -qNaN
-		constexpr T domain_nan = -std::numeric_limits<T>::quiet_NaN();
-#endif
-		if (_internal::gen::signbit_gen(num))
-		{
-			return _internal::support::fp::log_domain_error(domain_nan);
-		}
-
-		if (!_internal::support::is_constant_evaluated())
-		{
-			return _internal::rt::log2_rt(num);
-		}
-
-		const T reference = _internal::gen::log2_gen(num);
-		if constexpr (_internal::builtin::has_constexpr_log2<T>)
-		{
-			if (_internal::builtin::can_fold(reference, num))
-			{
-				return _internal::builtin::log2_ct(num);
-			}
-		}
-
-		return reference;
+		return _internal::gen::log2_gen(num);
 	}
 
 	/**
@@ -136,7 +76,3 @@ namespace ccm
 	 */
 
 } // namespace ccm
-
-#if defined(_MSC_VER) && !defined(__clang__)
-CCM_RESTORE_MSVC_WARNING()
-#endif

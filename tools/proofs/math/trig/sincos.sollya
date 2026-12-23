@@ -1,0 +1,49 @@
+prec = 256!;
+display = hexadecimal!;
+// Splitting -pi/8 keeps the leading products exact for |k| < 2^22.
+p = -pi / 8;
+m0 = round(p, 31, RN);
+m1 = round(p-m0, 30, RN);
+m2 = p-m0-m1;
+n0 = round(m2, 28, RN);
+n1 = round(m2-n0, 31, RN);
+n2 = round(m2-n0-n1, D, RN);
+print("MPI", m0, m1, round(m2, D, RN));
+print("NEAR", n0, n1, n2);
+print("INVERSE", round(8/pi, D, RN));
+for j from 0 to 15 do {
+    a = sin(j * pi / 32);
+    h = round(a, D, RN);
+    l = round(a - h, D, RN);
+    print("PI32", h, l);
+};
+d = [2^(-80);(pi/64+2^(-23))^2];
+s = sin(sqrt(x))/sqrt(x);
+c = cos(sqrt(x));
+ps = fpminimax(s, [|1,2,3,4|], [|D...|], d, floating, absolute, 1);
+pc = fpminimax(c, [|2,3,4|], [|D...|], d, floating, absolute, 1-x/2);
+for j from 0 to 4 do print("SC",coeff(ps,j),coeff(pc,j));
+
+// The first omitted alternating term also bounds the error at zero.
+zmax = sup(d);
+st = 1;
+ct = 1;
+cs = 1;
+cc = 1;
+for j from 1 to 17 do {
+    cs = -cs / (2*j*(2*j+1));
+    cc = -cc / ((2*j-1)*2*j);
+    if j <= 8 then {
+        st = st + x^j * cs;
+        ct = ct + x^j * cc;
+    };
+    print("WIDE",round(cs,113,RN),round(cc,113,RN));
+};
+print("sin residual", infnorm(ps-st, [0;zmax]) + zmax^9 * 2^(-56));
+print("cos residual", infnorm(pc-ct, [0;zmax]) + zmax^9 * 2^(-52));
+for j from 11 to 17 by 6 do {
+    f = 1;
+    for k from 1 to 2*j+2 do f = f * k;
+    print("WIDE TRUNC", j, round((pi/4)^(2*j+2)/f,113,RU));
+};
+quit;

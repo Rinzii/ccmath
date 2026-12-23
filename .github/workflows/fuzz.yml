@@ -19,9 +19,6 @@ env:
   CCMATH_FUZZ_SMOKE_RUNS: 30000
 
 jobs:
-  # Bounded, deterministic regression gate. Runs both build flavors:
-  #  - default: public dispatch (libm-backed transcendentals + complete kernels)
-  #  - generic: the in-house kernels directly, the high-value differential target
   libfuzzer-smoke:
     if: inputs.full || github.event_name != 'schedule'
     timeout-minutes: 15

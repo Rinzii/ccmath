@@ -27,9 +27,8 @@ function(ccmath_showcase_configure_target TARGET)
         message(FATAL_ERROR "ccmath_showcase_configure_target: ${TARGET} does not exist")
     endif ()
 
-    set(root "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../..")
     target_compile_features(${TARGET} PRIVATE cxx_std_20)
-    target_include_directories(${TARGET} PRIVATE "${root}/showcase/common" "${root}/benchmarks" "${root}/tests/shared")
+    target_include_directories(${TARGET} PRIVATE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../common")
 
     if (CCMATH_SHOWCASE_ENABLE_GCEM)
         target_link_libraries(${TARGET} PRIVATE showcase::gcem)

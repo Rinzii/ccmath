@@ -4,9 +4,7 @@
 #include "softfloat_reference.hpp"
 #include "utils/rounding_mode.hpp"
 
-#ifdef CCMATH_ORACLE_HAS_COREMATH
-	#include <crmath.h>
-#endif
+#include <crmath.h>
 
 #include <algorithm>
 #include <cfloat>
@@ -32,8 +30,9 @@ namespace ccm::test::oracle
 			T (*platform)(T);
 		};
 
+		// With clang-cl, the MPFR function address may depend on DLL imports resolved at load time.
 		template <typename T>
-		constexpr Unary<T> elementary[] = {
+		const Unary<T> elementary[] = {
 			{"exp", mpfr_exp, std::exp},
 			{"exp2", mpfr_exp2, std::exp2},
 			{"expm1", mpfr_expm1, std::expm1},
@@ -56,7 +55,7 @@ namespace ccm::test::oracle
 			int (*evaluate)(mpfr_ptr, mpfr_srcptr, mpfr_srcptr, mpfr_rnd_t);
 		};
 
-		constexpr MpfrBinary binary_operations[] = {
+		const MpfrBinary binary_operations[] = {
 			{"pow", mpfr_pow},
 			{"atan2", mpfr_atan2},
 			{"hypot", mpfr_hypot},
@@ -71,7 +70,6 @@ namespace ccm::test::oracle
 			{"fdim", mpfr_dim},
 		};
 
-#ifdef CCMATH_ORACLE_HAS_COREMATH
 		struct CoreUnary
 		{
 			std::string_view name;
@@ -108,7 +106,6 @@ namespace ccm::test::oracle
 			{"atan2", cr_atan2f, cr_atan2},
 			{"hypot", cr_hypotf, cr_hypot},
 		};
-#endif
 
 		template <typename T>
 		T platform_reference(std::string_view name, T x, T y, int exponent)
@@ -303,8 +300,7 @@ namespace ccm::test::oracle
 			throw std::runtime_error("Cannot set reference rounding mode");
 		}
 
-#ifdef CCMATH_ORACLE_HAS_COREMATH
-	#if LDBL_MANT_DIG == 64 && LDBL_MAX_EXP == 16384
+#if LDBL_MANT_DIG == 64 && LDBL_MAX_EXP == 16384
 		if constexpr (std::is_same_v<T, long double>)
 		{
 			if (name == "pow")
@@ -312,7 +308,7 @@ namespace ccm::test::oracle
 				return {cr_powl(x, y), "CORE-MATH"};
 			}
 		}
-	#endif
+#endif
 
 		if constexpr (std::numeric_limits<T>::digits <= 53)
 		{
@@ -346,7 +342,6 @@ namespace ccm::test::oracle
 				}
 			}
 		}
-#endif
 
 		return {platform_reference(name, x, y, exponent), "platform libm"};
 	}

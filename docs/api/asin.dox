@@ -46,6 +46,6 @@
 
 /**
  * \fn long double ccm::asinl(long double num)
- * The generic implementation checks the original long double argument against both endpoints before evaluating in double precision.
+ * The domain checks and the half-angle reduction use the original long double argument.
  * \see \ref ccm_asin_special_values "Special values and errors".
  */

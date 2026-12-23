@@ -25,6 +25,13 @@
 	#include <cerrno>
 #endif
 
+#ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT128
+	#include "../../../__internal/math/expo/extended.hpp"
+	#include "../../../__internal/support/fp/range_result.hpp"
+	#include "../../../__internal/types/normalized_float.hpp"
+	#include "../__sqrt/kernel.hpp"
+#endif
+
 #ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT80
 	#include "../../../__internal/math/fmanip/ldexp_impl.hpp"
 	#include "../../../__internal/support/fp/range_result.hpp"
@@ -282,16 +289,77 @@ namespace ccm::_internal::gen
 			using PowlFPBits_t = support::fp::FPBits<long double>;
 			using Sign		   = types::Sign;
 
-			constexpr long double powl_unsupported_result() noexcept
+#ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT128
+			// A binary128 significand cannot contain an odd 128th power above one since 3^128 > 2^113.
+			constexpr long double powl_binary128(long double x, long double y, bool negative) noexcept
 			{
-				return std::numeric_limits<long double>::quiet_NaN();
-			}
+				using Wide		= types::DyadicFloat<256>;
+				const Sign sign = negative ? Sign::NEG : Sign::POS;
+				if (x == 1)
+				{
+					return negative ? -1.0L : 1.0L;
+				}
+				if (y == 0.5L)
+				{
+					return gen::sqrt_gen(x);
+				}
 
-			// Incomplete powl tiers use double pow_impl and cast back. Not native long double yet.
-			constexpr long double powl_reduced_precision_double_fallback(long double base, long double exp) noexcept
-			{
-				return static_cast<long double>(::ccm::_internal::gen::impl::pow_impl(static_cast<double>(base), static_cast<double>(exp)));
+				const long double ay = PowlFPBits_t(y).abs().get_val();
+				const bool grows	 = (x > 1) == (y > 0);
+				if (ay >= 0x1p128L)
+				{
+					return grows ? support::fp::overflow_result<long double>(sign) : support::fp::underflow_result<long double>(sign);
+				}
+				if (ay < 0x1p-131L)
+				{
+					return support::fp::round_with_small_correction(1.0L, grows ? Sign::POS : Sign::NEG);
+				}
+				if (ay <= 32768 && powl_bits::is_integer(ay * 64))
+				{
+					long double base = x;
+					long double n	 = ay;
+					while (n <= 16384 && !powl_bits::is_integer(n))
+					{
+						const long double root = gen::sqrt_gen(base);
+						if (!quick_sub(quick_mul(Wide{root}, Wide{root}), Wide{base}).mantissa.is_zero())
+						{
+							break;
+						}
+						base = root;
+						n *= 2;
+					}
+					if (powl_bits::is_integer(n))
+					{
+						// Even the final square in pow_n has exponent below 65536 * 16495, within a signed 32-bit int.
+						Wide value = pow_n(Wide{base}, static_cast<unsigned>(n));
+						if (y < 0)
+						{
+							value = rounded_div(Wide{1.0L}, value);
+						}
+						value.sign = sign;
+						return value.generic_as<long double, true>();
+					}
+				}
+
+				// The working-precision logarithm only selects the scale. Compute the residual at 256 bits.
+				namespace ext		= ::ccm::_internal::impl::extended;
+				const long double p = y * ext::logarithm<ext::Logarithm::binary>(x);
+				if (p >= 16385)
+				{
+					return support::fp::overflow_result<long double>(sign);
+				}
+				if (p <= -16496)
+				{
+					return support::fp::underflow_result<long double>(sign);
+				}
+				const int scale = static_cast<int>(p + (p < 0 ? -0.5L : 0.5L));
+				types::NormalizedFloat<long double> norm(x);
+				const int exponent = norm.exponent;
+				norm.exponent	   = 0;
+				const auto power   = gen::impl::internal::impl::pow_wide_value(static_cast<long double>(norm), exponent, y, scale, negative);
+				return power.generic_as<long double, true>();
 			}
+#endif
 
 #ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT80
 
@@ -505,29 +573,18 @@ namespace ccm::_internal::gen
 			constexpr long double powl_wide(long double base, long double exp) noexcept
 			{
 				const PowlFPBits_t exp_bits(exp);
-	#ifndef _WIN32
-				if (exp_bits.is_signaling_nan())
-				{
-					support::fenv::raise_except_if_required(CCM_FE_INVALID);
-				}
-	#endif
-
-				if (exp_bits.is_zero())
-				{
-					return 1.0L;
-				}
-
-				if (base == 1.0L)
-				{
-					return 1.0L;
-				}
-
-				if (gen::isnan_gen(base) || exp_bits.is_nan())
-				{
-					return std::numeric_limits<long double>::quiet_NaN();
-				}
-
 				const PowlFPBits_t base_bits(base);
+				const bool one = exp_bits.is_zero() || base_bits.uintval() == PowlFPBits_t(1.0L).uintval();
+				if (base_bits.is_nan() || exp_bits.is_nan())
+				{
+					const auto nan = support::fp::nan_from_inputs(base, exp);
+					return one ? 1.0L : nan;
+				}
+				if (one)
+				{
+					return 1.0L;
+				}
+
 				if (base_bits.is_zero())
 				{
 					const bool out_is_neg = base_bits.is_neg() && powl_bits::is_odd_integer(exp_bits);
@@ -580,35 +637,18 @@ namespace ccm::_internal::gen
 	#ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT80
 				return bit80::powl_calc_80bits(magnitude, exp, negative);
 	#else
-				if (negative && exp_bits.get_explicit_exponent() >= std::numeric_limits<double>::digits)
-				{
-					return -powl_reduced_precision_double_fallback(magnitude, exp);
-				}
-
-				return powl_reduced_precision_double_fallback(negative ? base : magnitude, exp);
+				return powl_binary128(magnitude, exp, negative);
 	#endif
 			}
 #endif
-
-			constexpr long double powl_impl_non_native(long double base, long double exp) noexcept
-			{
-				if (!config::reduced_precision_powl_fallback_enabled())
-				{
-					return powl_unsupported_result();
-				}
-
-#ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT128
-				return powl_wide(base, exp);
-#else
-				return powl_reduced_precision_double_fallback(base, exp);
-#endif
-			}
 
 			constexpr long double powl_impl(long double base, long double exp) noexcept
 			{
 #ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT64
 				// long double is a double alias. Same kernel as pow, not extended precision.
 				return static_cast<long double>(::ccm::_internal::gen::impl::pow_impl(static_cast<double>(base), static_cast<double>(exp)));
+#elif defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
+				return powl_wide(base, exp);
 #elif defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80)
 				const long double result = powl_wide(base, exp);
 				if (support::is_constant_evaluated())
@@ -618,14 +658,17 @@ namespace ccm::_internal::gen
 
 				return result;
 #else
-				return powl_impl_non_native(base, exp);
+				if constexpr (config::reduced_precision_powl_fallback_enabled())
+				{
+					return static_cast<long double>(::ccm::_internal::gen::impl::pow_impl(static_cast<double>(base), static_cast<double>(exp)));
+				}
+				return std::numeric_limits<long double>::quiet_NaN();
 #endif
 			}
 
 		} // namespace impl
 	} // namespace internal
 
-	// Dispatch for long double pow. Native precision only on binary80. See powl_policy.hpp.
 	constexpr long double powl_gen(long double base, long double exp) noexcept
 	{
 		return internal::impl::powl_impl(base, exp);

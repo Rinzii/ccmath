@@ -9,6 +9,17 @@ local options = {
         inverse = true,
     },
     {
+        name = "ccmath-enable-runtime-cpu-detection",
+        define = "CCM_CONFIG_ENABLE_RUNTIME_CPU_DETECTION",
+        help = "Detect and cache x86 CPU and OS features once at runtime",
+    },
+    {
+        name = "ccmath-disable-runtime-builtin-fma",
+        define = "CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA",
+        help = "Disable native fused multiply-add instructions",
+        non_msvc_flag = "-ffp-contract=off",
+    },
+    {
         name = "ccmath-disable-inline-asm",
         define = "CCM_CONFIG_DISABLE_INLINE_ASM",
         help = "Disable inline assembly",
@@ -44,11 +55,6 @@ local options = {
         help = "Disable the double fallback for powl",
     },
     {
-        name = "ccmath-disable-system-math",
-        define = "CCM_CONFIG_DISABLE_SYSTEM_MATH",
-        help = "Disable MSVC system math",
-    },
-    {
         name = "ccmath-enable-nonstandard-extensions",
         define = "CCM_CONFIG_NONSTANDARD_EXTENSIONS",
         help = "Enable nonstandard overloads",
@@ -74,6 +80,13 @@ for _, option in ipairs(options) do
         default = option.inverse and "true" or "false",
     }
 end
+
+newoption {
+    trigger = "ccmath-simd-prefer",
+    description = "x86 target when building without runtime CPU detection",
+    allowed = { { "avx2", "AVX2" }, { "sse2", "SSE2" } },
+    default = "avx2",
+}
 
 function ccmath.include_dirs()
     return { path.join(root, "include") }
@@ -110,4 +123,12 @@ function ccmath.use()
     includedirs(ccmath.include_dirs())
     defines(ccmath.defines())
     buildoptions(ccmath.buildoptions())
+    if _OPTIONS["ccmath-deterministic"] ~= "true" and _OPTIONS["ccmath-freestanding"] ~= "true" then
+        local portable = _OPTIONS["ccmath-enable-runtime-cpu-detection"] == "true" or _OPTIONS["ccmath-simd-prefer"] == "sse2"
+        filter "architecture:x86 or x86_64"
+            vectorextensions(portable and "SSE2" or "AVX2")
+        filter { "architecture:x86", "toolset:gcc" }
+            buildoptions { "-mfpmath=sse" }
+        filter {}
+    end
 end

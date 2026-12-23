@@ -26,7 +26,6 @@
 #include "../../../__internal/support/is_constant_evaluated.hpp"
 #include "../../../__internal/types/double_double.hpp"
 #include "../../basic/__fabs/kernel.hpp"
-#include "../../basic/__fabs/policy.hpp"
 #include "../../expo/__log/kernel.hpp"
 #include "../../expo/__log1p/kernel.hpp"
 #include "../../numbers.hpp"
@@ -66,9 +65,10 @@ namespace ccm::_internal::impl
 
 		constexpr double log_abs(double x) noexcept
 		{
-			return gen::log_gen(support::is_constant_evaluated() ? gen::abs(x) : rt::fabs_rt(x));
+			return gen::log_gen(gen::abs(x));
 		}
 
+		template <bool Reflect = false>
 		constexpr double stirling(double x) noexcept
 		{
 			const double inv_x	= 1.0 / x;
@@ -76,9 +76,22 @@ namespace ccm::_internal::impl
 			const double tail	= 1.0 / 1188.0 + inv_x2 * (-691.0 / 360360.0 + inv_x2 / 156.0);
 			const double corr	= inv_x * (1.0 / 12.0 + inv_x2 * (-1.0 / 360.0 + inv_x2 * (1.0 / 1260.0 + inv_x2 * (-1.0 / 1680.0 + inv_x2 * tail))));
 
-			const double log_x	  = gen::log_gen(x);
-			const double tail_log = 0.5 * (gen::log_gen(2.0 * numbers::pi_v<double>) - log_x) + corr;
-			return types::exact_fma(x, log_x - 1.0, tail_log);
+			const double log_x = gen::log_gen(x);
+			if constexpr (Reflect)
+			{
+				// Folding the reflection terms into Stirling's correction rounds the large product only once.
+				constexpr double half_log_half_pi = 0x1.ce6bb25aa1316p-3;
+				const double fraction			  = x - support::fp::nearest_integer(x);
+				const double log_sine			  = log_abs(gen::sin_gen(numbers::pi_v<double> * fraction));
+				const double tail_log			  = (half_log_half_pi - 0.5 * log_x - corr) - log_sine;
+				return types::exact_fma(-x, log_x - 1.0, tail_log);
+			}
+			else
+			{
+				constexpr double half_log_two_pi = 0x1.d67f1c864beb5p-1;
+				const double tail_log			 = (half_log_two_pi - 0.5 * log_x) + corr;
+				return types::exact_fma(x, log_x - 1.0, tail_log);
+			}
 		}
 
 		constexpr double log_gamma_central(double x) noexcept
@@ -218,7 +231,7 @@ namespace ccm::_internal::impl
 			}
 		}
 
-		if (CCM_UNLIKELY((support::is_constant_evaluated() ? gen::abs(x) : rt::fabs_rt(x)) <= 0x1p-53))
+		if (CCM_UNLIKELY(gen::abs(x) <= 0x1p-53))
 		{
 			return -lgamma_detail::log_abs(x);
 		}
@@ -230,9 +243,7 @@ namespace ccm::_internal::impl
 
 		if (CCM_UNLIKELY(x < lgamma_detail::k_reflection_threshold))
 		{
-			const double fraction = x - support::fp::nearest_integer(x);
-			return gen::log_gen(numbers::pi_v<double>) - lgamma_detail::log_abs(x) - lgamma_detail::log_abs(gen::sin_gen(numbers::pi_v<double> * fraction)) -
-				   lgamma_double_impl(-x);
+			return lgamma_detail::stirling<true>(-x);
 		}
 
 		return lgamma_detail::log_gamma_reduce(x);
@@ -240,12 +251,20 @@ namespace ccm::_internal::impl
 
 	constexpr float lgamma_float_impl(float x) noexcept
 	{
-		if (support::is_constant_evaluated() && x >= 0x1.895f1cp121F && support::fp::FPBits<float>(x).is_finite())
+		using Bits = support::fp::FPBits<float>;
+		const Bits bits(x);
+		if (CCM_UNLIKELY(!bits.is_finite()))
 		{
-			return support::fp::constant_overflow<float>();
+			return bits.is_nan() ? support::fp::nan_from_inputs(x) : Bits::inf().get_val();
 		}
 
-		if (support::fp::FPBits<float>(x).is_finite() && x > 0.0F && x <= data::k_gamma_base - 0.5 && !detail::is_integer(x))
+		// This is the first binary32 input that would overflow on narrowing.
+		if (CCM_UNLIKELY(x >= 0x1.895f1cp121F))
+		{
+			return support::fp::overflow_result<float>();
+		}
+
+		if (x > 0.0F && x <= data::k_gamma_base - 0.5 && !detail::is_integer(x))
 		{
 			return lgamma_detail::log_gamma_shifted_float(x);
 		}

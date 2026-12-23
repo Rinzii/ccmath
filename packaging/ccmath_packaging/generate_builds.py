@@ -78,7 +78,10 @@ def build_files(version: str, systems: Collection[str], *, with_tests: bool = Fa
     if with_tests and "cmake" in systems:
         name = "cmake/LibraryOptions.cmake"
         options = render_template(TEMPLATES / "cmake" / f"{name}.in", values | {"target": "ccmath-test-headers"})
-        builds["tests"] = {f"tests/{name}": options}
+        builds["tests"] = {
+            f"tests/{name}": options,
+            "tests/cmake/ccmath-arch.cmake": builds["cmake"]["cmake/ccmath-arch.cmake"],
+        }
 
     return builds
 

@@ -10,12 +10,14 @@
 
 #pragma once
 
-#include "../../math/basic/__fma/builtin.hpp"
+#include "../math/accel/scalar.hpp"
 #include "../predef/has_builtin.hpp" // IWYU pragma: keep
 #include "../support/bit_cast.hpp"
 #include "../support/fenv/host_fenv.hpp"
 #include "../support/fenv/rounding_mode.hpp"
+#include "../support/fp/directional_rounding_utils.hpp"
 #include "../support/fp/fma.hpp"
+#include "../support/fp/narrow_eval.hpp"
 #include "../support/is_constant_evaluated.hpp"
 #include "../support/math_support.hpp"
 #include "number_pair.hpp"
@@ -27,12 +29,22 @@ namespace ccm::_internal::types
 {
 	using DoubleDouble = NumberPair<double>;
 
+	// Dekker's split needs the rounded product even when the compiler can contract across statements.
+	[[nodiscard]] constexpr double dekker_product(double a, double b)
+	{
+#if !defined(CCMATH_USE_FUSED_MULTIPLY_ADD) && (defined(__FMA__) || defined(__FMA4__) || defined(__AVX2__) || defined(__ARM_FEATURE_FMA) || defined(_M_ARM64))
+		if (!support::is_constant_evaluated())
+			return support::fp::rounding_barrier(a * b);
+#endif
+		return a * b;
+	}
+
 	// Veltkamp split. See Boldo on the exponent limits: https://doi.org/10.1007/11814771_6
 	constexpr DoubleDouble split(double a)
 	{
 		// Splitting constant = 2^ceil(prec(double)/2) + 1 = 2^27 + 1.
 		constexpr double C = 0x1.0p27 + 1.0;
-		const double t1	   = C * a;
+		const double t1	   = dekker_product(C, a);
 		const double t2	   = a - t1;
 		const double hi	   = t1 + t2;
 
@@ -45,7 +57,7 @@ namespace ccm::_internal::types
 	{
 		const DoubleDouble as = split(a);
 		const DoubleDouble bs = split(b);
-		const double hi		  = a * b;
+		const double hi		  = dekker_product(a, b);
 		const double t1		  = (as.hi * bs.hi) - hi;
 		const double t2		  = (as.hi * bs.lo) + t1;
 		const double t3		  = (as.lo * bs.hi) + t2;
@@ -198,15 +210,7 @@ namespace ccm::_internal::types
 			if constexpr (support::fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST)
 			{
 				const ExactFmaCtRoute route = exact_fma_ct_route(x, y, z);
-				if constexpr (builtin::has_constexpr_fma<double>)
-				{
-					if (route == ExactFmaCtRoute::in_range)
-					{
-						return support::fp::dispatch_fma_constexpr_builtin<double>::tonearest(x, y, z);
-					}
-				}
-
-				double result = 0.0;
+				double result				= 0.0;
 				if (exact_fma_ct_apply(route, x, y, z, result))
 				{
 					return result;
@@ -215,11 +219,35 @@ namespace ccm::_internal::types
 
 			return support::fp::generic_fma(x, y, z);
 		}
-#if CCM_HAS_BUILTIN(__builtin_fma)
-		return __builtin_fma(x, y, z);
-#elif defined(CCM_HAS_MSVC_FMA)
-		return builtin::fma_rt(x, y, z);
+#if defined(CCMATH_USE_FUSED_MULTIPLY_ADD) && !defined(CCM_CONFIG_DETERMINISTIC)
+		return support::fp::round_in_current_mode<rt::ScalarMath<double>::fmadd>(x, y, z);
 #else
+	#ifdef CCMATH_RUNTIME_FMA
+		// Hardware FMA can set inexact so only use it here if the flag is already set and masked.
+		constexpr unsigned inexact = _MM_MASK_INEXACT | _MM_EXCEPT_INEXACT;
+		if ((_mm_getcsr() & inexact) == inexact && support::fp::fma_internal::can_use_hardware_fma(x, y, z))
+		{
+			return support::fp::round_in_current_mode<rt::ScalarMath<double>::fmadd>(x, y, z);
+		}
+	#endif
+	#if defined(CCMATH_HAS_SCALAR_SSE2) && !defined(__FMA__) && !defined(__FMA4__) && !defined(__AVX2__)
+		// The intermediate products can also raise inexact.
+		if constexpr (!support::fp::has_excess_precision<double>)
+		{
+			constexpr unsigned check = _MM_EXCEPT_INEXACT | _MM_MASK_INEXACT;
+			if ((_mm_getcsr() & (check | _MM_ROUND_MASK)) == check)
+			{
+				const int ex = exact_fma_ct_exponent(x);
+				const int ey = exact_fma_ct_exponent(y);
+				const int ez = exact_fma_ct_exponent(z);
+
+				if (exact_fma_ct_product_in_range(ex, ey) && exact_fma_ct_addend_in_range(ez))
+				{
+					return fma_round_to_odd(x, y, z);
+				}
+			}
+		}
+	#endif
 		return support::fp::generic_fma(x, y, z);
 #endif
 	}
@@ -250,7 +278,7 @@ namespace ccm::_internal::types
 
 	constexpr DoubleDouble exact_mult(double a, double b)
 	{
-#ifdef CCMATH_TARGET_CPU_HAS_FMA
+#ifdef CCMATH_USE_FUSED_MULTIPLY_ADD
 		// GCC contracts the Veltkamp split into FMAs on these targets and breaks Dekker.
 		if (!support::is_constant_evaluated())
 		{

@@ -18,7 +18,6 @@
 
 #include "../../__internal/support/cmath_result.hpp"
 #include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__nextafter/builtin.hpp"
 #include "__nextafter/kernel.hpp"
 #include "__nextafter/policy.hpp"
 
@@ -46,16 +45,7 @@ namespace ccm
 			return _internal::rt::nextafter_rt(from, to);
 		}
 
-		const T reference = _internal::gen::nextafter_with_errno(from, to);
-		if constexpr (_internal::builtin::has_constexpr_nextafter<T>)
-		{
-			if (_internal::builtin::can_fold(reference, from, to))
-			{
-				return _internal::builtin::nextafter_ct(from, to);
-			}
-		}
-
-		return reference;
+		return _internal::gen::nextafter_with_errno(from, to);
 	}
 
 	/**

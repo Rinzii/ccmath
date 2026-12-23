@@ -17,10 +17,7 @@
 #pragma once
 
 #include "../../__internal/support/cmath_result.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__max/builtin.hpp"
 #include "__max/kernel.hpp"
-#include "__max/policy.hpp"
 
 #include <type_traits>
 
@@ -41,28 +38,7 @@ namespace ccm
 	template <typename T>
 	constexpr T max(T x, T y) noexcept
 	{
-		if constexpr (std::is_floating_point_v<T>)
-		{
-			if (!_internal::support::is_constant_evaluated())
-			{
-				return _internal::rt::fmax_rt(x, y);
-			}
-
-			const T reference = _internal::gen::max(x, y);
-			if constexpr (_internal::builtin::has_constexpr_fmax<T>)
-			{
-				if (_internal::builtin::can_fold(reference, x, y))
-				{
-					return _internal::builtin::fmax_ct(x, y);
-				}
-			}
-
-			return reference;
-		}
-		else
-		{
-			return _internal::gen::max(x, y);
-		}
+		return _internal::gen::max(x, y);
 	}
 
 	/**

@@ -49,4 +49,6 @@ jobs:
           sphinx-build -W -b html tools/sphinx out/sphinx-html
 
       - name: Check local links and compile C++17 examples
-        run: python tools/check_documentation.py out/sphinx-html
+        run: |
+          python tests/independence/check.py --source-only --public-index out/doxygen-xml/index.xml
+          python tools/check_documentation.py out/sphinx-html

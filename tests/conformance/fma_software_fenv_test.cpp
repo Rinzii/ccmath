@@ -16,14 +16,9 @@
 #include <ccmath/__internal/support/fp/fma.hpp>
 #include <ccmath/ccmath.hpp>
 
+#include <cerrno>
 #include <cmath>
 #include <limits>
-
-#if defined(_MSC_VER) && !defined(__clang__)
-	#define CCMATH_SKIP_MSVC_FENV_EXCEPTIONS() GTEST_SKIP() << "fenv exception flags are not reliable under MSVC"
-#else
-	#define CCMATH_SKIP_MSVC_FENV_EXCEPTIONS() static_cast<void>(0)
-#endif
 
 namespace
 {
@@ -38,8 +33,6 @@ namespace
 
 TEST(CcmathSoftwareFmaFenvTests, InvalidFlagsMatchStd)
 {
-	CCMATH_SKIP_MSVC_FENV_EXCEPTIONS();
-
 	ccm::test::ExpectFenvFlagsMatchStd(
 		[]
 		{
@@ -63,44 +56,53 @@ TEST(CcmathSoftwareFmaFenvTests, InvalidFlagsMatchStd)
 		FE_INVALID);
 }
 
-TEST(CcmathSoftwareFmaFenvTests, InvalidFlagWithQuietNanAddendMatchesStd)
+namespace
 {
-	CCMATH_SKIP_MSVC_FENV_EXCEPTIONS();
+	template <typename T>
+	void check_quiet_nan_addend()
+	{
+		using namespace ccm::_internal::support::fenv;
+		constexpr bool signal = (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0;
+		constexpr bool report = (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrno)) != 0;
 
-	// IEEE-754: 0*inf (or inf*0) is an invalid operation even when the addend is a quiet NaN.
-	// The software fma path must signal FE_INVALID here, matching std::fma and the native fma.
-	const float inf_f  = std::numeric_limits<float>::infinity();
-	const float nan_f  = std::numeric_limits<float>::quiet_NaN();
-	const double inf_d = std::numeric_limits<double>::infinity();
-	const double nan_d = std::numeric_limits<double>::quiet_NaN();
+		ccm::test::ScopedFenvEnvironment env;
+		ASSERT_TRUE(env.active());
+		const T inf		  = std::numeric_limits<T>::infinity();
+		const T nan		  = std::numeric_limits<T>::quiet_NaN();
+		const auto verify = [&](T x, T y, bool invalid, bool software)
+		{
+			ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+			const int saved = errno;
+			errno			= 0;
+			const T result	= software ? ccm::_internal::support::fp::public_fma<T>(runtime_value(x), runtime_value(y), runtime_value(nan))
+									   : ccm::fma(runtime_value(x), runtime_value(y), runtime_value(nan));
+			const int error = errno;
+			errno			= saved;
+			const int flags = ccm::test::CurrentFenvExceptions();
+			EXPECT_TRUE(std::isnan(result));
+			EXPECT_EQ(flags & FE_INVALID, invalid && signal ? FE_INVALID : 0);
+			EXPECT_EQ(error, invalid && report ? EDOM : 0);
+		};
+		for (bool software : {false, true})
+		{
+			verify(T{0}, inf, true, software);
+			verify(inf, T{0}, true, software);
+			verify(T{1}, inf, false, software);
+			verify(T{0}, T{1}, false, software);
+		}
+	}
+} // namespace
 
-	ccm::test::ExpectFenvFlagsMatchStd(
-		[&]
-		{
-			consume(ccm::_internal::support::fp::public_fma<float>(runtime_value(0.0F), runtime_value(inf_f), runtime_value(nan_f)));
-		},
-		[&]
-		{
-			consume(std::fmaf(runtime_value(0.0F), runtime_value(inf_f), runtime_value(nan_f)));
-		},
-		FE_INVALID);
-
-	ccm::test::ExpectFenvFlagsMatchStd(
-		[&]
-		{
-			consume(ccm::_internal::support::fp::public_fma<double>(runtime_value(inf_d), runtime_value(0.0), runtime_value(nan_d)));
-		},
-		[&]
-		{
-			consume(std::fma(runtime_value(inf_d), runtime_value(0.0), runtime_value(nan_d)));
-		},
-		FE_INVALID);
+TEST(CcmathSoftwareFmaFenvTests, InvalidFlagWithQuietNanAddend)
+{
+	// The native invalid-product result can depend on CPU dispatch.
+	check_quiet_nan_addend<float>();
+	check_quiet_nan_addend<double>();
+	check_quiet_nan_addend<long double>();
 }
 
 TEST(CcmathSoftwareFmaFenvTests, RangeFlagsMatchStdAllModes)
 {
-	CCMATH_SKIP_MSVC_FENV_EXCEPTIONS();
-
 	ccm::test::ForEachRoundingModeOrSkip(
 		[&](int mode)
 		{
@@ -155,8 +157,6 @@ TEST(CcmathSoftwareFmaFenvTests, RangeFlagsMatchStdAllModes)
 
 TEST(CcmathSoftwareFmaFenvTests, InexactFlagsMatchStdAllModes)
 {
-	CCMATH_SKIP_MSVC_FENV_EXCEPTIONS();
-
 	ccm::test::ForEachRoundingModeOrSkip(
 		[&](int mode)
 		{
@@ -186,5 +186,3 @@ TEST(CcmathSoftwareFmaFenvTests, InexactFlagsMatchStdAllModes)
 				FE_INEXACT);
 		});
 }
-
-#undef CCMATH_SKIP_MSVC_FENV_EXCEPTIONS

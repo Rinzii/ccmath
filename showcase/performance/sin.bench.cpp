@@ -1,46 +1,28 @@
 #include "backends/libm_backend.hpp"
 #include "bench/bench_common.hpp"
 
-#include <benchmark/benchmark.h>
+#include <ccmath/math/trig/sin.hpp>
+#if defined(CCMATH_SHOWCASE_HAS_GCEM)
+	#include <gcem.hpp>
+#endif
 
 namespace
 {
-	using ccm::bench::external::Provider;
-	using ccm::showcase::backends::register_libm;
-
-	const auto * const glibc_libm = register_libm(Provider::glibc_libm, "sin");
-	const auto * const llvm_libc  = register_libm(Provider::llvm_libc, "sin");
-
-	static void BM_sin_ccmath_public(benchmark::State & state)
-	{
-		ccm::showcase::bench::register_random_doubles(state, ccm::showcase::backends::ccmath_sin_public::eval);
-	}
-
-	static void BM_sin_ccmath_generic(benchmark::State & state)
-	{
-		ccm::showcase::bench::register_random_doubles(state, ccm::showcase::backends::ccmath_sin_generic_gen::eval);
-	}
-
-	static void BM_sin_ccmath_rt(benchmark::State & state)
-	{
-		ccm::showcase::bench::register_random_doubles(state, ccm::showcase::backends::ccmath_sin_runtime_rt::eval);
-	}
-
-	// TODO: re-enable once the SSE2 and NEON layer exists.
-	/*
-	static void BM_sin_ccmath_simd(benchmark::State & state)
-	{
-		ccm::showcase::bench::register_random_doubles(state, ccm::showcase::backends::ccmath_sin_runtime_simd::eval);
-	}
-	*/
+	using namespace ccm::showcase;
+	const auto * const ccmath_public = compare("sin/ccmath/public_default",
+											   [](double x)
+											   {
+												   return ccm::sin(x);
+											   });
+#if defined(CCMATH_SHOWCASE_HAS_GCEM)
+	const auto * const gcem_public = compare("sin/gcem",
+											 [](double x)
+											 {
+												 return gcem::sin(x);
+											 });
+#endif
+	const auto * const glibc_libm = compare_library("sin/glibc_libm", "libm.so.6", "sin");
+	const auto * const llvm_libc  = compare_library("sin/llvm_libc", llvm_library, "ccm_llvm_sin");
 } // namespace
-
-BENCHMARK(BM_sin_ccmath_public)->Name("sin/ccmath/public_default")->RangeMultiplier(2)->Range(8, 8 << 10)->Complexity();
-BENCHMARK(BM_sin_ccmath_generic)->Name("sin/ccmath/generic_gen")->RangeMultiplier(2)->Range(8, 8 << 10)->Complexity();
-BENCHMARK(BM_sin_ccmath_rt)->Name("sin/ccmath/runtime_rt")->RangeMultiplier(2)->Range(8, 8 << 10)->Complexity();
-// TODO: re-enable once the SSE2 and NEON layer exists.
-/*
-BENCHMARK(BM_sin_ccmath_simd)->Name("sin/ccmath/runtime_simd")->RangeMultiplier(2)->Range(8, 8 << 10)->Complexity();
-*/
 
 BENCHMARK_MAIN();

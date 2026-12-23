@@ -6,7 +6,9 @@ If you're [testing a change to a math function](../../CONTRIBUTING.md#testing-ma
 - For exceptional inputs and long double behavior, use MPFR (-DCCMATH_ENABLE_MPFR_TESTS=ON).
 - For regular finite inputs in all four IEEE rounding modes, use CORE-MATH (-DCCMATH_ENABLE_COREMATH_TESTS=ON).
 
-For either option, make sure pkg-config can find GMP and MPFR. CMake can fetch CORE-MATH if you don't have it installed.
+For either option, make sure pkg-config can find GMP and MPFR. Both suites use CORE-MATH as an independent reference for binary32 and binary64 transcendental functions, including in directed rounding modes. CMake fetches the pinned revision if you don't have it installed.
+
+On Windows with MSVC, install the Visual Studio C++ Clang tools or point `CCMATH_COREMATH_ROOT` at a prebuilt installation with `include/crmath.h` and `lib/coremath_oracle.lib`. Only the fetched CORE-MATH C sources use clang-cl. The test executables still use MSVC.
 
 ## Running the tests
 

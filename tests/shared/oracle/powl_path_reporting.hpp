@@ -29,8 +29,7 @@ namespace ccm::test::oracle
 		Ld80GeneralFinite,
 		Ld80ReducedPrecisionFallback,
 		Ld80Unsupported,
-		Ld128ReducedPrecisionFallback,
-		Ld128Unsupported,
+		Ld128Native,
 		UnknownReducedPrecisionFallback,
 		UnknownUnsupported,
 	};
@@ -39,15 +38,14 @@ namespace ccm::test::oracle
 	{
 		switch (path)
 		{
+		case PowlImplementationPath::Ld128Native:
 		case PowlImplementationPath::Ld64DoubleAlias:
 		case PowlImplementationPath::Ld80SpecialCase:
 		case PowlImplementationPath::Ld80BoundedInteger:
 		case PowlImplementationPath::Ld80GeneralFinite				: return false;
 		case PowlImplementationPath::Ld80ReducedPrecisionFallback	:
-		case PowlImplementationPath::Ld128ReducedPrecisionFallback	:
 		case PowlImplementationPath::UnknownReducedPrecisionFallback: return true;
 		case PowlImplementationPath::Ld80Unsupported				:
-		case PowlImplementationPath::Ld128Unsupported				:
 		case PowlImplementationPath::UnknownUnsupported				: return false;
 		}
 		return false;
@@ -57,6 +55,7 @@ namespace ccm::test::oracle
 	{
 		switch (path)
 		{
+		case PowlImplementationPath::Ld128Native:
 		case PowlImplementationPath::Ld64DoubleAlias:
 		case PowlImplementationPath::Ld80SpecialCase:
 		case PowlImplementationPath::Ld80BoundedInteger:
@@ -70,13 +69,12 @@ namespace ccm::test::oracle
 		switch (path)
 		{
 		case PowlImplementationPath::Ld64DoubleAlias				: return "ld64_double_alias";
+		case PowlImplementationPath::Ld128Native					: return "ld128_native";
 		case PowlImplementationPath::Ld80SpecialCase				: return "ld80_special_case";
 		case PowlImplementationPath::Ld80BoundedInteger				: return "ld80_bounded_integer";
 		case PowlImplementationPath::Ld80GeneralFinite				: return "ld80_general_finite";
 		case PowlImplementationPath::Ld80ReducedPrecisionFallback	: return "ld80_reduced_precision_fallback";
 		case PowlImplementationPath::Ld80Unsupported				: return "ld80_unsupported";
-		case PowlImplementationPath::Ld128ReducedPrecisionFallback	: return "ld128_reduced_precision_fallback";
-		case PowlImplementationPath::Ld128Unsupported				: return "ld128_unsupported";
 		case PowlImplementationPath::UnknownReducedPrecisionFallback: return "unknown_reduced_precision_fallback";
 		case PowlImplementationPath::UnknownUnsupported				: return "unknown_unsupported";
 		}
@@ -153,11 +151,9 @@ namespace ccm::test::oracle
 	{
 		switch (_internal::config::detect_long_double_format())
 		{
-		case _internal::config::LongDoubleFormat::eDouble	  : return PowlImplementationPath::Ld64DoubleAlias;
-		case _internal::config::LongDoubleFormat::eX87Extended: return powl_path_detail::classify_ld80_path(base, exp);
-		case _internal::config::LongDoubleFormat::eIEEEBinary128:
-			return _internal::config::reduced_precision_powl_fallback_enabled() ? PowlImplementationPath::Ld128ReducedPrecisionFallback
-																				: PowlImplementationPath::Ld128Unsupported;
+		case _internal::config::LongDoubleFormat::eDouble		: return PowlImplementationPath::Ld64DoubleAlias;
+		case _internal::config::LongDoubleFormat::eX87Extended	: return powl_path_detail::classify_ld80_path(base, exp);
+		case _internal::config::LongDoubleFormat::eIEEEBinary128: return PowlImplementationPath::Ld128Native;
 		case _internal::config::LongDoubleFormat::eUnknown:
 			return _internal::config::reduced_precision_powl_fallback_enabled() ? PowlImplementationPath::UnknownReducedPrecisionFallback
 																				: PowlImplementationPath::UnknownUnsupported;

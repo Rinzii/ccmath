@@ -13,5 +13,12 @@ python3 showcase/tools/showcase.py
 
 The script writes summary.json and the individual reports to showcase/reports/.
 
-When comparing runtimes, check [which implementation each test calls](common/ccmath_paths.hpp) on your target.
-For example, runtime_rt and runtime_simd can call the same implementation of sqrt.
+The showcase calls the public `ccm::sqrt` and `ccm::sin` overloads.
+Both the runtime and constant-expression compile probes include the public
+function headers. All comparison libraries are development dependencies.
+
+The accuracy executable checks each result against MPFR. It also requires
+independent agreement with Berkeley SoftFloat for square root and CORE-MATH
+for sine. To check just CCMath, run `showcase_accuracy --function=sin --backend=ccmath`
+and repeat with `--function=sqrt`. The runtime benchmarks use the same
+seed for all competitors and report a missing external library as unavailable.

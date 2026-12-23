@@ -137,24 +137,17 @@ namespace ccm::_internal::impl
 
 		if (CCM_UNLIKELY(x <= 0x1p-53 && x >= -0x1p-53))
 		{
-			if (support::is_constant_evaluated() && xbits.abs().get_val() <= 0x1p-1024)
+			// Avoid dividing by x when 1/|x| would overflow.
+			if (xbits.abs().uintval() <= fp_bits(0x1p-1024).uintval())
 			{
-				return support::fp::constant_overflow<double>(xbits.sign());
+				return support::fp::overflow_result<double>(xbits.sign());
 			}
 
-			const double d = ((data::k_tiny_a - data::k_tiny_b * x) * x) - data::k_tiny_c;
-			const double f = (1.0 / x) + d;
-			if (CCM_UNLIKELY(fp_bits(f).is_inf()))
-			{
-				support::fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
-				support::fenv::set_errno_if_required(ERANGE);
-			}
-			else
-			{
-				support::fenv::raise_except_if_required(CCM_FE_INEXACT);
-			}
-
-			return f;
+			// The linear term is negligible here and can underflow.
+			const double d =
+				xbits.abs().uintval() < fp_bits(0x1p-100).uintval() ? -data::k_tiny_c : ((data::k_tiny_a - data::k_tiny_b * x) * x) - data::k_tiny_c;
+			support::fenv::raise_except_if_required(CCM_FE_INEXACT);
+			return (1.0 / x) + d;
 		}
 
 		if (CCM_UNLIKELY(x >= 0x1.573fae561f648p7))

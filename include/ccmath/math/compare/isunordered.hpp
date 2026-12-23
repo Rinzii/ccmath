@@ -36,7 +36,7 @@ namespace ccm
 	 * \return true if x or y is a NaN, false otherwise.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	constexpr bool isunordered(T x, T y) noexcept
+	CCM_ALWAYS_INLINE constexpr bool isunordered(T x, T y) noexcept
 	{
 		return _internal::gen::isunordered_gen(x, y);
 	}
@@ -66,7 +66,7 @@ namespace ccm
 	constexpr auto isunordered(T x, U y) noexcept -> _internal::support::enable_if_arithmetic_t<bool, T, U>
 	{
 		using shared_type = _internal::support::cmath_result_t<T, U>;
-		return ccm::isunordered(static_cast<shared_type>(x), static_cast<shared_type>(y));
+		return ccm::isunordered(_internal::support::cmath_promote<shared_type>(x), _internal::support::cmath_promote<shared_type>(y));
 	}
 
 	/**

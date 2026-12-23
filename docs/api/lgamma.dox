@@ -48,6 +48,6 @@
 
 /**
  * \fn long double ccm::lgammal(long double num)
- * Constant evaluation and the generic runtime implementation convert the argument to double. On wider formats a value near a negative integer can round to a pole.
+ * The pole check uses the original argument. Extended formats retain the correction to the recurrence near zeros of the logarithm.
  * \see \ref ccm_lgamma_special_values "Special values and errors".
  */

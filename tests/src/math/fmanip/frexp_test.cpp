@@ -91,3 +91,35 @@ TEST(CcmathFmanipTests, FrexpSubnormal)
 	ccm::test::ExpectSameAsStd(ccm::frexp(x, exp), std::frexp(x, &std_exp));
 	EXPECT_EQ(exp, std_exp);
 }
+
+TEST(CcmathFmanipTests, SubnormalExponentAndFraction)
+{
+	const auto check = [](auto one)
+	{
+		using T				 = decltype(one);
+		using Limits		 = std::numeric_limits<T>;
+		constexpr int lowest = Limits::min_exponent - Limits::digits;
+		// Check the first and last subnormal with each leading-bit position.
+		for (int exponent = lowest; exponent < Limits::min_exponent - 1; ++exponent)
+		{
+			const T first = std::ldexp(one, exponent);
+			const T last  = std::nextafter(first + first, T{0});
+			for (const T value : {first, -first, last, -last})
+			{
+				volatile T input = value;
+				int exp{};
+				int reference_exp{};
+				const T reference = std::frexp(value, &reference_exp);
+				EXPECT_EQ(ccm::frexp(input, exp), reference);
+				EXPECT_EQ(exp, reference_exp);
+				EXPECT_EQ(exp, exponent + 1);
+				EXPECT_EQ(ccm::ilogb(input), exponent);
+				EXPECT_EQ(ccm::logb(input), static_cast<T>(exponent));
+			}
+		}
+	};
+
+	check(1.0F);
+	check(1.0);
+	check(1.0L);
+}

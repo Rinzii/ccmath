@@ -12,9 +12,17 @@
 
 #pragma once
 
+#include "../config/arch/targets/x86.hpp"
+#include "../config/compiler/msvc.hpp"
+#include "../config/freestanding.hpp"
 #include "../predef/has_builtin.hpp" // IWYU pragma: keep
 #include "bit_cast.hpp"				 // IWYU pragma: export
+#include "is_constant_evaluated.hpp"
 #include "type_traits.hpp"
+
+#if defined(CCMATH_COMPILER_MSVC) && defined(CCM_TARGET_ARCH_X86_64) && !defined(CCM_CONFIG_FREESTANDING)
+	#include <intrin.h>
+#endif
 
 #include <climits>
 #include <limits>
@@ -92,6 +100,18 @@ namespace ccm::_internal::support
 			return digits;
 		}
 
+#if defined(CCMATH_COMPILER_MSVC) && defined(CCM_TARGET_ARCH_X86_64) && !defined(CCM_CONFIG_FREESTANDING)
+		if constexpr (digits <= 64)
+		{
+			if (!is_constant_evaluated())
+			{
+				unsigned long index{};
+				_BitScanForward64(&index, static_cast<unsigned long long>(value));
+				return static_cast<int>(index);
+			}
+		}
+#endif
+
 #if CCM_HAS_BUILTIN(__builtin_ctz)
 		if constexpr (digits <= std::numeric_limits<unsigned>::digits)
 		{
@@ -143,6 +163,18 @@ namespace ccm::_internal::support
 		{
 			return digits;
 		}
+
+#if defined(CCMATH_COMPILER_MSVC) && defined(CCM_TARGET_ARCH_X86_64) && !defined(CCM_CONFIG_FREESTANDING)
+		if constexpr (digits <= 64)
+		{
+			if (!is_constant_evaluated())
+			{
+				unsigned long index{};
+				_BitScanReverse64(&index, static_cast<unsigned long long>(value));
+				return digits - 1 - static_cast<int>(index);
+			}
+		}
+#endif
 
 #if CCM_HAS_BUILTIN(__builtin_clz)
 		if constexpr (digits <= std::numeric_limits<unsigned>::digits)

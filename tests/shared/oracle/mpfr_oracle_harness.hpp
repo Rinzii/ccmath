@@ -242,7 +242,7 @@ namespace ccm::test::oracle
 		std::string compiler;
 		std::string platform;
 		std::string fma_enabled;
-		std::string builtin_available;
+		std::string implementation;
 		std::string configuration_name;
 		std::string optimization_mode;
 		std::uint64_t seed = 0;
@@ -305,7 +305,7 @@ namespace ccm::test::oracle
 			compiler_id(),
 			platform_id(),
 			fma_status(),
-			fma_builtin_status<T>(),
+			fma_implementation_name<T>(),
 			fma_configuration_name(),
 			optimization_mode(),
 			seed,

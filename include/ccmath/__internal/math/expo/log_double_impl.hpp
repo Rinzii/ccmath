@@ -133,11 +133,6 @@ namespace ccm::_internal
 		}
 	} // namespace impl
 
-	constexpr double log_double(double num) noexcept
-	{
-		return impl::log_double_impl(num);
-	}
-
 } // namespace ccm::_internal
 
 /// \endcond

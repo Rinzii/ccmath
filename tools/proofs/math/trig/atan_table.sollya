@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Fitting only positive arguments at the origin avoids a singular Remez system for the odd polynomial.
+prec=300!;
+display=hexadecimal!;
+dieonerrormode=on!;
+verbosity=0!;
+procedure make(n,d,depth) {
+  print("START",n,d,depth);
+  ph=round(pi/2,41,RN);
+  print("PI",ph,round(pi/2-ph,D,RN));
+  for i from 0 to n*depth do {
+    e=floor(i/n);
+    c=2^e*(1+i/n-e)-1;
+    w=2^e/(2*n)+1b-47;
+    if(c<=5/16) then {
+        l=1; a=c;
+    } else {
+        l=0; a=round(4+atan(c),43,RN)-4;
+    };
+    f=atan(c+x)-atan(c)-l*x;
+    if(i==0) then {
+        p=fpminimax(f,[|1,3,5,7|],[|D...|],[1b-40;w],absolute);
+    } else {
+        p=fpminimax(f,[|1,...,d|],[|D...|],[-w;w],absolute);
+    };
+    print("ROW",a-l*c,round(atan(c)-a,D,RN));
+    for j from 1 to d do print("VALUE",coeff(p,j));
+    print("EDGE",c,l);
+  };
+};
+make(64,7,3);
+quit;

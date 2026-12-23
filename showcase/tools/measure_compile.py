@@ -25,24 +25,6 @@ SHOWCASE = ROOT / "showcase"
 CONFIG = json.loads((SHOWCASE / "config" / "functions.json").read_text())
 TEMPLATE = (SHOWCASE / "common" / "compile" / "probe_template.cpp.in").read_text()
 
-CCMATH_PATHS = {
-    "sqrt": [
-        ("ccmath/public_default", "constexpr", '#include "ccmath/math/power/sqrt.hpp"', "ccm::sqrt({x})"),
-        ("ccmath/generic_gen", "constexpr", '#include "ccmath/math/power/__sqrt/kernel.hpp"', "ccm::_internal::gen::sqrt_gen<double>({x})"),
-        ("ccmath/runtime_rt", "runtime", '#include "ccmath/math/power/__sqrt/policy.hpp"', "ccm::_internal::rt::sqrt_rt<double>({x})"),
-        # TODO: add the runtime_simd row back once the SSE2 and NEON layer exists.
-    ],
-    "sin": [
-        ("ccmath/public_default", "constexpr", '#include "ccmath/math/trig/sin.hpp"', "ccm::sin({x})"),
-        ("ccmath/generic_gen", "constexpr", '#include "ccmath/math/trig/__sin/kernel.hpp"', "ccm::_internal::gen::sin_gen({x})"),
-        ("ccmath/runtime_rt", "runtime", '#include "ccmath/math/trig/__sin/policy.hpp"', "ccm::_internal::rt::sin_rt({x})"),
-    ],
-}
-
-GCEM_BACKENDS = {
-    "sqrt": ('gcem', 'constexpr', '#include "gcem.hpp"', "gcem::sqrt({x})"),
-    "sin": ('gcem', 'constexpr', '#include "gcem.hpp"', "gcem::sin({x})"),
-}
 CONSTANT_BASELINE = "ccmath/public_default"
 
 
@@ -116,11 +98,18 @@ def compile_probe(src: Path, obj: Path, include_dirs: list[Path]) -> dict:
 
 def run(function: str, out_dir: Path, gcem_include: Path | None) -> list[dict]:
     inputs = CONFIG[function]["compile_probe_inputs"]
-    include_dirs = [ROOT / "include", ROOT / "showcase" / "common"]
-    backends = CCMATH_PATHS[function]
+    include_dirs = [ROOT / "include"]
+    public = CONFIG[function]["ccmath"]
+    header = f'#include <{public["include"]}>'
+    expression = public["expr"]
+    backends = [
+        (CONSTANT_BASELINE, "constexpr", header, expression),
+        ("ccmath/public_runtime", "runtime", header, expression),
+    ]
     if gcem_include is not None:
         include_dirs.append(gcem_include)
-        backends = [*backends, GCEM_BACKENDS[function]]
+        gcem = CONFIG[function]["gcem"]
+        backends.append(("gcem", "constexpr", f'#include <{gcem["include"]}>', gcem["expr"]))
 
     out_dir.mkdir(parents=True, exist_ok=True)
 

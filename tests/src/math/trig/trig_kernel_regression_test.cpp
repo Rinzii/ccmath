@@ -8,12 +8,9 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
-// Regression coverage for the generic trig kernels (the path used for constexpr and the
-// non-builtin runtime). Pins the defects fixed in the trig overhaul: the large-argument
-// reduction collapse, the float-grade double kernel, the sign of a signed zero, the asin
-// tiny-|x| cubic sign, and the float atan accuracy. Goldens are MPFR correctly-rounded values,
-// the accuracy contract is 4 ULP.
+// The hexadecimal references come from MPFR.
 
+#include "ccmath/__internal/math/trig/atan_impl.hpp"
 #include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
 #include "ccmath/__internal/math/trig/sincos_double_impl.hpp"
 #include "ccmath/__internal/support/bit_cast.hpp"
@@ -24,6 +21,8 @@
 #include "ccmath/math/trig/__cos/kernel.hpp"
 #include "ccmath/math/trig/__sin/kernel.hpp"
 #include "ccmath/math/trig/__tan/kernel.hpp"
+#include "ccmath/math/trig/acos.hpp"
+#include "ccmath/math/trig/atan2.hpp"
 #include "utils/fenv_fixture.hpp"
 #include "utils/ulp_distance.hpp"
 
@@ -77,17 +76,18 @@ namespace
 	}
 } // namespace
 
-TEST(CcmathTrigKernelRegression, PairedPolynomialsMatchScalarHorner)
+TEST(CcmathTrigKernelRegression, PairedPolynomialsMatchScalarEvaluation)
 {
 	using ccm::_internal::impl::sincos_double_detail::polynomials;
+	using ccm::_internal::sincos_double_data::POLY;
 	namespace simd = ccm::_internal::simd;
 	using Scalar   = simd::Pack<simd::Scalar<double>>;
 
-	for (const double input : {0.0, 0x1p-78, 0x1.4p-14, 0x1.7p-9, 0x1.18p-6, 0x1.3bd3cc9be45dep-5})
+	for (const double input : {0.0, 0x1p-78, 0x1.4p-14, 0x1.3bd3cc9be45dep-9, 0x1.7p-9, 0x1.18p-6, 0x1.3bd3cc9be45dep-5})
 	{
 		volatile double y_sq = input;
-		const auto scalar	 = polynomials<Scalar>(y_sq);
-		const auto native	 = polynomials(y_sq);
+		const auto scalar	 = polynomials<Scalar>(y_sq, POLY);
+		const auto native	 = polynomials(y_sq, POLY);
 		EXPECT_EQ(d_bits(native.sine), d_bits(scalar.sine));
 		EXPECT_EQ(d_bits(native.cosine), d_bits(scalar.cosine));
 	}
@@ -313,19 +313,21 @@ TEST(CcmathTrigKernelRegression, TangentSpecialValues)
 
 TEST(CcmathTrigKernelRegression, DoubleWithinContract)
 {
+	volatile std::uint64_t input[]{0x3ff8000000000000ULL, 0x4170000000000000ULL, 0x430c6bf526340000ULL, 0x7feffffc57ca82aeULL, 0x419d6f3454000000ULL};
 	// {arg_bits, golden_bits} from MPFR. sin(1.5) was float-grade. The large args collapsed.
-	EXPECT_LE(d_ulp(ccm::_internal::gen::sin_gen<double>(d_from(0x3ff8000000000000ULL)), d_from(0x3fefeb7a9b2c6d8bULL)), 4); // sin(1.5)
-	EXPECT_LE(d_ulp(ccm::_internal::gen::sin_gen<double>(d_from(0x4170000000000000ULL)), d_from(0xbfe8f22f8433d6eeULL)), 4); // sin(2^24)
-	EXPECT_LE(d_ulp(ccm::_internal::gen::sin_gen<double>(d_from(0x430c6bf526340000ULL)), d_from(0x3feb76f88136cebaULL)), 4); // sin(1e15)
-	EXPECT_LE(d_ulp(ccm::_internal::gen::sin_gen<double>(d_from(0x7feffffc57ca82aeULL)), d_from(0x3febee37b4bf8bb2ULL)), 4); // sin(~1.8e308)
-	EXPECT_LE(d_ulp(ccm::_internal::gen::cos_gen<double>(d_from(0x419d6f3454000000ULL)), d_from(0x3fc1f4077c91589fULL)), 4); // cos(123456789)
+	EXPECT_LE(d_ulp(ccm::_internal::gen::sin_gen<double>(d_from(input[0])), d_from(0x3fefeb7a9b2c6d8bULL)), 4); // sin(1.5)
+	EXPECT_LE(d_ulp(ccm::_internal::gen::sin_gen<double>(d_from(input[1])), d_from(0xbfe8f22f8433d6eeULL)), 4); // sin(2^24)
+	EXPECT_LE(d_ulp(ccm::_internal::gen::sin_gen<double>(d_from(input[2])), d_from(0x3feb76f88136cebaULL)), 4); // sin(1e15)
+	EXPECT_LE(d_ulp(ccm::_internal::gen::sin_gen<double>(d_from(input[3])), d_from(0x3febee37b4bf8bb2ULL)), 4); // sin(~1.8e308)
+	EXPECT_LE(d_ulp(ccm::_internal::gen::cos_gen<double>(d_from(input[4])), d_from(0x3fc1f4077c91589fULL)), 4); // cos(123456789)
 }
 
 TEST(CcmathTrigKernelRegression, FloatWithinContract)
 {
-	EXPECT_LE(f_ulp(ccm::_internal::gen::sin_gen<float>(f_from(0x4b800000U)), f_from(0xbf47917cU)), 4);	   // sin(2^24)
-	EXPECT_LE(f_ulp(ccm::_internal::gen::cos_gen<float>(f_from(0x60ad78ecU)), f_from(0x3f411723U)), 4);	   // cos(1e20)
-	EXPECT_LE(f_ulp(ccm::_internal::gen::sin_gen<float>(f_from(0x494cccc6U)), f_from(0xbf7cc946U)), 4);	   // sin(838860.4)
+	volatile std::uint32_t input[]{0x4b800000U, 0x60ad78ecU, 0x494cccc6U};
+	EXPECT_LE(f_ulp(ccm::_internal::gen::sin_gen<float>(f_from(input[0])), f_from(0xbf47917cU)), 4);	   // sin(2^24)
+	EXPECT_LE(f_ulp(ccm::_internal::gen::cos_gen<float>(f_from(input[1])), f_from(0x3f411723U)), 4);	   // cos(1e20)
+	EXPECT_LE(f_ulp(ccm::_internal::gen::sin_gen<float>(f_from(input[2])), f_from(0xbf7cc946U)), 4);	   // sin(838860.4)
 	EXPECT_LE(f_ulp(ccm::_internal::impl::atan_impl<float>(f_from(0x3f210625U)), f_from(0x3f0fbc89U)), 4); // atan(0.629)
 }
 
@@ -346,4 +348,22 @@ TEST(CcmathTrigKernelRegression, SignOfZero)
 	EXPECT_EQ(d_bits(ccm::_internal::gen::tan_gen<double>(-0.0)), 0x8000000000000000ULL); // tan(-0) = -0
 	EXPECT_EQ(f_bits(ccm::_internal::gen::sin_gen<float>(-0.0F)), 0x80000000U);
 	EXPECT_EQ(ccm::_internal::gen::cos_gen<float>(-0.0F), 1.0F);
+}
+
+TEST(CcmathTrigKernelRegression, ExactEndpointAndExtremeRatios)
+{
+	ccm::test::ForEachRoundingMode(
+		[](int)
+		{
+			volatile long double one = 1.0L;
+			const auto result		 = ccm::acos(one);
+			EXPECT_EQ(result, 0.0L);
+			EXPECT_FALSE(ccm::_internal::support::fp::FPBits<long double>(result).is_neg());
+			volatile double big	 = std::numeric_limits<double>::max();
+			volatile double tiny = std::numeric_limits<double>::min();
+			std::feclearexcept(FE_ALL_EXCEPT);
+			EXPECT_EQ(ccm::atan2(big, tiny), ccm::numbers::pi_v<double> / 2);
+			EXPECT_EQ(ccm::atan2(tiny, -big), ccm::numbers::pi_v<double>);
+			EXPECT_EQ(std::fetestexcept(FE_OVERFLOW | FE_UNDERFLOW | FE_INVALID), 0);
+		});
 }

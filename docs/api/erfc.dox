@@ -1,0 +1,39 @@
+/**
+ * \fn T ccm::erfc(T x)
+ * This is the complement of the error function. For large positive arguments, direct evaluation retains small values even after the error function rounds to 1.
+ *
+ * \anchor ccm_erfc_special_values
+ * \par Special values
+ * Either signed zero gives 1. Positive infinity gives +0 and negative infinity gives 2. A quiet NaN gives NaN.
+ *
+ * \par Error handling
+ * Large positive finite arguments can give a result that underflows. Range reporting follows the build settings.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/misc/erfc.hpp>
+ * #include <iostream>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::erfc(0) == 1.0);
+ *     std::cout << ccm::erfc(8.0) << '\n';
+ * }
+ * \endcode
+ * \see ccm::erf
+ */
+
+/**
+ * \fn double ccm::erfc(Integer x)
+ * \see \ref ccm_erfc_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::erfcf(float x)
+ * \see \ref ccm_erfc_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::erfcl(long double x)
+ * \see \ref ccm_erfc_special_values "Special values and errors".
+ */

@@ -53,16 +53,19 @@ jobs:
   baseline:
     needs: scope
     if: needs.scope.outputs.native == 'true'
-    name: C++17 compile (${{ matrix.compiler }})
+    name: C++17 compile (${{ matrix.compiler }}, ${{ matrix.arch }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {runner: ubuntu-24.04, compiler: g++-14}
-          - {runner: ubuntu-24.04, compiler: clang++-18}
-          - {runner: windows-2022, compiler: cl}
+          - {runner: ubuntu-24.04, compiler: g++-14, arch: x64}
+          - {runner: ubuntu-24.04, compiler: clang++-18, arch: x64}
+          - {runner: ubuntu-24.04-arm, compiler: g++-14, arch: arm64}
+          - {runner: windows-2022, compiler: cl, arch: x64}
+          - {runner: windows-2022, compiler: cl, arch: x86}
+          - {runner: windows-2022, compiler: clang-cl, arch: x64}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -71,13 +74,37 @@ jobs:
       - if: runner.os == 'Linux'
         env:
           CXX: ${{ matrix.compiler }}
-        run: '"$CXX" -std=c++17 -Iinclude -c .github/ci/builtin_bit_cast_floor.cpp'
+        run: |
+          "$CXX" -std=c++17 -Iinclude -c .github/ci/builtin_bit_cast_floor.cpp
+          python3 tests/independence/check.py --minimal-link --all-headers --profile default enable_runtime_cpu_detection freestanding deterministic debug disable_errno disable_fenv disable_inline_asm disable_runtime_simd disable_runtime_builtin_fma
+          if [[ $(uname -m) == x86_64 ]]; then
+            python3 tests/independence/target/run.py
+            python3 tests/independence/check.py --profile default deterministic disable_runtime_builtin_fma --flag=-mavx2 --flag=-mfma --object-only
+          fi
 
       - if: runner.os == 'Windows'
+        env:
+          CXX: ${{ matrix.compiler }}
+          VCVARS_TARGET: ${{ matrix.arch == 'x86' && 'amd64_x86' || 'amd64' }}
         shell: cmd
         run: |
-          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
-          cl /nologo /std:c++17 /Zc:__cplusplus /permissive- /EHsc /Iinclude /c .github\ci\builtin_bit_cast_floor.cpp
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvarsall.bat" %VCVARS_TARGET% || exit /b 1
+          %CXX% /nologo /std:c++17 /Zc:__cplusplus /permissive- /EHsc /Iinclude /c .github\ci\builtin_bit_cast_floor.cpp || exit /b 1
+          python tests/independence/check.py --minimal-link --headers --profile default enable_runtime_cpu_detection freestanding deterministic debug disable_errno disable_fenv disable_inline_asm disable_runtime_simd disable_runtime_builtin_fma || exit /b 1
+          python tests/independence/target/run.py || exit /b 1
+          python tests/independence/check.py --profile default deterministic disable_runtime_builtin_fma --flag=/arch:AVX2 --object-only
+
+      - name: Check deterministic package consumption with clang-cl
+        if: matrix.compiler == 'clang-cl'
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvarsall.bat" amd64 || exit /b 1
+          cmake -S . -B build/pkg -G Ninja -DCMAKE_CXX_COMPILER=cl -DCMAKE_BUILD_TYPE=Release -DCCMATH_ENABLE_DETERMINISTIC=ON || exit /b 1
+          cmake --install build/pkg --prefix "%CD%/build/prefix" || exit /b 1
+          cmake -S .github/ci/quality-consumer -B build/consumer -G Ninja -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=/WX -DCMAKE_EXPORT_COMPILE_COMMANDS=ON "-DCCMATH_PACKAGE_PREFIX=%CD%/build/prefix" || exit /b 1
+          findstr /L /C:"/clang:-ffp-contract=off" build\consumer\compile_commands.json || exit /b 1
+          cmake --build build/consumer || exit /b 1
+          build\consumer\consumer.exe
 
   ready:
     needs: [scope, lint, actionlint, baseline]
@@ -185,7 +212,13 @@ jobs:
       - name: Install Sollya
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends sollya
+          sudo apt-get install -y --no-install-recommends sollya python3-gmpy2
+      - name: Check polynomial bounds and regenerate coefficients
+        run: |
+          python3 tools/proofs/math/check_coefficients.py --sollya
+          python3 tools/proofs/math/check_reduction.py
+          /usr/bin/python3 tools/proofs/math/check_references.py
+          /usr/bin/python3 tools/proofs/math/misc/gamma.py --check
       - name: Build Gappa
         if: steps.gappa.outputs.cache-hit != 'true'
         working-directory: ${{ runner.temp }}

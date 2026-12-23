@@ -17,10 +17,6 @@
 #pragma once
 
 #include "../../__internal/math/fmanip/ilogb_impl.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__ilogb/builtin.hpp"
-#include "__ilogb/kernel.hpp"
-#include "__ilogb/policy.hpp"
 
 #include <climits>
 #include <type_traits>
@@ -35,12 +31,12 @@ namespace ccm
 	/**
 	 * \brief Result for either zero (\c FP_ILOGB0 by default, \c INT_MIN in deterministic mode).
 	 */
-	inline constexpr int ilogb_zero = _internal::impl::fp_ilogb0();
+	inline constexpr int ilogb_zero = _internal::impl::fp_ilogb0;
 
 	/**
 	 * \brief Result for NaNs (\c FP_ILOGBNAN by default, \c INT_MIN in deterministic mode).
 	 */
-	inline constexpr int ilogb_nan = _internal::impl::fp_ilogbnan();
+	inline constexpr int ilogb_nan = _internal::impl::fp_ilogbnan;
 
 	/**
 	 * \brief Result for either infinity, always \c INT_MAX.
@@ -59,20 +55,7 @@ namespace ccm
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr int ilogb(T num) noexcept
 	{
-		if (!_internal::support::is_constant_evaluated())
-		{
-			return _internal::rt::ilogb_rt(num);
-		}
-
-		if constexpr (_internal::builtin::has_constexpr_ilogb<T>)
-		{
-			if (_internal::builtin::is_finite_argument(num) && num != static_cast<T>(0))
-			{
-				return _internal::builtin::ilogb_ct(num);
-			}
-		}
-
-		return _internal::gen::ilogb_gen(num);
+		return _internal::impl::ilogb_impl(num);
 	}
 
 	/**

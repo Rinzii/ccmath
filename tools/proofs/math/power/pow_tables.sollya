@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// TripleDouble takes the least significant word first.
+prec = 500!;
+display = hexadecimal!;
+for i from 0 to 127 do {
+    center = 1 + i * 2^-7;
+    // A reciprocal of one keeps log2 exact for powers of two.
+    if i == 0 then r = 1 else r = 2^-8 * ceil(255 / center);
+    correction = r * center - 1;
+    value = -log2(r);
+    // Reserve room for the exponent and significand of a binary32 multiplier.
+    high = round(1 + value, 53 - 24 - 8, RN) - 1;
+    middle = round(value - high, D, RN);
+    low = round(value - high - middle, D, RN);
+    print(r, correction, round(value, D, RN), low, middle, high);
+};
+for i from 0 to 63 do {
+    value = 2^(i * 2^-6);
+    high = round(value, D, RN);
+    middle = round(value - high, D, RN);
+    low = round(value - high - middle, D, RN);
+    print(low, middle, high);
+};
+quit;

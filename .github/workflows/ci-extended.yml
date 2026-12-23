@@ -71,12 +71,10 @@ jobs:
       matrix:
         include:
           - {runner: windows-2022, compiler: 'cl', family: MSVC, arch: x64, standard: '17', profile: Debug, mode: default}
-          - {runner: windows-2022, compiler: 'cl', family: MSVC, arch: x64, standard: '20', profile: Release, mode: generic-msvc}
           - {runner: windows-2022, compiler: 'cl', family: MSVC, arch: x64, standard: '23', profile: Release, mode: default}
           - {runner: windows-11-vs2026-arm, compiler: 'cl', family: MSVC, arch: arm64, standard: '20', profile: Debug, mode: default}
           - {runner: windows-2022, compiler: 'clang-cl', family: Clang, arch: x64, standard: '20', profile: Release, mode: default}
           - {runner: windows-2022, compiler: 'x86_64-w64-mingw32-g++', family: GNU, arch: x64, standard: '17', profile: Release, mode: default}
-          - {runner: windows-2025-vs2026, compiler: 'cl', family: MSVC, arch: x64, standard: '23', profile: Release, mode: zc-cmath}
     uses: ./.github/workflows/native.yml
     with:
       runner: ${{ matrix.runner }}

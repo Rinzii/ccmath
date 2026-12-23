@@ -14,6 +14,7 @@ individual headers listed by family.
    rounding
    powers-and-roots
    trigonometry
+   hyperbolic
    gamma-and-interpolation
 
 .. _ccm-common-type:

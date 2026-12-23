@@ -4,7 +4,6 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 from gtest_failures import assertion_signatures
@@ -33,7 +32,14 @@ class GoogleTestFailureTest(unittest.TestCase):
         git("init", "--quiet")
         git("add", self.source, self.helper, self.power)
         base = git("commit-tree", git("write-tree"), "-m", "Base")
-        self.enterContext(patch.dict(os.environ, CI_MAIN_BASE=base))
+
+        # On Windows, patch.dict can drop empty Git config values when it restores the environment.
+        key = "CI_MAIN_BASE"
+        if key in os.environ:
+            self.addCleanup(os.environ.__setitem__, key, os.environ[key])
+        else:
+            self.addCleanup(os.environ.pop, key, None)
+        os.environ[key] = base
 
     def signatures(self, assertion_line=4, trace_line=2, value="1.25", source=None, windows=False, trace_source=None,
                    assertion_source=None, comparison_line=None):

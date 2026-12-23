@@ -22,9 +22,8 @@ of ``sgn`` and passes that sign to ``set_sign()``. If the signs differ,
    :members: POS, NEG, is_pos, is_neg
    :undoc-members:
 
-A negative NaN also supplies a negative sign. The test below calls the
-generic implementation directly because the public overload can use a
-compiler builtin even during constant evaluation.
+A negative NaN also supplies a negative sign. The public overload exposes
+this behavior in constant expressions.
 
 .. code-block:: cpp
 
@@ -34,7 +33,7 @@ compiler builtin even during constant evaluation.
    constexpr auto nan_value = std::numeric_limits<double>::quiet_NaN();
    constexpr auto negative_nan = ccm::copysign(nan_value, -1.0);
 
-   static_assert(ccm::_internal::gen::copysign_gen(3.0, negative_nan) == -3.0);
+   static_assert(ccm::copysign(3.0, negative_nan) == -3.0);
    static_assert(ccm::copysign(3.0, -0.0) == -3.0);
 
 See ``CopysignNaNSign`` in ``tests/src/math/fmanip/copysign_test.cpp``
@@ -54,20 +53,18 @@ from a ``T`` copies its representation into ``storage_type``. Constructing
 it from a ``storage_type`` treats the argument as the bits themselves.
 ``get_val()`` converts the stored bits back to ``T`` with ``bit_cast``.
 
-For example, setting just the low bit of a binary64 value gives the
-smallest positive subnormal. The type of the constructor argument
-determines which value we get.
+In binary64, setting just the low bit gives the smallest positive
+subnormal. This is the first representable value above zero. The public
+API lets us check the same property without constructing a bit pattern.
 
 .. code-block:: cpp
 
-   #include <ccmath/__internal/support/fp/fp_bits.hpp>
+   #include <ccmath/math/fmanip/nextafter.hpp>
    #include <limits>
 
-   using Bits = ccm::_internal::support::fp::FPBits<double>;
-   constexpr Bits::storage_type low_bit = 1;
-
-   static_assert(Bits{1.0}.get_val() == 1.0);
-   static_assert(Bits{low_bit}.get_val() == std::numeric_limits<double>::denorm_min());
+   constexpr double low_bit = ccm::nextafter(0.0, 1.0);
+   static_assert(low_bit == std::numeric_limits<double>::denorm_min());
+   static_assert(ccm::nextafter(low_bit, 0.0) == 0.0);
 
 Use the layout selected by ``get_fp_type<T>()`` when working with
 ``long double``. The selector uses ``LDBL_MANT_DIG`` to distinguish

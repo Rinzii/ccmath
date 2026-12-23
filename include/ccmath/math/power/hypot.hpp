@@ -16,11 +16,9 @@
 
 #pragma once
 
+#include "../../__internal/predef/attributes/always_inline.hpp"
 #include "../../__internal/support/cmath_result.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__hypot/builtin.hpp"
 #include "__hypot/kernel.hpp"
-#include "__hypot/policy.hpp"
 
 #include <type_traits>
 
@@ -39,28 +37,9 @@ namespace ccm
 	 * \return The square root of the sum of the squared coordinates.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	constexpr T hypot(T x, T y) noexcept
+	CCM_ALWAYS_INLINE constexpr T hypot(T x, T y) noexcept
 	{
-		if (!_internal::support::is_constant_evaluated())
-		{
-			return _internal::rt::hypot_rt<T>(x, y);
-		}
-
-		if (T result{}; _internal::impl::hypot_range(x, y, T(0), result))
-		{
-			return result;
-		}
-
-		const T reference = _internal::impl::hypot_impl(x, y);
-		if constexpr (_internal::builtin::has_constexpr_hypot<T>)
-		{
-			if (_internal::builtin::can_fold(reference, x, y))
-			{
-				return _internal::builtin::hypot_ct(x, y);
-			}
-		}
-
-		return reference;
+		return _internal::impl::length(x, y);
 	}
 
 	/**
@@ -79,35 +58,6 @@ namespace ccm
 	}
 
 	/**
-	 * \cond CCMATH_INTERNAL
-	 */
-	namespace _internal::impl
-	{
-		template <typename T>
-		constexpr T hypot3(T x, T y, T z) noexcept
-		{
-			if (_internal::support::is_constant_evaluated())
-			{
-				if (T result{}; _internal::impl::hypot_range(x, y, z, result))
-				{
-					return result;
-				}
-
-				if (_internal::support::fp::FPBits<T>(x).is_subnormal() && _internal::support::fp::FPBits<T>(y).is_subnormal())
-				{
-					return ccm::hypot(ccm::hypot(z, x), y);
-				}
-			}
-
-			return ccm::hypot(ccm::hypot(x, y), z);
-		}
-	} // namespace _internal::impl
-
-	/**
-	 * \endcond
-	 */
-
-	/**
 	 * \brief Computes the distance from the origin to a point in three dimensions.
 	 * \param x First coordinate.
 	 * \param y Second coordinate.
@@ -116,7 +66,7 @@ namespace ccm
 	 */
 	constexpr float hypot(float x, float y, float z) noexcept
 	{
-		return _internal::impl::hypot3(x, y, z);
+		return _internal::impl::length(x, y, z);
 	}
 
 	/**
@@ -128,7 +78,7 @@ namespace ccm
 	 */
 	constexpr double hypot(double x, double y, double z) noexcept
 	{
-		return _internal::impl::hypot3(x, y, z);
+		return _internal::impl::length(x, y, z);
 	}
 
 	/**
@@ -140,7 +90,7 @@ namespace ccm
 	 */
 	constexpr long double hypot(long double x, long double y, long double z) noexcept
 	{
-		return _internal::impl::hypot3(x, y, z);
+		return _internal::impl::length(x, y, z);
 	}
 
 	/**
