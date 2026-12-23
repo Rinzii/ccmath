@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/resources/ccmath_logo_white.png" width="320" alt="CCMath">
+  <img src="docs/resources/ccmath-logo.svg" width="512" alt="CCMath">
 </p>
 
 # CCMath
@@ -44,7 +44,7 @@ CCMath aims for correctly rounded results across all four standard floating-poin
 domain errors, and range errors.
 
 | Document                                   | Description                              |
-|--------------------------------------------|------------------------------------------|
+| ------------------------------------------ | ---------------------------------------- |
 | [Implementation status](docs/STATUS.md)    | Function availability and progress.      |
 | [Rounding status](docs/ROUNDING_STATUS.md) | Per-function rounding-mode coverage.     |
 | [ULP status](docs/ULP_STATUS.md)           | Error bounds and numerical measurements. |
@@ -162,7 +162,7 @@ A direct dependency on @ccmath supplies the headers and preprocessor definitions
 ### Native and WebAssembly
 
 |               | x86-64 | ARM64 | wasm32 | wasm64 |
-|---------------|:------:|:-----:|:------:|:------:|
+| ------------- | :----: | :---: | :----: | :----: |
 | Windows       |   ✓    |   ✓   |        |        |
 | Ubuntu Linux  |   ✓    |   ✓   |        |        |
 | macOS         |   ✓    |   ✓   |        |        |
@@ -173,8 +173,8 @@ A direct dependency on @ccmath supplies the headers and preprocessor definitions
 ### QEMU
 
 |                  | x86-64 | Arm32 (hard-float) | RISC-V 64 | s390x | PowerPC64 (BE) | PowerPC64 (LE) |
-|------------------|:------:|:------------------:|:---------:|:-----:|:--------------:|:--------------:|
-| Linux            |        |         ✓          |    ✓      |  ✓    |                |                |
+| ---------------- | :----: | :----------------: | :-------: | :---: | :------------: | :------------: |
+| Linux            |        |         ✓          |     ✓     |   ✓   |                |                |
 | Debian 13        |   ✓    |                    |           |       |                |       ✓        |
 | FreeBSD 14.4     |   ✓    |                    |           |       |       ✓        |                |
 | OpenBSD 8.0      |   ✓    |                    |           |       |                |                |
@@ -188,7 +188,7 @@ On Debian PowerPC64LE, CI uses GCC's -mabi=ieeelongdouble option. The default IB
 CCMath requires C++17 or later and compiler support for `__builtin_bit_cast` in constant expressions.
 
 | Compiler           | Minimum version                          |
-|--------------------|------------------------------------------|
+| ------------------ | ---------------------------------------- |
 | GCC                | 11.1.0                                   |
 | Clang              | 9.0.0<sup>‡</sup>                        |
 | Apple Clang        | 12.0.0<sup>*</sup>                       |

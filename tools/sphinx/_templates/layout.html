@@ -4,3 +4,21 @@
       content="default-src 'self'; connect-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'">
 {{ super() }}
 {% endblock %}
+
+{% block extrahead %}
+{{ super() }}
+{% set preview = docs_url ~ "/_static/ccmath-social-preview.png" %}
+{% set preview_alt = "CCMath logo on white with layered azure, violet and coral paper-tide curves" %}
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{ project|e }}">
+<meta property="og:title" content="{{ (title or self.htmltitle())|striptags|e }}">
+<meta property="og:url" content="{{ docs_url|e }}/{{ pagename|urlencode }}{{ link_suffix|e }}">
+<meta property="og:image" content="{{ preview|e }}">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="2560">
+<meta property="og:image:height" content="1280">
+<meta property="og:image:alt" content="{{ preview_alt }}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="{{ preview|e }}">
+<meta name="twitter:image:alt" content="{{ preview_alt }}">
+{% endblock %}
