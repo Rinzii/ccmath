@@ -1,0 +1,40 @@
+/**
+ * \fn bool ccm::issubnormal(const float & x)
+ * \anchor ccm_issubnormal_special_values
+ * \par Special values
+ * A value is subnormal when 0 < |x| < std::numeric_limits<T>::min() for its own type T. Both signed zeros,
+ * normal values, infinities, and NaNs give false. A float is classified as a float: a subnormal float widened
+ * to double is a normal double.
+ *
+ * The test reads the encoding of \p x and never compares it as a value. A signaling NaN leaves errno and the
+ * floating-point exception flags unchanged.
+ *
+ * \par Calling the function next to math.h
+ * C23 and glibc may define \c issubnormal as a function-like macro in <math.h>. CCMath does not change that
+ * macro. Put the name in parentheses so that it does not expand: \c (ccm::issubnormal)(x).
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/compare/issubnormal.hpp>
+ * #include <limits>
+ *
+ * constexpr float smallest = std::numeric_limits<float>::denorm_min();
+ * static_assert((ccm::issubnormal)(smallest));
+ * static_assert((ccm::issubnormal)(-smallest));
+ * static_assert(!(ccm::issubnormal)(static_cast<double>(smallest)));
+ * static_assert(!(ccm::issubnormal)(std::numeric_limits<float>::min()));
+ * static_assert(!(ccm::issubnormal)(-0.0F));
+ * \endcode
+ * \see ccm::fpclassify, ccm::isnormal, [std::fpclassify on cppreference](https://cppreference.com/cpp/numeric/math/fpclassify).
+ */
+
+/**
+ * \fn bool ccm::issubnormal(const double & x)
+ * \see \ref ccm_issubnormal_special_values "Special values".
+ */
+
+/**
+ * \fn bool ccm::issubnormal(Integer x)
+ * No integer is subnormal when converted to double, so the result is always false. The integer is not converted.
+ * \see \ref ccm_issubnormal_special_values "Special values".
+ */

@@ -33,5 +33,6 @@
 #include "compare/islessgreater.hpp"
 #include "compare/isnan.hpp"
 #include "compare/isnormal.hpp"
+#include "compare/issubnormal.hpp"
 #include "compare/isunordered.hpp"
 #include "compare/signbit.hpp"
