@@ -13,6 +13,9 @@ STRIP_FROM_PATH        = include/
 EXTRACT_ALL            = YES
 PREDEFINED            += CCM_DOXYGEN_LATEX
 PREDEFINED            += CCM_CONFIG_NONSTANDARD_EXTENSIONS CCM_TYPES_HAS_INT128
+# issubnormal.hpp declares (issubnormal) in parentheses so that a C issubnormal macro does not expand.
+# Doxygen misreads that declarator, so it reads the header with the parentheses removed.
+FILTER_PATTERNS        = "*/math/compare/issubnormal.hpp=sed 's/bool[(]issubnormal[)][(]/bool issubnormal(/'"
 
 GENERATE_LATEX         = YES
 LATEX_CMD_NAME         = lualatex

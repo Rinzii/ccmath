@@ -446,9 +446,22 @@ namespace
 		}
 	}
 
+	// A signaling NaN has an all-ones exponent, a nonzero fraction and a clear quiet bit.
+	template <typename T>
+	constexpr bool is_signaling_nan(typename Encoding<T>::Storage bits)
+	{
+		using E					= Encoding<T>;
+		using Storage			= typename E::Storage;
+		const Storage exponent	= (bits >> E::fraction_length) & E::max_biased_exp;
+		const Storage fraction	= bits & E::fraction_mask;
+		const Storage quiet_bit = Storage{1} << (E::fraction_length - 1);
+		return exponent == E::max_biased_exp && fraction != 0 && (fraction & quiet_bit) == 0;
+	}
+
 	// The regression test for the optimizer problem. The value is copied into a register by the call, which is the
-	// one floating-point copy inside the measurement. If the target changes the bits on the way, the flags for that
-	// input are not checked, and the input is listed in altered instead.
+	// one floating-point copy inside the measurement. A target may quiet a signaling NaN on the way, as x87 loads do.
+	// The flags for such an input are not checked here, and the input is listed in altered; the in-place test still
+	// checks it. Any other changed encoding is a failure.
 	template <typename Path, typename T, std::size_t N>
 	void expect_environment_preserved_in_register(const Case<typename Encoding<T>::Storage> (&cases)[N], std::ostringstream & altered)
 	{
@@ -477,6 +490,8 @@ namespace
 					ASSERT_TRUE(observation.ready) << "could not raise " << std::hex << raised;
 					if (received != test_case.bits)
 					{
+						EXPECT_TRUE(is_signaling_nan<T>(test_case.bits))
+							<< Path::name << ": passing the value changed " << std::hex << test_case.bits << " to " << received;
 						preserved = false;
 						continue;
 					}
@@ -516,10 +531,43 @@ namespace
 		}
 	}
 
-	// Runs every runtime check on the builtin wrapper. Returns false, having checked nothing, where the wrapper is not
-	// used at runtime.
+	// Where the runtime builtin is not used, the public function must run the portable kernel. It must then give the
+	// kernel's result for every test case and for each exponent field with several fractions.
 	template <typename T, std::size_t N>
-	bool expect_runtime_builtin_meets_contract(const Case<typename Encoding<T>::Storage> (&cases)[N], std::ostringstream & altered)
+	void expect_public_matches_kernel(const Case<typename Encoding<T>::Storage> (&cases)[N])
+	{
+		using E		  = Encoding<T>;
+		using Storage = typename E::Storage;
+
+		const auto expect_same = [](Storage bits)
+		{
+			T value{};
+			store_bits(value, bits);
+			ASSERT_EQ(bits_of(value), bits) << "input encoding";
+			EXPECT_EQ(PublicPath::classify(value), KernelPath::classify(value)) << std::hex << bits;
+		};
+
+		for (const auto & test_case : cases)
+		{
+			expect_same(test_case.bits);
+		}
+		const Storage fractions[] = {0, 1, E::fraction_mask >> 1U, E::fraction_mask};
+		for (Storage exponent = 0; exponent <= E::max_biased_exp; ++exponent)
+		{
+			for (const Storage fraction : fractions)
+			{
+				for (const Storage sign : {Storage{0}, E::sign_bit})
+				{
+					expect_same(sign | (exponent << E::fraction_length) | fraction);
+				}
+			}
+		}
+	}
+
+	// Checks the runtime path the header selected: the whole contract on the builtin wrapper where it is used, and
+	// agreement with the portable kernel otherwise.
+	template <typename T, std::size_t N>
+	void expect_runtime_path_verified(const Case<typename Encoding<T>::Storage> (&cases)[N], std::ostringstream & altered)
 	{
 		if constexpr (builtin::has_runtime_issubnormal<T>)
 		{
@@ -527,12 +575,22 @@ namespace
 			expect_every_exponent_classified<BuiltinPath, T>();
 			expect_environment_preserved_in_place<BuiltinPath, T>(cases);
 			expect_environment_preserved_in_register<BuiltinPath, T>(cases, altered);
-			return true;
 		}
 		else
 		{
-			return false;
+			expect_public_matches_kernel<T>(cases);
 		}
+	}
+
+	// Records the inputs whose encoding changed on the way into a call, so that the report shows them.
+	void report_altered(const std::ostringstream & altered)
+	{
+		if (altered.str().empty())
+		{
+			return;
+		}
+		::testing::Test::RecordProperty("issubnormal_altered_register_encodings", altered.str());
+		std::cout << "[ issubnormal ] passing by value quieted these signaling NaNs, so their flags were checked only in place:" << altered.str() << '\n';
 	}
 
 	const char * path_name(bool builtin_selected)
@@ -688,30 +746,15 @@ TEST(CcmathCompareTests, IsSubnormalRegisterArgumentPreservesFloatEnvironment)
 	expect_environment_preserved_in_register<PublicPath, double>(double_cases, altered);
 	expect_environment_preserved_in_register<KernelPath, float>(float_cases, altered);
 	expect_environment_preserved_in_register<KernelPath, double>(double_cases, altered);
-
-	if (!altered.str().empty())
-	{
-		GTEST_SKIP() << "Passing a value by value changed these encodings on this target, so their flags were not checked:" << altered.str()
-					 << ". IsSubnormalPreservesFloatEnvironment still covers them in place.";
-	}
+	report_altered(altered);
 }
 
-TEST(CcmathCompareTests, IsSubnormalRuntimeBuiltin)
+TEST(CcmathCompareTests, IsSubnormalRuntimePath)
 {
 	std::ostringstream altered;
-	const bool float_checked  = expect_runtime_builtin_meets_contract<float>(float_cases, altered);
-	const bool double_checked = expect_runtime_builtin_meets_contract<double>(double_cases, altered);
-
-	if (!float_checked || !double_checked)
-	{
-		GTEST_SKIP() << "The runtime builtin is not used in this configuration, so the public function runs the portable kernel, which the other "
-						"tests measure.";
-	}
-	if (!altered.str().empty())
-	{
-		GTEST_SKIP() << "Passing a value by value changed these encodings on this target, so their flags were not checked:" << altered.str()
-					 << ". The builtin was still measured in place.";
-	}
+	expect_runtime_path_verified<float>(float_cases, altered);
+	expect_runtime_path_verified<double>(double_cases, altered);
+	report_altered(altered);
 }
 
 TEST(CcmathCompareTests, IsSubnormalIntegerPreservesFloatEnvironment)
