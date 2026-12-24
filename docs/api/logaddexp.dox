@@ -1,11 +1,15 @@
+#ifdef CCM_DOXYGEN_LATEX
 /**
  * \fn T ccm::logaddexp(T x, T y)
- * \ingroup expo
- * \brief Adds two weights given their natural logarithms and returns the logarithm of the sum.
- * \param x Logarithm of the first weight.
- * \param y Logarithm of the second weight.
- * \return \f$\ln(e^x+e^y)\f$.
- *
+ * \par Logarithm of a sum of exponentials
+ * For finite arguments the mathematical result is
+ * \f[ \ln(e^x+e^y)=\max(x,y)+\ln\left(1+e^{-|x-y|}\right). \f]
+ * The second form avoids raising e to either argument.
+ */
+#endif
+
+/**
+ * \fn T ccm::logaddexp(T x, T y)
  * Two paths with log weight -1000 each have a combined log weight of about -999.307.
  * Computing either exponential directly in double precision would give zero under round to nearest.
  *
@@ -40,7 +44,6 @@
 
 /**
  * \fn auto ccm::logaddexp(Arithmetic1 x, Arithmetic2 y)
- * \ingroup expo
  * An integer counts as a double when choosing the common floating-point type.
  * \see \ref ccm_logaddexp_special_values "Special values and errors".
  */

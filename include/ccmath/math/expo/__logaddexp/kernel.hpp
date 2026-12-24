@@ -136,8 +136,10 @@ namespace ccm::_internal::gen
 					{
 						return types::add_round_to_odd(high, low);
 					}
-
-					return high + low;
+					else
+					{
+						return high + low;
+					}
 				};
 
 				const double lower		= endpoint(residual - error);

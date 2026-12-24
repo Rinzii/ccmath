@@ -25,7 +25,7 @@ def native_call(row, cpp_types, provider, long_double_bytes):
     if op == "nan":
         symbol = "nan" + floating[outputs[0]]
         return NativeCall(symbol, ret, ["const char *"], ["tokens[x]"])
-    if op in ("lerp", "hypot3"):
+    if op in ("lerp", "hypot3", "logaddexp"):
         return None
     if inputs[0] not in floating:
         if provider in CLASSIFICATION_PROVIDERS and op == "abs" and outputs == inputs and inputs[0] in ("i32", "long", "llong"):
