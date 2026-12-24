@@ -44,6 +44,11 @@ The root sample reached 4 ULP at −0x1.3a7fc9600f86cp+1 in upward and downward 
 The [Sollya check](../tests/proofs/README.md#central-interval-of-lgamma-for-double) covers the central polynomial only.
 
 On the same ARM64 host, [generic hypot](../tests/src/math/power/hypot_cbrt_test.cpp) matched MPFR on 13,456 float and 16,144 double cases per mode near overflow, including the overflow and inexact flags.
+
+On macOS ARM64 with Apple Clang 21 and GCC 16.2, the [logaddexp tests](../tests/shared/oracle/mpfr_logaddexp.cpp) checked 6,587 pairs per type in each rounding mode.
+The public function and the generic kernel with the arguments reversed matched MPFR on every pair. The sample includes cancellation, rounding midpoints and underflow. On this target long double has the same precision as double.
+The [standalone Sollya reference](../tests/proofs/math/logaddexp.sollya) checks the constants and approximation bounds before rounding.
+
 These samples leave the full-domain measurements below unchanged.
 
 ## Updating the tables

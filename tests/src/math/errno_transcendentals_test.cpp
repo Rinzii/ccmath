@@ -70,6 +70,11 @@ namespace
 	constexpr float gamma_tiny		   = -100.5F;
 	constexpr float negative_underflow = constant_rounding == CCM_FE_DOWNWARD ? -denorm_min_f : -0.0F;
 	constexpr long double outside	   = 1.0L + std::numeric_limits<long double>::epsilon();
+
+	constexpr double logaddexp_with_zero(double x)
+	{
+		return ccm::logaddexp(0.0, x);
+	}
 } // namespace
 
 TEST(CcmathConstexprErrno, TranscendentalDomainPolesAndRange)
@@ -82,6 +87,8 @@ TEST(CcmathConstexprErrno, TranscendentalDomainPolesAndRange)
 	static_assert(constant_result<ccm::log<double>, neg_zero, neg_infinity>(0) == permissive);
 	static_assert(constant_result<ccm::log10<int>, negative_integer, nan_result>(0) == permissive);
 	static_assert(constant_result<ccm::log1pf, minus_one, neg_infinity>(0) == permissive);
+	static_assert(constant_result<logaddexp_with_zero, underflow_input, exp_underflow>(0) == permissive);
+	static_assert(ccm::logaddexp(1.0, underflow_input) == (constant_rounding == CCM_FE_UPWARD ? 0x1.0000000000001p0 : 1.0));
 	static_assert(constant_result<ccm::sin<double>, infinity, nan_result>(0) == permissive);
 	static_assert(constant_result<ccm::tan<double>, neg_infinity, nan_result>(0) == permissive);
 	static_assert(constant_result<ccm::asinl, outside, nan_result>(0) == permissive);

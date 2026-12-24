@@ -20,6 +20,7 @@ def campaigns(no_builtin, coremath, cross_libm):
     path = "runtime_no_builtin,generic_modeled_domain" if no_builtin else "public_default"
     double_suffix = "nobuiltin" if no_builtin else "public_default"
     add("mpfr-references")
+    add("mpfr-logaddexp")
     add("mpfr-big-int")
     add("mpfr-pow-nobuiltin" if no_builtin else "mpfr-pow",
         f"--mode=quick --path={path} --log-output=mpfr-pow-double-{double_suffix}.json", target="mpfr-pow")

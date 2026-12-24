@@ -37,6 +37,28 @@ def hypot3(ctx, x, y, z):
     return ctx.sqrt(exact)
 
 
+def logaddexp(ctx, x, y):
+    if gmpy2.is_nan(x) or gmpy2.is_nan(y):
+        return gmpy2.nan()
+
+    lo, hi = min(x, y), max(x, y)
+    if gmpy2.is_infinite(lo) or gmpy2.is_infinite(hi):
+        return hi
+
+    directed = ctx.round in (gmpy2.RoundDown, gmpy2.RoundUp)
+    precision = 2 * ctx.precision + 64
+    while True:
+        bounds = []
+        for direction in (ctx.round,) if directed else (gmpy2.RoundDown, gmpy2.RoundUp):
+            with gmpy2.context(precision=precision, round=direction, emin=gmpy2.get_emin_min(), emax=gmpy2.get_emax_max()) as wide:
+                bounds.append(wide.add(hi, wide.log1p(wide.exp(wide.sub(lo, hi)))))
+
+        lower, upper = ctx.plus(bounds[0]), ctx.plus(bounds[-1])
+        if lower == upper:
+            return lower
+        precision *= 2
+
+
 def lerp(a, b, t):
     if not all(gmpy2.is_finite(v) for v in (a, b, t)):
         return None
@@ -56,6 +78,8 @@ def evaluate_with(operation, ctx, arithmetic_format, constants):
         return positive_difference
     if operation == "hypot3":
         return lambda x, y, z: hypot3(ctx, x, y, z)
+    if operation == "logaddexp":
+        return lambda x, y: logaddexp(ctx, x, y)
     if operation == "lerp":
         return lerp
     if operation == "lgamma":
