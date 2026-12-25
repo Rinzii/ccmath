@@ -42,6 +42,19 @@ On 256 subintervals the script propagates one spacing of error per product and s
 It bounds the error before the final rounding in units of the smallest binary64 spacing over the enclosed positive outputs.
 The check covers only this polynomial. It excludes argument reduction outside the interval, the float recurrence, system library calls, exceptional inputs, flags and errno.
 
+## Subnormal classification
+
+[Lean](lean/CCMath/Math/Compare/IsSubnormal.lean) models the test in [issubnormal_gen](../../include/ccmath/math/compare/__issubnormal/kernel.hpp) with the [FPBits](lean/CCMath/FP/FPBits.lean) operations: a zero exponent field and a nonzero fraction.
+For every binary32 and binary64 encoding of either sign, it proves that the test holds exactly when the encoding denotes a real number x with 0 < |x| < 2^emin, the smallest positive normal value.
+The corollaries show that the test is false for both zeros, every normal number, both infinities and every NaN.
+The proof covers only the values of encodings. The unit tests check the compiled code, the builtin path, errno and the exception flags.
+
+The file imports the FPBits model, so replay the whole directory. Lean, leanchecker and nanoda must be on your PATH.
+
+```sh
+cmake -P tools/proofs/check.cmake tests/proofs/lean
+```
+
 ## Running the checks
 
 Run from the repository root. Both Sollya checks require a success marker.

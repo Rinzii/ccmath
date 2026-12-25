@@ -6,7 +6,7 @@ We count each row once, including functions from [C23](https://www.open-std.org/
 | Module                       | % done   | Notes?                                                    |
 |------------------------------|----------|-----------------------------------------------------------|
 | Basic                        | 52.9     | Includes abs, labs and llabs under fabs.                  |
-| Compare                      | 70.6     | Includes the classification and comparison macros in C23. |
+| Compare                      | 76.5     | Includes the classification and comparison macros in C23. |
 | Exponential                  | 50       |                                                           |
 | Float Manipulation           | 91.7     | Includes scalbln under scalbn.                            |
 | Hyperbolic                   | 0        |                                                           |
@@ -16,9 +16,9 @@ We count each row once, including functions from [C23](https://www.open-std.org/
 | Trigonometric                | 50       |                                                           |
 | Misc Functions               | 60       | Includes tgamma under gamma.                              |
 | Narrowing                    | 0        | Each row groups the variants of one operation.            |
-| **Total Library Completion** | **43.4** |                                                           |
+| **Total Library Completion** | **44.1** |                                                           |
 
-> Last Updated: December 19, 2026
+> Last Updated: December 24, 2026
 
 ## Implementation Progress (Functions)
 
@@ -58,7 +58,7 @@ You can also check [which rounding modes we test](ROUNDING_STATUS.md) and [how m
 | signbit               | 100    |                                                                              |
 | iscanonical           | 0      |                                                                              |
 | issignaling           | 0      |                                                                              |
-| issubnormal           | 0      |                                                                              |
+| issubnormal           | 100    | Add the long double overload (#423).                                         |
 | iszero                | 0      |                                                                              |
 | iseqsig               | 0      |                                                                              |
 | exp                   | 100    |                                                                              |
@@ -164,6 +164,6 @@ You can also check [which rounding modes we test](ROUNDING_STATUS.md) and [how m
 | ffma, ffmal, dfmal    | 0      |                                                                              |
 | fsqrt, fsqrtl, dsqrtl | 0      |                                                                              |
 
-> Last Updated: December 19, 2026
+> Last Updated: December 24, 2026
 
 For [narrowing operations](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf#page=287), the prefix gives the result type.
