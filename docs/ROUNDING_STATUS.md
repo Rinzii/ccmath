@@ -14,6 +14,7 @@ An x means we test that mode at runtime. A blank means we haven't verified test 
 | log1p     | x             | x          | x            | x              | Generic double.                                                             |
 | log2      | x             | x          | x            | x              | Generic double.                                                             |
 | log10     | x             | x          | x            | x              | Generic double.                                                             |
+| logaddexp | x             | x          | x            | x              | [All three types against MPFR](../tests/shared/oracle/mpfr_logaddexp.cpp)  |
 | ldexp     | x             | x          | x            | x              | [Underflow and overflow](../tests/src/math/fmanip/ldexp_test.cpp)           |
 | scalbn    | x             | x          | x            | x              | Includes the shared implementation for scalbln.                             |
 | nearbyint | x             | x          | x            | x              | [Float and double](../tests/conformance/rounding_conformance_test.cpp)      |
