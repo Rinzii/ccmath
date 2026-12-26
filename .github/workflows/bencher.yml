@@ -127,7 +127,7 @@ jobs:
 
       - name: Install Bencher CLI
         if: matrix.architecture == 'x64'
-        uses: bencherdev/bencher@84810886803c29ed27b62832b4846f1f3a09fcdd
+        uses: bencherdev/bencher@c6b42f11edb51a77f1df038b1b5a9f0108a03d2b
 
       - name: Measure on Bencher Intel v1
         if: matrix.architecture == 'x64'
@@ -215,7 +215,7 @@ jobs:
       pull-requests: write
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c
         with:
           egress-policy: audit
 
