@@ -88,6 +88,8 @@ def reference_description(operation, inputs, outputs):
         return "Exact affine expression rounded to the output type"
     if operation == "hypot3":
         return "Exactly accumulated sum of squares with a target-rounded MPFR square root"
+    if operation == "logaddexp":
+        return "MPFR bounds that round to the same value in the target format"
     if operation == "remquo":
         return "MPFR remainder and signed low three bits of the exact nearest-even quotient"
     if operation == "nan":

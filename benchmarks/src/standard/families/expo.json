@@ -243,5 +243,24 @@
     "domains": [[0,16]],
     "ccm": "r0 = ccm::log1p(x);",
     "oracle": "log1p"
+  },
+  {
+    "name": "logaddexp",
+    "symbol": "ccm::logaddexp",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T","T"],
+    "outputs": ["T"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::logaddexp(x, y);",
+    "oracle": "logaddexp"
+  },
+  {
+    "name": "logaddexp_i32",
+    "symbol": "ccm::logaddexp",
+    "inputs": ["i32","i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int","bounded_int"],
+    "ccm": "r0 = ccm::logaddexp(x, y);",
+    "oracle": "logaddexp"
   }
 ]
