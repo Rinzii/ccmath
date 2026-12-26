@@ -18,6 +18,7 @@ float, double, and long double, including scaling across the normal and subnorma
 | log1p     | x             | x          | x            | x              | Public sweep.                                                                              |
 | log2      | x             | x          | x            | x              | Public sweep.                                                                              |
 | log10     | x             | x          | x            | x              | Public sweep.                                                                              |
+| logaddexp | x             | x          | x            | x              | [All three types against MPFR](../tests/shared/oracle/mpfr_logaddexp.cpp)                  |
 | ldexp     | x             | x          | x            | x              | Public sweep and [range boundaries](../tests/src/math/fmanip/ldexp_test.cpp).              |
 | scalbn    | x             | x          | x            | x              | Public sweep, including scalbln and both exponent widths.                                  |
 | nearbyint | x             | x          | x            | x              | [Integral rounding](../tests/shared/oracle/mpfr_rounding.cpp) and exception flags.         |

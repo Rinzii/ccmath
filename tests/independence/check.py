@@ -213,8 +213,18 @@ def check_packed_roots(assembly, isa):
             if not re.search(r"\bv?" + op + r"\s+[^\n]*\b" + reg + r"\d+", assembly, re.I):
                 raise RuntimeError(f"Expected {op} on {reg} registers for {isa}")
     elif isa == "NEON64":
+        shapes = set()
+        for line in assembly.lower().splitlines():
+            fields = line.partition(",")[0].split()
+            if len(fields) < 2:
+                continue
+            op, _, suffix = fields[-2].partition(".")
+            reg, _, lanes = fields[-1].partition(".")
+            if op == "fsqrt" and reg.startswith("v") and reg[1:].isdigit():
+                shapes.add(suffix or lanes)
+
         for shape in ("4s", "2d"):
-            if not re.search(r"\bfsqrt\s+v\d+\." + shape + r"\b", assembly, re.I):
+            if shape not in shapes:
                 raise RuntimeError(f"Expected packed Arm square root for {shape}")
     elif isa != "SCALAR":
         raise RuntimeError(f"Unknown packed root configuration {isa}")

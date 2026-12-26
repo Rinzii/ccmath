@@ -296,6 +296,7 @@ namespace
 		output(ccm::log2(x), static_cast<T>(-1));
 		output(ccm::log10(x), static_cast<T>(-0.30102999566398119521373889472449302677L), 4);
 		output(ccm::log1p(x), static_cast<T>(0.40546510810816438197801311546434913657L), 4);
+		output(ccm::logaddexp(x, y), static_cast<T>(2.20141327798275240949948280905709110525L), 4);
 		output(ccm::copysign(x, y), static_cast<T>(0.5));
 		output(ccm::frexp(x, &exponent), static_cast<T>(0.5));
 		output(static_cast<T>(exponent), T{0});
