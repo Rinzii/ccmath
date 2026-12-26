@@ -30,3 +30,4 @@
 #include "expo/log10.hpp"
 #include "expo/log1p.hpp"
 #include "expo/log2.hpp"
+#include "expo/logaddexp.hpp"

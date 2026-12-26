@@ -116,13 +116,17 @@ class ReferenceTest(unittest.TestCase):
             ("fma", [1 + ulp, 1 - ulp, -1], -(ulp * ulp)),
             ("fdim", [math.inf, math.inf], 0.0), ("fdim", [0.5, 0.75], 0.0), ("fdim", [2, 0.25], 1.75),
             ("abs", [-0.0], 0.0), ("sqrt", [-0.0], -0.0), ("trunc", [-0.125], -0.0), ("add", [1, -1], 0.0),
+            ("logaddexp", [0, 0], 0.693147180559945309417232), ("logaddexp", [-1000, -1000], -999.306852819440054690582768),
+            ("logaddexp", [0, -745], 5e-324), ("logaddexp", [-2000, 1], 1.0), ("logaddexp", [-math.inf, -0.0], -0.0),
+            ("logaddexp", [math.inf, -math.inf], math.inf), ("logaddexp", [-math.inf, -math.inf], -math.inf),
         ]
         for operation, operands, expected in cases:
             with self.subTest(operation=operation, operands=operands):
                 actual, _ = reference_values(fmt, operation, [[fmt.bits(x)] for x in operands])
                 self.assertEqual(actual, [fmt.bits(expected)])
 
-        for operation, operands in (("sqrt", [-1]), ("fdim", [math.nan, 2]), ("fdim", [2, math.nan])):
+        for operation, operands in (("sqrt", [-1]), ("fdim", [math.nan, 2]), ("fdim", [2, math.nan]),
+                                    ("logaddexp", [math.inf, math.nan])):
             actual, _ = reference_values(fmt, operation, [[fmt.bits(x)] for x in operands])
             self.assertEqual(fmt.category(actual[0]), "nan")
 
