@@ -121,6 +121,12 @@ namespace ccm::_internal::gen
 			x = support::fp::deterministic_result(a + t * (b - a), a, b, t);
 		}
 
+		// MSVC can lower the clamp to min/max instructions that select b on a zero tie.
+		if (last.is_zero() && Bits{x}.is_zero())
+		{
+			return x;
+		}
+
 		if ((t > 1) == (b > a))
 		{
 			return b <= x ? x : b;

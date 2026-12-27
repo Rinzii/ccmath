@@ -95,7 +95,10 @@ TEST(CcmathBasicTests, LerpSignedZero)
 		const T next = one + std::numeric_limits<T>::epsilon();
 		check_zero(-tiny, zero, one / 2, true);
 		check_zero(tiny, -zero, one / 2, false);
+		check_zero(-tiny, zero, 3 * one / 4, true);
+		check_zero(tiny, -zero, 3 * one / 4, false);
 		check_zero(tiny, zero, next, true);
+		check_zero(-tiny, -zero, next, false);
 		check_zero(tiny, next, -tiny, true);
 		check_zero(-tiny, -next, -tiny, false);
 		check_zero(-tiny, -one, -tiny, true);
