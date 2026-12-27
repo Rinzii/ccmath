@@ -11,10 +11,9 @@ from uuid import UUID
 from matplotlib.figure import Figure
 from matplotlib.text import Text
 
-from bencher_report import compile_registry, read_evidence
+from bencher_report import check_accuracy, check_index, compile_registry, function_index, generate, read_evidence
 import paired_profiles
 from registry import CCMATH_PATH_ARITIES, ccmath_path_operation, load_families, metadata
-from report import check_accuracy, check_index, function_index, generate
 from report_accuracy import eligible
 from report_files import prepare_pull_request, replace_report
 from report_profiles import check_campaign, expected_corpora, expected_schedule, load, read_timings, render

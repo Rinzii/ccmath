@@ -69,13 +69,13 @@ TYPES = [
 ]
 
 
-def kernel_for_type(symbol, cpp):
-    # The internal-impl kernels are named with a _float or _double suffix and have no dedicated long
-    # double kernel, so long double uses the double one. The gen kernels are T templates, so the same
-    # symbol instantiates at each type.
+def kernel_for_type(fn, cpp):
+    symbol = fn.get("symbol", "")
     if not symbol:
         return ""
     if symbol.endswith("_float"):
+        if cpp == "long double":
+            return fn["long_double_symbol"]
         base = symbol[: -len("_float")]
         return symbol if cpp == "float" else base + "_double"
     return "{}<{}>".format(symbol, cpp)
@@ -123,7 +123,6 @@ def build_by_type_rows(family, logs_dir, glob_pattern):
     for fn in family["functions"]:
         name = fn["name"]
         label = CLASS_LABEL.get(fn["class"], fn["class"])
-        symbol = fn.get("symbol", "")
         note = fn.get("note", "")
         no_suffix = fn.get("no_suffix", False)
 
@@ -131,7 +130,7 @@ def build_by_type_rows(family, logs_dir, glob_pattern):
             display = name if no_suffix else name + variant["suffix"]
             cell_name = "{} ({})".format(display, variant["label"])
             max_ulp, avg_ulp = measured_cells(fn, variant["summary_type"], logs_dir, glob_pattern)
-            kernel = kernel_for_type(symbol, variant["cpp"])
+            kernel = kernel_for_type(fn, variant["cpp"])
             rows.append([cell_name, label, max_ulp, avg_ulp, kernel, note if index == 0 else ""])
 
     return rows

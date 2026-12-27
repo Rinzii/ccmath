@@ -190,30 +190,32 @@ namespace ccm::_internal::support::fp
 			return FPBits<T>::quiet_nan(bits.sign(), bits.get_mantissa()).get_val();
 		}
 
-		template <typename T, bool>
+		template <typename T, bool ShouldSignalExceptions>
 		[[nodiscard]] constexpr bool special_case_fma(const FPBits<T> & x_bits, const FPBits<T> & y_bits, const FPBits<T> & z_bits, T & result)
 		{
 			using Sign = types::Sign;
 
 			if (CCM_UNLIKELY(x_bits.is_nan() || y_bits.is_nan() || z_bits.is_nan()))
 			{
-				if constexpr (!deterministic_math)
+				if constexpr (ShouldSignalExceptions)
 				{
-					if (x_bits.is_signaling_nan() || y_bits.is_signaling_nan() || z_bits.is_signaling_nan())
+					const bool invalid_product = (x_bits.is_zero() && y_bits.is_inf()) || (x_bits.is_inf() && y_bits.is_zero());
+					const bool domain_error	   = invalid_product && !z_bits.is_quiet_nan();
+					if (domain_error)
+					{
+						fenv::set_errno_if_required(EDOM);
+					}
+
+					// Apple ARM raises FE_INVALID for inf * 0 even with a quiet NaN addend.
+#if defined(CCM_TARGET_ARCH_AARCH64) || (defined(__APPLE__) && defined(CCM_TARGET_ARCH_AARCH32))
+					const bool signal_product = invalid_product;
+#else
+					const bool signal_product = domain_error;
+#endif
+					if (signal_product || (!deterministic_math && (x_bits.is_signaling_nan() || y_bits.is_signaling_nan() || z_bits.is_signaling_nan())))
 					{
 						fenv::raise_except_if_required(CCM_FE_INVALID);
 					}
-				}
-
-				// Apple ARM raises FE_INVALID for inf * 0 even with a quiet NaN addend.
-#if defined(__APPLE__) && (defined(__aarch64__) || defined(__arm__))
-				if (CCM_UNLIKELY((x_bits.is_zero() && y_bits.is_inf()) || (x_bits.is_inf() && y_bits.is_zero())))
-#else
-				if (CCM_UNLIKELY(!z_bits.is_quiet_nan() && ((x_bits.is_zero() && y_bits.is_inf()) || (x_bits.is_inf() && y_bits.is_zero()))))
-#endif
-				{
-					fenv::set_errno_if_required(EDOM);
-					fenv::raise_except_if_required(CCM_FE_INVALID);
 				}
 
 				if constexpr (deterministic_math)
@@ -242,19 +244,15 @@ namespace ccm::_internal::support::fp
 
 			if (CCM_UNLIKELY(x_bits.is_inf() || y_bits.is_inf()))
 			{
-				if (x_bits.is_zero() || y_bits.is_zero())
-				{
-					fenv::set_errno_if_required(EDOM);
-					fenv::raise_except_if_required(CCM_FE_INVALID);
-					result = FPBits<T>::quiet_nan().get_val();
-					return true;
-				}
-
 				const Sign product_sign = (x_bits.sign() == y_bits.sign()) ? Sign::POS : Sign::NEG;
-				if (z_bits.is_inf() && z_bits.sign() != product_sign)
+				if (x_bits.is_zero() || y_bits.is_zero() || (z_bits.is_inf() && z_bits.sign() != product_sign))
 				{
-					fenv::set_errno_if_required(EDOM);
-					fenv::raise_except_if_required(CCM_FE_INVALID);
+					if constexpr (ShouldSignalExceptions)
+					{
+						fenv::set_errno_if_required(EDOM);
+						fenv::raise_except_if_required(CCM_FE_INVALID);
+					}
+
 					result = FPBits<T>::quiet_nan().get_val();
 					return true;
 				}

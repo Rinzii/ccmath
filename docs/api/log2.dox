@@ -48,6 +48,6 @@
 
 /**
  * \fn long double ccm::log2l(long double num)
- * The generic implementation converts the argument to double before evaluating the logarithm. On wider formats this can lose precision or turn a finite positive value into zero or infinity.
+ * The generic implementation separates the significand and exponent in the original long double format.
  * \see \ref ccm_log2_special_values "Special values and errors".
  */

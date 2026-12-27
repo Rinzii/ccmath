@@ -173,11 +173,7 @@ TEST(CcmathExponentialTests, Expm1LargeNegativeLongDoubleKernelRoundsByMode)
 			long double expected = -1.0L;
 			if (mode == FE_UPWARD || mode == FE_TOWARDZERO)
 			{
-#if defined(CCM_CONFIG_DETERMINISTIC)
-				expected = kNextDoubleAboveMinusOne;
-#else
 				expected = std::nextafter(-1.0L, 0.0L);
-#endif
 			}
 			ccm::test::ExpectFpEq(ccm::_internal::gen::expm1_gen(ccm::test::runtime_value(-1024.0L)), expected);
 		});

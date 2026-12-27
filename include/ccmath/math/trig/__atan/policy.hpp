@@ -28,7 +28,7 @@ namespace ccm::_internal::rt
 		}
 		else
 		{
-			return impl::atan_impl<T, double>(num);
+			return impl::atan_impl(num);
 		}
 	}
 

@@ -10,11 +10,9 @@
 
 #pragma once
 
-#include "../../../__internal/math/expo/exp2_double_impl.hpp"
-#include "../../../__internal/math/expo/exp2_float_impl.hpp"
-#include "../../../__internal/math/policy/type_split.hpp"
 #include "../../../__internal/support/fenv/rounding_mode.hpp"
 #include "builtin.hpp"
+#include "kernel.hpp"
 #include "system.hpp" // IWYU pragma: keep
 
 #include <type_traits>
@@ -26,16 +24,11 @@ namespace ccm::_internal::rt
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	[[nodiscard]] T exp2_rt(T num) noexcept
 	{
-		const auto scalar = [](T value)
-		{
-			return detail::dispatch_float_double(value, _internal::exp2_float, _internal::exp2_double);
-		};
-
 #ifdef CCM_CONFIG_SYSTEM_MATH
 		// libm can misround in directed modes.
 		if (!support::fenv::rounding_mode_is_round_to_nearest())
 		{
-			return scalar(num);
+			return gen::exp2_gen(num);
 		}
 
 		return detail::sys::exp2_call(num);
@@ -45,14 +38,14 @@ namespace ccm::_internal::rt
 			// The builtin may call libm.
 			if (!support::fenv::rounding_mode_is_round_to_nearest())
 			{
-				return scalar(num);
+				return gen::exp2_gen(num);
 			}
 
 			return builtin::exp2_rt(num);
 		}
 		else
 		{
-			return scalar(num);
+			return gen::exp2_gen(num);
 		}
 #endif
 	}

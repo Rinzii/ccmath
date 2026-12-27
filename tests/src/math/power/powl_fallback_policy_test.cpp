@@ -58,8 +58,22 @@ TEST(PowlFallbackPolicy, Ld64AliasIsNotReducedPrecision)
 TEST(PowlFallbackPolicy, Ld80BoundedIntegerDoesNotUseReducedFallback)
 {
 	ExpectPath(2.0L, 10.0L, PowlImplementationPath::Ld80BoundedInteger);
+	ExpectPath(3.0L, -1.0L, PowlImplementationPath::Ld80BoundedInteger);
+	ExpectPath(3.0L, 10.0L, PowlImplementationPath::Ld80BoundedInteger);
+	ExpectPath(0x3p-8300L, 2.0L, PowlImplementationPath::Ld80GeneralFinite);
+	ExpectPath(0x3p8200L, -2.0L, PowlImplementationPath::Ld80GeneralFinite);
 	EXPECT_FALSE(powl_path_is_reduced_precision(classify_powl_gen_path(2.0L, 10.0L)));
 	EXPECT_EQ(ccm::_internal::gen::pow_gen(2.0L, 10.0L), 1024.0L);
+}
+
+TEST(PowlFallbackPolicy, Ld80ExactSubnormalUsesNativePrecision)
+{
+	constexpr auto path = PowlImplementationPath::Ld80ExactSubnormal;
+	ExpectPath(0x3p-8200L, 2.0L, path);
+	ExpectPath(0x9p-10928L, 1.5L, path);
+	EXPECT_TRUE(powl_path_is_native_phase1(path));
+	EXPECT_FALSE(powl_path_is_reduced_precision(path));
+	EXPECT_STREQ(ccm::test::oracle::powl_path_name(path), "ld80_exact_subnormal");
 }
 
 TEST(PowlFallbackPolicy, Ld80SpecialCaseDoesNotUseReducedFallback)
@@ -81,7 +95,17 @@ TEST(PowlFallbackPolicy, Ld80GeneralRealExponentUsesNativeKernel)
 }
 #endif
 
-#if !defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT64) && !defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80)
+#if defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
+TEST(PowlFallbackPolicy, Ld128UsesNativePrecision)
+{
+	ExpectPath(2.0L, 0.5L, PowlImplementationPath::Ld128Native);
+	EXPECT_TRUE(powl_path_is_native_phase1(PowlImplementationPath::Ld128Native));
+	EXPECT_FALSE(powl_path_is_reduced_precision(PowlImplementationPath::Ld128Native));
+	EXPECT_EQ(ccm::_internal::gen::pow_gen(2.0L, 1200.0L), 0x1p1200L);
+	EXPECT_EQ(ccm::_internal::gen::pow_gen(-1.0L, 0x1p100L + 1.0L), -1.0L);
+	EXPECT_EQ(ccm::_internal::gen::pow_gen(1.0L + 0x1p-112L, 2.0L), 1.0L + 0x1p-111L);
+}
+#elif !defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT64) && !defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80)
 TEST(PowlFallbackPolicy, UnsupportedTierPolicy)
 {
 	const long double base	   = 2.0L;
@@ -90,13 +114,13 @@ TEST(PowlFallbackPolicy, UnsupportedTierPolicy)
 	if (ccm::_internal::config::reduced_precision_powl_fallback_enabled())
 	{
 		const auto path = classify_powl_gen_path(base, exponent);
-		EXPECT_TRUE(path == PowlImplementationPath::Ld128ReducedPrecisionFallback || path == PowlImplementationPath::UnknownReducedPrecisionFallback);
+		EXPECT_TRUE(path == PowlImplementationPath::UnknownReducedPrecisionFallback);
 		EXPECT_TRUE(powl_path_is_reduced_precision(path));
 	}
 	else
 	{
 		const auto path = classify_powl_gen_path(base, exponent);
-		EXPECT_TRUE(path == PowlImplementationPath::Ld128Unsupported || path == PowlImplementationPath::UnknownUnsupported);
+		EXPECT_TRUE(path == PowlImplementationPath::UnknownUnsupported);
 		EXPECT_TRUE(std::isnan(ccm::_internal::gen::pow_gen(base, exponent)));
 	}
 }

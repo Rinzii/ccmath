@@ -13,7 +13,7 @@ include(CheckCXXSourceCompiles)
 set(CCMATH_FUZZ_SANITIZERS "fuzzer,address,undefined" CACHE STRING "Sanitizers for libFuzzer targets")
 
 function(ccmath_probe_libfuzzer compile_flags link_flags result_var)
-	set(CMAKE_REQUIRED_FLAGS ${compile_flags})
+	string(JOIN " " CMAKE_REQUIRED_FLAGS ${compile_flags})
 	set(CMAKE_REQUIRED_LINK_OPTIONS ${link_flags})
 	# With -fsanitize=fuzzer the runtime supplies main(). With fuzzer-no-link, the probe needs its own.
 	if (compile_flags MATCHES "fuzzer-no-link")
@@ -30,7 +30,9 @@ int main() { return 0; }
 extern \"C\" int LLVMFuzzerTestOneInput(uint8_t const*, size_t) { return 0; }
 ")
 	endif ()
-	check_cxx_source_compiles("${_probe_source}" ${result_var})
+	string(SHA256 _key "${CMAKE_OSX_ARCHITECTURES}|${CMAKE_REQUIRED_FLAGS}|${CMAKE_REQUIRED_LINK_OPTIONS}")
+	check_cxx_source_compiles("${_probe_source}" CCMATH_LIBFUZZER_LINKS_${_key})
+	set(${result_var} "${CCMATH_LIBFUZZER_LINKS_${_key}}" PARENT_SCOPE)
 endfunction()
 
 function(ccmath_append_compiler_libcxx_flags compile_flags_var link_flags_var)
@@ -58,7 +60,6 @@ endfunction()
 
 function(ccmath_detect_libfuzzer)
 	set(_compile_base "-fno-omit-frame-pointer" "-O1" "-fno-sanitize-recover=all")
-	set(_available FALSE)
 
 	if (DEFINED ENV{LIB_FUZZING_ENGINE})
 		set(_compile_flags ${_compile_base} "-fsanitize=fuzzer-no-link,address,undefined")
@@ -68,12 +69,16 @@ function(ccmath_detect_libfuzzer)
 		set(_link_flags "-fsanitize=${CCMATH_FUZZ_SANITIZERS}")
 	endif ()
 
+	set(_compiler_compile_flags "${_compile_flags}")
+	set(_compiler_link_flags "${_link_flags}")
 	# When the selected Clang ships its own libc++, link the fuzzer runtime against it.
-	ccmath_append_compiler_libcxx_flags(_compile_flags _link_flags)
-	ccmath_probe_libfuzzer("${_compile_flags}" "${_link_flags}" _probe_ok)
-
-	if (_probe_ok)
-		set(_available TRUE)
+	ccmath_append_compiler_libcxx_flags(_compiler_compile_flags _compiler_link_flags)
+	ccmath_probe_libfuzzer("${_compiler_compile_flags}" "${_compiler_link_flags}" _available)
+	if (_available)
+		set(_compile_flags "${_compiler_compile_flags}")
+		set(_link_flags "${_compiler_link_flags}")
+	elseif (NOT _compiler_link_flags STREQUAL _link_flags)
+		ccmath_probe_libfuzzer("${_compile_flags}" "${_link_flags}" _available)
 	endif ()
 
 	set(CCMATH_LIBFUZZER_AVAILABLE ${_available} PARENT_SCOPE)

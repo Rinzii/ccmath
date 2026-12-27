@@ -10,8 +10,10 @@
 
 #pragma once
 
+#include "../../../__internal/math/expo/long_double_impl.hpp"
 #include "log1p_impl.hpp"
 
+#include <limits>
 #include <type_traits>
 
 /// \cond CCMATH_INTERNAL
@@ -28,6 +30,10 @@ namespace ccm::_internal::gen
 		else if constexpr (std::is_same_v<T, double>)
 		{
 			return _internal::log1p_double(num);
+		}
+		else if constexpr (_internal::impl::extended::digits > std::numeric_limits<double>::digits)
+		{
+			return _internal::impl::extended::log1p_impl(num);
 		}
 		else
 		{

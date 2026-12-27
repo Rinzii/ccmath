@@ -3,7 +3,9 @@
 #include <mpfr.h>
 
 #include <cfenv>
+#include <cmath>
 #include <cstddef>
+#include <limits>
 #include <type_traits>
 
 namespace ccm::test::oracle
@@ -50,6 +52,31 @@ namespace ccm::test::oracle
 		}
 		else if constexpr (std::is_same_v<T, long double>)
 		{
+			using Limits = std::numeric_limits<T>;
+			if (mpfr_regular_p(value))
+			{
+				const auto exponent = mpfr_get_exp(value);
+				if (exponent < Limits::min_exponent)
+				{
+					constexpr int shift = Limits::digits - Limits::min_exponent;
+					mpfr_t units;
+					mpfr_init2(units, mpfr_get_prec(value));
+					mpfr_mul_2si(units, value, shift, MPFR_RNDN);
+					mpfr_rint(units, units, rounding);
+					const T rounded = mpfr_get_ld(units, MPFR_RNDN);
+					mpfr_clear(units);
+					return std::ldexp(rounded, -shift);
+				}
+
+				if (exponent > Limits::max_exponent)
+				{
+					const bool negative		 = mpfr_signbit(value) != 0;
+					const bool toward_finite = rounding == MPFR_RNDZ || rounding == (negative ? MPFR_RNDU : MPFR_RNDD);
+					const T overflow		 = toward_finite ? Limits::max() : Limits::infinity();
+					return negative ? -overflow : overflow;
+				}
+			}
+
 			return mpfr_get_ld(value, rounding);
 		}
 	}

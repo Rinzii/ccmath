@@ -191,7 +191,9 @@ def expected_coverage(cases):
 
 def coverage_report(declarations, model):
     check_math_scope(model["unavailable"])
-    return {"functions": compare(declarations, model["cases"], timing_libraries(model)), "unavailable": model["unavailable"]}
+    cases = [case for case in model["cases"]
+             if case.get("family") not in ("application", "control") and case.get("measurement") != "latency"]
+    return {"functions": compare(declarations, cases, timing_libraries(model)), "unavailable": model["unavailable"]}
 
 
 def main():

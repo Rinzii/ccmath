@@ -33,7 +33,7 @@ namespace ccm::_internal::impl
 {
 
 	template <typename T, typename U>
-	constexpr T ldexp_range(support::fp::FPBits<T> bits, U exp)
+	constexpr T ldexp_range(support::fp::FPBits<T> bits, U exp, T magnitude_tail = T{0})
 	{
 		using Bits	  = support::fp::FPBits<T>;
 		using Storage = typename Bits::storage_type;
@@ -82,14 +82,19 @@ namespace ccm::_internal::impl
 			units					= normal.mantissa >> shift;
 			const Storage halfway	= static_cast<Storage>(1U) << (shift - 1);
 			const Storage discarded = normal.mantissa & ((halfway - 1) | halfway);
-			if (discarded == 0)
+			if (discarded == 0 && magnitude_tail == 0)
 			{
 				return Bits::create_value(normal.sign, 0, units).get_val();
 			}
 
 			if (support::fenv::rounding_mode_is_round_to_nearest())
 			{
-				round_up = discarded > halfway || (discarded == halfway && (units & 1) != 0);
+				const bool above_tie = magnitude_tail > 0 || (magnitude_tail == 0 && (units & 1) != 0);
+				round_up			 = discarded > halfway || (discarded == halfway && above_tie);
+			}
+			else if (discarded == 0 && magnitude_tail < 0)
+			{
+				--units;
 			}
 		}
 

@@ -11,6 +11,14 @@ namespace ccm::_internal::builtin
 	inline constexpr bool is_valid_builtin_type = std::is_same_v<T, float> || std::is_same_v<T, double> || std::is_same_v<T, long double>;
 
 	template <typename T>
+	inline constexpr bool is_valid_comparison_builtin_type =
+#ifdef CCM_CONFIG_DISABLE_COMPARISON_BUILTINS
+		false;
+#else
+		is_valid_builtin_type<T>;
+#endif
+
+	template <typename T>
 	inline constexpr bool is_valid_platform_dependent_builtin_type =
 #ifdef CCM_CONFIG_DETERMINISTIC
 		false;
@@ -19,7 +27,12 @@ namespace ccm::_internal::builtin
 #endif
 
 	template <typename T>
-	inline constexpr bool is_valid_transcendental_builtin_type = is_valid_platform_dependent_builtin_type<T>;
+	inline constexpr bool is_valid_transcendental_builtin_type =
+#if defined(__APPLE__)
+		is_valid_platform_dependent_builtin_type<T> && !(std::is_same_v<T, long double> && std::numeric_limits<T>::digits == 64);
+#else
+		is_valid_platform_dependent_builtin_type<T>;
+#endif
 
 	template <typename T>
 	constexpr bool is_finite_argument(T value) noexcept

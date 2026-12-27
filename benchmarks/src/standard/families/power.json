@@ -42,13 +42,16 @@
     "outputs": ["T"],
     "domains": ["signed"],
     "ccm": "r0 = ccm::cbrt(x);",
-    "oracle": "cbrt",
-    "unavailable_overloads": [
-      {
-        "signature": "ccm::cbrt(int)",
-        "reason": "The unsuffixed overload requires a floating-point input."
-      }
-    ]
+    "oracle": "cbrt"
+  },
+  {
+    "name": "cbrt_i32",
+    "symbol": "ccm::cbrt",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::cbrt(x);",
+    "oracle": "cbrt"
   },
   {
     "name": "cbrtf",
@@ -74,17 +77,25 @@
     "outputs": ["T"],
     "domains": ["signed","signed"],
     "ccm": "r0 = ccm::hypot(x, y);",
-    "oracle": "hypot",
-    "unavailable_overloads": [
-      {
-        "signature": "ccm::hypot(int,int)",
-        "reason": "The two-argument overload requires same-type floating-point inputs."
-      },
-      {
-        "signature": "ccm::hypot(float,double)",
-        "reason": "The two-argument overload cannot deduce one input type."
-      }
-    ]
+    "oracle": "hypot"
+  },
+  {
+    "name": "hypot_i32",
+    "symbol": "ccm::hypot",
+    "inputs": ["i32","i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int","bounded_int"],
+    "ccm": "r0 = ccm::hypot(x, y);",
+    "oracle": "hypot"
+  },
+  {
+    "name": "hypot_f32_f64",
+    "symbol": "ccm::hypot",
+    "inputs": ["f32","f64"],
+    "outputs": ["f64"],
+    "domains": ["signed","signed"],
+    "ccm": "r0 = ccm::hypot(x, y);",
+    "oracle": "hypot"
   },
   {
     "name": "hypotf",
@@ -110,17 +121,25 @@
     "outputs": ["T"],
     "domains": ["signed","signed","signed"],
     "ccm": "r0 = ccm::hypot(x, y, z);",
-    "oracle": "hypot3",
-    "unavailable_overloads": [
-      {
-        "signature": "ccm::hypot(int,int,int)",
-        "reason": "The arithmetic overload recursively calls itself before its return type can be deduced."
-      },
-      {
-        "signature": "ccm::hypot(float,int,float)",
-        "reason": "Returns float, while std::hypot promotes these arguments to double."
-      }
-    ]
+    "oracle": "hypot3"
+  },
+  {
+    "name": "hypot3_i32",
+    "symbol": "ccm::hypot",
+    "inputs": ["i32","i32","i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int","bounded_int","bounded_int"],
+    "ccm": "r0 = ccm::hypot(x, y, z);",
+    "oracle": "hypot3"
+  },
+  {
+    "name": "hypot3_f32_i32_f32",
+    "symbol": "ccm::hypot",
+    "inputs": ["f32","i32","f32"],
+    "outputs": ["f64"],
+    "domains": ["signed","bounded_int","signed"],
+    "ccm": "r0 = ccm::hypot(x, y, z);",
+    "oracle": "hypot3"
   },
   {
     "name": "hypot3_f64_i32_f32",

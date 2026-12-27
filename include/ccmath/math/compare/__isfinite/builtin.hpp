@@ -83,7 +83,7 @@ namespace ccm::_internal::builtin
     template <typename T>
     inline constexpr bool has_constexpr_isfinite =
 #ifdef CCMATH_HAS_CONSTEXPR_BUILTIN_ISFINITE
-        is_valid_builtin_type<T>;
+        is_valid_comparison_builtin_type<T>;
 #else
         false;
 #endif
@@ -92,7 +92,7 @@ namespace ccm::_internal::builtin
 	template <typename T>
 	inline constexpr bool has_runtime_isfinite =
 #ifdef CCMATH_HAS_BUILTIN_ISFINITE
-		is_valid_builtin_type<T>;
+		is_valid_comparison_builtin_type<T>;
 #else
 		false;
 #endif

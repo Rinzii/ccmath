@@ -51,6 +51,6 @@
 
 /**
  * \fn long double ccm::log1pl(long double num)
- * The generic implementation can round the increment to double before evaluation. In particular, an increment just above -1 can round to -1 on a wider format.
+ * On binary80 and binary128, the generic implementation retains the low part of the sum near the domain boundary.
  * \see \ref ccm_log1p_special_values "Special values and errors".
  */

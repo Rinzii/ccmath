@@ -67,6 +67,6 @@
 
 /**
  * \fn long double ccm::atan2l(long double y, long double x)
- * The generic runtime implementation converts both coordinates to double before selecting the quadrant.
+ * On binary80 and binary128, the generic implementation scales finite coordinates before dividing.
  * \see \ref ccm_atan2_special_values "Special values and errors".
  */

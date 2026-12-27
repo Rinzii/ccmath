@@ -12,7 +12,10 @@
 
 #include "../../../__internal/math/expo/exp_double_impl.hpp"
 #include "../../../__internal/math/expo/exp_float_impl.hpp"
+#include "../../../__internal/math/expo/long_double_impl.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
+
+#include <limits>
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal
@@ -30,6 +33,11 @@ namespace ccm::_internal
 
 	[[nodiscard]] constexpr long double expm1_long_double(long double num) noexcept
 	{
+		if constexpr (impl::extended::digits > std::numeric_limits<double>::digits)
+		{
+			return impl::extended::exponential({num, 0.0L}, impl::extended::ExpKind::minus_one);
+		}
+
 #ifndef CCM_CONFIG_DETERMINISTIC
 		if (support::fp::FPBits<long double>(num).is_finite() && num <= -512.0L)
 		{

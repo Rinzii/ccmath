@@ -6,7 +6,9 @@
 
 #include <array>
 #include <cstddef>
+#include <span>
 #include <string>
+#include <string_view>
 
 namespace ccm::bench::standard
 {
@@ -25,16 +27,18 @@ namespace ccm::bench::standard
 	{
 		NativeAddress address;
 		std::string symbol, owner, unavailable;
+		NativeAddress baseline{};
 	};
 
 	using NativeKernel = void (*)(const NativeBatch *, Planes *, std::size_t);
 
 #ifdef CCM_BENCHMARK_COMPARISONS
-	template <typename Pointer>
+	template <typename Pointer, Pointer Baseline = nullptr>
 	NativeBinding resolve_native(external::Provider provider, const char * name)
 	{
 		const auto binding = external::library(provider).resolve<Pointer>(name);
-		return {reinterpret_cast<NativeAddress>(binding.function), binding.symbol, binding.owner, binding.unavailable};
+		return {
+			reinterpret_cast<NativeAddress>(binding.function), binding.symbol, binding.owner, binding.unavailable, reinterpret_cast<NativeAddress>(Baseline)};
 	}
 
 	struct HeaderPeer
@@ -50,6 +54,8 @@ namespace ccm::bench::standard
 		const char * unavailable;
 		NativeBinding (*resolve)(external::Provider, const char *);
 		NativeKernel kernel;
+		const char * adapter{};
+		const char * entry{};
 	};
 
 	inline constexpr std::array native_providers{external::Provider::aocl,
@@ -65,7 +71,9 @@ namespace ccm::bench::standard
 	#ifdef CCM_BENCH_HAS_GCEM
 		"gcem",
 	#endif
+	#ifndef CCM_BENCH_SUITE
 		"ccmath_generic",
+	#endif
 	};
 #endif
 
@@ -75,17 +83,29 @@ namespace ccm::bench::standard
 		std::size_t wire_bytes;
 	};
 
+	struct Profile
+	{
+		std::string_view name;
+		std::size_t count;
+	};
+
+	extern const volatile std::size_t dependency_mask;
+
 	struct Function
 	{
 		const char * name;
 		const char * precision;
 		const char * metadata;
+		const char * source_expression;
 		std::size_t arity;
 		std::size_t results;
 		std::array<Type, 6> inputs;
 		std::array<Type, 6> outputs;
-		bool hard_inputs;
-		Kernel ccmath_public;
+		std::span<const Profile> profiles;
+		const char * variant;
+		const char * category;
+		bool latency;
+		Kernel implementation;
 #ifdef CCM_BENCHMARK_COMPARISONS
 		std::array<NativePeer, native_providers.size()> native;
 		std::array<HeaderPeer, header_variants.size()> headers;

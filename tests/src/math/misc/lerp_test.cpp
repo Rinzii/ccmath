@@ -23,6 +23,122 @@ TEST(CcmathBasicTests, LerpStaticAssert)
 	static_assert(ccm::lerp(1, 2, 0.5) == 1.5, "lerp has failed testing that it is static_assert-able!");
 	static_assert(std::is_same_v<decltype(ccm::lerp(1.0F, 2, 0.5F)), double>);
 	static_assert(ccm::lerp(16777216.0F, 16777218, 0.5F) == 16777217.0);
+	static_assert(ccm::lerp(0, 3, 2) == 6);
+	static_assert(ccm::lerp(1, -2, 1.0 / 3) == 0x1p-54);
+	static_assert(ccm::lerp(2.0, 2.0, std::numeric_limits<double>::infinity()) == 2);
+	static_assert(ccm::lerp(-0x1p127F, -0x1p24F, -0x1.fffffep-1F) == -std::numeric_limits<float>::max());
+	static_assert(ccm::lerp(-0x1p1023, -0x1p53, -0x1.fffffffffffffp-1) == -std::numeric_limits<double>::max());
+}
+
+TEST(CcmathBasicTests, LerpCancellation)
+{
+	const auto check = [](auto one)
+	{
+		using T			 = decltype(one);
+		using Limits	 = std::numeric_limits<T>;
+		const T third	 = one / 3;
+		const T expected = Limits::epsilon() / (Limits::digits % 2 == 0 ? -4 : 4);
+		EXPECT_EQ(ccm::lerp(one, -2 * one, third), expected);
+		EXPECT_EQ(ccm::lerp(-Limits::max(), Limits::max(), one / 2), 0);
+		EXPECT_EQ(ccm::lerp(-Limits::max(), Limits::max(), one), Limits::max());
+		EXPECT_EQ(ccm::lerp(-Limits::max(), one, 0 * one), -Limits::max());
+		EXPECT_EQ(ccm::lerp(-Limits::max(), one, one), one);
+		EXPECT_EQ(ccm::lerp(one, 3 * one, -one / 2), 0);
+		EXPECT_EQ(ccm::lerp(0 * one, one, Limits::infinity()), Limits::infinity());
+		EXPECT_EQ(ccm::lerp(one, 0 * one, Limits::infinity()), -Limits::infinity());
+	};
+
+	check(1.0F);
+	check(1.0);
+	check(1.0L);
+
+	EXPECT_EQ(ccm::lerp(-0x1.c4f0dap+85F, -0x1.0e7b04p+103F, 0x1.becfc8p-2F), -0x1.d816dap+101F);
+	EXPECT_EQ(ccm::lerp(0x1.f9e5f4p+82F, -0x1.81c876p+122F, 0x1.4fb4eap-40F), 0x1.c98c96p+50F);
+	EXPECT_EQ(ccm::lerp(0x1.4b5148p+41F, 0x1.558302p+64F, 0.5F), 0x1.558304p+63F);
+	EXPECT_EQ(ccm::lerp(0x1.d8ed7ep+79F, 0x1.d8ed7cp+79F, -0x1.93a068p+30F), 0x1.975242p+86F);
+}
+
+TEST(CcmathBasicTests, LerpOverflowBoundary)
+{
+	const auto check = [](auto one)
+	{
+		using T		   = decltype(one);
+		using Limits   = std::numeric_limits<T>;
+		const T high   = ccm::scalbn(one, Limits::max_exponent - 1);
+		const T weight = -(one - Limits::epsilon() / 2);
+		for (const T sign : {-one, one})
+		{
+			for (const T low : {Limits::denorm_min(), 2 * one / Limits::epsilon()})
+			{
+				EXPECT_EQ(ccm::lerp(sign * high, sign * low, weight), sign * Limits::max());
+				EXPECT_EQ(ccm::_internal::gen::lerp_gen(sign * high, sign * low, weight), sign * Limits::max());
+				EXPECT_EQ(ccm::lerp(sign * high, -sign * low, weight), sign * Limits::infinity());
+			}
+
+			EXPECT_EQ(ccm::lerp(sign * high, T{}, weight), sign * Limits::infinity());
+		}
+	};
+
+	check(1.0F);
+	check(1.0);
+	check(1.0L);
+
+	const double midpoint_first = 0x1.5555555555555p+0;
+	const double midpoint_last	= 2001599834386887.0 * std::numeric_limits<double>::denorm_min();
+	EXPECT_EQ(ccm::lerp(midpoint_first, midpoint_last, -0x1.8p+1023), std::numeric_limits<double>::infinity());
+}
+
+TEST(CcmathBasicTests, LerpIntegralEndpoints)
+{
+	using Limits = std::numeric_limits<double>;
+	EXPECT_EQ(ccm::lerp(-2147483647 - 1, 2147483647U, 0.5), -0.5);
+	EXPECT_EQ(ccm::lerp(0, -1, 0), 0);
+	EXPECT_EQ(ccm::lerp(-1, 0, 1), 0);
+	EXPECT_EQ(ccm::lerp(4, 4, Limits::infinity()), 4);
+	EXPECT_EQ(ccm::lerp(4, -4, Limits::infinity()), -Limits::infinity());
+	EXPECT_TRUE(std::isnan(ccm::lerp(1, 1, Limits::quiet_NaN())));
+	EXPECT_EQ(ccm::lerp(1LL << 60, 1LL, 0x1.fffffffffffffp-1), 129);
+}
+
+TEST(CcmathBasicTests, LerpSignedZero)
+{
+	const auto check = [](auto one)
+	{
+		using T				  = decltype(one);
+		const auto check_zero = [](T a, T b, T weight, bool negative)
+		{
+			SCOPED_TRACE(::testing::Message() << "a=" << a << " b=" << b << " t=" << weight);
+			const T value = ccm::lerp(a, b, weight);
+			EXPECT_EQ(value, 0);
+			EXPECT_EQ(std::signbit(value), negative);
+		};
+
+		const T zero{};
+		check_zero(-zero, zero, zero, true);
+		check_zero(-zero, zero, -zero, true);
+		check_zero(-zero, zero, one / 2, false);
+		check_zero(-zero, zero, one, false);
+		check_zero(zero, -zero, zero, false);
+		check_zero(zero, -zero, -zero, false);
+		check_zero(zero, -zero, one / 2, true);
+		check_zero(zero, -zero, one, true);
+
+		const T tiny = std::numeric_limits<T>::denorm_min();
+		const T next = one + std::numeric_limits<T>::epsilon();
+		check_zero(-tiny, zero, one / 2, true);
+		check_zero(tiny, -zero, one / 2, false);
+		check_zero(-tiny, zero, 3 * one / 4, true);
+		check_zero(tiny, -zero, 3 * one / 4, false);
+		check_zero(tiny, zero, next, true);
+		check_zero(-tiny, -zero, next, false);
+		check_zero(tiny, next, -tiny, true);
+		check_zero(-tiny, -next, -tiny, false);
+		check_zero(-tiny, -one, -tiny, true);
+	};
+
+	check(1.0F);
+	check(1.0);
+	check(1.0L);
 }
 
 TEST(CcmathBasicTests, LerpFloat)
