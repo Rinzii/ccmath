@@ -26,10 +26,6 @@ namespace ccm::_internal::rt
 		{
 			return builtin::asin_rt(num);
 		}
-		else if constexpr (std::is_same_v<T, long double>)
-		{
-			return impl::asin_acos_long_double<impl::asin_double>(num);
-		}
 		else
 		{
 			return impl::asin_impl(num);

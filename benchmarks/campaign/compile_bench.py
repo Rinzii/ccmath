@@ -159,11 +159,20 @@ extern constexpr Outputs ccm_bench_constant_init{{{{
 """
 
 
-def compile_once(command):
+def compile_once(command, resources=None):
+    if resources is not None:
+        options = ["-l"] if sys.platform == "darwin" else ["-f", "%M max_rss_kib"]
+        command = ["/usr/bin/time", *options, *command]
+
     start = perf_counter_ns()
-    compiled = subprocess.run(command, check=True, stderr=subprocess.PIPE, text=True)
+    compiled = subprocess.run(command, check=True, stderr=subprocess.PIPE, text=True, env={**os.environ, "LC_ALL": "C"})
     elapsed = perf_counter_ns() - start
-    if compiled.stderr:
+    if resources is not None:
+        suffix = "maximum resident set size" if sys.platform == "darwin" else "max_rss_kib"
+        rss, = [int(line.split()[0]) for line in compiled.stderr.splitlines() if line.endswith(suffix)]
+        resources.append({"wall_ns": elapsed, "peak_rss_bytes": rss if sys.platform == "darwin" else rss * 1024,
+                          "object_bytes": Path(command[-1]).stat().st_size})
+    elif compiled.stderr:
         print(compiled.stderr, end="", file=sys.stderr)
 
     return elapsed
@@ -220,7 +229,8 @@ def supports_gcc_builtin(command_prefix, source, row):
     probe.check_returncode()
 
 
-def measure(rows, modes, compiler, compiler_id, inputs, repetitions, gcem_include, *, direct_ccmath_paths=False, gcc_builtins=None):
+def measure(rows, modes, compiler, compiler_id, inputs, repetitions, gcem_include, *, direct_ccmath_paths=False,
+            gcc_builtins=None, resources=None, omissions=None):
     if gcc_builtins is not False:
         enabled = any(mode == "constant-init" for mode, _ in modes) and is_gcc(compiler)
         if gcc_builtins and not enabled:
@@ -247,10 +257,14 @@ def measure(rows, modes, compiler, compiler_id, inputs, repetitions, gcem_includ
                 if gcc_builtins and mode == "constant-init":
                     peers += ("gcc_builtin",)
 
-                for implementation in (baseline, *peers, "control"):
+                implementations = (baseline,) if resources is None else ("ccmath", "ccmath_generic")
+                for implementation in (*implementations, *peers, "control"):
                     source = directory / f"{workload}-{mode}-{implementation}.cpp"
                     source.write_text(render_source(row, mode, inputs, implementation, profile), encoding="utf-8")
                     if implementation == "gcc_builtin" and not supports_gcc_builtin(command_prefix, source, row):
+                        if omissions is not None:
+                            omissions.append({"name": name, "implementation": implementation, "reason": "Not a constant expression"})
+
                         print(f"{name} GCC builtin omitted: GCC cannot evaluate all inputs at compile time")
                         continue
 
@@ -261,14 +275,26 @@ def measure(rows, modes, compiler, compiler_id, inputs, repetitions, gcem_includ
             cases = list(samples if index % 2 == 0 else reversed(samples))
             for case in cases:
                 try:
-                    elapsed = compile_once(commands[case])
+                    if resources is None or index == 0:
+                        elapsed = compile_once(commands[case])
+                    else:
+                        name, implementation = case
+                        raw = resources.setdefault(name, {}).setdefault(implementation, [])
+                        elapsed = compile_once(commands[case], raw)
                 except subprocess.CalledProcessError as error:
                     name, implementation = case
-                    if error.stderr:
-                        print(error.stderr, end="", file=sys.stderr)
-
                     if implementation != "gcem" or index != 0 or error.returncode != 1:
+                        if error.stderr:
+                            print(error.stderr, end="", file=sys.stderr)
+
                         raise
+
+                    if omissions is not None:
+                        diagnostic = next((line.partition("error: ")[2] for line in (error.stderr or "").splitlines()
+                                           if "error: " in line), "Compiler rejected the probe")
+                        omissions.append({"name": name, "implementation": implementation, "reason": diagnostic[:240]})
+                    elif error.stderr:
+                        print(error.stderr, end="", file=sys.stderr)
 
                     print(f"{name} GCEM omitted: the compiler could not build the probe")
                     del samples[case]

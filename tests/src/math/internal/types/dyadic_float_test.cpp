@@ -13,8 +13,10 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cerrno>
 #include <cmath>
+#include <type_traits>
 
 namespace
 {
@@ -27,6 +29,15 @@ namespace
 		return value.template as<double, kNoFpExceptions>();
 	}
 } // namespace
+
+TEST(CcmathInternalTypesTests, DyadicFloatConversionConstraints)
+{
+	static_assert(!std::is_constructible_v<int, Float128>);
+	static_assert(std::is_constructible_v<double, Float128>);
+	const std::array<Float128, 2> endpoints{Float128{1.0}, Float128{2.0}};
+	EXPECT_EQ(static_cast<double>(endpoints[0]), 1.0);
+	EXPECT_EQ(static_cast<double>(endpoints[1]), 2.0);
+}
 
 TEST(CcmathInternalTypesTests, DyadicFloatQuickSubAndNegation)
 {

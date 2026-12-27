@@ -204,10 +204,13 @@ class CompileBenchmarks(unittest.TestCase):
                 self.assertEqual([entry["parameters"]["implementation"] for entry in entries], ["ccmath_generic", "control"])
                 self.assertNotIn("gcc_builtin_supported", entries[0]["parameters"])
 
+        omissions = []
         with patch("compile_bench.is_gcc", return_value=True), patch("compile_bench.compile_once", return_value=1) as compile_call:
             with patch("compile_bench.supports_gcc_builtin", side_effect=[True, False]), redirect_stdout(StringIO()):
-                benchmarks = measure([row], modes, "g++-13", "g++-13 13.3.0", 8, 2, None, direct_ccmath_paths=True)
+                benchmarks = measure([row], modes, "g++-13", "g++-13 13.3.0", 8, 2, None, direct_ccmath_paths=True, omissions=omissions)
 
+        self.assertEqual(omissions, [{"name": "compile/constant-init/sin_hard", "implementation": "gcc_builtin",
+                                      "reason": "Not a constant expression"}])
         probes = []
         for case, support in (("runtime/sin", None), ("constant-init/sin", "yes"), ("constant-init/sin_hard", "no")):
             mode, name = case.split("/")
@@ -274,16 +277,19 @@ class CompileBenchmarks(unittest.TestCase):
     def test_failed_gcem_compile_is_omitted_from_the_hard_report(self):
         def compile_variant(command):
             if command[-1].endswith("-gcem.o"):
-                raise subprocess.CalledProcessError(1, command)
+                raise subprocess.CalledProcessError(1, command, stderr="probe.hpp:47:41: error: overflow\n")
 
             return 100
 
         row = next(workloads("ccm::sin"))
+        omissions = []
         with patch("compile_bench.compile_once", side_effect=compile_variant) as compile_call:
             with redirect_stdout(StringIO()) as diagnostic:
-                benchmarks = measure([row], probe_modes("all", "hard"), "c++", "c++ 1", 64, 2, Path("gcem"), gcc_builtins=False)
+                benchmarks = measure([row], probe_modes("all", "hard"), "c++", "c++ 1", 64, 2, Path("gcem"),
+                                     gcc_builtins=False, omissions=omissions)
 
         name = "compile/constant-init/sin_hard"
+        self.assertEqual(omissions, [{"name": name, "implementation": "gcem", "reason": "overflow"}])
         self.assertEqual(list(benchmarks), [name])
         self.assertEqual([entry["parameters"]["implementation"] for entry in benchmarks[name]], ["ccmath", "control"])
         self.assertEqual(compile_call.call_count, 7)

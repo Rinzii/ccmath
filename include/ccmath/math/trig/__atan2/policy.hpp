@@ -10,9 +10,7 @@
 
 #pragma once
 
-#include "../../../__internal/math/policy/type_split.hpp"
 #include "../../../__internal/math/trig/inv_trig_impl.hpp"
-#include "../../../__internal/support/fp/range_result.hpp"
 #include "builtin.hpp"
 
 #include <type_traits>
@@ -30,28 +28,7 @@ namespace ccm::_internal::rt
 		}
 		else
 		{
-			if constexpr (std::is_same_v<T, long double>)
-			{
-				if (support::fp::is_deterministic_nan(y) || support::fp::is_deterministic_nan(x))
-				{
-					return support::fp::nan_from_inputs(y, x);
-				}
-			}
-
-			const auto scalar = [](T yv, T xv)
-			{
-				return detail::dispatch_float_double(
-					yv,
-					[&](float yf)
-					{
-						return impl::atan2_float(yf, static_cast<float>(xv));
-					},
-					[&](double yd)
-					{
-						return impl::atan2_double(yd, static_cast<double>(xv));
-					});
-			};
-			return scalar(y, x);
+			return impl::atan2_impl(y, x);
 		}
 	}
 

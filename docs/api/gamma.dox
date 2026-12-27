@@ -61,6 +61,6 @@
 
 /**
  * \fn long double ccm::tgammal(long double num)
- * The generic runtime implementation evaluates in double precision. On wider formats constant evaluation can use the extra exponent range of long double.
+ * On binary80 and binary128, the generic implementation uses long double for both the approximation and the range checks.
  * \see \ref ccm_tgamma_special_values "Special values and errors".
  */

@@ -15,6 +15,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <limits>
 
 // These checks only carry meaning in a deterministic build (CCMATH_ENABLE_DETERMINISTIC=ON).
 // In a default build the body compiles to a trivial pass so the file stays in the normal suite.
@@ -63,10 +64,13 @@ TEST(PowDeterministic, FloatRuntimeMatchesGenericKernel)
 	}
 }
 
-// Long double has no cross-hardware-portable format, so deterministic mode evaluates it in double
-// precision: powl(x, y) must equal (long double)pow((double)x, (double)y).
-TEST(PowDeterministic, LongDoubleDelegatesToDouble)
+TEST(PowDeterministic, LongDoubleMatchesNativeKernel)
 {
+	constexpr long double adjacent = 1.0L + std::numeric_limits<long double>::epsilon();
+	static_assert(ccm::powl(adjacent, 1.0L) == adjacent);
+	volatile long double base_value = adjacent;
+	EXPECT_EQ(ccm::powl(base_value, 1.0L), adjacent);
+
 	for (double base : kBases)
 	{
 		for (double exp : kExponents)
@@ -74,7 +78,7 @@ TEST(PowDeterministic, LongDoubleDelegatesToDouble)
 			const auto b		   = static_cast<long double>(base);
 			const auto e		   = static_cast<long double>(exp);
 			const long double got  = ccm::pow(b, e);
-			const long double want = static_cast<long double>(ccm::pow(static_cast<double>(b), static_cast<double>(e)));
+			const long double want = ccm::_internal::gen::pow_gen(b, e);
 			EXPECT_TRUE(same_bits(got, want)) << "base=" << base << " exp=" << exp;
 		}
 	}

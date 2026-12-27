@@ -41,6 +41,25 @@ class GoogleTestExecutionTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.verify(digits=64)
 
+    def test_unsupported_tier_only_skips_known_long_double_formats(self):
+        for name in ("DetectsUnknownFormat", "PolicySelectsFallbackOrUnsupported"):
+            self.case("PowlUnsupportedTier", name, result="skipped", reason="unknown long double required")
+
+        for digits in (53, 64, 113):
+            with self.subTest(digits=digits):
+                self.verify(digits=digits)
+
+        with self.assertRaises(ValueError):
+            self.verify(digits=106)
+
+    def test_binary128_native_policy_cannot_skip(self):
+        self.case("PowlFallbackPolicy", "Ld128UsesNativePrecision", result="skipped",
+                  reason="unknown long double required")
+
+        for mode in ("default", "strict-powl", "deterministic"):
+            with self.subTest(mode=mode), self.assertRaises(ValueError):
+                self.verify(digits=113, mode=mode)
+
     def test_skip_must_match_the_case_reason_abi_mode_and_compiler(self):
         skipped = self.case("PowlLd80BoundedInt", "SignedZeroResults", result="skipped",
                             reason="x87 80-bit long double required")

@@ -48,6 +48,6 @@
 
 /**
  * \fn long double ccm::exp2l(long double num)
- * The generic implementation uses the double approximation for fractional powers. During constant evaluation it can scale by integer powers of two in long double when the exponent lies outside the normal double range.
+ * On binary80 and binary128, the generic implementation evaluates the fractional power and applies the integer exponent in long double.
  * \see \ref ccm_exp2_special_values "Special values and errors".
  */

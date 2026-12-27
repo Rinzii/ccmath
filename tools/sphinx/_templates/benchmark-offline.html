@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CCMath benchmark explorer</title>
+<style>
+:root {
+	--pst-font-family-base: system-ui, sans-serif;
+	--pst-color-background: #fff;
+	--pst-color-on-background: #fff;
+	--pst-color-border: #c6d0db;
+	--pst-color-text-muted: #465771;
+	color-scheme: light;
+}
+:root[data-theme="dark"] { color-scheme: dark; }
+* { box-sizing: border-box; }
+body {
+	margin: 0 auto;
+	max-width: 80rem;
+	padding: clamp(.9rem, 4vw, 2.5rem);
+	background: var(--pst-color-background);
+	color: var(--pst-color-text-base);
+	font: 1rem/1.45 var(--pst-font-family-base);
+}
+h1 { font-size: clamp(1.35rem, 4vw, 2rem); margin: 0 0 .6rem; }
+a { color: var(--pst-color-link); }
+table { border-collapse: collapse; }
+dd { margin: 0; }
+$styles
+</style>
+<script>
+const theme = matchMedia("(prefers-color-scheme: dark)");
+function setTheme() {
+	document.documentElement.dataset.theme = theme.matches ? "dark" : "light";
+}
+
+setTheme();
+theme.addEventListener("change", setTheme);
+</script>
+</head>
+<body>
+<main>
+<h1>CCMath benchmark explorer</h1>
+$explorer
+</main>
+<script id="benchmark-catalog" type="application/json">$catalog</script>
+$records
+<script>
+$scripts
+</script>
+</body>
+</html>

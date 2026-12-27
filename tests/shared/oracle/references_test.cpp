@@ -4,6 +4,8 @@
 
 #include <gtest/gtest.h>
 
+#include <ccmath/math/misc/lerp.hpp>
+
 #include <cfenv>
 #include <cmath>
 #include <limits>
@@ -98,6 +100,115 @@ namespace
 		EXPECT_EQ(independent_reference("mul", 3.0F, 0.25F).value, 0.75F);
 		EXPECT_EQ(independent_reference("div", 1.0, 3.0, 0.0, FE_TOWARDZERO).value, 0x1.5555555555555p-2);
 		EXPECT_EQ(independent_reference("round", -0.5L).value, -1.0L);
+	}
+
+	TEST(OracleReferences, TernaryPrecisionIsIsolated)
+	{
+		EXPECT_EQ(mpfr_reference("tgamma", 3.0), 2.0);
+		const auto precision = thread_scratch<3>().precision;
+		EXPECT_EQ(mpfr_reference("lerp", 1.0, -2.0, 1.0 / 3), 0x1p-54);
+		EXPECT_EQ(mpfr_reference("fma", 1.0 + 0x1p-27, 1.0 - 0x1p-27, -1.0), -0x1p-54);
+		EXPECT_EQ(mpfr_reference("lgamma", 1.0), 0.0);
+		EXPECT_EQ(thread_scratch<3>().precision, precision);
+	}
+
+	TEST(OracleReferences, Interpolation)
+	{
+		const auto check = [](auto x, auto y, auto weight, auto expected, int rounding = FE_TONEAREST)
+		{
+			SCOPED_TRACE(::testing::Message() << "a=" << x << " b=" << y << " t=" << weight << " rounding=" << rounding);
+			EXPECT_TRUE(same_value(mpfr_reference("lerp", x, y, weight, rounding), expected));
+			EXPECT_TRUE(same_value(independent_reference("lerp", x, y, weight, rounding).value, expected));
+		};
+
+		const auto check_zeros = [&check](auto one)
+		{
+			using T = decltype(one);
+			for (const T first : {T{}, -T{}})
+			{
+				const T last = -first;
+				for (const int mode : {FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO})
+				{
+					check(first, last, T{}, first, mode);
+					check(first, last, -T{}, first, mode);
+					check(first, last, one / 2, last, mode);
+					check(first, last, one, last, mode);
+				}
+			}
+		};
+
+		check_zeros(1.0F);
+		check_zeros(1.0);
+		check_zeros(1.0L);
+
+		check(1.0, -2.0, 1.0 / 3, 0x1p-54);
+		check(1.0F, -2.0F, 1.0F / 3, -0x1p-25F);
+		check(1.0, 2.0, 0x1p-53, 0x1.0000000000001p+0, FE_UPWARD);
+		check(1.0, -1.0, 0.5, -0.0, FE_DOWNWARD);
+		check(-std::numeric_limits<double>::denorm_min(), 0.0, 0.5, -0.0);
+		const auto maximum = std::numeric_limits<long double>::max();
+		check(-maximum, maximum, 0.5L, 0.0L);
+		const auto infinity = std::numeric_limits<double>::infinity();
+		check(1.0, 1.0, infinity, 1.0);
+		check(0.0, 1.0, infinity, infinity);
+		check(1.0, 0.0, infinity, -infinity);
+		check(0.0, infinity, 0.0, std::numeric_limits<double>::quiet_NaN());
+		check(1.0, infinity, 1.0, infinity);
+		check(1.0, infinity, 0.5, infinity);
+	}
+
+	TEST(OracleReferences, InterpolationOverflowBoundary)
+	{
+		const auto check = [](auto one)
+		{
+			using T					 = decltype(one);
+			using Limits			 = std::numeric_limits<T>;
+			const T high			 = std::scalbn(one, Limits::max_exponent - 1);
+			const T below_one		 = one - Limits::epsilon() / 2;
+			const T second_below_one = one - Limits::epsilon();
+			const T small			 = 2 * one / Limits::epsilon();
+			for (const int mode : {FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO})
+			{
+				const ccm::test::ScopedRoundingMode rounding(mode);
+				ASSERT_TRUE(rounding.active());
+				for (const T sign : {-one, one})
+				{
+					for (const T last : {T{}, Limits::denorm_min(), -Limits::denorm_min(), small, -small, high, -high})
+					{
+						for (const T weight : {-below_one, -second_below_one, -one, -2 * one})
+						{
+							const T first = sign * high;
+							SCOPED_TRACE(::testing::Message() << std::hexfloat << "a=" << first << " b=" << last << " t=" << weight << " mode=" << mode);
+							const T reference = mpfr_reference("lerp", first, last, weight, mode);
+							EXPECT_TRUE(same_value(independent_reference("lerp", first, last, weight, mode).value, reference));
+							const T actual = ccm::lerp(first, last, weight);
+							EXPECT_TRUE(same_value(actual, reference)) << std::hexfloat << "actual=" << actual << " expected=" << reference;
+							const T generic = ccm::_internal::gen::lerp_gen(first, last, weight);
+							EXPECT_TRUE(same_value(generic, reference)) << std::hexfloat << "actual=" << generic << " expected=" << reference;
+						}
+					}
+				}
+			}
+		};
+
+		check(1.0F);
+		check(1.0);
+		check(1.0L);
+	}
+
+	TEST(OracleReferences, LongDoubleRangeRounding)
+	{
+		using Limits		= std::numeric_limits<long double>;
+		constexpr auto tiny = Limits::denorm_min();
+		constexpr auto next = 1.0L + Limits::epsilon();
+		EXPECT_EQ(mpfr_reference("mul", tiny, next, 0.0L, FE_UPWARD), 2 * tiny);
+		EXPECT_EQ(mpfr_reference("mul", -tiny, next, 0.0L, FE_DOWNWARD), -2 * tiny);
+		EXPECT_TRUE(same_value(mpfr_reference("mul", -tiny, 0.75L, 0.0L, FE_TOWARDZERO), -0.0L));
+		EXPECT_EQ(mpfr_reference("lerp", Limits::min(), tiny, 1.0L - Limits::epsilon() / 2), tiny);
+		EXPECT_EQ(mpfr_reference("mul", Limits::max(), next, 0.0L, FE_DOWNWARD), Limits::max());
+		EXPECT_EQ(mpfr_reference("mul", -Limits::max(), next, 0.0L, FE_UPWARD), -Limits::max());
+		EXPECT_EQ(mpfr_reference("mul", Limits::max(), next, 0.0L, FE_TOWARDZERO), Limits::max());
+		EXPECT_EQ(mpfr_reference("mul", Limits::max(), next), Limits::infinity());
 	}
 
 	TEST(OracleReferences, SoftFloatLongDouble)

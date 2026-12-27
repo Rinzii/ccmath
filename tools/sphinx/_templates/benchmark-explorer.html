@@ -1,0 +1,86 @@
+<div id="bench-explorer" aria-busy="true">
+  <div class="ex-toolbar">
+    <div id="ex-host"></div>
+    <div class="ex-actions">
+      <button type="button" id="ex-copy">Copy link</button>
+      <button type="button" id="ex-export">Export CSV</button>
+      <a href="ccmath-benchmarks.pdf">PDF</a>
+      <a href="observations.zip">All timings (ZIP)</a>
+    </div>
+  </div>
+  <div id="ex-controls">
+    <label>Build<select id="ex-build"></select></label>
+    <label>Function or workload<select id="ex-function"></select></label>
+    <label>Signature<select id="ex-case"></select></label>
+    <label>Input set<select id="ex-profile"></select></label>
+    <label>Call path<select id="ex-path"></select></label>
+    <label>Measurement<select id="ex-mode"></select></label>
+    <label>Reference<select id="ex-baseline"></select></label>
+  </div>
+  <div id="ex-status" role="status">Loading measurements…</div>
+  <div id="ex-results" hidden>
+    <div class="ex-heading">
+      <h2 id="ex-title"></h2>
+      <label>Accuracy filter
+        <select id="ex-filter">
+          <option value="all">All implementations</option>
+          <option value="exact">Exact sample</option>
+          <option value="one">At most 1 ULP</option>
+          <option value="alert">Over 1 ULP or disagreement</option>
+        </select>
+      </label>
+    </div>
+    <div class="ex-threshold">
+      <label for="ex-margin">Minimum change <output id="ex-cutoff">0%</output></label>
+      <input id="ex-margin" type="range" min="0" max="25" step="1" value="0">
+      <span id="ex-rule"></span>
+    </div>
+    <p id="ex-result-note" aria-live="polite"></p>
+    <div id="ex-compare" class="ex-matrix" role="table" aria-labelledby="ex-title"></div>
+    <details id="ex-survey">
+      <summary id="ex-survey-label">Compare across functions</summary>
+      <div id="ex-ranking">
+        <label>Show<select id="ex-screen">
+          <option value="all">All pairs</option>
+          <option value="faster">Faster</option>
+          <option value="slower">Slower</option>
+          <option value="uncertain">Interval touches threshold</option>
+          <option value="alert">Accuracy alerts</option>
+        </select></label>
+        <label>Sort by<select id="ex-sort">
+          <option value="gain">Largest speedup</option>
+          <option value="loss">Largest slowdown</option>
+          <option value="name">Function name</option>
+        </select></label>
+      </div>
+      <p id="ex-count" role="status"></p>
+      <div id="ex-matches" class="ex-scroll" tabindex="0" role="region" aria-label="Function comparisons"></div>
+    </details>
+    <div class="ex-heading">
+      <h2 id="ex-pair-title">Paired runs</h2>
+      <label>Compare<select id="ex-peer"></select></label>
+      <label>Clock<select id="ex-clock">
+        <option value="wall">Wall time</option>
+        <option value="cpu">Thread CPU time</option>
+      </select></label>
+    </div>
+    <p id="ex-pair-note"></p>
+    <div id="ex-pair"></div>
+    <details>
+      <summary>Values and run order by block</summary>
+      <div id="ex-blocks" class="ex-scroll" tabindex="0" role="region" aria-label="Values by block"></div>
+    </details>
+    <div id="ex-inputs">
+      <h2>Input sensitivity</h2>
+      <div id="ex-effects"></div>
+      <h3 id="ex-impact"></h3>
+      <div id="ex-profiles" class="ex-matrix" role="table" aria-labelledby="ex-impact"></div>
+    </div>
+    <details id="ex-evidence">
+      <summary>Calls, accuracy, inputs and runner settings</summary>
+      <div id="ex-commands"></div>
+      <dl id="ex-metadata"></dl>
+    </details>
+  </div>
+</div>
+<noscript>Enable JavaScript for interactive comparisons. <a href="ccmath-benchmarks.pdf">Read the complete PDF</a>.</noscript>

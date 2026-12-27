@@ -24,20 +24,37 @@ an emphasis on numerical accuracy, runtime performance, standards conformance, a
 
 ## Benchmarks
 
-We benchmark CCMath generic as our worst-case baseline.
-It implements the full function in software without calling a compiler builtin for that function.
-Individual operations can still use hardware instructions such as fused multiply-add.
+[Benchmark explorer](https://ccmath.readthedocs.io/en/latest/benchmarks.html) | [Full report (PDF)](benchmarks/reports/ccmath-benchmarks.pdf) | [Methodology](benchmarks)
 
-### Runtime
+Median time per call over 12 paired runs with common double-precision inputs. The full report includes GNU libm, LLVM libm, Arm Optimized Routines, musl, CORE-MATH, AMD LibM, Intel LibM and OpenLibm.
 
-![Mean runtime for common and hard inputs](benchmarks/reports/clang-intel-v1/runtime-means.png)
+[![Throughput and latency by function and library](benchmarks/reports/comparison.svg)](https://ccmath.readthedocs.io/en/latest/#benchmarks)
 
-### Compile-time initialization
+<details>
+<summary>Batch time and latency in ns/call</summary>
 
-![Mean compile-time initialization for common and hard inputs](benchmarks/reports/clang-intel-v1/constant-initialization-means.png)
+Speed change compares direct calls with CCMath default. GNU libm and its CCMath baseline use the same function pointer loop. +25% means 1.25× as fast. −50% means half as fast.
 
-- [Full benchmark report](benchmarks/reports/README.md)
-- [Benchmark suite](benchmarks)
+| Function | Measurement | CCMath default | CCMath generic | CCMath deterministic | libstdc++ 14 (20240908) | CCMath via pointer | GNU libm |
+|---|---|---:|---:|---:|---:|---:|---:|
+| sin | Batch | 8.85 | 10.6 (−16.3%) | 30.8 (−71.3%) | 8.85 (0%) | 9.15 | 8.87 (+3.1%) |
+| sin | Latency | 19.5 | 29 (−32.9%) | 32.5 (−40.1%) | 19.5 (0%) | 19.5 | 19.5 (0%) |
+| cos | Batch | 10.3 | 14 (−26.2%) | 36.1 (−71.5%) | 10.3 (+0.2%) | 10.6 | 10.3 (+3.3%) |
+| cos | Latency | 23 | 34.6 (−33.6%) | 37.4 (−38.6%) | 23 (0%) | 23 | 23 (0%) |
+| sqrt | Batch | 1.95 | 6.58 (−70.3%) | 1.96 (−0.4%) | 1.95 (0%) | 1.96 | 2.29 (−14.5%) |
+| sqrt | Latency | 9.34 | 21.8 (−57.1%) | 9.66 (−3.3%) | 9.31 (+0.2%) | 9.32 | 9.4 (−0.9%) |
+| pow | Batch | 12.2 | 38.9 (−68.6%) | 58.4 (−79.3%) | 10.3 (+18.5%) | 11.1 | 10.5 (+6%) |
+| pow | Latency | 28.5 | 54.6 (−47.9%) | 58.6 (−51.4%) | 28.3 (+0.5%) | 28.1 | 28 (+0.6%) |
+| exp | Batch | 3.67 | 2.72 (+35.4%) | 2.91 (+26.6%) | 3.2 (+14.9%) | 7.04 | 3.73 (+88.7%) |
+| exp | Latency | 12.3 | 12.3 (−0.2%) | 12.5 (−1.5%) | 12.4 (−0.6%) | 12.4 | 12.3 (+1.1%) |
+| log | Batch | 6.2 | 4.82 (+28.8%) | 6.13 (+1.1%) | 4.72 (+31.3%) | 8.8 | 4.89 (+79.7%) |
+| log | Latency | 20 | 20.9 (−4.5%) | 22.5 (−11.3%) | 18.4 (+8.4%) | 20 | 18.4 (+8.8%) |
+| hypot | Batch | 4.91 | 3.76 (+30.4%) | 3.97 (+23.9%) | 4.89 (+0.3%) | 5.74 | 4.99 (+14.7%) |
+| hypot | Latency | 20.7 | 16.4 (+26.2%) | 16.6 (+24.9%) | 20.7 (+0.1%) | 20.7 | 20.7 (+0.1%) |
+
+</details>
+
+12 runners / 5 CPU models / Linux x64, Clang 18.1.3 / glibc 2.39 / 2026-12-21 / c939e345fcaf
 
 ## Accuracy and conformance
 

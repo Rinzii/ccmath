@@ -1,2 +1,4 @@
 -r requirements-timing.txt
 gmpy2==2.3.0
+psutil==7.2.2
+reportlab==5.1.3

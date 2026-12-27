@@ -7,10 +7,9 @@ if (NOT CORE_MATH_SOURCE_DIR)
     file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/revision" coremath_revision LIMIT_COUNT 1)
     FetchContent_Declare(coremath_upstream
             DOWNLOAD_COMMAND "${GIT_EXECUTABLE}" init --quiet <SOURCE_DIR>
-            COMMAND "${GIT_EXECUTABLE}" -C <SOURCE_DIR> config remote.origin.url https://gitlab.inria.fr/core-math/core-math.git
             COMMAND "${GIT_EXECUTABLE}" -C <SOURCE_DIR> sparse-checkout set --no-cone "/src/binary*/*/*.c" "/src/binary*/*/*.h" "/LICENSE"
-            COMMAND "${GIT_EXECUTABLE}" -C <SOURCE_DIR> fetch --depth=1 --filter=blob:none origin "${coremath_revision}"
-            COMMAND "${GIT_EXECUTABLE}" -C <SOURCE_DIR> checkout --quiet --detach FETCH_HEAD)
+            COMMAND "${CMAKE_COMMAND}" "-DGIT_EXECUTABLE=${GIT_EXECUTABLE}" "-Dsource_dir=<SOURCE_DIR>"
+                    "-Drevision=${coremath_revision}" -P "${CMAKE_CURRENT_SOURCE_DIR}/FetchCoreMath.cmake")
     FetchContent_MakeAvailable(coremath_upstream)
     set(CORE_MATH_SOURCE_DIR "${coremath_upstream_SOURCE_DIR}")
 endif ()

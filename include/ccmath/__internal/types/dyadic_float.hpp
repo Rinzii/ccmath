@@ -398,7 +398,8 @@ namespace ccm::_internal::types
 			return fast_as<T, ShouldSignalExceptions>();
 		}
 
-		template <typename T, typename = std::enable_if_t<std::is_floating_point_v<T> && (support::fp::FPBits<T>::fraction_length < Bits), void>>
+		template <typename T, typename = std::enable_if_t<std::is_floating_point_v<T>>,
+				  typename = std::enable_if_t<(support::fp::FPBits<T>::fraction_length < Bits)>>
 		explicit constexpr operator T() const
 		{
 			return as<T, false>();

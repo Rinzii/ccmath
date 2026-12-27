@@ -1,0 +1,785 @@
+<svg font-family="system-ui, sans-serif" font-size="17" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 752" width="1080" height="752" fill="#16273f">
+  <title>CCMath double-precision timings on common inputs</title>
+  <desc>Median ns/call for independent and dependent calls, with 95% bootstrap intervals.</desc>
+  <rect width="1080" height="752" rx="10" fill="white" />
+  <defs>
+    <pattern id="ccmath_public" width="7" height="7" patternUnits="userSpaceOnUse">
+      <rect width="7" height="7" fill="#1c54cb" />
+    </pattern>
+    <pattern id="ccmath_generic" width="7" height="7" patternUnits="userSpaceOnUse">
+      <rect width="7" height="7" fill="#c45200" />
+      <path stroke-width="1.4" d="M0 7L7 0" stroke="white" />
+    </pattern>
+    <pattern id="ccmath_deterministic" width="7" height="7" patternUnits="userSpaceOnUse">
+      <rect width="7" height="7" fill="#006b4f" />
+      <circle cx="3.5" cy="3.5" r="1.4" fill="white" />
+    </pattern>
+    <pattern id="platform" width="7" height="7" patternUnits="userSpaceOnUse">
+      <rect width="7" height="7" fill="#7c40bc" />
+      <path stroke-width="1.4" d="M0 3.5H7" stroke="white" />
+    </pattern>
+    <pattern id="ccmath_pointer" width="7" height="7" patternUnits="userSpaceOnUse">
+      <rect width="7" height="7" fill="#123c87" />
+      <circle cx="3.5" cy="3.5" r="1.4" fill="white" />
+    </pattern>
+    <pattern id="glibc_libm" width="7" height="7" patternUnits="userSpaceOnUse">
+      <rect width="7" height="7" fill="#8a6f00" />
+      <path stroke-width="1.4" d="M0 0L7 7M0 7L7 0" stroke="white" />
+    </pattern>
+  </defs>
+  <text font-weight="bold" font-size="21" x="16" y="46">Batch time</text>
+  <text font-size="15" x="16" y="79" fill="#435974">Lower is faster</text>
+  <text font-size="15" x="16" y="101" fill="#435974">Median ns/call</text>
+  <text font-size="15" x="16" y="123" fill="#435974">with speed change</text>
+  <rect x="16" y="178" width="17" height="14" fill="url(#ccmath_public)" />
+  <text font-size="14" font-weight="bold" x="40" y="191">CCMath default</text>
+  <path d="M16 199H1060" stroke="#d8e2ee" />
+  <rect x="16" y="204" width="17" height="14" fill="url(#ccmath_generic)" />
+  <text font-size="14" font-weight="bold" x="40" y="217">CCMath generic</text>
+  <path d="M16 225H1060" stroke="#d8e2ee" />
+  <rect x="16" y="230" width="17" height="14" fill="url(#ccmath_deterministic)" />
+  <text font-size="14" font-weight="bold" x="40" y="243">CCMath deterministic</text>
+  <path d="M16 251H1060" stroke="#d8e2ee" />
+  <rect x="16" y="256" width="17" height="14" fill="url(#platform)" />
+  <text font-size="14" font-weight="bold" x="40" y="269">libstdc++ 14</text>
+  <path d="M16 277H1060" stroke="#d8e2ee" />
+  <rect x="16" y="282" width="17" height="14" fill="url(#ccmath_pointer)" />
+  <text font-size="14" font-weight="bold" x="40" y="295">CCMath via pointer</text>
+  <path d="M16 303H1060" stroke="#d8e2ee" />
+  <rect x="16" y="308" width="17" height="14" fill="url(#glibc_libm)" />
+  <text font-size="14" font-weight="bold" x="40" y="321">GNU libm</text>
+  <path d="M16 329H1060" stroke="#d8e2ee" />
+  <text font-weight="bold" x="214" y="39">sin</text>
+  <text text-anchor="end" font-size="12" x="327" y="39" fill="#435974">ns/call</text>
+  <text text-anchor="end" font-size="13" x="248" y="165" fill="#435974">0</text>
+  <path d="M251 161H327" stroke="#667991" />
+  <text text-anchor="end" font-size="13" x="248" y="139" fill="#435974">8</text>
+  <path d="M251 135H327" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="248" y="113" fill="#435974">16</text>
+  <path d="M251 109H327" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="248" y="87" fill="#435974">24</text>
+  <path d="M251 83H327" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="248" y="61" fill="#435974">32</text>
+  <path d="M251 57H327" stroke="#c8d5e4" />
+  <path d="M253 57v104" stroke="#acbfd3" />
+  <rect x="256.00" y="132.25" width="9.67" height="28.75" fill="url(#ccmath_public)">
+    <title>sin / CCMath default / 8.84514 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M257.83 132.28h6m-3 0V132.23m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="270" y="191">8.85</text>
+  <rect x="267.67" y="126.60" width="9.67" height="34.40" fill="url(#ccmath_generic)">
+    <title>sin / CCMath generic / 10.5839 ns / −16.3%</title>
+  </rect>
+  <path stroke-width="1.5" d="M269.50 126.72h6m-3 0V126.54m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="214" y="201" width="113" height="23" fill="#FFE9DB" />
+  <text text-anchor="end" font-size="14" x="267" y="217">10.6</text>
+  <text font-weight="bold" font-size="13" x="273" y="217" fill="#963800">−16.3%</text>
+  <rect x="279.33" y="60.76" width="9.67" height="100.24" fill="url(#ccmath_deterministic)">
+    <title>sin / CCMath deterministic / 30.8426 ns / −71.3%</title>
+  </rect>
+  <path stroke-width="1.5" d="M281.17 60.81h6m-3 0V60.72m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="214" y="227" width="113" height="23" fill="#FFE9DB" />
+  <text text-anchor="end" font-size="14" x="267" y="243">30.8</text>
+  <text font-weight="bold" font-size="13" x="273" y="243" fill="#963800">−71.3%</text>
+  <rect x="291.00" y="132.25" width="9.67" height="28.75" fill="url(#platform)">
+    <title>sin / libstdc++ 14 / 8.8475 ns / 0%</title>
+  </rect>
+  <path stroke-width="1.5" d="M292.83 132.28h6m-3 0V132.19m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="end" font-size="14" x="267" y="269">8.85</text>
+  <text font-weight="normal" font-size="13" x="273" y="269" fill="#435974">0%</text>
+  <rect x="302.67" y="131.26" width="9.67" height="29.74" fill="url(#ccmath_pointer)">
+    <title>sin / CCMath via pointer / 9.15126 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M304.50 131.31h6m-3 0V131.20m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="270" y="295">9.15</text>
+  <rect x="314.33" y="132.16" width="9.67" height="28.84" fill="url(#glibc_libm)">
+    <title>sin / GNU libm / 8.87257 ns / +3.1%</title>
+  </rect>
+  <path stroke-width="1.5" d="M316.17 132.21h6m-3 0V132.12m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="214" y="305" width="113" height="23" fill="#DDF5EB" />
+  <text text-anchor="end" font-size="14" x="267" y="321">8.87</text>
+  <text font-weight="bold" font-size="13" x="273" y="321" fill="#006148">+3.1%</text>
+  <text font-weight="bold" x="336" y="39">cos</text>
+  <text text-anchor="end" font-size="12" x="449" y="39" fill="#435974">ns/call</text>
+  <text text-anchor="end" font-size="13" x="370" y="165" fill="#435974">0</text>
+  <path d="M373 161H449" stroke="#667991" />
+  <text text-anchor="end" font-size="13" x="370" y="139" fill="#435974">10</text>
+  <path d="M373 135H449" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="370" y="113" fill="#435974">20</text>
+  <path d="M373 109H449" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="370" y="87" fill="#435974">30</text>
+  <path d="M373 83H449" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="370" y="61" fill="#435974">40</text>
+  <path d="M373 57H449" stroke="#c8d5e4" />
+  <path d="M375 57v104" stroke="#acbfd3" />
+  <rect x="378.00" y="134.22" width="9.67" height="26.78" fill="url(#ccmath_public)">
+    <title>cos / CCMath default / 10.2991 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M379.83 134.33h6m-3 0V134.14m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="392" y="191">10.3</text>
+  <rect x="389.67" y="124.66" width="9.67" height="36.34" fill="url(#ccmath_generic)">
+    <title>cos / CCMath generic / 13.9786 ns / −26.2%</title>
+  </rect>
+  <path stroke-width="1.5" d="M391.50 124.96h6m-3 0V124.61m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="336" y="201" width="113" height="23" fill="#FFE9DB" />
+  <text text-anchor="end" font-size="14" x="389" y="217">14</text>
+  <text font-weight="bold" font-size="13" x="395" y="217" fill="#963800">−26.2%</text>
+  <rect x="401.33" y="67.08" width="9.67" height="93.92" fill="url(#ccmath_deterministic)">
+    <title>cos / CCMath deterministic / 36.1232 ns / −71.5%</title>
+  </rect>
+  <path stroke-width="1.5" d="M403.17 67.18h6m-3 0V66.91m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="336" y="227" width="113" height="23" fill="#FFE9DB" />
+  <text text-anchor="end" font-size="14" x="389" y="243">36.1</text>
+  <text font-weight="bold" font-size="13" x="395" y="243" fill="#963800">−71.5%</text>
+  <rect x="413.00" y="134.32" width="9.67" height="26.68" fill="url(#platform)">
+    <title>cos / libstdc++ 14 / 10.2598 ns / +0.2%</title>
+  </rect>
+  <path stroke-width="1.5" d="M414.83 134.33h6m-3 0V134.20m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="end" font-size="14" x="389" y="269">10.3</text>
+  <text font-weight="normal" font-size="13" x="395" y="269" fill="#435974">+0.2%</text>
+  <rect x="424.67" y="133.36" width="9.67" height="27.64" fill="url(#ccmath_pointer)">
+    <title>cos / CCMath via pointer / 10.6313 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M426.50 133.38h6m-3 0V133.28m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="392" y="295">10.6</text>
+  <rect x="436.33" y="134.24" width="9.67" height="26.76" fill="url(#glibc_libm)">
+    <title>cos / GNU libm / 10.2921 ns / +3.3%</title>
+  </rect>
+  <path stroke-width="1.5" d="M438.17 134.27h6m-3 0V134.20m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="336" y="305" width="113" height="23" fill="#DDF5EB" />
+  <text text-anchor="end" font-size="14" x="389" y="321">10.3</text>
+  <text font-weight="bold" font-size="13" x="395" y="321" fill="#006148">+3.3%</text>
+  <text font-weight="bold" x="458" y="39">sqrt</text>
+  <text text-anchor="end" font-size="12" x="571" y="39" fill="#435974">ns/call</text>
+  <text text-anchor="end" font-size="13" x="492" y="165" fill="#435974">0</text>
+  <path d="M495 161H571" stroke="#667991" />
+  <text text-anchor="end" font-size="13" x="492" y="139" fill="#435974">2</text>
+  <path d="M495 135H571" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="492" y="113" fill="#435974">4</text>
+  <path d="M495 109H571" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="492" y="87" fill="#435974">6</text>
+  <path d="M495 83H571" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="492" y="61" fill="#435974">8</text>
+  <path d="M495 57H571" stroke="#c8d5e4" />
+  <path d="M497 57v104" stroke="#acbfd3" />
+  <rect x="500.00" y="135.62" width="9.67" height="25.38" fill="url(#ccmath_public)">
+    <title>sqrt / CCMath default / 1.95248 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M501.83 135.63h6m-3 0V135.61m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="514" y="191">1.95</text>
+  <rect x="511.67" y="75.48" width="9.67" height="85.52" fill="url(#ccmath_generic)">
+    <title>sqrt / CCMath generic / 6.57851 ns / −70.3%</title>
+  </rect>
+  <path stroke-width="1.5" d="M513.50 75.62h6m-3 0V75.05m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="458" y="201" width="113" height="23" fill="#FFE9DB" />
+  <text text-anchor="end" font-size="14" x="511" y="217">6.58</text>
+  <text font-weight="bold" font-size="13" x="517" y="217" fill="#963800">−70.3%</text>
+  <rect x="523.33" y="135.50" width="9.67" height="25.50" fill="url(#ccmath_deterministic)">
+    <title>sqrt / CCMath deterministic / 1.96147 ns / −0.4%</title>
+  </rect>
+  <path stroke-width="1.5" d="M525.17 135.59h6m-3 0V135.40m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="end" font-size="14" x="511" y="243">1.96</text>
+  <text font-weight="normal" font-size="13" x="517" y="243" fill="#435974">−0.4%</text>
+  <rect x="535.00" y="135.63" width="9.67" height="25.37" fill="url(#platform)">
+    <title>sqrt / libstdc++ 14 / 1.95138 ns / 0%</title>
+  </rect>
+  <path stroke-width="1.5" d="M536.83 135.64h6m-3 0V135.59m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="end" font-size="14" x="511" y="269">1.95</text>
+  <text font-weight="normal" font-size="13" x="517" y="269" fill="#435974">0%</text>
+  <rect x="546.67" y="135.58" width="9.67" height="25.42" fill="url(#ccmath_pointer)">
+    <title>sqrt / CCMath via pointer / 1.95574 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M548.50 135.63h6m-3 0V135.54m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="514" y="295">1.96</text>
+  <rect x="558.33" y="131.23" width="9.67" height="29.77" fill="url(#glibc_libm)">
+    <title>sqrt / GNU libm / 2.29016 ns / −14.5%</title>
+  </rect>
+  <path stroke-width="1.5" d="M560.17 131.32h6m-3 0V131.02m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="458" y="305" width="113" height="23" fill="#FFE9DB" />
+  <text text-anchor="end" font-size="14" x="511" y="321">2.29</text>
+  <text font-weight="bold" font-size="13" x="517" y="321" fill="#963800">−14.5%</text>
+  <text font-weight="bold" x="580" y="39">pow</text>
+  <text text-anchor="end" font-size="12" x="693" y="39" fill="#435974">ns/call</text>
+  <text text-anchor="end" font-size="13" x="614" y="165" fill="#435974">0</text>
+  <path d="M617 161H693" stroke="#667991" />
+  <text text-anchor="end" font-size="13" x="614" y="139" fill="#435974">15</text>
+  <path d="M617 135H693" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="614" y="113" fill="#435974">30</text>
+  <path d="M617 109H693" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="614" y="87" fill="#435974">45</text>
+  <path d="M617 83H693" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="614" y="61" fill="#435974">60</text>
+  <path d="M617 57H693" stroke="#c8d5e4" />
+  <path d="M619 57v104" stroke="#acbfd3" />
+  <rect x="622.00" y="139.85" width="9.67" height="21.15" fill="url(#ccmath_public)">
+    <title>pow / CCMath default / 12.1993 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M623.83 140.86h6m-3 0V139.14m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="636" y="191">12.2</text>
+  <rect x="633.67" y="93.66" width="9.67" height="67.34" fill="url(#ccmath_generic)">
+    <title>pow / CCMath generic / 38.8505 ns / −68.6%</title>
+  </rect>
+  <path stroke-width="1.5" d="M635.50 93.75h6m-3 0V93.60m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="580" y="201" width="113" height="23" fill="#FFE9DB" />
+  <text text-anchor="end" font-size="14" x="633" y="217">38.9</text>
+  <text font-weight="bold" font-size="13" x="639" y="217" fill="#963800">−68.6%</text>
+  <rect x="645.33" y="59.75" width="9.67" height="101.25" fill="url(#ccmath_deterministic)">
+    <title>pow / CCMath deterministic / 58.4134 ns / −79.3%</title>
+  </rect>
+  <path stroke-width="1.5" d="M647.17 59.94h6m-3 0V59.22m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="580" y="227" width="113" height="23" fill="#FFE9DB" />
+  <text text-anchor="end" font-size="14" x="633" y="243">58.4</text>
+  <text font-weight="bold" font-size="13" x="639" y="243" fill="#963800">−79.3%</text>
+  <rect x="657.00" y="143.13" width="9.67" height="17.87" fill="url(#platform)">
+    <title>pow / libstdc++ 14 / 10.3076 ns / +18.5%</title>
+  </rect>
+  <path stroke-width="1.5" d="M658.83 143.23h6m-3 0V143.07m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="580" y="253" width="113" height="23" fill="#DDF5EB" />
+  <text text-anchor="end" font-size="14" x="633" y="269">10.3</text>
+  <text font-weight="bold" font-size="13" x="639" y="269" fill="#006148">+18.5%</text>
+  <rect x="668.67" y="141.80" width="9.67" height="19.20" fill="url(#ccmath_pointer)">
+    <title>pow / CCMath via pointer / 11.0771 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M670.50 141.87h6m-3 0V141.57m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="636" y="295">11.1</text>
+  <rect x="680.33" y="142.82" width="9.67" height="18.18" fill="url(#glibc_libm)">
+    <title>pow / GNU libm / 10.4872 ns / +6%</title>
+  </rect>
+  <path stroke-width="1.5" d="M682.17 142.93h6m-3 0V142.76m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="580" y="305" width="113" height="23" fill="#DDF5EB" />
+  <text text-anchor="end" font-size="14" x="633" y="321">10.5</text>
+  <text font-weight="bold" font-size="13" x="639" y="321" fill="#006148">+6%</text>
+  <text font-weight="bold" x="702" y="39">exp</text>
+  <text text-anchor="end" font-size="12" x="815" y="39" fill="#435974">ns/call</text>
+  <text text-anchor="end" font-size="13" x="736" y="165" fill="#435974">0</text>
+  <path d="M739 161H815" stroke="#667991" />
+  <text text-anchor="end" font-size="13" x="736" y="139" fill="#435974">2</text>
+  <path d="M739 135H815" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="736" y="113" fill="#435974">4</text>
+  <path d="M739 109H815" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="736" y="87" fill="#435974">6</text>
+  <path d="M739 83H815" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="736" y="61" fill="#435974">8</text>
+  <path d="M739 57H815" stroke="#c8d5e4" />
+  <path d="M741 57v104" stroke="#acbfd3" />
+  <rect x="744.00" y="113.25" width="9.67" height="47.75" fill="url(#ccmath_public)">
+    <title>exp / CCMath default / 3.6733 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M745.83 113.33h6m-3 0V113.02m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="758" y="191">3.67</text>
+  <rect x="755.67" y="125.62" width="9.67" height="35.38" fill="url(#ccmath_generic)">
+    <title>exp / CCMath generic / 2.72166 ns / +35.4%</title>
+  </rect>
+  <path stroke-width="1.5" d="M757.50 125.78h6m-3 0V125.49m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="702" y="201" width="113" height="23" fill="#DDF5EB" />
+  <text text-anchor="end" font-size="14" x="755" y="217">2.72</text>
+  <text font-weight="bold" font-size="13" x="761" y="217" fill="#006148">+35.4%</text>
+  <rect x="767.33" y="123.23" width="9.67" height="37.77" fill="url(#ccmath_deterministic)">
+    <title>exp / CCMath deterministic / 2.90575 ns / +26.6%</title>
+  </rect>
+  <path stroke-width="1.5" d="M769.17 123.34h6m-3 0V123.11m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="702" y="227" width="113" height="23" fill="#DDF5EB" />
+  <text text-anchor="end" font-size="14" x="755" y="243">2.91</text>
+  <text font-weight="bold" font-size="13" x="761" y="243" fill="#006148">+26.6%</text>
+  <rect x="779.00" y="119.44" width="9.67" height="41.56" fill="url(#platform)">
+    <title>exp / libstdc++ 14 / 3.19727 ns / +14.9%</title>
+  </rect>
+  <path stroke-width="1.5" d="M780.83 119.60h6m-3 0V119.40m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="702" y="253" width="113" height="23" fill="#DDF5EB" />
+  <text text-anchor="end" font-size="14" x="755" y="269">3.2</text>
+  <text font-weight="bold" font-size="13" x="761" y="269" fill="#006148">+14.9%</text>
+  <rect x="790.67" y="69.52" width="9.67" height="91.48" fill="url(#ccmath_pointer)">
+    <title>exp / CCMath via pointer / 7.03724 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M792.50 69.72h6m-3 0V69.24m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="758" y="295">7.04</text>
+  <rect x="802.33" y="112.51" width="9.67" height="48.49" fill="url(#glibc_libm)">
+    <title>exp / GNU libm / 3.72985 ns / +88.7%</title>
+  </rect>
+  <path stroke-width="1.5" d="M804.17 113.49h6m-3 0V111.74m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="702" y="305" width="113" height="23" fill="#DDF5EB" />
+  <text text-anchor="end" font-size="14" x="755" y="321">3.73</text>
+  <text font-weight="bold" font-size="13" x="761" y="321" fill="#006148">+88.7%</text>
+  <text font-weight="bold" x="824" y="39">log</text>
+  <text text-anchor="end" font-size="12" x="937" y="39" fill="#435974">ns/call</text>
+  <text text-anchor="end" font-size="13" x="858" y="165" fill="#435974">0</text>
+  <path d="M861 161H937" stroke="#667991" />
+  <text text-anchor="end" font-size="13" x="858" y="139" fill="#435974">2.5</text>
+  <path d="M861 135H937" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="858" y="113" fill="#435974">5</text>
+  <path d="M861 109H937" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="858" y="87" fill="#435974">7.5</text>
+  <path d="M861 83H937" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="858" y="61" fill="#435974">10</text>
+  <path d="M861 57H937" stroke="#c8d5e4" />
+  <path d="M863 57v104" stroke="#acbfd3" />
+  <rect x="866.00" y="96.54" width="9.67" height="64.46" fill="url(#ccmath_public)">
+    <title>log / CCMath default / 6.19837 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M867.83 96.68h6m-3 0V96.32m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="880" y="191">6.2</text>
+  <rect x="877.67" y="110.92" width="9.67" height="50.08" fill="url(#ccmath_generic)">
+    <title>log / CCMath generic / 4.81535 ns / +28.8%</title>
+  </rect>
+  <path stroke-width="1.5" d="M879.50 110.95h6m-3 0V110.84m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="824" y="201" width="113" height="23" fill="#DDF5EB" />
+  <text text-anchor="end" font-size="14" x="877" y="217">4.82</text>
+  <text font-weight="bold" font-size="13" x="883" y="217" fill="#006148">+28.8%</text>
+  <rect x="889.33" y="97.22" width="9.67" height="63.78" fill="url(#ccmath_deterministic)">
+    <title>log / CCMath deterministic / 6.13305 ns / +1.1%</title>
+  </rect>
+  <path stroke-width="1.5" d="M891.17 97.31h6m-3 0V97.06m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="824" y="227" width="113" height="23" fill="#DDF5EB" />
+  <text text-anchor="end" font-size="14" x="877" y="243">6.13</text>
+  <text font-weight="bold" font-size="13" x="883" y="243" fill="#006148">+1.1%</text>
+  <rect x="901.00" y="111.86" width="9.67" height="49.14" fill="url(#platform)">
+    <title>log / libstdc++ 14 / 4.72481 ns / +31.3%</title>
+  </rect>
+  <path stroke-width="1.5" d="M902.83 112.09h6m-3 0V111.10m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="824" y="253" width="113" height="23" fill="#DDF5EB" />
+  <text text-anchor="end" font-size="14" x="877" y="269">4.72</text>
+  <text font-weight="bold" font-size="13" x="883" y="269" fill="#006148">+31.3%</text>
+  <rect x="912.67" y="69.46" width="9.67" height="91.54" fill="url(#ccmath_pointer)">
+    <title>log / CCMath via pointer / 8.80162 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M914.50 69.75h6m-3 0V68.81m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="880" y="295">8.8</text>
+  <rect x="924.33" y="110.11" width="9.67" height="50.89" fill="url(#glibc_libm)">
+    <title>log / GNU libm / 4.89293 ns / +79.7%</title>
+  </rect>
+  <path stroke-width="1.5" d="M926.17 110.16h6m-3 0V109.98m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="824" y="305" width="113" height="23" fill="#DDF5EB" />
+  <text text-anchor="end" font-size="14" x="877" y="321">4.89</text>
+  <text font-weight="bold" font-size="13" x="883" y="321" fill="#006148">+79.7%</text>
+  <text font-weight="bold" x="946" y="39">hypot</text>
+  <text text-anchor="end" font-size="12" x="1059" y="39" fill="#435974">ns/call</text>
+  <text text-anchor="end" font-size="13" x="980" y="165" fill="#435974">0</text>
+  <path d="M983 161H1059" stroke="#667991" />
+  <text text-anchor="end" font-size="13" x="980" y="139" fill="#435974">1.5</text>
+  <path d="M983 135H1059" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="980" y="113" fill="#435974">3</text>
+  <path d="M983 109H1059" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="980" y="87" fill="#435974">4.5</text>
+  <path d="M983 83H1059" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="980" y="61" fill="#435974">6</text>
+  <path d="M983 57H1059" stroke="#c8d5e4" />
+  <path d="M985 57v104" stroke="#acbfd3" />
+  <rect x="988.00" y="75.83" width="9.67" height="85.17" fill="url(#ccmath_public)">
+    <title>hypot / CCMath default / 4.91342 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M989.83 76.10h6m-3 0V75.53m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="1002" y="191">4.91</text>
+  <rect x="999.67" y="95.80" width="9.67" height="65.20" fill="url(#ccmath_generic)">
+    <title>hypot / CCMath generic / 3.76125 ns / +30.4%</title>
+  </rect>
+  <path stroke-width="1.5" d="M1001.50 95.84h6m-3 0V95.67m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="946" y="201" width="113" height="23" fill="#DDF5EB" />
+  <text font-weight="bold" font-size="15" x="949" y="217" fill="#9B1849">!</text>
+  <text text-anchor="end" font-size="14" x="999" y="217">3.76</text>
+  <text font-weight="bold" font-size="13" x="1005" y="217" fill="#006148">+30.4%</text>
+  <rect x="1011.33" y="92.22" width="9.67" height="68.78" fill="url(#ccmath_deterministic)">
+    <title>hypot / CCMath deterministic / 3.96789 ns / +23.9%</title>
+  </rect>
+  <path stroke-width="1.5" d="M1013.17 92.42h6m-3 0V91.76m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="946" y="227" width="113" height="23" fill="#DDF5EB" />
+  <text font-weight="bold" font-size="15" x="949" y="243" fill="#9B1849">!</text>
+  <text text-anchor="end" font-size="14" x="999" y="243">3.97</text>
+  <text font-weight="bold" font-size="13" x="1005" y="243" fill="#006148">+23.9%</text>
+  <rect x="1023.00" y="76.16" width="9.67" height="84.84" fill="url(#platform)">
+    <title>hypot / libstdc++ 14 / 4.89488 ns / +0.3%</title>
+  </rect>
+  <path stroke-width="1.5" d="M1024.83 76.35h6m-3 0V76.03m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="end" font-size="14" x="999" y="269">4.89</text>
+  <text font-weight="normal" font-size="13" x="1005" y="269" fill="#435974">+0.3%</text>
+  <rect x="1034.67" y="61.53" width="9.67" height="99.47" fill="url(#ccmath_pointer)">
+    <title>hypot / CCMath via pointer / 5.73847 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M1036.50 67.97h6m-3 0V61.44m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="1002" y="295">5.74</text>
+  <rect x="1046.33" y="74.45" width="9.67" height="86.55" fill="url(#glibc_libm)">
+    <title>hypot / GNU libm / 4.99318 ns / +14.7%</title>
+  </rect>
+  <path stroke-width="1.5" d="M1048.17 74.58h6m-3 0V74.07m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="946" y="305" width="113" height="23" fill="#DDF5EB" />
+  <text text-anchor="end" font-size="14" x="999" y="321">4.99</text>
+  <text font-weight="bold" font-size="13" x="1005" y="321" fill="#006148">+14.7%</text>
+  <text font-weight="bold" font-size="21" x="16" y="390">Scalar latency</text>
+  <text font-size="15" x="16" y="423" fill="#435974">Lower is faster</text>
+  <text font-size="15" x="16" y="445" fill="#435974">Median ns/call</text>
+  <text font-size="15" x="16" y="467" fill="#435974">with speed change</text>
+  <rect x="16" y="522" width="17" height="14" fill="url(#ccmath_public)" />
+  <text font-size="14" font-weight="bold" x="40" y="535">CCMath default</text>
+  <path d="M16 543H1060" stroke="#d8e2ee" />
+  <rect x="16" y="548" width="17" height="14" fill="url(#ccmath_generic)" />
+  <text font-size="14" font-weight="bold" x="40" y="561">CCMath generic</text>
+  <path d="M16 569H1060" stroke="#d8e2ee" />
+  <rect x="16" y="574" width="17" height="14" fill="url(#ccmath_deterministic)" />
+  <text font-size="14" font-weight="bold" x="40" y="587">CCMath deterministic</text>
+  <path d="M16 595H1060" stroke="#d8e2ee" />
+  <rect x="16" y="600" width="17" height="14" fill="url(#platform)" />
+  <text font-size="14" font-weight="bold" x="40" y="613">libstdc++ 14</text>
+  <path d="M16 621H1060" stroke="#d8e2ee" />
+  <rect x="16" y="626" width="17" height="14" fill="url(#ccmath_pointer)" />
+  <text font-size="14" font-weight="bold" x="40" y="639">CCMath via pointer</text>
+  <path d="M16 647H1060" stroke="#d8e2ee" />
+  <rect x="16" y="652" width="17" height="14" fill="url(#glibc_libm)" />
+  <text font-size="14" font-weight="bold" x="40" y="665">GNU libm</text>
+  <path d="M16 673H1060" stroke="#d8e2ee" />
+  <text font-weight="bold" x="214" y="383">sin</text>
+  <text text-anchor="end" font-size="12" x="327" y="383" fill="#435974">ns/call</text>
+  <text text-anchor="end" font-size="13" x="248" y="509" fill="#435974">0</text>
+  <path d="M251 505H327" stroke="#667991" />
+  <text text-anchor="end" font-size="13" x="248" y="483" fill="#435974">10</text>
+  <path d="M251 479H327" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="248" y="457" fill="#435974">20</text>
+  <path d="M251 453H327" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="248" y="431" fill="#435974">30</text>
+  <path d="M251 427H327" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="248" y="405" fill="#435974">40</text>
+  <path d="M251 401H327" stroke="#c8d5e4" />
+  <path d="M253 401v104" stroke="#acbfd3" />
+  <rect x="256.00" y="454.37" width="9.67" height="50.63" fill="url(#ccmath_public)">
+    <title>sin / CCMath default / 19.4737 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M257.83 454.38h6m-3 0V454.33m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="270" y="535">19.5</text>
+  <rect x="267.67" y="429.48" width="9.67" height="75.52" fill="url(#ccmath_generic)">
+    <title>sin / CCMath generic / 29.0461 ns / −32.9%</title>
+  </rect>
+  <path stroke-width="1.5" d="M269.50 429.72h6m-3 0V429.32m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="214" y="545" width="113" height="23" fill="#FFE9DB" />
+  <text text-anchor="end" font-size="14" x="267" y="561">29</text>
+  <text font-weight="bold" font-size="13" x="273" y="561" fill="#963800">−32.9%</text>
+  <rect x="279.33" y="420.37" width="9.67" height="84.63" fill="url(#ccmath_deterministic)">
+    <title>sin / CCMath deterministic / 32.5488 ns / −40.1%</title>
+  </rect>
+  <path stroke-width="1.5" d="M281.17 420.48h6m-3 0V420.35m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="214" y="571" width="113" height="23" fill="#FFE9DB" />
+  <text text-anchor="end" font-size="14" x="267" y="587">32.5</text>
+  <text font-weight="bold" font-size="13" x="273" y="587" fill="#963800">−40.1%</text>
+  <rect x="291.00" y="454.32" width="9.67" height="50.68" fill="url(#platform)">
+    <title>sin / libstdc++ 14 / 19.4913 ns / 0%</title>
+  </rect>
+  <path stroke-width="1.5" d="M292.83 454.38h6m-3 0V454.26m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="end" font-size="14" x="267" y="613">19.5</text>
+  <text font-weight="normal" font-size="13" x="273" y="613" fill="#435974">0%</text>
+  <rect x="302.67" y="454.32" width="9.67" height="50.68" fill="url(#ccmath_pointer)">
+    <title>sin / CCMath via pointer / 19.4922 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M304.50 454.38h6m-3 0V454.28m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="270" y="639">19.5</text>
+  <rect x="314.33" y="454.32" width="9.67" height="50.68" fill="url(#glibc_libm)">
+    <title>sin / GNU libm / 19.4907 ns / 0%</title>
+  </rect>
+  <path stroke-width="1.5" d="M316.17 454.35h6m-3 0V454.23m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="end" font-size="14" x="267" y="665">19.5</text>
+  <text font-weight="normal" font-size="13" x="273" y="665" fill="#435974">0%</text>
+  <text font-weight="bold" x="336" y="383">cos</text>
+  <text text-anchor="end" font-size="12" x="449" y="383" fill="#435974">ns/call</text>
+  <text text-anchor="end" font-size="13" x="370" y="509" fill="#435974">0</text>
+  <path d="M373 505H449" stroke="#667991" />
+  <text text-anchor="end" font-size="13" x="370" y="483" fill="#435974">10</text>
+  <path d="M373 479H449" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="370" y="457" fill="#435974">20</text>
+  <path d="M373 453H449" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="370" y="431" fill="#435974">30</text>
+  <path d="M373 427H449" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="370" y="405" fill="#435974">40</text>
+  <path d="M373 401H449" stroke="#c8d5e4" />
+  <path d="M375 401v104" stroke="#acbfd3" />
+  <rect x="378.00" y="445.29" width="9.67" height="59.71" fill="url(#ccmath_public)">
+    <title>cos / CCMath default / 22.9659 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M379.83 445.30h6m-3 0V445.23m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="392" y="535">23</text>
+  <rect x="389.67" y="415.03" width="9.67" height="89.97" fill="url(#ccmath_generic)">
+    <title>cos / CCMath generic / 34.6047 ns / −33.6%</title>
+  </rect>
+  <path stroke-width="1.5" d="M391.50 415.06h6m-3 0V414.97m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="336" y="545" width="113" height="23" fill="#FFE9DB" />
+  <text text-anchor="end" font-size="14" x="389" y="561">34.6</text>
+  <text font-weight="bold" font-size="13" x="395" y="561" fill="#963800">−33.6%</text>
+  <rect x="401.33" y="407.68" width="9.67" height="97.32" fill="url(#ccmath_deterministic)">
+    <title>cos / CCMath deterministic / 37.4296 ns / −38.6%</title>
+  </rect>
+  <path stroke-width="1.5" d="M403.17 407.85h6m-3 0V407.44m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="336" y="571" width="113" height="23" fill="#FFE9DB" />
+  <text text-anchor="end" font-size="14" x="389" y="587">37.4</text>
+  <text font-weight="bold" font-size="13" x="395" y="587" fill="#963800">−38.6%</text>
+  <rect x="413.00" y="445.25" width="9.67" height="59.75" fill="url(#platform)">
+    <title>cos / libstdc++ 14 / 22.9818 ns / 0%</title>
+  </rect>
+  <path stroke-width="1.5" d="M414.83 445.28h6m-3 0V445.20m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="end" font-size="14" x="389" y="613">23</text>
+  <text font-weight="normal" font-size="13" x="395" y="613" fill="#435974">0%</text>
+  <rect x="424.67" y="445.27" width="9.67" height="59.73" fill="url(#ccmath_pointer)">
+    <title>cos / CCMath via pointer / 22.9736 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M426.50 445.31h6m-3 0V445.25m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="392" y="639">23</text>
+  <rect x="436.33" y="445.28" width="9.67" height="59.72" fill="url(#glibc_libm)">
+    <title>cos / GNU libm / 22.9695 ns / 0%</title>
+  </rect>
+  <path stroke-width="1.5" d="M438.17 445.30h6m-3 0V445.21m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="end" font-size="14" x="389" y="665">23</text>
+  <text font-weight="normal" font-size="13" x="395" y="665" fill="#435974">0%</text>
+  <text font-weight="bold" x="458" y="383">sqrt</text>
+  <text text-anchor="end" font-size="12" x="571" y="383" fill="#435974">ns/call</text>
+  <text text-anchor="end" font-size="13" x="492" y="509" fill="#435974">0</text>
+  <path d="M495 505H571" stroke="#667991" />
+  <text text-anchor="end" font-size="13" x="492" y="483" fill="#435974">6</text>
+  <path d="M495 479H571" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="492" y="457" fill="#435974">12</text>
+  <path d="M495 453H571" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="492" y="431" fill="#435974">18</text>
+  <path d="M495 427H571" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="492" y="405" fill="#435974">24</text>
+  <path d="M495 401H571" stroke="#c8d5e4" />
+  <path d="M497 401v104" stroke="#acbfd3" />
+  <rect x="500.00" y="464.53" width="9.67" height="40.47" fill="url(#ccmath_public)">
+    <title>sqrt / CCMath default / 9.33915 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M501.83 464.58h6m-3 0V464.50m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="514" y="535">9.34</text>
+  <rect x="511.67" y="410.60" width="9.67" height="94.40" fill="url(#ccmath_generic)">
+    <title>sqrt / CCMath generic / 21.7836 ns / −57.1%</title>
+  </rect>
+  <path stroke-width="1.5" d="M513.50 410.67h6m-3 0V410.53m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="458" y="545" width="113" height="23" fill="#FFE9DB" />
+  <text text-anchor="end" font-size="14" x="511" y="561">21.8</text>
+  <text font-weight="bold" font-size="13" x="517" y="561" fill="#963800">−57.1%</text>
+  <rect x="523.33" y="463.14" width="9.67" height="41.86" fill="url(#ccmath_deterministic)">
+    <title>sqrt / CCMath deterministic / 9.66009 ns / −3.3%</title>
+  </rect>
+  <path stroke-width="1.5" d="M525.17 463.17h6m-3 0V462.97m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="458" y="571" width="113" height="23" fill="#FFE9DB" />
+  <text text-anchor="end" font-size="14" x="511" y="587">9.66</text>
+  <text font-weight="bold" font-size="13" x="517" y="587" fill="#963800">−3.3%</text>
+  <rect x="535.00" y="464.65" width="9.67" height="40.35" fill="url(#platform)">
+    <title>sqrt / libstdc++ 14 / 9.3121 ns / +0.2%</title>
+  </rect>
+  <path stroke-width="1.5" d="M536.83 464.68h6m-3 0V464.60m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="458" y="597" width="113" height="23" fill="#DDF5EB" />
+  <text text-anchor="end" font-size="14" x="511" y="613">9.31</text>
+  <text font-weight="bold" font-size="13" x="517" y="613" fill="#006148">+0.2%</text>
+  <rect x="546.67" y="464.60" width="9.67" height="40.40" fill="url(#ccmath_pointer)">
+    <title>sqrt / CCMath via pointer / 9.32223 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M548.50 464.65h6m-3 0V464.55m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="514" y="639">9.32</text>
+  <rect x="558.33" y="464.25" width="9.67" height="40.75" fill="url(#glibc_libm)">
+    <title>sqrt / GNU libm / 9.40467 ns / −0.9%</title>
+  </rect>
+  <path stroke-width="1.5" d="M560.17 464.25h6m-3 0V464.20m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="458" y="649" width="113" height="23" fill="#FFE9DB" />
+  <text text-anchor="end" font-size="14" x="511" y="665">9.4</text>
+  <text font-weight="bold" font-size="13" x="517" y="665" fill="#963800">−0.9%</text>
+  <text font-weight="bold" x="580" y="383">pow</text>
+  <text text-anchor="end" font-size="12" x="693" y="383" fill="#435974">ns/call</text>
+  <text text-anchor="end" font-size="13" x="614" y="509" fill="#435974">0</text>
+  <path d="M617 505H693" stroke="#667991" />
+  <text text-anchor="end" font-size="13" x="614" y="483" fill="#435974">15</text>
+  <path d="M617 479H693" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="614" y="457" fill="#435974">30</text>
+  <path d="M617 453H693" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="614" y="431" fill="#435974">45</text>
+  <path d="M617 427H693" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="614" y="405" fill="#435974">60</text>
+  <path d="M617 401H693" stroke="#c8d5e4" />
+  <path d="M619 401v104" stroke="#acbfd3" />
+  <rect x="622.00" y="455.62" width="9.67" height="49.38" fill="url(#ccmath_public)">
+    <title>pow / CCMath default / 28.4874 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M623.83 455.66h6m-3 0V455.59m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="636" y="535">28.5</text>
+  <rect x="633.67" y="410.33" width="9.67" height="94.67" fill="url(#ccmath_generic)">
+    <title>pow / CCMath generic / 54.6167 ns / −47.9%</title>
+  </rect>
+  <path stroke-width="1.5" d="M635.50 410.41h6m-3 0V410.19m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="580" y="545" width="113" height="23" fill="#FFE9DB" />
+  <text text-anchor="end" font-size="14" x="633" y="561">54.6</text>
+  <text font-weight="bold" font-size="13" x="639" y="561" fill="#963800">−47.9%</text>
+  <rect x="645.33" y="403.42" width="9.67" height="101.58" fill="url(#ccmath_deterministic)">
+    <title>pow / CCMath deterministic / 58.6037 ns / −51.4%</title>
+  </rect>
+  <path stroke-width="1.5" d="M647.17 403.44h6m-3 0V403.03m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="580" y="571" width="113" height="23" fill="#FFE9DB" />
+  <text text-anchor="end" font-size="14" x="633" y="587">58.6</text>
+  <text font-weight="bold" font-size="13" x="639" y="587" fill="#963800">−51.4%</text>
+  <rect x="657.00" y="455.88" width="9.67" height="49.12" fill="url(#platform)">
+    <title>pow / libstdc++ 14 / 28.3389 ns / +0.5%</title>
+  </rect>
+  <path stroke-width="1.5" d="M658.83 455.91h6m-3 0V455.83m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="580" y="597" width="113" height="23" fill="#DDF5EB" />
+  <text text-anchor="end" font-size="14" x="633" y="613">28.3</text>
+  <text font-weight="bold" font-size="13" x="639" y="613" fill="#006148">+0.5%</text>
+  <rect x="668.67" y="456.25" width="9.67" height="48.75" fill="url(#ccmath_pointer)">
+    <title>pow / CCMath via pointer / 28.1224 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M670.50 456.28h6m-3 0V456.20m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="636" y="639">28.1</text>
+  <rect x="680.33" y="456.51" width="9.67" height="48.49" fill="url(#glibc_libm)">
+    <title>pow / GNU libm / 27.9771 ns / +0.6%</title>
+  </rect>
+  <path stroke-width="1.5" d="M682.17 456.55h6m-3 0V456.43m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="580" y="649" width="113" height="23" fill="#DDF5EB" />
+  <text text-anchor="end" font-size="14" x="633" y="665">28</text>
+  <text font-weight="bold" font-size="13" x="639" y="665" fill="#006148">+0.6%</text>
+  <text font-weight="bold" x="702" y="383">exp</text>
+  <text text-anchor="end" font-size="12" x="815" y="383" fill="#435974">ns/call</text>
+  <text text-anchor="end" font-size="13" x="736" y="509" fill="#435974">0</text>
+  <path d="M739 505H815" stroke="#667991" />
+  <text text-anchor="end" font-size="13" x="736" y="483" fill="#435974">4</text>
+  <path d="M739 479H815" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="736" y="457" fill="#435974">8</text>
+  <path d="M739 453H815" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="736" y="431" fill="#435974">12</text>
+  <path d="M739 427H815" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="736" y="405" fill="#435974">16</text>
+  <path d="M739 401H815" stroke="#c8d5e4" />
+  <path d="M741 401v104" stroke="#acbfd3" />
+  <rect x="744.00" y="425.11" width="9.67" height="79.89" fill="url(#ccmath_public)">
+    <title>exp / CCMath default / 12.2912 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M745.83 425.25h6m-3 0V424.93m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="758" y="535">12.3</text>
+  <rect x="755.67" y="425.03" width="9.67" height="79.97" fill="url(#ccmath_generic)">
+    <title>exp / CCMath generic / 12.3024 ns / −0.2%</title>
+  </rect>
+  <path stroke-width="1.5" d="M757.50 425.16h6m-3 0V424.88m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="end" font-size="14" x="755" y="561">12.3</text>
+  <text font-weight="normal" font-size="13" x="761" y="561" fill="#435974">−0.2%</text>
+  <rect x="767.33" y="423.76" width="9.67" height="81.24" fill="url(#ccmath_deterministic)">
+    <title>exp / CCMath deterministic / 12.4987 ns / −1.5%</title>
+  </rect>
+  <path stroke-width="1.5" d="M769.17 423.89h6m-3 0V423.61m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="702" y="571" width="113" height="23" fill="#FFE9DB" />
+  <text text-anchor="end" font-size="14" x="755" y="587">12.5</text>
+  <text font-weight="bold" font-size="13" x="761" y="587" fill="#963800">−1.5%</text>
+  <rect x="779.00" y="424.50" width="9.67" height="80.50" fill="url(#platform)">
+    <title>exp / libstdc++ 14 / 12.3849 ns / −0.6%</title>
+  </rect>
+  <path stroke-width="1.5" d="M780.83 424.62h6m-3 0V424.42m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="702" y="597" width="113" height="23" fill="#FFE9DB" />
+  <text text-anchor="end" font-size="14" x="755" y="613">12.4</text>
+  <text font-weight="bold" font-size="13" x="761" y="613" fill="#963800">−0.6%</text>
+  <rect x="790.67" y="424.26" width="9.67" height="80.74" fill="url(#ccmath_pointer)">
+    <title>exp / CCMath via pointer / 12.4212 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M792.50 424.30h6m-3 0V423.94m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="758" y="639">12.4</text>
+  <rect x="802.33" y="425.02" width="9.67" height="79.98" fill="url(#glibc_libm)">
+    <title>exp / GNU libm / 12.305 ns / +1.1%</title>
+  </rect>
+  <path stroke-width="1.5" d="M804.17 425.16h6m-3 0V424.81m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="702" y="649" width="113" height="23" fill="#DDF5EB" />
+  <text text-anchor="end" font-size="14" x="755" y="665">12.3</text>
+  <text font-weight="bold" font-size="13" x="761" y="665" fill="#006148">+1.1%</text>
+  <text font-weight="bold" x="824" y="383">log</text>
+  <text text-anchor="end" font-size="12" x="937" y="383" fill="#435974">ns/call</text>
+  <text text-anchor="end" font-size="13" x="858" y="509" fill="#435974">0</text>
+  <path d="M861 505H937" stroke="#667991" />
+  <text text-anchor="end" font-size="13" x="858" y="483" fill="#435974">6</text>
+  <path d="M861 479H937" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="858" y="457" fill="#435974">12</text>
+  <path d="M861 453H937" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="858" y="431" fill="#435974">18</text>
+  <path d="M861 427H937" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="858" y="405" fill="#435974">24</text>
+  <path d="M861 401H937" stroke="#c8d5e4" />
+  <path d="M863 401v104" stroke="#acbfd3" />
+  <rect x="866.00" y="418.44" width="9.67" height="86.56" fill="url(#ccmath_public)">
+    <title>log / CCMath default / 19.9748 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M867.83 418.48h6m-3 0V418.37m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="880" y="535">20</text>
+  <rect x="877.67" y="414.38" width="9.67" height="90.62" fill="url(#ccmath_generic)">
+    <title>log / CCMath generic / 20.9118 ns / −4.5%</title>
+  </rect>
+  <path stroke-width="1.5" d="M879.50 414.43h6m-3 0V414.26m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="824" y="545" width="113" height="23" fill="#FFE9DB" />
+  <text text-anchor="end" font-size="14" x="877" y="561">20.9</text>
+  <text font-weight="bold" font-size="13" x="883" y="561" fill="#963800">−4.5%</text>
+  <rect x="889.33" y="407.42" width="9.67" height="97.58" fill="url(#ccmath_deterministic)">
+    <title>log / CCMath deterministic / 22.5184 ns / −11.3%</title>
+  </rect>
+  <path stroke-width="1.5" d="M891.17 407.50h6m-3 0V407.33m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="824" y="571" width="113" height="23" fill="#FFE9DB" />
+  <text text-anchor="end" font-size="14" x="877" y="587">22.5</text>
+  <text font-weight="bold" font-size="13" x="883" y="587" fill="#963800">−11.3%</text>
+  <rect x="901.00" y="425.19" width="9.67" height="79.81" fill="url(#platform)">
+    <title>log / libstdc++ 14 / 18.4172 ns / +8.4%</title>
+  </rect>
+  <path stroke-width="1.5" d="M902.83 425.22h6m-3 0V425.08m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="824" y="597" width="113" height="23" fill="#DDF5EB" />
+  <text text-anchor="end" font-size="14" x="877" y="613">18.4</text>
+  <text font-weight="bold" font-size="13" x="883" y="613" fill="#006148">+8.4%</text>
+  <rect x="912.67" y="418.17" width="9.67" height="86.83" fill="url(#ccmath_pointer)">
+    <title>log / CCMath via pointer / 20.0367 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M914.50 418.25h6m-3 0V418.11m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="880" y="639">20</text>
+  <rect x="924.33" y="425.23" width="9.67" height="79.77" fill="url(#glibc_libm)">
+    <title>log / GNU libm / 18.4074 ns / +8.8%</title>
+  </rect>
+  <path stroke-width="1.5" d="M926.17 425.31h6m-3 0V425.13m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="824" y="649" width="113" height="23" fill="#DDF5EB" />
+  <text text-anchor="end" font-size="14" x="877" y="665">18.4</text>
+  <text font-weight="bold" font-size="13" x="883" y="665" fill="#006148">+8.8%</text>
+  <text font-weight="bold" x="946" y="383">hypot</text>
+  <text text-anchor="end" font-size="12" x="1059" y="383" fill="#435974">ns/call</text>
+  <text text-anchor="end" font-size="13" x="980" y="509" fill="#435974">0</text>
+  <path d="M983 505H1059" stroke="#667991" />
+  <text text-anchor="end" font-size="13" x="980" y="483" fill="#435974">6</text>
+  <path d="M983 479H1059" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="980" y="457" fill="#435974">12</text>
+  <path d="M983 453H1059" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="980" y="431" fill="#435974">18</text>
+  <path d="M983 427H1059" stroke="#c8d5e4" />
+  <text text-anchor="end" font-size="13" x="980" y="405" fill="#435974">24</text>
+  <path d="M983 401H1059" stroke="#c8d5e4" />
+  <path d="M985 401v104" stroke="#acbfd3" />
+  <rect x="988.00" y="415.14" width="9.67" height="89.86" fill="url(#ccmath_public)">
+    <title>hypot / CCMath default / 20.7376 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M989.83 415.21h6m-3 0V415.06m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="1002" y="535">20.7</text>
+  <rect x="999.67" y="433.74" width="9.67" height="71.26" fill="url(#ccmath_generic)">
+    <title>hypot / CCMath generic / 16.4454 ns / +26.2%</title>
+  </rect>
+  <path stroke-width="1.5" d="M1001.50 433.85h6m-3 0V433.70m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="946" y="545" width="113" height="23" fill="#DDF5EB" />
+  <text font-weight="bold" font-size="15" x="949" y="561" fill="#9B1849">!</text>
+  <text text-anchor="end" font-size="14" x="999" y="561">16.4</text>
+  <text font-weight="bold" font-size="13" x="1005" y="561" fill="#006148">+26.2%</text>
+  <rect x="1011.33" y="432.98" width="9.67" height="72.02" fill="url(#ccmath_deterministic)">
+    <title>hypot / CCMath deterministic / 16.6203 ns / +24.9%</title>
+  </rect>
+  <path stroke-width="1.5" d="M1013.17 433.05h6m-3 0V432.92m-3 0h6" stroke="#16273f" fill="none" />
+  <rect x="946" y="571" width="113" height="23" fill="#DDF5EB" />
+  <text font-weight="bold" font-size="15" x="949" y="587" fill="#9B1849">!</text>
+  <text text-anchor="end" font-size="14" x="999" y="587">16.6</text>
+  <text font-weight="bold" font-size="13" x="1005" y="587" fill="#006148">+24.9%</text>
+  <rect x="1023.00" y="415.23" width="9.67" height="89.77" fill="url(#platform)">
+    <title>hypot / libstdc++ 14 / 20.7171 ns / +0.1%</title>
+  </rect>
+  <path stroke-width="1.5" d="M1024.83 415.25h6m-3 0V415.18m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="end" font-size="14" x="999" y="613">20.7</text>
+  <text font-weight="normal" font-size="13" x="1005" y="613" fill="#435974">+0.1%</text>
+  <rect x="1034.67" y="415.10" width="9.67" height="89.90" fill="url(#ccmath_pointer)">
+    <title>hypot / CCMath via pointer / 20.7465 ns</title>
+  </rect>
+  <path stroke-width="1.5" d="M1036.50 415.15h6m-3 0V415.03m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="middle" font-size="14" x="1002" y="639">20.7</text>
+  <rect x="1046.33" y="415.16" width="9.67" height="89.84" fill="url(#glibc_libm)">
+    <title>hypot / GNU libm / 20.7327 ns / +0.1%</title>
+  </rect>
+  <path stroke-width="1.5" d="M1048.17 415.22h6m-3 0V415.12m-3 0h6" stroke="#16273f" fill="none" />
+  <text text-anchor="end" font-size="14" x="999" y="665">20.7</text>
+  <text font-weight="normal" font-size="13" x="1005" y="665" fill="#435974">+0.1%</text>
+  <text font-size="15" x="16" y="709" fill="#9B1849">!  Sampled error above 1 ULP or a disagreement. See the function page for accuracy details.</text>
+  <text font-size="15" x="16" y="734" fill="#435974">Whiskers show 95% intervals.</text>
+  <text font-weight="bold" x="278" y="734" fill="#006148">+ faster</text>
+  <text font-weight="bold" x="370" y="734" fill="#963800">− slower</text>
+  <text font-size="15" x="465" y="734" fill="#435974">vs CCMath with the same call path. Shading requires a 95% interval excluding 0%.</text>
+</svg>

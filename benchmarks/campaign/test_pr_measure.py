@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from function_labels import function_label
-from pr_measure import measure
+from pr_measure import measure, regression_blocks
 
 
 class PrMeasureTests(unittest.TestCase):
@@ -53,6 +53,8 @@ class PrMeasureTests(unittest.TestCase):
             return CompletedProcess(arguments, 0, json.dumps(self.models[binary]).encode())
 
         settings = dict(arg[2:].split("=", 1) for arg in arguments[1:])
+        self.assertEqual(settings["benchmark_min_time"], "0.01s")
+        self.assertEqual(settings["benchmark_min_warmup_time"], "0.003")
         names = Path(options["env"]["CCMATH_BENCHMARK_ORDER"]).read_text().splitlines()
         context = dict(pair.split("=") for pair in settings["benchmark_context"].split(","))
         block = int(context["block_id"])
@@ -81,9 +83,21 @@ class PrMeasureTests(unittest.TestCase):
         self.assertTrue(all(len(names) == 1 for _, _, names in self.calls[12:]))
         self.assertIn("ccm::sin(float)", report)
         self.assertIn("ccm::sin(double)", report)
+        self.assertIn("[sin_new]", report)
+        self.assertIn("[sin]", report)
         self.assertIn("Main only", report)
         self.assertIn("PR only", report)
-        self.assertEqual(report.count("+10.00%"), 2)
+        self.assertEqual(report.count("−9.1%"), 2)
+
+    def test_latency_and_throughput_do_not_repeat_the_workload_name(self):
+        for model in self.models.values():
+            row = next(case for case in model["cases"] if case["symbol"] == "ccm::cos")
+            model["cases"].append(dict(row, name=row["name"].replace("standard/", "latency/"), measurement="latency"))
+
+        report = measure(self.base, self.pr, {"ccm::cos"}, {"ccm::cos"})
+        self.assertIn("ccm::cos(double) returns double throughput", report)
+        self.assertIn("ccm::cos(double) returns double latency", report)
+        self.assertNotIn("[cos]", report)
 
     def test_linear_drift_cancels_between_identical_revisions(self):
         def drift(rows):
@@ -92,24 +106,53 @@ class PrMeasureTests(unittest.TestCase):
 
         self.rewrite = drift
         report = measure(self.base, self.pr, {"ccm::cos"}, {"ccm::cos"})
-        self.assertIn("| 7.5 | 7.5 | +0.00% | +0.00% to +0.00% |", report)
+        self.assertIn("| 7.5 | 7.5 | 0% | 0% to 0% |", report)
 
     def test_paired_ratio_uses_block_pairs(self):
         self.times[self.pr] = [9, 1, 11]
         report = measure(self.base, self.pr, {"ccm::cos"}, {"ccm::cos"})
-        self.assertIn("| 10 | 9 | -89.00% | -90.00% to +800.00% |", report)
+        self.assertIn("| 10 | 9 | +809.1% | −88.9% to +900% |", report)
 
     def test_library_build_modes(self):
         self.modes[self.base] = self.modes[self.pr] = "debug"
         report = measure(self.base, self.pr, {"ccm::sin"}, {"ccm::sin"})
         self.assertIn("Google Benchmark reports a debug library build.", report)
 
+        with self.assertRaisesRegex(ValueError, "library mode"):
+            measure(self.base, self.pr, {"ccm::sin"}, {"ccm::sin"}, evidence=self.root / "debug")
+
         self.modes[self.pr] = "release"
         with self.assertRaisesRegex(ValueError, "library mode"):
             measure(self.base, self.pr, {"ccm::sin"}, {"ccm::sin"})
 
+    def test_advisory_requires_consistent_paired_slowdowns(self):
+        for count in (1, 8, 99, 1200):
+            self.assertLessEqual(count / 2 ** regression_blocks(count), 0.05)
+
+        for binary in (self.base, self.pr):
+            first = self.models[binary]["cases"][2]
+            self.models[binary]["cases"].append(dict(first, measurement="latency",
+                                                     name=first["name"].replace("standard/", "latency/")))
+
+        for index, (last, alerts) in enumerate(((1, 0), (1.10, 0), (1.25, 2))):
+            self.times = {self.base: [1] * 8, self.pr: [1.25] * 7 + [last]}
+            evidence = self.root / str(index)
+            measure(self.base, self.pr, {"ccm::cos"}, {"ccm::cos"}, evidence=evidence)
+            paired = json.loads((evidence / "paired.json").read_bytes())
+            self.assertEqual(len(paired["alerts"]), alerts)
+            self.assertEqual(paired["blocks"], 8)
+            self.assertEqual((paired["seconds"], paired["warmup"]), (0.01, 0.003))
+            self.assertEqual(paired["familywise_sign_bound"], 2 / 256)
+            self.assertEqual(len(list((evidence / "raw").glob("*.json"))), 32)
+            reports = json.loads((evidence / "regressions.json").read_bytes())
+            self.assertEqual({items[0]["parameters"]["measurement"] for items in reports.values()}, {"throughput", "latency"})
+            for items in reports.values():
+                self.assertEqual(items[0]["measures"]["paired-ratio"], {"value": last, "median": 1.25})
+
     def test_missing_revision_or_empty_scope(self):
         report = measure(None, self.pr, set(), {"ccm::sin"})
+        self.assertNotIn("Speed vs base", report)
+        self.assertIn("median of 3 runs", report)
         self.assertEqual(report.count("PR only"), 2)
         self.assertEqual(report.count("PR only | n/a |"), 2)
         self.assertTrue(all(side == self.pr for side, _, _ in self.calls))

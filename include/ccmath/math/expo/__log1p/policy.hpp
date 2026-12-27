@@ -10,9 +10,8 @@
 
 #pragma once
 
-#include "../../../__internal/math/policy/type_split.hpp"
 #include "builtin.hpp"
-#include "log1p_impl.hpp"
+#include "kernel.hpp"
 
 #include <type_traits>
 
@@ -30,11 +29,7 @@ namespace ccm::_internal::rt
 		}
 		else
 		{
-			const auto scalar = [](T value)
-			{
-				return detail::dispatch_float_double(value, _internal::log1p_float, _internal::log1p_double);
-			};
-			return scalar(num);
+			return gen::log1p_gen(num);
 		}
 	}
 

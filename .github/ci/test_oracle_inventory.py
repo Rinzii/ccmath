@@ -10,6 +10,37 @@ from oracle_failures import completed_cases
 
 
 class QuickCampaignTest(unittest.TestCase):
+    def test_extended_campaign_can_only_skip_on_double_shaped_long_double(self):
+        powl = "ccmath-rigorous-mpfr-powl"
+        extended = "ccmath-rigorous-mpfr-extended"
+        suite = ET.Element("testsuite")
+        skipped = ET.SubElement(suite, "testcase", name=extended, status="notrun")
+        reason = ET.SubElement(skipped, "skipped", message="SKIP_RETURN_CODE=77")
+        harness = ET.SubElement(suite, "testcase", name=powl, status="run")
+        output = ET.SubElement(harness, "system-out")
+
+        with TemporaryDirectory() as temporary:
+            report = Path(temporary) / "ctest.xml"
+            for abi in ("x87_float80 digits=64 max_exponent=16384", "ieee_binary128 digits=113 max_exponent=16384"):
+                output.text = f"powl MPFR harness format={abi} rounding_modes=4"
+                ET.ElementTree(suite).write(report)
+                with self.subTest(abi=abi), self.assertRaises(ValueError):
+                    completed_cases(report, {powl, extended}, 0)
+
+            output.text = "powl MPFR harness format=double_shaped digits=53 max_exponent=1024 rounding_modes=4"
+            ET.ElementTree(suite).write(report)
+            completed_cases(report, {powl, extended}, 0)
+
+            reason.set("message", "SKIP_RETURN_CODE=0")
+            ET.ElementTree(suite).write(report)
+            with self.assertRaises(ValueError):
+                completed_cases(report, {powl, extended}, 0)
+
+            ET.SubElement(skipped, "skipped", message="SKIP_RETURN_CODE=77")
+            ET.ElementTree(suite).write(report)
+            with self.assertRaises(ValueError):
+                completed_cases(report, {powl, extended}, 0)
+
     def test_completed_inventory_rejects_a_missing_or_repeated_campaign(self):
         expected = {"ccmath-rigorous-conformance", "ccmath-rigorous-mpfr-unary-log-double"}
         with TemporaryDirectory() as temporary:

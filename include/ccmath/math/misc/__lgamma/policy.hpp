@@ -75,6 +75,10 @@ namespace ccm::_internal::rt
 		{
 			return builtin::lgamma_rt(num);
 		}
+		else if constexpr (std::numeric_limits<T>::digits > std::numeric_limits<double>::digits)
+		{
+			return _internal::lgamma_wide(num);
+		}
 		else
 		{
 			return detail::dispatch_float_double(num, _internal::lgamma_float, _internal::lgamma_double);

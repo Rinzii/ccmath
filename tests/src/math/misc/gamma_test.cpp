@@ -83,3 +83,35 @@ TEST(CcmathMiscTests, GammaMatchesLibmFloat)
 		ccm::test::ExpectUlpUnaryVsStd(x, ccm::tgamma<float>, static_cast<float (*)(float)>(std::tgamma));
 	}
 }
+
+TEST(CcmathMiscTests, GammaFloatNearNegativePoles)
+{
+	const auto check = [](float input, float expected)
+	{
+		volatile float x = input;
+		SCOPED_TRACE(input);
+		EXPECT_FLOAT_EQ(ccm::tgamma(x), expected);
+		EXPECT_FLOAT_EQ(ccm::gamma(x), expected);
+		EXPECT_FLOAT_EQ(ccm::tgammaf(x), expected);
+	};
+
+	check(-0x1.effffep4F, -0x1.434dbap-94F);
+	check(-0x1.f00002p4F, 0x1.434ca4p-94F);
+	check(-0x1.fffffep4F, 0x1.434dbcp-99F);
+	check(-0x1.000002p5F, -0x1.434c16p-100F);
+	check(-0x1.07fffep5F, -0x1.398238p-105F);
+	check(-0x1.080002p5F, 0x1.398012p-105F);
+}
+
+TEST(CcmathMiscTests, GammaFloatReductionBoundary)
+{
+	const auto check = [](float input, float expected)
+	{
+		volatile float x = input;
+		EXPECT_LE(ulp_difference(ccm::_internal::gamma_float(x), expected), 1) << std::hexfloat << input;
+	};
+
+	check(-0x1.d3f70ap+3F, -0x1.fded1p-38F);
+	check(-0x1.cff9eep+1F, 0x1.f656dap-3F);
+	check(-0x1.09fe5cp+4F, -0x1.f6102ap-46F);
+}

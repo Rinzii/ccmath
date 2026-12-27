@@ -25,21 +25,20 @@
 #define REQUIRE_POWL_UNSUPPORTED_TIER()                                                                                                                        \
 	do                                                                                                                                                         \
 	{                                                                                                                                                          \
-		if (ccm::_internal::config::detect_long_double_format() != ccm::_internal::config::LongDoubleFormat::eIEEEBinary128 &&                                 \
-			ccm::_internal::config::detect_long_double_format() != ccm::_internal::config::LongDoubleFormat::eUnknown)                                         \
+		if (ccm::_internal::config::detect_long_double_format() != ccm::_internal::config::LongDoubleFormat::eUnknown)                                         \
 		{                                                                                                                                                      \
-			GTEST_SKIP() << "binary128 or unknown long double required";                                                                                       \
+			GTEST_SKIP() << "unknown long double required";                                                                                                    \
 		}                                                                                                                                                      \
 	} while (false)
 
-TEST(PowlUnsupportedTier, DetectsBinary128OrUnknown)
+TEST(PowlUnsupportedTier, DetectsUnknownFormat)
 {
 	REQUIRE_POWL_UNSUPPORTED_TIER();
 	const auto format = ccm::_internal::config::detect_long_double_format();
 
 	std::cout << "powl unsupported tier smoke: format=" << ccm::_internal::config::long_double_format_name(format)
 			  << " fallback=" << (ccm::_internal::config::reduced_precision_powl_fallback_enabled() ? "enabled" : "disabled") << '\n';
-	EXPECT_TRUE(format == ccm::_internal::config::LongDoubleFormat::eIEEEBinary128 || format == ccm::_internal::config::LongDoubleFormat::eUnknown);
+	EXPECT_TRUE(format == ccm::_internal::config::LongDoubleFormat::eUnknown);
 }
 
 TEST(PowlUnsupportedTier, PolicySelectsFallbackOrUnsupported)
@@ -52,8 +51,7 @@ TEST(PowlUnsupportedTier, PolicySelectsFallbackOrUnsupported)
 
 	if (ccm::_internal::config::reduced_precision_powl_fallback_enabled())
 	{
-		EXPECT_TRUE(path == ccm::test::oracle::PowlImplementationPath::Ld128ReducedPrecisionFallback ||
-					path == ccm::test::oracle::PowlImplementationPath::UnknownReducedPrecisionFallback);
+		EXPECT_TRUE(path == ccm::test::oracle::PowlImplementationPath::UnknownReducedPrecisionFallback);
 		EXPECT_TRUE(ccm::test::oracle::powl_path_is_reduced_precision(path));
 		const long double actual   = ccm::_internal::gen::pow_gen(base, exponent);
 		const long double expected = static_cast<long double>(ccm::_internal::gen::pow_gen(static_cast<double>(base), static_cast<double>(exponent)));
@@ -61,8 +59,7 @@ TEST(PowlUnsupportedTier, PolicySelectsFallbackOrUnsupported)
 	}
 	else
 	{
-		EXPECT_TRUE(path == ccm::test::oracle::PowlImplementationPath::Ld128Unsupported ||
-					path == ccm::test::oracle::PowlImplementationPath::UnknownUnsupported);
+		EXPECT_TRUE(path == ccm::test::oracle::PowlImplementationPath::UnknownUnsupported);
 		EXPECT_TRUE(std::isnan(ccm::_internal::gen::pow_gen(base, exponent)));
 	}
 }

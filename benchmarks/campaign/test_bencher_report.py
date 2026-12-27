@@ -11,8 +11,7 @@ from matplotlib.image import imread
 from matplotlib.text import Text
 
 from bencher_evidence import capture_identity, check_accuracy_cases, check_runtime_cases, validate_report
-from bencher_report import read_evidence, runtime_rows
-from report import markdown as report_markdown, registration_cases, render_sections, runtime_section
+from bencher_report import markdown as report_markdown, read_evidence, registration_cases, render_sections, runtime_rows, runtime_section
 from report_profiles import check_campaign
 from report_timing import GENERIC, grouped_figure, library_name, plt, report_groups, summary_figure, summary_inputs, time_change
 

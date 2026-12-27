@@ -16,10 +16,12 @@
 
 #include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
 #include "ccmath/__internal/math/trig/sincos_double_impl.hpp"
+#include "ccmath/__internal/math/trig/sincos_payne_hanek.hpp"
 #include "ccmath/__internal/support/bit_cast.hpp"
 #include "ccmath/__internal/support/fenv/fenv_support.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/__internal/support/fp/narrow_eval.hpp"
+#include "ccmath/__internal/types/big_int.hpp"
 #include "ccmath/__internal/types/sign.hpp"
 #include "ccmath/math/trig/__cos/kernel.hpp"
 #include "ccmath/math/trig/__sin/kernel.hpp"
@@ -91,6 +93,26 @@ TEST(CcmathTrigKernelRegression, PairedPolynomialsMatchScalarHorner)
 		EXPECT_EQ(d_bits(native.sine), d_bits(scalar.sine));
 		EXPECT_EQ(d_bits(native.cosine), d_bits(scalar.cosine));
 	}
+}
+
+TEST(CcmathTrigKernelRegression, CenteredFractionBoundaries)
+{
+	using Fixed = ccm::_internal::types::UInt<128>;
+	using ccm::_internal::impl::sincos_ph::center_fraction;
+	constexpr auto check = [](Fixed input, bool negative, unsigned phase, Fixed magnitude, bool sign)
+	{
+		Fixed tangent	  = input;
+		bool tangent_sign = negative;
+		return center_fraction<8>(input, negative) == phase && input == magnitude && negative == sign &&
+			   center_fraction<2>(tangent, tangent_sign) == (phase & 3U) && tangent == magnitude && tangent_sign == sign;
+	};
+
+	constexpr Fixed half{{0, 0x0800000000000000ULL}};
+	constexpr Fixed tie{{0, 0x3800000000000000ULL}};
+	static_assert(check(tie - 1, false, 3, half - 1, false));
+	static_assert(check(tie, true, 12, half, false));
+	static_assert(check(tie + 1, false, 4, half - 1, true));
+	static_assert(check(Fixed::all_ones(), false, 0, 1, true));
 }
 
 TEST(CcmathTrigKernelRegression, ReductionNearOddMultiplesOfHalfPi)

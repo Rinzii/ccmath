@@ -216,24 +216,17 @@ TEST(CcmathPowerIntegerBoundaryTests, LongDoubleParityThresholdsRespectPlatformS
 	const long double fractional	= std::nextafter(0x1p64L, infinity);
 	ExpectParityResult(3.0L, -1.0L);
 	ExpectParityResult(4.0L, 1.0L);
-	#ifdef CCM_CONFIG_DETERMINISTIC
-	ExpectParityResult(fractional, 1.0L);
-	ExpectParityResult(large_odd, 1.0L);
-	#else
 	ExpectNegativeBaseDomainError(fractional);
 	ExpectParityResult(large_odd, -1.0L);
-	#endif
 	ExpectNegativeBaseDomainError(1.5L);
-	if constexpr (ccm::_internal::config::reduced_precision_powl_fallback_enabled())
-	{
-		ExpectGenNegativeBaseDomainError(fractional);
-		ExpectGenParityResult(large_odd, -1.0L);
-		ExpectGenParityResult(-large_odd, -1.0L);
-		ExpectGenParityResult(0x1p64L, 1.0L);
-		ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(-0.0L, -large_odd), -infinity, 0);
-		ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(-infinity, -large_odd), -0.0L, 0);
-		ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(std::nextafter(1.0L, 0.0L), infinity), 0.0L, 0);
-	}
+
+	ExpectGenNegativeBaseDomainError(fractional);
+	ExpectGenParityResult(large_odd, -1.0L);
+	ExpectGenParityResult(-large_odd, -1.0L);
+	ExpectGenParityResult(0x1p64L, 1.0L);
+	ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(-0.0L, -large_odd), -infinity, 0);
+	ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(-infinity, -large_odd), -0.0L, 0);
+	ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(std::nextafter(1.0L, 0.0L), infinity), 0.0L, 0);
 #else
 	GTEST_SKIP() << "unknown long double representation";
 #endif

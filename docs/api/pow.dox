@@ -103,6 +103,6 @@
 
 /**
  * \fn long double ccm::powl(long double base, long double exp)
- * When \c CCM_CONFIG_DETERMINISTIC is not defined, CCMath supports native x87 binary80 evaluation. On wider formats without a native implementation, the default fallback evaluates in double precision. Disabling that fallback gives a quiet NaN when no native or runtime implementation is used.
+ * The generic and deterministic implementations use native x87 binary80 or IEEE binary128 precision where available. On platforms where long double has the same format as double, they use the double kernel.
  * \see \ref ccm_pow_special_values "Special values and errors".
  */

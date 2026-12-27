@@ -21,6 +21,7 @@
 #include "__lgamma/lgamma_impl.hpp"
 #include "__lgamma/policy.hpp"
 
+#include <limits>
 #include <type_traits>
 
 namespace ccm
@@ -52,6 +53,10 @@ namespace ccm
 		if constexpr (std::is_same_v<T, float>)
 		{
 			return _internal::lgamma_float(num);
+		}
+		else if constexpr (std::numeric_limits<T>::digits > std::numeric_limits<double>::digits)
+		{
+			return _internal::lgamma_wide(num);
 		}
 		else
 		{

@@ -17,9 +17,9 @@
 #pragma once
 
 #include "../../__internal/support/cmath_result.hpp"
-#include "../../__internal/support/fp/range_result.hpp"
-#include "../compare/__isnan/kernel.hpp"
+#include "__lerp/kernel.hpp"
 
+#include <limits>
 #include <type_traits>
 
 namespace ccm
@@ -38,37 +38,9 @@ namespace ccm
 	 * \return The interpolated or extrapolated value at t.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	constexpr T lerp(T a, T b, T t) noexcept
+	CCM_ALWAYS_INLINE constexpr T lerp(T a, T b, T t) noexcept
 	{
-		if (_internal::gen::isnan_gen(a) || _internal::gen::isnan_gen(b) || _internal::gen::isnan_gen(t))
-		{
-			if constexpr (_internal::support::fp::deterministic_math)
-			{
-				return _internal::support::fp::nan_from_inputs(a, b, t);
-			}
-			else
-			{
-				return a + b + t;
-			}
-		}
-
-		if ((a <= 0 && b >= 0) || (a >= 0 && b <= 0))
-		{
-			return _internal::support::fp::deterministic_result(t * b + (1 - t) * a, a, b, t);
-		}
-
-		if (t == 1)
-		{
-			return b;
-		}
-
-		const T x = _internal::support::fp::deterministic_result(a + t * (b - a), a, b, t);
-		if ((t > 1) == (b > a))
-		{
-			return b < x ? x : b;
-		}
-
-		return x < b ? x : b;
+		return _internal::gen::lerp_gen<T, _internal::gen::lerp_fma<T>>(a, b, t);
 	}
 
 	/**
@@ -82,12 +54,30 @@ namespace ccm
 	 * \return The value at t in the common floating-point type.
 	 */
 	template <typename T, typename U, typename V>
-	constexpr auto lerp(T a, U b, V t) noexcept -> _internal::support::cmath_result_t<T, U, V>
+	CCM_ALWAYS_INLINE constexpr auto lerp(T a, U b, V t) noexcept -> _internal::support::cmath_result_t<T, U, V>
 	{
 		using result_type = _internal::support::cmath_result_t<T, U, V>;
-		return lerp(_internal::support::cmath_promote<result_type>(a),
-					_internal::support::cmath_promote<result_type>(b),
-					_internal::support::cmath_promote<result_type>(t));
+		const auto first  = _internal::support::cmath_promote<result_type>(a);
+		const auto last	  = _internal::support::cmath_promote<result_type>(b);
+		const auto weight = _internal::support::cmath_promote<result_type>(t);
+
+		constexpr int digits = std::numeric_limits<result_type>::digits;
+		if constexpr (std::is_integral_v<T> && std::is_integral_v<U> && std::numeric_limits<T>::digits < digits && std::numeric_limits<U>::digits < digits)
+		{
+			if (weight == 0)
+			{
+				return first;
+			}
+
+			if (weight == 1 || (first == last && !_internal::gen::isnan_gen(weight)))
+			{
+				return last;
+			}
+
+			return _internal::gen::lerp_fma(weight, last - first, first);
+		}
+
+		return lerp(first, last, weight);
 	}
 
 	/**

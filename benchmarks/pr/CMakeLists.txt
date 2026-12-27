@@ -12,7 +12,7 @@ if ("${CCM_PR_CASES}" STREQUAL "")
     message(FATAL_ERROR "CCM_PR_CASES requires at least one exact workload ID")
 endif ()
 
-set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -20,9 +20,10 @@ foreach (option IN ITEMS CCMATH_BUILD_EXAMPLES CCMATH_BUILD_TESTS CCMATH_BUILD_S
     set(${option} OFF)
 endforeach ()
 set(CCM_BENCHMARK_COMPARISONS OFF)
+set(CCM_BENCH_SUITE ON)
 set(CCM_BENCHMARK_FUNCTION "")
 
-find_package(benchmark CONFIG REQUIRED)
+add_subdirectory("${CCMATH_BENCH_ROOT}/../thirdparty" thirdparty EXCLUDE_FROM_ALL)
 add_subdirectory("${CCM_PR_SOURCE_DIR}" library EXCLUDE_FROM_ALL)
 
 include("${CCMATH_BENCH_ROOT}/cmake/BenchmarkEnvironment.cmake")

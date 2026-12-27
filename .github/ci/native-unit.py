@@ -46,7 +46,13 @@ SIMPLE_SUITES = {
 
 DETERMINISTIC_CASES = {
     "DoubleRuntimeMatchesGenericKernel", "FloatRuntimeMatchesGenericKernel",
-    "LongDoubleDelegatesToDouble", "CompileTimeUsesGenericKernel",
+    "LongDoubleMatchesNativeKernel", "CompileTimeUsesGenericKernel",
+}
+
+POWL_POLICY_CASES = {
+    53: "Ld64AliasIsNotReducedPrecision",
+    64: "Ld80GeneralRealExponentUsesNativeKernel",
+    113: "Ld128UsesNativePrecision",
 }
 
 
@@ -148,8 +154,8 @@ def allowed_power_skips(digits, mode, msvc):
               "PublicPowlMatchesGenPath")
         allow("PowlFallbackPolicy", "double-shaped long double required", "Ld64AliasIsNotReducedPrecision")
 
-    if digits != 113:
-        allow("PowlUnsupportedTier", "binary128 or unknown long double required", "DetectsBinary128OrUnknown",
+    if digits in POWL_POLICY_CASES:
+        allow("PowlUnsupportedTier", "unknown long double required", "DetectsUnknownFormat",
               "PolicySelectsFallbackOrUnsupported")
 
     if mode != "deterministic":
@@ -347,14 +353,12 @@ def main():
 
     if "ccmath-simple-power" in targets and "ccmath-simple-power" not in failed_targets:
         check(verify_long_double, build, digits)
+        check(verify_cases, reports, "PowlFallbackPolicy", {POWL_POLICY_CASES[digits]})
     else:
         failures.append("Cannot verify the long double ABI without the power test executable")
 
     if args.mode == "deterministic":
         check(verify_cases, reports, "PowDeterministic", DETERMINISTIC_CASES)
-
-    if args.mode == "strict-powl" or (arch == "arm64" and platform.system() == "Linux" and args.mode == "default"):
-        check(verify_cases, reports, "PowlUnsupportedTier", {"DetectsBinary128OrUnknown", "PolicySelectsFallbackOrUnsupported"})
 
     destination = os.environ.get("CI_FAILURE_REPORT")
     if destination and Path(destination).is_absolute() and outcome.returncode == 8 and not failures:
