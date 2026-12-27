@@ -68,6 +68,44 @@ TEST(CcmathBasicTests, LerpIntegralEndpoints)
 	EXPECT_EQ(ccm::lerp(1LL << 60, 1LL, 0x1.fffffffffffffp-1), 129);
 }
 
+TEST(CcmathBasicTests, LerpSignedZero)
+{
+	const auto check = [](auto one)
+	{
+		using T				  = decltype(one);
+		const auto check_zero = [](T a, T b, T weight, bool negative)
+		{
+			SCOPED_TRACE(::testing::Message() << "a=" << a << " b=" << b << " t=" << weight);
+			const T value = ccm::lerp(a, b, weight);
+			EXPECT_EQ(value, 0);
+			EXPECT_EQ(std::signbit(value), negative);
+		};
+
+		const T zero{};
+		check_zero(-zero, zero, zero, true);
+		check_zero(-zero, zero, -zero, true);
+		check_zero(-zero, zero, one / 2, false);
+		check_zero(-zero, zero, one, false);
+		check_zero(zero, -zero, zero, false);
+		check_zero(zero, -zero, -zero, false);
+		check_zero(zero, -zero, one / 2, true);
+		check_zero(zero, -zero, one, true);
+
+		const T tiny = std::numeric_limits<T>::denorm_min();
+		const T next = one + std::numeric_limits<T>::epsilon();
+		check_zero(-tiny, zero, one / 2, true);
+		check_zero(tiny, -zero, one / 2, false);
+		check_zero(tiny, zero, next, true);
+		check_zero(tiny, next, -tiny, true);
+		check_zero(-tiny, -next, -tiny, false);
+		check_zero(-tiny, -one, -tiny, true);
+	};
+
+	check(1.0F);
+	check(1.0);
+	check(1.0L);
+}
+
 TEST(CcmathBasicTests, LerpFloat)
 {
 	EXPECT_EQ(ccm::lerp(1.0F, 2.0F, 0.0F), 1.0F);

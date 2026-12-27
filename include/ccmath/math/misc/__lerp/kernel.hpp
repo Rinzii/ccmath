@@ -19,7 +19,11 @@ namespace ccm::_internal::gen
 		{
 			if (!support::is_constant_evaluated())
 			{
-				return builtin::fma_rt(weight, delta, base);
+				const T fused = builtin::fma_rt(weight, delta, base);
+				if (builtin::runtime_builtin_fma_trusted<T> || !support::fp::FPBits<T>{fused}.is_subnormal())
+				{
+					return fused;
+				}
 			}
 		}
 
@@ -64,7 +68,7 @@ namespace ccm::_internal::gen
 			return a;
 		}
 
-		if (t == 1)
+		if (t == 1 || (finite && a == b))
 		{
 			return b;
 		}
@@ -90,9 +94,26 @@ namespace ccm::_internal::gen
 				T residual{};
 				support::two_sum(delta, residual, scale ? to / 2 : to, -anchor);
 
-				const T leading	  = Fused(weight, delta, anchor);
-				const T corrected = residual == 0 || !Bits{leading}.is_finite() ? leading : Fused(weight, residual, leading);
-				x				  = scale ? corrected * 2 : corrected;
+				x = Fused(weight, delta, anchor);
+				if (residual != 0 && Bits{x}.is_finite())
+				{
+					if (Bits{x}.is_subnormal() && Bits{anchor}.abs().get_val() <= 1 && Bits{weight}.abs().get_val() <= 2)
+					{
+						constexpr T lift	  = 1 / std::numeric_limits<T>::min();
+						const T lifted_weight = weight * lift;
+						const T leading		  = Fused(lifted_weight, delta, anchor * lift);
+						x					  = Fused(lifted_weight, residual, leading) * std::numeric_limits<T>::min();
+					}
+					else
+					{
+						x = Fused(weight, residual, x);
+					}
+				}
+
+				if (scale)
+				{
+					x *= 2;
+				}
 			}
 		}
 		else
@@ -102,9 +123,9 @@ namespace ccm::_internal::gen
 
 		if ((t > 1) == (b > a))
 		{
-			return b < x ? x : b;
+			return b <= x ? x : b;
 		}
 
-		return x < b ? x : b;
+		return x <= b ? x : b;
 	}
 } // namespace ccm::_internal::gen
