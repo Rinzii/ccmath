@@ -405,14 +405,17 @@ namespace ccm::test::oracle
 			}
 		}
 
-		if (name == "fma" || name == "lerp")
+		const bool ternary = name == "fma" || name == "lerp";
+		if (ternary)
 		{
 			constexpr mpfr_prec_t exact_bits = 3 * (std::numeric_limits<T>::max_exponent + std::numeric_limits<T>::digits);
 			precision						 = std::max(precision, exact_bits);
 		}
 
+		// Scratch only grows. Keep wide ternary operations from inflating later gamma calls.
+		thread_local mpfr_scratch<3> ternary_scratch;
 		const auto mode = fe_to_mpfr_rounding(rounding);
-		auto & scratch	= thread_scratch<3>();
+		auto & scratch	= ternary ? ternary_scratch : thread_scratch<3>();
 		scratch.ensure(std::max<mpfr_prec_t>(precision, std::numeric_limits<T>::digits));
 		mpfr_ptr a	   = scratch.in[0];
 		mpfr_ptr b	   = scratch.in[1];

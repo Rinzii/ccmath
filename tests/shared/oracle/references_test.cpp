@@ -100,6 +100,16 @@ namespace
 		EXPECT_EQ(independent_reference("round", -0.5L).value, -1.0L);
 	}
 
+	TEST(OracleReferences, TernaryPrecisionIsIsolated)
+	{
+		EXPECT_EQ(mpfr_reference("tgamma", 3.0), 2.0);
+		const auto precision = thread_scratch<3>().precision;
+		EXPECT_EQ(mpfr_reference("lerp", 1.0, -2.0, 1.0 / 3), 0x1p-54);
+		EXPECT_EQ(mpfr_reference("fma", 1.0 + 0x1p-27, 1.0 - 0x1p-27, -1.0), -0x1p-54);
+		EXPECT_EQ(mpfr_reference("lgamma", 1.0), 0.0);
+		EXPECT_EQ(thread_scratch<3>().precision, precision);
+	}
+
 	TEST(OracleReferences, Interpolation)
 	{
 		const auto check = [](auto x, auto y, auto weight, auto expected, int rounding = FE_TONEAREST)
