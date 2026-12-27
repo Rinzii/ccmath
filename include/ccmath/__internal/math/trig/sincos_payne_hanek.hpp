@@ -17,6 +17,7 @@
 #include "../../support/bits.hpp"
 #include "../../support/fp/fp_bits.hpp"
 #include "../../support/fp/narrow_eval.hpp"
+#include "../../support/math_support.hpp"
 #include "../../types/big_int.hpp"
 #include "../../types/int128_types.hpp"
 
@@ -304,20 +305,18 @@ namespace ccm::_internal::impl::sincos_ph
 	{
 		static_assert(Divisor == 2 || Divisor == 32);
 		// For pi/32, keep the same fixed-point product and read two more integer bits.
-		constexpr int width = support::value_bits<Fixed> - (Divisor == 32 ? 6 : 4);
-		const Fixed one		= Fixed{1} << width;
-		const auto integral = static_cast<unsigned>(fraction >> width);
-		fraction &= one - 1;
-		const bool increment = fraction >= (one >> 1);
-		const unsigned k	 = integral + static_cast<unsigned>(increment);
-		const unsigned phase = (negative ? 0U - k : k) & (2 * Divisor - 1);
-		if (increment)
+		constexpr int fraction_bits = support::value_bits<Fixed> - (Divisor == 32 ? 6 : 4);
+		const auto half_units		= static_cast<unsigned>(fraction >> (fraction_bits - 1));
+		const unsigned multiple		= (half_units + 1U) / 2;
+		const unsigned phase		= (negative ? 0U - multiple : multiple) & (2 * Divisor - 1);
+		if ((half_units & 1U) != 0)
 		{
 			// Subtract before conversion so a remainder just below a multiple keeps its low bits.
-			fraction = one - fraction;
+			fraction = Fixed{} - fraction;
 			negative = !negative;
 		}
 
+		fraction &= support::mask_trailing_ones<Fixed, fraction_bits>();
 		return phase;
 	}
 

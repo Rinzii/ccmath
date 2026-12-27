@@ -62,14 +62,14 @@ TYPES = [
 ]
 
 
-def kernel_for_type(symbol, cpp):
+def kernel_for_type(fn, cpp):
+    symbol = fn.get("symbol", "")
     if not symbol:
         return ""
     if symbol.endswith("_float_impl"):
-        base = symbol[: -len("_float_impl")]
         if cpp == "long double":
-            function = base.rsplit("::", 1)[-1]
-            return "ccm::{}<long double>".format("tgamma" if function == "gamma" else function)
+            return fn["long_double_symbol"]
+        base = symbol[: -len("_float_impl")]
         return symbol if cpp == "float" else base + "_double_impl"
     return "{}<{}>".format(symbol, cpp)
 
@@ -116,7 +116,6 @@ def build_by_type_rows(family, logs_dir, glob_pattern):
     for fn in family["functions"]:
         name = fn["name"]
         label = CLASS_LABEL.get(fn["class"], fn["class"])
-        symbol = fn.get("symbol", "")
         note = fn.get("note", "")
         no_suffix = fn.get("no_suffix", False)
 
@@ -124,7 +123,7 @@ def build_by_type_rows(family, logs_dir, glob_pattern):
             display = name if no_suffix else name + variant["suffix"]
             cell_name = "{} ({})".format(display, variant["label"])
             max_ulp, avg_ulp = measured_cells(fn, variant["summary_type"], logs_dir, glob_pattern)
-            kernel = kernel_for_type(symbol, variant["cpp"])
+            kernel = kernel_for_type(fn, variant["cpp"])
             rows.append([cell_name, label, max_ulp, avg_ulp, kernel, note if index == 0 else ""])
 
     return rows

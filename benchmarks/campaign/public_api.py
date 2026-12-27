@@ -47,7 +47,7 @@ def inventory(compiler):
             if node.get("kind") != "NamespaceDecl" or node.get("name") != "ccm":
                 continue
 
-            origin = Path(node["loc"].get("file", ""))
+            origin = Path(node["loc"].get("file", "")).resolve()
             if not origin.is_relative_to(include):
                 continue
 
@@ -191,7 +191,9 @@ def expected_coverage(cases):
 
 def coverage_report(declarations, model):
     check_math_scope(model["unavailable"])
-    return {"functions": compare(declarations, model["cases"], timing_libraries(model)), "unavailable": model["unavailable"]}
+    cases = [case for case in model["cases"]
+             if case.get("family") not in ("application", "control") and case.get("measurement") != "latency"]
+    return {"functions": compare(declarations, cases, timing_libraries(model)), "unavailable": model["unavailable"]}
 
 
 def main():

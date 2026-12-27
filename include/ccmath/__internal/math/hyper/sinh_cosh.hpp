@@ -68,7 +68,7 @@ namespace ccm::_internal::impl
 			}
 			else
 			{
-				const Wide u = gen::expm1_gen<Wide, true>(a);
+				const Wide u = gen::expm1_gen<Wide>(a);
 				result		 = Cosh ? 1 + (u * u) / (2 * (1 + u)) : (u + u / (1 + u)) / 2;
 			}
 		}

@@ -400,20 +400,18 @@
     "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
   },
   {
-    "name": "nextafter_mixed",
+    "name": "nextafter_f32_f64",
     "symbol": "ccm::nextafter",
     "inputs": ["f32","f64"],
-    "outputs": ["f32"],
+    "outputs": ["f64"],
     "domains": ["signed","signed"],
     "ccm": "r0 = ccm::nextafter(x, y);",
-    "oracle": "nexttoward",
-    "unavailable_overloads": [{"signature": "double nextafter(float, double)", "reason": "CCMath returns float for these operands. The mixed benchmark compares steps in binary32 against nexttoward."}],
+    "oracle": "nextafter",
     "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"]]
   },
   {
     "name": "nexttoward",
     "symbol": "ccm::nexttoward",
-    "unavailable_overloads": [{"signature": "nexttoward(int, long double)", "reason": "The integral overload does not compile because its kernel requires a floating-point first operand."}],
     "expand": ["f64","f32","ld"],
     "inputs": ["T","ld"],
     "outputs": ["T"],
@@ -421,6 +419,16 @@
     "ccm": "r0 = ccm::nexttoward(x, y);",
     "oracle": "nexttoward",
     "edge_rows": [["-inf",1],[-1,1],["-0",0],[0,"-0"],["denorm_min",1],[1,1],["max","min"],["inf",1],["nan",1],[1,"nan"],["nan","nan"],[1,1.0000000000000002]]
+  },
+  {
+    "name": "nexttoward_integer",
+    "symbol": "ccm::nexttoward",
+    "inputs": ["i32","ld"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int","signed"],
+    "ccm": "r0 = ccm::nexttoward(x, y);",
+    "oracle": "nexttoward",
+    "edge_rows": [[0,"-0"],[1,0],[-1,0],[1,1.0000000000000002]]
   },
   {
     "name": "nexttowardf",

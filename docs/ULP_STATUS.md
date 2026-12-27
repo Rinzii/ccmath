@@ -69,6 +69,8 @@ The [generator](../tools/ulp_status.py) reads the summaries in tests/rigorous/or
 
 If a table has a **Tested kernel** column, the measurements are for that implementation in round-to-nearest mode.
 A **Max ULP** of 0 means every result we scored matched the reference. We mark missing measurements as **pending**.
+See the [extended precision tests](../tests/shared/oracle/mpfr_extended.cpp) for binary80 and binary128.
+On platforms where long double has the same format as double, the binary64 results apply.
 
 In the other tables, a zero is the accuracy goal for that function.
 The rounding mode can still affect [fdim near overflow](../tests/src/math/basic/fdim_test.cpp) and [ldexp and scalbn near the limits of the type](../tests/src/math/fmanip/ldexp_test.cpp).

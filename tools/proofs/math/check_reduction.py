@@ -230,8 +230,9 @@ def product(x, y, addend=None):
 def finish_binary64(src, divisor, digits, pi_low, pi_high, gap, fixed_error):
     """Bound conversion of a centered 128-bit product to radians."""
     bind(src, [
-        "phase = (negative ? 0U-k : k) & (2*Divisor-1)",
-        "fraction = one - fraction; negative = !negative;",
+        "phase = (negative ? 0U-multiple : multiple) & (2*Divisor-1)",
+        "if ((half_units & 1U) != 0) { fraction = Fixed{} - fraction; negative = !negative; }",
+        "fraction &= support::mask_trailing_ones<Fixed, fraction_bits>();",
         "leading = support::countl_zero(fraction) - (Divisor == 32 ? 6 : 4)",
         "fraction <<= leading;",
         "Out::exponent_bias - leading",
@@ -371,7 +372,12 @@ def remainder(source):
         "return r == 0 ? Bits::zero(sign).get_val()",
         "constexpr UInt smallest = implicit_bit * (fraction + (Nearest ? 2 : 1));",
         "if (ax < ay) { if constexpr (Nearest) {"
-        "if (ay - smallest >= limit - smallest) return reduce_large<Nearest>(x,y,quotient);",
+        "if (ay < limit && ay - ax >= implicit_bit) {"
+        "if (quotient != nullptr) *quotient = 0; return x; }"
+        "if (ay - smallest >= limit - smallest) return reduce_large<Nearest>(x,y,quotient);"
+        "if (quotient != nullptr) *quotient = xb.sign() == yb.sign() ? 1 : -1;"
+        "const UInt signed_y = ay | (xb.uintval() & Bits::sign_mask);"
+        "return x - Bits(signed_y).get_val(); }"
         "else if (CCM_UNLIKELY(ay > limit)) { return reduce_large<Nearest>(x,y,quotient); } return x; }"
         "if (CCM_LIKELY(ax < limit && ay >= smallest)) {"
         "if constexpr (!Nearest && sizeof(T)==4) {"
@@ -379,7 +385,6 @@ def remainder(source):
         "if (ax == ay) return Bits(xb.uintval() & Bits::sign_mask).get_val();"
         "const UInt signed_y = ay | (xb.uintval() & Bits::sign_mask);"
         "return x - Bits(signed_y).get_val(); } }",
-        "if (ax > ay - implicit_bit)",
         "constexpr UInt word_gap = std::numeric_limits<Wide>::digits - fraction - 1;",
         "UInt max_gap = word_gap; if (!support::is_constant_evaluated()) max_gap = 63;",
         "constexpr UInt max_gap = sizeof(UInt) == 8 ? 31 : word_gap;",
@@ -407,6 +412,22 @@ def remainder(source):
         "((ay & Bits::exponent_mask) - implicit_bit * fraction) | (xb.uintval() & Bits::sign_mask)",
     ])
 
+    for fraction, limit in ((23, 255), (52, 2047)):
+        bit = 1 << fraction
+        for exponent in range(limit):
+            for tail in (0, bit-1):
+                ay = exponent * bit + tail
+                largest_ax = ay - bit
+                if exponent == 0:
+                    require(largest_ax < 0, "subnormal divisor entered zero-quotient path")
+                    continue
+
+                xe, xm = divmod(largest_ax, bit)
+                x = (bit + xm) << (xe-1) if xe else xm
+                y = (bit + tail) << (exponent-1)
+                require(2*x <= y, "nonzero nearest quotient")
+                if exponent >= 2:
+                    require(2*x == y, "nearest-even midpoint")
 
     # The difference increases with the encoding gap on either side of the binade boundary.
     b = 1 << 23
@@ -852,6 +873,9 @@ def check_remainder():
     medium_bounds()
     for old, bad in (("max_gap = 63", "max_gap = 64"), ("divisor >> 20", "divisor >> 21"),
                      ("guess - over", "guess + over"),
+                     ("ay < limit && ay - ax", "ay - ax"),
+                     ("ay - ax >= implicit_bit", "ay - ax > implicit_bit"),
+                     ("xb.sign() == yb.sign() ? 1 : -1", "xb.sign() != yb.sign() ? 1 : -1"),
                      ("ax - ay < implicit_bit / 4", "ax - ay < 2 * implicit_bit"),
                      ("x - Bits(signed_y)", "x + Bits(signed_y)"),
                      ("return Bits(xb.uintval() & Bits::sign_mask)", "return Bits(0u)"),
@@ -1445,8 +1469,9 @@ def main():
     check_remainder()
     src = (TRIG / "sincos_payne_hanek.hpp").read_text(encoding="utf-8")
     bind(src, [
-        "support::value_bits<Fixed> - (Divisor == 32 ? 6 : 4)",
-        "fraction &= one - 1;", "fraction >= (one >> 1)", "fraction = one - fraction;",
+        "fraction_bits = support::value_bits<Fixed> - (Divisor == 32 ? 6 : 4)",
+        "half_units = static_cast<unsigned>(fraction >> (fraction_bits - 1));",
+        "multiple = (half_units + 1U) / 2;",
         "bits.get_exponent() + (Divisor == 2 ? 70 : 72)",
         "const std::size_t index = offset / 64;", "const unsigned shift = offset % 64;",
         "mantissa * EIGHT_OVER_PI[index + 2] + ((mantissa * EIGHT_OVER_PI[index + 3]) >> 64)",

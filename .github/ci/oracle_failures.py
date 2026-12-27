@@ -74,10 +74,22 @@ def completed_cases(report, expected, suite_status):
     if not expected or len(cases) != len(expected) or names != set(expected):
         raise ValueError(f"CTest execution inventory differs: expected {sorted(expected)}, observed {sorted(names)}")
 
+    double_shaped = any(
+        case.get("name") == "ccmath-rigorous-mpfr-powl" and case.get("status") == "run"
+        and case.findtext("system-out", "").startswith("powl MPFR harness format=double_shaped digits=53 max_exponent=1024 ")
+        for case in cases
+    )
+
     for case in cases:
         status = case.get("status")
         failure = case.find("failure")
-        if (case.find("skipped") is not None or case.find("error") is not None
+        skipped = case.findall("skipped")
+        if (double_shaped and case.get("name") == "ccmath-rigorous-mpfr-extended" and status == "notrun"
+                and len(skipped) == 1 and skipped[0].get("message") == "SKIP_RETURN_CODE=77"
+                and failure is None and case.find("error") is None):
+            continue
+
+        if (skipped or case.find("error") is not None
                 or status not in ("run", "fail") or (status == "fail") != (failure is not None)
                 or (suite_status == 0 and failure is not None)):
             raise ValueError(f"CTest campaign {case.get('name')} did not complete with the reported status: {status}")

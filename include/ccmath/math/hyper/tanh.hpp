@@ -63,7 +63,7 @@ namespace ccm
 		{
 			return _internal::support::fp::round_with_small_correction(bits.is_neg() ? T(-1) : T(1), toward_zero);
 		}
-		const Wide u	  = _internal::gen::expm1_gen<Wide, true>(2 * a);
+		const Wide u	  = _internal::gen::expm1_gen<Wide>(2 * a);
 		const Wide result = a < 1 ? u / (u + 2) : 1 - 2 / (u + 2);
 		return static_cast<T>(bits.is_neg() ? -result : result);
 	}

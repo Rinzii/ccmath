@@ -168,11 +168,16 @@ class ScopeTest(unittest.TestCase):
         gate = self.run_required("pull_request", outputs, statuses)
         self.assertEqual(gate.returncode, 0, gate.stderr)
 
-        for failed in ("lint", "baseline", "linux", "macos", "windows", "deterministic", "integration"):
+        for failed in statuses:
             with self.subTest(failed=failed):
                 gate = self.run_required("pull_request", outputs, {**statuses, failed: "failure"})
                 self.assertEqual(gate.returncode, 1)
                 self.assertIn(f"{failed}: expected success, got failure", gate.stderr)
+
+        outputs = scope.classify([".github/workflows/architectures.yml"])
+        gate = self.run_required("pull_request", outputs, {**statuses, "architectures": "failure"})
+        self.assertEqual(gate.returncode, 1)
+        self.assertIn("architectures: expected success, got failure", gate.stderr)
 
     def test_only_the_release_gate_requires_extended_and_rigorous(self):
         outputs = scope.classify(["include/ccmath/ccmath.hpp"])

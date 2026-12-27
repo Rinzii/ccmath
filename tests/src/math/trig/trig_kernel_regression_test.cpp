@@ -13,10 +13,12 @@
 #include "ccmath/__internal/math/trig/atan_impl.hpp"
 #include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
 #include "ccmath/__internal/math/trig/sincos_double_impl.hpp"
+#include "ccmath/__internal/math/trig/sincos_payne_hanek.hpp"
 #include "ccmath/__internal/support/bit_cast.hpp"
 #include "ccmath/__internal/support/fenv/fenv_support.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/__internal/support/fp/narrow_eval.hpp"
+#include "ccmath/__internal/types/big_int.hpp"
 #include "ccmath/__internal/types/sign.hpp"
 #include "ccmath/math/trig/__cos/kernel.hpp"
 #include "ccmath/math/trig/__sin/kernel.hpp"
@@ -91,6 +93,32 @@ TEST(CcmathTrigKernelRegression, PairedPolynomialsMatchScalarEvaluation)
 		EXPECT_EQ(d_bits(native.sine), d_bits(scalar.sine));
 		EXPECT_EQ(d_bits(native.cosine), d_bits(scalar.cosine));
 	}
+}
+
+TEST(CcmathTrigKernelRegression, CenteredFractionBoundaries)
+{
+	using Fixed = ccm::_internal::types::UInt<128>;
+	using ccm::_internal::impl::sincos_ph::center_fraction;
+	constexpr auto check = [](auto divisor, Fixed input, bool negative, unsigned phase, Fixed magnitude, bool sign)
+	{
+		return center_fraction<decltype(divisor)::value>(input, negative) == phase && input == magnitude && negative == sign;
+	};
+
+	constexpr std::integral_constant<unsigned, 32> sincos{};
+	constexpr Fixed half{{0, 0x0200000000000000ULL}};
+	constexpr Fixed tie{{0, 0x0e00000000000000ULL}};
+	static_assert(check(sincos, tie - 1, false, 3, half - 1, false));
+	static_assert(check(sincos, tie, true, 60, half, false));
+	static_assert(check(sincos, tie + 1, false, 4, half - 1, true));
+	static_assert(check(sincos, Fixed::all_ones(), false, 0, 1, true));
+
+	constexpr std::integral_constant<unsigned, 2> tangent{};
+	constexpr Fixed tan_half{{0, 0x0800000000000000ULL}};
+	constexpr Fixed tan_tie{{0, 0x3800000000000000ULL}};
+	static_assert(check(tangent, tan_tie - 1, false, 3, tan_half - 1, false));
+	static_assert(check(tangent, tan_tie, true, 0, tan_half, false));
+	static_assert(check(tangent, tan_tie + 1, false, 0, tan_half - 1, true));
+	static_assert(check(tangent, Fixed::all_ones(), false, 0, 1, true));
 }
 
 TEST(CcmathTrigKernelRegression, ReductionNearOddMultiplesOfHalfPi)
@@ -330,6 +358,21 @@ TEST(CcmathTrigKernelRegression, FloatWithinContract)
 	EXPECT_LE(f_ulp(ccm::_internal::gen::sin_gen<float>(f_from(input[2])), f_from(0xbf7cc946U)), 4);	   // sin(838860.4)
 	EXPECT_LE(f_ulp(ccm::_internal::impl::atan_impl<float>(f_from(0x3f210625U)), f_from(0x3f0fbc89U)), 4); // atan(0.629)
 }
+
+#if defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80)
+TEST(CcmathTrigKernelRegression, AsinLongDoubleEndpointReduction)
+{
+	using ccm::_internal::impl::asin_impl;
+	constexpr long double x = -0xd.6bc1cc8a96ed82ap-4L;
+	constexpr long double y = -0xd.746efbcb105155cp-4L;
+	static_assert(asin_impl(x) == -0xf.ebe34c9609ab5d8p-4L);
+	static_assert(asin_impl(y) == -0xf.fbdf772e3d49baap-4L);
+
+	volatile long double input[]{x, y};
+	EXPECT_EQ(asin_impl(input[0]), -0xf.ebe34c9609ab5d8p-4L);
+	EXPECT_EQ(asin_impl(input[1]), -0xf.fbdf772e3d49baap-4L);
+}
+#endif
 
 TEST(CcmathTrigKernelRegression, AsinTinyArgument)
 {

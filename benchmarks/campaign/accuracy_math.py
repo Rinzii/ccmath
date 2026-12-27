@@ -12,7 +12,7 @@ DIRECT = {
     "log": "log", "log2": "log2", "log10": "log10", "log1p": "log1p",
     "sin": "sin", "cos": "cos", "tan": "tan", "asin": "asin", "acos": "acos", "atan": "atan",
     "atan2": "atan2", "sinh": "sinh", "cosh": "cosh", "tanh": "tanh", "asinh": "asinh",
-    "acosh": "acosh", "atanh": "atanh", "gamma": "gamma", "tgamma": "gamma",
+    "erf": "erf", "erfc": "erfc", "acosh": "acosh", "atanh": "atanh", "gamma": "gamma", "tgamma": "gamma",
     "fmax": "maxnum", "fmin": "minnum",
 }
 

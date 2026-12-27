@@ -222,10 +222,10 @@ namespace
 				const bool axis		 = (v.x != 0) + (v.y != 0) + (v.z != 0) <= 1;
 				const bool range	 = (std::abs(v.x) >= L::max() / 4 || std::abs(v.y) >= L::max() / 4 || std::abs(v.z) >= L::max() / 4 ||
 										(std::abs(v.x) < L::min() && std::abs(v.y) < L::min() && std::abs(v.z) < L::min()));
-				const bool tiny		 = std::abs(v.x) < L::min() || std::abs(v.y) < L::min() || (v.triple && std::abs(v.z) < L::min());
 				const unsigned limit = range || axis ? 0U : (mode == FE_TONEAREST ? 2U : 3U);
 				int rounds			 = 1;
 #ifdef CCM_TEST_HYPOT_SSE2
+				const bool tiny = std::abs(v.x) < L::min() || std::abs(v.y) < L::min() || (v.triple && std::abs(v.z) < L::min());
 				if (tiny && L::digits <= 53)
 					rounds = 2;
 #endif

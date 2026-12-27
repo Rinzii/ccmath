@@ -24,7 +24,11 @@ procedure make(n,d,depth) {
         p=fpminimax(f,[|1,...,d|],[|D...|],[-w;w],absolute);
     };
     print("ROW",a-l*c,round(atan(c)-a,D,RN));
-    for j from 1 to d do print("VALUE",coeff(p,j));
+    for j from 1 to d do {
+        v=coeff(p,j);
+        if(c==45/64 && j==7) then v=round(v,52,RN);
+        print("VALUE",v);
+    };
     print("EDGE",c,l);
   };
 };

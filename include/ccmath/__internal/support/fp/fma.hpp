@@ -220,27 +220,24 @@ namespace ccm::_internal::support::fp
 			return FPBits<T>::quiet_nan(bits.sign(), bits.get_mantissa()).get_val();
 		}
 
-		template <typename T, bool>
+		template <typename T, bool ShouldSignalExceptions>
 		[[nodiscard]] constexpr bool special_case_fma(const FPBits<T> & x_bits, const FPBits<T> & y_bits, const FPBits<T> & z_bits, T & result)
 		{
 			using Sign = types::Sign;
 
 			if (CCM_UNLIKELY(x_bits.is_nan() || y_bits.is_nan() || z_bits.is_nan()))
 			{
-				if constexpr (!deterministic_math)
+				if constexpr (ShouldSignalExceptions)
 				{
-					if (x_bits.is_signaling_nan() || y_bits.is_signaling_nan() || z_bits.is_signaling_nan())
-					{
-						fenv::raise_except_if_required(CCM_FE_INVALID);
-					}
-				}
-
-				// Some FMA instructions skip invalid for 0 times infinity if the addend is a quiet NaN.
-				if (CCM_UNLIKELY((x_bits.is_zero() && y_bits.is_inf()) || (x_bits.is_inf() && y_bits.is_zero())))
-				{
-					if (!is_constant_evaluated())
+					// Some FMA instructions skip invalid for 0 times infinity if the addend is a quiet NaN.
+					const bool invalid_product = (x_bits.is_zero() && y_bits.is_inf()) || (x_bits.is_inf() && y_bits.is_zero());
+					if (invalid_product)
 					{
 						fenv::set_errno_if_required(EDOM);
+					}
+
+					if (invalid_product || (!deterministic_math && (x_bits.is_signaling_nan() || y_bits.is_signaling_nan() || z_bits.is_signaling_nan())))
+					{
 						fenv::raise_except_if_required(CCM_FE_INVALID);
 					}
 				}
@@ -271,19 +268,15 @@ namespace ccm::_internal::support::fp
 
 			if (CCM_UNLIKELY(x_bits.is_inf() || y_bits.is_inf()))
 			{
-				if (x_bits.is_zero() || y_bits.is_zero())
-				{
-					fenv::set_errno_if_required(EDOM);
-					fenv::raise_except_if_required(CCM_FE_INVALID);
-					result = FPBits<T>::quiet_nan().get_val();
-					return true;
-				}
-
 				const Sign product_sign = (x_bits.sign() == y_bits.sign()) ? Sign::POS : Sign::NEG;
-				if (z_bits.is_inf() && z_bits.sign() != product_sign)
+				if (x_bits.is_zero() || y_bits.is_zero() || (z_bits.is_inf() && z_bits.sign() != product_sign))
 				{
-					fenv::set_errno_if_required(EDOM);
-					fenv::raise_except_if_required(CCM_FE_INVALID);
+					if constexpr (ShouldSignalExceptions)
+					{
+						fenv::set_errno_if_required(EDOM);
+						fenv::raise_except_if_required(CCM_FE_INVALID);
+					}
+
 					result = FPBits<T>::quiet_nan().get_val();
 					return true;
 				}

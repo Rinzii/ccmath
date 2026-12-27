@@ -21,6 +21,8 @@ MODE_OPTIONS = {
     "no-fenv": ["CCMATH_DISABLE_FENV=ON"],
     "no-errno": ["CCMATH_DISABLE_ERRNO=ON"],
     "strict-powl": ["CCMATH_DISABLE_REDUCED_PRECISION_POWL=ON"],
+    "generic-msvc": ["CCMATH_DISABLE_RUNTIME_SIMD=ON", "CCMATH_DISABLE_RUNTIME_BUILTIN_FMA=ON"],
+    "zc-cmath": ["CMAKE_CXX_FLAGS_INIT=/Zc:cmath"],
 }
 
 MODE_DEFINITIONS = {
@@ -29,6 +31,7 @@ MODE_DEFINITIONS = {
     "no-fenv": "CCM_CONFIG_DISABLE_FENV",
     "no-errno": "CCM_CONFIG_DISABLE_ERRNO",
     "strict-powl": "CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL",
+    "generic-msvc": "CCM_CONFIG_DISABLE_RUNTIME_SIMD",
 }
 
 SIMPLE_SUITES = {
@@ -42,7 +45,13 @@ SIMPLE_SUITES = {
 
 DETERMINISTIC_CASES = {
     "DoubleRuntimeMatchesGenericKernel", "FloatRuntimeMatchesGenericKernel",
-    "LongDoubleDelegatesToDouble", "CompileTimeUsesGenericKernel",
+    "LongDoubleMatchesNativeKernel", "CompileTimeUsesGenericKernel",
+}
+
+POWL_POLICY_CASES = {
+    53: "Ld64AliasIsNotReducedPrecision",
+    64: "Ld80GeneralRealExponentUsesNativeKernel",
+    113: "Ld128UsesNativePrecision",
 }
 
 
@@ -73,7 +82,13 @@ def verify_build(build, target, expected_id, standard, mode):
         if required and required not in definitions:
             raise ValueError(f"Missing mode definition {required}")
 
-        if mode in ("scalar", "deterministic") and "CCM_CONFIG_USE_RT_SIMD" in definitions:
+        if mode == "zc-cmath" and "/Zc:cmath" not in flags.split():
+            raise ValueError("MSVC did not enable /Zc:cmath")
+
+        if mode == "generic-msvc" and "CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA" not in definitions:
+            raise ValueError("Generic MSVC build must disable native FMA")
+
+        if mode in ("scalar", "deterministic", "generic-msvc") and "CCM_CONFIG_USE_RT_SIMD" in definitions:
             raise ValueError("Runtime SIMD enabled in scalar configuration")
 
         if mode == "deterministic" and expected_id != "MSVC" and "-ffp-contract=off" not in flags:
@@ -141,9 +156,9 @@ def allowed_power_skips(digits, mode):
               "PublicPowlMatchesGenPath")
         allow("PowlFallbackPolicy", "double-shaped long double required", "Ld64AliasIsNotReducedPrecision")
 
-    if digits != 113:
-        allow("PowlExtendedPolicy", "binary128 or unknown long double required", "DetectsBinary128OrUnknown",
-              "UsesNativePrecisionOrExplicitFallback")
+    if digits in POWL_POLICY_CASES:
+        allow("PowlUnsupportedTier", "unknown long double required", "DetectsUnknownFormat",
+              "PolicySelectsFallbackOrUnsupported")
 
     if mode != "deterministic":
         allow("PowDeterministic", "CCMATH_ENABLE_DETERMINISTIC is OFF; deterministic guarantees are not in effect.",
@@ -258,7 +273,7 @@ def main():
 
     configure = ["cmake", "-S", ".", "-B", build]
     if args.compiler in ("cl", "clang-cl"):
-        vs2026 = arch == "arm64"
+        vs2026 = arch == "arm64" or args.mode == "zc-cmath"
         generator = "Visual Studio 18 2026" if vs2026 else "Visual Studio 17 2022"
         configure += ["-G", generator, "-A", "ARM64" if arch == "arm64" else "x64"]
         if args.compiler == "clang-cl":
@@ -336,14 +351,12 @@ def main():
 
     if "ccmath-simple-power" in targets and "ccmath-simple-power" not in failed_targets:
         check(verify_long_double, build, digits)
+        check(verify_cases, reports, "PowlFallbackPolicy", {POWL_POLICY_CASES[digits]})
     else:
         failures.append("Cannot verify the long double ABI without the power test executable")
 
     if args.mode == "deterministic":
         check(verify_cases, reports, "PowDeterministic", DETERMINISTIC_CASES)
-
-    if args.mode == "strict-powl" or (arch == "arm64" and platform.system() == "Linux" and args.mode == "default"):
-        check(verify_cases, reports, "PowlExtendedPolicy", {"DetectsBinary128OrUnknown", "UsesNativePrecisionOrExplicitFallback"})
 
     destination = os.environ.get("CI_FAILURE_REPORT")
     if destination and Path(destination).is_absolute() and outcome.returncode == 8 and not failures:

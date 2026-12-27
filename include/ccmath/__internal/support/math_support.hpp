@@ -233,12 +233,12 @@ namespace ccm::_internal::support
 	// TODO(IanP): Review whether veltkamp_split should merge with split in double_double.hpp.
 
 	// Veltkamp's splitting: split x into xh + xl such that x = xh + xl exactly
-	// xh fits in 32 bits and |xh| <= 2^e if 2^(e-1) <= |x| < 2^e
-	// xl fits in 32 bits and |xl| < 2^(e-32)
+	// Split at half the native significand width.
 	// See reference [1].
 	static constexpr void veltkamp_split(long double & xh, long double & xl, long double x)
 	{
-		constexpr long double C = 0x1.00000001p+32L;
+		constexpr int half		= (std::numeric_limits<long double>::digits + 1) / 2;
+		constexpr long double C = static_cast<long double>(1ULL << half) + 1.0L;
 		long double const gamma = C * x;
 		long double const delta = x - gamma;
 		xh						= gamma + delta;

@@ -178,6 +178,11 @@ def bindings():
         "(x * y + offset) + (x * (b - y) + (a - x) * b)",
         "(a_hi * b_hi + offset) + (a_hi * (b - b_hi) + (a - a_hi) * b)",
     ])
+    bind(source(LIB / "__internal/support/fp/directional_rounding_utils.hpp"), [
+        "T rounding_barrier(T value) noexcept { #ifdef CCM_ASM_FP_REGISTER"
+        'if constexpr(sizeof(T)<=sizeof(double)){CCM_INLINE_ASM("" : "+" CCM_ASM_FP_REGISTER(value));return value;}',
+        "volatile T observed=value;return observed;}",
+    ])
     short = [
         "p=x*x; if constexpr(Wide) return {p,support::product_residual(x,x,-p)};",
         "p=x.hi*x.hi; if constexpr(Wide) return {p,support::product_residual(x.hi,x.hi,-p)+(x.hi+x.hi)*x.lo};",
@@ -185,9 +190,10 @@ def bindings():
         "inv=1.0/x.hi; if constexpr(Wide) return {inv,inv*(support::product_residual(-x.hi,inv,1.0)-x.lo*inv)};",
         "s=rt::sqrt_unchecked(x);",
         "err=support::product_residual(-s,s,x);",
-        "q=1.0/s; return {q,q*(support::product_residual(-q,s,1.0)-(0.5*q*q)*err)};",
+        "if(inverse){const double q=1.0/support::fp::rounding_barrier(s);",
+        "return {q,q*(support::product_residual(-q,s,1.0)-(0.5*q*q)*err)};}",
         "p=s*x; return {p,support::product_residual(s,x,-p)+(0.5*s)*err};",
-        "return {inverse?1.0/s:x*s,0.0};",
+        "return {inverse?1.0/support::fp::rounding_barrier(s):x*s,0.0};",
         "mask=(1U<<28)-1;",
         "radius=extended?512:64;",
         "if(CCM_UNLIKELY(((bits+radius)&mask)<=2*radius)) return 0;",
@@ -236,7 +242,8 @@ def bindings():
     ])
     impl = source(POW / "kernel.hpp")
     bind(impl, short)
-    for change in ("-x.hi, inv, 1.0", "-q, s, 1.0", "0x1p-65", "0x1p-61", "0.5 * q * q"):
+    for change in ("-x.hi, inv, 1.0", "-q, s, 1.0", "0x1p-65", "0x1p-61", "0.5 * q * q",
+                   "q=1.0/support::fp::rounding_barrier(s)", "inverse?1.0/support::fp::rounding_barrier(s)"):
         try:
             bind(normalized(impl).replace(normalized(change), "INVALID"), short)
         except ValueError:

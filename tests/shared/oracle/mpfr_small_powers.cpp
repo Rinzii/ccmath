@@ -118,7 +118,7 @@ namespace
 				}
 
 				// At base 2, 64*y is exactly halfway between cells.
-				const T mid = (T(2) * j + 1) / 128;
+				const T mid = static_cast<T>(2 * j + 1) / 128;
 				for (T y : {mid, std::nextafter(mid, T(0)), std::nextafter(mid, T(3))})
 				{
 					check(T(2), y);
@@ -129,7 +129,7 @@ namespace
 			{
 				const int n		= 3 + static_cast<int>(random() % 126);
 				const int bound = bits == 24 && n > 20 ? 1 : 8;
-				binary_case(std::ldexp(mantissa(), static_cast<int>(random() % (2 * bound)) - bound), n);
+				binary_case(std::ldexp(mantissa(), static_cast<int>(random() % static_cast<unsigned>(2 * bound)) - bound), n);
 
 				const int shift = static_cast<int>(random() % (2 * limit)) - limit;
 				group(std::ldexp(mantissa(), shift));

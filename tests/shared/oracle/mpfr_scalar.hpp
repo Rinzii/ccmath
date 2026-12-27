@@ -91,14 +91,7 @@ namespace ccm::test::oracle
 		}
 		else if constexpr (std::is_same_v<T, long double>)
 		{
-			if constexpr (std::numeric_limits<long double>::digits == 113)
-			{
-				return mpfr_get_bounded_ld(value, rounding);
-			}
-			else
-			{
-				return mpfr_get_ld(value, rounding);
-			}
+			return mpfr_get_bounded_ld(value, rounding);
 		}
 	}
 

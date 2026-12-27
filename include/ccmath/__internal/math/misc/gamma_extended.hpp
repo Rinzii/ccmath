@@ -134,15 +134,16 @@ namespace ccm::_internal::impl
 			return gen::log1p_gen(delta.template generic_as<T, false>());
 		}
 
-		static constexpr T stirling(T x) noexcept
+		static constexpr T stirling(T x, T reflection = T{0}) noexcept
 		{
 			// tools/proofs/math/check_references.py checks this overflow threshold and its predecessor.
 			constexpr T overflow = Limits::digits == 64 ? T(0x5.c6aa645fffef5fa8p+16368L) : T(0x5.c6aa645fffef5fa912b9b480f7d8p+16368L);
 			if (x >= overflow)
 				return support::fp::overflow_result<T>();
-			const T main = gen::log_gen(x) - T{1};
+
 			if (Bits(x).get_exponent() >= Limits::digits)
 			{
+				const T main = gen::log_gen(x) - T{1};
 				// Halve x first since rounding main up can overflow the product at the last finite input.
 				const T half = (x / 2) * main;
 				return half > Limits::max() / 2 ? Limits::max() : 2 * half;
@@ -170,8 +171,16 @@ namespace ccm::_internal::impl
 			{
 				tail = coeff[j - 1] + square * tail;
 			}
+
+			int k{};
+			const auto d		= extended::reduce_log(x, k);
+			const auto exponent = static_cast<T>(k);
+			const T high		= exponent * extended::LN2_HI - T{1};
+			const T low			= extended::log1p_tail(d) + exponent * extended::LN2_LO;
+			const Pair product	= multiply(add(x, T{-0.5}), add(high, d + low));
+
 			constexpr T half_log_two_pi = T(0x1.d67f1c864beb4a69297920028832p-1L);
-			return (x - T(0.5)) * main + ((half_log_two_pi - T(0.5)) + inv * tail);
+			return product.hi + (product.lo + ((half_log_two_pi - T{0.5}) + inv * tail + reflection));
 		}
 
 		template <bool Logarithm>
@@ -228,7 +237,7 @@ namespace ccm::_internal::impl
 					const T frac	 = a - support::fp::directional_round<support::fp::rounding_mode::eTowardZero>(a);
 					const T distance = frac > T(0.5) ? T{1} - frac : frac;
 					const T sine	 = gen::sin_gen(numbers::pi_v<T> * distance);
-					return (gen::log_gen(numbers::pi_v<T>) - gen::log_gen(sine) - gen::log_gen(a)) - stirling(a);
+					return -stirling(a, gen::log_gen(a) + gen::log_gen(sine) - gen::log_gen(numbers::pi_v<T>));
 				}
 			}
 			else

@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "../../../__internal/math/extended_precision.hpp"
 #include "../../../__internal/math/fmanip/ldexp_impl.hpp"
 #include "../../../__internal/predef/unlikely.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
@@ -50,13 +51,16 @@ namespace ccm::_internal::gen
 			const int k	  = (norm.exponent - rem) / 3;
 			norm.exponent = rem;
 			const T a	  = static_cast<T>(norm);
-			T root		  = T(cbrt_gen(static_cast<double>(a)));
-			if constexpr (std::numeric_limits<T>::digits > 64)
+			auto root	  = static_cast<T>(cbrt_gen(static_cast<double>(a)));
+			for (int i = 0; i < (std::numeric_limits<T>::digits > 64 ? 2 : 1); ++i)
 			{
-				root += (a / (root * root) - root) / T{3};
+				const auto square		 = _internal::impl::extended::product(root, root);
+				const auto negative_cube = _internal::impl::extended::multiply(square, {-root, 0.0L});
+				const auto residual		 = _internal::impl::extended::add({a, 0.0L}, negative_cube);
+				root += residual.hi / (3.0L * square.hi);
 			}
-			const T correction = (a / (root * root) - root) / T{3};
-			return _internal::impl::ldexp_impl(negative ? -root - correction : root + correction, k);
+
+			return _internal::impl::ldexp_impl(negative ? -root : root, k);
 		}
 
 		const T ax = bits.abs().get_val();

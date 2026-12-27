@@ -1,5 +1,5 @@
 {
-  "_comment": "Single source of truth for docs/ULP_STATUS.md. Each function has a status class and, when measured, an id the generator uses to find tests/rigorous/oracle_logs/mpfr-unary-<id>-<type>-summary.json, plus a symbol naming the exact ccmath kernel measured (the float symbol; the generator derives the double and long double symbols from it). A family with by_type true breaks each function out into its float, double, and long double variant rows (expf, exp, expl). no_suffix true marks a function with no C f or l variant, such as lerp. Classes: exact, correctly_rounded, bounded, not_rounding, not_implemented. Regenerate the doc with tools/ulp_status.py after a sweep (tools/measure_ulp.sh).",
+  "_comment": "Single source of truth for docs/ULP_STATUS.md. Each function has a status class and, when measured, an id the generator uses to find tests/rigorous/oracle_logs/mpfr-unary-<id>-<type>-summary.json, plus a symbol naming the exact ccmath kernel measured (the float symbol, with long_double_symbol for a distinct extended implementation). A family with by_type true breaks each function out into its float, double, and long double variant rows (expf, exp, expl). no_suffix true marks a function with no C f or l variant, such as lerp. Classes: exact, correctly_rounded, bounded, not_rounding, not_implemented. Regenerate the doc with tools/ulp_status.py after a sweep (tools/measure_ulp.sh).",
   "summary_glob": "mpfr-unary-{id}-{type}-summary.json",
   "families": [
     {
@@ -451,6 +451,7 @@
           "class": "bounded",
           "id": "tgamma",
           "symbol": "ccm::_internal::impl::gamma_float_impl",
+          "long_double_symbol": "ccm::tgamma<long double>",
           "note": "Listed as gamma in earlier status docs."
         },
         {
@@ -463,7 +464,8 @@
           "name": "lgamma",
           "class": "bounded",
           "id": "lgamma",
-          "symbol": "ccm::_internal::impl::lgamma_float_impl"
+          "symbol": "ccm::_internal::impl::lgamma_float_impl",
+          "long_double_symbol": "ccm::lgamma<long double>"
         }
       ]
     }

@@ -80,14 +80,14 @@ namespace ccm::_internal::gen
 				const double err = support::product_residual(-s, s, x);
 				if (inverse)
 				{
-					const double q = 1.0 / s;
+					const double q = 1.0 / support::fp::rounding_barrier(s);
 					return {q, q * (support::product_residual(-q, s, 1.0) - (0.5 * q * q) * err)};
 				}
 				const double p = s * x;
 				return {p, support::product_residual(s, x, -p) + (0.5 * s) * err};
 			}
 			else
-				return {inverse ? 1.0 / s : x * s, 0.0};
+				return {inverse ? 1.0 / support::fp::rounding_barrier(s) : x * s, 0.0};
 		}
 
 		template <class T, bool extended = false>

@@ -279,19 +279,7 @@ namespace
 		output(static_cast<T>(ccm::isunordered(x, y)), static_cast<T>(0));
 		output(ccm::exp(x), static_cast<T>(1.6487212707001281468486507878141635717L), 4);
 		output(ccm::exp2(x), static_cast<T>(1.4142135623730950488016887242096980786L), 1);
-		constexpr long double expm1_half = 0.64872127070012814684865078781416357165L;
-#if defined(CCM_CONFIG_DETERMINISTIC)
-		if constexpr (std::numeric_limits<T>::digits > 53)
-		{
-			output(ccm::expm1(x), static_cast<T>(static_cast<double>(expm1_half)));
-			using namespace ccm::_internal::impl::extended;
-			output(exponential<Exponential::minus_one>(x), static_cast<T>(expm1_half), 4);
-		}
-		else
-#endif
-		{
-			output(ccm::expm1(x), static_cast<T>(expm1_half), 4);
-		}
+		output(ccm::expm1(x), static_cast<T>(0.64872127070012814684865078781416357165L), 4);
 		output(ccm::log(x), static_cast<T>(-0.69314718055994530941723212145817656808L), 4);
 		output(ccm::log2(x), static_cast<T>(-1));
 		output(ccm::log10(x), static_cast<T>(-0.30102999566398119521373889472449302677L), 4);

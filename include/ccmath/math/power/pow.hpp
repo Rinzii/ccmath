@@ -18,7 +18,6 @@
 
 #include "../../__internal/predef/attributes/always_inline.hpp"
 #include "../../__internal/support/cmath_result.hpp"
-#include "../../__internal/support/fp/range_result.hpp"
 #include "__pow/kernel.hpp"
 
 #include <type_traits>
@@ -40,28 +39,7 @@ namespace ccm
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	CCM_ALWAYS_INLINE constexpr T pow(T base, T exp)
 	{
-#ifdef CCM_CONFIG_DETERMINISTIC
-		// long double has no cross-hardware-portable format, so deterministic mode evaluates it in
-		// double precision (overriding native powl and any reduced-precision-powl setting) to keep
-		// the public result bit-identical everywhere. The native long double kernel stays reachable
-		// through ccm::_internal::gen::pow_gen for internal use.
-		if constexpr (std::is_same_v<T, long double>)
-		{
-			using Bits = _internal::support::fp::FPBits<T>;
-			if (Bits(base).is_nan() || Bits(exp).is_nan())
-			{
-				const T nan	   = _internal::support::fp::nan_from_inputs(base, exp);
-				const bool one = (!Bits(base).is_nan() && static_cast<double>(base) == 1.0) || (!Bits(exp).is_nan() && static_cast<double>(exp) == 0.0);
-				return one ? T(1) : nan;
-			}
-			const auto power = ccm::pow<double>(static_cast<double>(base), static_cast<double>(exp));
-			return _internal::support::fp::deterministic_result(static_cast<long double>(power), base, exp);
-		}
-		else
-#endif
-		{
-			return _internal::gen::pow_gen(base, exp);
-		}
+		return _internal::gen::pow_gen(base, exp);
 	}
 
 	/**

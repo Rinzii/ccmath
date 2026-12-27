@@ -14,6 +14,7 @@
 #include "../../support/fp/range_result.hpp"
 #include "../../types/normalized_float.hpp"
 #include "../../types/sign.hpp"
+#include "../extended_precision.hpp"
 #include "../fmanip/ldexp_impl.hpp"
 
 #include <limits>
@@ -97,13 +98,18 @@ namespace ccm::_internal::impl::extended
 			return support::fp::underflow_result<T>();
 		}
 
+		if constexpr (binary)
+		{
+			const auto power = static_cast<int>(x);
+			if (x == static_cast<T>(power))
+			{
+				return ldexp_impl(T{1}, power);
+			}
+		}
+
 		const T scaled = binary ? x : x * T(LOG2_E);
 		const int k	   = static_cast<int>(scaled + (x < 0 ? T(-0.5) : T(0.5)));
 		const T r	   = binary ? (x - T(k)) * T(LN2_HI + LN2_LO) : (x - T(k) * T(LN2_HI)) - T(k) * T(LN2_LO);
-		if (binary && r == 0)
-		{
-			return ldexp_impl(T{1}, k);
-		}
 
 		// Keep exp(r) - 1 separate to avoid cancellation near zero and at k = 1.
 		constexpr auto & table = coefficients<T>;
@@ -112,6 +118,14 @@ namespace ccm::_internal::impl::extended
 		{
 			p = table.factorial[j] + r * p;
 		}
+
+		if (k < Limits::min_exponent)
+		{
+			const Pair correction = add({r, 0.0L}, multiply(product(r, r), {p, 0.0L}));
+			const Pair mantissa	  = add({1.0L, 0.0L}, correction);
+			return ldexp_range(Bits{static_cast<T>(mantissa.hi)}, k, static_cast<T>(mantissa.lo));
+		}
+
 		const T delta = r + r * r * p;
 		if constexpr (minus_one)
 		{
@@ -142,6 +156,23 @@ namespace ccm::_internal::impl::extended
 		}
 		const T h = T(0.5) * d * d;
 		return t * (h + z * p) - h;
+	}
+
+	template <typename T>
+	[[nodiscard]] constexpr T reduce_log(T x, int & exponent) noexcept
+	{
+		types::NormalizedFloat<T> norm(x);
+		exponent	  = norm.exponent;
+		norm.exponent = 0;
+		T m			  = static_cast<T>(norm);
+
+		if (m > static_cast<T>(0x1.6a09e667f3bcc908b2fb1366ea95p0L))
+		{
+			m *= T{0.5};
+			++exponent;
+		}
+
+		return m - T{1};
 	}
 
 	enum class Logarithm
@@ -199,16 +230,8 @@ namespace ccm::_internal::impl::extended
 			return T{0};
 		}
 
-		types::NormalizedFloat<T> norm(x);
-		int k		  = norm.exponent;
-		norm.exponent = 0;
-		T m			  = static_cast<T>(norm);
-		if (m > T(0x1.6a09e667f3bcc908b2fb1366ea95p0L))
-		{
-			m *= T(0.5);
-			++k;
-		}
-		const T d	 = m - T{1};
+		int k{};
+		const auto d = reduce_log(x, k);
 		const T tail = log1p_tail(d) + correction;
 		if constexpr (Function == Logarithm::binary)
 		{

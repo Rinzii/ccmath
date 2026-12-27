@@ -34,7 +34,7 @@ def verify_fma(build, enabled):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["default", "force-fma", "no-fma"])
+    parser.add_argument("mode", choices=["default", "no-builtin", "force-fma", "no-fma"])
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--standard", type=int, default=20)
     parser.add_argument("--build-dir", type=Path, default=Path("build-rigorous"))
@@ -77,6 +77,9 @@ def main():
         "-DCCMATH_ENABLE_AGGRESSIVE_WARNINGS=ON", "-DCCMATH_ENABLE_WARNINGS_AS_ERRORS=ON",
         f"-DCCMATH_ORACLE_LOG_ROOT={build / 'oracle-logs'}",
     ]
+
+    if args.mode == "no-builtin":
+        configure.append("-DCMAKE_CXX_FLAGS=-fno-builtin")
 
     print(subprocess.list2cmdline([str(v) for v in configure]), flush=True)
     subprocess.run(configure, check=True)

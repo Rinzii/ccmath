@@ -1,6 +1,7 @@
 #include "references.hpp"
 
 #include "gamma.hpp"
+#include "rational.hpp"
 #include "softfloat_reference.hpp"
 #include "utils/rounding_mode.hpp"
 
@@ -11,6 +12,7 @@
 #include <cmath>
 #include <iostream>
 #include <limits>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -245,11 +247,31 @@ namespace ccm::test::oracle
 		}
 
 		template <typename T, typename Arithmetic>
-		T interpolate(T a, T b, T t, Arithmetic arithmetic)
+		std::optional<T> interpolation_special(T a, T b, T t, Arithmetic arithmetic)
 		{
 			if (std::isnan(a) || std::isnan(b) || std::isnan(t))
 			{
 				return std::numeric_limits<T>::quiet_NaN();
+			}
+
+			if (std::isfinite(a) && std::isfinite(b))
+			{
+				if (t == 0)
+				{
+					return a;
+				}
+
+				if (t == 1 || a == b)
+				{
+					return b;
+				}
+
+				if (std::isinf(t))
+				{
+					return b > a ? t : -t;
+				}
+
+				return std::nullopt;
 			}
 
 			if ((a <= 0 && b >= 0) || (a >= 0 && b <= 0))
@@ -278,14 +300,25 @@ namespace ccm::test::oracle
 
 		if (name == "lerp")
 		{
-			return {interpolate(x,
-								y,
-								z,
-								[rounding](std::string_view op, T a, T b)
-								{
-									return softfloat_evaluate(op, a, b, T{}, rounding);
-								}),
-					"SoftFloat"};
+			const auto arithmetic = [rounding](std::string_view op, T a, T b)
+			{
+				return softfloat_evaluate(op, a, b, T{}, rounding);
+			};
+
+			if (const auto special = interpolation_special(x, y, z, arithmetic))
+			{
+				return {*special, "SoftFloat"};
+			}
+
+			const auto rational = [](T input) -> mpq_class
+			{
+				const auto magnitude = exact_magnitude(input);
+				return input < 0 ? -magnitude : magnitude;
+			};
+
+			const auto weight	  = rational(z);
+			const mpq_class value = (1 - weight) * rational(x) + weight * rational(y);
+			return {value == 0 && rounding == FE_DOWNWARD ? -T{} : round_rational<T>(value, rounding), "GMP"};
 		}
 
 		if (name == "sqrt" || name == "fma" || name == "remainder" || name == "fmod" || name == "add" || name == "sub" || name == "mul" || name == "div" ||
@@ -356,23 +389,28 @@ namespace ccm::test::oracle
 
 		if (name == "lerp")
 		{
-			return interpolate(x,
-							   y,
-							   z,
-							   [rounding](std::string_view op, T a, T b)
-							   {
-								   return mpfr_reference(op, a, b, T{}, rounding);
-							   });
+			const auto arithmetic = [rounding](std::string_view op, T a, T b)
+			{
+				return mpfr_reference(op, a, b, T{}, rounding);
+			};
+
+			if (const auto special = interpolation_special(x, y, z, arithmetic))
+			{
+				return *special;
+			}
 		}
 
-		if (name == "fma")
+		const bool ternary = name == "fma" || name == "lerp";
+		if (ternary)
 		{
 			constexpr mpfr_prec_t exact_bits = 3 * (std::numeric_limits<T>::max_exponent + std::numeric_limits<T>::digits);
 			precision						 = std::max(precision, exact_bits);
 		}
 
+		// Scratch only grows. Keep wide ternary operations from inflating later gamma calls.
+		thread_local mpfr_scratch<3> ternary_scratch;
 		const auto mode = fe_to_mpfr_rounding(rounding);
-		auto & scratch	= thread_scratch<3>();
+		auto & scratch	= ternary ? ternary_scratch : thread_scratch<3>();
 		scratch.ensure(std::max<mpfr_prec_t>(precision, std::numeric_limits<T>::digits));
 		mpfr_ptr a	   = scratch.in[0];
 		mpfr_ptr b	   = scratch.in[1];
@@ -416,6 +454,11 @@ namespace ccm::test::oracle
 		else if (name == "fma")
 		{
 			mpfr_fma(value, a, b, c, mode);
+		}
+		else if (name == "lerp")
+		{
+			mpfr_sub(value, b, a, mode);
+			mpfr_fma(value, c, value, a, mode);
 		}
 		else if (name == "fabs")
 		{

@@ -55,6 +55,12 @@ TEST(CcmathConstexprErrno, PowerDependsOnTheArguments)
 	static_assert(can_evaluate_pow<4>(0) == skip_errno);
 	static_assert(can_evaluate_pow<5>(0) == skip_errno);
 	static_assert(ccm::pow(0x1p-716, 1.5) == 0x1p-1074);
+#if defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80) || defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
+	static_assert(ccm::powl(0x3p-8200L, 2.0L) == 0x9p-16400L);
+	static_assert(ccm::powl(-0x3p-5464L, 3.0L) == -0x1bp-16392L);
+	static_assert(ccm::powl(0x9p-10928L, 1.5L) == 0x1bp-16392L);
+	static_assert(ccm::powl(0x1p-16384L, 0x1.fff8p-1L) == 0x1p-16383L);
+#endif
 	static_assert(ccm::pow(-0.0, -std::numeric_limits<double>::infinity()) == std::numeric_limits<double>::infinity());
 	static_assert(ccm::powf(0.0F, -std::numeric_limits<float>::infinity()) == std::numeric_limits<float>::infinity());
 #ifdef CCMATH_HAS_PERMISSIVE_ERRNO_CONSTANTS

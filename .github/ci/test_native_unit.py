@@ -1,10 +1,40 @@
 from pathlib import Path
 import runpy
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 
 native = runpy.run_path(Path(__file__).with_name("native-unit.py"))
+
+
+class NativeModeTest(unittest.TestCase):
+    def verify_msvc(self, mode, flags="", definitions=()):
+        verify = native["verify_build"]
+        toolchain = {"language": "CXX", "compiler": {"id": "MSVC"}}
+        group = {
+            "language": "CXX", "languageStandard": {"standard": "23"},
+            "defines": [{"define": name} for name in definitions],
+            "compileCommandFragments": [{"fragment": flags}],
+        }
+
+        with patch.dict(verify.__globals__, reply=lambda *_: {"toolchains": [toolchain]}):
+            verify(None, {"compileGroups": [group]}, "MSVC", "23", mode)
+
+    def test_zc_cmath_requires_the_enabled_flag(self):
+        self.verify_msvc("zc-cmath", "/O2 /Zc:cmath")
+
+        for flags in ("", "/Zc:cmath-"):
+            with self.subTest(flags=flags), self.assertRaises(ValueError):
+                self.verify_msvc("zc-cmath", flags)
+
+    def test_generic_msvc_disables_simd_and_native_fma(self):
+        disabled = ["CCM_CONFIG_DISABLE_RUNTIME_SIMD", "CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA"]
+        self.verify_msvc("generic-msvc", definitions=disabled)
+
+        for definitions in (disabled[:1], disabled[1:], disabled + ["CCM_CONFIG_USE_RT_SIMD"]):
+            with self.subTest(definitions=definitions), self.assertRaises(ValueError):
+                self.verify_msvc("generic-msvc", definitions=definitions)
 
 
 class GoogleTestExecutionTest(unittest.TestCase):
@@ -40,6 +70,25 @@ class GoogleTestExecutionTest(unittest.TestCase):
         self.verify(digits=113)
         with self.assertRaises(ValueError):
             self.verify(digits=64)
+
+    def test_unsupported_tier_only_skips_known_long_double_formats(self):
+        for name in ("DetectsUnknownFormat", "PolicySelectsFallbackOrUnsupported"):
+            self.case("PowlUnsupportedTier", name, result="skipped", reason="unknown long double required")
+
+        for digits in (53, 64, 113):
+            with self.subTest(digits=digits):
+                self.verify(digits=digits)
+
+        with self.assertRaises(ValueError):
+            self.verify(digits=106)
+
+    def test_binary128_native_policy_cannot_skip(self):
+        self.case("PowlFallbackPolicy", "Ld128UsesNativePrecision", result="skipped",
+                  reason="unknown long double required")
+
+        for mode in ("default", "strict-powl", "deterministic"):
+            with self.subTest(mode=mode), self.assertRaises(ValueError):
+                self.verify(digits=113, mode=mode)
 
     def test_skip_must_match_the_case_reason_abi_mode_and_compiler(self):
         skipped = self.case("PowlLd80BoundedInt", "SignedZeroResults", result="skipped",

@@ -101,6 +101,22 @@ TEST(CcmathSoftwareFmaFenvTests, InvalidFlagWithQuietNanAddend)
 	check_quiet_nan_addend<long double>();
 }
 
+TEST(CcmathSoftwareFmaFenvTests, QuietKernelLeavesInvalidClear)
+{
+	ccm::test::ExpectFenvFlags(
+		[]
+		{
+			using ccm::_internal::support::fp::generic_fma;
+			const double inf = runtime_value(std::numeric_limits<double>::infinity());
+			consume(generic_fma(inf, runtime_value(0.0), runtime_value(std::numeric_limits<double>::quiet_NaN())));
+			consume(generic_fma(runtime_value(0.0), inf, runtime_value(1.0)));
+			consume(generic_fma(inf, runtime_value(1.0), -inf));
+			consume(generic_fma(runtime_value(std::numeric_limits<double>::signaling_NaN()), runtime_value(1.0), runtime_value(1.0)));
+		},
+		0,
+		FE_INVALID);
+}
+
 TEST(CcmathSoftwareFmaFenvTests, RangeFlagsMatchStdAllModes)
 {
 	ccm::test::ForEachRoundingModeOrSkip(

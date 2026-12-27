@@ -11,11 +11,9 @@ The guarantee covers return values and output parameters. It excludes
 ``errno``, floating-point exception flags, and comparisons across different
 ``long double`` formats. Reproducibility does not guarantee correct rounding.
 
-When deterministic mode is enabled, the public ``pow`` and ``expm1`` overloads
-for ``long double`` convert their runtime inputs to binary64 and widen the
-binary64 result. This preserves their existing behavior on systems with
-wider exponent ranges or significands. The MPFR checks exercise both this
-conversion policy and the underlying full-precision kernels.
+The ``long double`` overloads of ``pow`` and ``expm1`` retain the precision
+of x87 binary80 and IEEE binary128 in deterministic mode. On platforms where
+``long double`` has the same format as ``double``, they use the binary64 kernels.
 
 Build options
 -------------

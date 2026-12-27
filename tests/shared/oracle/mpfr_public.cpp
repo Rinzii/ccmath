@@ -287,10 +287,9 @@ namespace
 		}
 	}
 
-	template <bool ViaDouble = false, typename T>
+	template <typename T>
 	bool check(const Case<T> & op, unsigned count)
 	{
-		using Target = std::conditional_t<ViaDouble, double, T>;
 		if (std::fesetround(FE_TONEAREST) != 0)
 			return false;
 		const auto data = samples<T>(op.domain, count);
@@ -334,29 +333,11 @@ namespace
 			std::size_t failures = 0;
 			for (std::size_t j = 0; j < data.size(); ++j)
 			{
-				const auto convert = [&](T v) -> Target
-				{
-					if constexpr (ViaDouble)
-					{
-						mpfr_set_scalar(ref.in[0], v);
-						return mpfr_get_d(ref.in[0], rounding);
-					}
-					else
-						return v;
-				};
-				const Target a		  = convert(data[j]);
-				const Target b		  = convert(other[j]);
-				const Target expected = reference_value(op, ref, a, b, rounding);
-				volatile T x		  = data[j];
-				volatile T y		  = other[j];
-				const T actual		  = op.apply ? op.apply(x) : op.apply_binary(x, y);
-				auto error			  = distance(static_cast<Target>(actual), expected);
-				if constexpr (ViaDouble)
-				{
-					const double direct = op.apply ? ccm::expm1(a) : ccm::pow(a, b);
-					if (!same(actual, static_cast<T>(direct)))
-						error = std::numeric_limits<unsigned>::max();
-				}
+				const T expected = reference_value(op, ref, data[j], other[j], rounding);
+				volatile T x{data[j]};
+				volatile T y{other[j]};
+				const T actual{op.apply ? op.apply(x) : op.apply_binary(x, y)};
+				const auto error = distance(actual, expected);
 				if (error > worst)
 					worst = error;
 				if (error > op.limit)
@@ -633,36 +614,6 @@ namespace
 			if (function.empty() || function == op.name)
 			{
 				matched = true;
-#if defined(CCM_CONFIG_DETERMINISTIC)
-				if constexpr (Limits<T>::digits > 53)
-				{
-					if (op.domain == Domain::power || op.reference == mpfr_expm1)
-					{
-						// In deterministic mode, pow and expm1 use double at runtime even for wider inputs.
-						auto projected = op;
-						auto wide	   = op;
-						if (op.domain == Domain::power)
-						{
-							projected.name	  = "pow-via64";
-							projected.limit	  = 0;
-							wide.name		  = "pow-wide";
-							wide.apply_binary = ccm::_internal::gen::pow_gen<T>;
-						}
-						else
-						{
-							projected.name = "expm1-via64";
-							wide.name	   = "expm1-wide";
-							using namespace ccm::_internal::impl::extended;
-							wide.apply = exponential<Exponential::minus_one, T>;
-						}
-						if (!check<true>(projected, count))
-							passed = false;
-						if (!check(wide, count))
-							passed = false;
-						continue;
-					}
-				}
-#endif
 				if (!check(op, count))
 					passed = false;
 			}

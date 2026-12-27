@@ -216,14 +216,10 @@ TEST(CcmathPowerIntegerBoundaryTests, LongDoubleParityThresholdsRespectPlatformS
 	const long double fractional	= std::nextafter(0x1p64L, infinity);
 	ExpectParityResult(3.0L, -1.0L);
 	ExpectParityResult(4.0L, 1.0L);
-	#ifdef CCM_CONFIG_DETERMINISTIC
-	ExpectParityResult(fractional, 1.0L);
-	ExpectParityResult(large_odd, 1.0L);
-	#else
 	ExpectNegativeBaseDomainError(fractional);
 	ExpectParityResult(large_odd, -1.0L);
-	#endif
 	ExpectNegativeBaseDomainError(1.5L);
+
 	ExpectGenNegativeBaseDomainError(fractional);
 	ExpectGenParityResult(large_odd, -1.0L);
 	ExpectGenParityResult(-large_odd, -1.0L);

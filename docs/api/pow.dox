@@ -103,6 +103,6 @@
 
 /**
  * \fn long double ccm::powl(long double base, long double exp)
- * CCMath preserves binary64, x87 binary80 and IEEE binary128 precision. Only unknown formats use the reduced-precision fallback policy. Deterministic mode evaluates long double through the binary64 kernel for cross-platform reproducibility.
+ * The generic and deterministic implementations use native x87 binary80 or IEEE binary128 precision where available. On platforms where long double has the same format as double, they use the double kernel.
  * \see \ref ccm_pow_special_values "Special values and errors".
  */

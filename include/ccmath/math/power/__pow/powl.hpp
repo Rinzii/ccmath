@@ -14,6 +14,7 @@
 #include "../../../__internal/config/type_support.hpp" // IWYU pragma: keep
 #include "../../../__internal/support/bits.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/fp/range_result.hpp"
 #include "../../../__internal/types/sign.hpp"
 #include "pow_impl.hpp"
 
@@ -25,20 +26,17 @@
 	#include <cerrno>
 #endif
 
-#ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT128
-	#include "../../../__internal/math/expo/extended.hpp"
-	#include "../../../__internal/support/fp/range_result.hpp"
-	#include "../../../__internal/types/normalized_float.hpp"
-	#include "../__sqrt/kernel.hpp"
-#endif
-
 #ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT80
 	#include "../../../__internal/math/fmanip/ldexp_impl.hpp"
-	#include "../../../__internal/support/fp/range_result.hpp"
 	#include "../../../__internal/support/is_constant_evaluated.hpp"
 	#include "../../../__internal/types/number_pair.hpp"
 	#include "../../compare/__isinf/kernel.hpp"
 	#include "powl_ld80_kernel.hpp"
+#elif defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
+	#include "../../../__internal/math/expo/extended.hpp"
+	#include "../../../__internal/support/is_constant_evaluated.hpp"
+	#include "../../../__internal/types/normalized_float.hpp"
+	#include "../__sqrt/kernel.hpp"
 #endif
 
 #include <cfloat>
@@ -282,6 +280,23 @@ namespace ccm::_internal::gen
 				return try_extract_int64(PowlFPBits_t(val), out);
 			}
 
+			constexpr bool try_bounded_integer(PowlFPBits_t base, PowlFPBits_t exp, std::int64_t & integer) noexcept
+			{
+				if (!try_extract_int64(exp, integer))
+				{
+					return false;
+				}
+
+				if (integer == -1 || support::has_single_bit(base.get_explicit_mantissa()))
+				{
+					return true;
+				}
+
+				const int binade			= base.get_explicit_exponent();
+				const long double magnitude = exp.abs().get_val();
+				return static_cast<long double>(binade) * magnitude > LDBL_MIN_EXP && static_cast<long double>(binade + 1) * magnitude < LDBL_MAX_EXP;
+			}
+
 		} // namespace powl_bits
 
 		namespace impl
@@ -299,6 +314,12 @@ namespace ccm::_internal::gen
 				{
 					return negative ? -1.0L : 1.0L;
 				}
+
+				if (y == 1.0L)
+				{
+					return negative ? -x : x;
+				}
+
 				if (y == 0.5L)
 				{
 					return gen::sqrt_gen(x);
@@ -504,7 +525,8 @@ namespace ccm::_internal::gen
 					const auto sign			= result_is_neg ? Sign::NEG : Sign::POS;
 
 					std::int64_t int_exp = 0;
-					if (powl_bits::try_extract_int64(exp, int_exp))
+					// Forming the positive denominator first can lose a representable reciprocal at either end of the exponent range.
+					if (powl_bits::try_bounded_integer(base_bits, exp_bits, int_exp))
 					{
 						const auto mant = base_bits.get_explicit_mantissa();
 						const int zeros = powl_bits::storage_countr_zero(mant);
@@ -535,15 +557,6 @@ namespace ccm::_internal::gen
 							}
 
 							return (result_is_neg ? -1.0L : 1.0L) / working_base;
-						}
-
-						// Forming the positive denominator first can lose a representable reciprocal at either end of the exponent range.
-						const int binade				= base_bits.get_explicit_exponent();
-						const long double magnitude_exp = exp_bits.abs().get_val();
-						if (static_cast<long double>(binade) * magnitude_exp <= LDBL_MIN_EXP ||
-							static_cast<long double>(binade + 1) * magnitude_exp >= LDBL_MAX_EXP)
-						{
-							return powl_ld80_general_finite(working_base, exp, sign);
 						}
 
 						const long double result = powl_bounded_integer(working_base, int_exp);
@@ -634,6 +647,11 @@ namespace ccm::_internal::gen
 
 				const bool negative			= base_bits.is_neg() && powl_bits::is_odd_integer(exp_bits);
 				const long double magnitude = base_bits.abs().get_val();
+				if (const auto exact = gen::impl::internal::impl::pow_int_detail::exact_tiny_power(base_bits, exp))
+				{
+					return negative ? -*exact : *exact;
+				}
+
 	#ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT80
 				return bit80::powl_calc_80bits(magnitude, exp, negative);
 	#else
@@ -647,9 +665,7 @@ namespace ccm::_internal::gen
 #ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT64
 				// long double is a double alias. Same kernel as pow, not extended precision.
 				return static_cast<long double>(::ccm::_internal::gen::impl::pow_impl(static_cast<double>(base), static_cast<double>(exp)));
-#elif defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
-				return powl_wide(base, exp);
-#elif defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80)
+#elif defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80) || defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
 				const long double result = powl_wide(base, exp);
 				if (support::is_constant_evaluated())
 				{
@@ -669,9 +685,10 @@ namespace ccm::_internal::gen
 		} // namespace impl
 	} // namespace internal
 
+	// Native binary80 and binary128 share the same exceptional cases.
 	constexpr long double powl_gen(long double base, long double exp) noexcept
 	{
-		return internal::impl::powl_impl(base, exp);
+		return support::fp::deterministic_result(internal::impl::powl_impl(base, exp), base, exp);
 	}
 
 } // namespace ccm::_internal::gen

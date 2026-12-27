@@ -41,6 +41,7 @@ def campaigns(coremath, cross_libm):
     for target, log_name in (("mpfr-fma", "mpfr-fma-double"), ("mpfr-fmaf", "mpfr-fmaf")):
         add(target, f"--mode=quick --path=public_default,software_fallback,quiet_generic --rounding-modes=all --log-output={log_name}.json")
     add("mpfr-powl", "--mode=quick --json-output=mpfr-powl.json")
+    add("mpfr-extended")
     add("powl-characterization", "--json-output=powl-platform.json")
     add("pow-search-smoke", "--mode=near-one --count=256 --path=public_default", target="pow-search")
     if cross_libm:
@@ -64,9 +65,10 @@ def extended_campaigns(expected):
         if target in ("mpfr-pow", "mpfr-powf", "coremath-pow", "coremath-powf", "mpfr-fma", "mpfr-fmaf") and not name.endswith("-reduced"):
             yield name + "-extended", target, ["--mode=extended" if arg == "--mode=quick" else arg for arg in args]
     for precision in ("float", "double"):
-        yield f"pow-search-regressions-{precision}", "pow-search", [
-            "--mode=nextafter-neighborhood", f"--type={precision}", "--path=public_default",
-        ]
+        for path in ("public_default", "generic_runtime"):
+            yield f"pow-search-regressions-{precision}-{path}", "pow-search", [
+                "--mode=nextafter-neighborhood", f"--type={precision}", f"--path={path}",
+            ]
 
 
 def run_direct(build, executables, name, target, args, failed_targets, signatures=None):

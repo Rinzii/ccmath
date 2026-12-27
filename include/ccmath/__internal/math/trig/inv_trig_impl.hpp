@@ -22,6 +22,7 @@
 #include "../../support/fp/fp_bits.hpp"
 #include "../../support/fp/range_result.hpp"
 #include "../../support/is_constant_evaluated.hpp"
+#include "../extended_precision.hpp"
 #include "asin_table.hpp"
 #include "inv_trig_data.hpp"
 
@@ -198,22 +199,28 @@ namespace ccm::_internal::impl
 					else
 						return support::fp::round_with_small_correction(x, bits.sign());
 				}
-				if (a <= Eval(0.5))
+
+				constexpr extended::Pair half_pi{hi, lo};
+				if (a <= 0.5L)
 				{
-					const Eval v	= x;
-					const Eval tail = inv_trig_data::inverse_tail<false>(v);
-					return static_cast<T>(Cosine ? (hi - v) + (lo - tail) : v + tail);
+					const Eval tail = inv_trig_data::inverse_tail<false>(x);
+					return Cosine ? extended::add(half_pi, {-x, -tail}).hi : x + tail;
 				}
-				const Eval u	= (Eval{1} - a) * Eval(0.5);
-				const Eval r	= support::is_constant_evaluated() ? gen::sqrt_gen(u) : rt::sqrt_unchecked(u);
-				const Eval tail = inv_trig_data::inverse_tail<false>(r);
+
+				const Eval radicand	  = (Eval{1} - a) * 0.5L;
+				const Eval root		  = support::is_constant_evaluated() ? gen::sqrt_gen(radicand) : rt::sqrt_unchecked(radicand);
+				const auto residual	  = extended::add({radicand, 0.0L}, extended::product(-root, root));
+				const Eval correction = residual.hi / (Eval{2} * root);
+				const Eval tail		  = correction + inv_trig_data::inverse_tail<false>(root);
+
 				if constexpr (Cosine)
-					return static_cast<T>(bits.is_neg() ? Eval{2} * ((hi - r) + (lo - tail)) : Eval{2} * (r + tail));
+				{
+					return Eval{2} * (bits.is_neg() ? extended::add(half_pi, {-root, -tail}).hi : root + tail);
+				}
 				else
 				{
-					const Eval head = hi - Eval{2} * r;
-					const Eval rest = lo - Eval{2} * tail;
-					return static_cast<T>(bits.is_neg() ? -head - rest : head + rest);
+					const auto angle = extended::add(half_pi, {-Eval{2} * root, -Eval{2} * tail});
+					return bits.is_neg() ? -angle.hi : angle.hi;
 				}
 			}
 		}

@@ -490,16 +490,20 @@ namespace ccm::_internal::impl
 			{
 				if constexpr (Nearest)
 				{
-					if (ay - smallest >= limit - smallest)
-						return reduce_large<Nearest>(x, y, quotient);
-					if (ax > ay - implicit_bit)
+					if (ay < limit && ay - ax >= implicit_bit)
 					{
 						if (quotient != nullptr)
-							*quotient = xb.sign() == yb.sign() ? 1 : -1;
-						return xb.sign() == yb.sign() ? x - y : x + y;
+							*quotient = 0;
+						return x;
 					}
+
+					if (ay - smallest >= limit - smallest)
+						return reduce_large<Nearest>(x, y, quotient);
+
 					if (quotient != nullptr)
-						*quotient = 0;
+						*quotient = xb.sign() == yb.sign() ? 1 : -1;
+					const UInt signed_y = ay | (xb.uintval() & Bits::sign_mask);
+					return x - Bits(signed_y).get_val();
 				}
 				else if (CCM_UNLIKELY(ay > limit))
 				{

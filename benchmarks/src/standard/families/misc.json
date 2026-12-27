@@ -1,5 +1,75 @@
 [
   {
+    "name": "erf",
+    "symbol": "ccm::erf",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::erf(x);",
+    "oracle": "erf"
+  },
+  {
+    "name": "erff",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::erff(x);",
+    "oracle": "erf"
+  },
+  {
+    "name": "erfl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::erfl(x);",
+    "oracle": "erf"
+  },
+  {
+    "name": "erf_i32",
+    "symbol": "ccm::erf",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::erf(x);",
+    "oracle": "erf"
+  },
+  {
+    "name": "erfc",
+    "symbol": "ccm::erfc",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::erfc(x);",
+    "oracle": "erfc"
+  },
+  {
+    "name": "erfcf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::erfcf(x);",
+    "oracle": "erfc"
+  },
+  {
+    "name": "erfcl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::erfcl(x);",
+    "oracle": "erfc"
+  },
+  {
+    "name": "erfc_i32",
+    "symbol": "ccm::erfc",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::erfc(x);",
+    "oracle": "erfc"
+  },
+  {
     "name": "tgamma",
     "symbol": "ccm::tgamma",
     "expand": ["f64","f32","ld"],
