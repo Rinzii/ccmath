@@ -4,6 +4,8 @@
 
 #include <gtest/gtest.h>
 
+#include <ccmath/math/misc/lerp.hpp>
+
 #include <cfenv>
 #include <cmath>
 #include <limits>
@@ -153,6 +155,45 @@ namespace
 		check(0.0, infinity, 0.0, std::numeric_limits<double>::quiet_NaN());
 		check(1.0, infinity, 1.0, infinity);
 		check(1.0, infinity, 0.5, infinity);
+	}
+
+	TEST(OracleReferences, InterpolationOverflowBoundary)
+	{
+		const auto check = [](auto one)
+		{
+			using T					 = decltype(one);
+			using Limits			 = std::numeric_limits<T>;
+			const T high			 = std::scalbn(one, Limits::max_exponent - 1);
+			const T below_one		 = one - Limits::epsilon() / 2;
+			const T second_below_one = one - Limits::epsilon();
+			const T small			 = 2 * one / Limits::epsilon();
+			for (const int mode : {FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO})
+			{
+				const ccm::test::ScopedRoundingMode rounding(mode);
+				ASSERT_TRUE(rounding.active());
+				for (const T sign : {-one, one})
+				{
+					for (const T last : {T{}, Limits::denorm_min(), -Limits::denorm_min(), small, -small, high, -high})
+					{
+						for (const T weight : {-below_one, -second_below_one, -one, -2 * one})
+						{
+							const T first = sign * high;
+							SCOPED_TRACE(::testing::Message() << std::hexfloat << "a=" << first << " b=" << last << " t=" << weight << " mode=" << mode);
+							const T reference = mpfr_reference("lerp", first, last, weight, mode);
+							EXPECT_TRUE(same_value(independent_reference("lerp", first, last, weight, mode).value, reference));
+							const T actual = ccm::lerp(first, last, weight);
+							EXPECT_TRUE(same_value(actual, reference)) << std::hexfloat << "actual=" << actual << " expected=" << reference;
+							const T generic = ccm::_internal::gen::lerp_gen(first, last, weight);
+							EXPECT_TRUE(same_value(generic, reference)) << std::hexfloat << "actual=" << generic << " expected=" << reference;
+						}
+					}
+				}
+			}
+		};
+
+		check(1.0F);
+		check(1.0);
+		check(1.0L);
 	}
 
 	TEST(OracleReferences, LongDoubleRangeRounding)

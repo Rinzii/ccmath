@@ -4,8 +4,11 @@
 #include "../../../__internal/support/fp/fma.hpp"
 #include "../../../__internal/support/fp/range_result.hpp"
 #include "../../../__internal/support/math_support.hpp"
+#include "../../../__internal/types/dyadic_float.hpp"
 #include "../../compare/__isnan/kernel.hpp"
 
+#include <array>
+#include <cstddef>
 #include <limits>
 #include <type_traits>
 
@@ -28,6 +31,69 @@ namespace ccm::_internal::gen
 		}
 
 		return support::fp::dispatch_fma(weight, delta, base);
+	}
+
+	template <typename T>
+	[[nodiscard]] constexpr T lerp_overflow(T a, T b, T t) noexcept
+	{
+		using Bits				 = support::fp::FPBits<T>;
+		constexpr int precision	 = ((2 * std::numeric_limits<T>::digits + 4 + 63) / 64) * 64;
+		using Wide				 = types::DyadicFloat<precision>;
+		const auto first_product = quick_mul(Wide{t}, Wide{-a});
+		const auto last_product	 = quick_mul(Wide{t}, Wide{b});
+		const auto interpolated	 = quick_add(quick_add(first_product, last_product), Wide{a});
+		const T candidate		 = interpolated.template generic_as<T, false>();
+		int mode				 = support::fenv::get_rounding_mode();
+		const bool nearest		 = mode == CCM_FE_TONEAREST;
+		if (nearest && Bits{candidate}.abs().uintval() < Bits{std::numeric_limits<T>::max()}.uintval())
+		{
+			return candidate;
+		}
+
+		const auto sign			= interpolated.sign;
+		const T rounded			= Bits{candidate}.is_inf() ? Bits::max_normal(sign).get_val() : candidate;
+		constexpr T half_binade = std::numeric_limits<T>::max() / (2 - std::numeric_limits<T>::epsilon());
+		const T boundary		= nearest ? (sign.is_neg() ? -half_binade : half_binade) : rounded;
+		std::array<Wide, 5> terms{Wide{a}, first_product, last_product, Wide{-boundary}, nearest ? Wide{-rounded / 2} : Wide{}};
+		for (std::size_t i = 1; i < terms.size(); ++i)
+		{
+			for (std::size_t j = i; j > 0 && terms[j].get_unbiased_exponent() > terms[j - 1].get_unbiased_exponent(); --j)
+			{
+				const auto smaller = terms[j - 1];
+				terms[j - 1]	   = terms[j];
+				terms[j]		   = smaller;
+			}
+		}
+
+		Wide distance{};
+		for (const auto & term : terms)
+		{
+			if (term.mantissa.is_zero())
+			{
+				continue;
+			}
+
+			if (!distance.mantissa.is_zero() && distance.get_unbiased_exponent() >= term.get_unbiased_exponent() + 3)
+			{
+				break;
+			}
+
+			distance = quick_add(distance, term);
+		}
+
+		if (nearest)
+		{
+			const bool beyond = distance.mantissa.is_zero() || distance.sign == sign;
+			return beyond ? Bits::inf(sign).get_val() : rounded;
+		}
+
+		const bool away = mode == (sign.is_neg() ? CCM_FE_DOWNWARD : CCM_FE_UPWARD);
+		if (!distance.mantissa.is_zero() && away == (distance.sign == sign))
+		{
+			return Bits{rounded}.step_magnitude(away).get_val();
+		}
+
+		return rounded;
 	}
 
 	template <typename T, T (*Fused)(T, T, T) = support::fp::generic_fma<T>>
@@ -85,7 +151,14 @@ namespace ccm::_internal::gen
 				const double base	= from;
 				const double target = to;
 				const double factor = weight;
-				x = static_cast<T>(factor < -0.5 || factor > 0.5 ? base + factor * (target - base) : (base + factor * target) - factor * base);
+
+				const double interpolated = factor < -0.5 || factor > 0.5 ? base + factor * (target - base) : (base + factor * target) - factor * base;
+				if (support::fp::FPBits<double>{interpolated}.abs().get_val() >= std::numeric_limits<T>::max())
+				{
+					return lerp_overflow(a, b, t);
+				}
+
+				x = static_cast<T>(interpolated);
 			}
 			else
 			{
@@ -119,6 +192,11 @@ namespace ccm::_internal::gen
 		else
 		{
 			x = support::fp::deterministic_result(a + t * (b - a), a, b, t);
+		}
+
+		if (finite && Bits{x}.abs().uintval() > half_max)
+		{
+			x = lerp_overflow(a, b, t);
 		}
 
 		// MSVC can lower the clamp to min/max instructions that select b on a zero tie.
