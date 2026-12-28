@@ -34,6 +34,12 @@ namespace ccm::_internal::simd
 			return VectorOps::first(m_value);
 		}
 
+		[[nodiscard]] value_type second() const noexcept
+		{
+			static_assert(lanes >= 2, "No second lane in a scalar pack");
+			return VectorOps::second(m_value);
+		}
+
 		[[nodiscard]] friend Pack operator+(Pack x, Pack y) noexcept
 		{
 			return Pack{VectorOps::add(x.m_value, y.m_value)};

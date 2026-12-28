@@ -23,7 +23,7 @@
  * For ordered inputs with x less than y the result is +0. Replacing ccm::fdim with ccm::fmax(x - y, 0) would discard a single NaN.
  *
  * \par Error handling
- * Subtracting a large negative number from a large positive number can overflow. The result can be positive infinity or the largest finite value depending on rounding and the implementation. A runtime builtin can set errno to ERANGE or raise FE_OVERFLOW. Constant evaluation leaves the runtime environment unchanged.
+ * Subtracting a large negative number from a large positive number can overflow. The result can be positive infinity or the largest finite value depending on rounding. At runtime CCMath can set errno to ERANGE or raise FE_OVERFLOW. Constant evaluation leaves the runtime environment unchanged.
  *
  * \par Example
  * \code{.cpp}

@@ -16,12 +16,9 @@
 
 #pragma once
 
+#include "../../__internal/predef/attributes/always_inline.hpp"
 #include "../../__internal/support/cmath_result.hpp"
-#include "../../__internal/support/fenv/rounding_mode.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__pow/builtin.hpp"
 #include "__pow/kernel.hpp"
-#include "__pow/policy.hpp"
 
 #include <type_traits>
 
@@ -40,24 +37,9 @@ namespace ccm
 	 * \return The value of base raised to exp, or NaN if base is finite and negative and exp is finite and nonintegral.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	constexpr T pow(T base, T exp)
+	CCM_ALWAYS_INLINE constexpr T pow(T base, T exp)
 	{
-		if (!_internal::support::is_constant_evaluated())
-		{
-			return _internal::rt::pow_rt(base, exp);
-		}
-
-		const T reference = _internal::gen::pow_gen(base, exp);
-		if constexpr (!std::is_same_v<T, double> && _internal::builtin::has_constexpr_pow<T> &&
-					  _internal::support::fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST)
-		{
-			if (_internal::builtin::can_fold(reference, base, exp))
-			{
-				return _internal::builtin::pow_ct(base, exp);
-			}
-		}
-
-		return reference;
+		return _internal::gen::pow_gen(base, exp);
 	}
 
 	/**

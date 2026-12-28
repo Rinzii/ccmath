@@ -20,18 +20,8 @@ namespace ccm::test
 		EXPECT_EQ(Bits(_internal::gen::pow_gen(x, y)).uintval(), Bits(expected).uintval());
 
 		const auto result = Bits(ccm::pow(x, y)).uintval();
-#if defined(CCM_CONFIG_DETERMINISTIC) || defined(CCM_CONFIG_ENFORCE_COMPILE_TIME_MATH)
-		constexpr bool use_builtin = false;
-#else
-		constexpr bool use_builtin = _internal::builtin::has_runtime_pow<double> && _internal::support::fenv::is_errno_enabled();
-#endif
-		if (use_builtin && mode == FE_TONEAREST && !_internal::rt::pow_needs_generic_kernel(x, y))
-		{
-			const auto platform = Bits(std::pow(x, y)).uintval();
-			EXPECT_TRUE(platform == Bits(down).uintval() || platform == Bits(up).uintval());
-			EXPECT_EQ(result, platform);
-			return;
-		}
+		EXPECT_EQ(std::fegetround(), mode);
+		EXPECT_TRUE(result == Bits(down).uintval() || result == Bits(up).uintval());
 		EXPECT_EQ(result, Bits(expected).uintval());
 	}
 } // namespace ccm::test

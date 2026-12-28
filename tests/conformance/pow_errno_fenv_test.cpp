@@ -372,6 +372,46 @@ TEST(CcmathPowFenvTests, GenericPowfRangeAndExactResults)
 		});
 }
 
+TEST(CcmathPowFenvTests, GenericPowDistinguishesSignalingAndQuietNaNs)
+{
+	using Bits = ccm::_internal::support::fp::FPBits<double>;
+	using namespace ccm::_internal::support::fenv;
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+
+	const auto check = [](double base, double exponent, int expected_flags, bool expect_one)
+	{
+		ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+		const double result = invoke_pow_gen(runtime_value(base), runtime_value(exponent));
+		const int flags		= ccm::test::CurrentFenvExceptions();
+		if constexpr ((ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0)
+		{
+			EXPECT_EQ(flags & FE_INVALID, expected_flags);
+		}
+		if (expect_one)
+		{
+			EXPECT_EQ(result, 1.0);
+		}
+		else
+		{
+			EXPECT_TRUE(Bits(result).is_quiet_nan());
+		}
+	};
+
+	const double quiet	   = std::numeric_limits<double>::quiet_NaN();
+	const double signaling = runtime_signaling_nan<double>();
+	check(quiet, 2.0, 0, false);
+	check(2.0, quiet, 0, false);
+	check(quiet, -0.0, 0, true);
+	check(1.0, quiet, 0, true);
+	check(signaling, 2.0, FE_INVALID, false);
+	check(2.0, signaling, FE_INVALID, false);
+	check(signaling, -0.0, FE_INVALID, true);
+	check(1.0, signaling, FE_INVALID, true);
+	check(quiet, signaling, FE_INVALID, false);
+	check(signaling, quiet, FE_INVALID, false);
+}
+
 TEST(CcmathPowFenvTests, GenericPowfQuietsNaNsBeforeShortcuts)
 {
 	using Bits = ccm::_internal::support::fp::FPBits<float>;
@@ -398,11 +438,7 @@ TEST(CcmathPowFenvTests, GenericPowfQuietsNaNsBeforeShortcuts)
 			using namespace ccm::_internal::support::fenv;
 			if constexpr ((ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0)
 			{
-#ifndef _WIN32
 				EXPECT_EQ(flags & FE_INVALID, Bits(nan).is_signaling_nan() ? FE_INVALID : 0);
-#else
-				EXPECT_EQ(flags & FE_INVALID, 0);
-#endif
 			}
 		}
 	}
@@ -461,45 +497,37 @@ TEST(CcmathPowFenvTests, GenericPowfBaseTwoCorrectlyRoundedAtRangeThresholdsAllM
 		});
 }
 
-TEST(CcmathPowFenvTests, SignalingNaNsRaiseInvalidLikeStdWhenObservable)
+TEST(CcmathPowFenvTests, SignalingNaNsRaiseInvalidWhenObservable)
 {
 	if constexpr (!std::numeric_limits<double>::has_signaling_NaN || !std::numeric_limits<float>::has_signaling_NaN)
 	{
 		GTEST_SKIP() << "signaling NaNs are not available on this platform";
 	}
 
-	ccm::test::ExpectFenvFlagsMatchStd(
-		[]
-		{
-			consume(ccm::pow(runtime_value(std::numeric_limits<double>::signaling_NaN()), runtime_value(2.0)));
-		},
-		[]
-		{
-			consume(std::pow(runtime_value(std::numeric_limits<double>::signaling_NaN()), runtime_value(2.0)));
-		},
-		FE_INVALID);
+	// The Windows x64 CRT can omit FE_INVALID for signaling float NaNs.
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
 
-	ccm::test::ExpectFenvFlagsMatchStd(
-		[]
-		{
-			consume(ccm::pow(runtime_value(2.0), runtime_value(std::numeric_limits<double>::signaling_NaN())));
-		},
-		[]
-		{
-			consume(std::pow(runtime_value(2.0), runtime_value(std::numeric_limits<double>::signaling_NaN())));
-		},
-		FE_INVALID);
+	const auto check = [](auto two, auto power)
+	{
+		using T		= decltype(two);
+		using Bits	= ccm::_internal::support::fp::FPBits<T>;
+		const T nan = runtime_signaling_nan<T>();
+		ASSERT_TRUE(Bits{nan}.is_signaling_nan());
 
-	ccm::test::ExpectFenvFlagsMatchStd(
-		[]
+		for (bool first : {false, true})
 		{
-			consume(ccm::powf(runtime_signaling_nan<float>(), runtime_value(2.0F)));
-		},
-		[]
-		{
-			consume(std::pow(runtime_signaling_nan<float>(), runtime_value(2.0F)));
-		},
-		FE_INVALID);
+			SCOPED_TRACE(first);
+			ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+			const T actual	= first ? power(nan, runtime_value(two)) : power(runtime_value(two), nan);
+			const int flags = ccm::test::CurrentFenvExceptions();
+			EXPECT_TRUE(Bits{actual}.is_quiet_nan());
+			EXPECT_EQ(flags & FE_INVALID, ccm::test::ReportsFenvExceptions() ? FE_INVALID : 0);
+		}
+	};
+
+	check(2.0, static_cast<double (*)(double, double)>(ccm::pow));
+	check(2.0F, ccm::powf);
 }
 
 TEST(CcmathPowExceptionalValueTests, QuietAndSignalingNaNsProduceNaNResults)

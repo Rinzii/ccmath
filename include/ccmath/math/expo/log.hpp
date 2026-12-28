@@ -16,24 +16,9 @@
 
 #pragma once
 
-#include "../../__internal/predef/unlikely.hpp"
-#include "../../__internal/support/fenv/fenv_support.hpp"
-#include "../../__internal/support/fp/range_result.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "../compare/__isnan/kernel.hpp"
-#include "__log/builtin.hpp"
 #include "__log/kernel.hpp"
-#include "__log/policy.hpp"
 
-#include <cerrno>
-#include <limits>
 #include <type_traits>
-
-#if defined(_MSC_VER) && !defined(__clang__)
-	#include "../../__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
-
-CCM_DISABLE_MSVC_WARNING(4702)
-#endif
 
 namespace ccm
 {
@@ -51,53 +36,7 @@ namespace ccm
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T log(const T num) noexcept
 	{
-		// If the argument is 1, exact zero is returned.
-		if (num == static_cast<T>(1))
-		{
-			return static_cast<T>(0);
-		}
-
-		// If the argument is ±0, -∞ is returned.
-		if (num == static_cast<T>(0))
-		{
-			_internal::support::fenv::set_errno_if_required(ERANGE);
-			_internal::support::fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
-			return -std::numeric_limits<T>::infinity();
-		}
-
-		// If the argument is negative, -NaN is returned.
-		if (num < static_cast<T>(0))
-		{
-			return _internal::support::fp::log_domain_error(-std::numeric_limits<T>::quiet_NaN());
-		}
-
-		// If the argument is +∞, +∞ is returned.
-		if (CCM_UNLIKELY(num == std::numeric_limits<T>::infinity()))
-		{
-			return std::numeric_limits<T>::infinity();
-		}
-
-		// If the argument is NaN, NaN is returned.
-		if (CCM_UNLIKELY(_internal::gen::isnan_gen(num)))
-		{
-			return _internal::support::fp::deterministic_result(std::numeric_limits<T>::quiet_NaN(), num);
-		}
-
-		if (!_internal::support::is_constant_evaluated())
-		{
-			return _internal::rt::log_rt(num);
-		}
-
-		const T reference = _internal::gen::log_gen(num);
-		if constexpr (_internal::builtin::has_constexpr_log<T>)
-		{
-			if (_internal::builtin::can_fold(reference, num))
-			{
-				return _internal::builtin::log_ct(num);
-			}
-		}
-
-		return reference;
+		return _internal::gen::log_gen(num);
 	}
 
 	/**
@@ -137,7 +76,3 @@ namespace ccm
 	 */
 
 } // namespace ccm
-
-#if defined(_MSC_VER) && !defined(__clang__)
-CCM_RESTORE_MSVC_WARNING()
-#endif

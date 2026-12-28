@@ -17,7 +17,7 @@
  * The remainder has the sign of the dividend even when it is zero. A finite dividend and an infinite divisor give the dividend unchanged. A NaN argument gives NaN.
  *
  * \par Error handling
- * With no NaN argument, an infinite dividend or a zero divisor gives NaN. A runtime math library can set errno to EDOM or raise FE_INVALID for either case. Constant evaluation does not set runtime errno or exception flags.
+ * With no NaN argument, an infinite dividend or a zero divisor gives NaN. CCMath can set errno to EDOM or raise FE_INVALID for either case. Constant evaluation does not set runtime errno or exception flags.
  *
  * \par Example
  * \code{.cpp}
@@ -45,6 +45,6 @@
 
 /**
  * \fn long double ccm::fmodl(long double x, long double y)
- * The generic runtime implementation converts both operands to double. Wider inputs can lose range or precision in that conversion.
+ * The kernel reduces integer significands and keeps the exponent range of both arguments.
  * \see \ref ccm_fmod_special_values "Truncating remainder".
  */

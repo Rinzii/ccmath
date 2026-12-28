@@ -17,12 +17,9 @@
 #pragma once
 
 #include "../../__internal/config/type_support.hpp" // IWYU pragma: keep
-#include "../../__internal/support/is_constant_evaluated.hpp"
 #include "../../__internal/support/type_traits.hpp" // IWYU pragma: keep
 #include "../../__internal/types/int128_types.hpp"	// IWYU pragma: keep
-#include "__fabs/builtin.hpp"
 #include "__fabs/kernel.hpp"
-#include "__fabs/policy.hpp"
 
 #include <type_traits>
 
@@ -42,19 +39,7 @@ namespace ccm
 	template <typename T>
 	constexpr auto abs(T num) -> std::enable_if_t<std::is_floating_point_v<T> && std::is_signed_v<T>, T>
 	{
-		if (!_internal::support::is_constant_evaluated())
-		{
-			return _internal::rt::fabs_rt(num);
-		}
-
-		if constexpr (_internal::builtin::has_constexpr_abs<T>)
-		{
-			return _internal::builtin::abs_ct(num);
-		}
-		else
-		{
-			return _internal::gen::abs<T>(num);
-		}
+		return _internal::gen::abs(num);
 	}
 
 	/**

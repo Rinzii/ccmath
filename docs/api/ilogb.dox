@@ -23,7 +23,7 @@
  *
  * \par Error handling
  * Zero, infinity, and NaN can raise FE_INVALID and set errno to EDOM at runtime.
- * The generic implementation honors the build settings for each. Builtins follow the platform.
+ * CCMath honors the build settings for each.
  * For finite nonzero inputs the result is exact in every rounding mode.
  *
  * \par Example

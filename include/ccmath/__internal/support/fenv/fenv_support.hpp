@@ -33,7 +33,10 @@ CCM_DISABLE_MSVC_WARNING(4702) // 4702: unreachable code
 namespace ccm::_internal::support::fenv::detail
 {
 
-	CCM_NEVER_INLINE inline void write_errno([[maybe_unused]] int err) noexcept
+#if (!defined(__SSE2_MATH__) && !defined(_M_X64) && !defined(_M_IX86)) || defined(_M_ARM64EC)
+	CCM_NEVER_INLINE
+#endif
+	inline void write_errno([[maybe_unused]] int err) noexcept
 	{
 #if !defined(__FAST_MATH__) && !defined(CCM_MATH_HAS_NO_ERRNO)
 		volatile int * const loc = &errno;
@@ -112,6 +115,17 @@ namespace ccm::_internal::support::fenv
 
 		// ReSharper disable once CppUnreachableCode // This is unreachable code if the above constexpr if statement is true which is desired.
 		return 0;
+	}
+
+	// Even x87 has to round 1 + 2^-100 so we can raise inexact without underflow.
+	inline void raise_inexact_if_required() noexcept
+	{
+		if constexpr ((ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0)
+		{
+			volatile float tiny	   = 0x1p-100F;
+			volatile float rounded = 1.0F + tiny;
+			(void)rounded;
+		}
 	}
 
 	constexpr int raise_except_if_required(const int excepts)

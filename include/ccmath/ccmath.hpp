@@ -23,6 +23,8 @@
 #include "math/expo.hpp"
 #include "math/fmanip.hpp"
 #include "math/hyper.hpp"
+#include "math/misc/erf.hpp"
+#include "math/misc/erfc.hpp"
 #include "math/misc/gamma.hpp"
 #include "math/misc/lerp.hpp"
 #include "math/misc/lgamma.hpp"

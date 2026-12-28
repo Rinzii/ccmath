@@ -59,7 +59,7 @@ namespace ccm::test::oracle
 		std::string compiler;
 		std::string platform;
 		std::string fma_enabled;
-		std::string builtin_available;
+		std::string implementation;
 		std::string simd_available;
 		std::string configuration_name;
 		std::string optimization_mode;
@@ -102,7 +102,7 @@ namespace ccm::test::oracle
 		std::string platform;
 		std::string optimization_mode;
 		std::string fma_enabled;
-		std::string builtin_available;
+		std::string implementation;
 		std::string simd_available;
 		std::string mode_name;
 		std::vector<std::string> domains_covered;
@@ -142,9 +142,9 @@ namespace ccm::test::oracle
 	}
 
 	template <typename T>
-	inline constexpr const char * builtin_status()
+	inline constexpr const char * implementation_name()
 	{
-		return pow_builtin_status<T>();
+		return pow_implementation_name<T>();
 	}
 
 	template <typename T>
@@ -221,7 +221,7 @@ namespace ccm::test::oracle
 			compiler_id(),
 			platform_id(),
 			fma_status(),
-			builtin_status<T>(),
+			implementation_name<T>(),
 			simd_status(),
 			configuration_name(),
 			optimization_mode(),
@@ -275,7 +275,7 @@ namespace ccm::test::oracle
 			out << "    \"compiler\": \"" << json_escape(failure.compiler) << "\",\n";
 			out << "    \"platform\": \"" << json_escape(failure.platform) << "\",\n";
 			out << "    \"fma_enabled\": \"" << failure.fma_enabled << "\",\n";
-			out << "    \"builtin_available\": \"" << failure.builtin_available << "\",\n";
+			out << "    \"implementation\": \"" << failure.implementation << "\",\n";
 			out << "    \"simd_available\": \"" << failure.simd_available << "\",\n";
 			out << "    \"configuration_name\": \"" << json_escape(failure.configuration_name) << "\",\n";
 			out << "    \"optimization_mode\": \"" << json_escape(failure.optimization_mode) << "\",\n";
@@ -472,7 +472,7 @@ namespace ccm::test::oracle
 		out << "  \"platform\": \"" << json_escape(report.platform) << "\",\n";
 		out << "  \"optimization_mode\": \"" << json_escape(report.optimization_mode) << "\",\n";
 		out << "  \"fma_enabled\": \"" << report.fma_enabled << "\",\n";
-		out << "  \"builtin_available\": \"" << report.builtin_available << "\",\n";
+		out << "  \"implementation\": \"" << report.implementation << "\",\n";
 		out << "  \"simd_available\": \"" << report.simd_available << "\",\n";
 		out << "  \"mode_name\": \"" << json_escape(report.mode_name) << "\",\n";
 		out << "  \"domains_covered\": [";
@@ -525,7 +525,7 @@ namespace ccm::test::oracle
 			platform_id(),
 			optimization_mode(),
 			fma_status(),
-			builtin_status<T>(),
+			implementation_name<T>(),
 			simd_status(),
 			mode_name(mode),
 			domains_covered,

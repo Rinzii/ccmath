@@ -17,7 +17,8 @@ an emphasis on numerical accuracy, runtime performance, standards conformance, a
 
 - API modeled on the C++ standard library’s `<cmath>` to be a drop in replacement.
 - Built on C++17 and tested for compatibility with C++20, C++23, and C++26.
-- High-performance compile-time evaluation and optimized runtime implementations.
+- CCMath implements its math functions at compile time and at runtime without calling the system math functions.
+- [AVX2, SSE2, and optional runtime CPU detection](docs/CPU_TARGETS.md) on x86.
 - Optional [deterministic mode](docs/DETERMINISTIC.rst) for bit-identical <code>float</code> and <code>double</code> results across platforms.
 - Tested for accuracy against MPFR and C++ standard library implementations.
 - Aims for correctly rounded results in all four standard floating-point rounding modes.

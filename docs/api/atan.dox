@@ -48,6 +48,6 @@
 
 /**
  * \fn long double ccm::atanl(long double num)
- * On binary80 and binary128, the generic implementation reduces the angle in long double.
+ * The kernel reduces the interval before evaluating the inverse tangent in the working precision.
  * \see \ref ccm_atan_special_values "Special values and errors".
  */

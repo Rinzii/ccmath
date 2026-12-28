@@ -161,17 +161,20 @@ class KernelTests(unittest.TestCase):
                         selected[row["oracle"]] = row
                         for width in (8, 10, 16):
                             with self.subTest(name=row["name"], width=width):
-                                self.assertIn("ccm::_internal::", generic_call(row, width))
+                                if row["oracle"] in ("acosh", "asinh", "atanh", "tanh"):
+                                    self.assertEqual(generic_call(row, width), row["ccm"])
+                                else:
+                                    self.assertIn("ccm::_internal::", generic_call(row, width))
 
             self.assertGreaterEqual(len(selected), 47)
             self.assertIn("support::fp::generic_fma(", generic_call(selected["fma"]))
             self.assertIn("impl::atan2_impl(", generic_call(selected["atan2"]))
             self.assertIn("gen::lerp_gen(", generic_call(selected["lerp"]))
             if typ == "ld":
-                self.assertIn("gamma_double(static_cast<double>(x))", generic_call(selected["gamma"], 8))
+                self.assertIn("gamma_double_impl(static_cast<double>(x))", generic_call(selected["gamma"], 8))
                 for width in (10, 16):
-                    self.assertIn("gamma_wide(x)", generic_call(selected["gamma"], width))
-                    self.assertIn("hypot_extended(x, y, z)", generic_call(selected["hypot3"], width))
+                    self.assertIn("ExtendedGamma<long double>::evaluate<false>(x)", generic_call(selected["gamma"], width))
+                    self.assertIn("impl::hypot3(x, y, z)", generic_call(selected["hypot3"], width))
 
     def test_all_nonconstant_signatures_have_isolated_generic_kernels(self):
         rows = [r for family in load_families().values() for r in family if not constant_result(r)]
@@ -183,6 +186,7 @@ class KernelTests(unittest.TestCase):
                 self.assertCountEqual(measured, cases)
 
         self.assertIn("fpclassify_integer", cases)
+        self.assertIsNone(platform_call(next(row for row in rows if row["name"] == "logaddexp")))
 
     def test_constants_and_controls(self):
         omitted = {r["name"] for rows in load_families().values() for r in rows if constant_result(r)}
@@ -262,7 +266,7 @@ class MeasurementTests(unittest.TestCase):
         environment.write_json(self.root / "benchmarks/kernel-references.json", {})
         output = self.root / "evidence"
         output.mkdir()
-        for mode, flags in (("ccmath_generic", ""), (suite.DEFAULT, "-DCCM_CONFIG_DISABLE_COMPARISON_BUILTINS"),
+        for mode, flags in (("ccmath_deterministic", ""), ("ccmath_generic", "-DCCM_CONFIG_DETERMINISTIC"),
                             ("ccmath_no_simd", ""), (suite.DEFAULT, "-DCCM_CONFIG_DISABLE_RUNTIME_SIMD")):
             source = {"file": f"benchmarks/standard/generated/{mode}/compare.cpp", "command": f"clang++ {flags} compare.cpp"}
             environment.write_json(self.root / "compile_commands.json", [source])

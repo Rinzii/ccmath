@@ -28,6 +28,8 @@ TEST(CcmathBasicTests, LerpStaticAssert)
 	static_assert(ccm::lerp(2.0, 2.0, std::numeric_limits<double>::infinity()) == 2);
 	static_assert(ccm::lerp(-0x1p127F, -0x1p24F, -0x1.fffffep-1F) == -std::numeric_limits<float>::max());
 	static_assert(ccm::lerp(-0x1p1023, -0x1p53, -0x1.fffffffffffffp-1) == -std::numeric_limits<double>::max());
+	static_assert(ccm::lerp(0x1p127F, 0.0F, -0x1.fffffep-1F) == std::numeric_limits<float>::infinity());
+	static_assert(ccm::lerp(0x1p1023, 0.0, -0x1.fffffffffffffp-1) == std::numeric_limits<double>::infinity());
 }
 
 TEST(CcmathBasicTests, LerpCancellation)

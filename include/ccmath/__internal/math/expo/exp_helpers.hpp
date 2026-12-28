@@ -32,7 +32,7 @@ namespace ccm::_internal::impl
 		const support::fp::FPBits<T> bits(x);
 		if (bits.is_nan())
 		{
-			result = support::fp::FPBits<T>::quiet_nan().get_val();
+			result = support::fp::nan_from_inputs(x);
 			return true;
 		}
 

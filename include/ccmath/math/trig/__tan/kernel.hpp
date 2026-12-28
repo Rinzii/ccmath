@@ -11,9 +11,12 @@
 #pragma once
 
 #include "../../../__internal/config/type_support.hpp"
+#include "../../../__internal/math/accel/scalar.hpp"
+#include "../../../__internal/math/accel/simd.hpp"
 #include "../../../__internal/math/trig/sincos_double_impl.hpp"
 #include "../../../__internal/math/trig/sincos_payne_hanek.hpp"
 #include "../../../__internal/predef/attributes/always_inline.hpp"
+#include "../../../__internal/predef/attributes/never_inline.hpp"
 #include "../../../__internal/predef/unlikely.hpp"
 #include "../../../__internal/support/bits.hpp"
 #include "../../../__internal/support/fenv/rounding_mode.hpp"
@@ -30,7 +33,10 @@
 #include "../../../__internal/types/dyadic_float.hpp"
 #include "../../../__internal/types/number_pair.hpp"
 #include "../../../__internal/types/sign.hpp"
-#include "../../basic/__fma/builtin.hpp"
+
+#ifndef CCM_CONFIG_DETERMINISTIC
+	#include "tan_table.hpp"
+#endif
 
 #include <cstddef>
 #include <cstdint>
@@ -75,26 +81,8 @@ namespace ccm::_internal::gen
 														 -0x1.d567a67b4cadb72f427aca201bb7p-127L};
 #endif
 
-		template <typename T>
-		constexpr T residual(T a, T b, T offset) noexcept
-		{
-			if constexpr (std::is_same_v<T, double> && builtin::target_cpu_has_fma)
-			{
-				return types::exact_fma(a, b, offset);
-			}
-			else
-			{
-				// Truncating both significands keeps the leading product exact in every rounding mode.
-				using Bits			= support::fp::FPBits<T>;
-				constexpr auto mask = support::mask_trailing_zeros<typename Bits::storage_type, (std::numeric_limits<T>::digits + 1) / 2>();
-				const T a_hi		= Bits(Bits(a).uintval() & mask).get_val();
-				const T b_hi		= Bits(Bits(b).uintval() & mask).get_val();
-				return (a_hi * b_hi + offset) + (a_hi * (b - b_hi) + (a - a_hi) * b);
-			}
-		}
-
 		template <typename T, typename Eval>
-		constexpr T round_quotient(Eval hi, Eval lo) noexcept
+		CCM_ALWAYS_INLINE constexpr T round_quotient(Eval hi, Eval lo) noexcept
 		{
 			const T value = support::fp::narrow_eval(static_cast<T>(hi + lo));
 			if (support::is_constant_evaluated() && support::fenv::constant_eval_rounding_mode() != CCM_FE_TONEAREST)
@@ -159,7 +147,7 @@ namespace ccm::_internal::gen
 		}
 
 		template <typename T, typename Eval>
-		constexpr T round_or_refine(T num, Eval r, Eval q, Eval q_lo) noexcept
+		CCM_ALWAYS_INLINE constexpr T round_or_refine(T num, Eval r, Eval q, Eval q_lo) noexcept
 		{
 			// Allow for double rounding when an x87 sum lands on a binary64 midpoint.
 			using Bits					  = support::fp::FPBits<Eval>;
@@ -236,105 +224,10 @@ namespace ccm::_internal::gen
 			const auto lo = ((offset[1] & support::mask_trailing_ones<std::uint64_t, 11>()) << 42) | (offset[0] >> 22);
 			return {hi, -static_cast<double>(lo) * 0x1p-106};
 		}
-#elif !defined(CCMATH_TARGET_CPU_HAS_FMA)
-		struct CotangentExpansion
-		{
-			double center{};
-			double hi[3]{};
-			double lo[12]{};
-		};
-
-		// Expand the Sollya polynomial about k/32 through degree eleven.
-		[[nodiscard]] constexpr CotangentExpansion expand_cotangent(int index) noexcept
-		{
-			using types::DoubleDouble;
-			const auto add_product = [](double scale, DoubleDouble a, DoubleDouble b) constexpr noexcept
-			{
-				const auto product = types::dekker_mult(a.hi, scale);
-				const auto sum	   = types::two_sum(product.hi, b.hi);
-				return DoubleDouble{sum.hi, (sum.lo + product.lo) + (b.lo + scale * a.lo)};
-			};
-
-			const double center			 = static_cast<double>(index) / 32.0;
-			constexpr std::size_t degree = std::extent_v<decltype(COEFFS)>;
-			constexpr std::size_t split	 = std::extent_v<decltype(COEFFS_LO)>;
-			constexpr std::size_t count	 = std::extent_v<decltype(CotangentExpansion::lo)>;
-
-			DoubleDouble shifted[count]{{COEFFS[degree - 1], 0.0}};
-			for (std::size_t i = degree; i > 0; --i)
-			{
-				const double offset = center * center - (i == split + 1 ? static_cast<double>(QUARTER_PI_SQ) : 0.0);
-				const DoubleDouble term{i == 1 ? 1.0 : COEFFS[i - 2], i > 1 && i <= split + 1 ? COEFFS_LO[i - 2] : 0.0};
-
-				for (std::size_t j = count - 1; j > 0; --j)
-				{
-					const auto lower = j > 1 ? shifted[j - 2] : DoubleDouble{};
-					// Terms above the cubic carry a factor of at most (1/64)^4.
-					if (j >= 4)
-					{
-						shifted[j].hi = (offset * shifted[j].hi + 2.0 * center * shifted[j - 1].hi) + lower.hi;
-						continue;
-					}
-
-					const auto linear = add_product(2.0 * center, shifted[j - 1], lower);
-					shifted[j]		  = add_product(offset, shifted[j], linear);
-				}
-
-				shifted[0] = add_product(offset, shifted[0], term);
-			}
-
-			// Retain 31 and 9 fractional bits so the high quadratic is exact on the 2^-22 grid.
-			CotangentExpansion poly{
-				center,
-				{shifted[0].hi, support::fp::nearest_integer(shifted[1].hi * 0x1p31) * 0x1p-31, support::fp::nearest_integer(shifted[2].hi * 0x1p9) * 0x1p-9},
-				{}};
-
-			for (std::size_t i = 0; i < count; ++i)
-			{
-				poly.lo[i] = (shifted[i].hi - (i < std::extent_v<decltype(poly.hi)> ? poly.hi[i] : 0.0)) + shifted[i].lo;
-			}
-
-			return poly;
-		}
-
-		// Give each center its own constexpr step budget.
-		template <int Index>
-		inline constexpr auto COTANGENT_ROW = expand_cotangent(Index);
-
-		// Align each 128-byte row to keep paired loads within a page.
-		alignas(128) inline constexpr CotangentExpansion COTANGENT[] = {
-			COTANGENT_ROW<0>,  COTANGENT_ROW<1>,  COTANGENT_ROW<2>,	 COTANGENT_ROW<3>,	COTANGENT_ROW<4>,  COTANGENT_ROW<5>,  COTANGENT_ROW<6>,
-			COTANGENT_ROW<7>,  COTANGENT_ROW<8>,  COTANGENT_ROW<9>,	 COTANGENT_ROW<10>, COTANGENT_ROW<11>, COTANGENT_ROW<12>, COTANGENT_ROW<13>,
-			COTANGENT_ROW<14>, COTANGENT_ROW<15>, COTANGENT_ROW<16>, COTANGENT_ROW<17>, COTANGENT_ROW<18>, COTANGENT_ROW<19>, COTANGENT_ROW<20>,
-			COTANGENT_ROW<21>, COTANGENT_ROW<22>, COTANGENT_ROW<23>, COTANGENT_ROW<24>, COTANGENT_ROW<25>};
-
-		[[nodiscard]] CCM_ALWAYS_INLINE constexpr types::DoubleDouble local_scaled_cotangent(double r) noexcept
-		{
-			const double magnitude = support::fp::FPBits<double>::abs_value(r);
-			const auto scaled	   = static_cast<std::int32_t>(magnitude * 0x1p22);
-			const auto k		   = static_cast<std::size_t>((scaled + (1 << 16)) >> 17);
-			const auto & poly	   = COTANGENT[k];
-
-			const double coarse = static_cast<double>(scaled) * 0x1p-22;
-			const double t		= magnitude - poly.center;
-			const double t_hi	= coarse - poly.center;
-			const double t_lo	= magnitude - coarse;
-			const double slope	= poly.hi[1] + poly.hi[2] * t_hi;
-			const double high	= poly.hi[0] + slope * t_hi;
-
-			const auto & lo	  = poly.lo;
-			const double t_sq = t * t;
-			const double odd  = support::polyeval(t_sq, lo[3], lo[5], lo[7], lo[9], lo[11]);
-			const double even = support::polyeval(t_sq, lo[2], lo[4], lo[6], lo[8], lo[10]);
-			// Restore the difference between the high quadratic at t and at t_hi.
-			const double low = (lo[0] + t * lo[1]) + t_lo * (slope + t * poly.hi[2]);
-
-			return types::exact_add(high, low + t_sq * (even + t * odd));
-		}
 #endif
 
 		template <typename Eval, std::size_t N, std::size_t M>
-		constexpr types::NumberPair<Eval> scaled_cotangent(Eval r, const Eval (&coeff)[N], const Eval (&low)[M]) noexcept
+		CCM_ALWAYS_INLINE constexpr types::NumberPair<Eval> scaled_cotangent(Eval r, const Eval (&coeff)[N], const Eval (&low)[M]) noexcept
 		{
 			constexpr Eval quarter_pi_sq = static_cast<Eval>(QUARTER_PI_SQ);
 
@@ -356,33 +249,29 @@ namespace ccm::_internal::gen
 				// The tail vanishes at the rounded square of pi/4, where its rounding error matters most.
 				const Eval factor = i == M ? z - quarter_pi_sq : z;
 				const Eval hi	  = support::multiply_add(factor, c, coeff[i - 1]);
-				const Eval error  = residual(factor, c, coeff[i - 1] - hi) + low[i - 1];
+				const Eval error  = support::product_residual(factor, c, coeff[i - 1] - hi) + low[i - 1];
 				c_lo			  = support::multiply_add(factor, c_lo, error);
 
 				c = hi;
 			}
 
 			const auto p	= support::multiply_add(z, c, Eval{1});
-			const auto z_lo = residual(r, r, -z);
+			const auto z_lo = support::product_residual(r, r, -z);
 
 			// For p = r/tan(r) and z = r^2, dp/dz = -(1 + p (p - 1)/z)/2.
 			const Eval dp_dz = static_cast<Eval>(-0.5) * support::multiply_add(p, c, Eval{1});
-			const Eval p_lo	 = residual(z, c, Eval{1} - p) + support::multiply_add(z, c_lo, dp_dz * z_lo);
+			const Eval p_lo	 = support::product_residual(z, c, Eval{1} - p) + support::multiply_add(z, c_lo, dp_dz * z_lo);
 			return {p, p_lo};
 		}
 
 		template <typename T, typename Eval, std::size_t N, std::size_t M>
-		constexpr T evaluate(T num, Eval r, Eval tail, unsigned k, const Eval (&coeff)[N], const Eval (&low)[M]) noexcept
+		CCM_NEVER_INLINE constexpr T evaluate(T num, Eval r, Eval tail, unsigned k, const Eval (&coeff)[N], const Eval (&low)[M]) noexcept
 		{
 			types::NumberPair<Eval> p{};
-#ifndef CCMATH_TARGET_CPU_HAS_FMA
+#if defined(CCM_TYPES_HAS_INT128) && !defined(CCM_CONFIG_DETERMINISTIC) && !defined(CCMATH_USE_FUSED_MULTIPLY_ADD)
 			if constexpr (std::is_same_v<Eval, double>)
 			{
-	#ifdef CCM_TYPES_HAS_INT128
 				p = fixed_scaled_cotangent(r);
-	#else
-				p = local_scaled_cotangent(r);
-	#endif
 			}
 			else
 #endif
@@ -396,13 +285,90 @@ namespace ccm::_internal::gen
 			const Eval denominator = invert ? -r : p.hi;
 			const Eval reciprocal  = Eval{1} / denominator;
 			const Eval q		   = support::fp::narrow_eval(numerator * reciprocal);
-			const Eval rem		   = residual(-q, denominator, numerator);
+			const Eval rem		   = support::product_residual(-q, denominator, numerator);
 			const auto correction  = support::multiply_add(invert ? Eval{1} : -q, p.lo, rem) * reciprocal;
 
 			// Both tan and -cot have derivative 1 + q^2.
 			const Eval q_lo = support::multiply_add(tail, support::multiply_add(q, q, Eval{1}), correction);
 			return round_or_refine(num, r, q, q_lo);
 		}
+
+#ifndef CCM_CONFIG_DETERMINISTIC
+		template <class Pack = simd::NativePack<double>>
+		[[nodiscard]] CCM_ALWAYS_INLINE double regular_tail(double t, const double (&lo)[12]) noexcept
+		{
+			const double z = t * t;
+			if constexpr (Pack::lanes == 2 && Pack::has_fma == rt::use_fused_multiply_add)
+			{
+				const auto a	 = Pack::splat(z);
+				const auto a2	 = a * a;
+				const auto u	 = multiply_add(a, Pack::load(lo + 4), Pack::load(lo + 2));
+				const auto w	 = multiply_add(a, Pack::load(lo + 8), Pack::load(lo + 6));
+				const auto tails = multiply_add(a2, multiply_add(a2, Pack::load(lo + 10), w), u);
+				return z * (tails.first() + t * tails.second());
+			}
+			else
+			{
+				const double z2	  = z * z;
+				const double even = (lo[2] + z * lo[4]) + z2 * ((lo[6] + z * lo[8]) + z2 * lo[10]);
+				const double odd  = (lo[3] + z * lo[5]) + z2 * ((lo[7] + z * lo[9]) + z2 * lo[11]);
+				return z * (even + t * odd);
+			}
+		}
+
+		// Separating the pole lets the divide overlap the table lookup and polynomial evaluation.
+		template <class T>
+		[[nodiscard]] CCM_ALWAYS_INLINE T local_tangent(T num, double r, double tail, unsigned k) noexcept
+		{
+			using Bits				= support::fp::FPBits<double>;
+			const auto pole			= k & 1U;
+			const double inverse	= -1.0 / r;
+			const double inverse_lo = inverse * support::product_residual(r, inverse, 1.0);
+			const double magnitude	= Bits::abs_value(r);
+			const auto scaled		= static_cast<std::int32_t>(magnitude * 0x1p24);
+			const auto index		= (static_cast<unsigned>(scaled) + (1U << 17)) >> 18;
+			const auto & poly		= TANGENT[index + 51 * pole];
+
+			const double coarse = static_cast<double>(scaled) * 0x1p-24;
+			const double t		= magnitude - poly.center;
+			const double t_hi	= coarse - poly.center;
+			const double fine	= magnitude - coarse;
+			const double slope	= poly.hi[1] + poly.hi[2] * t_hi;
+			const double high	= poly.hi[0] + slope * t_hi;
+			const auto & lo		= poly.lo;
+			const double lower	= (lo[0] + t * lo[1]) + fine * (slope + t * poly.hi[2]);
+			const double low	= lower + regular_tail(t, lo);
+
+	#if defined(CCMATH_HAS_SCALAR_SSE2) && defined(CCMATH_COMPILER_MSVC)
+			const auto mask			= _mm_castsi128_pd(_mm_set1_epi32(-static_cast<int>(pole)));
+			const auto argument		= _mm_set_sd(r);
+			const auto sign			= _mm_and_pd(argument, _mm_set_sd(-0.0));
+			const double leading	= _mm_cvtsd_f64(_mm_or_pd(_mm_and_pd(mask, _mm_set_sd(inverse)), _mm_andnot_pd(mask, argument)));
+			const double leading_lo = _mm_cvtsd_f64(_mm_and_pd(mask, _mm_set_sd(inverse_lo)));
+			const double h			= _mm_cvtsd_f64(_mm_xor_pd(_mm_set_sd(high), sign));
+			const double l			= _mm_cvtsd_f64(_mm_xor_pd(_mm_set_sd(low), sign));
+	#else
+			const double leading	= pole ? inverse : r;
+			const double leading_lo = pole ? inverse_lo : 0.0;
+			const auto sign			= Bits(r).uintval() & Bits::sign_mask;
+			const double h			= Bits(Bits(high).uintval() ^ sign).get_val();
+			const double l			= Bits(Bits(low).uintval() ^ sign).get_val();
+	#endif
+			const double q			= leading + h;
+			const double error		= (leading - q) + h;
+			const double correction = tail * (q * q + 1.0) + ((leading_lo + l) + error);
+
+			// Allow 2^-64 each for the polynomial in tools/proofs/math/trig/tan_table.py and the remaining arithmetic.
+			const double radius		 = Bits::abs_value(q) * 0x1p-63;
+			const double lower_bound = q + (correction - radius);
+			const double upper_bound = q + (correction + radius);
+			if (CCM_UNLIKELY(lower_bound != upper_bound))
+			{
+				return evaluate(num, r, tail, k, COEFFS, COEFFS_LO);
+			}
+			return static_cast<T>(lower_bound);
+		}
+#endif
 
 #if defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80) || defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
 		constexpr long double tan_wide(support::fp::FPBits<long double> bits) noexcept
@@ -439,7 +405,7 @@ namespace ccm::_internal::gen
 	} // namespace tan_detail
 
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	constexpr T tan_gen(T num) noexcept
+	constexpr T tan_generic(T num) noexcept
 	{
 		using Bits = support::fp::FPBits<T>;
 		const Bits bits(num);
@@ -470,7 +436,7 @@ namespace ccm::_internal::gen
 #endif
 		{
 			const double x = static_cast<double>(num);
-			if constexpr (!builtin::target_cpu_has_fma && !std::is_same_v<T, float>)
+			if constexpr (!rt::use_fused_multiply_add && !std::is_same_v<T, float>)
 			{
 				if (bits.get_exponent() < -1)
 				{
@@ -492,24 +458,92 @@ namespace ccm::_internal::gen
 
 			if constexpr (std::is_same_v<T, float>)
 			{
-				// Nine terms of Lambert's continued fraction give two quartics in r^2.
-				const double r			 = reduced.hi;
+				// Use the n = 8 COT row from tools/proofs/math/trig/tanf.sollya for r/tan(r). The approximation error is below 2^-51.
+				const double r = reduced.hi;
+				constexpr double c[]{-0x1.5555555555186p-2,
+									 -0x1.6c16c16cdd83dp-6,
+									 -0x1.1566ab5168c8cp-9,
+									 -0x1.bbd7b4b147503p-13,
+									 -0x1.66a02057ac2a9p-16,
+									 -0x1.23427f83b8cbdp-19,
+									 -0x1.c3b3ab96af8d6p-23,
+									 -0x1.fc35090319929p-26};
 				const double z			 = r * r;
-				const double numerator	 = r * support::polyeval(z, 34459425.0, -4729725.0, 135135.0, -990.0, 1.0);
-				const double denominator = support::polyeval(z, 34459425.0, -16216200.0, 945945.0, -13860.0, 45.0);
-				const double q			 = (k & 1U) != 0 ? denominator / -numerator : numerator / denominator;
-
-				// The low 28 bits vanish at floats and their midpoints. Retry within 32 double ulps.
-				constexpr auto mask		  = support::mask_trailing_ones<std::uint64_t, 28>();
-				constexpr unsigned radius = 32;
-				const auto low_bits		  = (support::fp::FPBits<double>(q).uintval() + radius) & mask;
-				return tan_detail::round_quotient<float>(CCM_UNLIKELY(low_bits <= 2 * radius) ? tan_gen(x) : q, 0.0);
+				const double zz			 = z * z;
+				const double lo			 = (c[0] + z * c[1]) + zz * (c[2] + z * c[3]);
+				const double hi			 = (c[4] + z * c[5]) + zz * (c[6] + z * c[7]);
+				const double denominator = 1.0 + z * (lo + (zz * zz) * hi);
+				// A binary32 value or midpoint has at least 28 trailing zero bits in binary64. Reserve 64 ulps for reduction and evaluation.
+				constexpr unsigned radius = 64;
+				constexpr auto mask		  = support::mask_trailing_ones<std::uint32_t, 28>();
+				double q{};
+				unsigned lower{};
+#if defined(CCMATH_HAS_SCALAR_SSE2) && defined(CCMATH_COMPILER_MSVC) && defined(CCM_TARGET_ARCH_X86_32)
+				if (!support::is_constant_evaluated())
+				{
+					const auto swap		 = _mm_castsi128_pd(_mm_set1_epi32(-static_cast<int>(k & 1U)));
+					const auto x_r		 = _mm_set_sd(r);
+					const auto x_p		 = _mm_set_sd(denominator);
+					const auto numerator = _mm_or_pd(_mm_and_pd(swap, x_p), _mm_andnot_pd(swap, x_r));
+					const auto divisor	 = _mm_or_pd(_mm_and_pd(swap, _mm_xor_pd(x_r, _mm_set_sd(-0.0))), _mm_andnot_pd(swap, x_p));
+					const auto quotient	 = _mm_div_sd(numerator, divisor);
+					q					 = _mm_cvtsd_f64(quotient);
+					lower				 = static_cast<unsigned>(_mm_cvtsi128_si32(_mm_castpd_si128(quotient)));
+				}
+				else
+#endif
+				{
+					using D				= support::fp::FPBits<double>;
+					const auto num_bits = D(r).uintval();
+					const auto den_bits = D(denominator).uintval();
+					const auto inv		= static_cast<std::uint64_t>(k & 1U);
+					const auto swap		= (num_bits ^ den_bits) & (std::uint64_t{0} - inv);
+					q					= D(num_bits ^ swap).get_val() / D(den_bits ^ swap ^ (inv << 63)).get_val();
+					lower				= static_cast<unsigned>(D(q).uintval());
+				}
+				const auto low_bits = (lower + radius) & mask;
+				return tan_detail::round_quotient<float>(CCM_UNLIKELY(low_bits <= 2 * radius) ? tan_generic(x) : q, 0.0);
 			}
 			else
 			{
+#ifndef CCM_CONFIG_DETERMINISTIC
+				if constexpr (!support::fp::has_excess_precision<double>)
+				{
+					if (!support::is_constant_evaluated() && support::fp::FPBits<double>::abs_value(reduced.hi) >= 0x1p-27)
+					{
+						return tan_detail::local_tangent(num, reduced.hi, reduced.lo, k);
+					}
+				}
+#endif
 				return tan_detail::evaluate(num, reduced.hi, reduced.lo, k, tan_detail::COEFFS, tan_detail::COEFFS_LO);
 			}
 		}
+	}
+
+	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	CCM_ALWAYS_INLINE constexpr T tan_gen(T num) noexcept
+	{
+#ifndef CCM_CONFIG_DETERMINISTIC
+		if constexpr (std::numeric_limits<T>::digits == 53 && !support::fp::has_excess_precision<double>)
+		{
+			if (!support::is_constant_evaluated())
+			{
+				const int exponent = support::fp::FPBits<T>(num).get_exponent();
+				if (static_cast<unsigned>(exponent + 27) < 49U)
+				{
+					const double x = static_cast<double>(num);
+					double r = x, tail = 0;
+					unsigned k{};
+					if (exponent >= -1)
+					{
+						k = _internal::impl::sincos_double_detail::sincos_range_reduction_small<2, true>(x, r, &tail);
+					}
+					return tan_detail::local_tangent(num, r, tail, k);
+				}
+			}
+		}
+#endif
+		return tan_generic(num);
 	}
 
 } // namespace ccm::_internal::gen

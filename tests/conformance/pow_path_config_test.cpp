@@ -49,16 +49,6 @@ TEST(PowPathConfig, GenericModeledDomainDouble)
 	SmokePath<double>(ccm::test::pow_path::validation_path::generic_modeled_domain);
 }
 
-TEST(PowPathConfig, RuntimeNoBuiltinDouble)
-{
-	SmokePath<double>(ccm::test::pow_path::validation_path::runtime_no_builtin);
-}
-
-TEST(PowPathConfig, RuntimeBuiltinDouble)
-{
-	SmokePath<double>(ccm::test::pow_path::validation_path::runtime_builtin);
-}
-
 TEST(PowPathConfig, PublicDefaultFloat)
 {
 	SmokePath<float>(ccm::test::pow_path::validation_path::public_default);
@@ -69,12 +59,22 @@ TEST(PowPathConfig, GenericRuntimeFloat)
 	SmokePath<float>(ccm::test::pow_path::validation_path::generic_runtime);
 }
 
-TEST(PowPathConfig, RuntimeNoBuiltinFloat)
+TEST(PowPathConfig, GenericModeledDomainFloat)
 {
-	SmokePath<float>(ccm::test::pow_path::validation_path::runtime_no_builtin);
+	SmokePath<float>(ccm::test::pow_path::validation_path::generic_modeled_domain);
 }
 
-TEST(PowPathConfig, RuntimeBuiltinFloat)
+TEST(PowPathConfig, PublicAndKernelAgree)
 {
-	SmokePath<float>(ccm::test::pow_path::validation_path::runtime_builtin);
+	for (double x : {0.25, 0.75, 1.25, 1.75})
+	{
+		for (double y : {-12.5, -1.0, 0.5, 1.0, 3.25})
+		{
+			using namespace ccm::test::pow_path;
+			EXPECT_EQ(invoke(validation_path::public_default, x, y), invoke(validation_path::generic_runtime, x, y));
+			const auto xf = static_cast<float>(x);
+			const auto yf = static_cast<float>(y);
+			EXPECT_EQ(invoke(validation_path::public_default, xf, yf), invoke(validation_path::generic_runtime, xf, yf));
+		}
+	}
 }

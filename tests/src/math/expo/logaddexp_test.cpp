@@ -125,11 +125,16 @@ TEST(CcmathExponentialTests, LogaddexpRangeAndRounding)
 		const bool up			   = mode == FE_UPWARD;
 		const bool toward_positive = up || mode == FE_TOWARDZERO;
 		check_pair(large, -large, up ? std::nextafter(large, maximum) : large);
+		check_pair(-0x1.fffffffffffffp53, -0x1p54, toward_positive ? -0x1.ffffffffffffep53 : -0x1.fffffffffffffp53);
 		check_pair(maximum, maximum, up ? std::numeric_limits<double>::infinity() : maximum, up ? FE_OVERFLOW : 0);
 		check_pair(0.0, -1000.0, up ? tiny : 0.0, FE_UNDERFLOW);
+		check_pair(-0.0, -maximum, up ? tiny : 0.0, FE_UNDERFLOW);
 		check_pair(-tiny, -1000.0, toward_positive ? -0.0 : -tiny, FE_UNDERFLOW);
 		check_pair(0.0, -720.0, up ? 0x1.32769b92cp-1039 : 0x1.32769b92ap-1039, FE_UNDERFLOW);
 		check_pair(1.0, -1000.0, up ? 0x1.0000000000001p0 : 1.0);
+		check_pair(1.0, -maximum, up ? 0x1.0000000000001p0 : 1.0);
+		check_pair(1.0F, -std::numeric_limits<float>::max(), up ? 0x1.000002p0F : 1.0F);
+		check_pair(1.0L, -std::numeric_limits<long double>::max(), up ? std::nextafter(1.0L, 2.0L) : 1.0L);
 		check_pair(-1.0, -1000.0, toward_positive ? -0x1.fffffffffffffp-1 : -1.0);
 		check_pair(0.0, -40.0, up ? 0x1.39792499b1a25p-58 : 0x1.39792499b1a24p-58);
 		check_pair(0.0, -600.0, up ? 0x1.4dd4d0d12c072p-866 : 0x1.4dd4d0d12c071p-866);

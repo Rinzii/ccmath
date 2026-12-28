@@ -14,7 +14,7 @@
 namespace ccm::_internal::config
 {
 
-	// The fallback switch only applies to unrecognized long double formats.
+	// Only unrecognized long double formats use the double fallback.
 	constexpr bool reduced_precision_powl_fallback_enabled() noexcept
 	{
 #ifdef CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL

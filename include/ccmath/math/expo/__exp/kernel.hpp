@@ -12,7 +12,7 @@
 
 #include "../../../__internal/math/expo/exp_double_impl.hpp"
 #include "../../../__internal/math/expo/exp_float_impl.hpp"
-#include "../../../__internal/math/expo/long_double_impl.hpp"
+#include "../../../__internal/math/expo/extended.hpp"
 
 #include <limits>
 #include <type_traits>
@@ -32,9 +32,9 @@ namespace ccm::_internal::gen
 		{
 			return _internal::impl::exp_double_impl(num);
 		}
-		else if constexpr (_internal::impl::extended::digits > std::numeric_limits<double>::digits)
+		else if constexpr (std::numeric_limits<T>::digits > std::numeric_limits<double>::digits)
 		{
-			return _internal::impl::extended::exponential({num, 0.0L}, _internal::impl::extended::ExpKind::natural);
+			return _internal::impl::extended::exponential<_internal::impl::extended::Exponential::natural>(num);
 		}
 		else
 		{

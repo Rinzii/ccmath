@@ -2,7 +2,6 @@ set(CCMATH_ORACLE_LOG_ROOT "" CACHE PATH "Oracle output directory")
 set(CCMATH_COREMATH_ROOT "" CACHE PATH "CORE-MATH install prefix")
 option(CCMATH_ENABLE_SEARCH_TOOLS "Build adversarial search tools" OFF)
 option(CCMATH_ENABLE_CROSS_LIBM_TESTS "Build cross-libm pow tests" OFF)
-option(CCMATH_TEST_DISABLE_RUNTIME_BUILTIN "Disable runtime builtin pow in tests" OFF)
 option(CCMATH_TEST_DISABLE_FMA "Disable FMA in pow tests" OFF)
 option(CCMATH_TEST_FORCE_FMA "Force FMA in pow tests" OFF)
 

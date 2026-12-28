@@ -3,7 +3,6 @@
 #include <mpfr.h>
 
 #include <cfenv>
-#include <cmath>
 #include <cstddef>
 #include <limits>
 #include <type_traits>
@@ -39,6 +38,46 @@ namespace ccm::test::oracle
 		}
 	}
 
+	// On AArch64, mpfr_get_ld can round the magnitude before restoring the sign. Convert only an exactly representable value.
+	inline long double mpfr_get_bounded_ld(mpfr_srcptr value, mpfr_rnd_t rounding)
+	{
+		using L = std::numeric_limits<long double>;
+		if (!mpfr_number_p(value) || mpfr_zero_p(value))
+		{
+			return mpfr_get_ld(value, rounding);
+		}
+		const bool negative	  = mpfr_signbit(value) != 0;
+		const bool outward	  = rounding == MPFR_RNDA || (negative ? rounding == MPFR_RNDD : rounding == MPFR_RNDU);
+		const auto e		  = mpfr_get_exp(value);
+		constexpr int minimum = L::min_exponent - L::digits;
+		if (e <= minimum)
+		{
+			bool up = outward;
+			if (rounding == MPFR_RNDN && e == minimum)
+			{
+				mpfr_t midpoint;
+				mpfr_init2(midpoint, 2);
+				mpfr_set_ui_2exp(midpoint, 1, minimum - 1, MPFR_RNDN);
+				up = mpfr_cmpabs(value, midpoint) > 0;
+				mpfr_clear(midpoint);
+			}
+			const long double result = up ? L::denorm_min() : 0.0L;
+			return negative ? -result : result;
+		}
+		mpfr_t rounded;
+		mpfr_init2(rounded, e < L::min_exponent ? e - minimum : L::digits);
+		mpfr_set(rounded, value, rounding);
+		if (mpfr_inf_p(rounded) || mpfr_get_exp(rounded) > L::max_exponent)
+		{
+			mpfr_clear(rounded);
+			const long double result = (outward || rounding == MPFR_RNDN) ? L::infinity() : L::max();
+			return negative ? -result : result;
+		}
+		const long double result = mpfr_get_ld(rounded, MPFR_RNDN);
+		mpfr_clear(rounded);
+		return result;
+	}
+
 	template <typename T>
 	inline T mpfr_get_scalar(const mpfr_t value, mpfr_rnd_t rounding)
 	{
@@ -52,32 +91,7 @@ namespace ccm::test::oracle
 		}
 		else if constexpr (std::is_same_v<T, long double>)
 		{
-			using Limits = std::numeric_limits<T>;
-			if (mpfr_regular_p(value))
-			{
-				const auto exponent = mpfr_get_exp(value);
-				if (exponent < Limits::min_exponent)
-				{
-					constexpr int shift = Limits::digits - Limits::min_exponent;
-					mpfr_t units;
-					mpfr_init2(units, mpfr_get_prec(value));
-					mpfr_mul_2si(units, value, shift, MPFR_RNDN);
-					mpfr_rint(units, units, rounding);
-					const T rounded = mpfr_get_ld(units, MPFR_RNDN);
-					mpfr_clear(units);
-					return std::ldexp(rounded, -shift);
-				}
-
-				if (exponent > Limits::max_exponent)
-				{
-					const bool negative		 = mpfr_signbit(value) != 0;
-					const bool toward_finite = rounding == MPFR_RNDZ || rounding == (negative ? MPFR_RNDU : MPFR_RNDD);
-					const T overflow		 = toward_finite ? Limits::max() : Limits::infinity();
-					return negative ? -overflow : overflow;
-				}
-			}
-
-			return mpfr_get_ld(value, rounding);
+			return mpfr_get_bounded_ld(value, rounding);
 		}
 	}
 

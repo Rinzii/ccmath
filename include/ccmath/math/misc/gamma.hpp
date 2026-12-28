@@ -16,11 +16,11 @@
 
 #pragma once
 
+#include "../../__internal/math/misc/gamma_central.hpp"
+#include "../../__internal/math/misc/gamma_double_impl.hpp"
+#include "../../__internal/math/misc/gamma_extended.hpp"
 #include "../../__internal/support/fp/range_result.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__gamma/builtin.hpp"
-#include "__gamma/gamma_impl.hpp"
-#include "__gamma/policy.hpp"
+#include "__gamma/gamma_float_impl.hpp"
 
 #include <limits>
 #include <type_traits>
@@ -41,43 +41,39 @@ namespace ccm
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T tgamma(T num)
 	{
-		if (_internal::support::fp::is_deterministic_nan(num))
+		if (_internal::support::fp::needs_explicit_nan(num))
 		{
 			return _internal::support::fp::nan_from_inputs(num);
 		}
 
-		if (!_internal::support::is_constant_evaluated())
+		if constexpr (std::numeric_limits<T>::digits <= 53)
 		{
-			return _internal::rt::gamma_rt(num);
-		}
-
-		T reference{};
-		if constexpr (std::is_same_v<T, float>)
-		{
-			reference = _internal::gamma_float(num);
-		}
-		else if constexpr (std::is_same_v<T, double>)
-		{
-			reference = _internal::gamma_double(num);
-		}
-		else if constexpr (std::numeric_limits<T>::max_exponent > std::numeric_limits<double>::max_exponent)
-		{
-			reference = _internal::gamma_wide(num);
-		}
-		else
-		{
-			reference = static_cast<T>(_internal::gamma_double(static_cast<double>(num)));
-		}
-
-		if constexpr (_internal::builtin::has_constexpr_gamma<T>)
-		{
-			if (_internal::builtin::can_fold(reference, num))
+			// Check the original encoding before widening a signaling float NaN.
+			using Bits		  = _internal::support::fp::FPBits<T>;
+			constexpr auto lo = Bits(T(0.5)).uintval();
+			constexpr auto hi = Bits(T(8)).uintval();
+			if (Bits(num).uintval() - lo < hi - lo)
 			{
-				return _internal::builtin::gamma_ct(num);
+				const double x = static_cast<double>(num);
+				const auto raw = _internal::support::fp::FPBits<double>(x).uintval();
+				return _internal::impl::gamma_central<false, T>(x, raw);
 			}
 		}
 
-		return reference;
+		if constexpr (std::is_same_v<T, float>)
+		{
+			return _internal::impl::gamma_float_impl(num);
+		}
+#if defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80) || defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
+		else if constexpr (std::is_same_v<T, long double>)
+		{
+			return _internal::impl::ExtendedGamma<T>::template evaluate<false>(num);
+		}
+#endif
+		else
+		{
+			return static_cast<T>(_internal::impl::gamma_double_impl(static_cast<double>(num)));
+		}
 	}
 
 	/**

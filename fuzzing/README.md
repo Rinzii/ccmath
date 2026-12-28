@@ -5,7 +5,8 @@ If clang++ points to another compiler, set CMAKE_CXX_COMPILER to the full path t
 
 The fuzzers call the public functions by default.
 To test the [generic kernels](shared/fuzz_calls.hpp) directly, add `-DCCMATH_FUZZ_GENERIC=ON` to the first command.
-In this mode, we restrict the inputs to each kernel's domain.
+The generic build also checks sine, cosine, tangent, expm1, log1p and long double power.
+Where a kernel has a restricted domain, the public entry point handles exceptional inputs.
 
 From the repository root, build the fuzzers and run the smoke tests.
 

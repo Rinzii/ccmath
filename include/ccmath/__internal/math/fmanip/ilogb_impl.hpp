@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "../../config/platform/check_platform_support.hpp"
 #include "../../predef/unlikely.hpp"
 #include "../../support/fenv/fenv_support.hpp"
 #include "../../support/fenv/host_fenv.hpp"
@@ -23,35 +24,21 @@
 namespace ccm::_internal::impl
 {
 
-	constexpr int fp_ilogb0() noexcept
-	{
+	// Use the platform return codes regardless of the caller's include order.
 #if defined(CCM_CONFIG_DETERMINISTIC)
-		return INT_MIN;
-#elif defined(FP_ILOGB0)
-		return FP_ILOGB0;
-#elif defined(__GLIBC__) && !(defined(__x86_64__) || defined(__i386__) || defined(__m68k__))
-		// glibc uses -INT_MAX outside x86 and m68k (bits/fp-logb.h).
-		return -INT_MAX;
+	inline constexpr int fp_ilogb0	 = INT_MIN;
+	inline constexpr int fp_ilogbnan = INT_MIN;
+#elif defined(CCM_TARGET_PLATFORM_FREEBSD) || defined(CCM_TARGET_PLATFORM_OPENBSD) || defined(CCM_TARGET_PLATFORM_ANDROID) ||                                  \
+	(defined(__GLIBC__) && !defined(__x86_64__) && !defined(__i386__) && !defined(__m68k__))
+	inline constexpr int fp_ilogb0	 = -INT_MAX;
+	inline constexpr int fp_ilogbnan = INT_MAX;
+#elif defined(CCM_TARGET_PLATFORM_WINDOWS) || defined(CCM_TARGET_PLATFORM_NETBSD) || (defined(__GLIBC__) && defined(__m68k__))
+	inline constexpr int fp_ilogb0	 = INT_MIN;
+	inline constexpr int fp_ilogbnan = INT_MAX;
 #else
-		return INT_MIN;
+	inline constexpr int fp_ilogb0	 = INT_MIN;
+	inline constexpr int fp_ilogbnan = INT_MIN;
 #endif
-	}
-
-	constexpr int fp_ilogbnan() noexcept
-	{
-#if defined(CCM_CONFIG_DETERMINISTIC)
-		return INT_MIN;
-#elif defined(FP_ILOGBNAN)
-		return FP_ILOGBNAN;
-#elif defined(_MSC_VER) || defined(__MINGW32__)
-		return INT_MAX;
-#elif defined(__GLIBC__) && !(defined(__x86_64__) || defined(__i386__))
-		// glibc uses INT_MAX outside x86 (bits/fp-logb.h).
-		return INT_MAX;
-#else
-		return INT_MIN;
-#endif
-	}
 
 	template <typename T>
 	constexpr int ilogb_impl(T x) noexcept
@@ -60,11 +47,16 @@ namespace ccm::_internal::impl
 
 		fp_bits_t const bits(x);
 
+		if (bits.is_normal())
+		{
+			return bits.get_exponent();
+		}
+
 		if (CCM_UNLIKELY(bits.is_nan()))
 		{
 			support::fenv::set_errno_if_required(EDOM);
 			support::fenv::raise_except_if_required(CCM_FE_INVALID);
-			return fp_ilogbnan();
+			return fp_ilogbnan;
 		}
 
 		if (CCM_UNLIKELY(bits.is_inf()))
@@ -78,13 +70,10 @@ namespace ccm::_internal::impl
 		{
 			support::fenv::set_errno_if_required(EDOM);
 			support::fenv::raise_except_if_required(CCM_FE_INVALID);
-			return fp_ilogb0();
+			return fp_ilogb0;
 		}
 
-		int exp{};
-		frexp_impl(x, exp);
-
-		return exp - 1;
+		return 1 - fp_bits_t::exponent_bias - subnormal_shift(bits);
 	}
 
 } // namespace ccm::_internal::impl

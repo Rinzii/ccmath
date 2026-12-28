@@ -6,10 +6,22 @@ from tempfile import TemporaryDirectory
 import unittest
 import xml.etree.ElementTree as ET
 
+from native_cmake import unbuilt_tests
 from oracle_failures import completed_cases
 
 
 class QuickCampaignTest(unittest.TestCase):
+    def test_unbuilt_campaigns_without_ctest_commands(self):
+        target = "ccmath-rigorous-mpfr-unary"
+        binary = target + ".exe"
+        aliases = {target + "-log-double", target + "-exp-float"}
+        tests = [{"name": name, "properties": [{"name": "REQUIRED_FILES", "value": ["Release/" + binary]}]}
+                 for name in aliases]
+        tests.append({"name": "ccmath-rigorous-mpfr-pow", "command": ["Release/ccmath-rigorous-mpfr-pow.exe"]})
+        tests.append({"name": "ccmath-rigorous-mpfr-fma", "properties": []})
+        targets = {target: {"nameOnDisk": binary}}
+        self.assertEqual(unbuilt_tests(tests, targets, {target}), aliases | {target})
+
     def test_extended_campaign_can_only_skip_on_double_shaped_long_double(self):
         powl = "ccmath-rigorous-mpfr-powl"
         extended = "ccmath-rigorous-mpfr-extended"
@@ -98,6 +110,14 @@ elseif("$ENV{ORACLE_FIXTURE}" STREQUAL "skipped")
   set_tests_properties(ccmath-rigorous-coremath-powf PROPERTIES SKIP_RETURN_CODE 0)
 endif()
 """)
+            if os.name != "nt":
+                run = subprocess.run([sys.executable, driver, "no-builtin", "--quick", "--build-dir", "no-builtin"], cwd=source,
+                                     env={k: v for k, v in os.environ.items() if k != "CI_FAILURE_REPORT"},
+                                     capture_output=True, text=True)
+                self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+                commands = source / "no-builtin" / "compile_commands.json"
+                self.assertIn("-fno-builtin", commands.read_text())
+
             for variant in ("valid", "disabled", "program", "arguments", "backend", "skipped"):
                 for reporting in (False, True):
                     with self.subTest(variant=variant, reporting=reporting):

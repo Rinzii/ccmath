@@ -48,6 +48,6 @@
 
 /**
  * \fn long double ccm::lgammal(long double num)
- * On binary80 and binary128, the generic implementation checks for poles and evaluates the logarithm in long double.
+ * The pole check uses the original argument. Extended formats retain the correction to the recurrence near zeros of the logarithm.
  * \see \ref ccm_lgamma_special_values "Special values and errors".
  */

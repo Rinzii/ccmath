@@ -35,13 +35,14 @@ FAMILIES = {
     "basic": "Basic operations",
     "expo": "Exponentials and logarithms",
     "fmanip": "Floating-point manipulation",
+    "hyper": "Hyperbolic functions",
     "nearest": "Rounding",
     "power": "Powers and roots",
     "trig": "Trigonometry",
 }
 MPFR_OPERATIONS = {
     "acos", "acosh", "asin", "asinh", "atan", "atan2", "atanh", "cbrt", "copysign", "cos",
-    "cosh", "exp", "exp2", "expm1", "floor", "fmod", "hypot", "log", "log10", "log1p", "log2",
+    "cosh", "erf", "erfc", "exp", "exp2", "expm1", "floor", "fmod", "hypot", "log", "log10", "log1p", "log2",
     "pow", "sin", "sinh", "sqrt", "tan", "tanh", "trunc",
 }
 TARGET_OPERATIONS = {

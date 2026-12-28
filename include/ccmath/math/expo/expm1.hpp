@@ -16,12 +16,8 @@
 
 #pragma once
 
-#include "../../__internal/support/fenv/rounding_mode.hpp"
 #include "../../__internal/support/fp/range_result.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__expm1/builtin.hpp"
 #include "__expm1/kernel.hpp"
-#include "__expm1/policy.hpp"
 
 #include <type_traits>
 
@@ -46,27 +42,12 @@ namespace ccm
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T expm1(T num)
 	{
-		if (_internal::support::fp::is_deterministic_nan(num))
+		if (_internal::support::fp::needs_explicit_nan(num))
 		{
 			return _internal::support::fp::nan_from_inputs(num);
 		}
 
-		if (!_internal::support::is_constant_evaluated())
-		{
-			return _internal::rt::expm1_rt(num);
-		}
-
-		const T reference = _internal::gen::expm1_gen(num);
-		if constexpr (_internal::builtin::has_constexpr_expm1<T> &&
-					  (!std::is_same_v<T, float> || _internal::support::fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST))
-		{
-			if (num >= static_cast<T>(-64) && _internal::builtin::can_fold(reference, num))
-			{
-				return _internal::builtin::expm1_ct(num);
-			}
-		}
-
-		return reference;
+		return _internal::gen::expm1_gen(num);
 	}
 
 	/**

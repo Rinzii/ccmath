@@ -108,7 +108,7 @@ TEST(CcmathMiscTests, GammaFloatReductionBoundary)
 	const auto check = [](float input, float expected)
 	{
 		volatile float x = input;
-		EXPECT_LE(ulp_difference(ccm::_internal::gamma_float(x), expected), 1) << std::hexfloat << input;
+		EXPECT_LE(ulp_difference(ccm::_internal::impl::gamma_float_impl(x), expected), 1) << std::hexfloat << input;
 	};
 
 	check(-0x1.d3f70ap+3F, -0x1.fded1p-38F);

@@ -13,18 +13,12 @@
 #include "../../../__internal/math/expo/log_data.hpp"
 #include "../../../__internal/math/expo/log_double_impl.hpp"
 #include "../../../__internal/math/expo/log_float_impl.hpp"
-#include "../../../__internal/predef/unlikely.hpp" // IWYU pragma: keep
 #include "../../../__internal/support/bits.hpp"
-#include "../../../__internal/support/fenv/fenv_support.hpp"
-#include "../../../__internal/support/fenv/host_fenv.hpp" // IWYU pragma: keep
 #include "../../../__internal/support/fp/range_result.hpp"
 #include "../../../__internal/types/fp_types.hpp"
 #include "../../../__internal/types/sign.hpp"
-#include "../../compare/__isnan/kernel.hpp"
 
-#include <cerrno>
 #include <cstdint> // IWYU pragma: keep
-#include <limits>
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::impl
@@ -54,10 +48,6 @@ namespace ccm::_internal::impl
 		if (x > 0.414284F || x < -0.292893F)
 		{
 			const float u = x >= 0x1p24F ? x : 1.0F + x;
-			if (u == 1.0F)
-			{
-				return x;
-			}
 
 			return log_float_impl(u);
 		}
@@ -77,16 +67,6 @@ namespace ccm::_internal::impl
 
 		if (ix < 0x3ed413d0U || (ix >> 31) != 0U)
 		{
-			if (ix >= 0xbf800000U)
-			{
-				if (x == -1.0F)
-				{
-					return -std::numeric_limits<float>::infinity();
-				}
-
-				return -std::numeric_limits<float>::quiet_NaN();
-			}
-
 			if ((ix << 1U) < (0x33800000U << 1U))
 			{
 				return support::fp::round_with_small_correction(x, types::Sign::NEG);
@@ -98,10 +78,6 @@ namespace ccm::_internal::impl
 				c = 0.0;
 				f = x;
 			}
-		}
-		else if (ix >= 0x7f800000U)
-		{
-			return x;
 		}
 
 		if (k != 0)
@@ -141,10 +117,6 @@ namespace ccm::_internal::impl
 		if (x > 0.414284 || x < -0.292893)
 		{
 			const double u = x >= 0x1p53 ? x : 1.0 + x;
-			if (u == 1.0)
-			{
-				return x;
-			}
 
 			return log_double_impl(u);
 		}
@@ -165,16 +137,6 @@ namespace ccm::_internal::impl
 
 		if (hx < 0x3fda827aU || (hx >> 31) != 0U)
 		{
-			if (hx >= 0xbff00000U)
-			{
-				if (x == -1.0)
-				{
-					return -std::numeric_limits<double>::infinity();
-				}
-
-				return -std::numeric_limits<double>::quiet_NaN();
-			}
-
 			if ((hx << 1U) < (0x3ca00000U << 1U))
 			{
 				return support::fp::round_with_small_correction(x, types::Sign::NEG);
@@ -186,10 +148,6 @@ namespace ccm::_internal::impl
 				c = 0.0;
 				f = x;
 			}
-		}
-		else if (hx >= 0x7ff00000U)
-		{
-			return x;
 		}
 
 		if (k != 0)
@@ -227,87 +185,5 @@ namespace ccm::_internal::impl
 	}
 
 } // namespace ccm::_internal::impl
-
-/// \endcond
-
-/// \cond CCMATH_INTERNAL
-namespace ccm::_internal
-{
-
-	template <typename T>
-	constexpr T log1p_zero_result(T num) noexcept
-	{
-		return num;
-	}
-
-	constexpr float log1p_float(float num) noexcept
-	{
-		if (num == 0.0F)
-		{
-			return log1p_zero_result(num);
-		}
-
-		if (CCM_UNLIKELY(gen::isnan_gen(num)))
-		{
-			return std::numeric_limits<float>::quiet_NaN();
-		}
-
-		if (num == std::numeric_limits<float>::infinity())
-		{
-			return std::numeric_limits<float>::infinity();
-		}
-
-		if (num == -1.0F)
-		{
-			support::fenv::set_errno_if_required(ERANGE);
-			support::fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
-			return -std::numeric_limits<float>::infinity();
-		}
-
-		if (num < -1.0F)
-		{
-			support::fenv::set_errno_if_required(EDOM);
-			support::fenv::raise_except_if_required(CCM_FE_INVALID);
-			return -std::numeric_limits<float>::quiet_NaN();
-		}
-
-		return impl::log1p_float_impl(num);
-	}
-
-	constexpr double log1p_double(double num) noexcept
-	{
-		if (num == 0.0)
-		{
-			return log1p_zero_result(num);
-		}
-
-		if (CCM_UNLIKELY(gen::isnan_gen(num)))
-		{
-			return std::numeric_limits<double>::quiet_NaN();
-		}
-
-		if (num == std::numeric_limits<double>::infinity())
-		{
-			return std::numeric_limits<double>::infinity();
-		}
-
-		if (num == -1.0)
-		{
-			support::fenv::set_errno_if_required(ERANGE);
-			support::fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
-			return -std::numeric_limits<double>::infinity();
-		}
-
-		if (num < -1.0)
-		{
-			support::fenv::set_errno_if_required(EDOM);
-			support::fenv::raise_except_if_required(CCM_FE_INVALID);
-			return -std::numeric_limits<double>::quiet_NaN();
-		}
-
-		return impl::log1p_double_impl(num);
-	}
-
-} // namespace ccm::_internal
 
 /// \endcond

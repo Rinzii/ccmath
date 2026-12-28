@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Use the same 2^-40 grid as pi/2 so the leading subtraction in acos is exact.
+prec=300!;
+display=hexadecimal!;
+dieonerrormode=on!;
+verbosity=0!;
+procedure make(n,d,depth) {
+  print("START",n,d,depth);
+  ph=round(pi/2,41,RN);
+  print("PI",ph,round(pi/2-ph,D,RN));
+  for i from n to n*depth do {
+    e=floor(i/n);
+    c=1-2^(-e)*(1-(i/n-e)/2);
+    // The preceding binade doubles the spacing on the left.
+    radius=1/(4*n);
+    if ((i>n) && (i==e*n)) then radius=1/(2*n);
+    w=2^(-e)*(radius+1b-19);
+    a=round(4+asin(c),43,RN)-4;
+    g=0;
+    h=1/sqrt(1-c*c);
+    p=asin(c)-a+h*x;
+    t0=2; t1=x;
+    // (1-c^2) y''(c) = c y'(c) gives a two-term recurrence.
+    for j from 0 to d do {
+      u=((j+1)*(2*j+1)*c*h+j*j*g)/((1-c*c)*(j+2)*(j+1));
+      t2=expand(x*t1-w*w/4*t0);
+      p=p+u*x^(j+2);
+      if(j+2>d) then p=p-u*t2;
+      t0=t1; t1=t2; g=h; h=u;
+    };
+    p=expand(p);
+    print("ROW",a,round(coeff(p,0),D,RN));
+    for j from 1 to d do print("VALUE",round(coeff(p,j),D,RN));
+    print("EDGE",c);
+  };
+};
+make(16,8,5);
+quit;

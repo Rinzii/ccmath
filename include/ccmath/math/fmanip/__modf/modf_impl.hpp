@@ -10,13 +10,8 @@
 
 #pragma once
 
+#include "../../../__internal/math/nearest/integral_round.hpp"
 #include "../../../__internal/predef/attributes/never_inline.hpp"
-#include "../../../__internal/predef/unlikely.hpp"
-#include "../../../__internal/support/fp/fp_bits.hpp"
-#include "../../../__internal/support/fp/range_result.hpp"
-#include "../../../__internal/support/is_constant_evaluated.hpp"
-#include "../../nearest/__trunc/kernel.hpp"
-#include "../../nearest/__trunc/policy.hpp"
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::impl
@@ -27,15 +22,7 @@ namespace ccm::_internal::impl
 	{
 		using Bits = support::fp::FPBits<T>;
 		const Bits bits(x);
-		if constexpr (support::fp::deterministic_math)
-		{
-			*iptr = support::fp::deterministic_result(x, x);
-		}
-		else
-		{
-			*iptr = support::is_constant_evaluated() ? x : x + x;
-		}
-
+		*iptr = bits.is_nan() ? support::fp::nan_from_inputs(x) : x;
 		return bits.is_inf() ? Bits::zero(bits.sign()).get_val() : *iptr;
 	}
 
@@ -48,10 +35,16 @@ namespace ccm::_internal::impl
 		{
 			return modf_nonfinite(x, iptr);
 		}
-
-		const T whole = support::is_constant_evaluated() ? gen::trunc_gen(x) : rt::trunc_rt(x);
+		if (CCM_UNLIKELY(bits.get_biased_exponent() == 0))
+		{
+			*iptr = Bits::zero(bits.sign()).get_val();
+			return x;
+		}
+		const T whole = rt::fixed_round<support::fp::rounding_mode::eTowardZero>(x);
 		*iptr		  = whole;
-		return whole == x ? Bits::zero(bits.sign()).get_val() : x - whole;
+		Bits frac(x - whole);
+		frac.set_sign(bits.sign());
+		return frac.get_val();
 	}
 
 } // namespace ccm::_internal::impl

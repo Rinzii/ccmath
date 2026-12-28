@@ -34,20 +34,9 @@ Constant evaluation
 .. doxygenfunction:: ccm::_internal::gen::sqrt_gen
    :project: CCMath-internal
 
-The floating-point overload first computes a reference value with
-``sqrt_gen`` in ``power/__sqrt/kernel.hpp``. For ``double`` the kernel
-returns either signed zero unchanged. It also handles infinities and NaNs
-before computing the square root of a positive finite value.
-
-.. doxygenfunction:: ccm::_internal::builtin::can_fold
-   :project: CCMath-internal
-
-If ``has_constexpr_sqrt<T>`` is true, ``can_fold`` checks the input and
-reference for finiteness. It also requires the reference magnitude to lie
-between twice the smallest positive normal value and half the largest
-finite value, inclusive. Only then does ``sqrt`` return ``sqrt_ct(num)``.
-For ``sqrt(-0.0)`` the magnitude check fails so the caller gets the original
-negative zero from the generic kernel.
+The constant path uses the bits of the significand and exponent in
+``constexpr`` square root. It rounds the root using the remainder and the
+configured direction. The kernel preserves the sign of a zero argument.
 
 Runtime dispatch
 ----------------
@@ -55,14 +44,21 @@ Runtime dispatch
 .. doxygenfunction:: ccm::_internal::rt::sqrt_rt
    :project: CCMath-internal
 
-At runtime the public overload goes straight to ``rt::sqrt_rt`` in
-``power/__sqrt/policy.hpp``. Its ``if constexpr`` checks
-``builtin::has_runtime_sqrt<T>``. If true, ``builtin::sqrt_rt`` in
-``power/__sqrt/builtin.hpp`` selects the builtin for the argument type.
-Otherwise the policy uses ``gen::sqrt_gen``.
+``rt::sqrt_rt`` handles domain errors. It calls ``sqrt_unchecked``, which
+selects a native square root instruction if the target and floating-point
+format support one. Otherwise it uses ``gen::sqrt_gen``. Both paths
+use CCMath's handling of the floating-point environment. Intrinsics
+for single values live in ``__internal/math/accel/scalar/``.
 
-For a regression that appears only at runtime, check which branch the
-policy selects on the failing target. A test of the
-:doc:`public overload <../functions/sqrt>` can exercise the builtin
-without reaching the generic kernel. See ``tests/src/math/power/sqrt_test.cpp``
-for constant expressions and signed zeros.
+The separate packed kernels in ``__internal/math/accel/simd/`` respect
+``CCM_CONFIG_DISABLE_RUNTIME_SIMD``. This switch leaves scalar square
+root, rounding and fused multiply-add instructions available. With
+``CCM_CONFIG_ENABLE_RUNTIME_CPU_DETECTION`` the x86 kernels share one
+immutable feature record, initialized on first use. Without that switch
+the compiler target determines instruction support.
+
+The tests in
+``tests/src/math/power/sqrt_test.cpp`` exercise the
+:doc:`public overload <../functions/sqrt>`. The independent compilation
+test in ``tests/independence/check.py`` checks for unexpected external
+mathematical symbols in the generated code.

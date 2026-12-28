@@ -51,9 +51,7 @@ TEST(CcmathBasicTests, RemainderCompileTime)
 	// remainder of a finite value by an infinity is that finite value.
 	static_assert(remainder_by_inf(3.0) == 3.0, "remainder(3, inf) must be 3");
 
-	// abs(x / y) well above 2^53 must still reduce exactly at compile time. This is the residual that
-	// slipped through before fmod's generic kernel became the exact fdlibm reduction (remainder routes
-	// through remquo, which reduces with ccm::fmod).
+	// Reducing exact significands also works when the quotient exceeds 2^53.
 	static_assert(make_remainder(1e30, 3.0) == 1.0, "remainder(1e30, 3) must be 1");
 	static_assert(make_remainder(-1e30, 3.0) == -1.0, "remainder(-1e30, 3) must be -1");
 
@@ -137,7 +135,7 @@ TEST(CcmathBasicTests, RemainderQuotientParity)
 						EXPECT_EQ(quotient % 8, sx * sy * bits);
 
 						int generic_quotient{};
-						const double generic = ccm::_internal::gen::remquo_gen(x, y, &generic_quotient);
+						const double generic = ccm::_internal::impl::remainder_kernel<true>(x, y, &generic_quotient);
 						EXPECT_EQ(generic, sx * expected);
 						EXPECT_EQ(std::signbit(generic), std::signbit(sx * expected));
 						EXPECT_EQ(generic_quotient % 8, sx * sy * bits);

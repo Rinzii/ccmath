@@ -17,10 +17,9 @@
 #pragma once
 
 #include "../../__internal/math/trig/inv_trig_impl.hpp"
+#include "../../__internal/predef/attributes/always_inline.hpp"
 #include "../../__internal/support/fp/range_result.hpp"
 #include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__asin/builtin.hpp"
-#include "__asin/policy.hpp"
 
 #include <type_traits>
 
@@ -38,28 +37,14 @@ namespace ccm
 	 * \return An angle in [-π/2, π/2] radians, or NaN for a value outside the domain.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
-	constexpr T asin(T num)
+	CCM_ALWAYS_INLINE constexpr T asin(T num)
 	{
-		if (!_internal::support::is_constant_evaluated())
-		{
-			return _internal::rt::asin_rt(num);
-		}
-
-		if (_internal::support::fp::constant_inexact_subnormal(num))
+		if (_internal::support::is_constant_evaluated() && _internal::support::fp::constant_inexact_subnormal(num))
 		{
 			return num;
 		}
 
-		const T reference = _internal::impl::asin_impl(num);
-		if constexpr (_internal::builtin::has_constexpr_asin<T>)
-		{
-			if (_internal::builtin::can_fold(reference, num))
-			{
-				return _internal::builtin::asin_ct(num);
-			}
-		}
-
-		return reference;
+		return _internal::impl::asin_impl(num);
 	}
 
 	/**

@@ -14,7 +14,9 @@
 #pragma once
 
 // ReSharper disable once CppUnusedIncludeDirective - compiler.hpp is used in the code below.
+#include "../config/arch/targets/x86.hpp"
 #include "../config/compiler.hpp"
+#include "../config/freestanding.hpp"
 #include "../config/type_support.hpp"
 #include "../math/accel/simd/word_ops.hpp"
 #ifdef CCMATH_COMPILER_CLANG
@@ -26,6 +28,7 @@
 #include "../support/endian.hpp"
 #include "../support/fenv/fenv_support.hpp"
 #include "../support/fenv/host_fenv.hpp" // IWYU pragma: keep
+#include "../support/is_constant_evaluated.hpp"
 #include "../support/math_support.hpp"
 #include "../support/type_traits.hpp"
 #include "optional.hpp"
@@ -36,7 +39,10 @@
 #include <cstdint> // IWYU pragma: keep
 #include <limits>
 #include <type_traits>
-#include <utility>
+
+#if defined(CCMATH_COMPILER_MSVC) && defined(CCM_TARGET_ARCH_X86_64) && !defined(CCM_CONFIG_FREESTANDING)
+	#include <intrin.h>
+#endif
 
 #if defined(_MSC_VER) && !defined(__clang__)
 	#include "../predef/compiler_suppression/msvc_compiler_suppression.hpp"
@@ -124,6 +130,17 @@ namespace ccm::_internal::types
 		template <typename word>
 		constexpr DoubleWide<word> mul2(word lhs, word rhs)
 		{
+#if defined(CCMATH_COMPILER_MSVC) && defined(CCM_TARGET_ARCH_X86_64) && !defined(CCM_CONFIG_FREESTANDING)
+			if constexpr (std::is_same_v<word, std::uint64_t>)
+			{
+				if (!support::is_constant_evaluated())
+				{
+					std::uint64_t upper{};
+					const auto lower = _umul128(lhs, rhs, &upper);
+					return {lower, upper};
+				}
+			}
+#endif
 			if constexpr (std::is_same_v<word, std::uint8_t>)
 			{
 				return split<std::uint16_t>(static_cast<std::uint16_t>(lhs) * static_cast<std::uint16_t>(rhs));
@@ -764,13 +781,6 @@ namespace ccm::_internal::types
 		{
 			BigInt result = *this;
 			result.sub_overflow(other); // We ignore the returned carry value here.
-			return result;
-		}
-
-		constexpr BigInt operator-(BigInt && other) const
-		{
-			BigInt result = *this;
-			result.sub_overflow(std::move(other)); // We ignore the returned carry value here.
 			return result;
 		}
 

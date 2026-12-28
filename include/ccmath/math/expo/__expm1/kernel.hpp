@@ -10,8 +10,11 @@
 
 #pragma once
 
-#include "expm1_impl.hpp"
+#include "../../../__internal/math/expo/exp_double_impl.hpp"
+#include "../../../__internal/math/expo/exp_float_impl.hpp"
+#include "../../../__internal/math/expo/extended.hpp"
 
+#include <limits>
 #include <type_traits>
 
 /// \cond CCMATH_INTERNAL
@@ -23,15 +26,19 @@ namespace ccm::_internal::gen
 	{
 		if constexpr (std::is_same_v<T, float>)
 		{
-			return _internal::expm1_float(num);
+			return _internal::impl::expm1_float_impl(num);
 		}
 		else if constexpr (std::is_same_v<T, double>)
 		{
-			return _internal::expm1_double(num);
+			return _internal::impl::expm1_double_impl(num);
+		}
+		else if constexpr (std::numeric_limits<T>::digits > std::numeric_limits<double>::digits)
+		{
+			return _internal::impl::extended::exponential<_internal::impl::extended::Exponential::minus_one>(num);
 		}
 		else
 		{
-			return _internal::expm1_long_double(num);
+			return static_cast<T>(_internal::impl::expm1_double_impl(static_cast<double>(num)));
 		}
 	}
 

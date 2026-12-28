@@ -41,7 +41,7 @@ PALETTE = {
     "gcem": ("#635a72", "#90a1ab", "grid"),
 }
 TYPES = {"f32": "float", "f64": "double", "ld": "long double"}
-FAMILIES = {"basic": "Basic operations", "power": "Powers and roots", "trig": "Trigonometry",
+FAMILIES = {"basic": "Basic operations", "power": "Powers and roots", "trig": "Trigonometry", "hyper": "Hyperbolic functions",
             "expo": "Exponentials and logarithms", "fmanip": "Floating-point operations", "nearest": "Rounding",
             "compare": "Comparisons", "misc": "Other functions", "application": "Applications"}
 MODES = ("throughput", "latency")

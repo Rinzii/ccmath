@@ -56,6 +56,6 @@
 
 /**
  * \fn long double ccm::modfl(long double x, long double * iptr)
- * Without a constexpr builtin, constant evaluation splits the value after conversion to double. This may lose precision or range on wider formats.
+ * Both parts retain the precision of the argument.
  * \see \ref ccm_modf_special_values "Special values and errors".
  */

@@ -16,11 +16,9 @@
 
 #pragma once
 
+#include "../../__internal/predef/attributes/always_inline.hpp"
 #include "../../__internal/support/cmath_result.hpp"
-#include "../../__internal/support/fp/fp_bits.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__remquo/builtin.hpp"
-#include "__remquo/kernel.hpp"
+#include "__fmod/fmod_impl.hpp"
 
 #include <type_traits>
 
@@ -40,28 +38,9 @@ namespace ccm
 	 * \return The remainder with quotient ties rounded to even or NaN for an infinite dividend or zero divisor.
 	 */
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	constexpr T remquo(T x, T y, int * quo)
+	CCM_ALWAYS_INLINE constexpr T remquo(T x, T y, int * quo)
 	{
-		if (_internal::support::is_constant_evaluated())
-		{
-			if constexpr (_internal::builtin::has_constexpr_remquo<T>)
-			{
-				using Bits = _internal::support::fp::FPBits<T>;
-				if (Bits(x).is_finite() && Bits(y).is_finite() && !Bits(y).is_zero())
-				{
-					return _internal::builtin::remquo_ct(x, y, quo);
-				}
-			}
-		}
-		else if constexpr (_internal::builtin::has_runtime_remquo<T>)
-		{
-			if (_internal::gen::use_builtin_remainder(x, y))
-			{
-				return _internal::gen::preserve_remainder_zero(_internal::builtin::remquo_rt(x, y, quo), x);
-			}
-		}
-
-		return _internal::gen::remquo_gen<T>(x, y, quo);
+		return _internal::impl::remainder_kernel<true>(x, y, quo);
 	}
 
 	/**

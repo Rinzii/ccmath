@@ -29,14 +29,7 @@ namespace ccm::_internal::gen
 		support::fp::FPBits<TTo> const to_bits(to);
 		if (from_bits.is_nan() || to_bits.is_nan())
 		{
-			if constexpr (support::fp::deterministic_math)
-			{
-				return support::fp::nan_from_inputs(from, to);
-			}
-			else
-			{
-				return from_bits.is_nan() ? from : static_cast<TFrom>(to);
-			}
+			return support::fp::nan_from_inputs(from, to);
 		}
 
 		// This evaluation will only work so long as 'Arithmetic2' is a greater than or equal to the precision of 'Arithmetic1'

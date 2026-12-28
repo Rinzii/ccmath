@@ -99,11 +99,7 @@ namespace
 
 	double PublicLgammaReference(const LgammaProbe & probe)
 	{
-#if defined(CCM_CONFIG_SYSTEM_MATH)
-		return probe.input >= 0.0 ? std::lgamma(probe.input) : probe.rounded;
-#else
-		return ccm::_internal::builtin::has_runtime_lgamma<double> && probe.input >= 0.0 ? std::lgamma(probe.input) : probe.rounded;
-#endif
+		return probe.rounded;
 	}
 } // namespace
 
@@ -167,7 +163,7 @@ TEST(CcmathMiscTests, LgammaDoubleMpfrValues)
 				const double expected{probe.rounded[index]};
 				const volatile double x{probe.input};
 				ASSERT_TRUE(ccm::test::ClearFenvExceptions());
-				ccm::test::ExpectSameFloatingAsStd(ccm::_internal::lgamma_double(x), expected);
+				ccm::test::ExpectSameFloatingAsStd(ccm::_internal::impl::lgamma_double_impl(x), expected);
 				ccm::test::ExpectSameFloatingAsStd(ccm::lgamma(x), expected);
 				EXPECT_EQ(ccm::test::CurrentFenvExceptions() & FE_OVERFLOW, 0);
 				EXPECT_EQ(std::fegetround(), mode);
@@ -182,7 +178,7 @@ TEST(CcmathMiscTests, LgammaLastFiniteInput)
 		{
 			const volatile double x = 0x1.754d9278b51a7p1014;
 			ASSERT_TRUE(ccm::test::ClearFenvExceptions());
-			const double value	 = ccm::_internal::lgamma_double(x);
+			const double value	 = ccm::_internal::impl::lgamma_double_impl(x);
 			const int exceptions = ccm::test::CurrentFenvExceptions();
 			EXPECT_GE(value, 0x1.ffffffffffffep1023);
 			EXPECT_LE(value, std::numeric_limits<double>::max());
@@ -218,12 +214,10 @@ TEST(CcmathMiscTests, LgammaGenericPoleErrors)
 
 	for (double x : {-infinity, -2.0, -1.0, -0.0, 0.0, infinity})
 	{
-		check(x, ccm::_internal::lgamma_double);
-		check(static_cast<float>(x), ccm::_internal::lgamma_float);
-#ifndef CCM_CONFIG_SYSTEM_MATH
+		check(x, ccm::_internal::impl::lgamma_double_impl);
+		check(static_cast<float>(x), ccm::_internal::impl::lgamma_float_impl);
 		check(static_cast<float>(x), ccm::lgammaf);
 		check(x, ccm::lgamma<double>);
-#endif
 	}
 }
 
@@ -232,7 +226,7 @@ TEST(CcmathMiscTests, LgammaDoubleReferenceValues)
 	for (const auto & probe : kLgammaProbes)
 	{
 		SCOPED_TRACE(probe.input);
-		ccm::test::ExpectSameFloatingAsStd(ccm::_internal::lgamma_double(probe.input), probe.rounded);
+		ccm::test::ExpectSameFloatingAsStd(ccm::_internal::impl::lgamma_double_impl(probe.input), probe.rounded);
 		ccm::test::ExpectSameFloatingAsStd(ccm::lgamma(probe.input), PublicLgammaReference(probe));
 	}
 }
@@ -247,7 +241,7 @@ TEST(CcmathMiscTests, LgammaFloatMpfrValues)
 			{
 				SCOPED_TRACE(probe.input);
 				const volatile float x = probe.input;
-				ccm::test::ExpectSameFloatingAsStd(ccm::_internal::lgamma_float(x), probe.rounded[index]);
+				ccm::test::ExpectSameFloatingAsStd(ccm::_internal::impl::lgamma_float_impl(x), probe.rounded[index]);
 				ccm::test::ExpectSameFloatingAsStd(ccm::lgamma(x), probe.rounded[index]);
 				EXPECT_EQ(std::fegetround(), mode);
 			}

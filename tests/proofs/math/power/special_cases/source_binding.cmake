@@ -2,7 +2,6 @@
 set(include_dir "${headers}/ccmath")
 include("${CMAKE_CURRENT_LIST_DIR}/../source.cmake")
 read_header(public math/power/pow.hpp)
-read_header(policy "${pow_dir}/policy.hpp")
 read_header(kernel "${pow_dir}/kernel.hpp")
 read_header(impl "${pow_dir}/pow_impl.hpp")
 read_header(fp __internal/support/fp/fp_bits.hpp)
@@ -10,15 +9,8 @@ read_header(bits __internal/support/bits.hpp)
 read_header(sign __internal/types/sign.hpp)
 
 check_operations(public "pow dispatch"
-    "if (!_internal::support::is_constant_evaluated())"
-    "return _internal::rt::pow_rt(base, exp);"
-    "reference = _internal::gen::pow_gen(base, exp);")
-check_operations(policy "pow_rt"
-    "builtin::has_runtime_pow<T>"
-    "!support::fenv::rounding_mode_is_round_to_nearest() || pow_needs_generic_kernel(base, exp)"
-    "return gen::pow_gen<T>(base, exp);"
-    "return builtin::pow_rt(base, exp);"
-    "return gen::pow_gen<T>(base, exp);")
+    "constexpr T pow(T base, T exp)"
+    "return _internal::gen::pow_gen(base, exp);")
 check_operations(kernel "pow_gen" "std::is_same_v<T, double>" "return impl::pow_impl(base, exp);")
 check_operations(impl "pow_impl" "return internal::impl::pow_impl(base, exp);")
 
@@ -34,8 +26,12 @@ check_operations(impl "negative base"
     "if (is_odd_integer(exp))" "sign = FPBits_t::sign_mask;"
     "base = base_bits.abs().get_val();")
 
-check_operations(bits countr_zero "countr_zero(T value)" "digits = std::numeric_limits<T>::digits;"
+check_operations(bits countr_zero
+        "value_bits = std::numeric_limits<T>::digits != 0 ? std::numeric_limits<T>::digits : static_cast<int>(sizeof(T) * CHAR_BIT);"
+        "countr_zero(T value)" "digits = value_bits<T>;"
         "if (value == 0)" "return digits;"
+        "digits <= 64" "if (!is_constant_evaluated())"
+        "_BitScanForward64(&index, static_cast<unsigned long long>(value));" "return static_cast<int>(index);"
         "digits <= std::numeric_limits<unsigned>::digits" "__builtin_ctz(static_cast<unsigned>(value))"
         "digits <= std::numeric_limits<unsigned long long>::digits" "__builtin_ctzll(static_cast<unsigned long long>(value))"
         "__builtin_ctzg(value, digits)" "value >>= shift;" "zero_bits |= shift;")

@@ -85,8 +85,6 @@ function(add_suite_binary mode)
 
     if (mode STREQUAL "ccmath_deterministic")
         target_compile_definitions(${target} PRIVATE CCM_CONFIG_DETERMINISTIC)
-    elseif (mode STREQUAL "ccmath_generic")
-        target_compile_definitions(${target} PRIVATE CCM_CONFIG_DISABLE_COMPARISON_BUILTINS)
     elseif (mode STREQUAL "ccmath_no_simd")
         target_compile_definitions(${target} PRIVATE CCM_CONFIG_DISABLE_RUNTIME_SIMD)
     endif ()

@@ -16,24 +16,9 @@
 
 #pragma once
 
-#include "../../__internal/predef/unlikely.hpp"
-#include "../../__internal/support/fenv/fenv_support.hpp"
-#include "../../__internal/support/fp/range_result.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "../compare/__isnan/kernel.hpp"
-#include "__log1p/builtin.hpp"
 #include "__log1p/kernel.hpp"
-#include "__log1p/log1p_impl.hpp"
-#include "__log1p/policy.hpp"
 
-#include <cerrno>
-#include <limits>
 #include <type_traits>
-
-#if defined(_MSC_VER) && !defined(__clang__)
-	#include "../../__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
-CCM_DISABLE_MSVC_WARNING(4702)
-#endif
 
 namespace ccm
 {
@@ -51,53 +36,7 @@ namespace ccm
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T log1p(T num)
 	{
-		if (num == static_cast<T>(0))
-		{
-			return _internal::log1p_zero_result(num);
-		}
-
-		if (CCM_UNLIKELY(_internal::gen::isnan_gen(num)))
-		{
-			return _internal::support::fp::deterministic_result(std::numeric_limits<T>::quiet_NaN(), num);
-		}
-
-		if (num == std::numeric_limits<T>::infinity())
-		{
-			return std::numeric_limits<T>::infinity();
-		}
-
-		if (num == static_cast<T>(-1))
-		{
-			_internal::support::fenv::set_errno_if_required(ERANGE);
-			_internal::support::fenv::raise_except_if_required(CCM_FE_DIVBYZERO);
-			return -std::numeric_limits<T>::infinity();
-		}
-
-		if (num < static_cast<T>(-1))
-		{
-			return _internal::support::fp::log_domain_error(-std::numeric_limits<T>::quiet_NaN());
-		}
-
-		if (!_internal::support::is_constant_evaluated())
-		{
-			return _internal::rt::log1p_rt(num);
-		}
-
-		if (_internal::support::fp::constant_inexact_subnormal(num))
-		{
-			return num;
-		}
-
-		const T reference = _internal::gen::log1p_gen(num);
-		if constexpr (_internal::builtin::has_constexpr_log1p<T>)
-		{
-			if (_internal::builtin::can_fold(reference, num))
-			{
-				return _internal::builtin::log1p_ct(num);
-			}
-		}
-
-		return reference;
+		return _internal::gen::log1p_gen(num);
 	}
 
 	/**

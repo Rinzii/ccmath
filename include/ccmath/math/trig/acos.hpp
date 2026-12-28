@@ -17,9 +17,7 @@
 #pragma once
 
 #include "../../__internal/math/trig/inv_trig_impl.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__acos/builtin.hpp"
-#include "__acos/policy.hpp"
+#include "../../__internal/predef/attributes/always_inline.hpp"
 
 #include <type_traits>
 
@@ -37,23 +35,9 @@ namespace ccm
 	 * \return An angle in [0, π] radians, or NaN for a value outside the domain.
 	 */
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
-	constexpr T acos(T num)
+	CCM_ALWAYS_INLINE constexpr T acos(T num)
 	{
-		if (!_internal::support::is_constant_evaluated())
-		{
-			return _internal::rt::acos_rt(num);
-		}
-
-		const T reference = _internal::impl::acos_impl(num);
-		if constexpr (_internal::builtin::has_constexpr_acos<T>)
-		{
-			if (_internal::builtin::can_fold(reference, num))
-			{
-				return _internal::builtin::acos_ct(num);
-			}
-		}
-
-		return reference;
+		return _internal::impl::acos_impl(num);
 	}
 
 	/**

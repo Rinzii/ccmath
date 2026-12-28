@@ -16,11 +16,7 @@
 
 #pragma once
 
-#include "../../__internal/support/fp/range_result.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__exp/builtin.hpp"
 #include "__exp/kernel.hpp"
-#include "__exp/policy.hpp"
 
 #include <type_traits>
 
@@ -46,26 +42,7 @@ namespace ccm
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T exp(T num)
 	{
-		if (_internal::support::fp::is_deterministic_nan(num))
-		{
-			return _internal::support::fp::nan_from_inputs(num);
-		}
-
-		if (!_internal::support::is_constant_evaluated())
-		{
-			return _internal::rt::exp_rt(num);
-		}
-
-		const T reference = _internal::gen::exp_gen(num);
-		if constexpr (_internal::builtin::has_constexpr_exp<T>)
-		{
-			if (_internal::builtin::can_fold(reference, num))
-			{
-				return _internal::builtin::exp_ct(num);
-			}
-		}
-
-		return reference;
+		return _internal::gen::exp_gen(num);
 	}
 
 	/**

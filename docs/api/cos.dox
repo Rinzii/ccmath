@@ -49,6 +49,6 @@
 
 /**
  * \fn long double ccm::cosl(long double num)
- * The generic implementation reduces the angle using the full long double significand.
+ * The reduction uses the full long double significand, including for angles outside the double exponent range.
  * \see \ref ccm_cos_special_values "Special values and errors".
  */

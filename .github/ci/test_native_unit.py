@@ -1,10 +1,40 @@
 from pathlib import Path
 import runpy
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 
 native = runpy.run_path(Path(__file__).with_name("native-unit.py"))
+
+
+class NativeModeTest(unittest.TestCase):
+    def verify_msvc(self, mode, flags="", definitions=()):
+        verify = native["verify_build"]
+        toolchain = {"language": "CXX", "compiler": {"id": "MSVC"}}
+        group = {
+            "language": "CXX", "languageStandard": {"standard": "23"},
+            "defines": [{"define": name} for name in definitions],
+            "compileCommandFragments": [{"fragment": flags}],
+        }
+
+        with patch.dict(verify.__globals__, reply=lambda *_: {"toolchains": [toolchain]}):
+            verify(None, {"compileGroups": [group]}, "MSVC", "23", mode)
+
+    def test_zc_cmath_requires_the_enabled_flag(self):
+        self.verify_msvc("zc-cmath", "/O2 /Zc:cmath")
+
+        for flags in ("", "/Zc:cmath-"):
+            with self.subTest(flags=flags), self.assertRaises(ValueError):
+                self.verify_msvc("zc-cmath", flags)
+
+    def test_generic_msvc_disables_simd_and_native_fma(self):
+        disabled = ["CCM_CONFIG_DISABLE_RUNTIME_SIMD", "CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA"]
+        self.verify_msvc("generic-msvc", definitions=disabled)
+
+        for definitions in (disabled[:1], disabled[1:], disabled + ["CCM_CONFIG_USE_RT_SIMD"]):
+            with self.subTest(definitions=definitions), self.assertRaises(ValueError):
+                self.verify_msvc("generic-msvc", definitions=definitions)
 
 
 class GoogleTestExecutionTest(unittest.TestCase):
@@ -24,8 +54,8 @@ class GoogleTestExecutionTest(unittest.TestCase):
             ET.SubElement(case, "skipped", message=f"power_test.cpp:23\n{reason}\n")
         return case
 
-    def verify(self, digits=53, mode="default", msvc=False, target="ccmath-simple-power"):
-        skips = native["allowed_power_skips"](digits, mode, msvc)
+    def verify(self, digits=53, mode="default", target="ccmath-simple-power"):
+        skips = native["allowed_power_skips"](digits, mode)
         native["verify_google_test_cases"](target, self.registered, self.execution, skips)
 
     def test_skipped_enabled_case_with_a_completed_sibling(self):
@@ -81,7 +111,6 @@ class GoogleTestExecutionTest(unittest.TestCase):
             self.verify(mode="deterministic")
         self.case("CcmathPowerTests", "PowZeroPoleRaisesDivByZero", result="skipped",
                   reason="fenv exception flags are not reliable under MSVC")
-        self.verify(msvc=True)
         with self.assertRaises(ValueError):
             self.verify()
 

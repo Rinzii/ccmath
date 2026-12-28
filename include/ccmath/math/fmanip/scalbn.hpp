@@ -16,20 +16,10 @@
 
 #pragma once
 
-#include "../../__internal/math/fmanip/ldexp_impl.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__scalbn/builtin.hpp"
-#include "__scalbn/policy.hpp"
+#include "ldexp.hpp"
 
-#include <algorithm>
 #include <climits>
 #include <type_traits>
-
-#if defined(_MSC_VER) && !defined(__clang__)
-	#include "../../__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
-
-CCM_DISABLE_MSVC_WARNING(4702) // 4702: unreachable code
-#endif
 
 namespace ccm
 {
@@ -48,21 +38,8 @@ namespace ccm
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T scalbn(T num, int exp) noexcept
 	{
-		if (!_internal::support::is_constant_evaluated())
-		{
-			return _internal::rt::scalbn_rt(num, exp);
-		}
-
-		const T reference = _internal::impl::ldexp_impl(num, exp);
-		if constexpr (_internal::builtin::has_constexpr_scalbn<T>)
-		{
-			if (_internal::builtin::can_fold(reference, num))
-			{
-				return _internal::builtin::scalbn_ct(num, exp);
-			}
-		}
-
-		return reference;
+		// All supported floating-point formats have radix two.
+		return ccm::ldexp(num, exp);
 	}
 
 	/**
@@ -75,22 +52,9 @@ namespace ccm
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T scalbn(T num, long exp) noexcept
 	{
-		if (!_internal::support::is_constant_evaluated())
-		{
-			const long bounded_exp = std::clamp(exp, static_cast<long>(INT_MIN), static_cast<long>(INT_MAX));
-			return _internal::rt::scalbn_rt(num, static_cast<int>(bounded_exp));
-		}
-
-		const T reference = _internal::impl::ldexp_impl(num, exp);
-		if constexpr (_internal::builtin::has_constexpr_scalbn<T>)
-		{
-			if (_internal::builtin::can_fold(reference, num))
-			{
-				return _internal::builtin::scalbn_ct(num, exp);
-			}
-		}
-
-		return reference;
+		// Clamping before narrowing is safe because even the largest supported exponent difference fits in int.
+		const long bounded_exp = exp < INT_MIN ? INT_MIN : exp > INT_MAX ? INT_MAX : exp;
+		return ccm::ldexp(num, static_cast<int>(bounded_exp));
 	}
 
 	/**
@@ -216,7 +180,3 @@ namespace ccm
 	 */
 
 } // namespace ccm
-
-#if defined(_MSC_VER) && !defined(__clang__)
-CCM_RESTORE_MSVC_WARNING()
-#endif

@@ -1,7 +1,7 @@
 from pathlib import Path
 import sys
 
-from registry import CCMATH_PATH_ARITIES, CPP_TYPES, FLOATS, OPERANDS, generate_kernels
+from registry import CCMATH_PATH_ARITIES, CPP_TYPES, FLOATS, OPERANDS, ROUNDING_KERNELS, generate_kernels, generic_header, generic_symbol
 from suite_inputs import primary
 
 
@@ -118,17 +118,26 @@ SCALAR_CALLS = {
     "asin": "impl::asin_impl(x)",
     "atan": "impl::atan_impl(x)",
     "atan2": "impl::atan2_impl(x, y)",
-    "ceil": "rt::detail::ceil_scalar(x)",
+    "cosh": "impl::sinh_cosh<true>(x)",
+    "erf": "impl::gaussian::evaluate<false>(x)",
+    "erfc": "impl::gaussian::evaluate<true>(x)",
     "fma": "support::fp::generic_fma(x, y, z)",
+    "frexp": "impl::frexp_impl(x, r1)",
+    "hypot3": "impl::hypot3(x, y, z)",
+    "ilogb": "impl::ilogb_impl(x)",
     "ldexp": "impl::ldexp_impl(x, y)",
     "lerp": "gen::lerp_gen(x, y, z)",
+    "modf": "impl::modf_impl(x, &r1)",
     "nearbyint": "support::fp::directional_round(x, ccm::_internal::support::fenv::get_rounding_mode())",
     "nextdown": "gen::nextafter_gen(x, -std::numeric_limits<decltype(r0)>::infinity())",
     "nexttoward": "gen::nextafter_gen(x, y)",
     "nextup": "gen::nextafter_gen(x, std::numeric_limits<decltype(r0)>::infinity())",
+    "remainder": "impl::remainder_kernel<true>(x, y)",
+    "remquo": "impl::remainder_kernel<true>(x, y, &r1)",
     "rint": "support::fp::directional_round(x, ccm::_internal::support::fenv::get_rounding_mode())",
-    "round": "support::fp::directional_round(x, ccm::_internal::support::fp::rounding_mode::eToNearestFromZero)",
     "scalbln": "impl::ldexp_impl(x, y)",
+    "scalbn": "impl::ldexp_impl(x, y)",
+    "sinh": "impl::sinh_cosh<false>(x)",
 }
 
 
@@ -148,7 +157,7 @@ def generic_call(row, long_double_bytes=8):
     if row["family"] == "application":
         expression = row["ccm"]
         for name in CCMATH_PATH_ARITIES:
-            expression = expression.replace(f"ccm::{name}(", f"ccm::_internal::gen::{name}_gen(")
+            expression = expression.replace(f"ccm::{name}(", f"{generic_symbol(name)}(")
 
         return expression
 
@@ -157,33 +166,27 @@ def generic_call(row, long_double_bytes=8):
 
     inputs = kernel_inputs(row)
     typ = inputs[0]
-    if row["family"] == "compare" or (op == "abs" and typ not in FLOATS):
+    if row["family"] == "compare" or op in ("acosh", "asinh", "atanh", "tanh") or (op == "abs" and typ not in FLOATS):
         return row["ccm"]
 
     if op in SCALAR_CALLS:
         return f"r0 = ccm::_internal::{SCALAR_CALLS[op]};"
 
-    if op == "remainder":
-        return "int quotient{};\nr0 = ccm::_internal::gen::remquo_gen(x, y, &quotient);"
-
-    if op == "hypot3":
-        if typ == "ld" and long_double_bytes > 8:
-            return "r0 = ccm::_internal::impl::hypot_extended(x, y, z);"
-
-        return "r0 = ccm::_internal::gen::hypot_gen(ccm::_internal::gen::hypot_gen(x, y), z);"
-
     if op in ("gamma", "lgamma"):
-        suffix = {"f32": "float", "f64": "double", "ld": "wide" if long_double_bytes > 8 else "double"}[typ]
-        arg = "static_cast<double>(x)" if typ == "ld" and suffix == "double" else "x"
-        return f"r0 = ccm::_internal::{op}_{suffix}({arg});"
+        if typ == "ld" and long_double_bytes > 8:
+            logarithm = "true" if op == "lgamma" else "false"
+            return f"r0 = ccm::_internal::impl::ExtendedGamma<long double>::evaluate<{logarithm}>(x);"
+
+        suffix = "float" if typ == "f32" else "double"
+        arg = "static_cast<double>(x)" if typ == "ld" else "x"
+        return f"r0 = ccm::_internal::impl::{op}_{suffix}_impl({arg});"
 
     if op in DIRECT_BASIC:
         _, name = DIRECT_BASIC[op]
         return row["ccm"].replace(row["symbol"], f"ccm::_internal::gen::{name}")
 
-    if op in CCMATH_PATH_ARITIES or op in ("ilogb", "frexp", "scalbn", "modf", "remquo", "nextafter"):
-        expression = row["ccm"].replace(row["symbol"], f"ccm::_internal::gen::{op}_gen")
-        return expression.replace("frexp_gen(x, &r1)", "frexp_gen(x, r1)")
+    if op in CCMATH_PATH_ARITIES or op in ROUNDING_KERNELS or op in ("logaddexp", "nextafter"):
+        return row["ccm"].replace(row["symbol"], generic_symbol(op))
 
     return None
 
@@ -196,7 +199,7 @@ def platform_call(row):
     if op == "nan":
         return row["ccm"].replace("ccm::", "std::")
 
-    if op in ("nextup", "nextdown") or row["symbol"] in ("ccm::min", "ccm::max"):
+    if op in ("nextup", "nextdown", "logaddexp") or row["symbol"] in ("ccm::min", "ccm::max"):
         return None
 
     if op == "abs" and row["symbol"] in ("ccm::fabs", "ccm::labs", "ccm::llabs"):
@@ -264,10 +267,9 @@ def mode_rows(rows, mode, long_double_bytes=8, simd=None):
         if call:
             headers = list(row.get("headers", []))
             op = row["oracle"]
-            if (mode == "ccmath_generic" and row["family"] not in ("application", "compare") and op not in SCALAR_CALLS
-                    and op not in ("remainder", "hypot3", "gamma", "lgamma")):
+            if mode == "ccmath_generic" and op in (*CCMATH_PATH_ARITIES, *ROUNDING_KERNELS, *DIRECT_BASIC, "logaddexp", "nan", "nextafter"):
                 folder = DIRECT_BASIC[op][0] if op in DIRECT_BASIC else op
-                headers.append(f"ccmath/math/{row['family']}/__{folder}/kernel.hpp")
+                headers.append(generic_header(row["family"], folder))
 
             kernel = dict(row, body=call.splitlines(), headers=headers, source_expression=call)
             if mode == "ccmath_generic":

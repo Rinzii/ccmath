@@ -40,7 +40,7 @@ namespace ccm
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	CCM_ALWAYS_INLINE constexpr T lerp(T a, T b, T t) noexcept
 	{
-		return _internal::gen::lerp_gen<T, _internal::gen::lerp_fma<T>>(a, b, t);
+		return _internal::gen::lerp_gen<T, _internal::support::fp::dispatch_fma<T>>(a, b, t);
 	}
 
 	/**
@@ -74,7 +74,7 @@ namespace ccm
 				return last;
 			}
 
-			return _internal::gen::lerp_fma(weight, last - first, first);
+			return _internal::support::fp::dispatch_fma(weight, last - first, first);
 		}
 
 		return lerp(first, last, weight);

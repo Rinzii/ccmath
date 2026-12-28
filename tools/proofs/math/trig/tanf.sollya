@@ -1,0 +1,18 @@
+// The series for sinc and cosine avoid dividing by zero at the origin.
+prec=256!;
+display=hexadecimal!;
+r=[2^(-50);0.785399^2];
+f=sqrt(x)/tan(sqrt(x));
+s=1;c=1;cs=1;cc=1;
+for j from 1 to 14 do {
+    cs=-cs/(2*j*(2*j+1));
+    cc=-cc/((2*j-1)*2*j);
+    s=s+cs*x^j;
+    c=c+cc*x^j;
+};
+for n in [|6,7,8,9|] do {
+    p=fpminimax(f,[|1,...,n|],[|D...|],r,absolute,floating,1);
+    for j from 1 to n do print("COT",n,coeff(p,j));
+    print("error norm",n, (infnorm(p*s-c,[0;sup(r)]) + 2^(-105))/0.8);
+};
+quit;

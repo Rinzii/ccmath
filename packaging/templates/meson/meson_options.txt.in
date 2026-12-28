@@ -5,3 +5,6 @@ option('[[ option.inverse or option.name ]]',
        description : '[[ (option.inverse_help or option.help) | replace("'", "\\'") ]]',
 )
 {% endfor %}
+
+option('simd_prefer', type : 'combo', choices : ['avx2', 'sse2'], value : 'avx2',
+       description : 'x86 target when building without runtime CPU detection')

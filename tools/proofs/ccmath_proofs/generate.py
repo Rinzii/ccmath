@@ -14,6 +14,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from ._prover import run_prover
 from .gappa import gappa_certificate
 from .native_template import compile_template
 
@@ -53,7 +54,7 @@ def generate(source, output, bindings):
         temp.parent.mkdir(parents=True, exist_ok=True)
         if lean:
             temp.write_bytes(text.encode("utf-8"))
-            checked = subprocess.run(
+            checked = run_prover(
                 [
                     "lean",
                     "-DwarningAsError=true",
@@ -64,8 +65,6 @@ def generate(source, output, bindings):
                 ],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
-                encoding="utf-8",
-                check=False,
             )
 
             if checked.returncode:
