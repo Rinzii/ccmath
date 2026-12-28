@@ -79,7 +79,7 @@ jobs:
 
       - name: Install Bencher CLI
         if: github.event_name == 'push' && env.PAIRED_REGRESSIONS == 'true' && vars.BENCHER_PROJECT != ''
-        uses: bencherdev/bencher@84810886803c29ed27b62832b4846f1f3a09fcdd
+        uses: bencherdev/bencher@b17f70b15606e3ff45fc2b7b6b31cb7aa92289c5
 
       - name: Track paired regressions on main
         if: github.event_name == 'push' && env.PAIRED_REGRESSIONS == 'true' && vars.BENCHER_PROJECT != ''
