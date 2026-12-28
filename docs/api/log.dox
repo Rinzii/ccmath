@@ -55,6 +55,6 @@
 
 /**
  * \fn long double ccm::logl(long double num)
- * The generic implementation separates the significand and exponent in the original long double format.
+ * For extended formats the kernel normalizes the original significand and exponent, including subnormal inputs.
  * \see \ref ccm_log_special_values "Special values and errors".
  */

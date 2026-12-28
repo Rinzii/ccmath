@@ -147,12 +147,12 @@ void CheckSqrtDomain()
 		const int error = errno;
 		const int flags = ccm::test::CurrentFenvExceptions();
 		ccm::test::ExpectFpEq<T>(root, invalid ? Limits::quiet_NaN() : x);
-		if constexpr (ccm::_internal::rt::has_simd_sqrt<T>)
+		if constexpr (ccm::_internal::rt::has_native_sqrt<T>)
 		{
 			using namespace ccm::_internal::support::fenv;
 			constexpr bool reports_errno = (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrno)) != 0;
 			EXPECT_EQ(error, invalid && reports_errno ? EDOM : 0);
-			EXPECT_EQ(flags & FE_INVALID, invalid ? FE_INVALID : 0);
+			EXPECT_EQ(flags & FE_INVALID, invalid && ccm::test::ReportsFenvExceptions() ? FE_INVALID : 0);
 		}
 	}
 	errno = saved_errno;

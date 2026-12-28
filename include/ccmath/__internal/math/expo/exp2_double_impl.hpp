@@ -95,7 +95,7 @@ namespace ccm::_internal
 			{
 				if (bits.is_nan())
 				{
-					return sp::fp::FPBits<double>::quiet_nan().get_val();
+					return sp::fp::nan_from_inputs(x);
 				}
 
 				if (bits.is_finite() && x >= 1024.0)
@@ -134,7 +134,7 @@ namespace ccm::_internal
 
 					if (!bits.is_finite())
 					{
-						return x + 1.0;
+						return bits.is_nan() ? sp::fp::nan_from_inputs(x) : x;
 					}
 
 					// Handle overflow
@@ -183,11 +183,6 @@ namespace ccm::_internal
 			return scale + scale * tmp;
 		}
 	} // namespace impl
-
-	constexpr double exp2_double(double num)
-	{
-		return impl::exp2_double_impl(num);
-	}
 
 } // namespace ccm::_internal
 

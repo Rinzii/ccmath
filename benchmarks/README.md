@@ -8,7 +8,8 @@ The [previous reports](https://github.com/Rinzii/ccmath/tree/426d80ae65a67e6b65a
 
 Each build uses the same ordered input bytes for a given function, type and workload.
 We compile the [default public API](../include/ccmath), generic kernels, [deterministic mode](../docs/DETERMINISTIC.rst) and C++ standard library calls in separate executables.
-The generic build calls the internal math kernels and disables comparison builtins. For inline operations with one implementation, such as integer absolute value, all three modes use that implementation.
+The generic build calls the internal math kernels.
+For inline operations with one implementation, such as integer absolute value, all three modes use that implementation.
 The default API and the standard library use direct calls in the same loop with the same optimization flags. The compiler can inline, vectorize or emit a library call for either one.
 The default executable also measures third-party libraries. For C libraries loaded by symbol, the exact same loop calls either a library function or the default CCMath function through a pointer. We measure both paths and subtract no overhead.
 The C++ calls section lists the standard library header version, input types and source expressions. For example, the standard library counterpart to ccm::gamma is std::tgamma.

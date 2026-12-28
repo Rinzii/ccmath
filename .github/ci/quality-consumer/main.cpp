@@ -15,5 +15,13 @@ static_assert(ccm::fabs(-1.0) == 1.0);
 int main()
 {
 	constexpr auto value = ccm::sin(0.5);
+#ifdef CCM_CONFIG_DETERMINISTIC
+	// If the compiler contracts x * y + z, both expressions give us -2^-60.
+	volatile double x = 1.0 + 0x1p-30;
+	volatile double y = 1.0 - 0x1p-30;
+	volatile double z = -1.0;
+	if (x * y + z != 0 || ccm::fma(x, y, z) != -0x1p-60)
+		return 2;
+#endif
 	return value > 0.0 ? 0 : 1;
 }

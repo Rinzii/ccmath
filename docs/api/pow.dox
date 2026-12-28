@@ -31,7 +31,7 @@
  * \par Error handling
  * A finite negative base and a finite noninteger exponent give NaN. Use ccm::cbrt for the real cube root of a negative number. At runtime, a domain error can set errno to EDOM and raise FE_INVALID.
  *
- * A zero base with a finite negative exponent is a pole and can raise FE_DIVBYZERO. The generic double implementation sets errno to EDOM for this pole when errno reporting is enabled. Runtime builtins follow the platform's error handling. A zero base with a negative infinite exponent gives positive infinity and may also raise FE_DIVBYZERO.
+ * A zero base with a finite negative exponent is a pole and can raise FE_DIVBYZERO. The generic double implementation sets errno to EDOM for this pole when errno reporting is enabled. A zero base with a negative infinite exponent gives positive infinity and may also raise FE_DIVBYZERO.
  *
  * On overflow the result can be signed infinity or the largest finite value of the same sign, depending on rounding. Underflow can produce a subnormal or signed zero. Range errors may set errno to ERANGE and raise FE_OVERFLOW or FE_UNDERFLOW. Error reporting depends on the platform and build settings. Constant evaluation does not set runtime errno or exception flags.
  *

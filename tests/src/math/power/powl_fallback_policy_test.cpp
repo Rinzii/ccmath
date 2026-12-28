@@ -18,6 +18,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <limits>
 
 namespace
 {
@@ -98,6 +99,16 @@ TEST(PowlFallbackPolicy, Ld80GeneralRealExponentUsesNativeKernel)
 #if defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
 TEST(PowlFallbackPolicy, Ld128UsesNativePrecision)
 {
+	constexpr long double adjacent = 0x1.0000000000000000000000000001p0L;
+	static_assert(ccm::_internal::gen::pow_gen(adjacent, 1.0L) == adjacent);
+	static_assert(ccm::_internal::gen::pow_gen(2.0L, -16494.0L) == std::numeric_limits<long double>::denorm_min());
+	EXPECT_EQ(ccm::_internal::gen::pow_gen(0x1p-10000L, -1.0L), 0x1p10000L);
+	EXPECT_EQ(ccm::_internal::gen::pow_gen(-1.0L, 0x1.0000000000000000000000000001p112L), -1.0L);
+	EXPECT_EQ(ccm::_internal::gen::pow_gen(81.0L, 0.25L), 3.0L);
+
+	ExpectPath(1.5L, 1.25L, PowlImplementationPath::Ld128Native);
+	ExpectPath(2.0L, 3.0L, PowlImplementationPath::Ld128Native);
+	EXPECT_EQ(ccm::_internal::gen::pow_gen(2.0L, 3.0L), 8.0L);
 	ExpectPath(2.0L, 0.5L, PowlImplementationPath::Ld128Native);
 	EXPECT_TRUE(powl_path_is_native_phase1(PowlImplementationPath::Ld128Native));
 	EXPECT_FALSE(powl_path_is_reduced_precision(PowlImplementationPath::Ld128Native));

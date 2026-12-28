@@ -46,7 +46,7 @@ struct Pair
 };
 
 static_assert(sizeof(Pair) == 16 && std::endian::native == std::endian::little);
-static_assert(ccm::_internal::builtin::target_cpu_has_fma);
+static_assert(ccm::_internal::rt::has_native_fma<double>);
 
 template <typename Kernel>
 static Runners<Kernel> implementations(const char * operation, Kernel generic)

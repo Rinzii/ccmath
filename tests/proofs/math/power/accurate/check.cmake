@@ -26,6 +26,11 @@ check_operations(pow "second logarithm reduction"
     "log2_r2_dd{lr2.lo, lr2.hi}"
     "hi_dd = types::exact_add(e_x, lr.hi);")
 
+check_operations(pow "subnormal unit encoding"
+    "units = static_cast<std::int64_t>(hi + lo);"
+    "magnitude = support::bit_cast<double>(static_cast<std::uint64_t>(units));"
+    "return neg ? -magnitude : magnitude;")
+
 check_operations(pow "exponential reconstruction"
     "rr = quick_mult(exp2_hm, pp);"
     "round_pair({rr.hi, rr.lo - error}) != pow_kernel_detail::round_pair({rr.hi, rr.lo + error})"

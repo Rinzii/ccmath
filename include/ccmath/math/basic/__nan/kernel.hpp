@@ -12,9 +12,7 @@
 
 #include "../../../__internal/support/fp/fp_bits.hpp"
 #include "../../../__internal/support/helpers/digit_to_int.hpp"
-#include "../../../__internal/support/is_constant_evaluated.hpp"
 #include "../../../__internal/types/sign.hpp"
-#include "builtin.hpp"
 
 #include <limits>
 #include <type_traits>
@@ -29,25 +27,7 @@ namespace ccm::_internal::gen
 #ifdef CCM_CONFIG_DETERMINISTIC
 		return support::fp::FPBits<T>::quiet_nan().get_val();
 #else
-		if (support::is_constant_evaluated())
-		{
-			if constexpr (builtin::has_constexpr_nan<T>)
-			{
-				return builtin::nan_ct<T>();
-			}
-			else
-			{
-				return std::numeric_limits<T>::quiet_NaN();
-			}
-		}
-		else if constexpr (builtin::has_runtime_nan<T>)
-		{
-			return builtin::nan_rt<T>();
-		}
-		else
-		{
-			return std::numeric_limits<T>::quiet_NaN();
-		}
+		return std::numeric_limits<T>::quiet_NaN();
 #endif
 	}
 

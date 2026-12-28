@@ -18,8 +18,6 @@
 
 #include "../../__internal/support/is_constant_evaluated.hpp"
 #include "__nextafter/kernel.hpp"
-#include "__nexttoward/builtin.hpp"
-#include "__nexttoward/policy.hpp"
 
 #include <type_traits>
 
@@ -42,19 +40,10 @@ namespace ccm
 	{
 		if (!_internal::support::is_constant_evaluated())
 		{
-			return _internal::rt::nexttoward_rt(from, to);
+			return _internal::gen::nextafter_gen(from, to);
 		}
 
-		const T reference = _internal::gen::nextafter_with_errno(from, to);
-		if constexpr (_internal::builtin::has_constexpr_nexttoward<T>)
-		{
-			if (_internal::builtin::can_fold(reference, from, to))
-			{
-				return _internal::builtin::nexttoward_ct(from, to);
-			}
-		}
-
-		return reference;
+		return _internal::gen::nextafter_with_errno(from, to);
 	}
 
 	/**

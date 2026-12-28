@@ -21,3 +21,15 @@ End the file name with _test.cpp.
 If you're adding a test family or your tests need special compiler settings, register them in [unit/CMakeLists.txt](unit/CMakeLists.txt).
 
 For comparisons against an independent reference or more expensive conformance checks, use the [rigorous tests](rigorous/README.md).
+
+## Checking for calls to system math functions
+
+The [dependency check](independence/check.py) compiles the public headers without the system math headers.
+It also checks the object files and executables for calls the compiler might have added.
+Calls to access errno or the floating-point environment are allowed.
+
+```sh
+python3 tests/independence/check.py --headers --profile default freestanding deterministic
+```
+
+Use --object-only when cross-compiling. On Linux and Windows, add --minimal-link to also check the freestanding build without the usual runtime libraries.

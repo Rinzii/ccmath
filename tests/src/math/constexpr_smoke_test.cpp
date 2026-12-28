@@ -189,10 +189,6 @@ TEST(CcmathMathConstexprSmokeTest, DomainAndSpecialInputs)
 
 TEST(CcmathMathConstexprSmokeTest, SincosInfinityAndNanPayload)
 {
-	// Runtime companion to the sin/cos infinity static_asserts above, exercising the generic
-	// kernel directly (the runtime dispatch otherwise routes through __builtin sin/cos). An
-	// infinity is a domain error: the result is a NaN, FE_INVALID is raised, and errno is EDOM.
-	// A quiet-NaN input must pass through unchanged so its sign and payload survive.
 	const double inf  = std::numeric_limits<double>::infinity();
 	const float inf_f = std::numeric_limits<float>::infinity();
 

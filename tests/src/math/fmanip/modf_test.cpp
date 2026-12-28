@@ -10,7 +10,7 @@
 
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/ccmath.hpp"
-#include "ccmath/math/fmanip/__modf/kernel.hpp"
+#include "ccmath/math/fmanip/__modf/modf_impl.hpp"
 #include "utils/fenv_fixture.hpp"
 #include "utils/fp_matcher.hpp"
 #include "utils/std_compare.hpp"
@@ -49,7 +49,7 @@ void CheckModfRuntime()
 
 	const T signaling_nan = ccm::test::runtime_signaling_nan<T>();
 	ASSERT_TRUE(ccm::_internal::support::fp::FPBits<T>{signaling_nan}.is_signaling_nan());
-	check(signaling_nan, Limits::quiet_NaN(), Limits::quiet_NaN(), FE_INVALID);
+	check(signaling_nan, Limits::quiet_NaN(), Limits::quiet_NaN(), ccm::test::ReportsFenvExceptions() ? FE_INVALID : 0);
 }
 
 TEST(CcmathFmanipTests, ModfPreservesSignsAndExceptions)
@@ -82,7 +82,7 @@ TEST(CcmathFmanipTests, ModfGenericKeepsNativePrecision)
 {
 	constexpr auto fraction = std::numeric_limits<long double>::epsilon();
 	long double whole{};
-	const auto part = ccm::_internal::gen::modf_gen(1.0L + fraction, &whole);
+	const auto part = ccm::_internal::impl::modf_impl(1.0L + fraction, &whole);
 	EXPECT_EQ(whole, 1.0L);
 	EXPECT_EQ(part, fraction);
 }

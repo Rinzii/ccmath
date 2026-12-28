@@ -11,14 +11,26 @@ The guarantee covers return values and output parameters. It excludes
 ``errno``, floating-point exception flags, and comparisons across different
 ``long double`` formats. Reproducibility does not guarantee correct rounding.
 
+The ``long double`` overloads of ``pow`` and ``expm1`` retain the precision
+of x87 binary80 and IEEE binary128 in deterministic mode. On platforms where
+``long double`` has the same format as ``double``, they use the binary64 kernels.
+
 Build options
 -------------
 
 Configure CMake with ``-DCCMATH_ENABLE_DETERMINISTIC=ON``. For direct header
 use, define ``CCM_CONFIG_DETERMINISTIC`` in every translation unit and disable
-implicit multiply-add contraction (``-ffp-contract=off`` on GCC and Clang).
+implicit multiply-add contraction (``-ffp-contract=off`` on GCC and Clang,
+``/clang:-ffp-contract=off`` on clang-cl).
 Keep fast math off and subnormals enabled. CCMath bypasses runtime SIMD
-and platform-dependent builtins in this mode.
+and uses software fused operations in this mode.
+
+On 32-bit x86, select scalar SSE2 arithmetic for binary32 and binary64.
+MSVC uses this by default. With GCC, specify ``-msse2 -mfpmath=sse``.
+The x87 register stack can retain wider results between operations, round
+twice on stores and quiet signaling NaNs on loads. Disabling contraction
+alone cannot prevent these differences. This does not change the use
+of the x87 format for a wider ``long double``.
 
 Constant evaluation defaults to round to nearest, ties to even. The CMake
 option alone does not enable dynamic rounding. If you use directed rounding

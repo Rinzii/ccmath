@@ -45,7 +45,7 @@ WORKLOADS = {
 }
 PRECISIONS = {"f32": "binary32", "f64": "binary64", "ld": "long double"}
 FAMILIES = {"basic": "Basic arithmetic", "compare": "Classification & comparison", "expo": "Exponentials & logarithms",
-            "fmanip": "Floating-point manipulation", "misc": "Gamma & interpolation",
+            "fmanip": "Floating-point manipulation", "hyper": "Hyperbolic functions", "misc": "Other functions",
             "nearest": "Rounding", "power": "Powers & roots", "trig": "Trigonometry"}
 
 BLUE = "#0072B2"

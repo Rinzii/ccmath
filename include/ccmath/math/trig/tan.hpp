@@ -16,11 +16,7 @@
 
 #pragma once
 
-#include "../../__internal/support/fenv/rounding_mode.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__tan/builtin.hpp"
 #include "__tan/kernel.hpp"
-#include "__tan/policy.hpp"
 
 #include <type_traits>
 
@@ -40,21 +36,7 @@ namespace ccm
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T tan(T num)
 	{
-		if (!_internal::support::is_constant_evaluated())
-		{
-			return _internal::rt::tan_rt(num);
-		}
-
-		const T reference = _internal::gen::tan_gen(num);
-		if constexpr (_internal::builtin::has_constexpr_tan<T> && _internal::support::fenv::constant_eval_rounding_mode() == CCM_FE_TONEAREST)
-		{
-			if (_internal::builtin::can_fold(reference, num))
-			{
-				return _internal::builtin::tan_ct(num);
-			}
-		}
-
-		return reference;
+		return _internal::gen::tan_gen(num);
 	}
 
 	/**

@@ -3,8 +3,9 @@
 """Read exact dyadic endpoints from named Gappa interval queries."""
 
 import re
-import subprocess
 from fractions import Fraction
+
+from ._prover import run_prover
 
 _DYADIC = r"(-?\d+(?:b[+-]?\d+)?)"
 _NOTE = r"(?: \{[^}]*\})?"
@@ -17,9 +18,7 @@ def _endpoint(token):
 
 
 def query_intervals(goal, names):
-    proc = subprocess.run(
-        ["gappa"], input=goal, capture_output=True, text=True, check=False
-    )
+    proc = run_prover(["gappa"], input=goal, capture_output=True)
 
     if proc.returncode:
         raise ValueError(proc.stderr.strip() or f"Gappa exited with {proc.returncode}")

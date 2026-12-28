@@ -3,6 +3,16 @@ option('enable_runtime_simd',
        value : true,
        description : 'Enable runtime SIMD',
 )
+option('enable_runtime_cpu_detection',
+       type : 'boolean',
+       value : false,
+       description : 'Detect and cache x86 CPU and OS features once at runtime',
+)
+option('disable_runtime_builtin_fma',
+       type : 'boolean',
+       value : false,
+       description : 'Disable native fused multiply-add instructions',
+)
 option('disable_inline_asm',
        type : 'boolean',
        value : false,
@@ -38,11 +48,6 @@ option('disable_reduced_precision_powl',
        value : false,
        description : 'Disable the double fallback for powl',
 )
-option('disable_system_math',
-       type : 'boolean',
-       value : false,
-       description : 'Disable MSVC system math',
-)
 option('enable_nonstandard_extensions',
        type : 'boolean',
        value : false,
@@ -58,3 +63,6 @@ option('deterministic',
        value : false,
        description : 'Use deterministic math kernels',
 )
+
+option('simd_prefer', type : 'combo', choices : ['avx2', 'sse2'], value : 'avx2',
+       description : 'x86 target when building without runtime CPU detection')

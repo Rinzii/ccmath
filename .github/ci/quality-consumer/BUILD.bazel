@@ -12,5 +12,11 @@ cc_test(
     name = "direct",
     size = "small",
     srcs = ["main.cpp"],
+    cxxopts = select({
+        "@ccmath//:deterministic_msvc": [],
+        "@ccmath//:deterministic_clang_cl": ["/clang:-ffp-contract=off"],
+        "@ccmath//:deterministic": ["-ffp-contract=off"],
+        "//conditions:default": [],
+    }),
     deps = ["@ccmath"],
 )

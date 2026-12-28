@@ -39,7 +39,7 @@ namespace ccm::test::oracle
 			out << "    \"compiler\": \"" << json_escape(event.compiler) << "\",\n";
 			out << "    \"platform\": \"" << json_escape(event.platform) << "\",\n";
 			out << "    \"fma_enabled\": \"" << json_escape(event.fma_enabled) << "\",\n";
-			out << "    \"builtin_available\": \"" << json_escape(event.builtin_available) << "\",\n";
+			out << "    \"implementation\": \"" << json_escape(event.implementation) << "\",\n";
 			out << "    \"configuration_name\": \"" << json_escape(event.configuration_name) << "\",\n";
 			out << "    \"optimization_mode\": \"" << json_escape(event.optimization_mode) << "\",\n";
 			out << "    \"seed\": " << event.seed << ",\n";

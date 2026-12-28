@@ -90,10 +90,10 @@ namespace
 
 		void gamma(long double x)
 		{
-			unary("tgamma", x, ccm::_internal::gamma_wide(x), mpfr_gamma);
+			unary("tgamma", x, ccm::tgammal(x), mpfr_gamma);
 			oracle::mpfr_set_scalar(scratch.in[0], x);
 			int sign{};
-			check("lgamma", ccm::_internal::lgamma_wide(x), mpfr_lgamma(scratch.out, &sign, scratch.in[0], MPFR_RNDN), x);
+			check("lgamma", ccm::lgammal(x), mpfr_lgamma(scratch.out, &sign, scratch.in[0], MPFR_RNDN), x);
 		}
 	};
 } // namespace

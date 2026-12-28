@@ -3,11 +3,11 @@
 #include "../../../__internal/predef/attributes/always_inline.hpp"
 #include "../../../__internal/support/fp/fma.hpp"
 #include "../../../__internal/support/fp/range_result.hpp"
+#include "../../../__internal/support/is_constant_evaluated.hpp"
 #include "../../../__internal/support/math_support.hpp"
 #include "../../../__internal/types/dyadic_float.hpp"
 #include "../../compare/__isnan/kernel.hpp"
 
-#include <array>
 #include <cstddef>
 #include <limits>
 #include <type_traits>
@@ -15,33 +15,15 @@
 namespace ccm::_internal::gen
 {
 	template <typename T>
-	[[nodiscard]] CCM_ALWAYS_INLINE constexpr T lerp_fma(T weight, T delta, T base) noexcept
-	{
-		if constexpr (builtin::runtime_builtin_fma_enabled && builtin::has_runtime_fma<T> && builtin::runtime_builtin_fma_long_double_supported<T> &&
-					  !support::fp::deterministic_math)
-		{
-			if (!support::is_constant_evaluated())
-			{
-				const T fused = builtin::fma_rt(weight, delta, base);
-				if (builtin::runtime_builtin_fma_trusted<T> || !support::fp::FPBits<T>{fused}.is_subnormal())
-				{
-					return fused;
-				}
-			}
-		}
-
-		return support::fp::dispatch_fma(weight, delta, base);
-	}
-
-	template <typename T>
 	[[nodiscard]] constexpr T lerp_overflow(T a, T b, T t) noexcept
 	{
 		using Bits				 = support::fp::FPBits<T>;
 		constexpr int precision	 = ((2 * std::numeric_limits<T>::digits + 4 + 63) / 64) * 64;
 		using Wide				 = types::DyadicFloat<precision>;
+		const auto start		 = Wide{a};
 		const auto first_product = quick_mul(Wide{t}, Wide{-a});
 		const auto last_product	 = quick_mul(Wide{t}, Wide{b});
-		const auto interpolated	 = quick_add(quick_add(first_product, last_product), Wide{a});
+		const auto interpolated	 = quick_add(quick_add(first_product, last_product), start);
 		const T candidate		 = interpolated.template generic_as<T, false>();
 		int mode				 = support::fenv::get_rounding_mode();
 		const bool nearest		 = mode == CCM_FE_TONEAREST;
@@ -54,10 +36,13 @@ namespace ccm::_internal::gen
 		const T rounded			= Bits{candidate}.is_inf() ? Bits::max_normal(sign).get_val() : candidate;
 		constexpr T half_binade = std::numeric_limits<T>::max() / (2 - std::numeric_limits<T>::epsilon());
 		const T boundary		= nearest ? (sign.is_neg() ? -half_binade : half_binade) : rounded;
-		std::array<Wide, 5> terms{Wide{a}, first_product, last_product, Wide{-boundary}, nearest ? Wide{-rounded / 2} : Wide{}};
-		for (std::size_t i = 1; i < terms.size(); ++i)
+
+		const Wide neg_boundary{-boundary};
+		const Wide neg_half_rounded{nearest ? -rounded / 2 : T{}};
+		const Wide * terms[]{&start, &first_product, &last_product, &neg_boundary, &neg_half_rounded};
+		for (std::size_t i = 1; i < std::extent_v<decltype(terms)>; ++i)
 		{
-			for (std::size_t j = i; j > 0 && terms[j].get_unbiased_exponent() > terms[j - 1].get_unbiased_exponent(); --j)
+			for (std::size_t j = i; j > 0 && terms[j]->get_unbiased_exponent() > terms[j - 1]->get_unbiased_exponent(); --j)
 			{
 				const auto smaller = terms[j - 1];
 				terms[j - 1]	   = terms[j];
@@ -66,19 +51,19 @@ namespace ccm::_internal::gen
 		}
 
 		Wide distance{};
-		for (const auto & term : terms)
+		for (const auto * term : terms)
 		{
-			if (term.mantissa.is_zero())
+			if (term->mantissa.is_zero())
 			{
 				continue;
 			}
 
-			if (!distance.mantissa.is_zero() && distance.get_unbiased_exponent() >= term.get_unbiased_exponent() + 3)
+			if (!distance.mantissa.is_zero() && distance.get_unbiased_exponent() >= term->get_unbiased_exponent() + 3)
 			{
 				break;
 			}
 
-			distance = quick_add(distance, term);
+			distance = quick_add(distance, *term);
 		}
 
 		if (nearest)
@@ -183,7 +168,7 @@ namespace ccm::_internal::gen
 					}
 				}
 
-				if (scale)
+				if (scale && (!support::is_constant_evaluated() || Bits{x}.abs().uintval() <= half_max))
 				{
 					x *= 2;
 				}

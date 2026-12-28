@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "ccmath/__internal/math/accel/scalar.hpp"
 #include "ccmath/__internal/math/accel/simd.hpp"
 #include "ccmath/__internal/support/bits.hpp"
 #include "ccmath/__internal/support/fp/cast.hpp"
@@ -165,6 +166,29 @@ TEST(CcmathInternalSupportTests, BitCountsRespectWordWidth)
 	static_assert(support::rotl(high, 1) == 1);
 	static_assert(support::rotr(__uint128_t{1}, 1) == high);
 #endif
+}
+
+TEST(CcmathInternalSupportTests, RuntimeBitScansRespectWordWidth)
+{
+	namespace support = ccm::_internal::support;
+	const auto check  = [](auto zero)
+	{
+		using Word			= decltype(zero);
+		constexpr int width = std::numeric_limits<Word>::digits;
+		volatile Word word	= zero;
+		EXPECT_EQ(support::countl_zero(word), width);
+		EXPECT_EQ(support::countr_zero(word), width);
+		for (int i = 0; i < width; ++i)
+		{
+			word = static_cast<Word>(Word{1} << i);
+			EXPECT_EQ(support::countl_zero(word), width - 1 - i);
+			EXPECT_EQ(support::countr_zero(word), i);
+		}
+	};
+	check(std::uint8_t{});
+	check(std::uint16_t{});
+	check(std::uint32_t{});
+	check(std::uint64_t{});
 }
 
 TEST(CcmathInternalSupportTests, FloatingPointConversionsAndArithmetic)
@@ -492,20 +516,28 @@ TEST(CcmathInternalSupportTests, FPBitsRespectX87IntegerBit)
 
 TEST(CcmathInternalSupportTests, FloatMultiplyAddAtMidpoints)
 {
-	using Fma		  = ccm::_internal::support::multiply_add_builtin<float, false>;
+	using ccm::_internal::support::fused_multiply_add;
 	constexpr float x = 1.0F + 0x1p-12F;
-	static_assert(Fma::call(x, x, 0x1p-53F) == 0x1.002002p0F);
-	static_assert(Fma::call(x, x, -0x1p-53F) == 0x1.002p0F);
-	static_assert(Fma::call(-x, x, -0x1p-53F) == -0x1.002002p0F);
-	static_assert(Fma::call(x, x, 0.0F) == 0x1.002p0F);
-	static_assert(Fma::call(0x1p-126F, 0.5F, 0.0F) == 0x1p-127F);
-	static_assert(Fma::call(1.0F, 2.0F, -2.0F) == 0.0F);
+	static_assert(fused_multiply_add(x, x, 0x1p-53F) == 0x1.002002p0F);
+	static_assert(fused_multiply_add(x, x, -0x1p-53F) == 0x1.002p0F);
+	static_assert(fused_multiply_add(-x, x, -0x1p-53F) == -0x1.002002p0F);
+	static_assert(fused_multiply_add(x, x, 0.0F) == 0x1.002p0F);
+	static_assert(fused_multiply_add(0x1p-126F, 0.5F, 0.0F) == 0x1p-127F);
+	static_assert(fused_multiply_add(1.0F, 2.0F, -2.0F) == 0.0F);
 	SUCCEED();
 }
 
 TEST(CcmathInternalSupportTests, PolynomialAndSelectionAcrossLanes)
 {
 	namespace simd = ccm::_internal::simd;
+#ifdef CCM_CONFIG_DISABLE_RUNTIME_SIMD
+	static_assert(simd::NativePack<float>::lanes == 1);
+	static_assert(simd::NativePack<double>::lanes == 1);
+#endif
+#if defined(CCMATH_HAS_SCALAR_SSE2) || defined(CCMATH_HAS_SCALAR_NEON64)
+	static_assert(ccm::_internal::rt::ScalarMath<float>::available);
+	static_assert(ccm::_internal::rt::ScalarMath<double>::available);
+#endif
 	check_math_pack<simd::Pack<simd::Scalar<float>>>();
 	check_math_pack<simd::Pack<simd::Scalar<double>>>();
 	check_math_pack<simd::NativePack<float>>();
@@ -528,7 +560,7 @@ TEST(CcmathInternalSupportTests, PolynomialHornerOrder)
 	SUCCEED();
 }
 
-#ifdef CCMATH_TARGET_CPU_HAS_FMA
+#ifdef CCMATH_USE_FUSED_MULTIPLY_ADD
 TEST(CcmathInternalSupportTests, MultiplyAddPreservesProductResidual)
 {
 	volatile double x = 1.0 + 0x1p-27;

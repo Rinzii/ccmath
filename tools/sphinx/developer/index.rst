@@ -10,7 +10,7 @@ Source layout
 
 Start with the overload in ``include/ccmath/math/``. For example,
 ``power/sqrt.hpp`` handles the argument type and chooses how to evaluate
-the square root. Its builtin checks, runtime policy, and generic algorithm
+the square root. Its runtime policy and generic algorithm
 live beside it in ``power/__sqrt/``.
 
 Look under ``include/ccmath/__internal/`` for code shared across functions.

@@ -32,13 +32,14 @@ namespace ccm::_internal
 
 		double shift_scaled{0x1.8p+52 / shifted_table_bits};
 
+		// Sollya fit on [-1/32, 1/32]. See tools/proofs/math/expo/exp2f.sollya.
 		double poly[poly_order] = {
-			0x1.62e42fefa39efp-1,
-			0x1.ebfbdff82c58fp-3,
-			0x1.c6b08d704a0c0p-5,
-			0x1.3b2ab6fba4e77p-7,
-			0x1.5d87fe78a6731p-10,
-			0x1.430912f86c787p-13,
+			0x1.62e42fefa39fdp-1,
+			0x1.ebfbdff82c59dp-3,
+			0x1.c6b08d6e8cd18p-5,
+			0x1.3b2ab6fa93ff8p-7,
+			0x1.5d89bd5ecbccp-10,
+			0x1.430a9bf3962cdp-13,
 		};
 
 		// tab[i] = uint(2^(i/N)) - (i << 52-BITS) // N = (1 << BITS)

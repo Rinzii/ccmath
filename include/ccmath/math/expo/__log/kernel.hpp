@@ -10,9 +10,9 @@
 
 #pragma once
 
+#include "../../../__internal/math/expo/extended.hpp"
 #include "../../../__internal/math/expo/log_double_impl.hpp"
 #include "../../../__internal/math/expo/log_float_impl.hpp"
-#include "../../../__internal/math/expo/long_double_impl.hpp"
 
 #include <limits>
 #include <type_traits>
@@ -26,19 +26,19 @@ namespace ccm::_internal::gen
 	{
 		if constexpr (std::is_same_v<T, float>)
 		{
-			return _internal::log_float(num);
+			return _internal::impl::log_float_impl(num);
 		}
 		else if constexpr (std::is_same_v<T, double>)
 		{
-			return _internal::log_double(num);
+			return _internal::impl::log_double_impl(num);
 		}
-		else if constexpr (_internal::impl::extended::digits > std::numeric_limits<double>::digits)
+		else if constexpr (std::numeric_limits<T>::digits > std::numeric_limits<double>::digits)
 		{
-			return _internal::impl::extended::log_impl(num, _internal::impl::extended::LogBase::natural);
+			return _internal::impl::extended::logarithm<_internal::impl::extended::Logarithm::natural>(num);
 		}
 		else
 		{
-			return static_cast<T>(_internal::log_double(static_cast<double>(num)));
+			return static_cast<T>(_internal::impl::log_double_impl(static_cast<double>(num)));
 		}
 	}
 

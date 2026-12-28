@@ -21,7 +21,6 @@
 #include <climits>
 #include <cstddef>
 #include <cstdint> // IWYU pragma: keep
-#include <string_view>
 
 /// \cond CCMATH_INTERNAL
 namespace ccm::_internal::support
@@ -101,11 +100,11 @@ namespace ccm::_internal::support
 			std::uint8_t digits[MAX_DIGITS]{};
 			std::size_t size = 0;
 
-			constexpr explicit DigitBuffer(std::string_view str)
+			constexpr explicit DigitBuffer(const char * str, std::size_t length)
 			{
-				for (char const ch : str)
+				for (std::size_t index = 0; index < length; ++index)
 				{
-					push(ch);
+					push(str[index]);
 				}
 			}
 
@@ -171,9 +170,9 @@ namespace ccm::_internal::support
 		struct Parser
 		{
 			template <int base>
-			static constexpr T parse(std::string_view str)
+			static constexpr T parse(const char * str, std::size_t length)
 			{
-				const DigitBuffer<T, base> buffer(str);
+				const DigitBuffer<T, base> buffer(str, length);
 				return accumulate<T>(base, buffer.digits, buffer.size);
 			}
 		};
@@ -189,9 +188,9 @@ namespace ccm::_internal::support
 			using UIntT = types::UInt<N>;
 
 			template <int base>
-			static constexpr UIntT parse(std::string_view str)
+			static constexpr UIntT parse(const char * str, std::size_t length)
 			{
-				const DigitBuffer<UIntT, base> buffer(str);
+				const DigitBuffer<UIntT, base> buffer(str, length);
 				if constexpr (base == 10)
 				{
 					// Slow path, we sum and multiply BigInt for each digit.
@@ -222,21 +221,31 @@ namespace ccm::_internal::support
 
 		// Detects the base of the number and dispatches to the right implementation.
 		template <typename T>
-		constexpr T parse_with_prefix_internal(std::string_view view)
+		constexpr T parse_with_prefix_internal(const char * view, std::size_t length)
 		{
 			using P = Parser<T>;
 
-			if (view.size() >= 2 && view[0] == '0' && (view[1] == 'b' || view[1] == 'B'))
+			if (length >= 2 && view[0] == '0' && (view[1] == 'b' || view[1] == 'B'))
 			{
-				return P::template parse<2>(view.substr(2)); // NOLINT(bugprone-suspicious-stringview-data-usage)
+				return P::template parse<2>(view + 2, length - 2);
 			}
 
-			if (view.size() >= 2 && view[0] == '0' && (view[1] == 'x' || view[1] == 'X'))
+			if (length >= 2 && view[0] == '0' && (view[1] == 'x' || view[1] == 'X'))
 			{
-				return P::template parse<16>(view.substr(2)); // NOLINT(bugprone-suspicious-stringview-data-usage)
+				return P::template parse<16>(view + 2, length - 2);
 			}
 
-			return P::template parse<10>(view); // NOLINT(bugprone-suspicious-stringview-data-usage)
+			return P::template parse<10>(view, length);
+		}
+
+		constexpr std::size_t literal_length(const char * ptr)
+		{
+			std::size_t length = 0;
+			while (ptr[length] != '\0')
+			{
+				++length;
+			}
+			return length;
 		}
 
 		template <typename T>
@@ -247,7 +256,7 @@ namespace ccm::_internal::support
 				return T();
 			}
 
-			return parse_with_prefix_internal<T>(std::string_view(ptr));
+			return parse_with_prefix_internal<T>(ptr, literal_length(ptr));
 		}
 
 	} // namespace internal
@@ -268,15 +277,15 @@ namespace ccm::_internal::support
 	}
 
 	template <typename T>
-	constexpr T parse_bigint_internal(std::string_view view)
+	constexpr T parse_bigint_internal(const char * view, std::size_t length)
 	{
-		if (!view.empty() && (view[0] == '-' || view[0] == '+'))
+		if (length != 0 && (view[0] == '-' || view[0] == '+'))
 		{
-			auto positive = internal::parse_with_prefix_internal<T>(view.substr(1));
+			auto positive = internal::parse_with_prefix_internal<T>(view + 1, length - 1);
 			return view[0] == '-' ? -positive : positive;
 		}
 
-		return internal::parse_with_prefix_internal<T>(view);
+		return internal::parse_with_prefix_internal<T>(view, length);
 	}
 
 	template <typename T>
@@ -287,7 +296,7 @@ namespace ccm::_internal::support
 			return T();
 		}
 
-		return parse_bigint_internal<T>(std::string_view(ptr));
+		return parse_bigint_internal<T>(ptr, internal::literal_length(ptr));
 	}
 
 } // namespace ccm::_internal::support

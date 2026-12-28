@@ -100,7 +100,7 @@ class GenerateTest(unittest.TestCase):
         output = self.work / "Prior.v"
         output.write_bytes(b"prior")
         empty = "Section Generated_by_Gappa.\nEnd Generated_by_Gappa.\n"
-        response = subprocess.CompletedProcess([], 0, empty, "")
+        response = subprocess.CompletedProcess([], 0, empty.encode(), b"")
         no_proof = patch.object(subprocess, "run", return_value=response)
         with no_proof, self.assertRaisesRegex(ValueError, "certificate"):
             generate(source, output, [])
@@ -182,6 +182,20 @@ class GenerateTest(unittest.TestCase):
                 self.assertIn(tool, result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
                 self.assertEqual(output.read_bytes(), b"prior")
+
+    def test_launch_error_identifies_the_prover_without_an_os_filename(self):
+        for ext, suffix, prover, text in (
+            ("lean.in", "lean", "lean", "example : True := True.intro"),
+            ("g.in", "v", "gappa", "{ 0 in [0,0] }"),
+        ):
+            with self.subTest(prover=prover):
+                source = self.work / f"src.{ext}"
+                source.write_text(text, encoding="utf-8")
+                output = self.work / f"Prior.{suffix}"
+                with patch.object(subprocess, "run", side_effect=FileNotFoundError()):
+                    with self.assertRaisesRegex(FileNotFoundError, prover):
+                        generate(source, output, [])
+                self.assertFalse(output.exists())
 
     def test_unsupported_conversion(self):
         output = self.work / "Prior.sollya"

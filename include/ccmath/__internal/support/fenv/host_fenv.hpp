@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include <limits>
+
 // Single point of truth for whether ccmath can use the host floating-point environment.
 //
 // Most hosts (GCC, Clang, MSVC, Intel and the like) ship the C++ <cfenv> header and
@@ -116,6 +118,16 @@ namespace ccm::_internal::support::fenv::host
 
 	inline int raise_except(const int err_code)
 	{
+	#if !defined(__FAST_MATH__) && !defined(_M_ARM64EC) && (defined(__SSE2_MATH__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2))
+		// Subtracting infinity from itself raises only invalid. Keep the operation volatile in case the caller discards the result.
+		if (err_code == FE_INVALID)
+		{
+			static const volatile float infinity	= std::numeric_limits<float>::infinity();
+			const float operand						= infinity;
+			[[maybe_unused]] volatile float invalid = operand - operand;
+			return 0;
+		}
+	#endif
 		return CCM_FENV_HOST_QUAL ::feraiseexcept(err_code);
 	}
 

@@ -1,0 +1,96 @@
+/**
+ * \fn void ccm::ext::batch::sqrt(const T * x, T * out, std::size_t count)
+ * \par Contiguous arrays
+ * Computes ccm::sqrt(x[i]) for each element. The arrays can be identical or disjoint.
+ * Normal alignment for T suffices. A count of zero touches no elements.
+ * On x86 and Arm64 the runtime implementation uses packed hardware square root for float
+ * and double where enabled. Integer classification applies the scalar error policy.
+ * With traps masked, negative nonzero numbers share one domain-error response on x86.
+ * With x86 traps enabled, the call evaluates elements in order through ccm::sqrt.
+ * Constant evaluation, long double, unsupported targets and short tails use the scalar
+ * implementation. The operation preserves the rounding mode and existing exception flags.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/batch.hpp>
+ *
+ * constexpr bool roots_in_place()
+ * {
+ *     float values[]{0.f, 1.f, 4.f, 9.f, 16.f};
+ *     ccm::ext::batch::sqrt(values, values, 5);
+ *     return values[0] == 0.f && values[2] == 2.f && values[4] == 4.f;
+ * }
+ * static_assert(roots_in_place());
+ * \endcode
+ * \see ccm::sqrt, ccm::ext::batch::fmod
+ */
+
+/**
+ * \fn void ccm::ext::batch::fmod(const T * x, const T * y, T * out, std::size_t count)
+ * \par Contiguous arrays
+ * The result at index i is ccm::fmod(x[i], y[i]). Both inputs have the same floating-point type.
+ * The output may replace either input in place. Otherwise it must be disjoint from both inputs.
+ * There is no alignment requirement beyond normal alignment for T. A count of zero touches no elements.
+ * The runtime implementation uses packed operations where supported. Out-of-range inputs and short tails
+ * use exact scalar reduction. The caller's rounding mode and pre-existing flags are preserved.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/batch.hpp>
+ *
+ * constexpr bool wrap_samples()
+ * {
+ *     double values[]{-7.5, 8.0, 7.5};
+ *     const double periods[]{2.0, 4.0, 2.0};
+ *     ccm::ext::batch::fmod(values, periods, values, 3);
+ *     return values[0] == -1.5 && values[1] == 0.0 && values[2] == 1.5;
+ * }
+ * static_assert(wrap_samples());
+ * \endcode
+ * \see ccm::fmod, ccm::ext::batch::remainder, ccm::ext::batch::remquo
+ */
+
+/**
+ * \fn void ccm::ext::batch::remainder(const T * x, const T * y, T * out, std::size_t count)
+ * Each element uses the quotient nearest to the exact ratio, choosing the even integer on a tie.
+ * The output may replace one input or occupy a separate array. The sign of an exact zero follows the dividend.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/batch.hpp>
+ *
+ * constexpr bool tie_cases()
+ * {
+ *     const float x[]{5.0f, 7.0f};
+ *     const float y[]{2.0f, 2.0f};
+ *     float out[2]{};
+ *     ccm::ext::batch::remainder(x, y, out, 2);
+ *     return out[0] == 1.0f && out[1] == -1.0f;
+ * }
+ * static_assert(tie_cases());
+ * \endcode
+ * \see ccm::remainder, ccm::ext::batch::fmod, ccm::ext::batch::remquo
+ */
+
+/**
+ * \fn void ccm::ext::batch::remquo(const T * x, const T * y, T * out, int * quo, std::size_t count)
+ * The floating-point results agree with ccm::ext::batch::remainder. Use a separate integer array for
+ * the signed low three quotient bits. Output values may replace either floating-point input in place.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/batch.hpp>
+ *
+ * constexpr bool quadrants()
+ * {
+ *     const double x[]{-7.0, 21.0};
+ *     const double y[]{2.0, 2.0};
+ *     double r[2]{};
+ *     int q[2]{};
+ *     ccm::ext::batch::remquo(x, y, r, q, 2);
+ *     return r[0] == 1.0 && q[0] == -4 && r[1] == 1.0 && q[1] == 2;
+ * }
+ * static_assert(quadrants());
+ * \endcode
+ * \see ccm::remquo, ccm::ext::batch::remainder
+ */

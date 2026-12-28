@@ -6,14 +6,7 @@
 # See LICENSE for more information.
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Regenerate the measured tables in docs/ULP_STATUS.md.
-
-Reads the function registry (tools/ulp_status_registry.json) and the per-function MPFR campaign
-summaries written under tests/rigorous/oracle_logs/ by the mpfr_unary measurement target, then
-rewrites the block between the BEGIN GENERATED and END GENERATED markers in the doc. Functions
-with no completed summary render as measurement pending, so the doc never claims a number that was
-not measured. Run after a sweep (tools/measure_ulp.sh). Running it twice is idempotent.
-"""
+"""Update docs/ULP_STATUS.md with the measured MPFR results."""
 import argparse
 import json
 import os
@@ -73,11 +66,11 @@ def kernel_for_type(fn, cpp):
     symbol = fn.get("symbol", "")
     if not symbol:
         return ""
-    if symbol.endswith("_float"):
+    if symbol.endswith("_float_impl"):
         if cpp == "long double":
             return fn["long_double_symbol"]
-        base = symbol[: -len("_float")]
-        return symbol if cpp == "float" else base + "_double"
+        base = symbol[: -len("_float_impl")]
+        return symbol if cpp == "float" else base + "_double_impl"
     return "{}<{}>".format(symbol, cpp)
 
 

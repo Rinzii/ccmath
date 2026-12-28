@@ -67,6 +67,6 @@
 
 /**
  * \fn long double ccm::atan2l(long double y, long double x)
- * On binary80 and binary128, the generic implementation scales finite coordinates before dividing.
+ * Quadrant selection uses the original signs and exponents. This avoids overflow when the magnitudes are very different.
  * \see \ref ccm_atan2_special_values "Special values and errors".
  */

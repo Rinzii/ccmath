@@ -11,5 +11,12 @@ int main()
 		return 2;
 	if (ccm::fma(a, b, c) != -1.0)
 		return 3;
+
+	if (ccm::sqrt(static_cast<long double>(y)) != 2.0L)
+		return 4;
+
+	if (ccm::fmod(static_cast<long double>(y), static_cast<long double>(x)) != 1.0L)
+		return 5;
+
 	return 0;
 }

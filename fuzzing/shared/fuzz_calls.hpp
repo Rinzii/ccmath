@@ -10,12 +10,6 @@
 
 #pragma once
 
-// Selects what the differential targets actually fuzz. The default exercises the public
-// entry points, which on GCC and Clang dispatch most transcendentals to the platform libm
-// at runtime, so the comparison degenerates to libm against itself. The CCMATH_FUZZ_GENERIC
-// build routes these calls to the generic kernels instead, which is where ccmath's own
-// numeric code gets fuzzed against the libm oracle.
-
 #include <ccmath/ccmath.hpp>
 
 #include <limits>
@@ -40,11 +34,7 @@
 namespace ccm::fuzz::calls
 {
 #ifdef CCMATH_FUZZ_GENERIC
-	// The public headers own special-case handling for most functions and only hand the
-	// generic kernels pre-filtered inputs (pow is the exception: its kernel is complete).
-	// The kernel mappings reproduce that contract: special operands route through the
-	// public entry point and ordinary operands hit the kernel, so the kernel is fuzzed
-	// strictly inside its own domain.
+	// Some kernels assume the public overload has already handled infinities and NaNs.
 	template <typename T>
 	bool kernel_domain_finite(T x)
 	{
@@ -133,8 +123,6 @@ namespace ccm::fuzz::calls
 	CCMATH_FUZZ_UNARY_CALL(cos)
 	CCMATH_FUZZ_UNARY_CALL(tan)
 
-	// Inverse trig has no generic kernels yet, so the public dispatch is fuzzed in both
-	// build flavors and these calls run under round to nearest only.
 	template <typename T>
 	T asin(T x)
 	{

@@ -20,9 +20,6 @@
 #pragma once
 
 #include "../../__internal/math/fmanip/ldexp_impl.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__ldexp/builtin.hpp"
-#include "__ldexp/policy.hpp"
 
 #include <type_traits>
 
@@ -43,21 +40,7 @@ namespace ccm
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr T ldexp(T num, int exp)
 	{
-		if (!_internal::support::is_constant_evaluated())
-		{
-			return _internal::rt::ldexp_rt(num, exp);
-		}
-
-		const T reference = _internal::impl::ldexp_impl(num, exp);
-		if constexpr (_internal::builtin::has_constexpr_ldexp<T>)
-		{
-			if (_internal::builtin::can_fold(reference, num))
-			{
-				return _internal::builtin::ldexp_ct(num, exp);
-			}
-		}
-
-		return reference;
+		return _internal::impl::ldexp_impl(num, exp);
 	}
 
 	/**

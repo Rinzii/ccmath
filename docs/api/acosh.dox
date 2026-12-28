@@ -1,0 +1,39 @@
+/**
+ * \fn T ccm::acosh(T x)
+ * \anchor ccm_acosh_special_values
+ * \par Special values
+ * The value 1 gives positive zero. Positive infinity gives positive infinity. A quiet NaN gives NaN.
+ *
+ * \par Error handling
+ * An input below 1 gives a domain error. At runtime this can set errno to EDOM and raise FE_INVALID.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/hyper/acosh.hpp>
+ * #include <iostream>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::acosh(1) == 0.0);
+ *
+ *     std::cout << ccm::acosh(1.0001) << '\n';
+ *     std::cout << ccm::acosh(2.0) << '\n';
+ * }
+ * \endcode
+ * \see ccm::cosh, ccm::asinh
+ */
+
+/**
+ * \fn double ccm::acosh(Integer x)
+ * \see \ref ccm_acosh_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::acoshf(float x)
+ * \see \ref ccm_acosh_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::acoshl(long double x)
+ * \see \ref ccm_acosh_special_values "Special values and errors".
+ */

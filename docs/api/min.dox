@@ -7,7 +7,7 @@
  * \par Special values
  * If just one operand is a quiet NaN, both functions return the other operand. Two quiet NaNs give NaN. Negative infinity is the minimum when both operands are numbers and one is negative infinity.
  *
- * For zeros of opposite sign, the generic comparison selects -0. A runtime builtin can choose either sign for equal zeros.
+ * For zeros of opposite sign, CCMath selects -0.
  *
  * \par Error handling
  * Selecting the minimum is exact once both values have the same type. A conversion before comparison can lose precision or change the ordering of signed and unsigned integers.

@@ -61,6 +61,6 @@
 
 /**
  * \fn long double ccm::tgammal(long double num)
- * On binary80 and binary128, the generic implementation uses long double for both the approximation and the range checks.
+ * For extended formats, the kernel uses a scaled recurrence to keep intermediate products in range.
  * \see \ref ccm_tgamma_special_values "Special values and errors".
  */

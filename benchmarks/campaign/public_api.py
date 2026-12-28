@@ -47,7 +47,7 @@ def inventory(compiler):
             if node.get("kind") != "NamespaceDecl" or node.get("name") != "ccm":
                 continue
 
-            origin = Path(node["loc"].get("file", ""))
+            origin = Path(node["loc"].get("file", "")).resolve()
             if not origin.is_relative_to(include):
                 continue
 

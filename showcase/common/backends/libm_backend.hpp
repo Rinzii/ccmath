@@ -1,31 +1,47 @@
 #pragma once
 
 #include "bench/bench_common.hpp"
-#include "shared/external_libm.hpp"
 
-#include <benchmark/benchmark.h>
+#if defined(__linux__) && defined(__GLIBC__)
+	#include <dlfcn.h>
+	#include <link.h>
+	#include <sys/stat.h>
+#endif
 
-#include <string>
-
-namespace ccm::showcase::backends
+namespace ccm::showcase
 {
-	inline auto * register_libm(ccm::bench::external::Provider provider, const char * symbol)
+	inline auto * compare_library(const std::string & label, const char * file, const char * symbol)
 	{
-		const auto label   = std::string{symbol} + "/" + ccm::bench::external::name(provider);
-		const auto binding = ccm::bench::external::library(provider).resolve<double (*)(double)>(symbol);
-
-		if (binding.function == nullptr)
+#if defined(__linux__) && defined(__GLIBC__)
+		if (file)
 		{
-			return benchmark::RegisterBenchmark(label,
-												[reason = binding.unavailable](benchmark::State & state)
-												{
-													state.SkipWithMessage(reason);
-												});
+			if (void * handle = dlopen(file, RTLD_NOW | RTLD_LOCAL))
+			{
+				void * address = dlsym(handle, symbol);
+				link_map * module{};
+				Dl_info owner{};
+				struct stat requested{}, resolved{};
+				if (address && dlinfo(handle, RTLD_DI_LINKMAP, &module) == 0 && module && module->l_name && dladdr(address, &owner) && owner.dli_fname &&
+					stat(module->l_name, &requested) == 0 && stat(owner.dli_fname, &resolved) == 0 && requested.st_dev == resolved.st_dev &&
+					requested.st_ino == resolved.st_ino)
+					return compare(label, reinterpret_cast<unary_function>(address));
+				dlclose(handle);
+			}
 		}
-
-		return benchmark::RegisterBenchmark(label, ccm::showcase::bench::register_random_doubles<double (*)(double)>, binding.function)
-			->RangeMultiplier(2)
-			->Range(8, 8 << 10)
-			->Complexity();
+#else
+		static_cast<void>(file);
+		static_cast<void>(symbol);
+#endif
+		return benchmark::RegisterBenchmark(label,
+											[](benchmark::State & state)
+											{
+												state.SkipWithMessage("External function unavailable");
+											});
 	}
-} // namespace ccm::showcase::backends
+
+#if defined(CCM_BENCH_LLVM_LIBC_PATH)
+	inline constexpr const char * llvm_library = CCM_BENCH_LLVM_LIBC_PATH;
+#else
+	inline constexpr const char * llvm_library = nullptr;
+#endif
+} // namespace ccm::showcase

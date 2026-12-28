@@ -107,10 +107,28 @@ class GappaReplayTest(unittest.TestCase):
             section + "Proof.\nQed.\n",
         ]:
             with self.subTest(fragment=fragment):
-                result = subprocess.CompletedProcess([], 0, fragment, "")
+                result = subprocess.CompletedProcess([], 0, fragment.encode(), b"")
                 solver = patch.object(subprocess, "run", return_value=result)
                 with solver, self.assertRaisesRegex(ValueError, "certificate"):
                     gappa.gappa_certificate("{ 1 in [1,1] }")
+
+    def test_preserves_certificate_line_endings(self):
+        lines = [
+            "Require Import Gappa.Gappa_library.",
+            "Section Generated_by_Gappa.",
+            "Lemma one : True.",
+            "Proof.",
+            " exact I.",
+            "Qed.",
+            "End Generated_by_Gappa.",
+            "",
+        ]
+        for separator in ("\n", "\r\n"):
+            with self.subTest(separator=separator):
+                certificate = separator.join(lines)
+                proof = subprocess.CompletedProcess([], 0, certificate.encode(), b"")
+                with patch.object(subprocess, "run", return_value=proof):
+                    self.assertEqual(gappa.gappa_certificate("{ 1 in [1,1] }"), certificate)
 
     def test_solver_diagnostics_are_fatal(self):
         certificate = (
@@ -123,7 +141,9 @@ class GappaReplayTest(unittest.TestCase):
             (1, certificate, ""),
         ]:
             with self.subTest(status=status, stdout=stdout, stderr=stderr):
-                result = subprocess.CompletedProcess([], status, stdout, stderr)
+                result = subprocess.CompletedProcess(
+                    [], status, stdout.encode(), stderr.encode()
+                )
                 solver = patch.object(subprocess, "run", return_value=result)
                 with solver, self.assertRaises(ValueError):
                     gappa.gappa_certificate("{ 1 in [1,1] }")

@@ -147,7 +147,7 @@ def collect_build(build, output, binaries, cache):
     shutil.copyfile(commands, output / commands.name)
     shutil.copyfile(build / "benchmarks/kernel-references.json", output / "kernel-references.json")
     compilation = run.read_json(commands)
-    definitions = {"CCM_CONFIG_DETERMINISTIC": "ccmath_deterministic", "CCM_CONFIG_DISABLE_COMPARISON_BUILTINS": "ccmath_generic",
+    definitions = {"CCM_CONFIG_DETERMINISTIC": "ccmath_deterministic",
                    "CCM_CONFIG_DISABLE_RUNTIME_SIMD": "ccmath_no_simd"}
 
     records = {}

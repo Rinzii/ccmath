@@ -21,8 +21,8 @@ MODE_OPTIONS = {
     "no-fenv": ["CCMATH_DISABLE_FENV=ON"],
     "no-errno": ["CCMATH_DISABLE_ERRNO=ON"],
     "strict-powl": ["CCMATH_DISABLE_REDUCED_PRECISION_POWL=ON"],
-    "generic-msvc": ["CCMATH_DISABLE_SYSTEM_MATH=ON"],
-    "zc-cmath": ["CCMATH_ENABLE_MSVC_ZC_CMATH=ON"],
+    "generic-msvc": ["CCMATH_DISABLE_RUNTIME_SIMD=ON", "CCMATH_DISABLE_RUNTIME_BUILTIN_FMA=ON"],
+    "zc-cmath": ["CMAKE_CXX_FLAGS_INIT=/Zc:cmath"],
 }
 
 MODE_DEFINITIONS = {
@@ -31,14 +31,13 @@ MODE_DEFINITIONS = {
     "no-fenv": "CCM_CONFIG_DISABLE_FENV",
     "no-errno": "CCM_CONFIG_DISABLE_ERRNO",
     "strict-powl": "CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL",
-    "generic-msvc": "CCM_CONFIG_DISABLE_SYSTEM_MATH",
-    "zc-cmath": "CCM_CONFIG_MSVC_ZC_CMATH",
+    "generic-msvc": "CCM_CONFIG_DISABLE_RUNTIME_SIMD",
 }
 
 SIMPLE_SUITES = {
     "ccmath-simple-basic", "ccmath-simple-compare", "ccmath-simple-exponential",
     "ccmath-simple-fmanip", "ccmath-simple-nearest", "ccmath-simple-power",
-    "ccmath-simple-trigonometric", "ccmath-simple-ext", "ccmath-simple-internal-types",
+    "ccmath-simple-hyperbolic", "ccmath-simple-trigonometric", "ccmath-simple-ext", "ccmath-simple-internal-types",
     "ccmath-simple-internal-support", "ccmath-simple-constexpr-fmaf-upward",
     "ccmath-simple-abs-nonstandard-extensions", "ccmath-simple-math-constexpr",
     "ccmath-simple-ext-constexpr", "ccmath-simple-system-math-coexistence", "ccmath-simple-misc",
@@ -83,20 +82,23 @@ def verify_build(build, target, expected_id, standard, mode):
         if required and required not in definitions:
             raise ValueError(f"Missing mode definition {required}")
 
-        if mode in ("scalar", "deterministic") and "CCM_CONFIG_USE_RT_SIMD" in definitions:
+        if mode == "zc-cmath" and "/Zc:cmath" not in flags.split():
+            raise ValueError("MSVC did not enable /Zc:cmath")
+
+        if mode == "generic-msvc" and "CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA" not in definitions:
+            raise ValueError("Generic MSVC build must disable native FMA")
+
+        if mode in ("scalar", "deterministic", "generic-msvc") and "CCM_CONFIG_USE_RT_SIMD" in definitions:
             raise ValueError("Runtime SIMD enabled in scalar configuration")
 
         if mode == "deterministic" and expected_id != "MSVC" and "-ffp-contract=off" not in flags:
             raise ValueError("Deterministic mode lost its FP contraction option")
 
         if mode in ("lowest", "highest"):
-            expected_isa = "-march=x86-64" if mode == "lowest" else "-march=x86-64-v3"
-            selected_isa = [flag for flag in flags.split() if flag.startswith("-march=")]
+            expected_isa = "-msse2" if mode == "lowest" else "-march=x86-64-v3"
+            selected_isa = [flag for flag in flags.split() if flag.startswith(("-march=", "-msse", "-mavx"))]
             if selected_isa[-1:] != [expected_isa]:
                 raise ValueError(f"Expected {expected_isa} for {mode}, found {selected_isa}")
-
-        if mode == "zc-cmath" and "/Zc:cmath" not in flags:
-            raise ValueError("MSVC did not enable /Zc:cmath")
 
 
 def verify_simple_suites(report, required):
@@ -132,7 +134,7 @@ def write_assertion_report(destination, ctest_report, targets, reports):
         Path(destination).write_text(json.dumps(sorted(signatures)), encoding="utf-8")
 
 
-def allowed_power_skips(digits, mode, msvc):
+def allowed_power_skips(digits, mode):
     skips = {}
 
     def allow(suite, reason, *cases):
@@ -161,10 +163,6 @@ def allowed_power_skips(digits, mode, msvc):
     if mode != "deterministic":
         allow("PowDeterministic", "CCMATH_ENABLE_DETERMINISTIC is OFF; deterministic guarantees are not in effect.",
               "DisabledWithoutFlag")
-
-    if msvc:
-        allow("CcmathPowerTests", "fenv exception flags are not reliable under MSVC", "PowZeroPoleRaisesDivByZero",
-              "PowNegBaseNonIntExpRaisesInvalid")
 
     return skips
 
@@ -346,7 +344,7 @@ def main():
 
     system = platform.system()
     digits = long_double_digits(system, arch, args.family)
-    skips = allowed_power_skips(digits, args.mode, system == "Windows" and args.family == "MSVC")
+    skips = allowed_power_skips(digits, args.mode)
     for name, target in targets.items():
         if name not in failed_targets and name not in standalone:
             check(verify_google_test, executable_path(build, target), name, reports, skips)

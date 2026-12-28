@@ -13,7 +13,6 @@
 #ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT80
 
 	#include "../../../__internal/math/fmanip/ldexp_impl.hpp"
-	#include "../../../__internal/predef/has_builtin.hpp"
 	#include "../../../__internal/support/fenv/fenv_support.hpp"
 	#include "../../../__internal/support/fp/fp_bits.hpp"
 	#include "../../../__internal/support/is_constant_evaluated.hpp"
@@ -76,13 +75,6 @@ namespace ccm::_internal::gen::internal::impl::bit80
 
 		constexpr long double nearest_integer(long double x) noexcept
 		{
-	#if CCM_HAS_BUILTIN(__builtin_roundl)
-			if (!support::is_constant_evaluated())
-			{
-				return __builtin_roundl(x);
-			}
-	#endif
-
 			if (constexpr long double max_exact_int = 0x1.0p63L; x < max_exact_int && x > -max_exact_int)
 			{
 				const auto integral		   = static_cast<long double>(static_cast<std::int64_t>(x));

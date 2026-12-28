@@ -16,10 +16,7 @@
 
 #pragma once
 
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__frexp/builtin.hpp"
-#include "__frexp/kernel.hpp"
-#include "__frexp/policy.hpp"
+#include "../../__internal/math/fmanip/frexp_impl.hpp"
 
 #include <type_traits>
 
@@ -40,19 +37,7 @@ namespace ccm
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T frexp(T x, int * exp)
 	{
-		if constexpr (_internal::builtin::has_constexpr_frexp<T>)
-		{
-			return _internal::builtin::frexp_ct(x, exp);
-		}
-		else
-		{
-			if (_internal::support::is_constant_evaluated())
-			{
-				return _internal::gen::frexp_gen(x, *exp);
-			}
-
-			return _internal::rt::frexp_rt(x, *exp);
-		}
+		return _internal::impl::frexp_impl(x, *exp);
 	}
 
 	/**

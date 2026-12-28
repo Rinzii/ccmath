@@ -10,7 +10,6 @@
 
 #pragma once
 
-#include "../../../math/compare/__isnan/kernel.hpp"
 #include "../../predef/unlikely.hpp" // IWYU pragma: keep
 #include "../../support/bits.hpp"
 #include "../../support/fenv/fenv_support.hpp"
@@ -124,7 +123,8 @@ namespace ccm::_internal::impl
 
 				if (!bits.is_finite())
 				{
-					return 1.0 + x;
+					// Returning x here can load a signaling NaN onto the x87 stack.
+					return bits.is_nan() ? support::fp::nan_from_inputs(x) : support::fp::FPBits<double>::inf().get_val();
 				}
 
 				// Handle underflow
@@ -234,7 +234,8 @@ namespace ccm::_internal::impl
 
 				if (!bits.is_finite())
 				{
-					return x + x;
+					// Returning x here can load a signaling NaN onto the x87 stack.
+					return bits.is_nan() ? support::fp::nan_from_inputs(x) : support::fp::FPBits<double>::inf().get_val();
 				}
 
 				if (bits.is_pos())
@@ -289,29 +290,16 @@ namespace ccm::_internal::impl
 			return special;
 		}
 
-		if (x == 0.0)
+		const support::fp::FPBits<double> bits(x);
+		if (CCM_UNLIKELY(!bits.is_finite()))
 		{
-			return x;
+			if (bits.is_nan())
+				return support::fp::nan_from_inputs(x);
+			return bits.is_neg() ? -1.0 : x;
 		}
-
-		if (support::fp::FPBits<double>(x).abs().uintval() <= support::fp::FPBits<double>(0x1p-54).uintval())
+		if (bits.abs().uintval() <= support::fp::FPBits<double>(0x1p-54).uintval())
 		{
 			return support::fp::round_with_small_correction(x, types::Sign::POS);
-		}
-
-		if (CCM_UNLIKELY(gen::isnan_gen(x)))
-		{
-			return std::numeric_limits<double>::quiet_NaN();
-		}
-
-		if (x == std::numeric_limits<double>::infinity())
-		{
-			return std::numeric_limits<double>::infinity();
-		}
-
-		if (x == -std::numeric_limits<double>::infinity())
-		{
-			return -1.0;
 		}
 
 		if (x >= 0.25 || x <= -0.25)

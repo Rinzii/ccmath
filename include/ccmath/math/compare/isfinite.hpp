@@ -17,7 +17,6 @@
 #pragma once
 
 #include "../../__internal/support/fp/fp_bits.hpp"
-#include "__isfinite/builtin.hpp"
 
 #include <type_traits>
 
@@ -37,16 +36,9 @@ namespace ccm
 	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
 	constexpr bool isfinite(T num)
 	{
-		if constexpr (_internal::builtin::has_constexpr_isfinite<T>)
-		{
-			return _internal::builtin::isfinite_ct(num);
-		}
-		else
-		{
-			using FPBits_t = _internal::support::fp::FPBits<T>;
-			const FPBits_t num_bits(num);
-			return num_bits.is_finite();
-		}
+		using FPBits_t = _internal::support::fp::FPBits<T>;
+		const FPBits_t num_bits(num);
+		return num_bits.is_finite();
 	}
 
 	/**

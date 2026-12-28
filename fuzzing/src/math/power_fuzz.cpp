@@ -34,21 +34,8 @@ namespace
 		ccm::fuzz::check_numeric("pow", ccm::fuzz::calls::pow(in.x, in.y), in.x, in.y);
 	}
 
-	// Dedicated long double lane for pow only: powl has a native extended kernel, while the
-	// other long double power overloads may delegate to double by policy and would diverge
-	// from the native libm by more than the harness ulp bound.
 	void power_long_double(std::uint8_t const * data, size_t size)
 	{
-#ifdef CCMATH_FUZZ_GENERIC
-		// TODO(IanP): the generic ld80 powl kernel is not yet accurate enough to fuzz against
-		// std::powl. It is grossly wrong in several edge regions, for example bases within a
-		// couple of ulp of 1.0 (powl(1 - 2^-64, 0.5)), and negative tiny bases with an odd
-		// integer exponent that overflow (powl(-denorm, -1) returns +inf instead of -inf).
-		// Skip the whole long double pow lane until the ld80 kernel is fixed. See the tracking
-		// issue for ld80 powl accuracy.
-		static_cast<void>(data);
-		static_cast<void>(size);
-#else
 		ccm::fuzz::Inputs<long double> in;
 		if (!in.load_xy(data, size))
 		{
@@ -56,7 +43,6 @@ namespace
 		}
 
 		ccm::fuzz::check_numeric("pow", ccm::fuzz::calls::pow(in.x, in.y), in.x, in.y);
-#endif
 	}
 } // namespace
 

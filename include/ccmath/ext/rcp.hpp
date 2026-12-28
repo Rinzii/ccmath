@@ -36,7 +36,7 @@ namespace ccm::ext
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	constexpr T rcp(T x) noexcept
 	{
-		if (_internal::support::fp::is_deterministic_nan(x))
+		if (_internal::support::fp::needs_explicit_nan(x))
 		{
 			return _internal::support::fp::nan_from_inputs(x);
 		}

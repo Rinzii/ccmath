@@ -1,7 +1,5 @@
 #include "ccmath/__internal/config/type_support.hpp"
 #include "ccmath/ccmath.hpp"
-#include "ccmath/math/fmanip/__frexp/kernel.hpp"
-#include "ccmath/math/fmanip/__scalbn/kernel.hpp"
 #include "ccmath/math/power/__hypot/kernel.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
 #include "ccmath/math/trig/__cos/kernel.hpp"
@@ -81,11 +79,11 @@ namespace
 		static_assert(ccm::hypot(2.0L * scale, 3.0L * scale, 6.0L * scale) == 7.0L * scale);
 
 		int exponent{};
-		const long double fraction = gen::frexp_gen(runtime_value(-scale), exponent);
+		const long double fraction = ccm::frexp(runtime_value(-scale), exponent);
 		EXPECT_EQ(fraction, -0.5L);
 		EXPECT_EQ(exponent, 1201);
-		EXPECT_EQ(gen::scalbn_gen(fraction, exponent), -scale);
-		EXPECT_EQ(gen::scalbn_gen(runtime_value(scale), -2400), 0x1p-1200L);
+		EXPECT_EQ(ccm::scalbn(fraction, exponent), -scale);
+		EXPECT_EQ(ccm::scalbn(runtime_value(scale), -2400), 0x1p-1200L);
 		EXPECT_EQ(gen::hypot_gen(runtime_value(3.0L * scale), runtime_value(4.0L * scale)), 5.0L * scale);
 		EXPECT_EQ(gen::hypot_gen(runtime_value(Limits::denorm_min() * 3), runtime_value(Limits::denorm_min() * 4)), Limits::denorm_min() * 5);
 	}

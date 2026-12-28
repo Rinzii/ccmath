@@ -31,7 +31,7 @@ if (CCMATH_INSTALL)
     install(TARGETS ccmath EXPORT ccmath-targets INCLUDES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
     install(EXPORT ccmath-targets NAMESPACE ccmath:: DESTINATION "${ccmath_package_dir}")
     write_basic_package_version_file(ccmath-config-version.cmake COMPATIBILITY SameMajorVersion ARCH_INDEPENDENT)
-    install(FILES cmake/ccmath-config.cmake "${CMAKE_CURRENT_BINARY_DIR}/ccmath-config-version.cmake" DESTINATION "${ccmath_package_dir}")
+    install(FILES cmake/ccmath-config.cmake cmake/ccmath-arch.cmake "${CMAKE_CURRENT_BINARY_DIR}/ccmath-config-version.cmake" DESTINATION "${ccmath_package_dir}")
 endif ()
 
 if (ccmath_top_level OR CCMATH_BUILD_TESTS OR CCMATH_BUILD_EXAMPLES OR CCMATH_BUILD_BENCHMARKS OR

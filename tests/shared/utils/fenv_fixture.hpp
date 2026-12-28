@@ -15,6 +15,7 @@
 #include <gtest/gtest.h>
 
 #include <ccmath/__internal/predef/optimization.hpp> // IWYU pragma: keep
+#include <ccmath/__internal/support/fenv/fenv_support.hpp>
 
 #include <array>
 #include <cfenv>
@@ -105,6 +106,12 @@ namespace ccm::test
 		std::fenv_t saved_{};
 		bool active_;
 	};
+
+	constexpr bool ReportsFenvExceptions()
+	{
+		using namespace ccm::_internal::support::fenv;
+		return (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0;
+	}
 
 	inline bool ClearFenvExceptions()
 	{

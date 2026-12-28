@@ -29,21 +29,13 @@
 #include <ccmath/ccmath.hpp>
 // clang-format on
 
-// Pull in the runtime headers that carried the forward declarations directly, so the guard holds even
-// if the umbrella header stops including one of them.
-#include "ccmath/math/basic/__fmod/policy.hpp" // IWYU pragma: keep
-#include "ccmath/math/basic/__remainder/policy.hpp"
-#include "ccmath/math/expo/__exp2/policy.hpp"
-#include "ccmath/math/expo/__log/policy.hpp"   // IWYU pragma: keep
-#include "ccmath/math/expo/__log10/policy.hpp" // IWYU pragma: keep
-#include "ccmath/math/expo/__log2/policy.hpp"  // IWYU pragma: keep
-#include "ccmath/math/misc/__gamma/policy.hpp"
-#include "ccmath/math/misc/__lgamma/policy.hpp" // IWYU pragma: keep
-#include "ccmath/math/trig/__cos/policy.hpp"	// IWYU pragma: keep
-#include "ccmath/math/trig/__sin/policy.hpp"
-#include "ccmath/math/trig/__tan/policy.hpp" // IWYU pragma: keep
-
 #include <gtest/gtest.h>
+
+#ifndef CCM_CONFIG_DETERMINISTIC
+// ilogb_test.cpp includes the same headers in the opposite order.
+static_assert(ccm::ilogb_zero == FP_ILOGB0);
+static_assert(ccm::ilogb_nan == FP_ILOGBNAN);
+#endif
 
 namespace
 {
@@ -74,11 +66,10 @@ TEST(CcmathSystemMathHeaderCoexistence, RuntimeKernelsResolveAlongsideSystemMath
 	EXPECT_FLOAT_EQ(ccm::tgammaf(runtime(5.0F)), 24.0F);
 }
 
-TEST(CcmathSystemMathHeaderCoexistence, RuntimeEntryPointsResolveAlongsideSystemMath)
+TEST(CcmathSystemMathHeaderCoexistence, LongDoubleOverloads)
 {
-	// The runtime entry points are what included the previously conflicting headers, so call them too.
-	EXPECT_DOUBLE_EQ(ccm::_internal::rt::exp2_rt(runtime(3.0)), 8.0);
-	EXPECT_DOUBLE_EQ(ccm::_internal::rt::sin_rt(runtime(0.0)), 0.0);
-	EXPECT_DOUBLE_EQ(ccm::_internal::rt::gamma_rt(runtime(5.0)), 24.0);
-	EXPECT_DOUBLE_EQ(ccm::_internal::rt::remainder_rt(runtime(7.0), runtime(3.0)), 1.0);
+	EXPECT_EQ(ccm::exp2l(runtime(3.0L)), 8.0L);
+	EXPECT_EQ(ccm::sinl(runtime(0.0L)), 0.0L);
+	EXPECT_EQ(ccm::tgammal(runtime(5.0L)), 24.0L);
+	EXPECT_EQ(ccm::remainderl(runtime(7.0L), runtime(3.0L)), 1.0L);
 }

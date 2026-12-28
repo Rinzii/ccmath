@@ -23,6 +23,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -1557,13 +1558,19 @@ namespace ccm::test::oracle::unary_oracle
 				return static_cast<std::size_t>(std::stoull(value));
 			},
 			sampled_count(*mode));
-		const unsigned int thread_count = parse_option_or<unsigned int>(
+		const unsigned int requested_threads = parse_option_or<unsigned int>(
 			option_value(argc, argv, "--threads="),
 			[](const std::string & value)
 			{
 				return static_cast<unsigned int>(std::stoul(value));
 			},
 			std::max(1U, std::thread::hardware_concurrency()));
+
+		// Without TLS, MPFR threads share flags, exponent limits, and caches.
+		const unsigned int thread_count = mpfr_buildopt_tls_p() != 0 ? requested_threads : 1U;
+		if (thread_count < requested_threads)
+			std::fprintf(stderr, "MPFR has no thread-local storage. Using one worker for the full corpus.\n");
+
 		const std::uint64_t record_threshold = parse_option_or<std::uint64_t>(
 			option_value(argc, argv, "--threshold="),
 			[](const std::string & value)

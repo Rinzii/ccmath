@@ -10,9 +10,11 @@
 
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/__internal/types/double_double.hpp"
+#include "utils/fenv_fixture.hpp"
 
 #include <gtest/gtest.h>
 
+#include <cfenv>
 #include <cstddef>
 #include <cstdint> // IWYU pragma: keep
 #include <limits>
@@ -166,6 +168,32 @@ TEST(CcmathInternalTypesTests, ExactFmaRunTimeMatchesMpfr)
 		check(c);
 	}
 }
+
+#ifdef CCMATH_RUNTIME_FMA
+TEST(CcmathInternalTypesTests, ExactFmaPreservesInexactFlag)
+{
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+	volatile double one		 = 1.0;
+	volatile double half_ulp = 0x1p-53;
+	for (const int mode : ccm::test::kCcmathRoundingModes)
+	{
+		const ccm::test::ScopedRoundingMode rounding(mode);
+		ASSERT_TRUE(rounding.active());
+		for (int preset : {0, FE_INEXACT})
+		{
+			ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+			if (preset != 0)
+			{
+				ASSERT_EQ(std::feraiseexcept(preset), 0);
+			}
+			const double result = types::exact_fma(one, one, half_ulp);
+			EXPECT_EQ(ccm::test::CurrentFenvExceptions(), preset);
+			EXPECT_EQ(result, mode == FE_UPWARD ? 0x1.0000000000001p0 : 1.0);
+		}
+	}
+}
+#endif
 
 TEST(CcmathInternalTypesTests, ExactFmaShortcutRange)
 {
