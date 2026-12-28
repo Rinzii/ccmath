@@ -67,7 +67,11 @@ namespace ccm::_internal::impl
 			if (num < 0x1p-900)
 			{
 				// Clang can speculate num*2^512 and raise overflow for atan2(max, max).
-				const double scale = support::is_constant_evaluated() ? 0x1p512 : support::fp::rounding_barrier(0x1p512);
+				double scale = 0x1p512;
+				if (!support::is_constant_evaluated())
+				{
+					scale = support::fp::rounding_barrier(scale);
+				}
 				num *= scale;
 				den *= scale;
 			}

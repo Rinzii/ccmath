@@ -1,7 +1,9 @@
 #pragma once
 
+#include "../../../__internal/support/fp/directional_rounding_utils.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
 #include "../../../__internal/support/fp/range_result.hpp"
+#include "../../../__internal/support/is_constant_evaluated.hpp"
 #include "../../../__internal/types/dyadic_float.hpp"
 #include "approx.hpp"
 
@@ -103,7 +105,7 @@ namespace ccm::_internal::gen
 		}
 
 		const T hi = x < y ? y : x;
-		const T lo = x < y ? x : y;
+		T lo	   = x < y ? x : y;
 		if (Bits{hi}.is_inf() || Bits{lo}.is_inf())
 		{
 			return hi;
@@ -111,8 +113,18 @@ namespace ccm::_internal::gen
 
 		constexpr int digits = std::numeric_limits<T>::digits;
 		const int exponent	 = Bits{hi}.get_exponent();
-		const T cutoff		 = static_cast<T>(digits + 1 - exponent) * static_cast<T>(0x1.64p-1);
-		if (exponent > digits || (hi >= 0 && lo <= -cutoff) || hi - lo >= cutoff)
+		if (exponent > digits || Bits{lo}.get_exponent() > digits)
+		{
+			return _internal::impl::logaddexp_tail(hi);
+		}
+
+		if (!support::is_constant_evaluated())
+		{
+			lo = support::fp::rounding_barrier(lo);
+		}
+
+		const T cutoff = static_cast<T>(digits + 1 - exponent) * static_cast<T>(0x1.64p-1);
+		if (hi - lo >= cutoff)
 		{
 			return _internal::impl::logaddexp_tail(hi);
 		}

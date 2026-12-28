@@ -224,8 +224,8 @@ def bind(src):
     operations = [
         "hi(k*0x1.921fb54443p0),lo(k*(-0x1.73dcb3b399d74p-43))",
         "ROTATE[]={{1,0},{-1,1},{-1,2},{1,1},{-1,0},{1,-1},{1,-2},{-1,-1},};",
-        "if(num<0x1p-900){const double scale=support::is_constant_evaluated()?0x1p512:"
-        "support::fp::rounding_barrier(0x1p512);num*=scale;den*=scale;}",
+        "if(num<0x1p-900){double scale=0x1p512;if(!support::is_constant_evaluated()){"
+        "scale=support::fp::rounding_barrier(scale);}num*=scale;den*=scale;}",
         "return support::product_residual(-q,den,num)/den;",
         "word=static_cast<unsigned>(support::fp::FPBits<double>(a+1.0).uintval()>>32);",
         "j=(word-0x3ff00000U+0x2000U)>>14;",
@@ -286,7 +286,7 @@ def main():
     reduction(data)
     impl = (LIB / "atan_impl.hpp").read_text(encoding="utf8")
     bind(impl)
-    for token in ("0x2000U", "0x1p512", "0x1p-900", "p[5]", "z4", "cell.linear"):
+    for token in ("0x2000U", "0x1p512", "0x1p-900", "rounding_barrier(scale)", "p[5]", "z4", "cell.linear"):
         try:
             bind(impl.replace(token, "INVALID"))
         except ArithmeticError:
