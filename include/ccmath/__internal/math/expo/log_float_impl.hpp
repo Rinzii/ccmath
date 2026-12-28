@@ -28,9 +28,9 @@ namespace ccm::_internal
 		inline constexpr auto internalLogDataFlt	= _internal::log_data<float>();
 		inline constexpr auto & log_tab_values_flt	= log_data<float>::tab;
 		inline constexpr auto & log_poly_values_flt = internalLogDataFlt.poly;
-		constexpr auto log_ln2_value_flt			= internalLogDataFlt.ln2;
-		constexpr auto k_logTableN_flt				= (1u << k_logTableBitsFlt);
-		constexpr auto k_logTableOff_flt			= 0x3f330000;
+		inline constexpr auto log_ln2_value_flt		= internalLogDataFlt.ln2;
+		inline constexpr auto k_logTableN_flt		= (1u << k_logTableBitsFlt);
+		inline constexpr auto k_logTableOff_flt		= 0x3f330000;
 
 		constexpr float log_float_impl(float x)
 		{

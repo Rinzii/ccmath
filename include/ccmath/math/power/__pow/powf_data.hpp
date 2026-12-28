@@ -25,7 +25,7 @@ namespace ccm::_internal::gen::impl::internal::impl
 	using namespace _internal::types;
 
 	// The 21-bit high part from tools/proofs/math/power/pow_tables.sollya keeps y * (e_x + LOG2_R_TD[i].hi) exact.
-	static constexpr TripleDouble LOG2_R_TD[128] = {
+	inline constexpr TripleDouble LOG2_R_TD[128] = {
 		TripleDouble{0.0, 0.0, 0.0},
 		TripleDouble{0x1.84a2c615b70adp-79, -0x1.177c23362928cp-25, 0x1.72c8p-7},
 		TripleDouble{-0x1.f27b820fd03eap-76, -0x1.179e0caa9c9abp-22, 0x1.744p-6},
@@ -165,7 +165,7 @@ namespace ccm::_internal::gen::impl::internal::impl
 	//     c = round(a - b, D, RN);
 	//     print("{", c, ", ", b, "},");
 	//    };
-	static constexpr DoubleDouble LOG2_R2_DD[193] = {
+	inline constexpr DoubleDouble LOG2_R2_DD[193] = {
 		DoubleDouble{0x1.ff25180953e64p-62, -0x1.720c2ab2312a9p-8},
 		DoubleDouble{-0x1.15ffd79560d8fp-62, -0x1.6c4c92b1478ffp-8},
 		DoubleDouble{0x1.b8d6d6f2e3579p-62, -0x1.668ce3c873549p-8},

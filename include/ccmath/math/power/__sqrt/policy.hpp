@@ -50,6 +50,11 @@ namespace ccm::_internal::rt
 	{
 		if constexpr (ScalarMath<T>::available)
 		{
+			if (!use_native_math())
+			{
+				return gen::sqrt_gen(num);
+			}
+
 			return ScalarMath<T>::sqrt(scalar_input(num));
 		}
 #ifdef CCMATH_HAS_SCALAR_X87
@@ -166,9 +171,15 @@ namespace ccm::_internal::rt
 		#else
 			// Returning the original encoding here can make GCC copy every normal root through an integer register.
 			if (w - low < high - low)
+			{
 				return sqrt_unchecked(num);
+			}
+
 			if (w < low && bits.uintval() != 0)
-				return ScalarMath<T>::sqrt_subnormal(scalar_input(num));
+			{
+				return use_native_math() ? ScalarMath<T>::sqrt_subnormal(scalar_input(num)) : gen::sqrt_gen(num);
+			}
+
 			return sqrt_exceptional(num);
 		#endif
 	#endif

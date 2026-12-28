@@ -64,21 +64,7 @@ namespace ccm::_internal::rt
 	#endif
 
 	#if defined(CCMATH_HAS_SCALAR_FMA3) || defined(CCMATH_RUNTIME_FMA)
-		[[nodiscard]]
-		#ifdef CCMATH_RUNTIME_FMA
-		CCM_X86_TARGET("fma") CCM_NEVER_INLINE
-		#endif
-			static T fmadd(T x, T y, T z) noexcept
-		{
-			if constexpr (std::is_same_v<T, float>)
-			{
-				return _mm_cvtss_f32(_mm_fmadd_ss(_mm_set_ss(x), _mm_set_ss(y), _mm_set_ss(z)));
-			}
-			else
-			{
-				return _mm_cvtsd_f64(_mm_fmadd_sd(_mm_set_sd(x), _mm_set_sd(y), _mm_set_sd(z)));
-			}
-		}
+		[[nodiscard]] static T fmadd(T x, T y, T z) noexcept;
 	#endif
 
 		[[nodiscard]] static T positive_difference(T x, T y) noexcept
@@ -228,25 +214,50 @@ namespace ccm::_internal::rt
 	private:
 	#if defined(CCMATH_HAS_SCALAR_SSE4_1) || defined(CCMATH_RUNTIME_SSE41)
 		template <int Direction>
-		[[nodiscard]]
-		#ifdef CCMATH_RUNTIME_SSE41
-		CCM_X86_TARGET("sse4.1") CCM_NEVER_INLINE
-		#endif
-			static T round_sse41(T num) noexcept
-		{
-			if constexpr (std::is_same_v<T, float>)
-			{
-				const auto value = _mm_set_ss(num);
-				return _mm_cvtss_f32(_mm_round_ss(value, value, Direction));
-			}
-			else
-			{
-				const auto value = _mm_set_sd(num);
-				return _mm_cvtsd_f64(_mm_round_sd(value, value, Direction));
-			}
-		}
+		[[nodiscard]] static T round_sse41(T num) noexcept;
 	#endif
 	};
+
+	#if defined(CCMATH_HAS_SCALAR_FMA3) || (defined(CCMATH_RUNTIME_FMA) && !defined(CCMATH_X86_MODULE))
+	template <typename T>
+		#ifdef CCMATH_RUNTIME_FMA
+	CCM_X86_TARGET("fma")
+	CCM_NEVER_INLINE
+		#endif
+		T Sse2Math<T>::fmadd(T x, T y, T z) noexcept
+	{
+		if constexpr (std::is_same_v<T, float>)
+		{
+			return _mm_cvtss_f32(_mm_fmadd_ss(_mm_set_ss(x), _mm_set_ss(y), _mm_set_ss(z)));
+		}
+		else
+		{
+			return _mm_cvtsd_f64(_mm_fmadd_sd(_mm_set_sd(x), _mm_set_sd(y), _mm_set_sd(z)));
+		}
+	}
+	#endif
+
+	#if defined(CCMATH_HAS_SCALAR_SSE4_1) || (defined(CCMATH_RUNTIME_SSE41) && !defined(CCMATH_X86_MODULE))
+	template <typename T>
+	template <int Direction>
+		#ifdef CCMATH_RUNTIME_SSE41
+	CCM_X86_TARGET("sse4.1")
+	CCM_NEVER_INLINE
+		#endif
+		T Sse2Math<T>::round_sse41(T num) noexcept
+	{
+		if constexpr (std::is_same_v<T, float>)
+		{
+			const auto value = _mm_set_ss(num);
+			return _mm_cvtss_f32(_mm_round_ss(value, value, Direction));
+		}
+		else
+		{
+			const auto value = _mm_set_sd(num);
+			return _mm_cvtsd_f64(_mm_round_sd(value, value, Direction));
+		}
+	}
+	#endif
 } // namespace ccm::_internal::rt
 
 #endif

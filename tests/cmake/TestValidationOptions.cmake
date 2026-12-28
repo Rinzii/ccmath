@@ -34,7 +34,7 @@ function(ccmath_apply_pow_validation_options TARGET)
     endif ()
 
     if (CCMATH_TEST_DISABLE_FMA)
-        target_compile_definitions(${TARGET} PRIVATE CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA)
+        ccmath_target_definitions(${TARGET} PRIVATE CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA)
     endif ()
 
     if (CCMATH_TEST_DISABLE_FMA AND CCMATH_TEST_FORCE_FMA)

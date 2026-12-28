@@ -5,7 +5,7 @@
   "bazel_rules_cc": "0.2.30",
   "options": {
     "disable_runtime_simd": {"help": "Disable packed kernels while retaining scalar instructions", "inverse": "enable_runtime_simd", "inverse_help": "Enable runtime SIMD"},
-    "enable_runtime_cpu_detection": {"help": "Detect and cache x86 CPU and OS features once at runtime"},
+    "enable_runtime_cpu_detection": {"help": "Detect and cache x86 or ARM64 CPU features at runtime"},
     "disable_runtime_builtin_fma": {"help": "Disable native fused multiply-add instructions", "non_msvc_flag": "-ffp-contract=off"},
     "disable_inline_asm": {"help": "Disable inline assembly"},
     "disable_errno": {"help": "Disable runtime errno writes"},

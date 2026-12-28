@@ -56,14 +56,16 @@ namespace ccm::_internal::support
 				return fp::generic_fma(x, y, z);
 			}
 		}
+
 		if constexpr (rt::has_native_fma<T>)
 		{
-			return rt::ScalarMath<T>::fmadd(x, y, z);
+			if (rt::use_native_math())
+			{
+				return rt::ScalarMath<T>::fmadd(x, y, z);
+			}
 		}
-		else
-		{
-			return fp::generic_fma(x, y, z);
-		}
+
+		return fp::generic_fma(x, y, z);
 	}
 
 	// The split product assumes near cancellation. See tools/proofs/math/power/small_powers.py for the error bound.

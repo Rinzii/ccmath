@@ -189,27 +189,27 @@ namespace ccm::_internal::support::fp
 				using BASE = TypedInt<std::int32_t>;
 				using BASE::BASE;
 
-				static constexpr auto subnormal()
+				static constexpr Exponent subnormal()
 				{
 					return Exponent(-exponent_bias);
 				}
 
-				static constexpr auto min()
+				static constexpr Exponent min()
 				{
 					return Exponent(1 - exponent_bias);
 				}
 
-				static constexpr auto zero()
+				static constexpr Exponent zero()
 				{
 					return Exponent(0);
 				}
 
-				static constexpr auto max()
+				static constexpr Exponent max()
 				{
 					return Exponent(exponent_bias);
 				}
 
-				static constexpr auto inf()
+				static constexpr Exponent inf()
 				{
 					return Exponent(exponent_bias + 1);
 				}
@@ -264,22 +264,22 @@ namespace ccm::_internal::support::fp
 					return Significand(storage_type(a.to_storage_type() >> shift));
 				}
 
-				static constexpr auto zero()
+				static constexpr Significand zero()
 				{
 					return Significand(storage_type(0));
 				}
 
-				static constexpr auto lsb()
+				static constexpr Significand lsb()
 				{
 					return Significand(storage_type(1));
 				}
 
-				static constexpr auto msb()
+				static constexpr Significand msb()
 				{
 					return Significand(storage_type(1) << (significand_length - 1));
 				}
 
-				static constexpr auto bits_all_ones()
+				static constexpr Significand bits_all_ones()
 				{
 					return Significand(significand_mask);
 				}
@@ -719,7 +719,7 @@ namespace ccm::_internal::support::fp
 	} // namespace internal
 
 	template <typename T>
-	static constexpr FPType get_fp_type()
+	constexpr FPType get_fp_type()
 	{
 		using UnqualT = std::remove_cv_t<T>;
 		if constexpr (std::is_same_v<UnqualT, float> && FLT_MANT_DIG == 24)

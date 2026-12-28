@@ -28,8 +28,8 @@ namespace ccm::_internal
 		inline constexpr auto internalLog2DataFlt	 = _internal::log2_data<float>();
 		inline constexpr auto & log2_tab_values_flt	 = _internal::log2_data<float>::tab;
 		inline constexpr auto & log2_poly_values_flt = internalLog2DataFlt.poly;
-		constexpr auto k_log2TableN_flt				 = (1 << _internal::k_log2TableBitsFlt);
-		constexpr auto k_log2TableOff_flt			 = 0x3f330000;
+		inline constexpr auto k_log2TableN_flt		 = (1 << _internal::k_log2TableBitsFlt);
+		inline constexpr auto k_log2TableOff_flt	 = 0x3f330000;
 
 		constexpr float log2_float_impl(float x)
 		{

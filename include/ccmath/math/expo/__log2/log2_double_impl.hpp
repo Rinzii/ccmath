@@ -29,15 +29,15 @@ namespace ccm::_internal
 
 	namespace impl
 	{
-		inline constexpr auto internalLog2DataDbl	   = _internal::log2_data<double>();
-		inline constexpr auto & log2_tab_values_dbl	   = log2_data<double>::tab;
-		inline constexpr auto & log2_tab2_values_dbl   = log2_data<double>::tab2;
-		inline constexpr auto & log2_poly_values_dbl   = internalLog2DataDbl.poly;
-		inline constexpr auto & log2_poly1_values_dbl  = internalLog2DataDbl.poly1;
-		constexpr auto log2_inverse_ln2_high_value_dbl = internalLog2DataDbl.invln2hi;
-		constexpr auto log2_inverse_ln2_low_value_dbl  = internalLog2DataDbl.invln2lo;
-		constexpr auto k_log2TableN_dbl				   = (1 << k_log2TableBitsDbl);
-		constexpr auto k_log2TableOff_dbl			   = 0x3fe6000000000000;
+		inline constexpr auto internalLog2DataDbl			  = _internal::log2_data<double>();
+		inline constexpr auto & log2_tab_values_dbl			  = log2_data<double>::tab;
+		inline constexpr auto & log2_tab2_values_dbl		  = log2_data<double>::tab2;
+		inline constexpr auto & log2_poly_values_dbl		  = internalLog2DataDbl.poly;
+		inline constexpr auto & log2_poly1_values_dbl		  = internalLog2DataDbl.poly1;
+		inline constexpr auto log2_inverse_ln2_high_value_dbl = internalLog2DataDbl.invln2hi;
+		inline constexpr auto log2_inverse_ln2_low_value_dbl  = internalLog2DataDbl.invln2lo;
+		inline constexpr auto k_log2TableN_dbl				  = (1 << k_log2TableBitsDbl);
+		inline constexpr auto k_log2TableOff_dbl			  = 0x3fe6000000000000;
 
 		constexpr types::NumberPair<ccm::double_t> log2_linear_term(ccm::double_t rem) noexcept
 		{

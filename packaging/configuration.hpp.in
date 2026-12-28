@@ -1,0 +1,31 @@
+#pragma once
+
+#ifdef CCMATH_CONFIGURED
+{% for option in options %}
+	#if defined(CCM_CONFIG_[[ option.definition ]]) != defined(CCMATH_TARGET_[[ option.definition ]])
+		#error "CCM_CONFIG_[[ option.definition ]] conflicts with the CCMath target"
+	#endif
+{% endfor %}
+	#if defined(CCMATH_TARGET_AVX2) && !defined(__AVX2__)
+		#error "CCMath was configured for AVX2"
+	#endif
+	#if defined(CCMATH_TARGET_SSE2) && (defined(__AVX2__) || !(defined(__SSE2__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)))
+		#error "CCMath was configured for SSE2"
+	#endif
+#endif
+
+#if defined(_MSC_VER) && defined(_WIN32)
+{% macro detect_mismatch(name) %}
+	#ifdef [[ name ]]
+		#pragma detect_mismatch("CCMath.[[ name ]]", "1")
+	#else
+		#pragma detect_mismatch("CCMath.[[ name ]]", "0")
+	#endif
+{%- endmacro %}
+{% for option in options %}
+[[ detect_mismatch("CCM_CONFIG_" ~ option.definition) ]]
+{% endfor %}
+{% for feature in ["__SSE2__", "__SSE4_1__", "__AVX__", "__AVX2__", "__FMA__", "__ARM_NEON"] %}
+[[ detect_mismatch(feature) ]]
+{% endfor %}
+#endif

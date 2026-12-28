@@ -24,24 +24,24 @@
 namespace ccm::_internal::impl
 {
 
-	constexpr float log1p_ln2_hi_f = 0x1.62e430p-1f;
-	constexpr float log1p_ln2_lo_f = 0x1.05c610p-29f;
-	constexpr float log1p_lg1_f	   = 0x1.555556p-1f;
-	constexpr float log1p_lg2_f	   = 0x1.99999ap-2f;
-	constexpr float log1p_lg3_f	   = 0x1.24924ap-2f;
-	constexpr float log1p_lg4_f	   = 0x1.f0a3d8p-3f;
+	inline constexpr float log1p_ln2_hi_f = 0x1.62e430p-1f;
+	inline constexpr float log1p_ln2_lo_f = 0x1.05c610p-29f;
+	inline constexpr float log1p_lg1_f	  = 0x1.555556p-1f;
+	inline constexpr float log1p_lg2_f	  = 0x1.99999ap-2f;
+	inline constexpr float log1p_lg3_f	  = 0x1.24924ap-2f;
+	inline constexpr float log1p_lg4_f	  = 0x1.f0a3d8p-3f;
 
-	constexpr double log1p_lg1_d = 0x1.5555555555558p-1;
-	constexpr double log1p_lg2_d = 0x1.9999999994a3bp-2;
-	constexpr double log1p_lg3_d = 0x1.2492492ee4327p-2;
-	constexpr double log1p_lg4_d = 0x1.c71c61b2ab36ep-3;
-	constexpr double log1p_lg5_d = 0x1.74630b29b3a19p-3;
-	constexpr double log1p_lg6_d = 0x1.39f340a262ac4p-3;
-	constexpr double log1p_lg7_d = 0x1.2be07d1576947p-3;
+	inline constexpr double log1p_lg1_d = 0x1.5555555555558p-1;
+	inline constexpr double log1p_lg2_d = 0x1.9999999994a3bp-2;
+	inline constexpr double log1p_lg3_d = 0x1.2492492ee4327p-2;
+	inline constexpr double log1p_lg4_d = 0x1.c71c61b2ab36ep-3;
+	inline constexpr double log1p_lg5_d = 0x1.74630b29b3a19p-3;
+	inline constexpr double log1p_lg6_d = 0x1.39f340a262ac4p-3;
+	inline constexpr double log1p_lg7_d = 0x1.2be07d1576947p-3;
 
-	constexpr auto log1p_log_data_flt = _internal::log_data<double>();
-	constexpr auto log1p_ln2_hi_d	  = log1p_log_data_flt.ln2hi;
-	constexpr auto log1p_ln2_lo_d	  = log1p_log_data_flt.ln2lo;
+	inline constexpr auto log1p_log_data_flt = _internal::log_data<double>();
+	inline constexpr auto log1p_ln2_hi_d	 = log1p_log_data_flt.ln2hi;
+	inline constexpr auto log1p_ln2_lo_d	 = log1p_log_data_flt.ln2lo;
 
 	constexpr float log1p_float_impl(float x)
 	{

@@ -171,7 +171,7 @@ namespace ccm::_internal::support
 
 	// Rightmost count bits set to 1. Unsigned T only.
 	template <typename T, std::size_t count>
-	static constexpr std::enable_if_t<traits::ccm_is_unsigned_v<T>, T> mask_trailing_ones()
+	constexpr std::enable_if_t<traits::ccm_is_unsigned_v<T>, T> mask_trailing_ones()
 	{
 		constexpr unsigned T_BITS = CHAR_BIT * sizeof(T);
 		static_assert(count <= T_BITS && "Invalid bit index");
@@ -190,28 +190,28 @@ namespace ccm::_internal::support
 
 	// Only unsigned types are allowed.
 	template <typename T, std::size_t count>
-	static constexpr std::enable_if_t<traits::ccm_is_unsigned_v<T>, T> mask_leading_ones()
+	constexpr std::enable_if_t<traits::ccm_is_unsigned_v<T>, T> mask_leading_ones()
 	{
 		return T(~mask_trailing_ones<T, CHAR_BIT * sizeof(T) - count>());
 	}
 
 	// Only unsigned types are allowed.
 	template <typename T, std::size_t count>
-	static constexpr std::enable_if_t<traits::ccm_is_unsigned_v<T>, T> mask_trailing_zeros()
+	constexpr std::enable_if_t<traits::ccm_is_unsigned_v<T>, T> mask_trailing_zeros()
 	{
 		return mask_leading_ones<T, CHAR_BIT * sizeof(T) - count>();
 	}
 
 	// Only unsigned types are allowed.
 	template <typename T, std::size_t count>
-	static constexpr std::enable_if_t<traits::ccm_is_unsigned_v<T>, T> mask_leading_zeros()
+	constexpr std::enable_if_t<traits::ccm_is_unsigned_v<T>, T> mask_leading_zeros()
 	{
 		return mask_trailing_ones<T, CHAR_BIT * sizeof(T) - count>();
 	}
 
 	// Round the high part to T before recovering the residual.
 	template <typename T, std::enable_if_t<traits::ccm_is_floating_point_v<T>, bool> = true>
-	static constexpr void fast_two_sum(T & hi, T & lo, T a, T b)
+	constexpr void fast_two_sum(T & hi, T & lo, T a, T b)
 	{
 		hi		  = fp::narrow_eval(a + b);
 		T const e = hi - a; // exact
@@ -220,7 +220,7 @@ namespace ccm::_internal::support
 
 	/* Algorithm 2 from https://hal.science/hal-01351529 */
 	template <typename T, std::enable_if_t<traits::ccm_is_floating_point_v<T>, bool> = true>
-	static constexpr void two_sum(T & s, T & t, T a, T b)
+	constexpr void two_sum(T & s, T & t, T a, T b)
 	{
 		s				= fp::narrow_eval(a + b);
 		T const a_prime = fp::narrow_eval(s - b);
@@ -235,7 +235,7 @@ namespace ccm::_internal::support
 	// Veltkamp's splitting: split x into xh + xl such that x = xh + xl exactly
 	// Split at half the native significand width.
 	// See reference [1].
-	static constexpr void veltkamp_split(long double & xh, long double & xl, long double x)
+	constexpr void veltkamp_split(long double & xh, long double & xl, long double x)
 	{
 		constexpr int half		= (std::numeric_limits<long double>::digits + 1) / 2;
 		constexpr long double C = static_cast<long double>(1ULL << half) + 1.0L;

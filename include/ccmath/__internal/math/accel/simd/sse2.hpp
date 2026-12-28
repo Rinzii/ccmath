@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../../config/arch/check_simd_support.hpp"
+#include "unaligned.hpp"
 #ifdef CCMATH_HAS_SIMD_SSE2
 	#ifdef CCMATH_HAS_SIMD_FMA3
 		#include <immintrin.h>
@@ -42,26 +43,14 @@ namespace ccm::_internal::simd
 
 		[[nodiscard]] static vector_type load(const T * values) noexcept
 		{
-			if constexpr (std::is_same_v<T, float>)
-			{
-				return _mm_loadu_ps(values);
-			}
-			else
-			{
-				return _mm_loadu_pd(values);
-			}
+			vector_type lanes_in;
+			load_unaligned(lanes_in, values);
+			return lanes_in;
 		}
 
 		static void store(T * values, vector_type x) noexcept
 		{
-			if constexpr (std::is_same_v<T, float>)
-			{
-				_mm_storeu_ps(values, x);
-			}
-			else
-			{
-				_mm_storeu_pd(values, x);
-			}
+			store_unaligned(values, x);
 		}
 
 		[[nodiscard]] static T second(vector_type x) noexcept

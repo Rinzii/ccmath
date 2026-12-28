@@ -11,6 +11,7 @@
 #pragma once
 
 #include "../../config/arch/check_scalar_support.hpp"
+#include "../../config/arch/cpu_features.hpp"
 #include "../../support/fp/fp_bits.hpp"
 
 #include <type_traits>

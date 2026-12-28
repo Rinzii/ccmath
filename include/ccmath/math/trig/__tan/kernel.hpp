@@ -300,20 +300,21 @@ namespace ccm::_internal::gen
 			const double z = t * t;
 			if constexpr (Pack::lanes == 2 && Pack::has_fma == rt::use_fused_multiply_add)
 			{
-				const auto a	 = Pack::splat(z);
-				const auto a2	 = a * a;
-				const auto u	 = multiply_add(a, Pack::load(lo + 4), Pack::load(lo + 2));
-				const auto w	 = multiply_add(a, Pack::load(lo + 8), Pack::load(lo + 6));
-				const auto tails = multiply_add(a2, multiply_add(a2, Pack::load(lo + 10), w), u);
-				return z * (tails.first() + t * tails.second());
+				if (rt::use_native_math())
+				{
+					const auto a	 = Pack::splat(z);
+					const auto a2	 = a * a;
+					const auto u	 = multiply_add(a, Pack::load(lo + 4), Pack::load(lo + 2));
+					const auto w	 = multiply_add(a, Pack::load(lo + 8), Pack::load(lo + 6));
+					const auto tails = multiply_add(a2, multiply_add(a2, Pack::load(lo + 10), w), u);
+					return z * (tails.first() + t * tails.second());
+				}
 			}
-			else
-			{
-				const double z2	  = z * z;
-				const double even = (lo[2] + z * lo[4]) + z2 * ((lo[6] + z * lo[8]) + z2 * lo[10]);
-				const double odd  = (lo[3] + z * lo[5]) + z2 * ((lo[7] + z * lo[9]) + z2 * lo[11]);
-				return z * (even + t * odd);
-			}
+
+			const double z2	  = z * z;
+			const double even = (lo[2] + z * lo[4]) + z2 * ((lo[6] + z * lo[8]) + z2 * lo[10]);
+			const double odd  = (lo[3] + z * lo[5]) + z2 * ((lo[7] + z * lo[9]) + z2 * lo[11]);
+			return z * (even + t * odd);
 		}
 
 		// Separating the pole lets the divide overlap the table lookup and polynomial evaluation.

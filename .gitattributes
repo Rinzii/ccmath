@@ -2,6 +2,7 @@
 
 *.txt	text eol=lf
 *.cpp	text eol=lf
+*.cppm	text eol=lf
 *.hpp	text eol=lf
 *.json	text eol=lf
 

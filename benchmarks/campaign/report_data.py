@@ -774,68 +774,6 @@ def preview(path, view):
     ElementTree.ElementTree(svg).write(path, encoding="utf-8")
 
 
-def update_readme(path, view):
-    original = path.read_text(encoding="utf-8")
-    before, start, rest = original.partition("## Benchmarks\n")
-    _, end, after = rest.partition("## Accuracy and conformance\n")
-    if not start or not end:
-        raise ValueError("Could not find the benchmark section in the README")
-
-    first = view["runs"][0]
-    names, columns, cases = preview_rows(view)
-    standard = first.get("standardLibrary") or PROVIDERS["platform"]
-    labels = [standard if key == "platform" else PROVIDERS[key] for key in columns]
-    measured = [PROVIDERS[key] for key in MATH_LIBRARIES if any(key in run.get("libraries", {}) for run in view["runs"])]
-    caption = f"Median time per call over {first['blocks']} paired runs with common double-precision inputs."
-    if measured:
-        peers = ", ".join(measured[:-1]) + " and " + measured[-1] if len(measured) > 1 else measured[0]
-        caption += f" The full report includes {peers}."
-
-    comparison = "Speed change compares direct calls with CCMath default."
-    if POINTER in columns:
-        comparison += f" {PROVIDERS[columns[-1]]} and its CCMath baseline use the same function pointer loop."
-
-    lines = [
-        "[Benchmark explorer](https://ccmath.readthedocs.io/en/latest/benchmarks.html) | "
-        "[Full report (PDF)](benchmarks/reports/ccmath-benchmarks.pdf) | [Methodology](benchmarks)",
-        "",
-        caption,
-        "",
-        "[![Throughput and latency by function and library](benchmarks/reports/comparison.svg)]"
-        "(https://ccmath.readthedocs.io/en/latest/#benchmarks)",
-        "",
-        "<details>",
-        "<summary>Batch time and latency in ns/call</summary>",
-        "",
-        comparison + " +25% means 1.25× as fast. −50% means half as fast.",
-        "",
-        "| Function | Measurement | " + " | ".join(labels) + " |",
-        "|---|---|" + "---:|" * len(columns),
-    ]
-    for name in names:
-        for mode, label in zip(MODES, ("Batch", "Latency")):
-            cells = []
-            for key in columns:
-                entry = cases[name].get(key)
-                if not entry:
-                    cells.append("N/A")
-                    continue
-
-                timing = entry[mode]
-                value = f"{timing[0]:.3g}"
-                if key != baseline_for(key):
-                    delta = speed_change(timing[3])
-                    value += f" ({delta})"
-
-                cells.append(value)
-
-            lines.append(f"| {name} | {label} | " + " | ".join(cells) + " |")
-
-    revision = first["commit"][:12] + (" with local changes" if first["dirty"] else "")
-    lines.extend(["", "</details>", "", f"{first['cpu']} / {first['name']} / {first['runtime']} / {first['date']} / {revision}", ""])
-    path.write_text(before + start + "\n" + "\n".join(lines) + "\n" + end + after, encoding="utf-8")
-
-
 def history_point(run):
     manifest = run["manifest"]
     settings = {key: manifest[key] for key in ("version", "compiler", "runtime_library", "flags", "configuration",
@@ -872,7 +810,7 @@ def history_for(runs, previous):
     return history
 
 
-def generate(directories, output, summary=None, previous=None, history=None, readme=None, chart=None):
+def generate(directories, output, summary=None, previous=None, history=None, chart=None):
     from pdf_report import render
 
     runs = [load_run(path) for path in directories]
@@ -898,8 +836,5 @@ def generate(directories, output, summary=None, previous=None, history=None, rea
         history.parent.mkdir(exist_ok=True, parents=True)
         environment.write_json(history, points)
 
-    if chart or readme:
-        preview(chart or output.with_name("comparison.svg"), view)
-
-    if readme:
-        update_readme(readme, view)
+    if chart:
+        preview(chart, view)

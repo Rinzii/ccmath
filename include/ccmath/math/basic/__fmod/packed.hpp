@@ -12,6 +12,7 @@
 
 #include "../../../__internal/config/arch/check_simd_support.hpp"
 #include "../../../__internal/config/arch/cpu_features.hpp"
+#include "../../../__internal/math/accel/simd/unaligned.hpp"
 #include "../../../__internal/predef/attributes/never_inline.hpp"
 #include "../../../__internal/support/is_constant_evaluated.hpp"
 #include "fmod_impl.hpp"
@@ -40,7 +41,13 @@ namespace ccm::_internal::simd
 	};
 #endif
 
-#if defined(CCMATH_HAS_SIMD_AVX2) || (defined(CCMATH_HAS_SIMD_SSE2) && defined(CCMATH_RUNTIME_X86))
+#if defined(CCMATH_X86_MODULE) && defined(CCMATH_HAS_SIMD_SSE2)
+	template <bool Nearest, bool Quotient, bool Fused>
+	inline void reduce_block(const float * x, const float * y, float * out, int * quo, unsigned & report) noexcept;
+
+	template <bool Nearest, bool Quotient, bool Fused>
+	inline void reduce_block(const double * x, const double * y, double * out, int * quo, unsigned & report) noexcept;
+#elif defined(CCMATH_HAS_SIMD_AVX2) || (defined(CCMATH_HAS_SIMD_SSE2) && defined(CCMATH_RUNTIME_X86))
 	// Subtracting encodings tests the ratio against powers of two without dividing or quieting signaling NaNs.
 	CCM_X86_TARGET("avx2") inline __m256i outside_reduction_box(__m256 x, __m256 y) noexcept
 	{
@@ -123,7 +130,7 @@ namespace ccm::_internal::simd
 				const auto bits = _mm256_and_si256(_mm256_sub_epi32(n, _mm256_castps_si256(up)), _mm256_set1_epi32(7));
 				// The sign input to PSIGND must be nonzero even for x==y.
 				const auto signs = _mm256_or_si256(_mm256_castps_si256(_mm256_xor_ps(vx, vy)), _mm256_set1_epi32(1));
-				_mm256_storeu_si256(reinterpret_cast<__m256i *>(quo), _mm256_sign_epi32(bits, signs));
+				store_unaligned(quo, _mm256_sign_epi32(bits, signs));
 			}
 		}
 		return _mm256_xor_ps(_mm256_and_ps(vx, _mm256_set1_ps(-0.f)), r);
@@ -156,7 +163,7 @@ namespace ccm::_internal::simd
 				const auto qsign = _mm256_xor_pd(xsign, _mm256_and_pd(sign, vy));
 				const auto n	 = _mm256_cvttpd_epi32(_mm256_xor_pd(qsign, _mm256_add_pd(q, dq)));
 				const auto low	 = _mm_and_si128(_mm_abs_epi32(n), _mm_set1_epi32(7));
-				_mm_storeu_si128(reinterpret_cast<__m128i *>(quo), _mm_sign_epi32(low, n));
+				store_unaligned(quo, _mm_sign_epi32(low, n));
 			}
 		}
 		return _mm256_xor_pd(r, xsign);
@@ -187,13 +194,17 @@ namespace ccm::_internal::simd
 		const auto infinity		 = single ? _mm256_set1_epi32(0x7f800000) : _mm256_set1_epi64x(0x7ff0000000000000LL);
 		const auto quiet		 = single ? _mm256_set1_epi32(0x00400000) : _mm256_set1_epi64x(0x0008000000000000LL);
 		const auto magnitude	 = single ? _mm256_set1_epi32(0x7fffffff) : _mm256_set1_epi64x(0x7fffffffffffffffLL);
-		const auto vx			 = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(x));
-		const auto vy			 = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(y));
-		const auto a			 = _mm256_and_si256(vx, magnitude);
-		const auto b			 = _mm256_and_si256(vy, magnitude);
-		const auto nan_x		 = magnitude_greater<T>(a, infinity);
-		const auto nan_y		 = magnitude_greater<T>(b, infinity);
-		const auto nan			 = _mm256_or_si256(nan_x, nan_y);
+
+		__m256i vx;
+		__m256i vy;
+		load_unaligned(vx, x);
+		load_unaligned(vy, y);
+
+		const auto a	 = _mm256_and_si256(vx, magnitude);
+		const auto b	 = _mm256_and_si256(vy, magnitude);
+		const auto nan_x = magnitude_greater<T>(a, infinity);
+		const auto nan_y = magnitude_greater<T>(b, infinity);
+		const auto nan	 = _mm256_or_si256(nan_x, nan_y);
 		// The first NaN supplies the payload. Either input may signal.
 		const auto payload = _mm256_blendv_epi8(vy, vx, nan_x);
 		const auto sx	   = _mm256_and_si256(nan_x, magnitude_equal<T>(_mm256_and_si256(a, quiet), zero));
@@ -239,10 +250,7 @@ namespace ccm::_internal::simd
 		}
 		else if constexpr (Quotient)
 		{
-			if constexpr (single)
-				_mm256_storeu_si256(reinterpret_cast<__m256i *>(quo), zero);
-			else
-				_mm_storeu_si128(reinterpret_cast<__m128i *>(quo), _mm_setzero_si128());
+			std::memset(quo, 0, lanes * sizeof(*quo));
 		}
 
 		// Unresolved lanes still need both inputs when out aliases either array.
@@ -251,9 +259,10 @@ namespace ccm::_internal::simd
 			static_cast<unsigned>(single ? _mm256_movemask_ps(_mm256_castsi256_ps(unresolved)) : _mm256_movemask_pd(_mm256_castsi256_pd(unresolved)));
 		if (!pending)
 		{
-			_mm256_storeu_si256(reinterpret_cast<__m256i *>(out), result);
+			store_unaligned(out, result);
 			return;
 		}
+
 		const auto store = _mm256_xor_si256(unresolved, _mm256_set1_epi32(-1));
 		if constexpr (single)
 			_mm256_maskstore_ps(out, store, _mm256_castsi256_ps(result));
@@ -271,30 +280,42 @@ namespace ccm::_internal::simd
 	CCM_X86_TARGET("avx2")
 	inline void reduce_block(const float * x, const float * y, float * out, int * quo, unsigned & report) noexcept
 	{
-		const auto vx	= _mm256_loadu_ps(x);
-		const auto vy	= _mm256_loadu_ps(y);
+		__m256 vx;
+		__m256 vy;
+		load_unaligned(vx, x);
+		load_unaligned(vy, y);
+
 		const auto a	= _mm256_andnot_ps(_mm256_set1_ps(-0.f), vx);
 		const auto b	= _mm256_andnot_ps(_mm256_set1_ps(-0.f), vy);
 		const auto bad	= outside_reduction_box(a, b);
 		const auto mask = _mm256_movemask_ps(_mm256_castsi256_ps(bad));
 		if (mask)
+		{
 			return mixed_reduction<Nearest, Quotient, Fused>(x, y, out, quo, bad, static_cast<unsigned>(mask), report);
-		_mm256_storeu_ps(out, finite_reduction<Nearest, Quotient, Fused>(vx, vy, a, b, quo));
+		}
+
+		store_unaligned(out, finite_reduction<Nearest, Quotient, Fused>(vx, vy, a, b, quo));
 	}
 
 	template <bool Nearest, bool Quotient, bool Fused>
 	CCM_X86_TARGET("avx2")
 	inline void reduce_block(const double * x, const double * y, double * out, int * quo, unsigned & report) noexcept
 	{
-		const auto vx	= _mm256_loadu_pd(x);
-		const auto vy	= _mm256_loadu_pd(y);
+		__m256d vx;
+		__m256d vy;
+		load_unaligned(vx, x);
+		load_unaligned(vy, y);
+
 		const auto a	= _mm256_andnot_pd(_mm256_set1_pd(-0.), vx);
 		const auto b	= _mm256_andnot_pd(_mm256_set1_pd(-0.), vy);
 		const auto bad	= outside_reduction_box<Fused>(a, b);
 		const auto mask = _mm256_movemask_pd(_mm256_castsi256_pd(bad));
 		if (mask)
+		{
 			return mixed_reduction<Nearest, Quotient, Fused>(x, y, out, quo, bad, static_cast<unsigned>(mask), report);
-		_mm256_storeu_pd(out, finite_reduction<Nearest, Quotient, Fused>(vx, vy, a, b, quo));
+		}
+
+		store_unaligned(out, finite_reduction<Nearest, Quotient, Fused>(vx, vy, a, b, quo));
 	}
 
 #endif
@@ -326,7 +347,8 @@ namespace ccm::_internal::simd
 				const auto quotient_bits = _mm_and_si128(_mm_sub_epi32(n, change), _mm_set1_epi32(7));
 				const auto signs		 = _mm_shuffle_epi32(_mm_castpd_si128(_mm_xor_pd(x, y)), _MM_SHUFFLE(3, 1, 3, 1));
 				const auto mask			 = _mm_srai_epi32(signs, 31);
-				_mm_storel_epi64(reinterpret_cast<__m128i *>(quo), _mm_sub_epi32(_mm_xor_si128(quotient_bits, mask), mask));
+				const auto signed_bits	 = _mm_sub_epi32(_mm_xor_si128(quotient_bits, mask), mask);
+				std::memcpy(quo, &signed_bits, 2 * sizeof(*quo));
 			}
 		}
 		return _mm_xor_pd(r, _mm_and_pd(sign, x));
@@ -335,8 +357,11 @@ namespace ccm::_internal::simd
 	template <bool Nearest, bool Quotient>
 	inline bool reduce_sse2(const double * x, const double * y, double * out, int * quo) noexcept
 	{
-		const auto vx	= _mm_loadu_pd(x);
-		const auto vy	= _mm_loadu_pd(y);
+		__m128d vx;
+		__m128d vy;
+		load_unaligned(vx, x);
+		load_unaligned(vy, y);
+
 		const auto sign = _mm_set1_pd(-0.);
 		const auto a	= _mm_castpd_si128(_mm_andnot_pd(sign, vx));
 		const auto b	= _mm_castpd_si128(_mm_andnot_pd(sign, vy));
@@ -345,16 +370,22 @@ namespace ccm::_internal::simd
 		const auto low	= _mm_cmpgt_epi32(_mm_add_epi32(b, _mm_set1_epi32((2048 - (1023 - 256)) << 20)), _mm_set1_epi32(INT32_MIN + ((256 + 512) << 20) - 1));
 		const auto high = _mm_cmpgt_epi32(_mm_sub_epi32(diff, _mm_set1_epi32((2048 - 700) << 20)), _mm_set1_epi32(INT32_MIN + ((700 + 25) << 20) - 1));
 		if (_mm_movemask_pd(_mm_castsi128_pd(_mm_or_si128(low, high))))
+		{
 			return false;
-		_mm_storeu_pd(out, reduce_pair<Nearest, Quotient>(vx, vy, quo));
+		}
+
+		store_unaligned(out, reduce_pair<Nearest, Quotient>(vx, vy, quo));
 		return true;
 	}
 
 	template <bool Nearest, bool Quotient>
 	inline bool reduce_sse2(const float * x, const float * y, float * out, int * quo) noexcept
 	{
-		const auto vx		   = _mm_loadu_ps(x);
-		const auto vy		   = _mm_loadu_ps(y);
+		__m128 vx;
+		__m128 vy;
+		load_unaligned(vx, x);
+		load_unaligned(vy, y);
+
 		const auto sign		   = _mm_set1_ps(-0.f);
 		auto a				   = _mm_andnot_ps(sign, vx);
 		const auto b		   = _mm_andnot_ps(sign, vy);
@@ -363,7 +394,9 @@ namespace ccm::_internal::simd
 		const auto bad_y	 = _mm_cmpgt_epi32(_mm_add_epi32(denominator, _mm_set1_epi32(reduction_box32::y_offset)), _mm_set1_epi32(reduction_box32::y_last));
 		const auto bad_ratio = _mm_cmpgt_epi32(_mm_sub_epi32(diff, _mm_set1_epi32(reduction_box32::ratio_offset)), _mm_set1_epi32(reduction_box32::ratio_last));
 		if (_mm_movemask_ps(_mm_castsi128_ps(_mm_or_si128(bad_y, bad_ratio))))
+		{
 			return false;
+		}
 
 		const auto n	= _mm_cvttps_epi32(_mm_div_ps(a, b));
 		auto q			= _mm_cvtepi32_ps(n);
@@ -387,10 +420,11 @@ namespace ccm::_internal::simd
 			{
 				const auto bits	 = _mm_and_si128(_mm_sub_epi32(n, increment), _mm_set1_epi32(7));
 				const auto signs = _mm_srai_epi32(_mm_castps_si128(_mm_xor_ps(vx, vy)), 31);
-				_mm_storeu_si128(reinterpret_cast<__m128i *>(quo), _mm_sub_epi32(_mm_xor_si128(bits, signs), signs));
+				store_unaligned(quo, _mm_sub_epi32(_mm_xor_si128(bits, signs), signs));
 			}
 		}
-		_mm_storeu_ps(out, _mm_xor_ps(_mm_and_ps(vx, sign), r));
+
+		store_unaligned(out, _mm_xor_ps(_mm_and_ps(vx, sign), r));
 		return true;
 	}
 
@@ -405,8 +439,11 @@ namespace ccm::_internal::simd
 		std::size_t i	= 0;
 		for (; i < end; i += lanes)
 		{
-			const auto vx		  = _mm_loadu_si128(reinterpret_cast<const __m128i *>(x + i));
-			const auto vy		  = _mm_loadu_si128(reinterpret_cast<const __m128i *>(y + i));
+			__m128i vx;
+			__m128i vy;
+			load_unaligned(vx, x + i);
+			load_unaligned(vy, y + i);
+
 			const auto a		  = _mm_and_si128(abs_mask, vx);
 			const auto b		  = _mm_and_si128(abs_mask, vy);
 			constexpr int unit	  = sizeof(T) == 4 ? (1 << 23) : (1 << 20);
@@ -438,18 +475,18 @@ namespace ccm::_internal::simd
 				continue;
 			}
 			budget = budget < 8 ? budget + 1 : budget;
-			_mm_storeu_si128(reinterpret_cast<__m128i *>(out + i), vx);
+			store_unaligned(out + i, vx);
 			if constexpr (Quotient)
 			{
-				if constexpr (lanes == 2)
-					_mm_storel_epi64(reinterpret_cast<__m128i *>(q + i), _mm_setzero_si128());
-				if constexpr (lanes == 4)
-					_mm_storeu_si128(reinterpret_cast<__m128i *>(q + i), _mm_setzero_si128());
+				std::memset(q + i, 0, lanes * sizeof(*q));
 			}
 		}
 		return i;
 	}
-	#if defined(CCMATH_HAS_SIMD_AVX2) || defined(CCMATH_RUNTIME_X86)
+	#ifdef CCMATH_X86_MODULE
+	template <bool Nearest, bool Quotient, class T>
+	inline std::size_t zero_prefix_avx2(const T * x, const T * y, T * out, int * q, std::size_t end) noexcept;
+	#elif defined(CCMATH_HAS_SIMD_AVX2) || defined(CCMATH_RUNTIME_X86)
 
 	template <bool Nearest, bool Quotient, class T>
 	CCM_X86_TARGET("avx2")
@@ -460,8 +497,11 @@ namespace ccm::_internal::simd
 		std::size_t i				= 0;
 		for (; i < end; i += lanes)
 		{
-			const auto vx		  = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(x + i));
-			const auto vy		  = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(y + i));
+			__m256i vx;
+			__m256i vy;
+			load_unaligned(vx, x + i);
+			load_unaligned(vy, y + i);
+
 			const auto a		  = _mm256_and_si256(abs_mask, vx);
 			const auto b		  = _mm256_and_si256(abs_mask, vy);
 			constexpr int unit	  = sizeof(T) == 4 ? (1 << 23) : (1 << 20);
@@ -484,13 +524,10 @@ namespace ccm::_internal::simd
 				if (_mm256_movemask_pd(_mm256_castsi256_pd(ok)) != 15)
 					break;
 			}
-			_mm256_storeu_si256(reinterpret_cast<__m256i *>(out + i), vx);
+			store_unaligned(out + i, vx);
 			if constexpr (Quotient)
 			{
-				if constexpr (lanes == 4)
-					_mm_storeu_si128(reinterpret_cast<__m128i *>(q + i), _mm_setzero_si128());
-				else
-					_mm256_storeu_si256(reinterpret_cast<__m256i *>(q + i), _mm256_setzero_si256());
+				std::memset(q + i, 0, lanes * sizeof(*q));
 			}
 		}
 		return i;
@@ -587,7 +624,14 @@ namespace ccm::_internal::simd
 		}
 		return end;
 	}
-	#if defined(CCMATH_HAS_SIMD_AVX2) || (defined(CCMATH_HAS_SIMD_SSE2) && defined(CCMATH_RUNTIME_X86))
+
+	#ifdef CCMATH_X86_MODULE
+	template <bool Nearest, bool Quotient, class T>
+	std::size_t reduce_avx2(const T * x, const T * y, T * out, int * q, std::size_t count) noexcept;
+
+	template <bool Nearest, bool Quotient, class T>
+	std::size_t reduce_avx2_fma(const T * x, const T * y, T * out, int * q, std::size_t count) noexcept;
+	#elif defined(CCMATH_HAS_SIMD_AVX2) || (defined(CCMATH_HAS_SIMD_SSE2) && defined(CCMATH_RUNTIME_X86))
 	template <bool Nearest, bool Quotient, class T>
 	CCM_X86_TARGET("avx2")
 	CCM_NEVER_INLINE std::size_t reduce_avx2(const T * x, const T * y, T * out, int * q, std::size_t count) noexcept

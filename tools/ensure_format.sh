@@ -30,7 +30,7 @@ if ! git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
 fi
 
 # Every tracked C++ source, excluding build glue, vendored code, and docs demos.
-source_pathspec=('*.hpp' '*.cpp' '*.h' ':!:docs/**' ':!:thirdparty/**' ':!:cmake/**')
+source_pathspec=('*.hpp' '*.cpp' '*.cppm' '*.h' ':!:docs/**' ':!:thirdparty/**' ':!:cmake/**')
 
 checked=0
 while IFS= read -r -d '' file; do

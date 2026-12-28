@@ -10,6 +10,10 @@
 
 #include <ccmath/ccmath.hpp>
 
+#ifdef CCMATH_TEST_CXX17
+static_assert(__cplusplus == 201703L);
+#endif
+
 static_assert(ccm::fabs(-1.0) == 1.0);
 
 int main()

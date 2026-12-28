@@ -79,6 +79,39 @@ jobs:
         if: *consumer_checks
         run: bash .github/ci/quality-consumers.sh bazel "$CONSUMER_WORKSPACE"
 
+  modules:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [clang++-21, g++-15]
+    env:
+      CXX: ${{ matrix.compiler }}
+      CXXFLAGS: -Werror
+      CONSUMER_WORKSPACE: ${{ github.workspace }}/out/ci-modules
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: "0.11.30"
+
+      - name: Check module exports against the public headers
+        if: startsWith(matrix.compiler, 'clang')
+        run: python3 tools/generate_module.py --compiler "$CXX" --check
+
+      - name: Test C++17 headers and C++20 imports from source and installed packages
+        run: |
+          bash .github/ci/quality-consumers.sh prepare "$CONSUMER_WORKSPACE"
+          bash .github/ci/quality-consumers.sh modules "$CONSUMER_WORKSPACE"
+
   wasm:
     if: inputs.full
     runs-on: ubuntu-24.04

@@ -17,6 +17,9 @@ namespace ccm::_internal::gen
 	template <typename T>
 	[[nodiscard]] constexpr T lerp_overflow(T a, T b, T t) noexcept
 	{
+		using types::quick_add;
+		using types::quick_mul;
+
 		using Bits				 = support::fp::FPBits<T>;
 		constexpr int precision	 = ((2 * std::numeric_limits<T>::digits + 4 + 63) / 64) * 64;
 		using Wide				 = types::DyadicFloat<precision>;

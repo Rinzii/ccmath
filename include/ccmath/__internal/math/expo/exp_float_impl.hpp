@@ -37,11 +37,11 @@ namespace ccm::_internal::impl
 {
 
 	inline constexpr auto internal_exp_data_flt = _internal::exp_data<float>();
-	constexpr auto exp_inv_ln2_N_flt			= internal_exp_data_flt.invln2_scaled;
-	constexpr auto exp_shift_flt				= internal_exp_data_flt.shift;
+	inline constexpr auto exp_inv_ln2_N_flt		= internal_exp_data_flt.invln2_scaled;
+	inline constexpr auto exp_shift_flt			= internal_exp_data_flt.shift;
 	inline constexpr auto & exp_tab_flt			= internal_exp_data_flt.tab;
 	inline constexpr auto & exp_poly_scaled_flt = internal_exp_data_flt.poly_scaled;
-	constexpr auto k_exp_table_n_flt			= (1 << _internal::k_exp_table_bits_flt);
+	inline constexpr auto k_exp_table_n_flt		= (1 << _internal::k_exp_table_bits_flt);
 
 	constexpr float exp_float_impl(float x)
 	{
@@ -126,7 +126,7 @@ namespace ccm::_internal::impl
 		return static_cast<float>(z + z2 * (lo + z4 * hi));
 	}
 
-	constexpr float expm1_float_first_unsaturated = -0x1.154244p+4F;
+	inline constexpr float expm1_float_first_unsaturated = -0x1.154244p+4F;
 
 	constexpr float expm1_kernel(float x)
 	{

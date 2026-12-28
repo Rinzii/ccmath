@@ -139,7 +139,7 @@ namespace ccm::_internal::impl
 		{
 			if constexpr (rt::ScalarMath<T>::available)
 			{
-				if (!support::is_constant_evaluated())
+				if (rt::use_native_math())
 				{
 					return rt::ScalarMath<T>::template add_bits<Bits::fraction_length>(rt::scalar_input(x), static_cast<int>(exp));
 				}

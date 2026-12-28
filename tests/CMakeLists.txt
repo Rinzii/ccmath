@@ -81,7 +81,7 @@ function(ccmath_add_suite label name)
         ccmath_apply_pow_validation_options(${target})
     endif ()
 
-    target_compile_definitions(${target} PRIVATE ${suite_DEFINITIONS})
+    ccmath_target_definitions(${target} PRIVATE ${suite_DEFINITIONS})
     add_test(NAME ${target} COMMAND ${target})
     set_tests_properties(${target} PROPERTIES LABELS "${label}")
 endfunction()

@@ -20,6 +20,7 @@ elseif (CCMATH_DESIRED_CXX_STANDARD)
 endif ()
 
 include(cmake/LibraryOptions.cmake)
+include(modules/ccmath-module.cmake)
 
 string(COMPARE EQUAL "${CMAKE_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}" ccmath_top_level)
 option(CCMATH_INSTALL "Install CCMath headers and CMake targets" ${ccmath_top_level})
@@ -28,6 +29,16 @@ if (CCMATH_INSTALL)
     include(CMakePackageConfigHelpers)
     set(ccmath_package_dir "${CMAKE_INSTALL_LIBDIR}/cmake/ccmath")
     install(DIRECTORY include/ccmath DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}" FILES_MATCHING PATTERN "*.hpp")
+
+    install(FILES
+            modules/ccmath.all.cppm
+            modules/ccmath.cppm
+            modules/ccmath.ext.cppm
+            modules/ccmath.numbers.cppm
+            modules/ccmath-x86.cpp
+            modules/ccmath-module.cmake
+            DESTINATION "${ccmath_package_dir}/modules")
+
     install(TARGETS ccmath EXPORT ccmath-targets INCLUDES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
     install(EXPORT ccmath-targets NAMESPACE ccmath:: DESTINATION "${ccmath_package_dir}")
     write_basic_package_version_file(ccmath-config-version.cmake COMPATIBILITY SameMajorVersion ARCH_INDEPENDENT)

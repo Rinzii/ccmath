@@ -8,7 +8,7 @@ from pathlib import Path
 from jinja2 import TemplateError
 
 from . import generate_builds as builds
-from .library import PACKAGING, ROOT, library_version, release_version
+from .library import HEADERS, PACKAGING, ROOT, library_version, release_version
 from .prepare import prepare
 from .release import build_release
 from .verify import verify, verify_bazel, verify_msbuild
@@ -23,6 +23,10 @@ def generate_files(args: argparse.Namespace) -> None:
     else:
         output = args.output_dir or ROOT
         files = builds.combined_files(builds.build_files(version, systems, with_tests=args.output_dir is None))
+        if args.output_dir is None:
+            files[f"{HEADERS}/__internal/config/configuration.hpp"] = builds.render_template(
+                PACKAGING / "configuration.hpp.in", {}
+            )
 
     builds.update_files(output, files, args.check)
 

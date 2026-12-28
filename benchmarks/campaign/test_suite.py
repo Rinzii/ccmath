@@ -897,15 +897,13 @@ class NavigationTests(unittest.TestCase):
         self.assertIn(("frexp", "double, int*"), args)
         self.assertIn(("nan", "const char*"), args)
 
-    def test_front_page_preserves_other_sections_and_both_measurements(self):
+    def test_front_page_chart_shows_both_measurements(self):
         timings = {"throughput": [1.25, 1.2, 1.3, 1, 1, 1], "latency": [3.5, 3.4, 3.6, 1, 1, 1]}
         series = {"f64": {"ordinary": {"sin": {key: timings for key in (*report_data.COMPARISONS, suite.POINTER, "glibc_libm")}}}}
         view = {"runs": [{"name": "Linux x64, GCC", "cpu": "Xeon", "runtime": "glibc", "series": series, "standardLibrary": "libstdc++ 13 (20240904)",
                           "date": "2026-12-19", "blocks": 12, "commit": "a" * 40, "dirty": False}]}
         with TemporaryDirectory() as scratch:
             chart = Path(scratch) / "comparison.svg"
-            readme = Path(scratch) / "README.md"
-            readme.write_text("# CCMath\n\n## Benchmarks\n\n## Accuracy and conformance\n\nMPFR\n")
             report_data.preview(chart, view)
             elements = ElementTree.parse(chart).getroot()
             self.assertEqual(len(elements.findall(".//{*}rect/{*}title")), 12)
@@ -915,29 +913,12 @@ class NavigationTests(unittest.TestCase):
             self.assertIn("CCMath via pointer", labels)
             self.assertEqual(labels.count("0"), 2)
             self.assertEqual(labels.count("ns/call"), 2)
-            report_data.update_readme(readme, view)
-            original = readme.read_text()
-            self.assertTrue(original.startswith("# CCMath\n\n## Benchmarks\n"))
-            self.assertTrue(original.endswith("## Accuracy and conformance\n\nMPFR\n"))
-            self.assertIn("libstdc++ 13 (20240904)", original)
-            self.assertIn("| sin | Batch | 1.25 |" + " 1.25 (0%) |" * 3 + " 1.25 | 1.25 (0%) |", original)
-            self.assertIn("| sin | Latency | 3.5 |" + " 3.5 (0%) |" * 3 + " 3.5 | 3.5 (0%) |", original)
-            report_data.update_readme(readme, view)
-            self.assertEqual(readme.read_text(), original)
-
-            view["runs"][0]["libraries"] = dict.fromkeys(["glibc_libm", "llvm_libc", "arm_libm", "musl", "core_math"])
-            report_data.update_readme(readme, view)
-            self.assertIn("GNU libm, LLVM libm, Arm Optimized Routines, musl and CORE-MATH", readme.read_text())
-            self.assertNotIn("OpenLibm", readme.read_text())
 
             platform = dict(timings, call="std::sin(x)", direction={"throughput": "faster", "latency": "slower"},
                             throughput=[1.0, 0.9, 1.1, 1.25, 1.1, 1.3], latency=[7, 6.7, 7.3, 0.5, 0.4, 0.6],
                             accuracy=[0, 2, 0, 0, "over 1 ULP"])
             series["f64"]["ordinary"]["sin"]["platform"] = platform
             report_data.preview(chart, view)
-            report_data.update_readme(readme, view)
-            self.assertIn("1 (+25%)", readme.read_text())
-            self.assertIn("7 (−50%)", readme.read_text())
             self.assertNotIn("std::sin", chart.read_text())
             self.assertIn("sin / libstdc++ 13 / 1 ns / +25%", chart.read_text())
             self.assertIn("−50%", chart.read_text())

@@ -6,7 +6,7 @@ option('enable_runtime_simd',
 option('enable_runtime_cpu_detection',
        type : 'boolean',
        value : false,
-       description : 'Detect and cache x86 CPU and OS features once at runtime',
+       description : 'Detect and cache x86 or ARM64 CPU features at runtime',
 )
 option('disable_runtime_builtin_fma',
        type : 'boolean',

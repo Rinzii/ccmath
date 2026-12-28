@@ -806,6 +806,20 @@ TEST(CcmathInternalTypesTests, BigIntCrossWordConversion)
 	EXPECT_EQ(static_cast<std::uint32_t>(narrowed), 0x12345678U);
 }
 
+TEST(CcmathInternalTypesTests, BigIntMixedEquality)
+{
+	namespace types = ccm::_internal::types;
+	constexpr types::UInt<128> seven{7};
+	constexpr types::UInt<256> wide{7};
+	constexpr types::Int<128> negative{-1};
+
+	static_assert(seven == 7U && 7U == seven);
+	static_assert(seven != 6 && 6 != seven);
+	static_assert(negative == -1LL && -1LL == negative);
+	static_assert(seven == wide && wide == seven);
+	static_assert(!(wide == types::UInt<128>{8}));
+}
+
 TEST(CcmathInternalTypesTests, BigIntConversionsAndBitOperations)
 {
 	namespace types	  = ccm::_internal::types;

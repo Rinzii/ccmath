@@ -20,13 +20,13 @@ namespace ccm::_internal
 {
 
 	// Float constants
-	constexpr std::size_t k_log2TableBitsFlt = 4;
-	constexpr std::size_t k_log2PolyOrderFlt = 4;
+	inline constexpr std::size_t k_log2TableBitsFlt = 4;
+	inline constexpr std::size_t k_log2PolyOrderFlt = 4;
 
 	// Double constants
-	constexpr std::size_t k_log2TableBitsDbl  = 6;
-	constexpr std::size_t k_log2PolyOrderDbl  = 7;
-	constexpr std::size_t k_log2Poly1OrderDbl = 11;
+	inline constexpr std::size_t k_log2TableBitsDbl	 = 6;
+	inline constexpr std::size_t k_log2PolyOrderDbl	 = 7;
+	inline constexpr std::size_t k_log2Poly1OrderDbl = 11;
 
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	struct log2_data;

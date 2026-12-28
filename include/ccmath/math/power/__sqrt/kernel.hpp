@@ -306,7 +306,7 @@ namespace ccm::_internal::gen
 			}
 
 			template <typename T>
-			static CCM_ALWAYS_INLINE constexpr std::enable_if_t<std::is_floating_point_v<T>, T> sqrt_calc_bits(const support::fp::FPBits<T> & bits)
+			CCM_ALWAYS_INLINE constexpr std::enable_if_t<std::is_floating_point_v<T>, T> sqrt_calc_bits(const support::fp::FPBits<T> & bits)
 			{
 				using FPBits_t			   = support::fp::FPBits<T>;
 				using storage_type		   = typename FPBits_t::storage_type;
@@ -393,7 +393,7 @@ namespace ccm::_internal::gen
 			}
 
 			template <typename T>
-			static CCM_ALWAYS_INLINE constexpr std::enable_if_t<std::is_floating_point_v<T>, T> sqrt_impl(T x) // NOLINT
+			CCM_ALWAYS_INLINE constexpr std::enable_if_t<std::is_floating_point_v<T>, T> sqrt_impl(T x) // NOLINT
 			{
 				// The x87 format stores its leading significand bit explicitly.
 				if constexpr (Is80BitLongDouble_v<T>)

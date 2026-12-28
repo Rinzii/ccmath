@@ -28,7 +28,7 @@ namespace ccm::_internal::rt
 			using Bits = support::fp::FPBits<T>;
 			const Bits bits(x);
 			const auto magnitude = bits.abs().uintval();
-			if (magnitude > Bits::min_normal().uintval() && magnitude < Bits::max_normal().uintval() && !Bits{y}.is_nan())
+			if (magnitude > Bits::min_normal().uintval() && magnitude < Bits::max_normal().uintval() && !Bits{y}.is_nan() && use_native_math())
 			{
 				const int step = (x < y) == bits.is_pos() ? 1 : -1;
 				return x == y ? y : ScalarMath<T>::template add_bits<0>(scalar_input(x), step);

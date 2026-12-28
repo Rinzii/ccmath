@@ -882,7 +882,7 @@ namespace ccm::_internal::support::fp
 	template <typename T>
 	[[nodiscard]] CCM_ALWAYS_INLINE constexpr std::enable_if_t<std::is_floating_point_v<T>, T> dispatch_fma(T x, T y, T z)
 	{
-		if (is_constant_evaluated())
+		if (!rt::use_native_math())
 		{
 			return public_fma(x, y, z);
 		}

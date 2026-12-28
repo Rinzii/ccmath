@@ -3,61 +3,29 @@ import json
 from pathlib import Path
 import subprocess
 import sys
-from tempfile import TemporaryFile
 
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "benchmarks" / "src" / "standard"))
+sys.path.insert(0, str(ROOT / "tools"))
 from native_kernels import PROVIDERS as NATIVE_LIBRARIES
-
-
-def public_headers(include):
-    directory = include / "ccmath" / "math"
-    return sorted(path.relative_to(include).as_posix() for path in directory.rglob("*.hpp")
-                  if not any(part.startswith("__") or part == "detail" for part in path.relative_to(directory).parts))
+from ccmath_api import ccm_namespaces, public_declarations, public_headers
 
 
 def namespace_functions(node, namespace):
-    for child in node.get("inner", ()):
-        name = child.get("name")
-        if child["kind"] == "NamespaceDecl" and name and not name.startswith("_") and name not in {"detail", "ext"}:
-            yield from namespace_functions(child, f"{namespace}::{name}")
-        elif child["kind"] in ("FunctionDecl", "FunctionTemplateDecl") and name and not child.get("explicitlyDeleted"):
-            yield f"{namespace}::{name}"
+    for scope, child in public_declarations(node, namespace):
+        if child["kind"] in ("FunctionDecl", "FunctionTemplateDecl") and "ext" not in scope.split("::"):
+            yield f"{scope}::{child['name']}"
 
 
 def inventory(compiler):
     include = ROOT / "include"
     headers = public_headers(include)
-    include_source = "".join(f'#include "{header}"\n' for header in headers)
-    options = [compiler, "-std=c++23", "-fsyntax-only", f"-I{include}", "-Xclang",
-               "-ast-dump=json", "-Xclang", "-ast-dump-filter=ccm", "-x", "c++", "-"]
     functions = {}
-    with TemporaryFile(mode="w+b") as ast:
-        subprocess.run(options, input=include_source.encode(), stdout=ast, check=True)
-        ast.seek(0)
-        lines = []
-        for line in ast:
-            lines.append(line)
-            if line.strip(b"\r\n") != b"}":
-                continue
-
-            node = json.loads(b"".join(lines))
-            lines.clear()
-            if node.get("kind") != "NamespaceDecl" or node.get("name") != "ccm":
-                continue
-
-            origin = Path(node["loc"].get("file", "")).resolve()
-            if not origin.is_relative_to(include):
-                continue
-
-            header = origin.relative_to(include).as_posix()
-            if header in headers:
-                for name in namespace_functions(node, "ccm"):
-                    functions.setdefault(name, set()).add(header)
-
-        if lines and b"".join(lines).strip():
-            raise ValueError("Incomplete Clang AST output")
+    for header, node in ccm_namespaces(compiler, include, headers, "-std=c++23"):
+        if header in headers:
+            for name in namespace_functions(node, "ccm"):
+                functions.setdefault(name, set()).add(header)
 
     if not functions:
         raise ValueError("Clang reported no public CCMath functions")

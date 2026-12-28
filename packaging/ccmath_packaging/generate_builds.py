@@ -13,6 +13,13 @@ from .library import LIBRARY, OPTIONS, PACKAGING, ROOT, Files, library_files
 Builds = dict[str, Files]
 
 EXAMPLES = ROOT / "examples"
+MODULE_FILES = (
+    "modules/ccmath.all.cppm",
+    "modules/ccmath.cppm",
+    "modules/ccmath.ext.cppm",
+    "modules/ccmath.numbers.cppm",
+    "modules/ccmath-x86.cpp",
+)
 TEMPLATES = PACKAGING / "templates"
 SYSTEMS = sorted(folder.name for folder in TEMPLATES.iterdir() if folder.is_dir())
 
@@ -71,9 +78,13 @@ def render_systems(templates: Path, systems: Collection[str], values: Mapping[st
 
 
 def build_files(version: str, systems: Collection[str], *, with_tests: bool = False) -> Builds:
-    values = {"version": version, "target": "ccmath"}
+    values = {"version": version, "target": "ccmath", "module_files": MODULE_FILES}
 
     builds = render_systems(TEMPLATES, systems, values)
+
+    if "cmake" in builds:
+        for module in MODULE_FILES:
+            builds["cmake"][module] = (ROOT / module).read_bytes()
 
     if with_tests and "cmake" in systems:
         name = "cmake/LibraryOptions.cmake"

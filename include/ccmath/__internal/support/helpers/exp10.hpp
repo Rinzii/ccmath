@@ -25,7 +25,7 @@ namespace ccm::_internal::support::helpers
 	{
 		using namespace _internal::types;
 
-		constexpr double LOG2_10 = gen::log2_gen(10.0);
+		inline constexpr double LOG2_10 = gen::log2_gen(10.0);
 
 		// -2^-12 * log10(2)
 		// > a = -2^-12 * log10(2);

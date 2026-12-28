@@ -97,7 +97,7 @@ namespace ccm::_internal::rt
 #endif
 		if constexpr (use_native)
 		{
-			if (!support::is_constant_evaluated())
+			if (use_native_math())
 			{
 				// Hardware can flush subnormals to zero before ceil or floor.
 				constexpr auto low = Direction == Dir::eTowardZero ? 0 : Bits::min_normal().uintval();
@@ -135,7 +135,7 @@ namespace ccm::_internal::rt
 	#endif
 		if constexpr (can_round)
 		{
-			if (!support::is_constant_evaluated())
+			if (use_native_math())
 			{
 				constexpr auto low = Bits::min_normal().uintval();
 				if (CCM_LIKELY(Bits(num).abs().uintval() - low <= Bits::inf().uintval() - low))

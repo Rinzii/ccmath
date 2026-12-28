@@ -30,10 +30,10 @@ namespace ccm::_internal
 		inline constexpr auto & log_tab2_values_dbl	 = log_data<double>::tab2;
 		inline constexpr auto & log_poly_values_dbl	 = internalLogDataDbl.poly;
 		inline constexpr auto & log_poly1_values_dbl = internalLogDataDbl.poly1;
-		constexpr auto log_ln2hi_value_dbl			 = internalLogDataDbl.ln2hi;
-		constexpr auto log_ln2lo_value_dbl			 = internalLogDataDbl.ln2lo;
-		constexpr auto k_logTableN_dbl				 = (1 << _internal::k_logTableBitsDbl);
-		constexpr auto k_logTableOff_dbl			 = 0x3fe6000000000000;
+		inline constexpr auto log_ln2hi_value_dbl	 = internalLogDataDbl.ln2hi;
+		inline constexpr auto log_ln2lo_value_dbl	 = internalLogDataDbl.ln2lo;
+		inline constexpr auto k_logTableN_dbl		 = (1 << _internal::k_logTableBitsDbl);
+		inline constexpr auto k_logTableOff_dbl		 = 0x3fe6000000000000;
 
 		constexpr double log_double_impl(double x)
 		{

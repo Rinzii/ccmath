@@ -33,12 +33,13 @@ namespace ccm::_internal::rt
 
 		if constexpr (ScalarMath<T>::available)
 		{
-			return ScalarMath<T>::positive_difference(scalar_input(x), scalar_input(y));
+			if (use_native_math())
+			{
+				return ScalarMath<T>::positive_difference(scalar_input(x), scalar_input(y));
+			}
 		}
-		else
-		{
-			return x > y ? x - y : T{0};
-		}
+
+		return x > y ? x - y : T{0};
 	}
 
 } // namespace ccm::_internal::rt

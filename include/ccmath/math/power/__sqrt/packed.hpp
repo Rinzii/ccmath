@@ -12,6 +12,7 @@
 
 #include "../../../__internal/config/arch/check_simd_support.hpp"
 #include "../../../__internal/config/arch/cpu_features.hpp"
+#include "../../../__internal/math/accel/simd/unaligned.hpp"
 #include "../../../__internal/predef/attributes/never_inline.hpp"
 #include "../../../__internal/predef/has_builtin.hpp"
 #include "../../../__internal/support/fenv/fenv_support.hpp"
@@ -66,15 +67,20 @@ namespace ccm::_internal::simd
 		std::size_t i = 0;
 		for (; count - i >= lanes; i += lanes)
 		{
-			const auto v = _mm_loadu_si128(reinterpret_cast<const __m128i *>(x + i));
+			__m128i v;
+			load_unaligned(v, x + i);
+
 			__m128i domain;
 			if constexpr (sizeof(T) == 4)
+			{
 				domain = _mm_cmpgt_epi32(_mm_sub_epi32(zero, v), _mm_set1_epi32(0x007fffff));
+			}
 			else
 			{
 				const auto hi = _mm_cmpgt_epi32(_mm_sub_epi64(zero, v), _mm_set1_epi32(0x000fffff));
 				domain		  = _mm_shuffle_epi32(hi, _MM_SHUFFLE(3, 3, 1, 1));
 			}
+
 			any		  = _mm_or_si128(any, domain);
 			auto safe = _mm_andnot_si128(domain, v);
 			// Quiet signaling NaNs by hand so sqrt doesn't raise invalid when reporting is disabled.
@@ -120,14 +126,17 @@ namespace ccm::_internal::simd
 				root				= _mm_sub_epi64(r, _mm_and_si128(tiny, _mm_set1_epi64x(511LL << 52)));
 			}
 			const auto result = _mm_or_si128(root, _mm_and_si128(domain, fallback));
-			_mm_storeu_si128(reinterpret_cast<__m128i *>(out + i), result);
+			store_unaligned(out + i, result);
 		}
 		if (sizeof(T) == 4 ? _mm_movemask_ps(_mm_castsi128_ps(any)) : _mm_movemask_pd(_mm_castsi128_pd(any)))
 			(void)rt::sqrt_exceptional(-T(1));
 		return i;
 	}
 
-		#if defined(CCMATH_HAS_SIMD_AVX2) || defined(CCMATH_RUNTIME_X86)
+		#ifdef CCMATH_X86_MODULE
+	template <typename T>
+	std::size_t roots_avx2(const T * x, T * out, std::size_t count) noexcept;
+		#elif defined(CCMATH_HAS_SIMD_AVX2) || defined(CCMATH_RUNTIME_X86)
 	template <typename T>
 	CCM_X86_TARGET("avx2")
 	CCM_NEVER_INLINE std::size_t roots_avx2(const T * x, T * out, std::size_t count) noexcept
@@ -140,12 +149,19 @@ namespace ccm::_internal::simd
 		std::size_t i				= 0;
 		for (; count - i >= lanes; i += lanes)
 		{
-			const auto v = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(x + i));
+			__m256i v;
+			load_unaligned(v, x + i);
+
 			__m256i domain;
 			if constexpr (sizeof(T) == 4)
+			{
 				domain = _mm256_cmpgt_epi32(_mm256_sub_epi32(zero, v), _mm256_set1_epi32(0x007fffff));
+			}
 			else
+			{
 				domain = _mm256_cmpgt_epi64(_mm256_sub_epi64(zero, v), _mm256_set1_epi64x(0x000fffffffffffffLL));
+			}
+
 			any		  = _mm256_or_si256(any, domain);
 			auto safe = _mm256_andnot_si256(domain, v);
 			if constexpr (!report_root_invalid)
@@ -186,7 +202,7 @@ namespace ccm::_internal::simd
 				root				= _mm256_sub_epi64(r, _mm256_and_si256(tiny, _mm256_set1_epi64x(511LL << 52)));
 			}
 			const auto result = _mm256_or_si256(root, _mm256_and_si256(domain, fallback));
-			_mm256_storeu_si256(reinterpret_cast<__m256i *>(out + i), result);
+			store_unaligned(out + i, result);
 		}
 		if (sizeof(T) == 4 ? _mm256_movemask_ps(_mm256_castsi256_ps(any)) : _mm256_movemask_pd(_mm256_castsi256_pd(any)))
 			(void)rt::sqrt_exceptional(-T(1));
@@ -242,7 +258,7 @@ namespace ccm::_internal::simd
 #if defined(CCMATH_HAS_SIMD_SSE2) || defined(CCMATH_HAS_SIMD_NEON64)
 		if constexpr (std::is_same_v<T, float> || std::is_same_v<T, double>)
 		{
-			if (!support::is_constant_evaluated() && count >= 16 / sizeof(T))
+			if (count >= 16 / sizeof(T) && rt::use_native_math())
 			{
 	#if defined(CCMATH_HAS_SIMD_SSE2)
 				// Rebasing uses normal operands even under DAZ.

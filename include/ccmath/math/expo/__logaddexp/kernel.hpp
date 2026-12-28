@@ -16,6 +16,11 @@ namespace ccm::_internal::impl
 	{
 		constexpr int precision = std::numeric_limits<T>::digits <= 64 ? 256 : 384;
 		using Wide				= types::DyadicFloat<precision>;
+		using types::approx_reciprocal;
+		using types::mul_pow_2;
+		using types::quick_add;
+		using types::quick_mul;
+		using types::quick_sub;
 
 		constexpr types::UInt<384> ln2_bits{
 			{0x559552fb4afa1b11ULL, 0xe7b876206debac98ULL, 0x8a0d175b8baafa2bULL, 0x40f343267298b62dULL, 0xc9e3b39803f2f6afULL, 0xb17217f7d1cf79abULL}};

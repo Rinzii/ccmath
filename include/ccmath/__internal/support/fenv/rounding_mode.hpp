@@ -27,6 +27,7 @@
 #endif
 
 #if defined(CCM_CONFIG_HAS_FENV) && !defined(CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY)
+	#include "../../config/arch/cpu_features.hpp"
 	#include "../../math/accel/simd/rounding.hpp"
 // MSVC also uses MXCSR for scalar arithmetic on 32-bit x86 with SSE2 enabled.
 	#if !defined(CCMATH_HAS_ROUNDING_PROBE) && defined(CCMATH_HAS_SCALAR_SSE2) &&                                                                              \
@@ -76,7 +77,7 @@ namespace ccm::_internal::support::fenv
 	}
 
 #if defined(CCM_CONSTEXPR_ROUNDING_MODE) && !defined(CCM_CONFIG_HAS_FENV)
-	constexpr int configured_rounding_mode = []() -> int
+	inline constexpr int configured_rounding_mode = []() -> int
 	{
 		enum fallback_rounding_mode
 		{
@@ -108,7 +109,7 @@ namespace ccm::_internal::support::fenv
 		#define CCM_CONSTEXPR_ROUNDING_MODE CCM_FE_TONEAREST
 	#endif
 
-	constexpr int configured_rounding_mode = checked_rounding_mode(CCM_CONSTEXPR_ROUNDING_MODE);
+	inline constexpr int configured_rounding_mode = checked_rounding_mode(CCM_CONSTEXPR_ROUNDING_MODE);
 #endif
 
 	constexpr int constant_eval_rounding_mode() noexcept
@@ -127,6 +128,11 @@ namespace ccm::_internal::support::fenv
 #if defined(CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY) || !defined(CCM_CONFIG_HAS_FENV)
 			return CCM_FE_TONEAREST;
 #elif defined(CCMATH_HAS_ROUNDING_PROBE)
+			if (!rt::use_native_math())
+			{
+				return checked_rounding_mode(host::get_round());
+			}
+
 			return rounding_modes[simd::rounding_zero_mask()];
 #elif defined(CCMATH_READ_MXCSR_ROUNDING)
 			return rounding_modes[_MM_GET_ROUNDING_MODE() >> 13];
@@ -180,6 +186,11 @@ namespace ccm::_internal::support::fenv
 #if defined(CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY) || !defined(CCM_CONFIG_HAS_FENV)
 		return true;
 #elif defined(CCMATH_HAS_ROUNDING_PROBE)
+		if (!rt::use_native_math())
+		{
+			return checked_rounding_mode(host::get_round()) == CCM_FE_TONEAREST;
+		}
+
 		return simd::rounds_to_nearest();
 #elif defined(CCMATH_READ_MXCSR_ROUNDING)
 		return _MM_GET_ROUNDING_MODE() == _MM_ROUND_NEAREST;

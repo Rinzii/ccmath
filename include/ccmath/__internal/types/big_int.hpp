@@ -1105,12 +1105,6 @@ namespace ccm::_internal::types
 			return true;
 		}
 
-		template <typename T>
-		friend constexpr bool operator==(const BigInt & lhs, T rhs)
-		{
-			return lhs == BigInt(rhs);
-		}
-
 		friend constexpr bool operator!=(const BigInt & lhs, const BigInt & rhs)
 		{
 			return !(lhs == rhs);
@@ -1344,6 +1338,12 @@ namespace ccm::_internal::types
 		friend signed_type;
 		friend unsigned_type;
 	};
+
+	template <std::size_t Bits, bool Signed, typename WordType, typename T>
+	constexpr bool operator==(const BigInt<Bits, Signed, WordType> & lhs, T rhs)
+	{
+		return lhs == static_cast<BigInt<Bits, Signed, WordType>>(rhs);
+	}
 
 	namespace internal
 	{

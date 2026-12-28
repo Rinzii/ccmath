@@ -21,12 +21,12 @@ namespace ccm::_internal
 {
 
 	// Float constants
-	constexpr std::size_t k_exp_table_bits_flt = 5;
-	constexpr std::size_t k_exp_poly_order_flt = 3;
+	inline constexpr std::size_t k_exp_table_bits_flt = 5;
+	inline constexpr std::size_t k_exp_poly_order_flt = 3;
 
 	// Double constants
-	constexpr std::size_t k_exp_table_bits_dbl = 7;
-	constexpr std::size_t k_exp_poly_order_dbl = 5;
+	inline constexpr std::size_t k_exp_table_bits_dbl = 7;
+	inline constexpr std::size_t k_exp_poly_order_dbl = 5;
 
 	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 	struct exp_data;

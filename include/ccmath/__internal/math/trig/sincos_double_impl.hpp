@@ -45,7 +45,7 @@ namespace ccm::_internal::impl
 		{
 			if constexpr (rt::ScalarMath<T>::has_native_rounding)
 			{
-				if (!support::is_constant_evaluated())
+				if (rt::use_native_math())
 				{
 					return rt::ScalarMath<T>::roundeven(scaled);
 				}
@@ -126,7 +126,7 @@ namespace ccm::_internal::impl
 		{
 			if constexpr (Pack::lanes == 2 && Pack::has_fma == rt::use_fused_multiply_add)
 			{
-				if (!support::is_constant_evaluated())
+				if (rt::use_native_math())
 				{
 					return packed_polynomials<Pack>(z, coeff);
 				}

@@ -219,8 +219,12 @@ namespace ccm::_internal::types
 
 			return support::fp::generic_fma(x, y, z);
 		}
+
 #if defined(CCMATH_USE_FUSED_MULTIPLY_ADD) && !defined(CCM_CONFIG_DETERMINISTIC)
-		return support::fp::round_in_current_mode<rt::ScalarMath<double>::fmadd>(x, y, z);
+		if (rt::use_native_math())
+		{
+			return support::fp::round_in_current_mode<rt::ScalarMath<double>::fmadd>(x, y, z);
+		}
 #else
 	#ifdef CCMATH_RUNTIME_FMA
 		// Hardware FMA can set inexact so only use it here if the flag is already set and masked.
@@ -248,8 +252,9 @@ namespace ccm::_internal::types
 			}
 		}
 	#endif
-		return support::fp::generic_fma(x, y, z);
 #endif
+
+		return support::fp::generic_fma(x, y, z);
 	}
 
 	// For finite |a| >= |b| without overflow, FastTwoSum is exact in round to nearest. Directed rounding can lose low bits of the residual (Jeannerod and
