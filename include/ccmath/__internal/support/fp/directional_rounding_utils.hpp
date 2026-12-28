@@ -10,7 +10,6 @@
 
 #pragma once
 
-#include "../../config/arch/targets/x86.hpp"
 #include "../../predef/inline_asm.hpp"
 #include "../../predef/likely.hpp"		 // IWYU pragma: keep
 #include "../../predef/optimization.hpp" // IWYU pragma: keep
@@ -50,7 +49,7 @@ namespace ccm::_internal::support::fp
 			CCM_INLINE_ASM("" : "+" CCM_ASM_FP_REGISTER(value)); // NOLINT(*-no-assembler)
 			return value;
 		}
-	#ifdef CCM_TARGET_ARCH_X86
+	#ifdef CCM_HAS_X87_ASM
 		else if constexpr (get_fp_type<T>() == FPType::eBinary80)
 		{
 			CCM_INLINE_ASM("" : "+t"(value)); // NOLINT(*-no-assembler)

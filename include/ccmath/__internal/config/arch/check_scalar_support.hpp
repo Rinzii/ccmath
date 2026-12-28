@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "../../predef/inline_asm.hpp"
 #include "../compiler/msvc.hpp"
 #include "../freestanding.hpp"
 #include "targets/arm.hpp"
@@ -18,8 +19,7 @@
 // Disabling packed SIMD still allows scalar instructions.
 #if !defined(CCM_CONFIG_DETERMINISTIC) && !defined(CCM_CONFIG_FREESTANDING)
 	// x87 requires the 80-bit long double ABI.
-	#if defined(CCM_TARGET_ARCH_X86) && (defined(__GNUC__) || defined(__clang__)) && !defined(_MSC_VER) && !defined(__SOFTFP__) &&                             \
-		!defined(CCM_CONFIG_DISABLE_INLINE_ASM) && defined(__LDBL_MANT_DIG__) && __LDBL_MANT_DIG__ == 64 && __LDBL_MAX_EXP__ == 16384
+	#if defined(CCM_HAS_X87_ASM) && defined(__LDBL_MANT_DIG__) && __LDBL_MANT_DIG__ == 64 && __LDBL_MAX_EXP__ == 16384
 		#define CCMATH_HAS_SCALAR_X87 1
 	#endif
 	#if defined(CCM_TARGET_ARCH_X86) &&                                                                                                                        \

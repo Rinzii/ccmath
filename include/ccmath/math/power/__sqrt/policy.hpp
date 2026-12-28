@@ -103,7 +103,8 @@ namespace ccm::_internal::rt
 #ifdef CCMATH_HAS_SCALAR_X87
 		if constexpr (std::is_same_v<T, long double>)
 		{
-	#if defined(__x86_64__) && defined(__GCC_ASM_FLAG_OUTPUTS__) && defined(CCM_CONFIG_HAS_FENV) && !defined(CCM_MATH_HAS_NO_EXCEPT)
+	#if defined(__x86_64__) && defined(__GCC_ASM_FLAG_OUTPUTS__) && (!defined(__EDG_VERSION__) || __EDG_VERSION__ >= 700) && defined(CCM_CONFIG_HAS_FENV) &&   \
+		!defined(CCM_MATH_HAS_NO_EXCEPT)
 			// The +t constraint keeps num on the x87 stack for FUCOMI, which leaves quiet NaNs alone.
 			unsigned short control;
 			__asm__ volatile("fnstcw %0" : "=m"(control), "+t"(num));

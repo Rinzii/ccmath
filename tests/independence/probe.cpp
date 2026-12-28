@@ -13,8 +13,7 @@
 #endif
 
 #if defined(CCM_CONFIG_DISABLE_RUNTIME_SIMD) && !defined(CCM_CONFIG_DETERMINISTIC) && !defined(CCM_CONFIG_FREESTANDING)
-	#if (defined(__i386__) || defined(__x86_64__)) && !defined(_MSC_VER) && !defined(__SOFTFP__) && !defined(CCM_CONFIG_DISABLE_INLINE_ASM) &&                 \
-		(defined(__GNUC__) || defined(__clang__)) && defined(__LDBL_MANT_DIG__) && __LDBL_MANT_DIG__ == 64 && __LDBL_MAX_EXP__ == 16384
+	#ifdef CCMATH_HAS_SCALAR_X87
 		#pragma message("CCM_X87_REDUCTIONS")
 
 extern "C" long double ccm_check_x87_sqrt(long double x)

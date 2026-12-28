@@ -1,6 +1,7 @@
 {
   "cpp_standard": 17,
   "include_dir": "include",
+  "bazel_platforms": "0.0.11",
   "bazel_rules_cc": "0.2.30",
   "options": {
     "disable_runtime_simd": {"help": "Disable packed kernels while retaining scalar instructions", "inverse": "enable_runtime_simd", "inverse_help": "Enable runtime SIMD"},
