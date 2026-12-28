@@ -11,6 +11,7 @@
 #include <array>
 #include <cerrno>
 #include <cfenv>
+#include <cstddef>
 #include <limits>
 
 namespace
@@ -39,14 +40,16 @@ namespace
 	{
 		using L				 = std::numeric_limits<T>;
 		constexpr T sentinel = T(-123);
-		constexpr int n		 = 43;
+		constexpr std::size_t n{43};
+
 		std::array<T, n> x{}, y{};
-		std::array<int, n> q{};
-		for (int i = 0; i < n; ++i)
+		for (std::size_t i = 0; i < n; ++i)
 		{
-			x[i] = i % 2 == 0 ? T(2 * i - 17) : T(13 - 2 * i);
-			y[i] = i % 4 < 2 ? T(2) : T(-2);
+			const int twice = 2 * static_cast<int>(i);
+			x[i]			= static_cast<T>(i % 2 == 0 ? twice - 17 : 13 - twice);
+			y[i]			= static_cast<T>(i % 4 < 2 ? 2 : -2);
 		}
+
 		x[9]  = -T(0);
 		x[10] = L::denorm_min();
 		y[12] = -L::infinity();
@@ -55,16 +58,20 @@ namespace
 		x[17] = T(-8);
 		x[23] = T(-42);
 		x[32] = L::quiet_NaN();
-		for (int total = 0; total <= n - 2; ++total)
+
+		for (std::size_t total = 0; total <= n - 2; ++total)
 		{
 			auto a = x, b = y;
 			std::array<T, n> result{};
 			result.fill(sentinel);
+			std::array<int, n> q{};
 			q.fill(-123);
+
 			ccm::ext::batch::fmod(a.data() + 1, b.data() + 1, result.data() + 1, total);
 			ccm::ext::batch::remainder(a.data() + 1, b.data() + 1, b.data() + 1, total);
 			ccm::ext::batch::remquo(a.data() + 1, y.data() + 1, a.data() + 1, q.data() + 1, total);
-			for (int j = 0; j < n; ++j)
+
+			for (std::size_t j = 0; j < n; ++j)
 			{
 				if (j == 0 || j > total)
 				{

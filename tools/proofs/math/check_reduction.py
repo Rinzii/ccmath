@@ -312,10 +312,11 @@ def bind(text, expressions):
 def remainder(source):
     """Keep the Lean natural-number model tied to the integer kernel."""
     bind(source, [
-        "if (Nearest && gap == -1 && nx.mantissa > ny.mantissa)",
+        "if (gap < 0) { if constexpr (Nearest) { if (gap == -1 && nx.mantissa > ny.mantissa) {"
+        "if (quotient != nullptr) { *quotient = nx.sign == ny.sign ? 1 : -1; }"
         "const auto distance = ny.mantissa - (nx.mantissa - ny.mantissa);"
         "const auto sign = nx.sign.is_neg() ? types::Sign::POS : types::Sign::NEG;"
-        "return static_cast<T>(types::NormalizedFloat<T>(sign, nx.exponent, distance));",
+        "return static_cast<T>(types::NormalizedFloat<T>(sign, nx.exponent, distance)); } } return xb.get_val(); }",
         "constexpr int retained = Nearest ? 3 : 0;",
         "chunk = (sizeof(UInt) == 8 ? 64 : Bits::storage_length) - Bits::fraction_length - 1 - retained;",
         "const UInt modulus = divisor << retained;",
@@ -378,7 +379,7 @@ def remainder(source):
         "if (quotient != nullptr) *quotient = xb.sign() == yb.sign() ? 1 : -1;"
         "const UInt signed_y = ay | (xb.uintval() & Bits::sign_mask);"
         "return x - Bits(signed_y).get_val(); }"
-        "else if (CCM_UNLIKELY(ay > limit)) { return reduce_large<Nearest>(x,y,quotient); } return x; }"
+        "else { if (CCM_UNLIKELY(ay > limit)) return reduce_large<Nearest>(x,y,quotient); return x; } }"
         "if (CCM_LIKELY(ax < limit && ay >= smallest)) {"
         "if constexpr (!Nearest && sizeof(T)==4) {"
         "if (CCM_UNLIKELY(ax - ay < implicit_bit / 4)) {"

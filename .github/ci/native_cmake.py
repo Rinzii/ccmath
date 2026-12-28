@@ -39,8 +39,13 @@ def executable_path(build, target):
 
 def unbuilt_tests(tests, targets, failed):
     binaries = {targets[name]["nameOnDisk"] for name in failed if name in targets}
-    return failed | {test["name"] for test in tests
-                     if any(Path(arg).name in binaries for arg in test.get("command", []))}
+    excluded = set(failed)
+    for test in tests:
+        required = next((prop["value"] for prop in test.get("properties", []) if prop["name"] == "REQUIRED_FILES"), [])
+        if any(Path(arg).name in binaries for arg in [*test.get("command", []), *required]):
+            excluded.add(test["name"])
+
+    return excluded
 
 
 def test_pattern(names):

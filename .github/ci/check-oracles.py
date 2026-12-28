@@ -141,6 +141,9 @@ def main():
     expected_names = {PREFIX + name for name in expected}
     ok = not args.failed_targets
     for name, (target, command_args) in expected.items():
+        if PREFIX + target in args.failed_targets:
+            continue
+
         test = tests.get(PREFIX + name, {})
         properties = {p["name"]: p["value"] for p in test.get("properties", [])}
         backend = "coremath" if name.startswith("coremath-") else "mpfr"

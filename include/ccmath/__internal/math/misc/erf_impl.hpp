@@ -14,9 +14,11 @@
 #include "../../predef/attributes/never_inline.hpp"
 #include "../../predef/likely.hpp"
 #include "../../support/fenv/fenv_support.hpp"
+#include "../../support/fp/directional_rounding_utils.hpp"
 #include "../../support/fp/fma.hpp"
 #include "../../support/fp/fp_bits.hpp"
 #include "../../support/fp/range_result.hpp"
+#include "../../support/is_constant_evaluated.hpp"
 #include "../../types/normalized_float.hpp"
 #include "../../types/sign.hpp"
 #include "../fmanip/ldexp_impl.hpp"
@@ -129,7 +131,7 @@ namespace ccm::_internal::impl::gaussian
 			const double p	  = digits == 24 ? polynomial<8>(z, CENTRAL_F) : polynomial<12>(z, CENTRAL_D);
 			const double tail = v * p;
 			if constexpr (!Complement)
-				return static_cast<T>(v + tail);
+				return static_cast<T>(v + (support::is_constant_evaluated() ? tail : support::fp::rounding_barrier(tail)));
 			else if constexpr (digits == 24)
 				return static_cast<T>(1.0 - (v + tail));
 			else
@@ -150,7 +152,7 @@ namespace ccm::_internal::impl::gaussian
 				v = p[j - 1] + z * v;
 			const T tail = x * v;
 			if constexpr (!Complement)
-				return x + tail;
+				return x + (support::is_constant_evaluated() ? tail : support::fp::rounding_barrier(tail));
 			else
 			{
 				if (Bits<T>(x).get_exponent() < -(digits / 2 - 1))

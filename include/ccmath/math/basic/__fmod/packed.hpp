@@ -200,7 +200,10 @@ namespace ccm::_internal::simd
 		const auto sy	   = _mm256_and_si256(nan_y, magnitude_equal<T>(_mm256_and_si256(b, quiet), zero));
 		const auto domain  = _mm256_andnot_si256(nan, _mm256_or_si256(magnitude_equal<T>(a, infinity), magnitude_equal<T>(b, zero)));
 		// The low byte tracks domain errors and the high byte tracks signaling NaNs.
-		report |= _mm256_movemask_ps(_mm256_castsi256_ps(domain)) | (_mm256_movemask_ps(_mm256_castsi256_ps(_mm256_or_si256(sx, sy))) << 8);
+		const auto domain_mask	  = static_cast<unsigned>(_mm256_movemask_ps(_mm256_castsi256_ps(domain)));
+		const auto signaling_mask = static_cast<unsigned>(_mm256_movemask_ps(_mm256_castsi256_ps(_mm256_or_si256(sx, sy))));
+		report |= domain_mask | (signaling_mask << 8);
+
 		const auto domain_nan  = single ? _mm256_set1_epi32(-0x00400000) : _mm256_set1_epi64x(-0x0008000000000000LL);
 		const auto exceptional = _mm256_blendv_epi8(domain_nan, _mm256_or_si256(quiet, payload), nan);
 		const auto special	   = _mm256_or_si256(nan, domain);

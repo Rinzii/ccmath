@@ -467,7 +467,7 @@ def compile_checks(args, work):
             if profile == "minimal":
                 if msvc:
                     flags.extend(["/DCCM_CONFIG_DISABLE_ERRNO", "/DCCM_CONFIG_DISABLE_FENV",
-                                  "/I" + str(isolated), "/GR-", "/MT", "/Zl"])
+                                  "/I" + str(isolated), "/GR-", "/GS-", "/MT", "/Zl"])
                 else:
                     flags.extend(["-DCCM_CONFIG_DISABLE_ERRNO", "-DCCM_CONFIG_DISABLE_FENV", "-I", isolated])
         elif profile == "deterministic" and not msvc:

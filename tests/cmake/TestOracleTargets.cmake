@@ -35,6 +35,7 @@ function(ccmath_oracle_test name)
             WORKING_DIRECTORY "${test_WORKING_DIRECTORY}")
     set_tests_properties(${test_name} PROPERTIES
             LABELS "rigorous;${backend}"
+            REQUIRED_FILES "$<TARGET_FILE:${target}>"
             TIMEOUT ${test_TIMEOUT}
             FAIL_REGULAR_EXPRESSION "SKIP path=")
 endfunction()

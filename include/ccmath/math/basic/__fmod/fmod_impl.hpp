@@ -250,18 +250,22 @@ namespace ccm::_internal::impl
 		int gap = nx.exponent - ny.exponent;
 		if (gap < 0)
 		{
-			if (Nearest && gap == -1 && nx.mantissa > ny.mantissa)
+			if constexpr (Nearest)
 			{
-				if (quotient != nullptr)
+				if (gap == -1 && nx.mantissa > ny.mantissa)
 				{
-					*quotient = nx.sign == ny.sign ? 1 : -1;
-				}
+					if (quotient != nullptr)
+					{
+						*quotient = nx.sign == ny.sign ? 1 : -1;
+					}
 
-				// Even for normal inputs the difference can be subnormal. Subtract in units of ulp(x) to avoid DAZ and FTZ.
-				const auto distance = ny.mantissa - (nx.mantissa - ny.mantissa);
-				const auto sign		= nx.sign.is_neg() ? types::Sign::POS : types::Sign::NEG;
-				return static_cast<T>(types::NormalizedFloat<T>(sign, nx.exponent, distance));
+					// Even for normal inputs the difference can be subnormal. Subtract in units of ulp(x) to avoid DAZ and FTZ.
+					const auto distance = ny.mantissa - (nx.mantissa - ny.mantissa);
+					const auto sign		= nx.sign.is_neg() ? types::Sign::POS : types::Sign::NEG;
+					return static_cast<T>(types::NormalizedFloat<T>(sign, nx.exponent, distance));
+				}
 			}
+
 			return xb.get_val();
 		}
 
@@ -505,11 +509,13 @@ namespace ccm::_internal::impl
 					const UInt signed_y = ay | (xb.uintval() & Bits::sign_mask);
 					return x - Bits(signed_y).get_val();
 				}
-				else if (CCM_UNLIKELY(ay > limit))
+				else
 				{
-					return reduce_large<Nearest>(x, y, quotient);
+					if (CCM_UNLIKELY(ay > limit))
+						return reduce_large<Nearest>(x, y, quotient);
+
+					return x;
 				}
-				return x;
 			}
 
 			if (CCM_LIKELY(ax < limit && ay >= smallest))

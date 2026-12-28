@@ -27,6 +27,7 @@
 #include "../../../__internal/support/fenv/fenv_support.hpp"
 #include "../../../__internal/support/fenv/host_fenv.hpp"
 #include "../../../__internal/support/fenv/rounding_mode.hpp"
+#include "../../../__internal/support/fp/directional_rounding_utils.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
 #include "../../../__internal/support/fp/nearest_integer.hpp"
 #include "../../../__internal/support/fp/range_result.hpp"
@@ -1282,6 +1283,11 @@ namespace ccm::_internal::gen::impl
 			using FPBits_t = support::fp::FPBits<double>;
 			using Sign	   = types::Sign;
 
+			if (!support::is_constant_evaluated())
+			{
+				base = support::fp::rounding_barrier(base);
+			}
+
 			FPBits_t const base_bits(base);
 			FPBits_t const exp_bits(exp);
 
@@ -1392,7 +1398,7 @@ namespace ccm::_internal::gen::impl
 			if (exp == -1.0)
 			{
 				// There is no binary64 base between 2^-1024 and the reciprocal of max finite.
-				if (base <= 0x1p-1024)
+				if (base_abs <= support::bit_cast<std::uint64_t>(0x1p-1024))
 				{
 					support::fenv::set_errno_if_required(ERANGE);
 					support::fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);

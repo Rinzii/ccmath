@@ -205,7 +205,7 @@ def bindings():
         "if((y&((typename Bits::storage_type{1}<<shift)-1))!=0) return 0;",
         "a=wide?T(0x1p-8):T(0.5);",
         "b=wide?T(0x1p8):T(2);",
-        "if(m-Bits(a).uintval()>Bits(b).uintval()-Bits(a).uintval()) {if(wide||y>Bits(T(10)).uintval())return 0;}",
+        "if(m-Bits(a).uintval()>Bits(b).uintval()-Bits(a).uintval()) {if constexpr(wide)return 0;else if(y>Bits(10.0F).uintval())return 0;}",
         "n=static_cast<unsigned>(eb.abs().get_val()*2);",
         "root=(n&1U)!=0; if(root&&base<0)return 0;",
         "mask=64;while(mask>(n>>1))mask>>=1;",

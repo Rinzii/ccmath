@@ -508,8 +508,13 @@ namespace
 					return false;
 				++count;
 			}
-			if (L::digits > 53 && distance > 80 && distance % 64 > 2 && distance % 64 < 62 && distance + 2 < span)
-				continue;
+
+			if constexpr (L::digits > 53)
+			{
+				if (distance > 80 && distance % 64 > 2 && distance % 64 < 62 && distance + 2 < span)
+					continue;
+			}
+
 			for (const T divisor : {T(1), T(1) + L::epsilon(), T(1.5), T(2) - L::epsilon()})
 			{
 				const int scale = distance < L::max_exponent ? 0 : L::max_exponent - 1 - distance;

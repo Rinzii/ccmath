@@ -132,9 +132,12 @@ namespace ccm::_internal::gen
 			constexpr T b = wide ? T(0x1p8) : T(2);
 			if (m - Bits(a).uintval() > Bits(b).uintval() - Bits(a).uintval())
 			{
-				if (wide || y > Bits(T(10)).uintval())
+				if constexpr (wide)
+					return 0;
+				else if (y > Bits(10.0F).uintval())
 					return 0;
 			}
+
 			const unsigned n = static_cast<unsigned>(eb.abs().get_val() * 2);
 			const bool root	 = (n & 1U) != 0;
 			if (root && base < 0)

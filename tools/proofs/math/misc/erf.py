@@ -537,10 +537,11 @@ def bind(src):
         "for(unsigned j=2;j<terms;++j)p[j]=T(2)*(row.center*T(j)*p[j-1]-T(j-1)*p[j-2])/T(j*(j+1));",
         "const double v=static_cast<double>(x);const double z=v*v;",
         "p=digits==24?polynomial<8>(z,CENTRAL_F):polynomial<12>(z,CENTRAL_D);const double tail=v*p;",
-        "return static_cast<T>(v+tail);",
+        "if constexpr(!Complement)return static_cast<T>(v+(support::is_constant_evaluated()?tail:support::fp::rounding_barrier(tail)));",
         "const double h=head(v);return static_cast<T>((1.0-h)-((v-h)+tail));",
         "const T z=x*x;const auto &p=WIDE_POLY<T>.residual;",
         "n=WidePolynomials<T>::central_degree;T v=p[n];for(unsigned j=n;j>0;--j)v=p[j-1]+z*v;const T tail=x*v;",
+        "if constexpr(!Complement)return x+(support::is_constant_evaluated()?tail:support::fp::rounding_barrier(tail));",
         "return (T(1)-h)-((x-h)+tail);",
         "if constexpr(Complement)return x<0?T(2)-tail:tail;else return x<0?tail-T(1):T(1)-tail;",
         "Bits<double>(static_cast<double>(a)).uintval()>>32);const auto section=(key>>20)-1022U;",
@@ -583,7 +584,7 @@ def bind(src):
 
 def check_source(src):
     bind(src)
-    for token in ("row.lo", "18-2*section", "OFFSETS[section]", "digits==24?8:12", "p[j-2]",
+    for token in ("row.lo", "18-2*section", "OFFSETS[section]", "digits==24?8:12", "p[j-2]", "rounding_barrier(tail)",
                   "0x1.62e42fefap-6", "1.0/5040", "T(2)*h*l", "low*(1+corr)", "h*u",
                   "scaled_tail(E(1)/square)", "k+31", "a>=T(underflow)", "d==64?7:10"):
         try:

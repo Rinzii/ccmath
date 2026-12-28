@@ -191,7 +191,7 @@ namespace
 			volatile T rounded = fn(input);
 			const int flags	   = ccm::test::CurrentFenvExceptions();
 			EXPECT_TRUE(Bits{rounded}.is_quiet_nan());
-			EXPECT_EQ(flags & FE_INVALID, FE_INVALID);
+			EXPECT_EQ(flags & FE_INVALID, ccm::test::ReportsFenvExceptions() ? FE_INVALID : 0);
 		}
 	}
 

@@ -49,7 +49,7 @@ void CheckModfRuntime()
 
 	const T signaling_nan = ccm::test::runtime_signaling_nan<T>();
 	ASSERT_TRUE(ccm::_internal::support::fp::FPBits<T>{signaling_nan}.is_signaling_nan());
-	check(signaling_nan, Limits::quiet_NaN(), Limits::quiet_NaN(), FE_INVALID);
+	check(signaling_nan, Limits::quiet_NaN(), Limits::quiet_NaN(), ccm::test::ReportsFenvExceptions() ? FE_INVALID : 0);
 }
 
 TEST(CcmathFmanipTests, ModfPreservesSignsAndExceptions)

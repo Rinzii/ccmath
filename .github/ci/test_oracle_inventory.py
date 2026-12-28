@@ -6,10 +6,22 @@ from tempfile import TemporaryDirectory
 import unittest
 import xml.etree.ElementTree as ET
 
+from native_cmake import unbuilt_tests
 from oracle_failures import completed_cases
 
 
 class QuickCampaignTest(unittest.TestCase):
+    def test_unbuilt_campaigns_without_ctest_commands(self):
+        target = "ccmath-rigorous-mpfr-unary"
+        binary = target + ".exe"
+        aliases = {target + "-log-double", target + "-exp-float"}
+        tests = [{"name": name, "properties": [{"name": "REQUIRED_FILES", "value": ["Release/" + binary]}]}
+                 for name in aliases]
+        tests.append({"name": "ccmath-rigorous-mpfr-pow", "command": ["Release/ccmath-rigorous-mpfr-pow.exe"]})
+        tests.append({"name": "ccmath-rigorous-mpfr-fma", "properties": []})
+        targets = {target: {"nameOnDisk": binary}}
+        self.assertEqual(unbuilt_tests(tests, targets, {target}), aliases | {target})
+
     def test_extended_campaign_can_only_skip_on_double_shaped_long_double(self):
         powl = "ccmath-rigorous-mpfr-powl"
         extended = "ccmath-rigorous-mpfr-extended"
