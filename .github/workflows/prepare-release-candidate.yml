@@ -1,5 +1,5 @@
 name: Prepare release candidate
-run-name: ${{ inputs.create_refs && 'Prepare' || 'Preview' }} ${{ inputs.version }}-rc.${{ inputs.number }}
+run-name: ${{ inputs.create_refs && 'Prepare' || 'Preview' }} ${{ inputs.version }}-RC${{ inputs.number }}
 
 on:
   workflow_dispatch:
@@ -14,7 +14,7 @@ on:
         required: true
         default: '1'
       create_refs:
-        description: Create branches and tag
+        description: Create branches
         type: boolean
         default: false
 
@@ -47,7 +47,6 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /.github/ci/release.cjs
-            /include/ccmath/version.hpp
 
       - name: Prepare candidate review
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
@@ -58,14 +57,8 @@ jobs:
           CREATE_REFS: ${{ inputs.create_refs }}
         with:
           script: |
-            const { readFileSync } = require('node:fs')
             const { prepareCandidate } = require('./.github/ci/release.cjs')
             const { VERSION, COMMIT, NUMBER, CREATE_REFS } = process.env
-            const header = readFileSync('include/ccmath/version.hpp', 'utf8').split('\n')
-            const parts = VERSION.split('.')
-            if (!['MAJOR', 'MINOR', 'PATCH'].every((part, i) => header.includes(`#define CCMATH_VERSION_${part} ${parts[i]}`))) {
-              throw new Error(`Update the project version to ${VERSION} before cutting a candidate`)
-            }
 
             const summary = await prepareCandidate({
               github, repo: context.repo, version: VERSION, number: NUMBER, commit: COMMIT,

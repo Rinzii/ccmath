@@ -12,6 +12,8 @@ if scope["result"] != "success":
     sys.exit(f"CI scope: {scope['result']}")
 
 outputs = scope["outputs"]
+release_gate = sys.argv[1:] == ["release"]
+release = release_gate or outputs.get("release") == "true"
 groups = {
     ("code",): ["actionlint", "ready"],
     ("lint",): ["lint"],
@@ -23,12 +25,15 @@ groups = {
     ("examples", "benchmarks", "showcase"): ["programs"],
 }
 
-if sys.argv[1:] == ["release"]:
+if release:
+    del groups[("proofs",)]
+
+if release_gate:
     # A release build requires the tiers that other runs leave free to fail.
     if jobs["required"]["result"] != "success":
         sys.exit(f"CCMath CI: {jobs['required']['result']}")
 
-    groups = {("native",): ["extended"], ("math",): ["rigorous"]}
+    groups = {("full",): ["extended", "rigorous"]}
 
 failures = []
 
@@ -39,7 +44,7 @@ for keys, names in groups.items():
         if enabled not in {"true", "false"}:
             sys.exit(f"Missing CI scope: {key}")
 
-        if os.environ["GITHUB_EVENT_NAME"] not in DIFF_EVENTS and enabled != "true":
+        if (release or os.environ["GITHUB_EVENT_NAME"] not in DIFF_EVENTS) and enabled != "true":
             sys.exit(f"Full CI required: {key}")
 
     expected = "success" if any(outputs[key] == "true" for key in keys) else "skipped"

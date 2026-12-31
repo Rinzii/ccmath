@@ -45,8 +45,14 @@ jobs:
         env:
           CCMATH_RELEASE_VERSION: ${{ inputs.version }}
         run: |
-          uv run --locked --no-dev ccmath release -- "$CCMATH_RELEASE_VERSION" out/release
-          echo "version=${CCMATH_RELEASE_VERSION#v}" >> "$GITHUB_OUTPUT"
+          version=$(uv run --locked --no-dev python -c 'from ccmath_packaging.library import library_version; print(library_version())')
+          if [[ "$version" != "${CCMATH_RELEASE_VERSION#v}" ]]; then
+            echo "::error::Requested $CCMATH_RELEASE_VERSION but the project version is $version"
+            exit 1
+          fi
+
+          uv run --locked --no-dev ccmath release -- "$version" out/release
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Check archive digests
         working-directory: out/release/assets

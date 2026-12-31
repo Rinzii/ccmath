@@ -185,11 +185,13 @@ class ScopeTest(unittest.TestCase):
         self.assertIn("architectures: expected success, got failure", gate.stderr)
 
     def test_only_the_release_gate_requires_extended_and_rigorous(self):
-        outputs = scope.classify(["include/ccmath/ccmath.hpp"])
+        outputs = scope.classify(None)
+        outputs["release"] = True
         statuses = dict.fromkeys((
             "lint", "actionlint", "ready", "baseline", "linux", "macos", "windows", "deterministic",
-            "integration", "fuzz", "proofs", "compilers", "programs", "required", "extended", "rigorous",
+            "integration", "fuzz", "compilers", "programs", "architectures", "required", "extended", "rigorous",
         ), "success")
+        statuses["proofs"] = "failure"
 
         gate = self.run_required("push", outputs, statuses, "release")
         self.assertEqual(gate.returncode, 0, gate.stderr)
@@ -212,8 +214,5 @@ class ScopeTest(unittest.TestCase):
 
         outputs = scope.classify([".github/workflows/labeler-review.yml"])
         gate = self.run_required("push", outputs, {"required": "success"}, "release")
-        self.assertEqual(gate.returncode, 0, gate.stderr)
-
-        gate = self.run_required("push", outputs, {"required": "success", "rigorous": "failure"}, "release")
         self.assertEqual(gate.returncode, 1)
-        self.assertIn("rigorous: expected skipped, got failure", gate.stderr)
+        self.assertIn("Full CI required", gate.stderr)

@@ -6,6 +6,9 @@ on:
       full:
         type: boolean
         required: true
+      campaign:
+        type: boolean
+        default: false
   schedule:
     # Nightly deep campaign (corpus-accumulating, artifact-uploading).
     - cron: '0 5 * * *'
@@ -83,7 +86,7 @@ jobs:
   # Nightly discovery: long campaigns with a persistent corpus. Non-blocking, since this is
   # where new kernel bugs surface; reproducers are uploaded for triage.
   libfuzzer-campaign:
-    if: github.workflow == 'fuzz' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    if: inputs.campaign || (github.workflow == 'fuzz' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))
     strategy:
       fail-fast: false
       matrix:

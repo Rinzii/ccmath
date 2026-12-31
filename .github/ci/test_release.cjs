@@ -1,15 +1,15 @@
 const assert = require('node:assert/strict')
 const { createHash } = require('node:crypto')
 const test = require('node:test')
-const { prepareCandidate, prepareStable } = require('./release.cjs')
+const { prepareCandidate, prepareStable, dispatchRelease } = require('./release.cjs')
 
 const repo = { owner: 'Rinzii', repo: 'ccmath' }
 const previous = '8bc261c0fef8f62d652957feec2ba6a0dcbdd8d5'
 const commit = '2012da96e827b6ad0d23ff09cbd25a7a441b7998'
 const fix = 'f'.repeat(40)
-const branch = 'release/0.4.x'
-const base = 'review-base/v0.3.0'
-const candidate = 'v0.4.0-rc.1'
+const merge = 'a'.repeat(40)
+const branch = 'candidate/0.4.0-RC1'
+const base = 'release/0.4.x'
 
 function repository() {
 	const refs = new Map([['heads/main', commit], ['tags/v0.3.0', previous]])
@@ -17,9 +17,11 @@ function repository() {
 	const releases = [{ tag_name: 'v0.3.0', prerelease: true, draft: false, published_at: '2026-07-05T17:20:54Z' }]
 	const permissions = new Map([['reviewer', 'write']])
 	const rules = []
+	const dispatches = []
 	const runs = {
 		'ci.yml': [{ event: 'push', conclusion: 'success' }],
-		'codeql.yml': [{ event: 'workflow_dispatch', conclusion: 'success' }]
+		'documentation.yml': [{ event: 'push', conclusion: 'success' }],
+		'codeql.yml': [{ event: 'push', conclusion: 'success' }]
 	}
 	const assets = new Map([['ccmath-0.4.0.tar.gz', Buffer.from('archive')], ['SHA256SUMS', Buffer.from('checksums')]])
 	const reviews = [{ user: { login: 'reviewer' }, state: 'APPROVED', commit_id: commit }]
@@ -28,7 +30,20 @@ function repository() {
 		head: { sha: commit, ref: branch, repo: { full_name: 'Rinzii/ccmath' } }, base: { sha: previous, ref: base }
 	}
 
+	const merged = { parents: [], tree: {} }
+	function mergeCandidate() {
+		review.state = 'closed'
+		review.merged_at = '2026-12-31T22:00:00Z'
+		review.merge_commit_sha = merge
+		merged.parents = [{ sha: previous }, { sha: review.head.sha }]
+		merged.tree = { sha: review.head.sha + '-tree' }
+		refs.set('heads/' + base, merge)
+	}
+
 	const git = {
+		async getCommit({ commit_sha }) {
+			return { data: commit_sha === merge ? merged : { tree: { sha: commit_sha + '-tree' } } }
+		},
 		async getRef({ ref }) {
 			if (!refs.has(ref)) throw Object.assign(new Error('Unknown ref'), { status: 404 })
 
@@ -84,9 +99,8 @@ function repository() {
 
 	const pulls = {
 		list: ({ head, base, state }) => {
-			assert.equal(head, repo.owner + ':' + branch)
-			assert.equal(state, 'open')
-			return review.state === state && (!base || base === review.base.ref) ? [review] : []
+			return review.state === state && (!base || base === review.base.ref) && (!head || head === repo.owner + ':' + review.head.ref)
+				? [review] : []
 		},
 		listReviews: ({ pull_number }) => {
 			assert.equal(pull_number, review.number)
@@ -95,9 +109,12 @@ function repository() {
 	}
 	const actions = {
 		listWorkflowRuns: ({ workflow_id, head_sha, branch: series }) => {
-			assert.equal(head_sha, refs.get('heads/' + branch))
-			assert.equal(series, branch)
+			assert.equal(head_sha, merge)
+			assert.equal(series, base)
 			return runs[workflow_id]
+		},
+		async createWorkflowDispatch(request) {
+			dispatches.push(request)
 		}
 	}
 	const github = {
@@ -105,17 +122,18 @@ function repository() {
 		paginate: async (list, options) => list(options),
 		async request(route, options) {
 			assert.equal(route, 'GET /repos/{owner}/{repo}/rules/branches/{branch}')
-			assert.equal(options.branch, branch)
+			assert.equal(options.branch, base)
 			return { data: rules }
 		}
 	}
 	const options = { github, repo, version: '0.4.0', commit }
 	const prepare = (changes = {}) => prepareCandidate({ ...options, number: '1', branch: 'main', createRefs: true, ...changes })
-	const promote = (changes = {}) => prepareStable({
-		...options, branch, fromTag: false, promote: true, assets, groupChanges: body => body, ...changes
-	})
+	const promote = async (changes = {}) => (await prepareStable({
+		...options, commit: merge, branch: base, fromTag: false, assets, groupChanges: body => body, ...changes
+	})).release
+	const dispatch = () => dispatchRelease({ github, repo, branch: base, commit: merge })
 
-	return { refs, annotations, releases, reviews, review, permissions, git, repos, runs, rules, prepare, promote }
+	return { refs, annotations, releases, review, reviews, permissions, merged, git, repos, runs, rules, prepare, mergeCandidate, dispatch, dispatches, promote }
 }
 
 test('preview uses the previous numbered release even when GitHub marks it as a prerelease', async () => {
@@ -123,12 +141,11 @@ test('preview uses the previous numbered release even when GitHub marks it as a 
 	const summary = await prepare({ createRefs: false })
 	assert.ok(summary.includes(base))
 	assert.ok(summary.includes(branch))
-	assert.ok(summary.includes(candidate))
 	assert.equal(refs.size, 2)
 	assert.equal(annotations.size, 0)
 })
 
-test('the first review link compares the release branch against the frozen base', async () => {
+test('the first review link merges the candidate into the release series', async () => {
 	const { prepare, review } = repository()
 	review.state = 'closed'
 	const summary = await prepare()
@@ -136,7 +153,7 @@ test('the first review link compares the release branch against the frozen base'
 	const url = new URL(link.slice(link.indexOf('](') + 2, -1))
 	assert.equal(url.pathname, '/Rinzii/ccmath/compare/' + base + '...' + branch)
 	assert.equal(url.searchParams.get('title'), 'CCMath 0.4.0 Release Candidate')
-	assert.ok(url.searchParams.get('body').includes('without merging'))
+	assert.equal(url.searchParams.get('body'), '')
 	assert.ok(!summary.includes('compare/main...'))
 })
 
@@ -145,20 +162,21 @@ test('protected branch setup leaves no partial refs and resumes after an adminis
 	rules.push({ type: 'creation' })
 	const summary = await prepare({ createRefs: false })
 	assert.ok(summary.includes('administrator'))
-	assert.ok(summary.includes(commit))
+	assert.ok(summary.includes('create ' + base + ' at ' + previous))
 
 	const { createRef } = git
 	git.createRef = async options => {
-		if (options.ref === 'refs/heads/' + branch) throw Object.assign(new Error('Protected'), { status: 422 })
+		if (options.ref === 'refs/heads/' + base) throw Object.assign(new Error('Protected'), { status: 422 })
 
 		return createRef(options)
 	}
-	await assert.rejects(prepare(), error => error.message.includes(commit))
+	await assert.rejects(prepare(), error => error.message.includes(previous))
 	assert.equal(refs.size, 2)
 
-	refs.set('heads/' + branch, commit)
-	await prepare({ branch })
-	assert.ok(refs.has('tags/' + candidate))
+	refs.set('heads/' + base, previous)
+	await prepare()
+	assert.equal(refs.get('heads/' + branch), commit)
+	assert.equal(refs.size, 4)
 })
 
 test('invalid or outdated inputs cannot create refs', async () => {
@@ -181,7 +199,7 @@ test('an unreadable branch is not treated as missing', async () => {
 	assert.equal(refs.size, 2)
 })
 
-test('rerunning a candidate preserves both branches and the annotated tag', async () => {
+test('rerunning a candidate preserves both branches without creating tags', async () => {
 	const { refs, annotations, review, prepare } = repository()
 	await prepare()
 	refs.set('heads/main', previous)
@@ -191,14 +209,11 @@ test('rerunning a candidate preserves both branches and the annotated tag', asyn
 
 	assert.equal(refs.get('heads/' + base), previous)
 	assert.equal(refs.get('heads/' + branch), commit)
-	assert.equal(annotations.size, 1)
-
-	const tag = annotations.get(refs.get('tags/' + candidate))
-	assert.equal(tag.tag, candidate)
-	assert.deepEqual(tag.object, { sha: commit, type: 'commit' })
+	assert.equal(annotations.size, 0)
+	assert.equal(refs.size, 4)
 })
 
-for (const [ref, sha] of [['heads/' + base, commit], ['heads/' + branch, previous], ['tags/' + candidate, previous]]) {
+for (const [ref, sha] of [['heads/' + base, commit], ['heads/' + branch, previous], ['tags/v0.4.0', previous]]) {
 	test('conflicting ' + ref + ' stops preparation before any writes', async () => {
 		const { refs, annotations, prepare } = repository()
 		refs.set(ref, sha)
@@ -209,49 +224,62 @@ for (const [ref, sha] of [['heads/' + base, commit], ['heads/' + branch, previou
 	})
 }
 
-test('promotion tags the approved commit and keeps the full release notes', async () => {
-	const { refs, annotations, releases, prepare, promote } = repository()
+test('promotion tags the merged release and keeps the full release notes', async () => {
+	const { refs, annotations, releases, prepare, mergeCandidate, dispatch, dispatches, promote } = repository()
 	await prepare()
-	releases.unshift({ tag_name: candidate, prerelease: true, draft: false, published_at: '2026-12-13T00:00:00Z' })
+	await assert.rejects(promote())
+	mergeCandidate()
+	await dispatch()
+	assert.deepEqual(dispatches, [{
+		...repo, workflow_id: 'prepare-release.yml', ref: base, inputs: { version: 'v0.4.0', merge_sha: merge }
+	}])
+	releases.unshift({ tag_name: 'v0.4.0-rc.1', prerelease: true, draft: false, published_at: '2026-12-13T00:00:00Z' })
 	const draft = await promote()
+	assert.equal(draft.target_commitish, merge)
 	assert.equal(draft.body, 'Changes since v0.3.0')
 	assert.equal(draft.draft, true)
 	assert.equal(draft.prerelease, false)
 	assert.equal(draft.assets.length, 2)
-	assert.equal(await promote({ fromTag: true, promote: false }), draft)
+	refs.delete('heads/' + branch)
+	assert.equal(await promote({ fromTag: true }), draft)
 	assert.equal(draft.assets.length, 2)
-	assert.equal(annotations.size, 2)
+	assert.equal(annotations.size, 1)
 
 	const tag = annotations.get(refs.get('tags/v0.4.0'))
 	assert.equal(tag.tag, 'v0.4.0')
-	assert.deepEqual(tag.object, { sha: commit, type: 'commit' })
+	assert.deepEqual(tag.object, { sha: merge, type: 'commit' })
 })
 
-test('a new candidate keeps the review base and requires fresh approval after a fix', async () => {
-	const { refs, annotations, review, reviews, prepare, promote } = repository()
+test('a new candidate keeps the release base and requires the latest fix to be merged', async () => {
+	const { refs, annotations, review, reviews, mergeCandidate, prepare, promote } = repository()
 	await prepare()
 	await assert.rejects(prepare({ branch, number: '2' }))
 
-	refs.set('heads/' + branch, fix)
+	const next = 'candidate/0.4.0-RC2'
+	refs.set('heads/' + next, fix)
+	review.head.ref = next
 	review.head.sha = fix
 	await assert.rejects(prepare({ branch, commit: fix }))
-	await prepare({ branch, commit: fix, number: '2' })
+	await prepare({ branch: next, commit: fix, number: '2' })
 	await assert.rejects(prepare({ branch, commit: fix, number: '1' }))
 	assert.equal(refs.get('heads/' + base), previous)
-	assert.equal(annotations.get(refs.get('tags/' + candidate)).object.sha, commit)
+	assert.equal(refs.get('heads/' + branch), commit)
+	assert.equal(annotations.size, 0)
 
 	refs.set('heads/main', fix)
-	await assert.rejects(promote({ commit: fix }))
+	await assert.rejects(promote())
 	reviews.push({ ...reviews[0], state: 'CHANGES_REQUESTED' }, { ...reviews[0], commit_id: fix })
-	assert.equal((await promote({ commit: fix })).body, 'Changes since v0.3.0')
-	assert.equal(annotations.get(refs.get('tags/v0.4.0')).object.sha, fix)
-	await assert.rejects(prepare({ branch, commit: fix, number: '3' }))
+	mergeCandidate()
+	assert.equal((await promote()).body, 'Changes since v0.3.0')
+	assert.equal(annotations.get(refs.get('tags/v0.4.0')).object.sha, merge)
+	await assert.rejects(prepare({ commit: fix, number: '3' }))
 })
 
 test('a manual draft cannot bypass promotion from the release branch', async () => {
-	const { refs, prepare, promote } = repository()
+	const { refs, prepare, mergeCandidate, promote } = repository()
 	await prepare()
-	await assert.rejects(promote({ promote: false }))
+	mergeCandidate()
+	await assert.rejects(promote({ commit }))
 	await assert.rejects(promote({ branch: 'main' }))
 	assert.ok(!refs.has('tags/v0.4.0'))
 })
@@ -259,49 +287,67 @@ test('a manual draft cannot bypass promotion from the release branch', async () 
 for (const [reason, change, expected] of [
 	['unmerged fixes', ({ refs }) => refs.set('heads/main', previous), 'into main'],
 	['missing previous release', ({ releases }) => releases.pop(), 'previous published release'],
-	['moved release branch', ({ refs }) => refs.set('heads/' + branch, previous), 'no longer matches'],
-	['stale review head', ({ review }) => { review.head.sha = previous }, 'review PR'],
-	['closed review', ({ review }) => { review.state = 'closed' }, 'review PR'],
-	['draft review', ({ review }) => { review.draft = true }, 'review PR'],
-	['review from a fork', ({ review }) => { review.head.repo.full_name = 'fork/ccmath' }, 'review PR'],
+	['moved release branch', ({ refs }) => refs.set('heads/' + base, previous), 'no longer matches'],
+	['stale candidate', ({ review }) => { review.head.sha = previous }, 'parents'],
+	['closed without merging', ({ review }) => { review.merged_at = null }, 'merged'],
+	['other merge', ({ review }) => { review.merge_commit_sha = fix }, 'merged'],
+	['candidate from a fork', ({ review }) => { review.head.repo.full_name = 'fork/ccmath' }, 'merged'],
+	['wrong source branch', ({ review }) => { review.head.ref = 'main' }, 'merged'],
 	['read-only approval', ({ permissions }) => permissions.set('reviewer', 'read'), 'approval'],
+	['approval of an earlier commit', ({ reviews }) => { reviews[0].commit_id = previous }, 'approval'],
+	['later change request', ({ reviews }) => reviews.push({ ...reviews[0], state: 'CHANGES_REQUESTED' }), 'approval'],
+	['dismissed approval', ({ reviews }) => { reviews[0].state = 'DISMISSED' }, 'approval'],
 	['missing release CI', ({ runs }) => { runs['ci.yml'] = [] }, 'ci.yml'],
 	['PR checks alone', ({ runs }) => { runs['ci.yml'][0].event = 'pull_request' }, 'ci.yml'],
 	['failed release CI', ({ runs }) => runs['ci.yml'].unshift({ event: 'push', conclusion: 'failure' }), 'ci.yml'],
 	['pending CodeQL', ({ runs }) => { runs['codeql.yml'][0].conclusion = null }, 'codeql.yml'],
-	['moved review base', ({ review }) => { review.base.sha = commit }, 'review PR'],
-	['approval of an earlier commit', ({ reviews }) => { reviews[0].commit_id = previous }, 'approval'],
-	['later change request', ({ reviews }) => reviews.push({ ...reviews[0], state: 'CHANGES_REQUESTED' }), 'approval'],
-	['dismissed approval', ({ reviews }) => reviews.push({ ...reviews[0], state: 'DISMISSED' }), 'approval']
+	['wrong first parent', ({ merged }) => { merged.parents[0].sha = fix }, 'parents'],
+	['wrong second parent', ({ merged }) => { merged.parents[1].sha = previous }, 'parents'],
+	['squash merge', ({ merged }) => merged.parents.pop(), 'parents'],
+	['altered merge tree', ({ merged }) => { merged.tree.sha = 'changed' }, 'tree']
 ]) {
 	test('promotion rejects ' + reason, async () => {
 		const project = repository()
 		await project.prepare()
+		project.mergeCandidate()
 		change(project)
 		await assert.rejects(project.promote(), error => error.message.includes(expected))
 		assert.ok(!project.refs.has('tags/v0.4.0'))
+		assert.ok(!project.releases.some(release => release.draft))
 	})
 }
 
-test('releases without candidate tags still work from main', async () => {
+test('direct drafts cannot bypass candidate review', async () => {
 	const { refs, promote } = repository()
-	assert.equal((await promote({ branch: 'main', promote: false })).body, 'Changes since v0.3.0')
+	await assert.rejects(promote({ branch: 'main' }))
+	await assert.rejects(promote())
 	assert.equal(refs.size, 2)
 })
 
-test('only reviewers with write access can block an approved candidate', async () => {
-	const { permissions, reviews, prepare, promote } = repository()
+test('automatic promotion waits for both release checks and ignores an already tagged merge', async () => {
+	const { runs, mergeCandidate, dispatch, dispatches, prepare, promote } = repository()
 	await prepare()
-	permissions.set('reviewer', 'admin')
-	reviews.push({ user: { login: 'reader' }, state: 'CHANGES_REQUESTED', commit_id: commit })
-	assert.equal((await promote()).tag_name, 'v0.4.0')
+	mergeCandidate()
+	runs['codeql.yml'][0].conclusion = null
+	await dispatch()
+	assert.equal(dispatches.length, 0)
+
+	runs['codeql.yml'][0].conclusion = 'success'
+	runs['documentation.yml'][0].conclusion = 'failure'
+	await dispatch()
+	assert.equal(dispatches.length, 0)
+
+	runs['documentation.yml'][0].conclusion = 'success'
+	await promote()
+	await dispatch()
+	assert.equal(dispatches.length, 0)
 })
 
 test('lightweight release tags are rejected even without a candidate', async () => {
 	const { refs, releases, promote } = repository()
 	refs.set('tags/v0.4.0', commit)
-	await assert.rejects(promote({ fromTag: true, promote: false }), { message: 'v0.4.0 must be an annotated tag' })
-	await assert.rejects(promote({ promote: false }), { message: 'v0.4.0 must be an annotated tag' })
+	await assert.rejects(promote({ fromTag: true }), { message: 'v0.4.0 must be an annotated tag' })
+	await assert.rejects(promote(), { message: 'v0.4.0 must be an annotated tag' })
 	assert.equal(releases.length, 1)
 })
 
@@ -312,9 +358,10 @@ for (const [reason, change, expected] of [
 	['conflicting asset', draft => draft.assets.push({ name: 'SHA256SUMS', digest: 'sha256:bad' }), 'differs']
 ]) {
 	test('promotion stops before any writes on a ' + reason, async () => {
-		const { refs, releases, prepare, promote } = repository()
+		const { refs, releases, prepare, mergeCandidate, promote } = repository()
 		await prepare()
-		const draft = { tag_name: 'v0.4.0', target_commitish: commit, draft: true, assets: [] }
+		mergeCandidate()
+		const draft = { tag_name: 'v0.4.0', target_commitish: merge, draft: true, assets: [] }
 		change(draft)
 		releases.push(draft)
 		const before = structuredClone(draft)
@@ -325,8 +372,9 @@ for (const [reason, change, expected] of [
 }
 
 test('failed notes and uploads leave the public tag untouched and the draft resumable', async () => {
-	const { refs, releases, repos, prepare, promote } = repository()
+	const { refs, releases, repos, prepare, mergeCandidate, promote } = repository()
 	await prepare()
+	mergeCandidate()
 	const { generateReleaseNotes, uploadReleaseAsset } = repos
 	repos.generateReleaseNotes = async () => { throw new Error('Notes failed') }
 	await assert.rejects(promote(), { message: 'Notes failed' })
@@ -352,18 +400,19 @@ test('failed notes and uploads leave the public tag untouched and the draft resu
 	assert.ok(refs.has('tags/v0.4.0'))
 })
 
-test('a corrupt upload or a withdrawn approval stops tagging', async () => {
-	const { refs, reviews, repos, prepare, promote } = repository()
+test('a corrupt upload or a moved release branch stops tagging', async () => {
+	const { refs, repos, prepare, mergeCandidate, promote } = repository()
 	await prepare()
+	mergeCandidate()
 	const { uploadReleaseAsset } = repos
 	repos.uploadReleaseAsset = async () => ({ data: { state: 'uploaded', digest: 'sha256:bad' } })
 	await assert.rejects(promote(), error => error.message.includes('verify uploaded asset'))
 	assert.ok(!refs.has('tags/v0.4.0'))
 
 	repos.uploadReleaseAsset = async asset => {
-		reviews[0].state = 'DISMISSED'
+		refs.set('heads/' + base, fix)
 		return uploadReleaseAsset(asset)
 	}
-	await assert.rejects(promote(), error => error.message.includes('approval'))
+	await assert.rejects(promote(), error => error.message.includes('no longer matches'))
 	assert.ok(!refs.has('tags/v0.4.0'))
 })

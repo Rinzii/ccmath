@@ -1,6 +1,10 @@
 name: Prepare release
 
 on:
+  workflow_run:
+    workflows: [CI, CodeQL, Documentation]
+    types: [completed]
+    branches: ['release/**']
   push:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
@@ -14,17 +18,49 @@ on:
         description: Create a draft GitHub release
         type: boolean
         default: true
-      promote:
-        description: Promote the approved candidate and create the annotated release tag
-        type: boolean
-        default: false
+      merge_sha:
+        description: Expected release merge commit
+        type: string
+        required: false
 
 permissions:
   contents: read
 
 jobs:
+  dispatch:
+    if: >-
+      github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/ci/release.cjs
+
+      - name: Start the release after CI, CodeQL and documentation pass
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: |
+            const { dispatchRelease } = require('./.github/ci/release.cjs')
+            const { head_branch, head_sha } = context.payload.workflow_run
+            await dispatchRelease({ github, repo: context.repo, branch: head_branch, commit: head_sha })
+
   prepare:
-    if: ${{ !github.event.deleted }}
+    if: github.event_name != 'workflow_run' && !github.event.deleted
     uses: ./.github/workflows/release-assets.yml
     with:
       version: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
@@ -62,17 +98,19 @@ jobs:
         run: sha256sum --strict --check SHA256SUMS
 
       - name: Prepare draft release notes and attach verified assets
+        id: draft
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
         env:
           TAG: v${{ needs.prepare.outputs.version }}
           COMMIT: ${{ needs.prepare.outputs.commit }}
-          PROMOTE: ${{ inputs.promote }}
+          MERGE_SHA: ${{ inputs.merge_sha }}
         with:
           script: |
             const fs = require('node:fs')
             const { prepareStable } = require('./.github/ci/release.cjs')
 
-            const { TAG, COMMIT } = process.env
+            const { TAG, COMMIT, MERGE_SHA } = process.env
+            if (MERGE_SHA && MERGE_SHA !== COMMIT) throw new Error('The release branch changed before the build')
 
             function groupChanges(body) {
               const lines = body.replaceAll('\r\n', '\n').split('\n')
@@ -136,14 +174,28 @@ jobs:
             }
 
             const assets = new Map(fs.readdirSync('assets').map(name => [name, fs.readFileSync(`assets/${name}`)]))
-            const release = await prepareStable({
+            const { release, head } = await prepareStable({
               github, repo: context.repo, version: TAG.slice(1), commit: COMMIT, assets, groupChanges,
               branch: process.env.GITHUB_REF_TYPE === 'branch' ? process.env.GITHUB_REF_NAME : '',
-              fromTag: context.eventName === 'push',
-              promote: process.env.PROMOTE === 'true'
+              fromTag: context.eventName === 'push'
             })
 
+            core.setOutput('candidate', head.ref)
+            core.setOutput('reviewed', head.sha)
             await core.summary.addLink(`Review CCMath ${TAG}`, release.html_url).write()
+
+      - name: Retire the merged candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ steps.draft.outputs.candidate }}
+          REVIEWED: ${{ steps.draft.outputs.reviewed }}
+        run: |
+          gh auth setup-git
+          ref="refs/heads/$CANDIDATE"
+          current=$(git ls-remote --refs origin "$ref")
+          if [[ "$current" == "$REVIEWED"$'\t'"$ref" ]]; then
+            git push --force-with-lease="$ref:$REVIEWED" origin ":$ref"
+          fi
 
   attest:
     needs: [prepare, draft]

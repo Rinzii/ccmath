@@ -136,5 +136,8 @@ def classify(paths):
 
 
 if __name__ == "__main__":
-    for name, enabled in classify(changed_paths(sys.argv[1])).items():
+    release = os.environ.get("CCMATH_RELEASE") == "true"
+    outputs = classify(None if release else changed_paths(sys.argv[1]))
+    outputs["release"] = release
+    for name, enabled in outputs.items():
         print(f"{name}={str(enabled).lower()}")
