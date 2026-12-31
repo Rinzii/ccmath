@@ -27,3 +27,5 @@ endif ()
 include("${CMAKE_CURRENT_LIST_DIR}/ccmath-arch.cmake")
 ccmath_select_arch(ccmath::ccmath)
 unset(_ccmath_definitions)
+
+include("${CMAKE_CURRENT_LIST_DIR}/modules/ccmath-module.cmake")

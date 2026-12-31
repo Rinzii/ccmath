@@ -47,13 +47,18 @@ int main()
 	unsigned long long bad	 = 0;
 	unsigned long long total = 0;
 	const int initial		 = std::fegetround();
+
 	for (int mode : {FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO})
 	{
 		if (std::fesetround(mode) != 0)
+		{
 			return 2;
+		}
+
 		const auto rnd = fe_to_mpfr_rounding(mode);
 #ifdef CCM_TEST_X87
 		const auto old = control_word();
+
 		// Only change the x87 precision for the call to ccm::sqrt.
 		const auto full = static_cast<unsigned short>(old | 0x300U);
 		set_control(full);
@@ -67,14 +72,16 @@ int main()
 			{
 				volatile long double input = i == 0 ? -1.L : i == 1 ? -Limits::infinity() : i == 2 ? Limits::quiet_NaN() : Limits::signaling_NaN();
 				if (std::feclearexcept(FE_ALL_EXCEPT) || std::feraiseexcept(FE_DIVBYZERO))
+				{
 					return 2;
+				}
+
 				errno = ERANGE;
 #ifdef CCM_TEST_X87
 				const auto selected = static_cast<unsigned short>((full & ~0x300U) | precision);
 				set_control(selected);
-#else
-				(void)precision;
 #endif
+
 				const long double y = root(input);
 				const int code		= errno;
 				const int flags		= std::fetestexcept(FE_ALL_EXCEPT);
@@ -88,21 +95,28 @@ int main()
 				if (!std::isnan(y) || code != (writes_errno && i < 2 ? EDOM : ERANGE) || flags != need || !preserved)
 				{
 					if (++bad <= 12)
+					{
 						std::printf(
 							"special=%d mode=%x pc=%x flags=%x expected=%x errno=%d preserved=%d\n", i, mode, precision, flags, need, code, int(preserved));
+					}
 				}
 			}
 		}
+
 		const auto test = [&](long double x)
 		{
 			mpfr_set_ld(ref.in[0], x, MPFR_RNDN);
 			const int inexact	= mpfr_sqrt(ref.out, ref.in[0], rnd);
 			const auto expected = mpfr_get_scalar<long double>(ref.out, MPFR_RNDN);
+
 			for (unsigned precision : settings)
 			{
 				volatile long double input = x;
 				if (std::feclearexcept(FE_ALL_EXCEPT))
+				{
 					return false;
+				}
+
 				errno = 0;
 #ifdef CCM_TEST_X87
 				const auto selected = static_cast<unsigned short>((full & ~0x300U) | precision);
@@ -123,6 +137,7 @@ int main()
 					(reports && inexact && !(flags & FE_INEXACT)))
 				{
 					if (++bad <= 12)
+					{
 						std::printf("x=%La mode=%x pc=%x got=%La expected=%La flags=%x errno=%d preserved=%d\n",
 									x,
 									mode,
@@ -132,29 +147,43 @@ int main()
 									flags,
 									code,
 									int(preserved));
+					}
 				}
 			}
+
 			return true;
 		};
+
 		for (long double x : {0.0L, -0.0L, 1.0L, 2.0L, 4.0L, Limits::infinity(), Limits::max(), Limits::min(), Limits::denorm_min()})
+		{
 			if (!test(x))
+			{
 				return 2;
+			}
+		}
 
 		// An exact square with a 25-bit root exposes spurious inexact at reduced precision.
 		if (!test(0x1.000002000001p0L))
+		{
 			return 2;
+		}
+
 		std::mt19937_64 rng(0x53515254);
+
 		for (int e = Limits::min_exponent - Limits::digits; e < Limits::max_exponent; ++e)
 		{
 			const auto power = std::ldexp(1.0L, e);
 			const auto f	 = 1.0L + std::ldexp(static_cast<long double>(rng() >> 1), -63);
 			if (!test(power) || !test(std::nextafter(power, 0.0L)) || !test(std::nextafter(power, Limits::max())) || !test(std::ldexp(f, e)))
+			{
 				return 2;
+			}
 		}
 #ifdef CCM_TEST_X87
 		set_control(old);
 #endif
 	}
+
 	std::printf("sqrt p%d extended evaluations=%llu wrong=%llu\n", Limits::digits, total, bad);
 	return std::fesetround(initial) != 0 || bad != 0;
 }

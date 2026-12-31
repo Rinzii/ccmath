@@ -41,13 +41,16 @@ def baseline_for(provider):
 def check_call_paths(rows):
     adapters = {}
     peers = set()
+
     for row in rows:
         provider = row["variant"]
         key = row["precision"], row["workload"], row["measurement"]
+
         if "source_symbol" in row and "source_expression" in row:
             raise ValueError(f"Ambiguous call metadata for {row['name']}")
 
         adapter = row.get("adapter")
+
         if baseline_for(provider) == DEFAULT:
             if adapter:
                 raise ValueError(f"Unexpected function pointer in {row['name']}")
@@ -61,14 +64,17 @@ def check_call_paths(rows):
             peers.add(key)
 
     baselines = {(r["precision"], r["workload"], r["measurement"]) for r in rows if r["variant"] == POINTER}
+
     if peers != baselines:
         raise ValueError("Native comparisons require a matched CCMath function pointer")
 
 
 def cache_values(build):
     cache = {}
+
     for line in (build / "CMakeCache.txt").read_text().splitlines():
         field, equal, value = line.partition("=")
+
         if equal and not line.startswith(("#", "//")):
             cache[field.partition(":")[0]] = value
 
@@ -85,6 +91,7 @@ def binaries_for(build):
     generated = build / "benchmarks/standard/generated"
     configured = (generated / "suite.cmake").read_text()
     extension = ".exe" if os.name == "nt" else ""
+
     return {mode: build / "benchmarks" / f"ccm_benchmark_{name}{extension}" for mode, name in TARGETS.items()
             if f"add_suite_binary({mode} " in configured}
 
@@ -96,6 +103,7 @@ def runtime_library(host):
     if host["system"] == "Windows":
         version = environment.output(["powershell", "-NoProfile", "-Command",
                                       "(Get-Item \"$env:SystemRoot/System32/ucrtbase.dll\").VersionInfo.FileVersion"])
+
         return "UCRT " + version
 
     return " ".join(host["libc"]).strip() or platform.platform()
@@ -103,13 +111,16 @@ def runtime_library(host):
 
 def reference_libraries(registrations):
     libraries = {}
+
     for row in registrations[DEFAULT]["cases"]:
         provider = row["variant"]
+
         if provider in (DEFAULT, POINTER) or provider in libraries:
             continue
 
         source = row["source_library"]
         libraries[provider] = {"source": source}
+
         if provider in public_api.NATIVE_LIBRARIES and Path(source).is_file():
             libraries[provider]["sha256"] = environment.sha256(Path(source))
 
@@ -119,6 +130,7 @@ def reference_libraries(registrations):
 def archive_kernel_sources(source, compilation, destination):
     destination.mkdir()
     shutil.copyfile(source / "kernel_table.inc", destination / "kernel_table.inc")
+
     for row in compilation:
         name = Path(row["file"]).name
         shutil.copyfile(source / name, destination / name)
@@ -127,6 +139,7 @@ def archive_kernel_sources(source, compilation, destination):
 def optimization_flags(command):
     tokens = shlex.split(command)
     flags = []
+
     for index, flag in enumerate(tokens):
         if flag in ("-arch", "-target", "--target", "-mllvm"):
             flags.extend((flag, tokens[index + 1]))
@@ -141,6 +154,7 @@ def optimization_flags(command):
 
 def collect_build(build, output, binaries, cache):
     commands = build / "compile_commands.json"
+
     if not commands.exists():
         raise ValueError("Configure with CMAKE_EXPORT_COMPILE_COMMANDS=ON")
 
@@ -152,17 +166,20 @@ def collect_build(build, output, binaries, cache):
 
     records = {}
     flags = None
+
     for mode, binary in binaries.items():
         if not binary.is_file():
             raise FileNotFoundError(f"Build ccm_benchmark_suite first. Missing {binary}")
 
         sources = [row for row in compilation if f"/generated/{mode}/" in Path(row["file"]).as_posix()]
+
         if not sources or any((macro in row["command"]) != (mode == target)
                               for row in sources for macro, target in definitions.items()):
             raise ValueError(f"Unexpected compile definitions for {mode}")
 
         for source in sources:
             options = optimization_flags(source["command"])
+
             if flags is None:
                 flags = options
             elif flags != options:
@@ -170,6 +187,7 @@ def collect_build(build, output, binaries, cache):
 
         directory = output / mode
         directory.mkdir()
+
         if mode in (DEFAULT, "platform"):
             folder = "standard-library-sources" if mode == "platform" else "public-api-sources"
             archive_kernel_sources(build / "benchmarks/standard/generated" / mode, sources, output / folder)
@@ -178,6 +196,7 @@ def collect_build(build, output, binaries, cache):
 
         records[mode] = environment.binary_evidence(binary, directory)
         records[mode]["compile_command"] = sources[0]["command"]
+
         if not run.read_json(directory / "kernel-audit.json")["kernels"]:
             raise ValueError(f"No benchmark kernels in {binary}")
 
@@ -187,6 +206,7 @@ def collect_build(build, output, binaries, cache):
 
 def registrations_for(binaries, corpus, required_libraries=()):
     datasets = {(row["precision"], row["profile"]): row for row in corpus["datasets"]}
+
     if len(datasets) != len(corpus["datasets"]):
         raise ValueError("Duplicate corpus identity")
 
@@ -194,8 +214,10 @@ def registrations_for(binaries, corpus, required_libraries=()):
     names = set()
     signatures = {}
     verified = {}
+
     for mode, binary in binaries.items():
         model = json.loads(subprocess.check_output([binary, "--describe"]))
+
         if model["rounding"] != "nearest" or model["ftz"] or model["daz"] or model["long_double"] != corpus["long_double"]:
             raise ValueError(f"Unexpected floating-point environment for {mode}")
 
@@ -207,6 +229,7 @@ def registrations_for(binaries, corpus, required_libraries=()):
 
         for row in model["cases"]:
             name = row["name"]
+
             if name in names or (row["variant"] != mode and (mode != DEFAULT or row["variant"] in TARGETS)):
                 raise ValueError(f"Duplicate or misplaced benchmark {name}")
 
@@ -214,18 +237,22 @@ def registrations_for(binaries, corpus, required_libraries=()):
             key = row["precision"], row["workload"]
             dataset = datasets[key]
             path = Path(row["input_file"])
+
             if path not in verified:
                 verified[path] = environment.sha256(path)
 
             row["input_sha256"] = verified[path]
+
             if row["input_sha256"] != dataset["binary_sha256"] or row["batch_size"] != dataset["n"]:
                 raise ValueError(f"Invalid corpus for {name}")
 
             signature = ("symbol", "operation", "input_types", "output_types", "channels", "family")
+
             if any(row[field] != dataset[field] for field in signature):
                 raise ValueError(f"Invalid signature for {name}")
 
             variants = signatures.setdefault((*key, row["measurement"]), set())
+
             if row["variant"] in variants:
                 raise ValueError(f"Duplicate provider for {name}")
 
@@ -238,16 +265,19 @@ def registrations_for(binaries, corpus, required_libraries=()):
         expected = set(corpus.get("simd_cases", {}).get(mode, []))
         workloads = {row["workload"] for row in registrations[DEFAULT]["cases"] if row["case_id"] in expected}
         measured = {row["workload"] for row in registrations.get(mode, {}).get("cases", []) if row["measurement"] == "throughput"}
+
         if workloads != measured:
             raise ValueError(f"Missing or unexpected {mode} workloads: {sorted(workloads ^ measured)}")
 
     timed = {key for key in datasets if not key[1].endswith("_edges")}
+
     if timed != {(p, w) for p, w, m in signatures if m == "throughput"}:
         raise ValueError("Benchmark registrations do not cover the input corpus")
 
     for (precision, workload, measurement), variants in signatures.items():
         family = datasets[precision, workload]["family"]
         required = {DEFAULT} if family == "control" else {DEFAULT, "ccmath_generic", "ccmath_deterministic"}
+
         if not required <= variants:
             raise ValueError(f"Missing {', '.join(sorted(required - variants))} benchmark for {workload}")
 
@@ -259,6 +289,7 @@ def registrations_for(binaries, corpus, required_libraries=()):
         raise ValueError("No registered benchmarks")
 
     missing = set(required_libraries) - {row["variant"] for row in registrations[DEFAULT]["cases"]}
+
     if missing:
         raise ValueError("No matching benchmark symbols for " + ", ".join(sorted(missing)))
 
@@ -268,6 +299,7 @@ def registrations_for(binaries, corpus, required_libraries=()):
 def schedule(registrations, blocks, seed):
     rng = random.Random(seed)
     workloads = defaultdict(lambda: defaultdict(list))
+
     for mode, model in registrations.items():
         for row in model["cases"]:
             workloads[row["precision"], row["measurement"], row["workload"]][mode].append(row["name"])
@@ -275,12 +307,16 @@ def schedule(registrations, blocks, seed):
     order = run.balanced_orders(list(registrations), rng)
     variants = {(key, mode): run.balanced_orders(names, rng)
                 for key, modes in workloads.items() for mode, names in modes.items()}
+
     for block in range(blocks):
         groups = rng.sample(list(workloads), len(workloads))
+
         for start in range(0, len(groups), 256):
             selected = groups[start:start + 256]
+
             for mode in next(order):
                 names = []
+
                 for key in selected:
                     if mode in workloads[key]:
                         names.extend(next(variants[key, mode]))
@@ -302,10 +338,13 @@ def counters_for(binary, sample, cache):
         output = Path(scratch) / "probe.json"
         command = [binary, "--benchmark_filter=^" + sample + "$", "--benchmark_min_time=0.005s",
                    "--benchmark_out_format=json", "--benchmark_out=" + str(output)]
+
         for names in (list(COUNTERS), ["CYCLES", "INSTRUCTIONS"]):
             probe = subprocess.run([*command, "--benchmark_perf_counters=" + ",".join(names)], capture_output=True)
+
             if probe.returncode == 0:
                 rows = run.read_json(output)["benchmarks"]
+
                 if len(rows) == 1 and all(rows[0].get(key, 0) > 0 for key in ("CYCLES", "INSTRUCTIONS")):
                     return [key for key in names if key in rows[0]]
 
@@ -322,6 +361,7 @@ def measure(binaries, registrations, plan, output, counters, seconds, warmup, *,
     env["CCMATH_BENCHMARK_ORDER"] = str(order)
     options = [f"--benchmark_min_time={seconds}s", f"--benchmark_min_warmup_time={warmup}",
                "--benchmark_repetitions=1", "--benchmark_out_format=json"]
+
     if counters:
         options.append("--benchmark_perf_counters=" + ",".join(counters))
 
@@ -335,14 +375,18 @@ def measure(binaries, registrations, plan, output, counters, seconds, warmup, *,
         expected = {key: json.dumps(registrations[mode][key]) if key in ("ftz", "daz") else registrations[mode][key]
                     for key in ("timing_backend", "rounding", "ftz", "daz")}
         context = run.verify_block(path, names, block, digest, expected)["context"]
+
         return context["compiler"], context["library_version"]
 
     toolchain = None
+
     with (output / "runner.log").open("xb") as log:
         for block, jobs in paired_blocks(plan):
             print(f"Measuring paired block {block + 1}", flush=True)
+
             for attempt in range(1, BLOCK_ATTEMPTS + 1):
                 interruption = None
+
                 for index, job in jobs:
                     try:
                         current = measure_job(index, job, log)
@@ -351,6 +395,7 @@ def measure(binaries, registrations, plan, output, counters, seconds, warmup, *,
                         continue
 
                     toolchain = toolchain or current
+
                     if current != toolchain:
                         raise ValueError("Inconsistent runtime compiler or Google Benchmark version")
 
@@ -363,6 +408,7 @@ def measure(binaries, registrations, plan, output, counters, seconds, warmup, *,
                 print(f"Repeating paired block {block + 1} after {interruption}", flush=True)
                 rejected = output / "rejected" / f"{block}-{attempt}"
                 rejected.mkdir(parents=True)
+
                 for index, _ in jobs:
                     (raw / f"{index}.json").rename(rejected / f"{index}.json")
 
@@ -373,11 +419,14 @@ def observations(output, plan, cases, blocks, counters):
     samples = {name: [None] * blocks for name in cases}
     counts = defaultdict(lambda: defaultdict(list))
     scale = {"ns": 1, "us": 1000, "ms": 1_000_000, "s": 1_000_000_000}
+
     for index, job in enumerate(plan):
         rows = run.read_json(output / "raw" / f"{index}.json")["benchmarks"]
+
         for name, row in zip(job["cases"], rows, strict=True):
             count = cases[name]["batch_size"]
             ns = row["real_time"] * scale[row["time_unit"]] / count
+
             if not math.isclose(row["items_per_second"] * ns, 1e9, rel_tol=1e-4):
                 raise ValueError(f"Incorrect batch normalization for {name}")
 
@@ -385,6 +434,7 @@ def observations(output, plan, cases, blocks, counters):
                 raise ValueError(f"Unexpected sample for {name}")
 
             samples[name][job["block"]] = ns
+
             for key in counters:
                 if not math.isfinite(row[key]) or row[key] < 0:
                     raise ValueError(f"Invalid {key} for {name}")
@@ -404,6 +454,7 @@ def bootstrap_draws(blocks, resamples, seed):
 def estimate(values, draws):
     median = float(np.median(values))
     low, high = np.quantile(np.median(values[draws], axis=1), (0.025, 0.975))
+
     return [median, float(low), float(high)]
 
 
@@ -416,6 +467,7 @@ def summarize(cases, samples, counts, accuracy, resamples, seed):
     references = {(r["precision"], r["measurement"], r["workload"], r["variant"]): np.array(samples[name])
                   for name, r in cases.items() if r["variant"] in (DEFAULT, POINTER)}
     rows = []
+
     for name, case in cases.items():
         values = np.array(samples[name])
         reference = baseline_for(case["variant"])
@@ -423,6 +475,7 @@ def summarize(cases, samples, counts, accuracy, resamples, seed):
         fields = ("case_id", "workload", "measurement", "precision", "symbol", "family", "profile", "variant",
                   "input_sha256", "batch_size", "input_types", "output_types")
         row = {key: case[key] for key in fields}
+
         if "source_expression" in case:
             row["source_expression"] = case["source_expression"]
 
@@ -442,8 +495,10 @@ def compiler_probes(compiler, function, repetitions, gcem, symbols=None):
     resources = {}
     omissions = []
     rows = list(compile_bench.workloads(function, direct=True))
+
     if symbols is not None:
         rows = [row for row in rows if row["symbol"] in symbols]
+
         if not rows:
             return None
 
@@ -453,6 +508,7 @@ def compiler_probes(compiler, function, repetitions, gcem, symbols=None):
     modes = compile_bench.probe_modes("all", "all")
     timings = compile_bench.measure(rows, modes, compiler, identity, 64, repetitions, gcem,
                                     direct_ccmath_paths=True, resources=resources, omissions=omissions)
+
     return {"compiler": identity, "flags": compile_bench.FLAGS, "inputs": 64, "repetitions": repetitions,
             "measurements": resources, "summary": timings, "omissions": omissions}
 
@@ -466,6 +522,7 @@ def measurement_host(args, registrations):
         host = environment.host_info(args.cpu)
 
     host.update({key: registrations[DEFAULT][key] for key in ("target_arch", "rosetta") if key in registrations[DEFAULT]})
+
     if os.environ.get("ImageVersion"):
         host["runner_image"] = os.environ["ImageVersion"]
 
@@ -488,6 +545,7 @@ def prepare(args):
     audit = corpus_audit.inspect_inputs(corpus_file.parent, corpus)
     environment.write_json(output / "input-audit.json", audit)
     environment.write_json(output / "registration.json", registrations)
+
     if args.check_api:
         inventory = public_api.inventory(args.check_api)
         declarations = public_api.select_functions(inventory["functions"], cache.get("CCM_BENCHMARK_FUNCTION") or None)
@@ -525,16 +583,19 @@ def restore(args):
     record = run.read_json(build / "build.json")
     extension = ".exe" if os.name == "nt" else ""
     binaries = {mode: build / "benchmarks" / f"ccm_benchmark_{TARGETS[mode]}{extension}" for mode in record["binaries"]}
+
     for mode, binary in binaries.items():
         if environment.sha256(binary) != record["binaries"][mode]["binary_sha256"]:
             raise ValueError(f"Executable does not match the build: {mode}")
 
     corpus = run.read_json(build / "benchmarks/standard/corpus/corpus.json")
     registration = registrations_for(binaries, corpus)
+
     if registration != run.read_json(build / "registration.json") or reference_libraries(registration) != record["references"]:
         raise ValueError("Worker registrations or libraries differ from the build")
 
     host = measurement_host(args, registration)
+
     if runtime_library(host) != manifest["runtime_library"]:
         raise ValueError("Worker uses a different runtime library")
 
@@ -553,6 +614,7 @@ def collect(args):
     build = args.build_dir.resolve()
     output = args.output.resolve()
     symbols = None
+
     if args.shard is not None:
         binaries, registered, build_record, manifest = restore(args)
         registrations = shards.select(registered, manifest["placement"], args.shard)
@@ -560,11 +622,13 @@ def collect(args):
     else:
         binaries, registered, build_record, manifest = prepare(args)
         registrations = registered
+
         if args.parts is not None:
             manifest.update(parts=args.parts, placement=shards.assignment(registered, args.parts), build_root=str(build),
                             compile_compiler=args.compile_compiler, compile_repetitions=args.compile_repetitions)
             finish(output, manifest)
             shards.pack(args.bundle, build, binaries, output, ROOT, args.gcem_include)
+
             return
 
     cases = {row["name"]: row for model in registrations.values() for row in model["cases"]}
@@ -572,6 +636,7 @@ def collect(args):
     counters = counters_for(binaries[DEFAULT], next(iter(cases)), build_record["settings"])
     config["counters"] = counters
     worker_options = {}
+
     if args.stabilize:
         import stability
 
@@ -584,6 +649,7 @@ def collect(args):
     manifest["compiler"], manifest["google_benchmark"] = measure(
         binaries, registrations, plan, output, counters, config["seconds"], config["warmup"], worker_options=worker_options)
     samples, counts = observations(output, plan, cases, config["blocks"], counters)
+
     for mode, binary in binaries.items():
         if environment.sha256(binary) != build_record["binaries"][mode]["binary_sha256"]:
             raise ValueError(f"Executable changed during timing: {mode}")
@@ -600,11 +666,13 @@ def collect(args):
     rows = summarize(cases, samples, counts, accuracy, config["resamples"], config["seed"])
     environment.write_json(output / "metrics.json", rows)
     compiler = manifest.get("compile_compiler", args.compile_compiler)
+
     if compiler:
         print("Measuring compilation and constant initialization", flush=True)
         include = build / "gcem/include" if args.shard is not None else args.gcem_include
         probes = compiler_probes(compiler, build_record["settings"].get("CCM_BENCHMARK_FUNCTION"),
                                  manifest.get("compile_repetitions", args.compile_repetitions), include, symbols)
+
         if probes:
             environment.write_json(output / "compile.json", probes)
 
@@ -633,6 +701,7 @@ def main():
     split.add_argument("--parts", type=int)
     split.add_argument("--shard", type=int)
     args = parser.parse_args()
+
     if args.stabilize and args.parts is not None:
         parser.error("--stabilize applies to measurements only")
 

@@ -51,21 +51,44 @@ namespace
 		for (unsigned i = 0; i < count; ++i)
 		{
 			if constexpr (Op == Greater)
+			{
 				out[i] = T(ccm::isgreater(a[i], b[i]));
+			}
+
 			if constexpr (Op == GreaterEqual)
+			{
 				out[i] = T(ccm::isgreaterequal(a[i], b[i]));
+			}
+
 			if constexpr (Op == Less)
+			{
 				out[i] = T(ccm::isless(a[i], b[i]));
+			}
+
 			if constexpr (Op == LessEqual)
+			{
 				out[i] = T(ccm::islessequal(a[i], b[i]));
+			}
+
 			if constexpr (Op == Different)
+			{
 				out[i] = T(ccm::islessgreater(a[i], b[i]));
+			}
+
 			if constexpr (Op == Unordered)
+			{
 				out[i] = T(ccm::isunordered(a[i], b[i]));
+			}
+
 			if constexpr (Op == Maximum)
+			{
 				out[i] = ccm::fmax(a[i], b[i]);
+			}
+
 			if constexpr (Op == Minimum)
+			{
 				out[i] = ccm::fmin(a[i], b[i]);
+			}
 		}
 	}
 
@@ -112,6 +135,7 @@ namespace
 				std::memcpy(a + i, inputs + ((i / 16) % last), sizeof(T));
 				std::memcpy(b + i, inputs + ((i % 16) % last), sizeof(T));
 			}
+
 			for (unsigned op = 0; op < 8; ++op)
 			{
 				SCOPED_TRACE(::testing::Message() << "bits=" << 8 * sizeof(T) << " operation=" << op << " subset=" << last << " DAZ=" << flush);
@@ -131,10 +155,13 @@ namespace
 				int expected_flags = FE_DIVBYZERO;
 #if defined(CCM_CONFIG_HAS_FENV) && !defined(CCM_MATH_HAS_NO_EXCEPT)
 				if (last == 16)
+				{
 					expected_flags |= FE_INVALID;
+				}
 #endif
 				EXPECT_EQ(code, EILSEQ);
 				EXPECT_EQ(flags, expected_flags);
+
 				for (unsigned i = 0; i < n; ++i)
 				{
 					U word{};
@@ -188,8 +215,15 @@ namespace
 		ccm::test::ScopedFenvEnvironment environment;
 		ASSERT_TRUE(environment.active());
 		static_assert(ccm::isgreater(std::numeric_limits<float>::denorm_min(), 0.0));
-		for (bool flush : {false, true})
+
+#ifdef CCM_TEST_ORDER_MXCSR
+		constexpr bool flush_modes[]{false, true};
+#else
+		constexpr bool flush_modes[]{false};
+#endif
+		for (bool flush : flush_modes)
 		{
+			SCOPED_TRACE(::testing::Message() << "DAZ and FTZ=" << flush);
 			volatile float tiny		= std::numeric_limits<float>::denorm_min();
 			volatile float negative = -std::numeric_limits<float>::denorm_min();
 			volatile double zero	= 0;
@@ -197,10 +231,11 @@ namespace
 #ifdef CCM_TEST_ORDER_MXCSR
 			const auto saved = _mm_getcsr();
 			if (flush)
+			{
 				_mm_setcsr(saved | 0x8040U);
-#else
-			(void)flush;
+			}
 #endif
+
 			volatile bool positive = ccm::isgreater(tiny, zero);
 			volatile bool below	   = ccm::isless(negative, zero);
 			volatile bool unequal  = ccm::islessgreater(zero, tiny);

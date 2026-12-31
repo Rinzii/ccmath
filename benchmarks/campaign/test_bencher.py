@@ -13,6 +13,7 @@ class BencherJobs(unittest.TestCase):
             standard = directory / "ccm_benchmark_standard"
             power = directory / "ccm_benchmark_pow_study"
             legacy = directory / "ccm_benchmark_sqrt"
+
             for binary in (standard, power, legacy):
                 binary.touch(mode=0o755)
 
@@ -47,6 +48,7 @@ class BencherJobs(unittest.TestCase):
             standard = directory / "ccm_benchmark_standard"
             power = directory / "ccm_benchmark_pow_study"
             legacy = directory / "ccm_benchmark_sqrt"
+
             for binary in (standard, power, legacy):
                 binary.touch(mode=0o755)
 
@@ -78,6 +80,7 @@ class BencherJobs(unittest.TestCase):
             standard = directory / "ccm_benchmark_standard"
             power = directory / "ccm_benchmark_pow_study"
             legacy = directory / "ccm_benchmark_sqrt"
+
             for binary in (standard, power, legacy):
                 binary.touch(mode=0o755)
 
@@ -100,6 +103,7 @@ class BencherJobs(unittest.TestCase):
                 unpaired_jobs = plan(directory, "standard", input_profile="hard")
 
             self.assertCountEqual(all_jobs, common_jobs + hard_jobs)
+
             for jobs, workloads in ((common_jobs, common), (hard_jobs, hard)):
                 prefix, = (prefix for binary, prefix in jobs if binary == standard.name)
                 self.assertEqual(prefix, tuple(workload + "/" for workload in workloads[standard]))
@@ -109,6 +113,7 @@ class BencherJobs(unittest.TestCase):
                                    for name in list_cases(directory / binary, prefix)],
                                   [name for name in names[standard] if "_hard/" in name])
             self.assertIn((legacy.name, ""), common_jobs)
+
             for jobs, workloads in ((common_jobs, common), (hard_jobs, hard)):
                 selected = [name.rsplit("/", 2)[0] for binary, prefix in jobs if binary != legacy.name
                             for name in list_cases(directory / binary, prefix)]
@@ -121,6 +126,7 @@ class BencherJobs(unittest.TestCase):
             standard = directory / "ccm_benchmark_standard"
             power = directory / "ccm_benchmark_pow_study"
             legacy = directory / "ccm_benchmark_sqrt"
+
             for binary in (standard, power, legacy):
                 binary.touch(mode=0o755)
 
@@ -204,6 +210,7 @@ class BencherJobs(unittest.TestCase):
     def test_duplicate_names_and_missing_registrations_are_rejected(self):
         with TemporaryDirectory() as tmp:
             directory = Path(tmp)
+
             with self.assertRaises(ValueError):
                 plan(directory, "all")
 

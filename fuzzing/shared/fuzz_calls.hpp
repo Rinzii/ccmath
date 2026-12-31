@@ -81,6 +81,7 @@ namespace ccm::fuzz::calls
 			}                                                                                                                                                  \
 			return ccm::_internal::gen::name##_gen(x, y);                                                                                                      \
 		}
+
 	// The pow kernel owns its full special-case matrix, so it is fuzzed unfiltered.
 	#define CCMATH_FUZZ_BINARY_CALL_COMPLETE(name)                                                                                                             \
 		template <typename T>                                                                                                                                  \

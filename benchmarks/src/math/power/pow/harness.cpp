@@ -66,6 +66,7 @@ namespace ccm::bench::power
 		static void batch(const Inputs * inputs, T * output, std::size_t count)
 		{
 			const auto function = inputs->function;
+
 			for (std::size_t i = 0; i < count; ++i)
 			{
 				const T y = Power == 0 ? inputs->exponents[i] : static_cast<T>(Power);
@@ -164,8 +165,10 @@ namespace ccm::bench::power
 						evaluate(&state);
 						check_environment();
 					};
+
 					cases.push_back({std::move(name), precision<T>, corpus.profile, variant, category, owner, symbol, std::move(run)});
 				};
+
 				visit_batches(corpus, add);
 			}
 		}
@@ -189,6 +192,7 @@ namespace ccm::bench::power
 						   << ",\"reason\":" << std::quoted(provider.symbol.unavailable) << "}";
 				}
 			}
+
 			for (const auto & corpus : datasets)
 			{
 				if (corpus.timed() && corpus.select(true, false, false))
@@ -236,6 +240,7 @@ namespace ccm::bench::power
 					output.close();
 					manifest << std::exchange(output_separator, ",") << std::quoted(variant) << ":" << std::quoted(output_name);
 				};
+
 				visit_batches(corpus, write_output);
 
 				manifest << "}}";
@@ -258,6 +263,7 @@ namespace ccm::bench::power
 #endif
 		std::cout << ",\"cases\":[";
 		const char * separator = "";
+
 		for (const auto & row : cases)
 		{
 			std::cout << std::exchange(separator, ",") << "{\"name\":" << std::quoted(reported_name(row)) << ",\"precision\":" << std::quoted(row.precision)
@@ -267,6 +273,7 @@ namespace ccm::bench::power
 			{
 				std::cout << ",\"source_library\":" << std::quoted(row.source_library) << ",\"source_symbol\":" << std::quoted(row.source_symbol);
 			}
+
 			std::cout << "}";
 		}
 

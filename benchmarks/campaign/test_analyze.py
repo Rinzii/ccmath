@@ -30,9 +30,12 @@ def write_campaign(directory, elapsed, phase="confirmatory", member="standalone"
         "bootstrap_seed": 42, "bootstrap_resamples": 1000, "target_relative_ci_half_width_pct": 5,
         "min_time_seconds": 1e-6,
     }
+
     if phase == "confirmatory":
         plan.update(family_member=member, family_members=[member] if members is None else members)
+
     (directory / "evidence").mkdir()
+
     for key, filename in (("host_sha256", "host.json"), ("model_sha256", "model.json"),
                           ("build_evidence_sha256", "evidence/build.json"),
                           ("validation_manifest_sha256", "validation-manifest.json")):
@@ -45,9 +48,11 @@ def write_campaign(directory, elapsed, phase="confirmatory", member="standalone"
     raw = directory / "raw"
     raw.mkdir()
     units = list(analyze.UNIT_NS)
+
     for b, pair in zip(blocks, elapsed):
         rows = []
         unit = units[(b - 1) % len(units)]
+
         for col, ns in enumerate(pair):
             reported = ns * 4 / analyze.UNIT_NS[unit]
             rows.append({
@@ -90,6 +95,7 @@ class AnalysisTests(unittest.TestCase):
             self.assertEqual(summary["run_sha256"], analyze.digest((path / "run.json").read_bytes()))
             summary_bytes = (path / "analysis/summary.json").read_bytes()
             self.assertEqual((path / "analysis/summary.sha256").read_text(), analyze.digest(summary_bytes) + "\n")
+
             with csv_path.open(newline="") as f:
                 rows = list(csv.DictReader(f))
 
@@ -109,6 +115,7 @@ class AnalysisTests(unittest.TestCase):
             self.assertEqual(first, second)
             analyze.correct_family([first])
             contrast = first["groups"][0]["contrasts"][0]
+
             for bounds in [contrast["ci_pct"], *contrast["moving_ci_pct"].values()]:
                 np.testing.assert_allclose(bounds, [100, 100])
 
@@ -121,6 +128,7 @@ class AnalysisTests(unittest.TestCase):
         class Starts:
             def integers(self, blocks, size):
                 self.arguments = blocks, size
+
                 return np.array([[4, 1], [1, 2]])
 
         starts = Starts()
@@ -173,6 +181,7 @@ class AnalysisTests(unittest.TestCase):
     def test_reanalysis_requires_the_predeclared_compiler_family(self):
         with TemporaryDirectory() as tmp:
             clang, gcc, other, duplicate = [Path(tmp) / name for name in ("clang", "gcc", "other", "duplicate")]
+
             for path in (clang, gcc, other, duplicate):
                 path.mkdir()
 
@@ -194,18 +203,23 @@ class AnalysisTests(unittest.TestCase):
             self.assertIsNone(first["direction"])
             self.assertEqual(summaries[0]["family"], {"members": ["clang", "gcc"], "planned_tests": 2,
                                                     "plan_sha256": [s["plan_sha256"] for s in summaries]})
+
             for documents in ([clang], [gcc], [gcc, clang, other], [clang, duplicate], [clang, other]):
                 with self.subTest(documents=documents), self.assertRaisesRegex(ValueError, "family"):
                     analyze.analyze(documents)
+
                 self.assertEqual(original, [path.read_bytes() for path in paths])
 
             analyze.analyze([clang, gcc])
             self.assertEqual(original, [path.read_bytes() for path in paths])
+
             for key in ("members", "planned_tests", "plan_sha256"):
                 with self.subTest(key=key):
                     previous = summaries[0]["family"].pop(key)
+
                     with self.assertRaisesRegex(ValueError, "family"):
                         analyze.validate_family(summaries)
+
                     summaries[0]["family"][key] = previous
 
     def test_reject_invalid_raw_before_publishing(self):
@@ -225,6 +239,7 @@ class AnalysisTests(unittest.TestCase):
             ("not a measurement block", lambda record: record["context"].update(block_stage="warmup")),
             ("debug or dry-run", lambda record: record["context"].update(dry_run=True)),
         ]
+
         for expected, change in changes:
             with self.subTest(change=change), TemporaryDirectory() as tmp:
                 path = Path(tmp)
@@ -237,6 +252,7 @@ class AnalysisTests(unittest.TestCase):
                 run = json.loads(status.read_bytes())
                 run["raw_sha256"]["raw/block-0001.json"] = analyze.digest(block.read_bytes())
                 write_json(status, run)
+
                 with self.assertRaises(ValueError) as error:
                     analyze.analyze([path])
 
@@ -250,6 +266,7 @@ class AnalysisTests(unittest.TestCase):
             plan = path / "plan.json"
             original = plan.read_bytes()
             plan.write_bytes(original + b" ")
+
             with self.assertRaises(ValueError):
                 analyze.summarize(path)
 
@@ -258,6 +275,7 @@ class AnalysisTests(unittest.TestCase):
             record = json.loads(status.read_bytes())
             record["status"] = "failed"
             write_json(status, record)
+
             with self.assertRaises(ValueError):
                 analyze.summarize(path)
 
@@ -268,6 +286,7 @@ class AnalysisTests(unittest.TestCase):
                 path = Path(tmp)
                 write_campaign(path, [(1, 2)])
                 evidence = path / filename
+
                 with evidence.open("ab") as stream:
                     stream.write(b"\n")
 
@@ -298,6 +317,7 @@ class AnalysisTests(unittest.TestCase):
             ("family", lambda p: p.update(family_members=["standalone", "standalone"])),
             ("family", lambda p: p.update(family_member="outside")),
         ]
+
         for expected, change in changes:
             with self.subTest(reason=expected), TemporaryDirectory() as tmp:
                 path = Path(tmp)
@@ -306,6 +326,7 @@ class AnalysisTests(unittest.TestCase):
                 plan = json.loads(plan_path.read_bytes())
                 change(plan)
                 write_json(plan_path, plan)
+
                 with self.assertRaises(ValueError) as error:
                     analyze.read_plan(path)
 

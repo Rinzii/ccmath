@@ -16,13 +16,12 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/support/cmath_result.hpp"
 #include "__copysign/kernel.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup fmanip
 	 * \{
@@ -30,12 +29,8 @@ namespace ccm
 
 	/**
 	 * \brief Copies the sign of one floating-point value to another.
-	 * \tparam T Floating-point type of both arguments and the result.
-	 * \param mag Value that supplies the magnitude.
-	 * \param sgn Value that supplies the sign.
-	 * \return The magnitude of mag with the sign of sgn.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	constexpr T copysign(T mag, T sgn)
 	{
 		return _internal::gen::copysign_gen(mag, sgn);
@@ -43,14 +38,9 @@ namespace ccm
 
 	/**
 	 * \brief Copies the sign after converting both arguments to a common floating-point type.
-	 * \tparam Arithmetic1 Arithmetic type of the magnitude.
-	 * \tparam Arithmetic2 Arithmetic type of the sign source.
-	 * \param mag Value that supplies the magnitude.
-	 * \param sgn Value that supplies the sign.
-	 * \return The magnitude of mag with the sign of sgn in the common floating-point type.
 	 */
-	template <typename Arithmetic1, typename Arithmetic2>
-	constexpr auto copysign(Arithmetic1 mag, Arithmetic2 sgn) -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>
+	template <typename Arithmetic1, typename Arithmetic2, typename = _internal::support::enable_if_mixed_arithmetic_t<Arithmetic1, Arithmetic2>>
+	constexpr auto copysign(Arithmetic1 mag, Arithmetic2 sgn)
 	{
 		using result_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
 		return ccm::copysign(_internal::support::cmath_promote<result_type>(mag), _internal::support::cmath_promote<result_type>(sgn));
@@ -58,9 +48,6 @@ namespace ccm
 
 	/**
 	 * \brief Single-precision form of ccm::copysign.
-	 * \param mag Value that supplies the magnitude.
-	 * \param sgn Value that supplies the sign.
-	 * \return The magnitude of mag with the sign of sgn as a float.
 	 */
 	constexpr float copysignf(float mag, float sgn)
 	{
@@ -69,9 +56,6 @@ namespace ccm
 
 	/**
 	 * \brief Long double form of ccm::copysign.
-	 * \param mag Value that supplies the magnitude.
-	 * \param sgn Value that supplies the sign.
-	 * \return The magnitude of mag with the sign of sgn as a long double.
 	 */
 	constexpr long double copysignl(long double mag, long double sgn)
 	{
@@ -82,4 +66,12 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+#ifndef CCM_DOXYGEN
+	template <typename T, typename U, _internal::support::enable_if_same_floating_t<T, U> = true>
+	constexpr T copysign(T mag, T sgn)
+	{
+		return ccm::copysign<T>(mag, sgn);
+	}
+#endif
+
+CCM_END_NAMESPACE

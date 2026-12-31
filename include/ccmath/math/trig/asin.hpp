@@ -16,15 +16,14 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/math/trig/inv_trig_impl.hpp"
 #include "../../__internal/predef/attributes/always_inline.hpp"
 #include "../../__internal/support/fp/range_result.hpp"
 #include "../../__internal/support/is_constant_evaluated.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup trig
 	 * \{
@@ -36,7 +35,7 @@ namespace ccm
 	 * \param num Sine in the interval [-1, 1].
 	 * \return An angle in [-π/2, π/2] radians, or NaN for a value outside the domain.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
 	CCM_ALWAYS_INLINE constexpr T asin(T num)
 	{
 		if (_internal::support::is_constant_evaluated() && _internal::support::fp::constant_inexact_subnormal(num))
@@ -53,7 +52,7 @@ namespace ccm
 	 * \param num Integer in the interval [-1, 1].
 	 * \return The principal angle in radians as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr double asin(Integer num)
 	{
 		return ccm::asin<double>(static_cast<double>(num));
@@ -83,4 +82,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

@@ -21,6 +21,10 @@ if (MSVC AND (NOT CCM_BENCH_SUITE OR CCM_BENCHMARK_COMPARISONS))
 endif ()
 
 if (CCM_BENCH_SUITE)
+    if (NOT COMMAND ccmath_target_definitions)
+        include("${CCMATH_BENCH_ROOT}/../cmake/ccmath-arch.cmake")
+    endif ()
+
     if (CCMATH_ENABLE_DETERMINISTIC OR CCMATH_DISABLE_RUNTIME_SIMD)
         message(FATAL_ERROR "Use the default library configuration for the suite. Each target selects its own mode.")
     endif ()
@@ -84,9 +88,9 @@ function(add_suite_binary mode)
     endif ()
 
     if (mode STREQUAL "ccmath_deterministic")
-        target_compile_definitions(${target} PRIVATE CCM_CONFIG_DETERMINISTIC)
+        ccmath_target_definitions(${target} PRIVATE CCM_CONFIG_DETERMINISTIC)
     elseif (mode STREQUAL "ccmath_no_simd")
-        target_compile_definitions(${target} PRIVATE CCM_CONFIG_DISABLE_RUNTIME_SIMD)
+        ccmath_target_definitions(${target} PRIVATE CCM_CONFIG_DISABLE_RUNTIME_SIMD)
     endif ()
 
     if (CCM_BENCH_SUITE)

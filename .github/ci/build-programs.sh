@@ -20,12 +20,12 @@ fi
 
 configure=()
 if [[ $BENCHMARKS == true ]]; then
-  configure+=(-DCCM_BENCHMARK_COMPARISONS=OFF)
+  configure+=(-DCCM_BENCH_ALL=ON -DCCM_BENCHMARK_COMPARISONS=OFF)
 fi
 
 cmake -S . -B build-programs -G Ninja -DCMAKE_BUILD_TYPE=Release "${configure[@]}" \
   -DCCMATH_BUILD_TESTS=OFF -DCCMATH_BUILD_EXAMPLES="$EXAMPLES" \
-  -DCCMATH_BUILD_BENCHMARKS="$BENCHMARKS" -DCCM_BENCH_ALL="$BENCHMARKS" \
+  -DCCMATH_BUILD_BENCHMARKS="$BENCHMARKS" \
   -DCCMATH_BUILD_SHOWCASE="$SHOWCASE" -DCCMATH_SHOWCASE_ENABLE_GCEM="$SHOWCASE" \
   -DCCMATH_SHOWCASE_ENABLE_MPFR="$SHOWCASE"
 cmake --build build-programs --parallel 4 --target "${targets[@]}" -- -k 0

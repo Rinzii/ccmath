@@ -5,7 +5,7 @@ local options = {
 {% for option in options %}
     {
         name = "ccmath-[[ (option.inverse or option.name) | replace("_", "-") ]]",
-        define = "CCM_CONFIG_[[ option.definition ]]",
+        define = "[[ option.definition ]]",
         help = [[ (option.inverse_help or option.help) | quote ]],
 {% if option.inverse %}
         inverse = true,
@@ -42,10 +42,11 @@ local function selected(option)
 end
 
 function ccmath.defines()
-    local defs = {}
+    local defs = { "CCMATH_CONFIGURED" }
     for _, option in ipairs(options) do
         if selected(option) then
-            table.insert(defs, option.define)
+            table.insert(defs, "CCM_CONFIG_" .. option.define)
+            table.insert(defs, "CCMATH_TARGET_" .. option.define)
         end
     end
 
@@ -71,7 +72,12 @@ function ccmath.use()
     if _OPTIONS["ccmath-deterministic"] ~= "true" and _OPTIONS["ccmath-freestanding"] ~= "true" then
         local portable = _OPTIONS["ccmath-enable-runtime-cpu-detection"] == "true" or _OPTIONS["ccmath-simd-prefer"] == "sse2"
         filter "architecture:x86 or x86_64"
+            defines { portable and "CCMATH_TARGET_SSE2" or "CCMATH_TARGET_AVX2" }
             vectorextensions(portable and "SSE2" or "AVX2")
+        if portable then
+            filter { "architecture:x86_64", "toolset:gcc or clang" }
+                buildoptions { "-march=x86-64" }
+        end
         filter { "architecture:x86", "toolset:gcc" }
             buildoptions { "-mfpmath=sse" }
         filter {}

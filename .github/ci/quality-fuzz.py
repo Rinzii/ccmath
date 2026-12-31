@@ -4,6 +4,7 @@ import xml.etree.ElementTree as ET
 
 drivers = Path(__file__).resolve().parents[2] / "fuzzing/src/math"
 expected = {f"ccmath-fuzz-{path.name.removesuffix('_fuzz.cpp')}-smoke" for path in drivers.glob("*_fuzz.cpp")}
+
 if not expected:
     sys.exit(f"No fuzz drivers found in {drivers}")
 

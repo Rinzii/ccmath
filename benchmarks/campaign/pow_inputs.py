@@ -38,6 +38,7 @@ DATASETS = 12
 
 def verified(archive, name, digest):
     contents = archive.read(name)
+
     if hashlib.sha256(contents).hexdigest() != digest:
         raise ValueError(f"Unexpected input digest for {name}")
 
@@ -53,6 +54,7 @@ def corpora(input_profile):
         with ZipFile(SOURCE / "hard" / "corpus.zip") as archive:
             hard = {name: verified(archive, file + ".pairs", digest).reshape(-1, 2)
                     for name, (_, file, digest) in HARD_INPUTS.items()}
+
         yield from hard.items()
         yield "difficult", np.concatenate(list(hard.values()))
 
@@ -64,6 +66,7 @@ def corpora(input_profile):
 
     with ZipFile(SOURCE / "corpus.zip") as archive:
         original = {}
+
         for name, (_, profile) in REPOSITORY.items():
             row = entries[profile]
             values = verified(archive, row["binary_file"], row["binary_sha256"])
@@ -73,11 +76,13 @@ def corpora(input_profile):
     yield from original.items()
 
     bases = original["stock"][:, 0]
+
     for name, (_, exponent) in FIXED.items():
         yield name, np.column_stack((bases, np.full_like(bases, exponent)))
 
     engine = np.random.default_rng(0x155FACED)
     holdout = np.random.default_rng(0xCEC41673)
+
     for index in range(DATASETS):
         common = ordinary(engine, 10000)
         base = np.ldexp(uniform_samples(engine, 1, 2, 5000), engine.integers(-100, 101, 5000))

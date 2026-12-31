@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "ccmath/__internal/support/bit_cast.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
 #include "ccmath/math/power/pow.hpp"
@@ -23,24 +24,11 @@
 #include <cfenv>
 #include <cstdint> // IWYU pragma: keep
 #include <cstdlib>
-#include <cstring>
 #include <limits>
 
 namespace
 {
-	double from_bits(std::uint64_t u)
-	{
-		double f{};
-		std::memcpy(&f, &u, sizeof(f));
-		return f;
-	}
-
-	std::uint64_t to_bits(double f)
-	{
-		std::uint64_t u{};
-		std::memcpy(&u, &f, sizeof(u));
-		return u;
-	}
+	using ccm::_internal::support::bit_cast;
 
 	struct CrCase
 	{
@@ -244,6 +232,7 @@ namespace
 TEST(CcmathPowCorrectRounding, BinaryDoubleAllModes)
 {
 	const int saved = std::fegetround();
+
 	for (const auto & c : kCases)
 	{
 		for (std::size_t m = 0; m < kModes.size(); ++m)
@@ -252,10 +241,15 @@ TEST(CcmathPowCorrectRounding, BinaryDoubleAllModes)
 			SCOPED_TRACE(c.base_bits);
 			SCOPED_TRACE(c.exp_bits);
 			std::fesetround(kModes[m]);
-			ccm::test::ExpectPowRounding(
-				from_bits(c.base_bits), from_bits(c.exp_bits), kModes[m], from_bits(c.expected[m]), from_bits(c.expected[3]), from_bits(c.expected[2]));
+			ccm::test::ExpectPowRounding(bit_cast<double>(c.base_bits),
+										 bit_cast<double>(c.exp_bits),
+										 kModes[m],
+										 bit_cast<double>(c.expected[m]),
+										 bit_cast<double>(c.expected[3]),
+										 bit_cast<double>(c.expected[2]));
 		}
 	}
+
 	std::fesetround(saved);
 }
 
@@ -364,12 +358,13 @@ TEST(CcmathPowCorrectRounding, ScaledMantissaAtSubnormalMidpoints)
 {
 	using ccm::_internal::gen::impl::internal::impl::pow_int_detail::reconstruct_scaled;
 	constexpr double tiny = 0x1p-60;
+
 	for (const double sign : {1.0, -1.0})
 	{
-		EXPECT_EQ(to_bits(reconstruct_scaled({sign, sign * tiny}, -1075, FE_TONEAREST)), to_bits(sign * 0x1p-1074));
-		EXPECT_EQ(to_bits(reconstruct_scaled({sign, 0.0}, -1075, FE_TONEAREST)), to_bits(sign * 0.0));
-		EXPECT_EQ(to_bits(reconstruct_scaled({1.5 * sign, -sign * tiny}, -1074, FE_TONEAREST)), to_bits(sign * 0x1p-1074));
-		EXPECT_EQ(to_bits(reconstruct_scaled({1.5 * sign, 0.0}, -1074, FE_TONEAREST)), to_bits(sign * 0x1p-1073));
+		EXPECT_EQ(bit_cast<std::uint64_t>(reconstruct_scaled({sign, sign * tiny}, -1075, FE_TONEAREST)), bit_cast<std::uint64_t>(sign * 0x1p-1074));
+		EXPECT_EQ(bit_cast<std::uint64_t>(reconstruct_scaled({sign, 0.0}, -1075, FE_TONEAREST)), bit_cast<std::uint64_t>(sign * 0.0));
+		EXPECT_EQ(bit_cast<std::uint64_t>(reconstruct_scaled({1.5 * sign, -sign * tiny}, -1074, FE_TONEAREST)), bit_cast<std::uint64_t>(sign * 0x1p-1074));
+		EXPECT_EQ(bit_cast<std::uint64_t>(reconstruct_scaled({1.5 * sign, 0.0}, -1074, FE_TONEAREST)), bit_cast<std::uint64_t>(sign * 0x1p-1073));
 	}
 }
 
@@ -377,13 +372,15 @@ TEST(CcmathPowCorrectRounding, ReciprocalRootNeighboringEstimates)
 {
 	using ccm::_internal::gen::impl::internal::impl::pow_int_detail::round_small_dyadic;
 	constexpr std::uint64_t mantissa = std::uint64_t{1} << 52;
+
 	for (const int mode : kModes)
 	{
 		const auto expected = mode == FE_UPWARD || mode == FE_TONEAREST ? 0x3fe6a09e667f3bcdULL : 0x3fe6a09e667f3bccULL;
-		for (const auto estimate : {from_bits(expected - 1), from_bits(expected + 1), 0.5, 1.0})
+
+		for (const auto estimate : {bit_cast<double>(expected - 1), bit_cast<double>(expected + 1), 0.5, 1.0})
 		{
 			const double rounded = round_small_dyadic<1, 2>(mantissa, 1, -1, 2, estimate, mode);
-			EXPECT_EQ(to_bits(rounded), expected);
+			EXPECT_EQ(bit_cast<std::uint64_t>(rounded), expected);
 		}
 	}
 }
@@ -409,6 +406,7 @@ TEST(CcmathPowCorrectRounding, ExactFractionalPowersAllModes)
 		{0x1p-1024, -0x1p-10, 2.0},
 	};
 	const int saved = std::fegetround();
+
 	for (const auto & c : cases)
 	{
 		for (std::size_t m = 0; m < kModes.size(); ++m)
@@ -421,7 +419,7 @@ TEST(CcmathPowCorrectRounding, ExactFractionalPowersAllModes)
 			SCOPED_TRACE(kNames[m]);
 			SCOPED_TRACE(c.base);
 			SCOPED_TRACE(c.exponent);
-			EXPECT_EQ(to_bits(got), to_bits(c.expected));
+			EXPECT_EQ(bit_cast<std::uint64_t>(got), bit_cast<std::uint64_t>(c.expected));
 		}
 	}
 }
@@ -437,6 +435,7 @@ namespace
 		constexpr T below = T(1) - step / 2;
 		const ccm::test::ScopedFenvEnvironment env;
 		ASSERT_TRUE(env.active());
+
 		for (const int mode : kModes)
 		{
 			SCOPED_TRACE(::testing::Message() << "precision=" << std::numeric_limits<T>::digits << " mode=" << mode);
@@ -451,6 +450,7 @@ namespace
 				{
 					EXPECT_EQ(ccm::test::CurrentFenvExceptions(), FE_INEXACT);
 				}
+
 				EXPECT_EQ(static_cast<T>(result), expected);
 			};
 
@@ -501,6 +501,7 @@ TEST(CcmathPowCorrectRounding, FastPathAllModes)
 		[]() constexpr
 		{
 			using Bits = ccm::_internal::support::fp::FPBits<double>;
+
 			for (const auto & c : kFastPathCases)
 			{
 				const double power = ccm::_internal::gen::pow_gen(Bits{c.base_bits}.get_val(), Bits{c.exp_bits}.get_val());
@@ -514,10 +515,12 @@ TEST(CcmathPowCorrectRounding, FastPathAllModes)
 		}());
 
 	const int saved = std::fegetround();
+
 	for (const auto & c : kFastPathCases)
 	{
-		const double base = from_bits(c.base_bits);
-		const double exp  = from_bits(c.exp_bits);
+		const double base = bit_cast<double>(c.base_bits);
+		const double exp  = bit_cast<double>(c.exp_bits);
+
 		for (std::size_t m = 0; m < kModes.size(); ++m)
 		{
 			std::fesetround(kModes[m]);
@@ -527,9 +530,10 @@ TEST(CcmathPowCorrectRounding, FastPathAllModes)
 			SCOPED_TRACE(kNames[m]);
 			SCOPED_TRACE(c.base_bits);
 			SCOPED_TRACE(c.exp_bits);
-			EXPECT_EQ(to_bits(got), c.expected[m]);
+			EXPECT_EQ(bit_cast<std::uint64_t>(got), c.expected[m]);
 		}
 	}
+
 	std::fesetround(saved);
 }
 
@@ -549,6 +553,7 @@ TEST(CcmathPowCorrectRounding, FastPathTinyReducedArgumentDoesNotRaiseUnderflow)
 	};
 
 	const int saved = std::fegetround();
+
 	for (const auto & c : cases)
 	{
 		for (std::size_t m = 0; m < kModes.size(); ++m)
@@ -563,10 +568,11 @@ TEST(CcmathPowCorrectRounding, FastPathTinyReducedArgumentDoesNotRaiseUnderflow)
 
 			SCOPED_TRACE(kNames[m]);
 			SCOPED_TRACE(c.exp);
-			EXPECT_EQ(to_bits(got), to_bits(c.expected[m]));
+			EXPECT_EQ(bit_cast<std::uint64_t>(got), bit_cast<std::uint64_t>(c.expected[m]));
 			EXPECT_EQ(underflow, 0);
 		}
 	}
+
 	std::fesetround(saved);
 }
 

@@ -24,6 +24,7 @@ namespace
 		const std::array<long double, 6> bases	   = {0.25L, 0.5L, 1.0L, 2.0L, 3.0L, 10.0L};
 		const std::array<long double, 6> exponents = {-2.0L, -0.5L, 0.0L, 0.5L, 2.0L, 3.0L};
 		std::vector<pow_case<long double>> cases;
+
 		for (long double base : bases)
 		{
 			for (long double exponent : exponents)
@@ -78,6 +79,7 @@ namespace
 	std::vector<pow_case<long double>> build_extended_bounded_integer_cases()
 	{
 		std::vector<pow_case<long double>> cases;
+
 		for (long double base : {0.5L, 1.0001L, 2.0L, -2.0L, 10.0L})
 		{
 			for (long double exponent : {-1000.0L, -3.0L, -1.0L, 0.0L, 1.0L, 3.0L, 10.0L, 1000.0L, 0x1.0p40L})
@@ -105,6 +107,7 @@ namespace
 	std::vector<pow_case<long double>> build_extended_general_finite_cases()
 	{
 		std::vector<pow_case<long double>> cases;
+
 		for (long double base : {0.999L, 1.001L, 0.5L, 2.0L, 8.0L, 0x1.0p-20L, 0x1.0p20L})
 		{
 			for (long double exponent : {-1000.0L, -0.5L, 0.25L, 2.0L, 1000.0L})
@@ -113,6 +116,7 @@ namespace
 				{
 					continue;
 				}
+
 				cases.push_back({base, exponent, "extended general finite structured grid"});
 			}
 		}
@@ -124,6 +128,7 @@ namespace
 
 		const long double below = std::nextafter(1.0L, 0.0L);
 		const long double above = std::nextafter(1.0L, 2.0L);
+
 		for (long double base : {std::nextafter(below, 0.0L), below, above, std::nextafter(above, 2.0L)})
 		{
 			for (long double exponent : {-0x1p77L, -0x1p76L, -0x1p62L, -1.5L, -0.5L, -0.25L, 0.25L, 0.5L, 1.5L, 0x1p62L, 0x1p76L, 0x1p77L})
@@ -135,6 +140,7 @@ namespace
 		for (long double delta : {-0x1p-7L, -0x1p-32L, 0x1p-32L, 0x1p-7L})
 		{
 			const long double boundary = 1.0L + delta;
+
 			for (long double base : {std::nextafter(boundary, 0.0L), boundary, std::nextafter(boundary, 2.0L)})
 			{
 				cases.push_back({base, 0.5L, "extended near-one base boundary"});
@@ -150,6 +156,7 @@ namespace
 		}
 
 		const long double threshold = 0x1p-80L;
+
 		for (long double magnitude :
 			 {std::numeric_limits<long double>::denorm_min(), std::nextafter(threshold, 0.0L), threshold, std::nextafter(threshold, 1.0L)})
 		{
@@ -161,6 +168,7 @@ namespace
 		}
 
 		const long double below_boundary = std::nextafter(0xf.ep-4L, 0.0L);
+
 		for (long double exponent : {-0x1p20L, 0x1p20L})
 		{
 			cases.push_back({below_boundary, exponent, "extended large exponent below near-one boundary"});
@@ -177,12 +185,15 @@ namespace
 		for (long double base : {0x1.ffffffffffffffffffffffffffffp-1L, 0x1.0000000000000000000000000001p0L, 0x1p-16494L, 0x1p16383L})
 		{
 			for (long double y : {-0x1p128L, -0x1p112L, -0.5L, 0.5L, 1.0L, 2.0L, 0x1p112L, 0x1p128L})
+			{
 				cases.push_back({base, y, "binary128 precision and range"});
+			}
 		}
 	#endif
 		std::mt19937_64 rng(0xC0FFEEULL);
 		std::uniform_real_distribution<long double> bases(0x1p-30L, 0x1p30L);
 		std::uniform_real_distribution<long double> exponents(-500.0L, 500.0L);
+
 		for (int i = 0; i < 256; ++i)
 		{
 			const long double base = bases(rng);

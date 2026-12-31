@@ -12,23 +12,22 @@
 
 #pragma once
 
-#include <cstddef>
-#include <cstdint> // IWYU pragma: keep
-#include <type_traits>
+#include "../../config/abi.hpp"
+#include "../../cpp/cstdint.hpp"
+#include "../../cpp/type_traits.hpp"
 
 /// \cond CCMATH_INTERNAL
-namespace ccm::_internal
-{
+CCM_BEGIN_INTERNAL_NAMESPACE
 
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, cpp::enable_if_floating_point_t<T> = true>
 	struct exp2_data;
 
 	template <>
 	struct exp2_data<float> // NOLINT
 	{
-		static constexpr std::size_t table_bits			  = 5;
-		static constexpr std::size_t poly_order			  = 6;
-		static constexpr std::uint64_t shifted_table_bits = (1u << table_bits);
+		static constexpr cpp::size_t table_bits			  = 5;
+		static constexpr cpp::size_t poly_order			  = 6;
+		static constexpr cpp::uint64_t shifted_table_bits = (1u << table_bits);
 
 		double shift_scaled{0x1.8p+52 / shifted_table_bits};
 
@@ -45,7 +44,7 @@ namespace ccm::_internal
 		// tab[i] = uint(2^(i/N)) - (i << 52-BITS) // N = (1 << BITS)
 		// used for computing 2^(k/N) for an int |k| < 150 N as
 		// double(tab[k%N] + (k << 52-BITS))
-		std::uint64_t tab[shifted_table_bits] = {
+		cpp::uint64_t tab[shifted_table_bits] = {
 			0x3ff0000000000000, 0x3fefd9b0d3158574, 0x3fefb5586cf9890f, 0x3fef9301d0125b51, 0x3fef72b83c7d517b, 0x3fef54873168b9aa, 0x3fef387a6e756238,
 			0x3fef1e9df51fdee1, 0x3fef06fe0a31b715, 0x3feef1a7373aa9cb, 0x3feedea64c123422, 0x3feece086061892d, 0x3feebfdad5362a27, 0x3feeb42b569d4f82,
 			0x3feeab07dd485429, 0x3feea47eb03a5585, 0x3feea09e667f3bcd, 0x3fee9f75e8ec5f74, 0x3feea11473eb0187, 0x3feea589994cce13, 0x3feeace5422aa0db,
@@ -57,12 +56,12 @@ namespace ccm::_internal
 	template <>
 	struct exp2_data<double>
 	{
-		static constexpr std::size_t table_bits			= 7;
-		static constexpr std::size_t poly_order			= 5;
-		static constexpr std::size_t shifted_table_bits = (1 << table_bits);
+		static constexpr cpp::size_t table_bits			= 7;
+		static constexpr cpp::size_t poly_order			= 5;
+		static constexpr cpp::size_t shifted_table_bits = (1 << table_bits);
 
 	private:
-		static constexpr std::size_t internal_table_size = static_cast<std::size_t>(2 * shifted_table_bits);
+		static constexpr cpp::size_t internal_table_size = static_cast<cpp::size_t>(2 * shifted_table_bits);
 
 	public:
 		double shift{0x1.8p52 / shifted_table_bits};
@@ -80,7 +79,7 @@ namespace ccm::_internal
 			0x1.5d7e09b4e3a84p-10,
 		};
 
-		std::uint64_t tab[internal_table_size] = {
+		cpp::uint64_t tab[internal_table_size] = {
 			0x0,
 			0x3ff0000000000000,
 			0x3c9b3b4f1a88bf6e,
@@ -344,6 +343,6 @@ namespace ccm::_internal
 	struct exp2_data<long double> : exp2_data<double>
 	{};
 
-} // namespace ccm::_internal
+CCM_END_INTERNAL_NAMESPACE
 
 /// \endcond

@@ -10,6 +10,10 @@
 
 #include <ccmath/ccmath.hpp>
 
+#ifdef CCMATH_TEST_CXX17
+static_assert(__cplusplus == 201703L);
+#endif
+
 static_assert(ccm::fabs(-1.0) == 1.0);
 
 int main()
@@ -21,7 +25,9 @@ int main()
 	volatile double y = 1.0 - 0x1p-30;
 	volatile double z = -1.0;
 	if (x * y + z != 0 || ccm::fma(x, y, z) != -0x1p-60)
+	{
 		return 2;
+	}
 #endif
 	return value > 0.0 ? 0 : 1;
 }

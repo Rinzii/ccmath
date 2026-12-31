@@ -11,7 +11,7 @@ Selecting a common type
 The aliases in ``ccmath/__internal/support/cmath_result.hpp`` separate
 overload selection from the choice of precision.
 
-.. doxygentypedef:: ccm::_internal::support::enable_if_arithmetic_t
+.. doxygentypedef:: ccm::_internal::support::enable_if_mixed_arithmetic_t
    :project: CCMath-internal
 
 Use this constraint on the overload that accepts a mix of arithmetic types.

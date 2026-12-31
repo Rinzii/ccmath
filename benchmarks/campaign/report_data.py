@@ -68,10 +68,12 @@ def canonical(row):
         return True
 
     suffix = {"f32": "_f32", "f64": "", "ld": "_ld"}.get(row["precision"])
+
     if suffix is None:
         return False
 
     name = row["symbol"].removeprefix("ccm::")
+
     return row["case_id"] in {name + suffix, "hypot3" + suffix, "nanf", "nanl"}
 
 
@@ -80,6 +82,7 @@ def check_files(directory, manifest):
         raise ValueError(f"Unsupported or incomplete benchmark run in {directory}")
 
     files = environment.evidence_hashes(directory)
+
     if files != manifest["files"] or ("shard" not in manifest and files["corpus.json"] != manifest["corpus_sha256"]):
         raise ValueError(f"Changed or missing evidence in {directory}")
 
@@ -88,12 +91,15 @@ def profile_effects(cases, samples, config):
     comparisons = {"shuffled": "grouped", "hard": "ordinary", "structured": "ordinary"}
     draws = bootstrap_draws(config["blocks"], config["resamples"], config["seed"])
     effects = {}
+
     for key, row in cases.items():
         reference = comparisons.get(row["profile"])
+
         if not reference or not canonical(row):
             continue
 
         baseline = cases.get((row["precision"], row["case_id"] + "_" + reference, row["measurement"], row["variant"]))
+
         if not baseline or baseline["batch_size"] != row["batch_size"]:
             raise ValueError(f"Unmatched input profiles for {key}")
 
@@ -107,9 +113,11 @@ def verify_rejections(directory, plan, read_job):
         return 0
 
     checked = set()
+
     for block, jobs in paired_blocks(plan):
         for attempt in range(1, BLOCK_ATTEMPTS):
             folder = directory / f"{block}-{attempt}"
+
             if not folder.exists():
                 break
 
@@ -117,6 +125,7 @@ def verify_rejections(directory, plan, read_job):
                 raise ValueError(f"Incomplete rejected block in {folder}")
 
             interrupted = False
+
             for index, job in jobs:
                 try:
                     read_job(folder, index, job)
@@ -137,18 +146,22 @@ def verify_rejections(directory, plan, read_job):
 def verify_metrics(directory, manifest, registration, metrics, accuracy):
     config = manifest["configuration"]
     plan = read_json(directory / "schedule.json")
+
     if plan != list(schedule(registration, config["blocks"], config["seed"])):
         raise ValueError("Schedule differs from the recorded randomization")
 
     cases = {}
     names = set()
+
     for mode, model in registration.items():
         if model["standard_library"] != manifest["standard_library"]:
             raise ValueError(f"Inconsistent standard library for {mode}")
 
         check_call_paths(model["cases"])
+
         for row in model["cases"]:
             key = row["precision"], row["workload"], row["measurement"], row["variant"]
+
             if key in cases or row["name"] in names or row["variant"] not in PROVIDERS:
                 raise ValueError(f"Unexpected or duplicate registration for {key}")
 
@@ -159,6 +172,7 @@ def verify_metrics(directory, manifest, registration, metrics, accuracy):
         expected = {"compiler": manifest["compiler"], "library_version": manifest["google_benchmark"],
                     "rounding": "nearest", "timing_backend": "google_benchmark",
                     **{key: json.dumps(registration[job["mode"]][key]) for key in ("ftz", "daz")}}
+
         return verify_block(folder / f"{index}.json", job["cases"], job["block"], manifest["files"]["schedule.json"], expected)
 
     rejected = verify_rejections(directory / "rejected", plan, read_job)
@@ -168,8 +182,10 @@ def verify_metrics(directory, manifest, registration, metrics, accuracy):
     raw = {row["name"]: {field: [None] * config["blocks"] for field in ("cpu", "iterations", "position")} for row in cases.values()}
     positions = [0] * config["blocks"]
     by_name = {row["name"]: row for row in cases.values()}
+
     for index, job in enumerate(plan):
         block = read_job(directory / "raw", index, job)
+
         for row in block["benchmarks"]:
             if row["run_type"] != "iteration":
                 continue
@@ -187,6 +203,7 @@ def verify_metrics(directory, manifest, registration, metrics, accuracy):
     samples, counts = observations(directory, plan, by_name, config["blocks"], config["counters"])
     pairs = quality_by_case(accuracy)
     estimates = summarize(by_name, samples, counts, pairs, config["resamples"], config["seed"])
+
     if len(metrics) != len(estimates) or not metrics:
         raise ValueError("Incomplete measurements")
 
@@ -194,6 +211,7 @@ def verify_metrics(directory, manifest, registration, metrics, accuracy):
         key = row["precision"], row["workload"], row["measurement"], row["variant"]
         source = cases[key]
         speedup = row.get("speedup")
+
         if (not isinstance(speedup, list) or len(speedup) != 3 or
                 not all(math.isclose(a, b, rel_tol=32 * math.ulp(1.0)) for a, b in zip(speedup, estimate["speedup"], strict=True)) or
                 dict(row, speedup=estimate["speedup"]) != estimate):
@@ -202,9 +220,11 @@ def verify_metrics(directory, manifest, registration, metrics, accuracy):
         row["speedup"] = estimate["speedup"]
         summary = quality_for(pairs, source)
         changed = bool(summary and summary.get("different_outputs"))
+
         if report_accuracy.eligible(source, None, suite=True, all_profiles=changed):
             floating = [c for c, typ in zip(source["channels"], source["output_types"], strict=True)
                         if typ in ("f32", "f64", "ld")]
+
             if (not summary or summary["input_sha256"] != source["input_sha256"] or summary != row["accuracy"]
                     or sorted(summary["channels"]) != sorted(floating)):
                 raise ValueError(f"Mismatched accuracy and timing for {key}")
@@ -212,9 +232,11 @@ def verify_metrics(directory, manifest, registration, metrics, accuracy):
             raise ValueError(f"Unexpected accuracy result for {key}")
 
     checked = {}
+
     for entry in read_json(directory / "checksums.json"):
         key = entry["precision"], entry["workload"], "throughput", entry["variant"]
         companion = entry["precision"], entry["workload"], "latency", entry["variant"]
+
         if (key not in cases or key in checked or entry["checked_latency"] != (companion in cases)
                 or len(entry["outputs"]) != len(cases[key]["output_types"])):
             raise ValueError(f"Unmatched output check for {key}")
@@ -226,10 +248,12 @@ def verify_metrics(directory, manifest, registration, metrics, accuracy):
 
     verify_paths(directory, accuracy, cases, checked)
     timing = {"observations": len(cases) * config["blocks"], "over_10_percent": delayed, "max_gap_seconds": longest_gap}
+
     if rejected:
         timing["rejected_blocks"] = rejected
 
     step = math.gcd(*cpu_totals)
+
     if len(cpu_totals) > 1 and step >= 1_000_000:
         timing["cpu_step_ms"] = step / 1e6
 
@@ -242,14 +266,17 @@ def verify_metrics(directory, manifest, registration, metrics, accuracy):
 def library_info(build, manifest, registration):
     settings = build["settings"]
     symbols = defaultdict(set)
+
     for row in registration[DEFAULT]["cases"]:
         if "source_symbol" in row:
             symbols[row["variant"]].add(row["source_symbol"])
 
     libraries = {}
+
     for key, entry in build["references"].items():
         name = "AOCL" if key == "amd_libm" else key.upper()
         version = settings.get(f"CCMATH_BENCH_{name}_REVISION")
+
         if key == "glibc_libm":
             version = manifest["runtime_library"]
         elif key in ("boost_math", "gcem"):
@@ -273,6 +300,7 @@ def checked_inputs(audit, metrics):
 
     for row in metrics:
         sample = audit[row["workload"]]
+
         if (sample["sha256"] != row["input_sha256"] or sample["count"] != row["batch_size"]
                 or sample["profile"] != row["profile"] or sample["case"] != row["case_id"]
                 or sample["precision"] != row["precision"] or not 1 <= sample["distinct"] <= sample["count"]):
@@ -285,6 +313,7 @@ def build_name(manifest):
     host = manifest["host"]
     system = "macOS" if host["system"] == "Darwin" else host["system"]
     machine = host["machine"].lower()
+
     if "target_arch" in host:
         machine = host["target_arch"]
     elif system == "macOS" and "-arch" in manifest["flags"]:
@@ -292,27 +321,33 @@ def build_name(manifest):
 
     arch = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64"}.get(machine, machine)
     translation = " via Rosetta" if host.get("rosetta") else ""
+
     return f"{system} {arch}{translation}, {manifest['compiler']}"
 
 
 def measurement_directories(directory, manifest, registration):
     if "parts" not in manifest:
         yield directory, manifest, registration
+
         return
 
     count = manifest["parts"]
     placement = shards.assignment(registration, count)
+
     if manifest["placement"] != placement:
         raise ValueError("Function assignment differs from the build")
 
     parts = [directory.with_name(f"{directory.name}-part-{i}") for i in range(1, count + 1)]
+
     if set(parts) != set(directory.parent.glob(directory.name + "-part-*")):
         raise ValueError(f"Missing or unexpected shards for {directory.name}")
 
     digest = environment.sha256(directory / "manifest.json")
+
     for i, folder in enumerate(parts, 1):
         worker = read_json(folder / "manifest.json")
         check_files(folder, worker)
+
         if worker.get("parent") != digest or worker.get("shard") != i:
             raise ValueError(f"Wrong build or duplicate shard in {folder}")
 
@@ -320,6 +355,7 @@ def measurement_directories(directory, manifest, registration):
                   "standard_library", "corpus_sha256", "long_double", "simd", "dirty", "runner", "compile_compiler",
                   "compile_repetitions")
         settings = dict(worker["configuration"], counters=[])
+
         if settings != manifest["configuration"] or any(worker[field] != manifest[field] for field in fields):
             raise ValueError(f"Worker settings differ from the build in {folder}")
 
@@ -332,6 +368,7 @@ def read_measurements(directory, manifest, registration):
     probes = []
     workers = []
     timing = {"observations": 0, "over_10_percent": 0, "max_gap_seconds": 0}
+
     for folder, worker, assigned in measurement_directories(directory, manifest, registration):
         for key in ("compiler", "google_benchmark"):
             if worker[key] != manifest.setdefault(key, worker[key]):
@@ -339,6 +376,7 @@ def read_measurements(directory, manifest, registration):
 
         rows = read_json(folder / "metrics.json")
         accuracy = read_json(folder / "accuracy.json") if "accuracy.json" in worker["files"] else {}
+
         if accuracy:
             if reference and reference != accuracy["reference"]:
                 raise ValueError("Inconsistent accuracy references")
@@ -346,6 +384,7 @@ def read_measurements(directory, manifest, registration):
             reference = accuracy["reference"]
 
         diagnostics, effects, raw = verify_metrics(folder, worker, assigned, rows, accuracy)
+
         for key in ("observations", "over_10_percent"):
             timing[key] += diagnostics[key]
 
@@ -353,17 +392,20 @@ def read_measurements(directory, manifest, registration):
             timing["rejected_blocks"] = timing.get("rejected_blocks", 0) + diagnostics["rejected_blocks"]
 
         timing["max_gap_seconds"] = max(timing["max_gap_seconds"], diagnostics["max_gap_seconds"])
+
         if "cpu_step_ms" in diagnostics:
             timing["cpu_step_ms"] = max(timing.get("cpu_step_ms", 0), diagnostics["cpu_step_ms"])
 
         for row in rows:
             key = row["precision"], row["workload"], row["measurement"], row["variant"]
             row["blocks"] = raw[key]
+
             if key in effects:
                 row["input_change"] = effects[key]
 
         metrics.extend(rows)
         probe = read_json(folder / "compile.json") if "compile.json" in worker["files"] else None
+
         if "shard" in worker and manifest.get("compile_compiler"):
             symbols = {row["symbol"] for row in assigned[DEFAULT]["cases"]}
             shards.verify_probes(probe, symbols, manifest["compile_repetitions"])
@@ -384,6 +426,7 @@ def read_measurements(directory, manifest, registration):
         manifest["workers"] = workers
         manifest["configuration"]["counters"] = sorted(set.intersection(*(set(w["counters"]) for w in workers)))
         models = {cpu_label(worker["host"]) for worker in workers}
+
         if len(models) > 1:
             host["cpu_model"] = f"{len(models)} CPU models"
             host.pop("guest_host", None)
@@ -401,12 +444,14 @@ def load_run(directory):
     registration = read_json(directory / "registration.json")
     metrics, timing, reference, probes = read_measurements(directory, manifest, registration)
     inputs = checked_inputs(read_json(directory / "input-audit.json"), metrics)
+
     for item in read_json(directory / "corpus.json")["datasets"]:
         if "domains" in item and item["profile"] in inputs:
             inputs[item["profile"]]["domains"] = item["domains"]
 
     name = build_name(manifest)
     groups = defaultdict(lambda: defaultdict(dict))
+
     for row in metrics:
         if "placement" in manifest:
             inputs[row["workload"]]["shard"] = manifest["placement"][row["symbol"]]
@@ -422,15 +467,19 @@ def load_run(directory):
     kernels = {}
     instructions = defaultdict(set)
     imports = defaultdict(set)
+
     for mode in builds["binaries"]:
         audit = read_json(directory / mode / "kernel-audit.json")
+
         for kernel in audit["kernels"]:
             symbol = kernel["symbol"].partition("::measure_")[2].partition("(")[0]
             instructions[symbol].update(kernel.get("math_instruction_sites", {}))
             imports[symbol].update(kernel.get("import_loads", {}))
             targets = kernels.setdefault(symbol, [])
+
             for site in kernel["calls_and_tail_jumps"]:
                 target = site["target"]
+
                 if not target.startswith(f"ccm::bench::standard::measure_{symbol}(") and target not in targets:
                     targets.append(target)
 
@@ -440,6 +489,7 @@ def load_run(directory):
                 symbol = row["case_id"] + "_" + key + ("_latency" if mode == "latency" else "")
                 row["targets"] = kernels.get(symbol)
                 row["instructions"] = sorted(instructions[symbol])
+
                 if imports[symbol]:
                     row["imports"] = sorted(imports[symbol])
 
@@ -452,14 +502,17 @@ def load_run(directory):
 
 def cpu_label(host):
     label = host["guest_host"] + " (guest)" if host.get("guest_host") else host["cpu_model"]
+
     return f"{host['shard_count']} runners / {label}" if "shard_count" in host else label
 
 
 def check_runs(runs, workflow=None):
     first = runs[0]["manifest"]
     identities = set()
+
     for run in runs:
         manifest = run["manifest"]
+
         if any(manifest[field] != first[field] for field in ("version", "commit", "workflow", "attempt", "dirty")):
             raise ValueError("Cannot combine different revisions or attempts")
 
@@ -468,11 +521,13 @@ def check_runs(runs, workflow=None):
 
         if first["dirty"]:
             left, right = first["sources"], manifest["sources"]
+
             if (left["tracked_changes"]["sha256"] != right["tracked_changes"]["sha256"]
                     or left["untracked_sources"] != right["untracked_sources"]):
                 raise ValueError("Cannot combine runs with different local source changes")
 
         identity = run["name"], cpu_label(manifest["host"])
+
         if identity in identities:
             raise ValueError(f"Duplicate benchmark run for {identity}")
 
@@ -482,8 +537,10 @@ def check_runs(runs, workflow=None):
 def display_rows(run):
     for (precision, case, profile), providers in run["groups"].items():
         first = providers[DEFAULT]["throughput"]
+
         if canonical(first):
             name = first["symbol"].removeprefix("ccm::")
+
             if case.startswith("hypot3"):
                 name = "hypot (3D)"
             elif case in ("nanf", "nanl"):
@@ -494,8 +551,10 @@ def display_rows(run):
 
 def standard_call(row):
     expression = row.get("source_expression", "")
+
     if row["family"] == "application":
         names = dict.fromkeys("std::" + part.partition("(")[0] for part in expression.split("std::")[1:])
+
         return ", ".join(names) or "Arithmetic"
 
     return expression.removeprefix("r0 = ").removesuffix(";")
@@ -508,19 +567,23 @@ def standard_label(standard_library):
 def target_label(symbol):
     if symbol.startswith("?"):
         name, _, scope = symbol.removeprefix("??$").removeprefix("?").partition("@")
+
         if name.isidentifier() and "@@" in scope:
             return name
 
     if symbol.startswith("_ZN3ccm"):
         rest = symbol.removeprefix("_ZN3ccm")
+
         while rest and rest[0] in "0123456789":
             token = rest.lstrip("0123456789")
             digits = len(rest) - len(token)
+
             if digits > len(str(len(token))):
                 break
 
             length = int(rest[:digits])
             name, rest = token[:length], token[length:]
+
             if not name.isidentifier():
                 break
 
@@ -532,6 +595,7 @@ def target_label(symbol):
 
 def speed_direction(speed):
     _, low, high = speed
+
     if speed_tenths(low) > 0:
         return "faster"
 
@@ -545,10 +609,12 @@ def worker_summary(worker):
     host = worker["host"]
     controls = host.get("stability", {})
     power = host.get("frequency_governor")
+
     if controls.get("power_scheme"):
         power = controls["power_scheme"].partition("(")[2].rstrip(")") or controls["power_scheme"]
 
     priority = "Above normal" if controls.get("process_options", {}).get("creationflags") else None
+
     if "nice" in controls:
         priority = f"nice {controls['nice']}"
 
@@ -564,12 +630,14 @@ def snapshot(run):
     series = {}
     families = {}
     samples = {}
+
     for precision, name, profile, providers in display_rows(run):
         if profile not in PROFILES:
             continue
 
         family = providers[DEFAULT]["throughput"]["family"]
         families[name] = family
+
         if family == "application" and profile == "ordinary":
             profile = "application"
 
@@ -577,15 +645,18 @@ def snapshot(run):
         sample = {key: audit[key] for key in ("case", "count", "distinct", "focus", "shard") if key in audit}
         samples.setdefault(precision, {}).setdefault(profile, {})[name] = sample
         values = {}
+
         for provider in PROVIDERS:
             if provider not in providers:
                 continue
 
             measurements = providers[provider]
             fields = {}
+
             for mode, row in measurements.items():
                 fields[mode] = [float(f"{x:.6g}") for x in row["ns"]] + [round(x, 9) for x in row["speedup"]]
                 direction = speed_direction(row["speedup"])
+
                 if direction:
                     fields.setdefault("direction", {})[mode] = direction
 
@@ -596,9 +667,11 @@ def snapshot(run):
                     fields[mode].append(float(f"{row['counters']['cycles']:.6g}"))
 
                 accuracy = row["accuracy"]
+
                 if accuracy and (mode == "throughput" or "different_outputs" in accuracy):
                     record = [accuracy[k] for k in ("p99_ulp", "max_ulp", "nonfinite_class_mismatches",
                                                      "signed_zero_mismatches", "class")]
+
                     if "different_outputs" in accuracy:
                         record.append(accuracy["different_outputs"])
 
@@ -609,10 +682,12 @@ def snapshot(run):
 
             if provider in (DEFAULT, "platform"):
                 fields["linked"] = {}
+
                 for mode, row in measurements.items():
                     targets = row["targets"]
                     calls = [target_label(t) for t in targets] if targets is not None else None
                     fields["linked"][mode] = {"calls": calls, "instructions": row["instructions"]}
+
                     if "imports" in row:
                         fields["linked"][mode]["imports"] = row["imports"]
 
@@ -622,6 +697,7 @@ def snapshot(run):
 
     controls = {typ: providers[DEFAULT]["latency"] for (typ, _, _), providers in run["groups"].items()
                 if providers[DEFAULT]["throughput"]["family"] == "control"}
+
     return {"name": run["name"], "cpu": cpu_label(host), "date": manifest["started"][:10],
             "workers": [worker_summary(worker) for worker in manifest.get("workers", [])],
             "identity": {typ: row["ns"][0] for typ, row in controls.items()},
@@ -645,11 +721,13 @@ def preview_rows(view):
     first = view["runs"][0]
     cases = first["series"]["f64"]["ordinary"]
     names = [name for name in PREVIEW if name in cases]
+
     if not names:
         raise ValueError("The front page needs a featured double-precision function")
 
     columns = [key for key in COMPARISONS if any(key in cases[name] for name in names)]
     native = next((key for key in ("glibc_libm", "core_math", "openlibm", "llvm_libc") if any(key in cases[name] for name in names)), None)
+
     if native:
         columns.extend([POINTER, native])
 
@@ -659,6 +737,7 @@ def preview_rows(view):
 def scale_ticks(maximum):
     order = 10 ** math.floor(math.log10(maximum / 4))
     step = next(unit * order for unit in (1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10) if unit * order * 4 >= maximum)
+
     return [i * step for i in range(5)]
 
 
@@ -676,10 +755,12 @@ def preview(path, view):
     defs = add(svg, "defs")
     hatches = {"up": "M0 7L7 0", "down": "M0 0L7 7", "horizontal": "M0 3.5H7", "vertical": "M3.5 0V7",
                "cross": "M0 0L7 7M0 7L7 0"}
+
     for key in columns:
         color, _, pattern = PALETTE[key]
         paint = add(defs, "pattern", id=key, width="7", height="7", patternUnits="userSpaceOnUse")
         add(paint, "rect", width="7", height="7", fill=color)
+
         if pattern == "dot":
             add(paint, "circle", cx="3.5", cy="3.5", r="1.4", fill="white")
         elif pattern != "solid":
@@ -687,9 +768,11 @@ def preview(path, view):
 
     step_x = 854 // len(names)
     warnings = False
+
     for panel, (mode, label) in enumerate(zip(MODES, ("Batch time", "Scalar latency"))):
         top = 18 + panel * stride
         add(svg, "text", x="16", y=str(top + 28), attrib={"font-weight": "bold", "font-size": "21"}).text = label
+
         for j, note in enumerate(("Lower is faster", "Median ns/call", "with speed change")):
             add(svg, "text", x="16", y=str(top + 61 + 22 * j), fill="#435974", attrib={"font-size": "15"}).text = note
 
@@ -712,6 +795,7 @@ def preview(path, view):
             add(svg, "text", x=str(left), y=str(top + 21), attrib={"font-weight": "bold"}).text = name
             add(svg, "text", x=str(right), y=str(top + 21), fill="#435974",
                 attrib={"text-anchor": "end", "font-size": "12"}).text = "ns/call"
+
             for mark, tick in enumerate(ticks):
                 y = top + 143 - mark * 26
                 add(svg, "text", x=str(axis - 5), y=str(y + 4), fill="#435974",
@@ -720,6 +804,7 @@ def preview(path, view):
 
             add(svg, "path", d=f"M{axis} {top+39}v104", stroke="#acbfd3")
             step = min(23, (right - axis - 4) / len(columns))
+
             for j, key in enumerate(columns):
                 if key not in values:
                     continue
@@ -740,11 +825,13 @@ def preview(path, view):
                 y = top + 173 + j * 26
                 tone = INKS.get(direction, "#435974")
                 numeric = f"{value:.3g}"
+
                 if direction:
                     add(svg, "rect", x=str(left), y=str(y - 16), width=str(width), height="23", fill=TINTS[direction])
 
                 quality = values[key].get("latencyAccuracy") if mode == "latency" else None
                 quality = quality or values[key].get("accuracy")
+
                 if quality and quality[4] in WARNINGS:
                     warnings = True
                     add(svg, "text", x=str(left + 3), y=str(y), fill=INKS["warning"],
@@ -753,6 +840,7 @@ def preview(path, view):
                 middle = left + width // 2
                 add(svg, "text", x=str(middle - 3 if delta else middle), y=str(y),
                     attrib={"text-anchor": "end" if delta else "middle", "font-size": "14"}).text = numeric
+
                 if delta:
                     add(svg, "text", x=str(middle + 3), y=str(y), fill=tone,
                         attrib={"font-weight": "bold" if direction else "normal", "font-size": "13"}).text = delta
@@ -763,6 +851,7 @@ def preview(path, view):
 
     footer = str(height - 18)
     add(svg, "text", x="16", y=footer, fill="#435974", attrib={"font-size": "15"}).text = "Whiskers show 95% intervals."
+
     for x, direction in (("278", "faster"), ("370", "slower")):
         add(svg, "text", x=x, y=footer, fill=INKS[direction], attrib={"font-weight": "bold"}).text = MARKS[direction] + " " + direction
 
@@ -774,68 +863,6 @@ def preview(path, view):
     ElementTree.ElementTree(svg).write(path, encoding="utf-8")
 
 
-def update_readme(path, view):
-    original = path.read_text(encoding="utf-8")
-    before, start, rest = original.partition("## Benchmarks\n")
-    _, end, after = rest.partition("## Accuracy and conformance\n")
-    if not start or not end:
-        raise ValueError("Could not find the benchmark section in the README")
-
-    first = view["runs"][0]
-    names, columns, cases = preview_rows(view)
-    standard = first.get("standardLibrary") or PROVIDERS["platform"]
-    labels = [standard if key == "platform" else PROVIDERS[key] for key in columns]
-    measured = [PROVIDERS[key] for key in MATH_LIBRARIES if any(key in run.get("libraries", {}) for run in view["runs"])]
-    caption = f"Median time per call over {first['blocks']} paired runs with common double-precision inputs."
-    if measured:
-        peers = ", ".join(measured[:-1]) + " and " + measured[-1] if len(measured) > 1 else measured[0]
-        caption += f" The full report includes {peers}."
-
-    comparison = "Speed change compares direct calls with CCMath default."
-    if POINTER in columns:
-        comparison += f" {PROVIDERS[columns[-1]]} and its CCMath baseline use the same function pointer loop."
-
-    lines = [
-        "[Benchmark explorer](https://ccmath.readthedocs.io/en/latest/benchmarks.html) | "
-        "[Full report (PDF)](benchmarks/reports/ccmath-benchmarks.pdf) | [Methodology](benchmarks)",
-        "",
-        caption,
-        "",
-        "[![Throughput and latency by function and library](benchmarks/reports/comparison.svg)]"
-        "(https://ccmath.readthedocs.io/en/latest/#benchmarks)",
-        "",
-        "<details>",
-        "<summary>Batch time and latency in ns/call</summary>",
-        "",
-        comparison + " +25% means 1.25× as fast. −50% means half as fast.",
-        "",
-        "| Function | Measurement | " + " | ".join(labels) + " |",
-        "|---|---|" + "---:|" * len(columns),
-    ]
-    for name in names:
-        for mode, label in zip(MODES, ("Batch", "Latency")):
-            cells = []
-            for key in columns:
-                entry = cases[name].get(key)
-                if not entry:
-                    cells.append("N/A")
-                    continue
-
-                timing = entry[mode]
-                value = f"{timing[0]:.3g}"
-                if key != baseline_for(key):
-                    delta = speed_change(timing[3])
-                    value += f" ({delta})"
-
-                cells.append(value)
-
-            lines.append(f"| {name} | {label} | " + " | ".join(cells) + " |")
-
-    revision = first["commit"][:12] + (" with local changes" if first["dirty"] else "")
-    lines.extend(["", "</details>", "", f"{first['cpu']} / {first['name']} / {first['runtime']} / {first['date']} / {revision}", ""])
-    path.write_text(before + start + "\n" + "\n".join(lines) + "\n" + end + after, encoding="utf-8")
-
-
 def history_point(run):
     manifest = run["manifest"]
     settings = {key: manifest[key] for key in ("version", "compiler", "runtime_library", "flags", "configuration",
@@ -843,6 +870,7 @@ def history_point(run):
     settings["standard_library"] = manifest.get("standard_library")
     settings["host"] = {key: manifest["host"].get(key) for key in ("system", "machine", "target_arch", "rosetta", "cpu_model", "os_version", "kernel",
                                                                    "guest_host", "virtualization")}
+
     if "workers" in manifest:
         settings["placement"] = manifest["placement"]
         settings["workers"] = [{k: summary[k] for k in ("cpu", "os", "priority", "power")} for summary in
@@ -852,12 +880,14 @@ def history_point(run):
     series = {name: {mode: providers[DEFAULT][mode]["ns"] for mode in MODES}
               for precision, name, profile, providers in display_rows(run)
               if precision == "f64" and name in FEATURED and profile == "ordinary"}
+
     return {"identity": digest, "name": run["name"], "date": manifest["started"], "commit": manifest["commit"],
             "workflow": manifest["workflow"], "dirty": manifest["dirty"], "series": series}
 
 
 def history_for(runs, previous):
     history = read_json(previous) if previous else {"version": VERSION, "points": []}
+
     if history["version"] != VERSION:
         raise ValueError("Incompatible benchmark history")
 
@@ -869,14 +899,16 @@ def history_for(runs, previous):
         run["history"] = [p for p in points if p["identity"] == point["identity"] and p["dirty"] == point["dirty"]][-12:]
 
     history["points"] = sorted(history["points"], key=lambda p: p["date"])[-364:]
+
     return history
 
 
-def generate(directories, output, summary=None, previous=None, history=None, readme=None, chart=None):
+def generate(directories, output, summary=None, previous=None, history=None, chart=None):
     from pdf_report import render
 
     runs = [load_run(path) for path in directories]
     workflow = None
+
     if "GITHUB_RUN_ID" in os.environ:
         workflow = (os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_RUN_ATTEMPT"], os.environ["GITHUB_SHA"], False)
 
@@ -898,8 +930,5 @@ def generate(directories, output, summary=None, previous=None, history=None, rea
         history.parent.mkdir(exist_ok=True, parents=True)
         environment.write_json(history, points)
 
-    if chart or readme:
-        preview(chart or output.with_name("comparison.svg"), view)
-
-    if readme:
-        update_readme(readme, view)
+    if chart:
+        preview(chart, view)

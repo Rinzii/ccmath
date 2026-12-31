@@ -9,9 +9,7 @@ docs="$compiler_root/share/doc/compiler"
 redist="$docs/credist.txt"
 keyring=/usr/share/keyrings/ccmath-intel-oneapi.gpg
 key=$(mktemp "$RUNNER_TEMP/intel-oneapi-key.XXXXXX")
-curl --fail --silent --show-error --location --retry 3 --output "$key" \
-  https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB
-echo "db932ba032a71f732dc415eef5f4f185fc7ae768487d7a357bc2772746b6c48c  $key" | sha256sum --check
+bash "$(dirname "$0")/../../.github/ci/download.sh" intel-key "$key"
 gpg --dearmor < "$key" | sudo tee "$keyring" > /dev/null
 printf 'deb [arch=amd64 signed-by=%s] https://apt.repos.intel.com/oneapi all main\n' "$keyring" |
   sudo tee /etc/apt/sources.list.d/ccmath-intel-oneapi.list > /dev/null

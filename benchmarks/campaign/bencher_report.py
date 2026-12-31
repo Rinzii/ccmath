@@ -25,6 +25,7 @@ MEASUREMENTS = {
 
 def read_evidence(directory):
     captures = sorted(directory.glob("report-*.json"))
+
     if (directory / "native.json").exists():
         if captures:
             raise ValueError("Keep native AArch64 and Bencher evidence in separate directories")
@@ -36,14 +37,18 @@ def read_evidence(directory):
 
     captures = [json.loads(path.read_text()) for path in captures]
     seen = set()
+
     for capture in captures:
         report = capture["report"]
         validate_report(report, capture["job"], report["uuid"], capture["commit"], capture["branch"],
                         capture["testbed"], "cpp_google" if capture["kind"] == "runtime" else "json")
+
         if capture["kind"] == "runtime" and "expectedCases" in capture:
             check_runtime_cases(report, capture["expectedCases"])
+
         if capture["kind"] == "accuracy":
             check_accuracy_cases(report, capture["accuracy"])
+
         if report["uuid"] in seen:
             raise ValueError(f"Duplicate Bencher report {report['uuid']}")
 
@@ -57,13 +62,16 @@ def read_evidence(directory):
 
 def native_runtime(path, batch, manifest):
     raw = json.loads(path.read_bytes())
+
     if raw["context"]["compiler"].lower() != manifest["compiler"]:
         raise ValueError("Native runtime compiler does not match the manifest")
 
     measured = defaultdict(dict)
+
     for row in raw["benchmarks"]:
         name = row["run_name"]
         statistic = row["aggregate_name"]
+
         if statistic == "cv":
             continue
 
@@ -71,6 +79,7 @@ def native_runtime(path, batch, manifest):
             raise ValueError(f"Unexpected native benchmark units or repetition count for {name}")
 
         key = "std_dev" if statistic == "stddev" else statistic
+
         if key in measured[name]:
             raise ValueError(f"Duplicate {statistic} for {name}")
 
@@ -84,6 +93,7 @@ def native_runtime(path, batch, manifest):
 
 def native_captures(directory):
     manifest = json.loads((directory / "native.json").read_bytes())
+
     if manifest["architecture"] != "aarch64" or manifest["platform"] != "Linux":
         raise ValueError("Expected native Linux AArch64 evidence")
 
@@ -97,6 +107,7 @@ def native_captures(directory):
         return directory / name
 
     captures = []
+
     for batch in manifest["runtime"]:
         if batch["scope"] not in {"peers", "gcem"}:
             raise ValueError("Unknown native runtime provider scope")
@@ -110,6 +121,7 @@ def native_captures(directory):
         timings = [(name, sample["parameters"], sample["measures"]["latency"])
                    for name, samples in probes.items() for sample in samples]
         compilers = {parameters["compiler"] for _, parameters, _ in timings}
+
         if len(compilers) != 1:
             raise ValueError("Expected one compiler for a native compile batch")
 
@@ -140,12 +152,14 @@ def report_url(capture):
 def measurements(capture):
     if "timings" in capture:
         yield from capture["timings"]
+
         return
 
     for iteration in capture["report"]["results"]:
         for result in iteration:
             name = result["benchmark"]["name"]
             latency = next((entry for entry in result["measures"] if entry["measure"]["slug"] == "latency"), None)
+
             if latency is None:
                 raise ValueError(f"No latency measure for {name}")
 
@@ -156,6 +170,7 @@ def measurements(capture):
 def numeric_metrics(name, metrics, statistic, divisor):
     elapsed = metrics.get(statistic)
     spread = metrics.get("std_dev")
+
     if elapsed is None or not math.isfinite(elapsed) or elapsed <= 0:
         raise ValueError(f"Invalid {statistic} for {name}")
 
@@ -167,6 +182,7 @@ def numeric_metrics(name, metrics, statistic, divisor):
 
 def compile_registry():
     rows = {}
+
     for row in workloads(None, direct=True):
         for hard in (False, True):
             if hard and not row["hard_profile"]:
@@ -190,12 +206,14 @@ def check_timings(captures, registration):
                 for family in load_families().values() for row in family if ccmath_path_operation(row)
                 for profile in ("ordinary", "hard") if profile == "ordinary" or row["hard_profile"]}
     generic = {(row["precision"], row["workload"]) for row in registration.values() if row["variant"] == "ccmath_generic"}
+
     if generic != expected:
         raise ValueError("Incomplete generic runtime registration")
 
     for scope in ("peers", "gcem"):
         batches = [item for item in captures["runtime"] if isolated_batch(item) == (scope == "gcem")]
         names = [name for batch in batches for name, _, _ in measurements(batch)]
+
         if not names or sorted(names) != sorted(selected_cases(registration, scope)):
             raise ValueError(f"Incomplete {scope} runtime measurements")
 
@@ -207,31 +225,38 @@ def check_timings(captures, registration):
 
     probes = compile_registry()
     compiled = compile_rows(captures["compile"], probes, "mean")
+
     for row in probes.values():
         implementations = compiled[row["precision"], row["workload"]]
+
         if GENERIC not in implementations or CONTROL not in implementations:
             raise ValueError(f"Incomplete constant initialization for {row['workload']}")
 
         supported = implementations[GENERIC]["gccBuiltinSupported"]
+
         if supported not in ("yes", "no") or (supported == "yes") != (GCC_BUILTIN in implementations):
             raise ValueError(f"Inconsistent GCC builtin measurements for {row['workload']}")
 
 
 def runtime_rows(captures, registration, statistic):
     batches = defaultdict(lambda: defaultdict(dict))
+
     for capture in captures:
         isolated = isolated_batch(capture)
         url = report_url(capture)
+
         for name, parameters, metrics in measurements(capture):
             if not name.startswith("standard/"):
                 continue
 
             row = registration[name]
+
             if parameters:
                 raise ValueError(f"Unexpected runtime parameters for {name}")
 
             key = (row["precision"], row["workload"])
             library = library_name(row["variant"])
+
             if library in {BASELINE, BUILTIN}:
                 continue
 
@@ -239,6 +264,7 @@ def runtime_rows(captures, registration, statistic):
                 raise ValueError(f"Unexpected isolated implementation {name}")
 
             variants = batches[isolated][key]
+
             if library in variants:
                 raise ValueError(f"Duplicate runtime measurement: {key} {library}")
 
@@ -246,11 +272,13 @@ def runtime_rows(captures, registration, statistic):
 
     for key, isolated in batches[True].items():
         main = batches[False][key]
+
         if not main:
             main.update(isolated)
             continue
 
         paired = isolated.get(GENERIC)
+
         for library, variant in isolated.items():
             if library == GENERIC:
                 continue
@@ -271,10 +299,13 @@ def runtime_rows(captures, registration, statistic):
 
 def compile_rows(captures, registry, statistic):
     groups = defaultdict(dict)
+
     for capture in captures:
         url = report_url(capture)
+
         for name, params, metrics in measurements(capture):
             family, mode_name, workload = name.split("/")
+
             if family != "compile":
                 raise ValueError(f"Unrecognized compile benchmark {name}")
 
@@ -283,19 +314,23 @@ def compile_rows(captures, registry, statistic):
 
             row = registry[workload]
             key = (row["precision"], row["workload"])
+
             if params["compiler"] != capture["compiler"] or params["inputs"] != 64:
                 raise ValueError(f"Unexpected compiler probe parameters for {name}")
 
             library = library_name(params["implementation"])
             library = CONTROL if library == "control" else library
+
             if library in {BASELINE, BUILTIN}:
                 continue
 
             variants = groups[key]
+
             if library in variants:
                 raise ValueError(f"Duplicate compile measurement: {key} {library}")
 
             variants[library] = {"library": library, "reportUrl": url, **numeric_metrics(name, metrics, statistic, 1_000_000)}
+
             if library == GENERIC:
                 variants[library]["gccBuiltinSupported"] = params.get("gcc_builtin_supported")
 
@@ -305,9 +340,11 @@ def compile_rows(captures, registry, statistic):
 def dataset(captures, rows, metadata, mode, statistic):
     runtime = mode == "runtime"
     functions = defaultdict(list)
+
     for key, variants in sorted(rows.items(), key=lambda item: (item[0][0], item[0][1].rsplit("_", 1)[0],
                                                                item[0][1].endswith("_hard"))):
         excluded = CCMATH | RUNTIME_CONTROLS if runtime else CCMATH
+
         if GENERIC not in variants or all(library in excluded for library in variants):
             continue
 
@@ -326,10 +363,12 @@ def dataset(captures, rows, metadata, mode, statistic):
 
     compilers = {capture["compiler"] for capture in captures}
     repetitions = {capture["repetitions"] for capture in captures}
+
     if len(compilers) != 1 or len(repetitions) != 1:
         raise ValueError("A report section must use one compiler and repetition count")
 
     first = captures[0]
+
     if "collected" in first:
         collected = min(capture["collected"] for capture in captures)
     else:
@@ -356,12 +395,14 @@ def add_timing(summaries, details, index, work, source):
 def runtime_section(registration, captures):
     rows = runtime_rows(captures, registration, "mean")
     metadata = {(row["precision"], row["workload"]): row for row in registration.values()}
+
     return dataset(captures, rows, metadata, "runtime", "mean")
 
 
 def function_index(index):
     rows = ["| Function | " + " | ".join(index) + " |", "|" + " --- |" * (len(index) + 1)]
     functions = sorted(set().union(*index.values()))
+
     for name in functions:
         links = [entries.get(name, "-") for entries in index.values()]
         rows.append(f"| {name} | " + " | ".join(links) + " |")
@@ -373,26 +414,32 @@ def markdown(reports, summaries, methods, details, index):
     first = reports[0]
     source = source_name(first)
     runtime = next((report for report in reports if report["kind"] != "compile"), None)
+
     if runtime:
         source += f" | LLVM Clang {runtime['compiler'].split()[1]} (runtime)"
 
     initialization = next((report for report in reports if report["kind"] == "compile"), None)
+
     if initialization:
         source += f" | GCC {initialization['compiler'].split()[1]} (initialization)"
 
     source += f" | {first['commit'][:12]}"
     runs = list(dict.fromkeys(report["runUrl"] for report in reports))
+
     for run_number, url in enumerate(runs, 1):
         label = "GitHub Actions run" if len(runs) == 1 else f"GitHub Actions run {run_number}"
         source += f" | [{label}]({url})"
 
     lines = ["# CCMath benchmarks", source]
+
     if not summaries and not details:
         lines.append("No chartable comparisons in this selection.")
+
         return "\n\n".join(lines) + "\n"
 
     lines.append(report_timing.GENERIC_NOTE)
     links = ["[Methodology](#methodology)"]
+
     if "Runtime" in methods:
         links.append("[Runtime](#runtime)")
 
@@ -408,11 +455,13 @@ def markdown(reports, summaries, methods, details, index):
         links.append("[MPFR accuracy](#mpfr-accuracy)")
 
     lines.extend(["## Index", " | ".join(links), function_index(index), "## Methodology"])
+
     for heading, notes in methods.items():
         lines.extend([f"**{heading}**", "\n".join(notes)])
 
     lines.extend(summaries)
     lines.extend(details)
+
     return "\n\n".join(lines) + "\n"
 
 
@@ -423,6 +472,7 @@ def render_sections(captures, registration, batch_size, paired, work):
     methods = {}
 
     runtime = runtime_section(registration, captures["runtime"])
+
     if runtime or captures["accuracy"]:
         commit = (captures["runtime"] or captures["accuracy"])[0]["commit"]
         methods["Inputs"] = [
@@ -461,6 +511,7 @@ def render_sections(captures, registration, batch_size, paired, work):
         metadata = {(row["precision"], row["workload"]): row for row in registered.values()}
         rows = compile_rows(captures["compile"], registered, "mean")
         initialization = dataset(captures["compile"], rows, metadata, "constant-init", "mean")
+
         if initialization:
             add_timing(summaries, details, index, work, initialization)
 
@@ -475,9 +526,11 @@ def render_sections(captures, registration, batch_size, paired, work):
             ]
 
     accuracy = captures["accuracy"]
+
     if accuracy:
         first = accuracy[0]
         reference = first["accuracy"]["reference"]
+
         if any(item["accuracy"]["reference"] != reference for item in accuracy):
             raise ValueError("Inconsistent MPFR evidence")
 
@@ -485,6 +538,7 @@ def render_sections(captures, registration, batch_size, paired, work):
         report = {"source": source, "reference": reference,
                   "cases": [case for item in accuracy for case in item["accuracy"]["cases"]]}
         heatmaps, entries = report_accuracy.render(report, work)
+
         if heatmaps:
             index["MPFR accuracy"] = entries
             details.extend(heatmaps)
@@ -498,10 +552,12 @@ def render_sections(captures, registration, batch_size, paired, work):
 
 def registration_cases(registry):
     size = registry.get("batch_size")
+
     if type(size) is not int or size <= 0:
         raise ValueError("Runtime batch_size must be a positive integer")
 
     cases = {row["name"]: row for row in registry["cases"]}
+
     if len(cases) != len(registry["cases"]):
         raise ValueError("Duplicate runtime registration")
 
@@ -510,6 +566,7 @@ def registration_cases(registry):
 
 def check_accuracy(captures, registration, batch_size):
     providers = defaultdict(set)
+
     for row in registration.values():
         if row["variant"] in report_accuracy.EXCLUDED or not report_accuracy.eligible(row, None):
             continue
@@ -518,17 +575,20 @@ def check_accuracy(captures, registration, batch_size):
             providers[row["symbol"], row["workload"], row["precision"], channel].add(row["variant"])
 
     expected = {key: sorted(names) for key, names in providers.items() if report_accuracy.GENERIC in names}
+
     if not expected:
         raise ValueError("Incomplete MPFR workload coverage")
 
     for capture in captures:
         accuracy = capture["accuracy"]
+
         if accuracy["reference"]["id"] != "mpfr":
             raise ValueError("Expected MPFR accuracy measurements")
 
         for case in accuracy["cases"]:
             key = case["function"], case["workload"], case["precision"], case["channel"]
             names = expected.pop(key, None)
+
             if names is None:
                 raise ValueError(f"Unexpected or duplicate MPFR workload {key}")
 
@@ -543,15 +603,18 @@ def check_accuracy(captures, registration, batch_size):
 
 def read_campaign(directory, identity):
     reports = read_evidence(directory)
+
     if not (directory / "profiles").is_dir():
         raise ValueError("Missing paired workloads")
 
     paired = report_profiles.load(directory)
     report_profiles.check_complete(paired)
+
     if (paired["commit"], paired["branch"], paired["runUrl"]) != identity:
         raise ValueError("Measurements must come from the current workflow attempt and revision")
 
     captures = defaultdict(list)
+
     for item in reports:
         report_profiles.check_campaign(paired, item)
         captures[item["kind"]].append(item)
@@ -563,12 +626,14 @@ def read_campaign(directory, identity):
     registration, batch_size = registration_cases(registry)
     check_timings(captures, registration)
     check_accuracy(captures["accuracy"], registration, batch_size)
+
     return captures, registration, batch_size, paired
 
 
 def check_index(index, functions):
     for section in ("Runtime", "Input mixes", "Individual workloads", "Compile-time initialization", "MPFR accuracy"):
         expected = functions & report_accuracy.MPFR_OPERATIONS if section == "MPFR accuracy" else functions
+
         if index.get(section, {}).keys() != expected:
             raise ValueError(f"Incomplete {section} chart index")
 
@@ -579,6 +644,7 @@ def generate(directories, output):
 
     identity = workflow_identity()
     campaigns = {}
+
     for directory in directories:
         captures, registration, batch_size, paired = read_campaign(directory, identity)
         campaigns[paired["architecture"]] = captures, registration, batch_size, paired
@@ -590,6 +656,7 @@ def generate(directories, output):
         staged = Path(directory) / "report"
         staged.mkdir()
         links = {}
+
         for architecture, folder in REPORT_FOLDERS.items():
             captures, registration, batch_size, paired = campaigns[architecture]
             work = staged / folder

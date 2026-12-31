@@ -10,20 +10,24 @@
 
 #pragma once
 
+#include "abi.hpp"
+
 /// \cond CCMATH_INTERNAL
-namespace ccm::_internal::config
-{
+CCM_BEGIN_INTERNAL_NAMESPACE
 
-	// Only unrecognized long double formats use the double fallback.
-	constexpr bool reduced_precision_powl_fallback_enabled() noexcept
+	namespace config
 	{
+		// Only unrecognized long double formats use the double fallback.
+		constexpr bool reduced_precision_powl_fallback_enabled() noexcept
+		{
 #ifdef CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL
-		return false;
+			return false;
 #else
-		return true;
+			return true;
 #endif
-	}
+		}
+	} // namespace config
 
-} // namespace ccm::_internal::config
+CCM_END_INTERNAL_NAMESPACE
 
 /// \endcond

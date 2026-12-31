@@ -39,7 +39,10 @@ endfunction()
 
 _ccmath_configure_vcpkg_pkgconfig()
 
-set(ccmath_mpfr_version 4.2.2)
+include("${CMAKE_CURRENT_LIST_DIR}/ArchiveOptions.cmake")
+# MPFR ships generated Makefiles and manuals newer than their inputs.
+ccmath_archive_options(mpfr mpfr_archive_options PRESERVE_TIMESTAMPS)
+set(ccmath_mpfr_version "${mpfr_archive_options_VERSION}")
 find_package(PkgConfig QUIET)
 if (PkgConfig_FOUND)
     pkg_check_modules(MPFR QUIET IMPORTED_TARGET GLOBAL "mpfr>=${ccmath_mpfr_version}")

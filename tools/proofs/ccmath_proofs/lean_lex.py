@@ -25,8 +25,10 @@ _NUMERAL = re.compile(
 def _comment_end(source, start):
     depth = 1
     body = start + (3 if source.startswith(("/--", "/-!"), start) else 2)
+
     for match in _COMMENT_DELIMITER.finditer(source, body):
         depth += 1 if match[0] == "/-" else -1
+
         if not depth:
             return match.end()
 
@@ -35,6 +37,7 @@ def _comment_end(source, start):
 
 def _delimited_end(source, start, closer, kind):
     end = source.find(closer, start)
+
     if end < 0:
         raise ValueError(f"unterminated Lean {kind}")
 
@@ -43,6 +46,7 @@ def _delimited_end(source, start, closer, kind):
 
 def _string_end(source, i):
     i += 1
+
     while i < len(source):
         if source[i] == '"':
             return i + 1
@@ -50,6 +54,7 @@ def _string_end(source, i):
         # Lean commands can request interpolation without an s! prefix.
         if source[i] == "{":
             field = _FIELD.match(source, i)
+
             if not field:
                 raise ValueError(
                     "unsupported Lean string interpolation in proof template"
@@ -67,14 +72,17 @@ def lean_regions(source):
     """Yield (kind, start, end) for code, comments and quoted text."""
     start = i = 0
     ident_end = None
+
     while i < len(source):
         kind = "literal"
+
         if source.startswith("/-", i):
             kind = "comment"
             end = _comment_end(source, i)
         elif source.startswith("--", i):
             kind = "comment"
             end = source.find("\n", i + 2)
+
             if end < 0:
                 end = len(source)
         elif source[i] == "«":
@@ -84,12 +92,14 @@ def lean_regions(source):
             end = _string_end(source, i)
         elif source[i] == "'":
             char = _CHAR.match(source, i)
+
             if not char:
                 raise ValueError("unsupported or unterminated Lean character literal")
 
             end = char.end()
         elif raw := _RAW.match(source, i):
             previous = source[max(0, i - 1) : i]
+
             if previous == "." and ident_end != i - 1:
                 raise ValueError("ambiguous Lean .r before a string in proof template")
 
@@ -98,6 +108,7 @@ def lean_regions(source):
                 continue
 
             end = _delimited_end(source, raw.end(), '"' + raw[1], "raw string")
+
             if not raw[1] and _string_end(source, raw.end() - 1) != end:
                 raise ValueError("ambiguous Lean raw string, use a hash delimiter")
         elif name := _IDENT.match(source, i):

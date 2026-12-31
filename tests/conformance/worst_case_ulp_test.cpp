@@ -204,6 +204,7 @@ TEST(CcmathWorstCaseUlpTests, GammaDoubleHard)
 		{
 			continue;
 		}
+
 		ccm::test::ExpectUlpUnaryVsStd(x, ccm::gamma<double>, static_cast<double (*)(double)>(std::tgamma));
 	}
 }

@@ -25,7 +25,10 @@ namespace
 		int bits[3]{};
 		ccm::ext::batch::fmod(x, y, result, 3);
 		if (result[0] != T(-1) || result[1] != 0 || result[2] != 1)
+		{
 			return false;
+		}
+
 		ccm::ext::batch::remainder(x, y, result, 3);
 		ccm::ext::batch::remquo(x, y, y, bits, 3);
 		return result[0] == -1 && result[1] == 0 && result[2] == -1 && y[0] == -1 && y[1] == 0 && y[2] == -1 && bits[0] == -2 && bits[1] == 3 && bits[2] == 4;
@@ -43,6 +46,7 @@ namespace
 		constexpr std::size_t n{43};
 
 		std::array<T, n> x{}, y{};
+
 		for (std::size_t i = 0; i < n; ++i)
 		{
 			const int twice = 2 * static_cast<int>(i);
@@ -81,11 +85,13 @@ namespace
 					EXPECT_EQ(b[j], y[j]);
 					continue;
 				}
+
 				int low{};
 				auto same = [](T left, T right)
 				{
 					return (left == right && ccm::signbit(left) == ccm::signbit(right)) || (ccm::isnan(left) && ccm::isnan(right));
 				};
+
 				EXPECT_TRUE(same(result[j], ccm::fmod(x[j], y[j])));
 				EXPECT_TRUE(same(b[j], ccm::remainder(x[j], y[j])));
 				EXPECT_TRUE(same(a[j], ccm::remquo(x[j], y[j], &low)));
@@ -106,16 +112,18 @@ namespace
 		y.fill(T(0.1));
 		x[12] = L::infinity();
 		y[13] = T(0);
+
 		for (int mode : {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO})
 		{
 			EXPECT_EQ(std::fesetround(mode), 0);
 			std::feclearexcept(FE_ALL_EXCEPT);
 			errno = EILSEQ;
+
 			for (unsigned j = 0; j < x.size(); ++j)
 			{
-				volatile T r = ccm::fmod(x[j], y[j]);
-				(void)r;
+				[[maybe_unused]] volatile T residue = ccm::fmod(x[j], y[j]);
 			}
+
 			const int expected_error = errno;
 			const int expected_flags = std::fetestexcept(FE_ALL_EXCEPT);
 			std::feclearexcept(FE_ALL_EXCEPT);
@@ -130,6 +138,7 @@ namespace
 			EXPECT_TRUE(ccm::isnan(out[13]));
 			EXPECT_EQ(out.back(), ccm::fmod(x.back(), y.back()));
 		}
+
 		std::fesetenv(&saved);
 		errno = old;
 	}

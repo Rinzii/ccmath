@@ -24,18 +24,32 @@ int main()
 {
 	volatile double input = 9.0;
 	double x[8]{}, y[8]{}, out[8]{};
+
 	for (int j = 0; j < 8; ++j)
 	{
 		x[j] = ccm::sqrt(input);
 		y[j] = 2.;
 	}
+
 	ccm::ext::batch::sqrt(x, out, 8);
+
 	for (double r : out)
+	{
 		if (r != ccm::sqrt(3.))
+		{
 			return 2;
+		}
+	}
+
 	ccm::ext::batch::fmod(x, y, out, 8);
+
 	for (double r : out)
+	{
 		if (r != 1.)
+		{
 			return 1;
+		}
+	}
+
 	return 0;
 }

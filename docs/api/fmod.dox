@@ -9,6 +9,11 @@
 
 /**
  * \fn Real ccm::fmod(Real x, Real y)
+ * \tparam Real Floating-point type of the arguments and result.
+ * \param x Dividend.
+ * \param y Divisor.
+ * \return The remainder with the sign of x or NaN for an infinite dividend or zero divisor.
+ *
  * \anchor ccm_fmod_special_values
  * \par Quotient
  * Truncation discards the fractional part of the exact quotient. Computing the division in the result type first can lose quotient bits and change the remainder. For example, 7 divided by 2 gives a truncated quotient of 3 so ccm::fmod returns 1. The same arguments give -1 with ccm::remainder.
@@ -34,17 +39,31 @@
 
 /**
  * \fn auto ccm::fmod(T x, U y)
+ * \tparam T Arithmetic type of x.
+ * \tparam U Arithmetic type of y.
+ * \param x Dividend.
+ * \param y Divisor.
+ * \return The remainder in the common floating-point type.
+ *
  * Both operands are converted before reduction. Integer arguments have at least double precision.
  * \see \ref ccm_fmod_special_values "Truncating remainder".
  */
 
 /**
  * \fn float ccm::fmodf(float x, float y)
+ * \param x Dividend.
+ * \param y Divisor.
+ * \return The truncating remainder as a float.
+ *
  * \see \ref ccm_fmod_special_values "Truncating remainder".
  */
 
 /**
  * \fn long double ccm::fmodl(long double x, long double y)
+ * \param x Dividend.
+ * \param y Divisor.
+ * \return The truncating remainder as a long double.
+ *
  * The kernel reduces integer significands and keeps the exponent range of both arguments.
  * \see \ref ccm_fmod_special_values "Truncating remainder".
  */

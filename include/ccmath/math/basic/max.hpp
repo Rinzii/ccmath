@@ -16,13 +16,12 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/support/cmath_result.hpp"
 #include "__max/kernel.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup basic
 	 * \{
@@ -49,11 +48,11 @@ namespace ccm
 	 * \param y Second value.
 	 * \return The larger value in the common type.
 	 */
-	template <typename T, typename U>
-	constexpr auto max(T x, U y) noexcept -> std::common_type_t<T, U>
+	template <typename T, typename U, typename = _internal::support::enable_if_mixed_t<_internal::cpp::common_type_t<T, U>, T, U>>
+	constexpr auto max(T x, U y) noexcept
 	{
 		// Find the common type of the two arguments
-		using shared_type = std::common_type_t<T, U>;
+		using shared_type = _internal::cpp::common_type_t<T, U>;
 
 		// Then cast the arguments to the common type and call the single argument version
 		return static_cast<shared_type>(max(_internal::support::cmath_promote<shared_type>(x), _internal::support::cmath_promote<shared_type>(y)));
@@ -66,7 +65,7 @@ namespace ccm
 	 * \param y Second value.
 	 * \return The larger value or the numeric value if exactly one argument is NaN.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	constexpr T fmax(T x, T y) noexcept
 	{
 		return max<T>(x, y);
@@ -80,8 +79,8 @@ namespace ccm
 	 * \param y Second value.
 	 * \return The maximum in the common floating-point type.
 	 */
-	template <typename T, typename U>
-	constexpr auto fmax(T x, U y) noexcept -> _internal::support::cmath_result_t<T, U>
+	template <typename T, typename U, typename = _internal::support::enable_if_mixed_arithmetic_t<T, U>>
+	constexpr auto fmax(T x, U y) noexcept
 	{
 		// Find the common type of the two arguments
 		using shared_type = _internal::support::cmath_result_t<T, U>;
@@ -116,4 +115,18 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+#ifndef CCM_DOXYGEN
+	template <typename T, typename U, _internal::support::enable_if_same_t<T, U> = true>
+	constexpr T max(T x, T y) noexcept
+	{
+		return ccm::max<T>(x, y);
+	}
+
+	template <typename T, typename U, _internal::support::enable_if_same_floating_t<T, U> = true>
+	constexpr T fmax(T x, T y) noexcept
+	{
+		return ccm::fmax<T>(x, y);
+	}
+#endif
+
+CCM_END_NAMESPACE

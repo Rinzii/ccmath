@@ -37,14 +37,17 @@ def verify_msbuild(consumer: Path) -> None:
         ("ClangCL", "Default", "", False),
         ("ClangCL", "stdcpp20", "Precise", True),
     )
+
     for toolset, standard, model, deterministic in cases:
         options = [f"-p:PlatformToolset={toolset}", f"-p:ConsumerStandard={standard}", f"-p:ConsumerFP={model}"]
+
         if deterministic:
             options.append("-p:CCMATH_DETERMINISTIC=true")
 
         output = subprocess.check_output([*project, "-getItem:ClCompile", *options], cwd=consumer)
         (item,) = json.loads(output)["Items"]["ClCompile"]
         directory, inherited = item["AdditionalIncludeDirectories"].split(";")
+
         if not include.samefile(directory) or inherited != "common":
             raise ValueError(f"{toolset} did not preserve the include directories")
 
@@ -54,6 +57,7 @@ def verify_msbuild(consumer: Path) -> None:
             "AdditionalOptions": f"/W3 /clang:{FP_FLAG}" if deterministic and toolset == "ClangCL" else "/W3",
             "FloatingPointModel": "Strict" if deterministic and toolset != "ClangCL" else model or None,
         }
+
         for key, value in expected.items():
             if item.get(key) != value:
                 raise ValueError(f"{toolset} {key}: expected {value}, got {item.get(key)}")
@@ -64,6 +68,7 @@ def verify_msbuild(consumer: Path) -> None:
     ):
         command = [*project, "-p:PlatformToolset=v143", "-p:CCMATH_DETERMINISTIC=true", f"-p:{setting}"]
         run = subprocess.run(command, cwd=consumer, capture_output=True, text=True, check=False)
+
         if run.returncode == 0 or diagnostic not in run.stdout + run.stderr:
             raise ValueError(f"Expected a CCMath diagnostic for {setting}")
 
@@ -76,6 +81,7 @@ def verify_bazel(consumer: Path, version: str) -> None:
         options = [*BAZEL_OPTIONS, "--define", f"ccmath_deterministic={str(enabled).lower()}"]
         query = [*BAZEL, "aquery", *options, "--output=jsonproto", 'mnemonic("CppCompile", //:consumer)']
         (action,) = json.loads(subprocess.check_output(query, cwd=consumer))["actions"]
+
         for expected in ("-DCCM_CONFIG_DETERMINISTIC", FP_FLAG):
             if (expected in action["arguments"]) != enabled:
                 raise ValueError(f"Unexpected {expected} setting with ccmath_deterministic={enabled}")
@@ -107,6 +113,7 @@ def unpack_consumer(release: Path, archive: Path, workspace: Path) -> Path:
     shutil.copytree(CONSUMER, consumer)
     projects = consumer / "subprojects"
     projects.mkdir()
+
     if workspace.name == "wrapdb":
         cache = projects / "packagecache"
         cache.mkdir()
@@ -114,8 +121,10 @@ def unpack_consumer(release: Path, archive: Path, workspace: Path) -> Path:
         shutil.copy2(release / "registries/wrapdb/subprojects/ccmath.wrap", projects)
     else:
         prefix = archive.name.removesuffix(".tar.gz")
+
         with zipfile.ZipFile(archive.with_name(f"{prefix}-{workspace.name}.zip")) as bundle:
             bundle.extractall(workspace)
+
         (workspace / prefix).rename(projects / "ccmath")
 
     return consumer
@@ -131,6 +140,7 @@ def verify(release: Path) -> None:
 
     with TemporaryDirectory() as temporary:
         work = Path(temporary)
+
         with tarfile.open(archive, "r:gz") as tar:
             tar.extractall(work, filter="data")
 
@@ -138,6 +148,7 @@ def verify(release: Path) -> None:
             workspace = work / tool
             consumer = unpack_consumer(release, archive, workspace)
             (consumer / "main.cpp").write_text(assertion + source, encoding="utf-8")
+
             if tool == "headers":
                 compiler = os.environ.get("CXX", "c++")
                 include = consumer / "subprojects/ccmath" / INCLUDE

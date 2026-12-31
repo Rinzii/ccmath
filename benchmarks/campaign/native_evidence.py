@@ -18,15 +18,18 @@ def host(binary, compiler, architecture="aarch64"):
     system = platform.system()
     machines = {"x86_64", "amd64"} if architecture == "x64" else {"aarch64", "arm64"}
     platforms = {"Linux"} if architecture == "x64" else {"Linux", "Darwin"}
+
     if platform.machine().lower() not in machines or system not in platforms:
         raise ValueError(f"Expected a native {architecture} host")
 
     executable = environment.output(["file", "-Lb", binary]).lower().replace("x86-64", "x86_64")
+
     if not any(name in executable for name in machines):
         raise ValueError(f"Expected a {architecture} executable: {binary}")
 
     banner = environment.output([compiler, "--version"])
     target = environment.output([compiler, "-dumpmachine"]).split("-")[0]
+
     if "clang version " not in banner or target not in machines:
         raise ValueError(f"Expected Clang targeting {architecture}")
 
@@ -36,14 +39,17 @@ def host(binary, compiler, architecture="aarch64"):
     else:
         cpu = environment.proc_fields(Path("/proc/cpuinfo"))
         model = cpu.get("model name") or cpu.get("Hardware")
+
         if not model:
             model = " ".join(f"{field} {cpu[field]}" for field in ("CPU implementer", "CPU part", "CPU revision") if field in cpu)
+
         if not model:
             raise ValueError("The CPU model was not reported")
 
         version = "Linux " + platform.release()
 
     git = ["git", "-C", compile_bench.ROOT, "rev-parse"]
+
     return {
         "architecture": architecture, "platform": system,
         "compiler": "clang " + banner.partition("clang version ")[2].split()[0],
@@ -65,11 +71,13 @@ def collect_compile(output, compiler, function, input_profile, gcem_include):
     compiler_id = compile_bench.compiler_identification(compiler)
     modes = compile_bench.probe_modes("constant-init", input_profile)
     probes = defaultdict(list)
+
     for row in compile_bench.workloads(function, direct=True):
         if input_profile != "hard" or row["hard_profile"]:
             probes[row["symbol"]].append(row)
 
     files = []
+
     for index, symbol in enumerate(sorted(probes)):
         measurements = compile_bench.measure(probes[symbol], modes, compiler, compiler_id, 64, bencher.COMPILE_REPETITIONS,
                                              gcem_include, direct_ccmath_paths=True, gcc_builtins=True)
@@ -83,9 +91,11 @@ def collect_compile(output, compiler, function, input_profile, gcem_include):
 def collect_runtime(binary, output, input_profile, provider_scope, compiler):
     batches = []
     jobs = bencher.jobs(binary.parent, "standard", input_profile=input_profile, provider_scope=provider_scope)
+
     for index, job in enumerate(jobs):
         command = [binary, "--benchmark_filter=" + job["filter"]]
         cases = subprocess.check_output([*command, "--benchmark_list_tests=true"], text=True).splitlines()
+
         if not cases:
             raise ValueError(f"No registered cases for {job['filter']}")
 
@@ -93,6 +103,7 @@ def collect_runtime(binary, output, input_profile, provider_scope, compiler):
         subprocess.run([*command, *job["arguments"], "--benchmark_report_aggregates_only=true",
                         f"--benchmark_out={path}", "--benchmark_out_format=json"], check=True)
         measured = json.loads(path.read_bytes())["context"]["compiler"]
+
         if measured.lower() != compiler:
             raise ValueError(f"Runtime compiler {measured} differs from {compiler}")
 
@@ -103,6 +114,7 @@ def collect_runtime(binary, output, input_profile, provider_scope, compiler):
 
 def collect_accuracy(binary, output, cases, input_profile):
     profile = {"all": None, "common": "ordinary", "hard": "hard"}[input_profile]
+
     if not any(row["variant"] == report_accuracy.GENERIC and report_accuracy.eligible(row, profile) for row in cases):
         return []
 
@@ -112,6 +124,7 @@ def collect_accuracy(binary, output, cases, input_profile):
         accuracy = report_accuracy.analyze(dump, profile=profile)
 
     environment.write_json(output / "accuracy.json", accuracy)
+
     return ["accuracy.json"]
 
 
@@ -124,6 +137,7 @@ def collect(binary, output, compiler, compile_compiler, function="", input_profi
             raise FileExistsError(path)
 
     cases = json.loads((output / "registration.json").read_bytes())["cases"]
+
     if function and {row["symbol"] for row in cases} != {function}:
         raise ValueError("Configure CCM_BENCHMARK_FUNCTION to match --function")
 

@@ -45,6 +45,7 @@ def build_release(version: str, output: Path) -> None:
         write_registries(release / "registries", archive.read_bytes(), version)
 
         write_zip(assets / f"{prefix}-headers.zip", prefix, sources)
+
         for system, files in builds.items():
             write_zip(assets / f"{prefix}-{system}.zip", prefix, sources | files)
 

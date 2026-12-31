@@ -4,10 +4,10 @@ project('ccmath', 'cpp',
   default_options: ['cpp_std=c++[[ cpp_standard ]]'],
 )
 
-ccmath_args = []
+ccmath_args = ['-DCCMATH_CONFIGURED']
 {% for option in options %}
 if [[ "not " if option.inverse else "" ]]get_option('[[ option.inverse or option.name ]]')
-    ccmath_args += '-DCCM_CONFIG_[[ option.definition ]]'
+    ccmath_args += ['-DCCM_CONFIG_[[ option.definition ]]', '-DCCMATH_TARGET_[[ option.definition ]]']
 {% if option.non_msvc_flag %}
     if meson.get_compiler('cpp').get_id() != 'msvc'
         warning('CCMath [[ option.name ]] adds [[ option.non_msvc_flag ]] to targets using CCMath.')
@@ -22,9 +22,14 @@ if host_machine.cpu_family() in ['x86', 'x86_64'] and not get_option('determinis
     ms = compiler.get_argument_syntax() == 'msvc'
     avx2 = ms ? '/arch:AVX2' : '-mavx2'
     if not get_option('enable_runtime_cpu_detection') and get_option('simd_prefer') == 'avx2' and compiler.has_argument(avx2)
-        ccmath_args += avx2
-    elif host_machine.cpu_family() == 'x86'
-        ccmath_args += ms ? '/arch:SSE2' : '-msse2'
+        ccmath_args += [avx2, '-DCCMATH_TARGET_AVX2']
+    else
+        ccmath_args += '-DCCMATH_TARGET_SSE2'
+        if host_machine.cpu_family() == 'x86'
+            ccmath_args += ms ? '/arch:SSE2' : '-msse2'
+        elif not ms
+            ccmath_args += '-march=x86-64'
+        endif
     endif
     if host_machine.cpu_family() == 'x86' and compiler.get_id() == 'gcc'
         ccmath_args += '-mfpmath=sse'

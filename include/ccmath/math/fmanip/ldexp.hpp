@@ -19,12 +19,11 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/math/fmanip/ldexp_impl.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup fmanip
 	 * \{
@@ -37,7 +36,7 @@ namespace ccm
 	 * \param exp Power of two to scale by.
 	 * \return The product of num and two raised to exp.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
 	constexpr T ldexp(T num, int exp)
 	{
 		return _internal::impl::ldexp_impl(num, exp);
@@ -50,7 +49,7 @@ namespace ccm
 	 * \param exp Power of two to scale by.
 	 * \return The product of the converted value and two raised to exp as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr double ldexp(Integer num, int exp)
 	{
 		return ccm::ldexp<double>(static_cast<double>(num), exp);
@@ -82,4 +81,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

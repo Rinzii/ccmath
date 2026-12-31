@@ -18,6 +18,7 @@ class InputComparisonTests(unittest.TestCase):
     def test_matching_blocks_implementation_and_profile(self):
         config = {"blocks": 4, "resamples": 1000, "seed": 61}
         cases, times = {}, {}
+
         for mode in report_data.MODES:
             for key in (suite.DEFAULT, "platform", suite.POINTER, "glibc_libm"):
                 for profile in ("ordinary", "hard", "grouped", "shuffled"):
@@ -34,6 +35,7 @@ class InputComparisonTests(unittest.TestCase):
         np.testing.assert_allclose(effects["f64", "sin_hard", "throughput", "platform"], [.5, .5, .5])
         self.assertEqual(effects["f64", "sin_hard", "latency", "platform"], [1, 1, 1])
         cases["f64", "sin_grouped", "latency", "glibc_libm"]["batch_size"] += 1
+
         with self.assertRaisesRegex(ValueError, "Unmatched input profiles"):
             report_data.profile_effects(cases, times, config)
 
@@ -48,9 +50,11 @@ class InputComparisonTests(unittest.TestCase):
 
     def test_speed_intervals_keep_accuracy_alerts(self):
         sample = {"speedup": [1.2, 1.1, 1.3], "input_change": [.7, .6, .8]}
+
         for status in (None, "exact", "within 1 ULP", "over 1 ULP", "disagreement"):
             sample["accuracy"] = {"class": status} if status else None
             warning = status in ("over 1 ULP", "disagreement")
+
             for field, label in (("speedup", "+20%"), ("input_change", "−30%")):
                 with patch("pdf_report.text") as draw:
                     marked = pdf_report.interval_mark(Mock(), 0, 100, 20, (.5, 1, 2), "ccmath_no_simd", sample, field)
@@ -87,6 +91,7 @@ class ExplorerTests(unittest.TestCase):
         view["runs"].append(info)
         quality = {"class": "over 1 ULP", "nonfinite_class_mismatches": 0, "noncanonical_pairs": 0,
                    "signed_zero_mismatches": 0, "p99_ulp": 1, "max_ulp": 2**64 + 1}
+
         for name, family in (("sin", "trig"), ("exp", "expo")):
             row = {"case_id": name, "workload": name + "_ordinary", "symbol": "ccm::" + name, "precision": "f64",
                    "family": family, "input_types": ["f64"], "output_types": ["f64"], "counters": {"cycles": 21},
@@ -100,10 +105,12 @@ class ExplorerTests(unittest.TestCase):
 
         with TemporaryDirectory() as folder:
             target, duplicate = [Path(folder) / filename for filename in ("observations.zip", "repeat.zip")]
+
             for path in (target, duplicate):
                 explorer.write_observations(path, [run], view)
 
             self.assertEqual(target.read_bytes(), duplicate.read_bytes())
+
             with ZipFile(target) as files:
                 self.assertCountEqual(files.namelist(), ["index.json", "0/draws.json", "0/trig.json", "0/expo.json"])
                 index = json.loads(files.read("index.json"))

@@ -44,6 +44,7 @@ TEST(CcmathPowerUlpTests, PowDouble)
 			{
 				continue;
 			}
+
 			ccm::test::ExpectUlpBinaryVsStd(base, exp, ccm::pow<double>, static_cast<double (*)(double, double)>(std::pow));
 		}
 	}
@@ -61,6 +62,7 @@ TEST(CcmathPowerUlpTests, PowGenDouble)
 			{
 				continue;
 			}
+
 			ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(base, exp), std::pow(base, exp), 1);
 		}
 	}
@@ -112,6 +114,7 @@ TEST(CcmathPowerUlpTests, PowFloat)
 		{
 			continue;
 		}
+
 		ccm::test::ExpectUlpBinaryVsStd(base, exp, ccm::powf, static_cast<float (*)(float, float)>(std::pow));
 	}
 }
@@ -182,6 +185,7 @@ TEST(CcmathPowerUlpTests, PowGenDoubleAllMantissaBuckets)
 	for (int k = 0; k < 128; ++k)
 	{
 		const double base = 1.0 + static_cast<double>(k) / 128.0;
+
 		for (double exp : ccm::test::samples::kPowExpGrid)
 		{
 			if (std::isnan(std::pow(base, exp)))
@@ -202,6 +206,7 @@ TEST(CcmathPowerUlpTests, PowGenFloatAllMantissaBuckets)
 	for (int k = 0; k < 128; ++k)
 	{
 		const float base = 1.0F + static_cast<float>(k) / 128.0F;
+
 		for (float exp : ccm::test::samples::kPowExpGridFloat)
 		{
 			if (std::isnan(std::pow(base, exp)))
@@ -233,6 +238,7 @@ TEST(CcmathPowerUlpTests, DISABLED_PowGenFloatExhaustiveMantissa)
 	for (std::uint32_t mant = 0; mant < (1u << 23); ++mant)
 	{
 		const float base = ccm::_internal::support::bit_cast<float>(0x3f800000u | mant);
+
 		for (float exp : exponents)
 		{
 			const float expected = std::pow(base, exp);

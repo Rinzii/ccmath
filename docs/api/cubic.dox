@@ -10,6 +10,14 @@
 
 /**
  * \fn T ccm::ext::cubic(T y0, T y1, T y2, T y3, T t)
+ * \tparam T Floating-point type of the arguments and result.
+ * \param y0 Sample before the interval.
+ * \param y1 Value at the start of the interval.
+ * \param y2 Value at the end of the interval.
+ * \param y3 Sample after the interval.
+ * \param t Interpolation parameter.
+ * \return The cubic polynomial evaluated at t.
+ *
  * \anchor ccm_ext_cubic_details
  * \par Endpoints and extrapolation
  * The curve starts at y1 and ends at y2. The outer samples determine the slopes at these endpoints. Even for t in [0, 1] the curve can overshoot the interval between y1 and y2.

@@ -16,12 +16,11 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/support/fp/fp_bits.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup compare
 	 * \{
@@ -33,7 +32,7 @@ namespace ccm
 	 * \param num Value to classify.
 	 * \return true for finite values with magnitude at least the smallest positive normal value.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
 	constexpr bool isnormal(T num) noexcept
 	{
 		// Keep the comparison for signaling NaNs.
@@ -46,7 +45,7 @@ namespace ccm
 	 * \param num Integer to test.
 	 * \return false for zero and true for every other integer.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr bool isnormal(Integer num) noexcept
 	{
 		return num != static_cast<Integer>(0);
@@ -56,4 +55,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

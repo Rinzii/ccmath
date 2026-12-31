@@ -40,9 +40,11 @@ class ChangedFunctionsTest(unittest.TestCase):
 
     def tree(self, sources):
         run(self.root, "read-tree", "--empty")
+
         for path, text in sources.items():
             blob = run(self.root, "hash-object", "-w", "--stdin", stdin=text.encode()).decode()
             run(self.root, "update-index", "--add", "--cacheinfo", "100644", blob, path)
+
         return run(self.root, "write-tree").decode()
 
     def set_base(self, tree):
@@ -52,6 +54,7 @@ class ChangedFunctionsTest(unittest.TestCase):
     def changes(self, **files):
         sources = {**self.sources, **files}
         head = self.tree({k: v for k, v in sources.items() if v is not None})
+
         return changed_functions(self.root, self.root, self.old, head)
 
     def test_changes_only_the_public_function_and_its_alias(self):

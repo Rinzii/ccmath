@@ -69,6 +69,7 @@ namespace ccm::test
 	inline bool FenvIsSupported()
 	{
 		const int saved = std::fegetround();
+
 		for (int mode : kStdRoundingModes)
 		{
 			if (!TrySetRoundingMode(mode))
@@ -77,6 +78,7 @@ namespace ccm::test
 				return false;
 			}
 		}
+
 		std::fesetround(saved);
 		return true;
 	}
@@ -155,6 +157,7 @@ namespace ccm::test
 				ADD_FAILURE() << "failed to set " << RoundingModeName(mode);
 				continue;
 			}
+
 			fn(mode);
 		}
 	}
@@ -166,6 +169,7 @@ namespace ccm::test
 		{
 			GTEST_SKIP() << "floating-point rounding modes are not supported on this platform";
 		}
+
 		ForEachRoundingMode(std::forward<Fn>(fn));
 	}
 

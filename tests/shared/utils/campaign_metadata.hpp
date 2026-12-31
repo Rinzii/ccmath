@@ -153,12 +153,14 @@ namespace ccm::test
 			const auto lo = static_cast<std::uint64_t>(bits);
 			oss << std::setw(16) << hi << std::setw(16) << lo;
 		}
+
 		return oss.str();
 	}
 
 	inline std::string json_escape(std::string_view input)
 	{
 		std::ostringstream oss;
+
 		for (const char ch : input)
 		{
 			switch (ch)
@@ -169,6 +171,7 @@ namespace ccm::test
 			default	 : oss << ch; break;
 			}
 		}
+
 		return oss.str();
 	}
 } // namespace ccm::test

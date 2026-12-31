@@ -46,12 +46,17 @@ class GoogleTestExecutionTest(unittest.TestCase):
     def case(self, suite, name, status="run", result="completed", reason=None):
         for document in (self.registered, self.execution):
             group = document.find(f"testsuite[@name='{suite}']")
+
             if group is None:
                 group = ET.SubElement(document, "testsuite", name=suite)
+
             case = ET.SubElement(group, "testcase", name=name)
+
         case.attrib.update(classname=suite, status=status, result=result)
+
         if reason is not None:
             ET.SubElement(case, "skipped", message=f"power_test.cpp:23\n{reason}\n")
+
         return case
 
     def verify(self, digits=53, mode="default", target="ccmath-simple-power"):
@@ -60,6 +65,7 @@ class GoogleTestExecutionTest(unittest.TestCase):
 
     def test_skipped_enabled_case_with_a_completed_sibling(self):
         self.case("Power", "NewlySkipped", result="skipped", reason="x87 80-bit long double required")
+
         with self.assertRaises(ValueError):
             self.verify()
 
@@ -68,6 +74,7 @@ class GoogleTestExecutionTest(unittest.TestCase):
                   reason="x87 80-bit long double required")
         self.verify(digits=53)
         self.verify(digits=113)
+
         with self.assertRaises(ValueError):
             self.verify(digits=64)
 
@@ -94,23 +101,31 @@ class GoogleTestExecutionTest(unittest.TestCase):
         skipped = self.case("PowlLd80BoundedInt", "SignedZeroResults", result="skipped",
                             reason="x87 80-bit long double required")
         self.verify()
+
         with self.assertRaises(ValueError):
             self.verify(digits=64)
+
         with self.assertRaises(ValueError):
             self.verify(target="ccmath-simple-basic")
+
         skipped.find("skipped").set("message", "power_test.cpp:23\nother reason\n")
+
         with self.assertRaises(ValueError):
             self.verify()
+
         skipped.remove(skipped.find("skipped"))
         skipped.set("result", "completed")
 
         self.case("PowDeterministic", "DisabledWithoutFlag", result="skipped",
                   reason="CCMATH_ENABLE_DETERMINISTIC is OFF; deterministic guarantees are not in effect.")
         self.verify()
+
         with self.assertRaises(ValueError):
             self.verify(mode="deterministic")
+
         self.case("CcmathPowerTests", "PowZeroPoleRaisesDivByZero", result="skipped",
                   reason="fenv exception flags are not reliable under MSVC")
+
         with self.assertRaises(ValueError):
             self.verify()
 
@@ -118,6 +133,7 @@ class GoogleTestExecutionTest(unittest.TestCase):
         self.case("CcmathPowerUlpTests", "DISABLED_PowGenFloatExhaustiveMantissa", "notrun", "suppressed")
         self.verify()
         self.case("CcmathPowerUlpTests", "DISABLED_Ordinary", "notrun", "suppressed")
+
         with self.assertRaises(ValueError):
             self.verify()
 
@@ -126,16 +142,23 @@ class GoogleTestExecutionTest(unittest.TestCase):
         ET.SubElement(case, "failure", message="Values differ")
         self.verify()
         case.set("result", "")
+
         with self.assertRaises(ValueError):
             self.verify()
+
         case.set("result", "completed")
+
         for document in (self.execution, self.registered):
             suite = document.find("testsuite")
             duplicate = ET.SubElement(suite, "testcase", case.attrib)
+
             with self.assertRaises(ValueError):
                 self.verify()
+
             suite.remove(duplicate)
+
         self.execution.find("testsuite").remove(case)
+
         with self.assertRaises(ValueError):
             self.verify()
 

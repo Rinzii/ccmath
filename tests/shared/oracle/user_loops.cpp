@@ -17,14 +17,18 @@ namespace SIDE
 	void roots(T * out, const T * x, std::size_t n)
 	{
 		for (std::size_t i = 0; i < n; ++i)
+		{
 			out[i] = math::sqrt(x[i]);
+		}
 	}
 
 	template <class T>
 	void residues(T * out, const T * x, const T * y, std::size_t n)
 	{
 		for (std::size_t i = 0; i < n; ++i)
+		{
 			out[i] = math::fmod(x[i], y[i]);
+		}
 	}
 
 	template void roots(float *, const float *, std::size_t);
@@ -38,9 +42,13 @@ namespace SIDE
 	void discard_root(const T * x)
 	{
 		if (x)
-			(void)math::sqrt(*x);
+		{
+			math::sqrt(*x); // NOLINT(bugprone-unused-return-value)
+		}
 		else
-			(void)math::sqrt(T(-1));
+		{
+			math::sqrt(T{-1}); // NOLINT(bugprone-unused-return-value)
+		}
 	}
 
 	template void discard_root(const float *);
@@ -50,9 +58,13 @@ namespace SIDE
 	void discard_residue(const T * x)
 	{
 		if (x)
-			(void)math::fmod(*x, T(1));
+		{
+			math::fmod(*x, T{1}); // NOLINT(bugprone-unused-return-value)
+		}
 		else
-			(void)math::fmod(T(1), T(0));
+		{
+			math::fmod(T{1}, T{0}); // NOLINT(bugprone-unused-return-value)
+		}
 	}
 
 	template void discard_residue(const float *);

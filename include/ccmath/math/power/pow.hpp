@@ -16,14 +16,13 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/predef/attributes/always_inline.hpp"
 #include "../../__internal/support/cmath_result.hpp"
 #include "__pow/kernel.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup power
 	 * \{
@@ -36,7 +35,7 @@ namespace ccm
 	 * \param exp Exponent of the power.
 	 * \return The value of base raised to exp, or NaN if base is finite and negative and exp is finite and nonintegral.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	CCM_ALWAYS_INLINE constexpr T pow(T base, T exp)
 	{
 		return _internal::gen::pow_gen(base, exp);
@@ -50,8 +49,8 @@ namespace ccm
 	 * \param exp Integer or floating-point exponent.
 	 * \return The power in the common floating-point type.
 	 */
-	template <typename Arithmetic1, typename Arithmetic2>
-	constexpr auto pow(Arithmetic1 base, Arithmetic2 exp) -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>
+	template <typename Arithmetic1, typename Arithmetic2, typename = _internal::support::enable_if_mixed_arithmetic_t<Arithmetic1, Arithmetic2>>
+	constexpr auto pow(Arithmetic1 base, Arithmetic2 exp)
 	{
 		using result_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
 		return ccm::pow<result_type>(_internal::support::cmath_promote<result_type>(base), _internal::support::cmath_promote<result_type>(exp));
@@ -85,4 +84,12 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+#ifndef CCM_DOXYGEN
+	template <typename T, typename U, _internal::support::enable_if_same_floating_t<T, U> = true>
+	constexpr T pow(T base, T exp)
+	{
+		return ccm::pow<T>(base, exp);
+	}
+#endif
+
+CCM_END_NAMESPACE

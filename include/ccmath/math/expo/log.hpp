@@ -16,12 +16,11 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "__log/kernel.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup expo
 	 * \{
@@ -33,7 +32,7 @@ namespace ccm
 	 * \param num Argument of the logarithm.
 	 * \return The natural logarithm of num. Negative arguments give NaN and either signed zero gives negative infinity.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
 	constexpr T log(const T num) noexcept
 	{
 		return _internal::gen::log_gen(num);
@@ -45,7 +44,7 @@ namespace ccm
 	 * \param num Integer argument of the logarithm.
 	 * \return The natural logarithm of num as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr double log(const Integer num) noexcept
 	{
 		return ccm::log<double>(static_cast<double>(num));
@@ -75,4 +74,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

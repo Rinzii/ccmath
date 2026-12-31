@@ -10,20 +10,23 @@
 
 #pragma once
 
+#include "../config/abi.hpp"
+
 /// \cond CCMATH_INTERNAL
-namespace ccm::_internal::predef::internal
-{
+CCM_BEGIN_INTERNAL_NAMESPACE
 
-	template <typename T>
-	constexpr bool expects_bool_condition(T) noexcept = delete;
-
-	template <>
-	constexpr bool expects_bool_condition<bool>(bool value) noexcept
+	namespace predef::internal
 	{
-		return value;
-	}
+		template <typename T>
+		constexpr bool expects_bool_condition(T) noexcept = delete;
 
-} // namespace ccm::_internal::predef::internal
+		constexpr bool expects_bool_condition(bool value) noexcept
+		{
+			return value;
+		}
+	} // namespace predef::internal
+
+CCM_END_INTERNAL_NAMESPACE
 
 #if defined(__GNUC__) || defined(__clang__)
 	#define CCM_DETAIL_EXPECT_BOOL(x, expected) static_cast<bool>(__builtin_expect(::ccm::_internal::predef::internal::expects_bool_condition((x)), expected))

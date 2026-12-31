@@ -42,6 +42,7 @@ namespace
 			{
 				mpz_swap(value, other.value);
 			}
+
 			return *this;
 		}
 
@@ -73,6 +74,7 @@ namespace
 	{
 		std::array<std::uint64_t, 4> out{};
 		std::uint64_t state = seed;
+
 		for (std::size_t i = 0; i < out.size(); ++i)
 		{
 			state ^= state >> 12U;
@@ -80,6 +82,7 @@ namespace
 			state ^= state >> 27U;
 			out[i] = state * 0x2545F4914F6CDD1DULL;
 		}
+
 		return out;
 	}
 
@@ -107,10 +110,12 @@ namespace
 		{
 			out.push_back(make_big<U256>(pattern));
 		}
+
 		for (std::uint64_t seed : {0x0123456789ABCDEFULL, 0xFEDCBA9876543210ULL, 0x9E3779B97F4A7C15ULL, 0xD1B54A32D192ED03ULL, 0x94D049BB133111EBULL})
 		{
 			out.push_back(make_big<U256>(generated_words(seed)));
 		}
+
 		return out;
 	}
 
@@ -139,12 +144,14 @@ namespace
 		{
 			out.push_back(make_big<S256>(pattern));
 		}
+
 		for (std::uint64_t seed : {0x2545F4914F6CDD1DULL, 0x94D049BB133111EBULL, 0xD1B54A32D192ED03ULL})
 		{
 			auto words = generated_words(seed);
 			words.back() |= 0x8000000000000000ULL;
 			out.push_back(make_big<S256>(words));
 		}
+
 		return out;
 	}
 
@@ -153,10 +160,12 @@ namespace
 	{
 		mpz_holder out;
 		std::array<std::uint64_t, Big::WORD_COUNT> words{};
+
 		for (std::size_t i = 0; i < Big::WORD_COUNT; ++i)
 		{
 			words[i] = value[i];
 		}
+
 		mpz_import(out.value, words.size(), -1, sizeof(std::uint64_t), 0, 0, words.data());
 		return out;
 	}
@@ -172,6 +181,7 @@ namespace
 			mpz_mul_2exp(two_to_bits.value, two_to_bits.value, to_bitcnt(Bits));
 			mpz_sub(out.value, out.value, two_to_bits.value);
 		}
+
 		return out;
 	}
 
@@ -180,6 +190,7 @@ namespace
 	{
 		mpz_holder reduced;
 		mpz_fdiv_r_2exp(reduced.value, expected, to_bitcnt(Big::BITS));
+
 		for (std::size_t bit = 0; bit < Big::BITS; ++bit)
 		{
 			if (actual.get_bit(bit) != (mpz_tstbit(reduced.value, to_bitcnt(bit)) != 0))
@@ -187,6 +198,7 @@ namespace
 				return false;
 			}
 		}
+
 		return true;
 	}
 
@@ -195,10 +207,12 @@ namespace
 	{
 		std::ostringstream out;
 		out << "0x";
+
 		for (std::size_t i = Big::WORD_COUNT; i-- > 0;)
 		{
 			out << std::hex << std::uppercase << std::setfill('0') << std::setw(16) << value[i];
 		}
+
 		return out.str();
 	}
 
@@ -213,6 +227,7 @@ namespace
 int main()
 {
 	const auto unsigned_cases = build_unsigned_cases();
+
 	for (const auto & lhs : unsigned_cases)
 	{
 		for (const auto & rhs : unsigned_cases)
@@ -239,6 +254,7 @@ int main()
 			{
 				return fail("unsigned mul mismatch", lhs, rhs);
 			}
+
 			if (!matches_unsigned_bits(lhs.ful_mul(rhs), expected.value))
 			{
 				return fail("unsigned full mul mismatch", lhs, rhs);
@@ -253,6 +269,7 @@ int main()
 				{
 					return fail("unsigned div mismatch", lhs, rhs);
 				}
+
 				if (!matches_unsigned_bits(lhs % rhs, r.value))
 				{
 					return fail("unsigned mod mismatch", lhs, rhs);
@@ -264,6 +281,7 @@ int main()
 	for (const auto & numerator : unsigned_cases)
 	{
 		const mpz_holder numerator_mpz = mpz_from_unsigned_big(numerator);
+
 		for (std::uint32_t divisor : {1U, 3U, 5U, 0x7FFFFFFFU, 0x80000001U, 0xFFFFFFFFU})
 		{
 			for (std::size_t shift : {std::size_t(0),
@@ -305,6 +323,7 @@ int main()
 	}
 
 	const auto signed_cases = build_signed_cases();
+
 	for (const auto & lhs : signed_cases)
 	{
 		for (const auto & rhs : signed_cases)
@@ -344,6 +363,7 @@ int main()
 			{
 				return fail("signed div mismatch", lhs, rhs);
 			}
+
 			if (!matches_unsigned_bits(lhs % rhs, r.value))
 			{
 				return fail("signed mod mismatch", lhs, rhs);

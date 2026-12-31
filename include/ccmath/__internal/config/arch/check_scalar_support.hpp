@@ -22,23 +22,35 @@
 	#if defined(CCM_HAS_X87_ASM) && defined(__LDBL_MANT_DIG__) && __LDBL_MANT_DIG__ == 64 && __LDBL_MAX_EXP__ == 16384
 		#define CCMATH_HAS_SCALAR_X87 1
 	#endif
-	#if defined(CCM_TARGET_ARCH_X86) &&                                                                                                                        \
-		(defined(__SSE2__) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2) || defined(CCM_CONFIG_RT_SIMD_HAS_SSE2) || defined(_M_X64))
-		#define CCMATH_HAS_SCALAR_SSE2 1
+
+	#ifdef CCM_TARGET_ARCH_X86
+		#if defined(__SSE2__) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2) || defined(CCM_CONFIG_RT_SIMD_HAS_SSE2) || defined(_M_X64)
+			#define CCMATH_HAS_SCALAR_SSE2 1
+		#endif
+	#elif defined(CCM_TARGET_ARCH_AARCH64)
+		#if defined(__ARM_NEON) || defined(__ARM_NEON__) || defined(CCM_CONFIG_RT_SIMD_HAS_NEON) || (defined(_M_ARM64) && !defined(_M_ARM64EC))
+			#define CCMATH_HAS_SCALAR_NEON64 1
+		#endif
+	#endif
+
+	#ifdef CCMATH_HAS_SCALAR_SSE2
 		#if defined(__SSE4_1__) || defined(CCM_CONFIG_RT_SIMD_HAS_SSE4_1) || (defined(CCMATH_COMPILER_MSVC) && defined(__AVX__))
 			#define CCMATH_HAS_SCALAR_SSE4_1 1
 		#endif
+
 		#if !defined(CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA) && (defined(__FMA__) || (defined(CCMATH_COMPILER_MSVC) && defined(__AVX2__)))
 			#define CCMATH_HAS_SCALAR_FMA3 1
 		#endif
-	#elif defined(CCM_TARGET_ARCH_AARCH64) &&                                                                                                                  \
-		(defined(__ARM_NEON) || defined(__ARM_NEON__) || defined(CCM_CONFIG_RT_SIMD_HAS_NEON) || (defined(_M_ARM64) && !defined(_M_ARM64EC)))
-		#define CCMATH_HAS_SCALAR_NEON64 1
+	#elif defined(CCMATH_HAS_SCALAR_NEON64) && !defined(CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA)
+		#define CCMATH_HAS_SCALAR_NEON_FMA 1
 	#endif
 #endif
 
+#if defined(CCMATH_HAS_SCALAR_SSE2) || defined(CCMATH_HAS_SCALAR_NEON64)
+	#define CCMATH_HAS_SCALAR_SIMD 1
+#endif
+
 // Deterministic builds use software FMA.
-#if defined(CCM_CONFIG_DETERMINISTIC) || defined(CCMATH_HAS_SCALAR_FMA3) ||                                                                                    \
-	(defined(CCMATH_HAS_SCALAR_NEON64) && !defined(CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA))
+#if defined(CCM_CONFIG_DETERMINISTIC) || defined(CCMATH_HAS_SCALAR_FMA3) || defined(CCMATH_HAS_SCALAR_NEON_FMA)
 	#define CCMATH_USE_FUSED_MULTIPLY_ADD 1
 #endif

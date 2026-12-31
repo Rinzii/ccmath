@@ -26,6 +26,8 @@
 
 #pragma once
 
+#include "../support/integral_constant.hpp"
+#include "abi.hpp"
 #include "compiler/amd_aocc.hpp" // IWYU pragma: keep
 #include "compiler/amd_hip.hpp"
 #include "compiler/apple_clang.hpp"
@@ -40,63 +42,63 @@
 #include "compiler/nvidia_cuda.hpp"
 #include "compiler/nvidia_hpc.hpp"
 
-#include <type_traits>
-
 /// \cond CCMATH_INTERNAL
-namespace ccm::_internal::platform
-{
+CCM_BEGIN_INTERNAL_NAMESPACE
 
-	// NOLINTNEXTLINE
-	enum class compiler
+	namespace platform
 	{
-		eUnknown,
-		eGCC,
-		eClang,
-		eMSVC,
-		eClangCL,
-		eIntel,
-		eNvidiaHPC,
-		eNvidiaCUDA,
-		eAmdHIP,
-		eAppleClang,
-		eAmdAOCC,
-		eEDG,
-		eEmscripten,
-	};
+		// NOLINTNEXTLINE
+		enum class compiler
+		{
+			eUnknown,
+			eGCC,
+			eClang,
+			eMSVC,
+			eClangCL,
+			eIntel,
+			eNvidiaHPC,
+			eNvidiaCUDA,
+			eAmdHIP,
+			eAppleClang,
+			eAmdAOCC,
+			eEDG,
+			eEmscripten,
+		};
 
 #ifdef CCMATH_COMPILER_NVIDIA_HPC
-	inline constexpr auto current_compiler = compiler::eNvidiaHPC;
+		inline constexpr auto current_compiler = compiler::eNvidiaHPC;
 #elif defined(CCMATH_COMPILER_AMD_HIP)
-	inline constexpr auto current_compiler = compiler::eAmdHIP;
+		inline constexpr auto current_compiler = compiler::eAmdHIP;
 #elif defined(CCMATH_COMPILER_NVIDIA_CUDA)
-	inline constexpr auto current_compiler = compiler::eNvidiaCUDA;
+		inline constexpr auto current_compiler = compiler::eNvidiaCUDA;
 #elif defined(CCMATH_COMPILER_INTEL)
-	inline constexpr auto current_compiler = compiler::eIntel;
+		inline constexpr auto current_compiler = compiler::eIntel;
 #elif defined(CCMATH_COMPILER_AMD_AOCC)
-	inline constexpr auto current_compiler = compiler::eAmdAOCC;
+		inline constexpr auto current_compiler = compiler::eAmdAOCC;
 #elif defined(CCMATH_COMPILER_EDG)
-	inline constexpr auto current_compiler = compiler::eEDG;
+		inline constexpr auto current_compiler = compiler::eEDG;
 #elif defined(CCMATH_COMPILER_EMSCRIPTEN)
-	inline constexpr auto current_compiler = compiler::eEmscripten;
+		inline constexpr auto current_compiler = compiler::eEmscripten;
 #elif defined(CCMATH_COMPILER_CLANG_CL)
-	inline constexpr auto current_compiler = compiler::eClangCL;
+		inline constexpr auto current_compiler = compiler::eClangCL;
 #elif defined(CCMATH_COMPILER_MSVC)
-	inline constexpr auto current_compiler = compiler::eMSVC;
+		inline constexpr auto current_compiler = compiler::eMSVC;
 #elif defined(CCMATH_COMPILER_APPLE_CLANG)
-	inline constexpr auto current_compiler = compiler::eAppleClang;
+		inline constexpr auto current_compiler = compiler::eAppleClang;
 #elif defined(CCMATH_COMPILER_CLANG)
-	inline constexpr auto current_compiler = is_amd_aocc ? compiler::eAmdAOCC : compiler::eClang;
+		inline constexpr auto current_compiler = is_amd_aocc ? compiler::eAmdAOCC : compiler::eClang;
 #elif defined(CCMATH_COMPILER_GCC)
-	inline constexpr auto current_compiler = compiler::eGCC;
+		inline constexpr auto current_compiler = compiler::eGCC;
 #else
 	#define CCMATH_COMPILER_UNKNOWN 1
-	inline constexpr auto current_compiler = compiler::eUnknown;
+		inline constexpr auto current_compiler = compiler::eUnknown;
 #endif
 
-	template <compiler Compiler>
-	struct native_compiler : std::bool_constant<Compiler == current_compiler>
-	{};
+		template <compiler Compiler>
+		struct native_compiler : support::traits::bool_constant<Compiler == current_compiler>
+		{};
+	} // namespace platform
 
-} // namespace ccm::_internal::platform
+CCM_END_INTERNAL_NAMESPACE
 
 /// \endcond

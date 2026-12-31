@@ -16,12 +16,11 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/math/fmanip/frexp_impl.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup fmanip
 	 * \{
@@ -34,7 +33,7 @@ namespace ccm
 	 * \param exp Pointer to the integer that receives the exponent.
 	 * \return For finite nonzero x, a fraction with the sign of x and magnitude in [0.5, 1). Otherwise, x.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	constexpr T frexp(T x, int * exp)
 	{
 		return _internal::impl::frexp_impl(x, *exp);
@@ -47,7 +46,7 @@ namespace ccm
 	 * \param exp Reference to the integer that receives the exponent.
 	 * \return For finite nonzero x, a fraction with the sign of x and magnitude in [0.5, 1). Otherwise, x.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	constexpr T frexp(T x, int & exp)
 	{
 		return ccm::frexp(x, &exp);
@@ -60,7 +59,7 @@ namespace ccm
 	 * \param exp Pointer to the integer that receives the exponent.
 	 * \return The signed fraction as a double or zero if x is zero.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr double frexp(Integer x, int * exp)
 	{
 		return ccm::frexp(static_cast<double>(x), exp);
@@ -73,7 +72,7 @@ namespace ccm
 	 * \param exp Reference to the integer that receives the exponent.
 	 * \return The signed fraction as a double or zero if x is zero.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr double frexp(Integer x, int & exp)
 	{
 		return ccm::frexp(x, &exp);
@@ -127,4 +126,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

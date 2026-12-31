@@ -56,7 +56,7 @@ TEST(CcmathPowErrnoTests, GenericPowSetsErrnoWhenRuntimeErrnoIsEnabled)
 	{
 		volatile double base = -1.0;
 		volatile double exp	 = 0.5;
-		(void)invoke_pow_gen(base, exp);
+		consume(invoke_pow_gen(base, exp));
 	}
 	EXPECT_EQ(errno, EDOM) << "double negative base domain error";
 
@@ -64,7 +64,7 @@ TEST(CcmathPowErrnoTests, GenericPowSetsErrnoWhenRuntimeErrnoIsEnabled)
 	{
 		volatile float base = -1.0F;
 		volatile float exp	= 0.5F;
-		(void)invoke_powf_gen(base, exp);
+		consume(invoke_powf_gen(base, exp));
 	}
 	EXPECT_EQ(errno, EDOM) << "float negative base domain error";
 }
@@ -81,6 +81,7 @@ TEST(CcmathPowFenvTests, GenericZeroAndInfiniteBases)
 	{
 		using T			 = decltype(inf);
 		constexpr T tiny = std::numeric_limits<T>::min() / 2;
+
 		for (T base : {T{0}, -T{0}, inf, -inf})
 		{
 			for (T exponent : {-inf, -std::numeric_limits<T>::max(), T{-3}, T{-2}, T{-1}, T{-0.5}, -tiny, tiny, T{0.5}, T{3}, inf})
@@ -113,8 +114,8 @@ TEST(CcmathPowFenvTests, GenericZeroAndInfiniteBases)
 		{
 			check(std::numeric_limits<float>::infinity());
 			check(std::numeric_limits<double>::infinity());
-#if !defined(CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL) || defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT64) || defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80) ||           \
-	defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
+
+#if !defined(CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL) || !defined(CCM_TYPES_LONG_DOUBLE_IS_OTHER)
 			check(std::numeric_limits<long double>::infinity());
 #endif
 		});
@@ -353,22 +354,22 @@ TEST(CcmathPowFenvTests, GenericPowfRangeAndExactResults)
 			const bool upward		   = mode == FE_UPWARD;
 			const bool downward		   = mode == FE_DOWNWARD;
 			const float overflow	   = upward || mode == FE_TONEAREST ? inf : max_finite;
-			check(0x1p64F, 2.0F, overflow, FE_OVERFLOW | FE_INEXACT);
-			check(-0x1p64F, 3.0F, downward || mode == FE_TONEAREST ? -inf : -max_finite, FE_OVERFLOW | FE_INEXACT);
-			check(0x1.4p90F, 1.5F, overflow, FE_OVERFLOW | FE_INEXACT);
-			check(0x1p-75F, 2.0F, upward ? 0x1p-149F : 0.0F, FE_UNDERFLOW | FE_INEXACT);
-			check(-0x1p-50F, 3.0F, downward ? -0x1p-149F : -0.0F, FE_UNDERFLOW | FE_INEXACT);
-			check(-0x1p-43F, 25.0F, downward ? -0x1p-149F : -0.0F, FE_UNDERFLOW | FE_INEXACT);
-			check(0x1.8p-74F, 2.0F, upward ? 0x1.4p-147F : 0x1p-147F, FE_UNDERFLOW | FE_INEXACT);
-			check(0x1p-120F, 1.25F, upward ? 0x1p-149F : 0.0F, FE_UNDERFLOW | FE_INEXACT);
-			check(0x1p-100F, 1.375F, upward ? 2897.0F * 0x1p-149F : 2896.0F * 0x1p-149F, FE_UNDERFLOW | FE_INEXACT);
-			check(2.0F, -137.5F, upward ? 2897.0F * 0x1p-149F : 2896.0F * 0x1p-149F, FE_UNDERFLOW | FE_INEXACT);
-			check(10.0F, -45.0F, upward || mode == FE_TONEAREST ? 0x1p-149F : 0.0F, FE_UNDERFLOW | FE_INEXACT);
-			check(0x1p-104F, 1.25F, 0x1p-130F, 0);
-			check(0x1.44p-88F, 1.5F, 0x1.6c8p-132F, 0);
+			check(0x1p64F, 2.0F, overflow, FE_OVERFLOW | FE_INEXACT);												 // Square reaches 2^128.
+			check(-0x1p64F, 3.0F, downward || mode == FE_TONEAREST ? -inf : -max_finite, FE_OVERFLOW | FE_INEXACT);	 // Negative overflow.
+			check(0x1.4p90F, 1.5F, overflow, FE_OVERFLOW | FE_INEXACT);												 // Overflow with a 3/2 power.
+			check(0x1p-75F, 2.0F, upward ? 0x1p-149F : 0.0F, FE_UNDERFLOW | FE_INEXACT);							 // Half the least subnormal.
+			check(-0x1p-50F, 3.0F, downward ? -0x1p-149F : -0.0F, FE_UNDERFLOW | FE_INEXACT);						 // Negative tie at zero.
+			check(-0x1p-43F, 25.0F, downward ? -0x1p-149F : -0.0F, FE_UNDERFLOW | FE_INEXACT);						 // Exactly -2^-1075.
+			check(0x1.8p-74F, 2.0F, upward ? 0x1.4p-147F : 0x1p-147F, FE_UNDERFLOW | FE_INEXACT);					 // Tie at 4.5 subnormal units.
+			check(0x1p-120F, 1.25F, upward ? 0x1p-149F : 0.0F, FE_UNDERFLOW | FE_INEXACT);							 // 5/4 power ties at zero.
+			check(0x1p-100F, 1.375F, upward ? 2897.0F * 0x1p-149F : 2896.0F * 0x1p-149F, FE_UNDERFLOW | FE_INEXACT); // 2^-137.5 via an 11/8 power.
+			check(2.0F, -137.5F, upward ? 2897.0F * 0x1p-149F : 2896.0F * 0x1p-149F, FE_UNDERFLOW | FE_INEXACT);	 // Same value with base 2.
+			check(10.0F, -45.0F, upward || mode == FE_TONEAREST ? 0x1p-149F : 0.0F, FE_UNDERFLOW | FE_INEXACT);		 // Above half the least subnormal.
+			check(0x1p-104F, 1.25F, 0x1p-130F, 0);																	 // Exact subnormal 5/4 power.
+			check(0x1.44p-88F, 1.5F, 0x1.6c8p-132F, 0);																 // Exact subnormal 3/2 power.
 			check(-1.0F, -25.0F, -1.0F, 0);
 			check(3.0F, 0.5F, upward ? 0x1.bb67bp+0F : 0x1.bb67aep+0F, FE_INEXACT);
-			check(-0x1.042f8p0F, 99.0F, downward ? -0x1.3ec14cp2F : -0x1.3ec14ap2F, FE_INEXACT);
+			check(-0x1.042f8p0F, 99.0F, downward ? -0x1.3ec14cp2F : -0x1.3ec14ap2F, FE_INEXACT); // Just below a float.
 		});
 }
 
@@ -388,6 +389,7 @@ TEST(CcmathPowFenvTests, GenericPowDistinguishesSignalingAndQuietNaNs)
 		{
 			EXPECT_EQ(flags & FE_INVALID, expected_flags);
 		}
+
 		if (expect_one)
 		{
 			EXPECT_EQ(result, 1.0);
@@ -418,6 +420,7 @@ TEST(CcmathPowFenvTests, GenericPowfQuietsNaNsBeforeShortcuts)
 	const ccm::test::ScopedFenvEnvironment environment;
 	ASSERT_TRUE(environment.active());
 	constexpr float inf = std::numeric_limits<float>::infinity();
+
 	for (float nan : {std::numeric_limits<float>::quiet_NaN(), runtime_signaling_nan<float>()})
 	{
 		for (float exponent : {0.0F, 0.5F, 1.0F, 2.0F, -3.0F, inf, -inf})

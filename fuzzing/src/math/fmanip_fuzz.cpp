@@ -36,7 +36,7 @@ namespace
 		ccm::fuzz::check_frexp(in.x);
 		ccm::fuzz::check_modf(in.x);
 
-		FUZZ_CHECK(ccm::ilogb(in.x) == std::ilogb(in.x));
+		ccm::fuzz::check_exact("ilogb", ccm::ilogb(in.x), std::ilogb(in.x), in.x);
 		ccm::fuzz::check_numeric("logb", ccm::logb(in.x), in.x);
 	}
 } // namespace

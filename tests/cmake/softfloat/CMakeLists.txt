@@ -2,9 +2,12 @@ cmake_minimum_required(VERSION 3.20)
 project(ccmath_softfloat LANGUAGES C CXX)
 
 include(FetchContent)
+include("${CMAKE_CURRENT_LIST_DIR}/../ArchiveOptions.cmake")
+
+# A SoftFloat revision can predate its existing objects.
+ccmath_archive_options(softfloat archive_options)
 FetchContent_Declare(berkeley_softfloat
-        GIT_REPOSITORY https://github.com/ucb-bar/berkeley-softfloat-3.git
-        GIT_TAG 7ba7965422693f5f45b41378481f25916673d3b1)
+        ${archive_options})
 FetchContent_MakeAvailable(berkeley_softfloat)
 
 set(src "${berkeley_softfloat_SOURCE_DIR}/source")

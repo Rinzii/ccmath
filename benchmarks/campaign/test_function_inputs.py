@@ -16,6 +16,7 @@ class FunctionInputsTest(unittest.TestCase):
         self.assertEqual(set(WORKLOADS), set(CCMATH_PATH_ARITIES) - {"pow"})
         self.assertEqual(set(DESCRIPTIONS), set(WORKLOADS))
         reserved = {"grouped", "shuffled", "mix", "rare", "difficult", "control"}
+
         for operation, panels in WORKLOADS.items():
             with self.subTest(operation=operation):
                 self.assertTrue(DESCRIPTIONS[operation].strip())
@@ -32,9 +33,11 @@ class FunctionInputsTest(unittest.TestCase):
 
     def test_binary64_pairs_are_repeatable_and_shuffle_changes_each_hash(self):
         order = np.random.default_rng(17).permutation(4096)
+
         for operation in WORKLOADS:
             repeated = workloads(operation)
             digests = set()
+
             for key, pairs in workloads(operation).items():
                 with self.subTest(operation=operation, key=key):
                     self.assertEqual(pairs.shape, (4096, 2))
@@ -50,6 +53,7 @@ class FunctionInputsTest(unittest.TestCase):
     def test_inputs_have_finite_outputs_in_the_function_domain(self):
         for operation in WORKLOADS:
             arity = CCMATH_PATH_ARITIES[operation]
+
             for key, pairs in workloads(operation).items():
                 with self.subTest(operation=operation, key=key), np.errstate(all="raise", under="ignore"):
                     if arity == 1:
@@ -67,6 +71,7 @@ class FunctionInputsTest(unittest.TestCase):
 
     def test_exact_powers_and_their_neighbors(self):
         indices = np.arange(1, 4097)
+
         for operation, exponent in (("sqrt", 2), ("cbrt", 3)):
             inputs = workloads(operation)
             np.testing.assert_array_equal(np.abs(inputs["perfect"][:, 0]), indices**exponent)

@@ -1,0 +1,26 @@
+$preamble
+
+#include "$config/abi.hpp"
+
+// Reduce each local asin series to degree eight with Chebyshev polynomials.
+// $command
+CCM_BEGIN_INTERNAL_NAMESPACE
+
+	namespace impl::inv_trig_detail
+	{
+		struct AsinCell
+		{
+			double hi;
+			double lo;
+			double coeff[8];
+			double center;
+		};
+
+		// clang-format off
+		alignas(64) inline constexpr AsinCell ASIN_CELLS[] = {
+			$cells
+		};
+		// clang-format on
+	} // namespace impl::inv_trig_detail
+
+CCM_END_INTERNAL_NAMESPACE

@@ -24,6 +24,7 @@ def pack_f32(*values: float) -> bytes:
 def main() -> int:
     if len(sys.argv) != 2:
         print(f"usage: {sys.argv[0]} <seed_dir>", file=sys.stderr)
+
         return 1
 
     out_dir = pathlib.Path(sys.argv[1])

@@ -29,11 +29,14 @@ MIXES = (("mix", "Common mix"), ("rare", "2% alternate"), ("grouped", "Grouped c
 def selected_functions(registration):
     variants = {}
     seen = set()
+
     for row in json.loads(registration.read_bytes())["cases"]:
         operation = row["symbol"].removeprefix("ccm::")
         arity = CCMATH_PATH_ARITIES.get(operation, len(row["input_types"]))
+
         if row["precision"] == "f64" and row["input_types"] == ["f64"] * arity and row["output_types"] == ["f64"]:
             key = row["workload"], row["variant"]
+
             if key in seen:
                 raise ValueError(f"Duplicate binary64 provider {key}")
 
@@ -42,6 +45,7 @@ def selected_functions(registration):
 
     functions = {name: providers for name, providers in sorted(variants.items()) if "ccmath_generic" in providers}
     missing = functions.keys() - function_inputs.WORKLOADS.keys() - {"pow"}
+
     if missing:
         raise ValueError(f"Missing paired workloads for {sorted(missing)}")
 
@@ -51,10 +55,12 @@ def selected_functions(registration):
 def registered_vendor(architecture, operation, providers):
     vendor = TARGETS[architecture][1]
     required = {"ccmath_generic", *REQUIRED_PEERS}
+
     if operation == "pow":
         required.add(f"{vendor}_libm")
 
     missing = required - providers
+
     if missing:
         raise ValueError(f"Missing binary64 providers for {operation}: {sorted(missing)}")
 
@@ -63,6 +69,7 @@ def registered_vendor(architecture, operation, providers):
 
 def kernel_order(vendor):
     kernels = ("ccmath", *REQUIRED_PEERS)
+
     return kernels if vendor == "none" else (*kernels, vendor)
 
 
@@ -79,16 +86,19 @@ def profile_names(operation, selection):
     common, hard = function_inputs.WORKLOADS[operation]
     common = tuple(key for key, _ in MIXES + common)
     hard = ("difficult", *(key for key, _ in hard))
+
     return {"common": common, "hard": hard, "all": common + hard}[selection]
 
 
 def corpora(operation, selection):
     if operation == "pow":
         yield from pow_inputs.corpora(selection)
+
         return
 
     inputs = function_inputs.workloads(operation)
     common, hard = function_inputs.WORKLOADS[operation]
+
     if selection != "common":
         for name, _ in hard:
             yield name, inputs[name]
@@ -105,6 +115,7 @@ def corpora(operation, selection):
     yield "mix", np.concatenate(groups)
 
     rng = np.random.default_rng(0x51B3DE)
+
     for index in range(DATASETS):
         for tag, sizes in (("rare", (19600, 200, 200)), ("control", (10000, 5000, 5000))):
             draws = [group[rng.integers(len(group), size=count)] for group, count in zip(groups[:3], sizes, strict=True)]
@@ -126,16 +137,19 @@ def schedule(operation, profiles, kernel_count):
 
     for block in range(BLOCKS):
         cycle, slot = divmod(block, DATASETS)
+
         if slot == 0:
             datasets = rng.sample(range(DATASETS), DATASETS)
 
         dataset = datasets[slot]
+
         if block % len(names) == 0:
             shuffled = rng.sample(names, len(names))
             offsets = rng.sample(range(len(names)), len(names))
 
         start = offsets[block % len(names)]
         cases = []
+
         for name in shuffled[start:] + shuffled[:start]:
             tag = "control" if name in ("grouped", "shuffled") else name
             file = tag + str(dataset) if tag in varied else tag
@@ -158,6 +172,7 @@ def read_rows(path):
 def checksums(path, counts, kernels):
     rows = read_rows(path)
     checks = {(row["file"], row["kernel"]): int(row["checksum"]) for row in rows}
+
     if len(checks) != len(rows) or set(checks) != set(itertools.product(counts, kernels)):
         raise ValueError("Unexpected workload checksum inventory")
 
@@ -175,21 +190,26 @@ def timings(output, plan, counts, kernels, profiles):
 
     for block, (_, cases) in enumerate(plan):
         rows = read_rows(output / "raw" / f"{block:02d}.csv")
+
         if len(rows) != len(cases) * len(kernels):
             raise ValueError(f"Incomplete workload round {block}")
 
         hashes = {}
+
         for index, (name, file, _, *order) in enumerate(cases):
             count = counts[file]
             repeats = (MINIMUM_CALLS + count - 1) // count
             calls = repeats * count
+
             for position, kernel in enumerate(order):
                 row = rows[index * len(kernels) + position]
                 actual = (int(row["block"]), row["profile"], row["file"], int(row["position"]), row["kernel"])
+
                 if actual != (block, name, file, position, kernels[kernel]):
                     raise ValueError(f"Unexpected workload order in round {block} for {name}")
 
                 elapsed = int(row["elapsed_ns"])
+
                 if int(row["calls"]) != calls or int(row["repeats"]) != repeats or elapsed <= 0:
                     raise ValueError(f"Invalid workload timing in round {block} for {name}")
 
@@ -223,10 +243,12 @@ def change(left, right):
 def summarize(output, samples, kernels):
     draws = np.random.default_rng(513732).integers(0, BLOCKS, (BOOTSTRAP_SAMPLES, BLOCKS))
     estimates = {}
+
     with (output / "timings.csv").open("x", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow(["profile", "kernel", "median_ns", "ci_low_ns", "ci_high_ns", "ccmath_vs_kernel_time_pct",
                          "ci_low_pct", "ci_high_pct", "p05_ns", "p95_ns"])
+
         for profile, values in samples.items():
             for kernel, times in zip(kernels, values.T, strict=True):
                 estimate = np.median(times), np.median(times[draws], axis=1)
@@ -238,6 +260,7 @@ def summarize(output, samples, kernels):
         with (output / "order-effect.csv").open("x", newline="") as stream:
             writer = csv.writer(stream)
             writer.writerow(["kernel", "shuffled_vs_grouped_time_pct", "ci_low_pct", "ci_high_pct"])
+
             for kernel in kernels:
                 writer.writerow([kernel, *change(estimates["shuffled", kernel], estimates["grouped", kernel])])
 
@@ -249,6 +272,7 @@ def collect(binary, output, operation, input_profile, host, providers):
     profiles = profile_names(operation, input_profile)
     plan = list(schedule(operation, profiles, len(kernels)))
     output.mkdir(parents=True, exist_ok=True)
+
     if any(output.iterdir()):
         raise FileExistsError(output)
 
@@ -256,11 +280,13 @@ def collect(binary, output, operation, input_profile, host, providers):
     schedule_file.write_text(encode_schedule(plan))
     raw = output / "raw"
     raw.mkdir()
+
     with TemporaryDirectory() as directory:
         corpus = Path(directory) / "corpus"
         corpus.mkdir()
         counts = {}
         digests = {}
+
         for name, pairs in corpora(operation, input_profile):
             contents = pairs.astype("<f8", copy=False).tobytes()
             filename = f"{name}.pairs"
@@ -272,11 +298,13 @@ def collect(binary, output, operation, input_profile, host, providers):
             path = output / "check.csv" if index < 0 else raw / f"{index:02d}.csv"
             argument = "--check" if index < 0 else str(index)
             log = path.with_suffix(".log")
+
             with path.open("xb") as stream, log.open("xb") as errors, schedule_file.open("rb") as stdin:
                 subprocess.run([binary, operation, argument], cwd=directory, stdin=stdin, stdout=stream, stderr=errors, check=True)
 
             description = log.read_text()
             fields = description.split()
+
             if not {f"architecture={machine}", f"vendor={vendor}", f"operation={operation}"}.issubset(fields):
                 raise ValueError(f"Unexpected host, function or provider in {log}")
 
@@ -284,8 +312,10 @@ def collect(binary, output, operation, input_profile, host, providers):
                 raise ValueError(f"Unexpected compiler or floating-point environment in {log}")
 
             paths = {}
+
             for field in fields:
                 key, _, value = field.partition("=")
+
                 if key in REQUIRED_PEERS:
                     if key in paths:
                         raise ValueError(f"Duplicate provider {key} in {log}")
@@ -293,6 +323,7 @@ def collect(binary, output, operation, input_profile, host, providers):
                     paths[key] = value
 
             check_owners(paths)
+
             if index == -1:
                 owners = paths
             elif paths != owners:
@@ -319,11 +350,13 @@ def main():
     args = parser.parse_args()
 
     operations = selected_functions(args.registration)
+
     if not operations:
         return
 
     binary = args.binary.resolve()
     host = native_evidence.host(binary, args.compiler, args.architecture)
+
     for operation, providers in operations.items():
         print(f"Measuring {operation} on {args.architecture}", flush=True)
         collect(binary, args.output / operation, operation, args.input_profile, host, providers)

@@ -55,7 +55,10 @@ namespace
 		constexpr Word<T> mask		 = std::numeric_limits<Word<T>>::max() >> 1;
 		const auto a = bits<Word<T>>(x), b = bits<Word<T>>(y);
 		if ((b & mask) > max_finite + 1)
+		{
 			return (a & mask) > max_finite + 1 && (a & (Word<T>(1) << (std::numeric_limits<T>::digits - 2))) != 0;
+		}
+
 		return a == b;
 	}
 
@@ -63,9 +66,13 @@ namespace
 	T get_value(mpfr_srcptr r, mpfr_rnd_t rounding)
 	{
 		if constexpr (std::is_same_v<T, float>)
+		{
 			return mpfr_get_flt(r, rounding);
+		}
 		else
+		{
 			return mpfr_get_d(r, rounding);
+		}
 	}
 
 	template <class T>
@@ -88,6 +95,7 @@ namespace
 		constexpr int invalid_flag = 1;
 #endif
 		bool ok = true;
+
 		for (int mode : {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO})
 		{
 			if (std::fesetround(mode) != 0)
@@ -95,7 +103,9 @@ namespace
 				mpfr_clears(a, b, r, (mpfr_ptr) nullptr);
 				return false;
 			}
+
 			const auto rnd = mode == FE_DOWNWARD ? MPFR_RNDD : mode == FE_UPWARD ? MPFR_RNDU : mode == FE_TOWARDZERO ? MPFR_RNDZ : MPFR_RNDN;
+
 			for (int test = 0; test < 4; ++test)
 			{
 				using U = Word<T>;
@@ -105,6 +115,7 @@ namespace
 					const auto u = U(bits<U>(L::infinity()) | 1 | (test == 3 ? (U(1) << (L::digits - 2)) : 0));
 					std::memcpy(&input, &u, sizeof(T));
 				}
+
 				std::feclearexcept(FE_ALL_EXCEPT);
 				errno = 0;
 				independent::discard_root<T>(test ? &input : nullptr);
@@ -115,6 +126,7 @@ namespace
 					std::fprintf(stderr, "discard p%d mode%d case%d errno=%d invalid=%d\n", L::digits, mode, test, err, int(flagged));
 					ok = false;
 				}
+
 				std::feclearexcept(FE_ALL_EXCEPT);
 				errno = 0;
 				independent::discard_residue<T>(test ? &input : nullptr);
@@ -126,25 +138,35 @@ namespace
 					ok = false;
 				}
 			}
+
 			for (bool root : {true, false})
 			{
 				const char * func = root ? "sqrt" : "fmod";
 				x.fill(T(4));
 				y.fill(T(2));
 				constexpr std::size_t lengths[]{1, 2, 3, 4, 7, 8, 9, 15, 16, 17, 31, 32, 33, n - 1, n};
+
 				for (std::size_t size : lengths)
 				{
 					// 4 mod 3 is exact even though 4 / 3 is not.
 					for (std::size_t j = 0; j < size; ++j)
+					{
 						y[j] = T(3);
+					}
+
 					for (bool ccm : {true, false})
 					{
 						std::feclearexcept(FE_ALL_EXCEPT);
 						errno = EILSEQ;
 						if (root)
+						{
 							(ccm ? independent::roots<T> : native::roots<T>)(ours.data(), x.data(), size);
+						}
 						else
+						{
 							(ccm ? independent::residues<T> : native::residues<T>)(ours.data(), x.data(), y.data(), size);
+						}
+
 						const int error = errno;
 						const int flags = std::fetestexcept(FE_ALL_EXCEPT);
 						if (ccm && (flags != 0 || error != EILSEQ))
@@ -152,23 +174,38 @@ namespace
 							std::fprintf(stderr, "exact %s p%d mode%d n%zu flags=%x errno=%d\n", func, L::digits, mode, size, flags, error);
 							ok = false;
 						}
+
 						if (!ccm && (flags != 0 || error != EILSEQ) && mode == FE_TONEAREST)
+						{
 							std::printf("native exact %s p%d n%zu flags=%x errno=%d\n", func, L::digits, size, flags, error);
+						}
+
 						if (ccm)
+						{
 							for (std::size_t j = 0; j < size; ++j)
+							{
 								if (ours[j] != (root ? T(2) : T(1)))
 								{
 									std::fprintf(stderr, "exact %s p%d n%zu lane%zu\n", func, L::digits, size, j);
 									ok = false;
 								}
+							}
+						}
 					}
+
 					y.fill(T(2));
+
 					for (std::size_t bad : {size / 2, size - 1})
 					{
 						if (root)
+						{
 							x[bad] = -1;
+						}
 						else
+						{
 							y[bad] = 0;
+						}
+
 						for (bool ccm : {true, false})
 						{
 							std::feclearexcept(FE_ALL_EXCEPT);
@@ -176,21 +213,33 @@ namespace
 							if (ccm)
 							{
 								if (root)
+								{
 									independent::roots(ours.data(), x.data(), size);
+								}
 								else
+								{
 									independent::residues(ours.data(), x.data(), y.data(), size);
+								}
 							}
 							else
 							{
 								if (root)
+								{
 									native::roots(ours.data(), x.data(), size);
+								}
 								else
+								{
 									native::residues(ours.data(), x.data(), y.data(), size);
+								}
 							}
+
 							const int error	  = errno;
 							const int invalid = std::fetestexcept(FE_INVALID) != 0;
 							if (mode == FE_TONEAREST && bad == size - 1)
+							{
 								std::printf("%s,%s,p%d,n%zu,errno=%d,invalid=%d\n", ccm ? "ccm" : "std", func, L::digits, size, error, invalid);
+							}
+
 							if (ccm && (error != domain_errno || invalid != invalid_flag || !match(ours[bad], L::quiet_NaN())))
 							{
 								std::fprintf(stderr,
@@ -206,10 +255,12 @@ namespace
 								ok = false;
 							}
 						}
+
 						x[bad] = 4;
 						y[bad] = 2;
 					}
 				}
+
 				for (int k = 0; k < 4; ++k)
 				{
 					constexpr auto quiet = Word<T>(1) << (L::digits - 2);
@@ -219,9 +270,14 @@ namespace
 					std::feclearexcept(FE_ALL_EXCEPT);
 					errno = EILSEQ;
 					if (root)
+					{
 						independent::roots(ours.data(), x.data(), n);
+					}
 					else
+					{
 						independent::residues(ours.data(), x.data(), y.data(), n);
+					}
+
 					const int error = errno;
 					const int flags = std::fetestexcept(FE_INVALID | FE_INEXACT | FE_DIVBYZERO | FE_OVERFLOW | FE_UNDERFLOW);
 					const int want	= (k & 1) || !invalid_flag ? 0 : FE_INVALID;
@@ -230,8 +286,10 @@ namespace
 						std::fprintf(stderr, "%s p%d mode%d NaN %d errno=%d flags=%d expected=%d\n", func, L::digits, mode, k, error, flags, want);
 						ok = false;
 					}
+
 					x[17] = 4;
 				}
+
 				std::size_t own_diff = 0, std_diff = 0, total = 0, sign_errors = 0, nan_errors = 0;
 				T samples[]{T(0),
 							-T(0),
@@ -249,9 +307,11 @@ namespace
 							T(2),
 							T(1) - L::epsilon() / 2,
 							T(1) + L::epsilon()};
+
 				// Avoid conversion of a signaling constant to an already quiet NaN.
 				const Word<T> signaling = bits<Word<T>>(L::infinity()) | Word<T>{0x35};
 				std::memcpy(&samples[11], &signaling, sizeof(signaling));
+
 				for (unsigned block = 0; block < 96; ++block)
 				{
 					for (size_t i = 0; i < n; ++i)
@@ -271,16 +331,25 @@ namespace
 							x[i] = T(100) * std::generate_canonical<T, L::digits>(g);
 							y[i] = T(.1) + T(4.4) * std::generate_canonical<T, L::digits>(g);
 							if (!root && (g() & 1))
+							{
 								x[i] = -x[i];
+							}
 						}
+
 						mpfr_set_d(a, x[i], MPFR_RNDN);
 						mpfr_set_d(b, y[i], MPFR_RNDN);
 						if (root)
+						{
 							mpfr_sqrt(r, a, rnd);
+						}
 						else
+						{
 							mpfr_fmod(r, a, b, rnd);
+						}
+
 						ref[i] = get_value<T>(r, rnd);
 					}
+
 					if (root)
 					{
 						independent::roots(ours.data(), x.data(), n);
@@ -291,30 +360,48 @@ namespace
 						independent::residues(ours.data(), x.data(), y.data(), n);
 						native::residues(standard.data(), x.data(), y.data(), n);
 					}
+
 					for (size_t i = 0; i < n; ++i)
 					{
 						if (!match(ours[i], ref[i]) && ++own_diff == 1)
+						{
 							std::fprintf(stderr, "ccm %s inputs %a %a got %a expected %a\n", func, double(x[i]), double(y[i]), double(ours[i]), double(ref[i]));
+						}
+
 						if (!match(standard[i], ref[i]))
 						{
 							if (std_diff == 0)
+							{
 								std::printf(
 									"native %s inputs %a %a got %a expected %a\n", func, double(x[i]), double(y[i]), double(standard[i]), double(ref[i]));
+							}
+
 							++std_diff;
 							if (ref[i] == 0 && standard[i] == 0)
+							{
 								++sign_errors;
+							}
+
 							if (std::isnan(ref[i]) || std::isnan(standard[i]))
+							{
 								++nan_errors;
+							}
 						}
+
 						++total;
 					}
 				}
+
 				std::printf("%s,p%d,mode%d,%zu evaluations,%zu CCMath mismatches,%zu native mismatches\n", func, L::digits, mode, total, own_diff, std_diff);
 				if (std_diff)
+				{
 					std::printf("native breakdown %zu zero signs, %zu NaNs, %zu other\n", sign_errors, nan_errors, std_diff - sign_errors - nan_errors);
+				}
+
 				ok = ok && own_diff == 0;
 			}
 		}
+
 		mpfr_clears(a, b, r, (mpfr_ptr) nullptr);
 		return std::fesetround(FE_TONEAREST) == 0 && ok;
 	}

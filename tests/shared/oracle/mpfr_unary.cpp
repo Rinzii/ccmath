@@ -126,6 +126,7 @@ namespace
 				domain{-745.0, 710.0},
 				oracle::function_family::exp);
 		}
+
 		if (function == "exp2")
 		{
 			return run_standard<T>(
@@ -149,6 +150,7 @@ namespace
 				domain{-1100.0, 1030.0},
 				oracle::function_family::exp);
 		}
+
 		if (function == "expm1")
 		{
 			return run_standard<T>(
@@ -172,6 +174,7 @@ namespace
 				domain{-50.0, 710.0},
 				oracle::function_family::exp);
 		}
+
 		if (function == "log")
 		{
 			return run_standard<T>(
@@ -195,6 +198,7 @@ namespace
 				domain{0.0, kInf, true},
 				oracle::function_family::logarithm);
 		}
+
 		if (function == "log1p")
 		{
 			return run_standard<T>(
@@ -218,6 +222,7 @@ namespace
 				domain{-1.0, kInf, true},
 				oracle::function_family::logarithm);
 		}
+
 		if (function == "log2")
 		{
 			return run_standard<T>(
@@ -241,6 +246,7 @@ namespace
 				domain{0.0, kInf, true},
 				oracle::function_family::logarithm);
 		}
+
 		if (function == "log10")
 		{
 			return run_standard<T>(
@@ -264,6 +270,7 @@ namespace
 				domain{0.0, kInf, true},
 				oracle::function_family::logarithm);
 		}
+
 		if (function == "sin")
 		{
 			return run_standard<T>(
@@ -287,6 +294,7 @@ namespace
 				domain{-kInf, kInf, true},
 				oracle::function_family::trig);
 		}
+
 		if (function == "cos")
 		{
 			return run_standard<T>(
@@ -310,6 +318,7 @@ namespace
 				domain{-kInf, kInf, true},
 				oracle::function_family::trig);
 		}
+
 		if (function == "tan")
 		{
 			return run_standard<T>(
@@ -333,6 +342,7 @@ namespace
 				domain{-kInf, kInf, true},
 				oracle::function_family::trig);
 		}
+
 		if (function == "asin")
 		{
 			return run_standard<T>(
@@ -356,6 +366,7 @@ namespace
 				domain{-1.0, 1.0},
 				oracle::function_family::inverse_trig);
 		}
+
 		if (function == "acos")
 		{
 			return run_standard<T>(
@@ -379,6 +390,7 @@ namespace
 				domain{-1.0, 1.0},
 				oracle::function_family::inverse_trig);
 		}
+
 		if (function == "atan")
 		{
 			return run_standard<T>(
@@ -402,6 +414,7 @@ namespace
 				domain{-kInf, kInf, true},
 				oracle::function_family::inverse_trig);
 		}
+
 		if (function == "cbrt")
 		{
 			return run_standard<T>(
@@ -425,6 +438,7 @@ namespace
 				domain{-kInf, kInf, true},
 				oracle::function_family::power);
 		}
+
 		if (function == "sqrt")
 		{
 			return run_standard<T>(
@@ -448,6 +462,7 @@ namespace
 				domain{0.0, kInf, true},
 				oracle::function_family::power);
 		}
+
 		if (function == "tgamma")
 		{
 			return run_standard<T>(
@@ -478,6 +493,7 @@ namespace
 				domain{-20.0, 171.0},
 				oracle::function_family::gamma);
 		}
+
 		if (function == "lgamma")
 		{
 			return oracle::run_campaign<T, 1>(
@@ -492,6 +508,7 @@ namespace
 					case oracle::impl_kind::public_api: return ccm::lgamma(ccm::test::runtime_value(inputs[0]));
 					case oracle::impl_kind::generic	  : break;
 					}
+
 					if constexpr (std::is_same_v<T, float>)
 					{
 						return ccm::_internal::impl::lgamma_float_impl(ccm::test::runtime_value(inputs[0]));
@@ -515,6 +532,7 @@ namespace
 					oracle::function_family::gamma),
 				oracle::impl_token(impl));
 		}
+
 		if (function == "pow")
 		{
 			return oracle::run_campaign<T, 2>(

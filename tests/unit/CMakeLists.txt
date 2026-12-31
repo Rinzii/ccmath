@@ -1,3 +1,4 @@
+ccmath_add_suite(simple abi OWN_MAIN SOURCES ../src/abi/v1_test.cpp ../src/abi/header.cpp)
 ccmath_add_suite(simple basic DIRECTORY ../src/math/basic
         EXCLUDE abs_nonstandard_extensions_config_test.cpp fma_constexpr_upward_config_test.cpp)
 ccmath_add_suite(simple compare DIRECTORY ../src/math/compare)
@@ -13,6 +14,15 @@ ccmath_add_suite(simple trigonometric DIRECTORY ../src/math/trig EXCLUDE tan_con
 ccmath_add_suite(simple ext DIRECTORY ../src/ext EXCLUDE constexpr_smoke_test.cpp)
 ccmath_add_suite(simple internal-types DIRECTORY ../src/math/internal/types)
 ccmath_add_suite(simple internal-support DIRECTORY ../src/math/internal/support)
+
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$"
+        AND NOT CCMATH_ENABLE_DETERMINISTIC AND NOT CCMATH_FREESTANDING)
+    ccmath_add_suite(simple arm64-runtime OWN_MAIN
+            SOURCES ../src/math/internal/arm64_runtime_test.cpp
+            DEFINITIONS CCM_CONFIG_ENABLE_RUNTIME_CPU_DETECTION)
+    target_link_options(ccmath-simple-arm64-runtime PRIVATE "LINKER:--wrap=getauxval")
+endif ()
+
 ccmath_add_suite(simple no-inline-asm SOURCES ../src/math/internal/support/rounding_mode_test.cpp
         ../src/math/basic/fma_test.cpp ../src/math/nearest/ceil_round_rint_test.cpp
         DEFINITIONS CCM_CONFIG_DISABLE_INLINE_ASM)

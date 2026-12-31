@@ -27,6 +27,7 @@ def verify_fma(build, enabled):
     arguments += ["-dM", "-E"]
     macros = subprocess.check_output(arguments, cwd=pow_compile["directory"], text=True)
     definitions = {line.split()[1] for line in macros.splitlines() if line.startswith("#define ")}
+
     for macro in ("__FMA__", "CCMATH_HAS_SCALAR_FMA3"):
         if (macro in definitions) != enabled:
             raise ValueError(f"The pow oracle's {macro} does not match FMA={enabled}")
@@ -41,25 +42,32 @@ def main():
     parser.add_argument("--coremath-root", type=Path, default=Path("coremath-prefix"))
     args = parser.parse_args()
     destination = os.environ.get("CI_FAILURE_REPORT")
+
     if destination:
         destination = Path(destination)
+
         if not destination.is_absolute():
             raise ValueError("CI_FAILURE_REPORT must be an absolute path")
+
         if destination.exists():
             raise FileExistsError(destination)
+
     build = args.build_dir.resolve()
     request_codemodel(build)
     windows = platform.system() == "Windows"
     cross_libm = args.mode == "default" and not args.quick
     configure = ["cmake", "-S", ".", "-B", build]
+
     if windows:
         configure += ["-A", "x64"]
         manifest = Path("cmake/vcpkg").resolve()
+
         if (manifest / "vcpkg.json").is_file():
             configure += [
                 f"-DCMAKE_TOOLCHAIN_FILE={Path(os.environ['VCPKG_ROOT']) / 'scripts/buildsystems/vcpkg.cmake'}",
                 f"-DVCPKG_MANIFEST_DIR={manifest}",
             ]
+
             if installed := os.environ.get("VCPKG_INSTALLED_DIR"):
                 configure.append(f"-DVCPKG_INSTALLED_DIR={Path(installed).resolve()}")
     else:
@@ -83,6 +91,7 @@ def main():
 
     print(subprocess.list2cmdline([str(v) for v in configure]), flush=True)
     subprocess.run(configure, check=True)
+
     if args.mode in ("force-fma", "no-fma"):
         verify_fma(build, args.mode == "force-fma")
 
@@ -97,13 +106,16 @@ def main():
     keep_going = [] if windows else ["--", "-k0"]
     compiled = subprocess.run([*command, "--target", *targets, *keep_going], check=False)
     failed = set()
+
     if compiled.returncode:
         for target in targets:
             rebuilt = subprocess.run([*command, "--target", target], check=False)
+
             if rebuilt.returncode:
                 failed.add(target)
 
     tests = json.loads(subprocess.check_output([*ctest, "--show-only=json-v1"], text=True))["tests"]
+
     if failed:
         excluded = unbuilt_tests(tests, executables, failed)
         print("Skipping CTest campaigns for unbuilt targets:", ", ".join(sorted(excluded)), flush=True)
@@ -112,6 +124,7 @@ def main():
     reports = Path(tempfile.mkdtemp(prefix="rigorous-report-", dir=build))
     reporting = destination and not compiled.returncode
     check = [sys.executable, Path(__file__).with_name("check-oracles.py"), build, "--config", "Release", "--coremath"]
+
     if args.quick:
         check += ["--only", *quick_tests]
         ctest += ["-R", test_pattern(quick_tests)]
@@ -131,6 +144,7 @@ def main():
     expected = {test["name"]: test for test in tests if not args.quick or test["name"] in quick_tests}
     ctest += ["--output-junit", reports / "ctest.xml"]
     environment = os.environ.copy()
+
     if reporting:
         trace_filename = reports.name + ".log"
         environment.update(GTEST_OUTPUT=f"xml:{reports}{os.sep}", CCMATH_ORACLE_FAILURE_FILE=trace_filename)
@@ -140,6 +154,7 @@ def main():
     compiled.check_returncode()
 
     cases = completed_cases(reports / "ctest.xml", expected, suite.returncode)
+
     if reporting:
         report_failures(destination, reports, suite.returncode, inventory.returncode, expected, cases, trace_filename)
 

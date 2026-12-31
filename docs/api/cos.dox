@@ -9,6 +9,10 @@
 
 /**
  * \fn T ccm::cos(T num)
+ * \tparam T Floating-point type of the argument and result.
+ * \param num Angle in radians.
+ * \return The cosine in [-1, 1], or NaN for an infinite angle.
+ *
  * \anchor ccm_cos_special_values
  * \par Special values
  * Both +0 and -0 give 1. Either infinity gives NaN. A quiet NaN gives NaN.
@@ -38,17 +42,27 @@
 
 /**
  * \fn double ccm::cos(Integer num)
+ * \tparam Integer Integral type of the argument.
+ * \param num Angle in radians.
+ * \return The cosine as a double.
+ *
  * An integer too large to represent exactly as a double can lose precision before evaluation.
  * \see \ref ccm_cos_special_values "Special values and errors".
  */
 
 /**
  * \fn float ccm::cosf(float num)
+ * \param num Angle in radians.
+ * \return The cosine as a float.
+ *
  * \see \ref ccm_cos_special_values "Special values and errors".
  */
 
 /**
  * \fn long double ccm::cosl(long double num)
+ * \param num Angle in radians.
+ * \return The cosine as a long double.
+ *
  * The reduction uses the full long double significand, including for angles outside the double exponent range.
  * \see \ref ccm_cos_special_values "Special values and errors".
  */

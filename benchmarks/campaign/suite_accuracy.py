@@ -15,6 +15,7 @@ def classification(pair):
         return "disagreement"
 
     error = pair["max_ulp"]
+
     if error is None:
         return "no finite pairs"
 
@@ -23,14 +24,17 @@ def classification(pair):
 
 def quality_by_case(accuracy):
     comparisons = {}
+
     for case in [*accuracy.get("cases", []), *accuracy.get("path_checks", [])]:
         for pair in case["pairs"]:
             key = case["precision"], case["workload"], pair["right"], case.get("measurement", "throughput")
             summary = comparisons.setdefault(key, {"input_sha256": case["input_sha256"], "channels": []})
+
             if case["input_sha256"] != summary["input_sha256"] or case["channel"] in summary["channels"]:
                 raise ValueError(f"Conflicting accuracy channel for {key}")
 
             summary["channels"].append(case["channel"])
+
             if "measurement" in case:
                 summary["different_outputs"] = case["different_outputs"][pair["right"]]
 
@@ -47,6 +51,7 @@ def quality_by_case(accuracy):
 
 def quality_for(comparisons, case):
     key = case["precision"], case["workload"], case["variant"]
+
     return comparisons.get((*key, case["measurement"]), comparisons.get((*key, "throughput")))
 
 
@@ -54,6 +59,7 @@ def checked_dump(binary, folder, cases, measurement, order=None):
     command = "--dump" if measurement == "throughput" else "--dump-latency"
     env = os.environ.copy()
     env.pop("CCMATH_BENCHMARK_ORDER", None)
+
     if order:
         env["CCMATH_BENCHMARK_ORDER"] = str(order)
 
@@ -62,13 +68,16 @@ def checked_dump(binary, folder, cases, measurement, order=None):
     expected = {(case["precision"], case["workload"], case["variant"]): case for case in cases
                 if case["measurement"] == measurement}
     observed = {}
+
     for dataset in manifest["datasets"]:
         for provider, planes in dataset["output_planes"].items():
             key = dataset["precision"], dataset["workload"], provider
+
             if key not in expected or key in observed:
                 raise ValueError(f"Unexpected output for {key}")
 
             case = expected[key]
+
             if (dataset["count"] != case["batch_size"] or sha256(folder / dataset["inputs"]) != case["input_sha256"]
                     or any(case[field] != dataset[field] for field in ("input_types", "output_types", "channels", "operation"))
                     or len(planes) != len(case["output_types"])):
@@ -97,10 +106,12 @@ def retain_planes(target, datasets, folder, dataset, variant, *, copy=False):
         retain(dataset["inputs"])
 
     outputs = datasets[key]["output_planes"]
+
     if variant in outputs:
         raise ValueError(f"Duplicate provider for {key}")
 
     outputs[variant] = dataset["output_planes"][variant]
+
     for plane in outputs[variant]:
         retain(plane)
 
@@ -111,10 +122,13 @@ def check_paths(directory):
     chain = directory / "latency"
     manifest = json.loads((batch / "manifest.json").read_bytes())
     differences = {}
+
     for dataset in manifest["datasets"]:
         counts = {}
+
         for variant, planes in dataset["output_planes"].items():
             indices = set()
+
             for name, kind in zip(planes, dataset["output_types"], strict=True):
                 fmt = wire_format(kind, manifest)
                 (left,), _ = report_accuracy.read_planes(batch, name, [fmt], dataset["count"])
@@ -129,8 +143,10 @@ def check_paths(directory):
         differences[dataset["precision"], dataset["workload"]] = counts
 
     cases = []
+
     for path in (batch, chain):
         analysis = report_accuracy.analyze(path, suite=True, all_profiles=True)
+
         for case in analysis["cases"]:
             counts = differences[case["precision"], case["workload"]]
             cases.append(dict(case, measurement=path.name, different_outputs=counts))
@@ -140,21 +156,26 @@ def check_paths(directory):
 
 def verify_paths(directory, accuracy, registration, checked):
     changed = {key for key, entry in checked.items() if "latency_outputs" in entry}
+
     if not changed and "path_checks" not in accuracy:
         return
 
     path_checks, _ = check_paths(directory / "path-checks")
+
     if not changed or json.loads(json.dumps(path_checks)) != accuracy.get("path_checks"):
         raise ValueError("Path evidence disagrees with recorded accuracy")
 
     verified = set()
+
     for case in path_checks:
         mode = case["measurement"]
+
         for provider in case["providers"]:
             key = case["precision"], case["workload"], "throughput", provider["id"]
             source = registration[key]
             field = "latency_outputs" if mode == "latency" else "outputs"
             channel = source["channels"].index(case["channel"])
+
             if (key not in changed or not checked[key]["checked_latency"] or
                     len(checked[key][field]) != len(source["channels"]) or
                     checked[key][field][channel] != provider["output_sha256"]):
@@ -173,11 +194,13 @@ def collect(binaries, registrations, output, *, subset=False):
         combined = {}
         changed = {}
         fingerprints = []
+
         for mode, binary in binaries.items():
             with TemporaryDirectory(dir=directory) as workspace:
                 cases = registrations[mode]["cases"]
                 folder = Path(workspace) / mode
                 order = None
+
                 if subset:
                     order = Path(workspace) / "cases.txt"
                     order.write_text("".join(row["name"] + "\n" for row in cases))
@@ -186,22 +209,27 @@ def collect(binaries, registrations, output, *, subset=False):
                 chain = Path(workspace) / (mode + "-latency")
                 _, latency = checked_dump(binary, chain, cases, "latency", order)
                 mismatches = {key for key, hashes in latency.items() if hashes != throughput[key]}
+
                 if mismatches:
                     datasets = {(d["precision"], d["workload"]): d for d in manifest.get("datasets", [])}
+
                     for key in mismatches:
                         dataset = datasets.get(key[:2])
+
                         if (not dataset or not report_accuracy.eligible(dataset, None, suite=True, all_profiles=True)
                                 or not set(dataset["output_types"]) <= {"f32", "f64", "ld"}):
                             raise ValueError(f"Dependency chain changed outputs without a reference for {key}")
 
                     for measurement, hashes in (("throughput", throughput), ("latency", latency)):
                         replay = Path(workspace) / ("replay-" + measurement)
+
                         if checked_dump(binary, replay, cases, measurement, order)[1] != hashes:
                             raise ValueError(f"Unstable {measurement} outputs for {mode}")
 
                 for key, hashes in throughput.items():
                     entry = {"precision": key[0], "workload": key[1], "variant": key[2],
                              "outputs": hashes, "checked_latency": key in latency}
+
                     if key in mismatches:
                         entry["latency_outputs"] = latency[key]
 
@@ -218,10 +246,12 @@ def collect(binaries, registrations, output, *, subset=False):
                             retain_planes(directory, combined, folder, dataset, variant)
 
         write_json(output / "checksums.json", fingerprints)
+
         if not combined and not changed:
             return {}
 
         accuracy = {}
+
         if combined:
             write_json(directory / "manifest.json", dict(manifest, datasets=list(combined.values())))
             accuracy = report_accuracy.analyze(directory, suite=True)

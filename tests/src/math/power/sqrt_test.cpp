@@ -55,6 +55,7 @@ TEST(CcmathPowerTests, SqrtRuntimeRounding)
 {
 	const ccm::test::ScopedFenvEnvironment environment;
 	ASSERT_TRUE(environment.active());
+
 	for (const int mode : ccm::test::kCcmathRoundingModes)
 	{
 		const ccm::test::ScopedRoundingMode rounding(mode);
@@ -74,6 +75,7 @@ void CheckSqrtSeedBoundaries()
 
 	constexpr std::uint64_t one = std::uint64_t{1} << FractionBits;
 	constexpr auto step			= one >> 16;
+
 	for (auto start = one; start < 4 * one; start += step)
 	{
 		for (const auto mantissa : {start, start + step - 1})
@@ -138,6 +140,7 @@ void CheckSqrtDomain()
 	const ccm::test::ScopedFenvEnvironment environment;
 	ASSERT_TRUE(environment.active());
 	const int saved_errno = errno;
+
 	for (volatile T x : {-T{0}, Limits::infinity(), -Limits::quiet_NaN(), -T{1}, -Limits::infinity()})
 	{
 		const bool invalid = x == -T{1} || x == -Limits::infinity();
@@ -155,6 +158,7 @@ void CheckSqrtDomain()
 			EXPECT_EQ(flags & FE_INVALID, invalid && ccm::test::ReportsFenvExceptions() ? FE_INVALID : 0);
 		}
 	}
+
 	errno = saved_errno;
 }
 

@@ -6,6 +6,7 @@
 # See LICENSE for more information.
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 """Measure compile-time cost and object footprint for showcase backends."""
 
 from __future__ import annotations
@@ -45,10 +46,12 @@ def render_probe(evaluation: str, include_line: str, expr: str, inputs: list[flo
 
 def object_text_bytes(obj_path: Path) -> int | None:
     size_tool = shutil.which("llvm-size") or shutil.which("size")
+
     if size_tool is None or not obj_path.exists():
         return None
 
     proc = subprocess.run([size_tool, "-A", str(obj_path)], capture_output=True, text=True, check=False)
+
     if proc.returncode != 0 and sys.platform == "darwin":
         proc = subprocess.run([size_tool, "-m", str(obj_path)], capture_output=True, text=True, check=False)
 
@@ -56,12 +59,15 @@ def object_text_bytes(obj_path: Path) -> int | None:
         return None
 
     sizes: list[int] = []
+
     for line in proc.stdout.splitlines():
         parts = line.split()
+
         if len(parts) < 2:
             continue
 
         section = parts[0]
+
         if section in (".text", "__text") or section.startswith((".text.", ".text$")):
             sizes.append(int(parts[1]))
         elif line.strip().startswith("Section (__TEXT, __text):"):
@@ -91,8 +97,10 @@ def compile_probe(src: Path, obj: Path, include_dirs: list[Path]) -> dict:
         "text_section_bytes": object_text_bytes(obj),
         "command": " ".join(cmd),
     }
+
     if proc.returncode != 0:
         result["stderr"] = proc.stderr[-4000:]
+
     return result
 
 
@@ -106,6 +114,7 @@ def run(function: str, out_dir: Path, gcem_include: Path | None) -> list[dict]:
         (CONSTANT_BASELINE, "constexpr", header, expression),
         ("ccmath/public_runtime", "runtime", header, expression),
     ]
+
     if gcem_include is not None:
         include_dirs.append(gcem_include)
         gcem = CONFIG[function]["gcem"]
@@ -114,6 +123,7 @@ def run(function: str, out_dir: Path, gcem_include: Path | None) -> list[dict]:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     probes = {}
+
     for label, evaluation, include_line, expr in backends:
         src = out_dir / f"{function}_{label.replace('/', '_')}.cpp"
         obj = out_dir / f"{function}_{label.replace('/', '_')}.o"
@@ -121,8 +131,10 @@ def run(function: str, out_dir: Path, gcem_include: Path | None) -> list[dict]:
         probes[label] = (evaluation, src, obj)
 
     metrics = {}
+
     if gcem_include is not None:
         samples = {CONSTANT_BASELINE: [], "gcem": []}
+
         for order in ((CONSTANT_BASELINE, "gcem"), ("gcem", CONSTANT_BASELINE), (CONSTANT_BASELINE, "gcem")):
             for label in order:
                 _, src, obj = probes[label]
@@ -136,6 +148,7 @@ def run(function: str, out_dir: Path, gcem_include: Path | None) -> list[dict]:
             }
 
     rows = []
+
     for label, (evaluation, src, obj) in probes.items():
         measurement = metrics[label] if label in metrics else compile_probe(src, obj, include_dirs)
         rows.append({"function": function, "backend": label, "evaluation": evaluation, **measurement})
@@ -156,17 +169,20 @@ def main() -> int:
     from paths import find_build_dir, gcem_include_dir
 
     gcem_include = args.gcem_include
+
     if gcem_include is None:
         gcem_include = gcem_include_dir(find_build_dir(args.build_dir))
 
     functions = ["sqrt", "sin"] if args.function == "all" else [args.function]
     all_rows: list[dict] = []
+
     for fn in functions:
         all_rows.extend(run(fn, args.out_dir / fn, gcem_include))
 
     args.json_out.parent.mkdir(parents=True, exist_ok=True)
     args.json_out.write_text(json.dumps(all_rows, indent=2) + "\n")
     print(f"wrote {args.json_out} rows={len(all_rows)}")
+
     return 0 if all(row.get("compile_ok", False) for row in all_rows) else 1
 
 

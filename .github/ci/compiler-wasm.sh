@@ -4,7 +4,8 @@ set -euo pipefail
 workspace=${1:?expected a build directory}
 mkdir -p "$workspace"
 
-sources=(-std=c++17 -O2 -Iinclude tests/src/math/internal/support/config_test.cpp .github/ci/compiler-runtime.cpp)
+config=$(python3 tools/ccmath_sources.py test config_test.cpp)
+sources=(-std=c++17 -O2 -Iinclude "$config" .github/ci/compiler-runtime.cpp)
 inputs="3 4 134217729 134217727 -18014398509481984"
 node="${EMSDK_NODE:-node}"
 

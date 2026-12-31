@@ -12,6 +12,7 @@ from suite import DEFAULT, bootstrap_draws
 
 def distribution_labels(name):
     labels = dict(PROFILES)
+
     if name == "pow":
         labels.update(pow_inputs.RUNTIME)
         labels.update({key: item[0] for section in (pow_inputs.FIXED, pow_inputs.REPOSITORY, pow_inputs.HARD_INPUTS)
@@ -26,6 +27,7 @@ def distribution_labels(name):
 def descriptor(row):
     args, outputs = signature_types(row["symbol"], row["workload"], row["input_types"], row["output_types"])
     typ = row["precision"]
+
     if row["family"] in ("application", "control"):
         signature = TYPE_NAMES[typ]
     else:
@@ -37,18 +39,22 @@ def descriptor(row):
 
 def measurements(modes):
     provider = {}
+
     for mode, row in modes.items():
         quality = row["accuracy"]
+
         if quality and (mode == "throughput" or "different_outputs" in quality):
             record = {key: quality[key] for key in (
                 "class", "nonfinite_class_mismatches", "noncanonical_pairs", "signed_zero_mismatches", "different_outputs")
                 if key in quality}
+
             for key in ("p99_ulp", "max_ulp"):
                 record[key] = str(quality[key]) if quality[key] is not None else None
 
             provider["accuracy" if mode == "throughput" else "latencyAccuracy"] = record
 
         item = {**row["blocks"], "median": row["ns"], "counters": row["counters"], "speedup": row["speedup"]}
+
         if "input_change" in row:
             item["inputChange"] = row["input_change"]
 
@@ -67,6 +73,7 @@ def write_observations(path, runs, view):
     catalog["summarySha256"] = sha256(json.dumps(view, allow_nan=False, separators=(",", ":")).encode()).hexdigest()
     catalog["families"] = dict(catalog["families"], control="Loop controls")
     catalog["runs"] = []
+
     with ZipFile(path, "w") as archive:
         for index, (run, summary) in enumerate(zip(runs, view["runs"], strict=True)):
             manifest = run["manifest"]
@@ -79,9 +86,11 @@ def write_observations(path, runs, view):
             draws = bootstrap_draws(config["blocks"], config["resamples"], config["seed"])
             write_json(archive, f"{index}/draws.json", draws.tolist())
             families = defaultdict(dict)
+
             for (_, case, profile), providers in run["groups"].items():
                 primary = providers[DEFAULT]["throughput"]
                 family = families[primary["family"]]
+
                 if case not in family:
                     info["cases"].append(descriptor(primary))
                     family[case] = {"calls": {}, "profiles": {}}
@@ -89,11 +98,13 @@ def write_observations(path, runs, view):
                 entry = family[case]
                 sample = run["inputs"][primary["workload"]]
                 label = distribution_labels(primary["symbol"].removeprefix("ccm::"))[profile]
+
                 if primary["family"] == "application":
                     label = "Independent inputs" if profile == "ordinary" else "Correlated inputs"
 
                 item = dict(sample, label=label, seed=str(sample["seed"]), providers={})
                 entry["profiles"][profile] = item
+
                 for key, modes in providers.items():
                     if key not in entry["calls"]:
                         entry["calls"][key] = {mode: {field: row[field] for field in (

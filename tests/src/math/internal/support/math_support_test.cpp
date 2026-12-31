@@ -8,6 +8,9 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "ccmath/__internal/cpp/cstdint.hpp"
+#include "ccmath/__internal/cpp/limits.hpp"
+#include "ccmath/__internal/cpp/type_traits.hpp"
 #include "ccmath/__internal/math/accel/scalar.hpp"
 #include "ccmath/__internal/math/accel/simd.hpp"
 #include "ccmath/__internal/support/bits.hpp"
@@ -17,6 +20,7 @@
 #include "ccmath/__internal/support/fp/ops/add.hpp"
 #include "ccmath/__internal/support/fp/ops/mul.hpp"
 #include "ccmath/__internal/support/fp/ops/sub.hpp"
+#include "ccmath/__internal/support/integral_constant.hpp"
 #include "ccmath/__internal/support/math_support.hpp"
 #include "ccmath/__internal/support/multiply_add.hpp"
 #include "ccmath/__internal/support/poly_eval.hpp"
@@ -26,12 +30,51 @@
 
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint> // IWYU pragma: keep
 #include <limits>
 #include <type_traits>
 
 namespace
 {
+	namespace cpp = ccm::_internal::cpp;
+
+	template <typename T>
+	constexpr bool matches_platform()
+	{
+		using Limits   = cpp::numeric_limits<T>;
+		using Standard = std::numeric_limits<T>;
+		static_assert(cpp::is_integral_v<const T> == std::is_integral_v<T>);
+		static_assert(cpp::is_floating_point_v<volatile T> == std::is_floating_point_v<T>);
+		static_assert(cpp::is_arithmetic_v<T> == std::is_arithmetic_v<T>);
+		static_assert(cpp::is_signed_v<T> == std::is_signed_v<T>);
+		static_assert(cpp::is_unsigned_v<T> == std::is_unsigned_v<T>);
+		static_assert(Limits::digits == Standard::digits);
+		static_assert(Limits::min() == Standard::min());
+		static_assert(Limits::max() == Standard::max());
+
+		if constexpr (std::is_floating_point_v<T>)
+		{
+			static_assert(Limits::epsilon() == Standard::epsilon());
+			static_assert(Limits::min_exponent == Standard::min_exponent);
+			static_assert(Limits::max_exponent == Standard::max_exponent);
+			static_assert(Limits::is_iec559 == Standard::is_iec559);
+		}
+		else if constexpr (!std::is_same_v<T, bool>)
+		{
+			static_assert(std::is_same_v<cpp::make_signed_t<const T>, std::make_signed_t<const T>>);
+			static_assert(std::is_same_v<cpp::make_unsigned_t<volatile T>, std::make_unsigned_t<volatile T>>);
+		}
+
+		return true;
+	}
+
+	template <typename... Types>
+	constexpr bool match_platform_types()
+	{
+		return (matches_platform<Types>() && ...);
+	}
+
 	template <typename T>
 	[[nodiscard]] constexpr T trailing_ones_ref(std::size_t count)
 	{
@@ -40,10 +83,12 @@ namespace
 		{
 			return T(0);
 		}
+
 		if (count == digits)
 		{
 			return std::numeric_limits<T>::max();
 		}
+
 		return static_cast<T>((T(1) << count) - T(1));
 	}
 
@@ -55,10 +100,12 @@ namespace
 		{
 			return T(0);
 		}
+
 		if (count == digits)
 		{
 			return std::numeric_limits<T>::max();
 		}
+
 		return static_cast<T>(~trailing_ones_ref<T>(digits - count));
 	}
 
@@ -80,6 +127,7 @@ namespace
 		using T						= typename Pack::value_type;
 		constexpr std::size_t count = Pack::lanes;
 		std::array<T, count + 1> inputs{};
+
 		for (std::size_t i = 0; i < count; ++i)
 		{
 			const T magnitude = static_cast<T>(i + 1);
@@ -97,6 +145,7 @@ namespace
 		std::array<T, count + 1> values{};
 		piecewise.store(values.data() + 1);
 		EXPECT_EQ(values.front(), T{0});
+
 		for (std::size_t i = 1; i <= count; ++i)
 		{
 			const T v = inputs[i];
@@ -104,6 +153,7 @@ namespace
 		}
 
 		polynomial.store(values.data() + 1);
+
 		for (std::size_t i = 1; i <= count; ++i)
 		{
 			const T v = inputs[i];
@@ -119,10 +169,45 @@ namespace
 	}
 } // namespace
 
+TEST(CcmathInternalSupportTests, PlatformTypes)
+{
+	static_assert(std::is_same_v<cpp::size_t, std::size_t>);
+	static_assert(std::is_same_v<cpp::uint8_t, std::uint8_t>);
+	static_assert(std::is_same_v<cpp::uint16_t, std::uint16_t>);
+	static_assert(std::is_same_v<cpp::int32_t, std::int32_t>);
+	static_assert(std::is_same_v<cpp::uint32_t, std::uint32_t>);
+	static_assert(std::is_same_v<cpp::int64_t, std::int64_t>);
+	static_assert(std::is_same_v<cpp::uint64_t, std::uint64_t>);
+	static_assert(std::is_same_v<cpp::int_fast32_t, std::int_fast32_t>);
+	static_assert(std::is_same_v<cpp::uintmax_t, std::uintmax_t>);
+	static_assert(match_platform_types<bool, char, signed char, unsigned char, wchar_t, char16_t, char32_t>());
+	static_assert(match_platform_types<short, unsigned short, int, unsigned, long, unsigned long, long long, unsigned long long>());
+	static_assert(match_platform_types<float, double, long double>());
+	static_assert(std::is_same_v<cpp::common_type_t<const short, float, long double>, long double>);
+	static_assert(std::is_same_v<cpp::common_type_t<int &, const int &>, int>);
+	static_assert(!cpp::is_integral_v<int &> && !cpp::is_arithmetic_v<void>);
+#ifdef CCM_TYPES_HAS_INT128
+	static_assert(cpp::is_integral_v<__int128_t> == std::is_integral_v<__int128_t>);
+	static_assert(cpp::is_unsigned_v<__uint128_t> == std::is_unsigned_v<__uint128_t>);
+#endif
+}
+
 TEST(CcmathInternalSupportTests, ArithmeticTraits)
 {
 	namespace traits = ccm::_internal::support::traits;
+	using Constant	 = traits::integral_constant<int, 7>;
 
+	static_assert(std::is_same_v<Constant::type, Constant>);
+	static_assert(std::is_same_v<Constant::value_type, int>);
+	static_assert(Constant::value == 7 && Constant{}() == 7 && Constant{} == 7);
+	static_assert(traits::true_type{} && !traits::false_type{});
+	static_assert(traits::ccm_is_floating_point_v<const volatile float>);
+	static_assert(traits::ccm_is_floating_point_v<double>);
+	static_assert(traits::ccm_is_floating_point_v<long double>);
+	static_assert(!traits::ccm_is_floating_point_v<int>);
+	static_assert(!traits::ccm_is_floating_point_v<float &>);
+	static_assert(!traits::ccm_is_floating_point_v<void>);
+	static_assert(!traits::ccm_is_floating_point_v<double *>);
 	static_assert(!traits::ccm_is_unsigned_v<void>);
 	static_assert(!traits::ccm_is_unsigned_v<std::false_type>);
 	static_assert(!traits::ccm_is_unsigned_v<double>);
@@ -178,6 +263,7 @@ TEST(CcmathInternalSupportTests, RuntimeBitScansRespectWordWidth)
 		volatile Word word	= zero;
 		EXPECT_EQ(support::countl_zero(word), width);
 		EXPECT_EQ(support::countr_zero(word), width);
+
 		for (int i = 0; i < width; ++i)
 		{
 			word = static_cast<Word>(Word{1} << i);
@@ -185,6 +271,7 @@ TEST(CcmathInternalSupportTests, RuntimeBitScansRespectWordWidth)
 			EXPECT_EQ(support::countr_zero(word), i);
 		}
 	};
+
 	check(std::uint8_t{});
 	check(std::uint16_t{});
 	check(std::uint32_t{});
@@ -456,6 +543,7 @@ TEST(CcmathInternalSupportTests, FPBitsPreserveSignAndFractionAcrossExponents)
 		[]() constexpr
 		{
 			Bits x{std::uint32_t{0x80000001U}};
+
 			for (std::uint32_t e = 0; e <= 255; ++e)
 			{
 				x.set_biased_exponent(e);

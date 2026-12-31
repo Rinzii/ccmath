@@ -28,6 +28,7 @@ def function_label(symbol, workload, input_types, output_types):
         return symbol
 
     args, outputs = signature_types(symbol, workload, input_types, output_types)
+
     if len(outputs) > 1 and len(args) == len(input_types):
         return f"{symbol} [inputs: {', '.join(args)}] returns {', '.join(outputs)}"
 

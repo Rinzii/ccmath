@@ -9,6 +9,13 @@
 
 /**
  * \fn T ccm::ext::lerp_smooth(T a, T b, T t, T h)
+ * \tparam T Arithmetic type of the arguments and result.
+ * \param a Starting value.
+ * \param b Target value.
+ * \param t Elapsed time.
+ * \param h Positive half-life in the same units as t.
+ * \return The value after t units of time.
+ *
  * \anchor ccm_ext_lerp_smooth_details
  * \par Time and half-life
  * For a fixed target, each half-life halves the remaining distance. For example, a value starting at zero with a target of eight reaches four after one half-life and six after two.

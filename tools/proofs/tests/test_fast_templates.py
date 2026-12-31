@@ -17,12 +17,15 @@ class FastTemplateTest(unittest.TestCase):
             SWEEP.with_name(name).read_text(encoding="utf-8")
             for name in ("log.g.in", "exp.g.in")
         ]
+
         for quick, expected_counts in ((True, [8, 48]), (False, [256, 12288])):
             counts = [0, 0]
+
             for template, bindings, _, bucket in sweep["cases"](quick, *ARGS):
                 exp = bucket is not None
                 counts[exp] += 1
                 expected = sources[exp]
+
                 for slot, value in bindings.items():
                     expected = expected.replace(f"@{slot}@", value)
 
@@ -36,6 +39,7 @@ class FastTemplateTest(unittest.TestCase):
         jobs = sweep["cases"](True, *ARGS)
         log = next(jobs)
         exp = next(job for job in jobs if job[3] is not None)
+
         for job, slot, value in (
             (log, "I0", "ne"),
             (log, "mode", "rnd"),
@@ -46,6 +50,7 @@ class FastTemplateTest(unittest.TestCase):
             (exp, "zmax", "0x1p"),
         ):
             template, bindings, names, bucket = job
+
             with self.subTest(slot=slot, value=value), self.assertRaises(ValueError):
                 sweep["run"]((template, {**bindings, slot: value}, names, bucket))
 
@@ -59,6 +64,7 @@ class FastTemplateTest(unittest.TestCase):
         log, exp = Mock(), Mock()
         compile_template.side_effect = (log, exp)
         sweep = run_path(str(SWEEP))
+
         for job in sweep["cases"](True, *ARGS):
             template, bindings, names, bucket = job
             self.assertIs(template, log if bucket is None else exp)

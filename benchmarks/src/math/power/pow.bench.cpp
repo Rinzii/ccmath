@@ -112,6 +112,7 @@ namespace
 		// An indirect call keeps inlining from favoring one implementation.
 		PowFn volatile selected = fn;
 		const auto function		= selected;
+
 		for (auto _ : state)
 		{
 			for (std::size_t i = 0; i < kPairs; ++i)
@@ -119,6 +120,7 @@ namespace
 				benchmark::DoNotOptimize(function(xs[i], ys[i]));
 			}
 		}
+
 		state.SetItemsProcessed(state.iterations() * static_cast<std::int64_t>(kPairs));
 	}
 
@@ -128,12 +130,14 @@ namespace
 		Rng rng;
 		std::vector<double> xs(kPairs);
 		std::vector<double> ys(kPairs);
+
 		for (std::size_t i = 0; i < kPairs; ++i)
 		{
 			draw(rng, xs[i], ys[i]);
 		}
 
 		measure(state, fn, xs, ys);
+
 		// The inverse rate gives time per call rather than per batch. See https://github.com/google/benchmark/blob/main/docs/user_guide.md
 		state.counters["per_call"] =
 			benchmark::Counter(static_cast<double>(kPairs), benchmark::Counter::kIsIterationInvariantRate | benchmark::Counter::kInvert);
@@ -151,6 +155,7 @@ namespace
 															   {"integer", draw_integer},
 															   {"sqrt", draw_sqrt},
 															   {"half_integer", draw_half_integer}};
+
 		for (const auto & workload : workloads)
 		{
 			benchmark::RegisterBenchmark((variant + "_" + workload.first).c_str(), run<Fn>, workload.second, fn);

@@ -107,6 +107,7 @@ namespace
 				return static_cast<int>(i);
 			}
 		}
+
 		return -1;
 	}
 
@@ -122,6 +123,7 @@ namespace
 				return static_cast<int>(i);
 			}
 		}
+
 		return -1;
 	}
 
@@ -163,6 +165,7 @@ TEST(CcmathInternalTypesTests, ExactFmaRunTimeMatchesMpfr)
 	{
 		check(c);
 	}
+
 	for (const auto & c : kFallbackCases)
 	{
 		check(c);
@@ -176,10 +179,12 @@ TEST(CcmathInternalTypesTests, ExactFmaPreservesInexactFlag)
 	ASSERT_TRUE(environment.active());
 	volatile double one		 = 1.0;
 	volatile double half_ulp = 0x1p-53;
+
 	for (const int mode : ccm::test::kCcmathRoundingModes)
 	{
 		const ccm::test::ScopedRoundingMode rounding(mode);
 		ASSERT_TRUE(rounding.active());
+
 		for (int preset : {0, FE_INEXACT})
 		{
 			ASSERT_TRUE(ccm::test::ClearFenvExceptions());
@@ -187,6 +192,7 @@ TEST(CcmathInternalTypesTests, ExactFmaPreservesInexactFlag)
 			{
 				ASSERT_EQ(std::feraiseexcept(preset), 0);
 			}
+
 			const double result = types::exact_fma(one, one, half_ulp);
 			EXPECT_EQ(ccm::test::CurrentFenvExceptions(), preset);
 			EXPECT_EQ(result, mode == FE_UPWARD ? 0x1.0000000000001p0 : 1.0);

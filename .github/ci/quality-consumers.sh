@@ -12,7 +12,8 @@ case "$mode" in
     prepare)
         mkdir -p "$library"
         cp "$root"/.github/ci/quality-consumer/* "$consumer/"
-        cp "$root/tests/src/math/basic/abs_nonstandard_extensions_config_test.cpp" "$consumer/"
+        config=$(python3 "$root/tools/ccmath_sources.py" test abs_nonstandard_extensions_config_test.cpp)
+        cp "$config" "$consumer/"
         cp -R "$root/include" "$root/LICENSE" "$library/"
         "${ccmath[@]}" generate --all --output-dir "$library"
         ;;
@@ -39,6 +40,22 @@ case "$mode" in
         cmake -S "$consumer" -B "$workspace/installed" -G Ninja -DCCMATH_PACKAGE_PREFIX="$workspace/prefix"
         cmake --build "$workspace/installed"
         "$workspace/installed/consumer"
+        ;;
+    modules)
+        cmake -S "$consumer" -B "$workspace/modules" -G Ninja -DCCMATH_TEST_MODULE=ON
+        cmake -S "$consumer" -B "$workspace/modules-runtime" -G Ninja -DCCMATH_TEST_MODULE=ON \
+            -DCCMATH_ENABLE_RUNTIME_CPU_DETECTION=ON
+
+        cmake -S "$library" -B "$workspace/module-package" -G Ninja -DCCMATH_INSTALL=ON \
+            -DCCMATH_ENABLE_DETERMINISTIC=ON -DCCMATH_ENABLE_NONSTANDARD_EXTENSIONS=ON
+        cmake --install "$workspace/module-package" --prefix "$workspace/module-prefix"
+        cmake -S "$consumer" -B "$workspace/modules-installed" -G Ninja -DCCMATH_TEST_MODULE=ON \
+            -DCCMATH_PACKAGE_PREFIX="$workspace/module-prefix" -DCCMATH_TEST_MODULE_OPTIONS=ON
+
+        for build in "$workspace/modules" "$workspace/modules-runtime" "$workspace/modules-installed"; do
+            cmake --build "$build"
+            ctest --test-dir "$build" --output-on-failure --no-tests=error
+        done
         ;;
     cmake)
         cmake -S "$consumer" -B "$workspace/cmake" -G Ninja

@@ -9,6 +9,11 @@
 
 /**
  * \fn T ccm::copysign(T mag, T sgn)
+ * \tparam T Floating-point type of both arguments and the result.
+ * \param mag Value that supplies the magnitude.
+ * \param sgn Value that supplies the sign.
+ * \return The magnitude of mag with the sign of sgn.
+ *
  * \anchor ccm_copysign_special_values
  * \par Special values
  * A negative zero sign argument gives a negative result. This also works if the magnitude is zero or infinite.
@@ -37,6 +42,12 @@
 
 /**
  * \fn auto ccm::copysign(Arithmetic1 mag, Arithmetic2 sgn)
+ * \tparam Arithmetic1 Arithmetic type of the magnitude.
+ * \tparam Arithmetic2 Arithmetic type of the sign source.
+ * \param mag Value that supplies the magnitude.
+ * \param sgn Value that supplies the sign.
+ * \return The magnitude of mag with the sign of sgn in the common floating-point type.
+ *
  * Each integer counts as a double when choosing the result type. A long double argument takes precedence.
  * Conversion to the result type may round a large integer before the sign is copied.
  * \see \ref ccm_copysign_special_values "Special values and errors".
@@ -44,10 +55,18 @@
 
 /**
  * \fn float ccm::copysignf(float mag, float sgn)
+ * \param mag Value that supplies the magnitude.
+ * \param sgn Value that supplies the sign.
+ * \return The magnitude of mag with the sign of sgn as a float.
+ *
  * \see \ref ccm_copysign_special_values "Special values and errors".
  */
 
 /**
  * \fn long double ccm::copysignl(long double mag, long double sgn)
+ * \param mag Value that supplies the magnitude.
+ * \param sgn Value that supplies the sign.
+ * \return The magnitude of mag with the sign of sgn as a long double.
+ *
  * \see \ref ccm_copysign_special_values "Special values and errors".
  */

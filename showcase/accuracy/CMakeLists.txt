@@ -1,3 +1,4 @@
-add_executable(showcase_accuracy showcase_accuracy.cpp)
+add_executable(showcase_accuracy showcase_accuracy.cpp softfloat_sqrt.cpp)
+set_source_files_properties(softfloat_sqrt.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 target_link_libraries(showcase_accuracy PRIVATE ccmath::ccmath ccmath::mpfr_oracle ccmath::coremath_oracle ccmath_softfloat)
 ccmath_showcase_configure_target(showcase_accuracy)

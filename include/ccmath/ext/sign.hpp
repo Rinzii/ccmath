@@ -16,29 +16,33 @@
 
 #pragma once
 
-#include <type_traits>
+#include "../__internal/config/abi.hpp"
+#include "../__internal/cpp/type_traits.hpp"
 
-namespace ccm::ext
-{
-	/**
-	 * \addtogroup ext
-	 * \{
-	 */
+CCM_BEGIN_NAMESPACE
 
-	/**
-	 * \brief Compares a number with zero.
-	 * \tparam T Arithmetic type other than bool.
-	 * \param value Number to classify.
-	 * \return Minus one for a negative value, one for a positive value, and zero otherwise.
-	 */
-	template <typename T, std::enable_if_t<std::is_arithmetic_v<T> && !std::is_same_v<T, bool>, bool> = true>
-	constexpr T sign(T value) noexcept
+	namespace ext
 	{
-		return static_cast<T>((T(0) < value) - (value < T(0)));
-	}
+		/**
+		 * \addtogroup ext
+		 * \{
+		 */
 
-	/**
-	 * \}
-	 */
+		/**
+		 * \brief Compares a number with zero.
+		 * \tparam T Arithmetic type other than bool.
+		 * \param value Number to classify.
+		 * \return Minus one for a negative value, one for a positive value, and zero otherwise.
+		 */
+		template <typename T, _internal::cpp::enable_if_arithmetic_except_bool_t<T> = true>
+		constexpr T sign(T value) noexcept
+		{
+			return static_cast<T>((T(0) < value) - (value < T(0)));
+		}
 
-} // namespace ccm::ext
+		/**
+		 * \}
+		 */
+	} // namespace ext
+
+CCM_END_NAMESPACE

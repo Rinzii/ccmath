@@ -16,6 +16,7 @@ namespace ccm::test::oracle::powf_domains
 	void add_mantissa_sweep(campaign_mode mode, AddCaseFn add_case)
 	{
 		const auto step = mantissa_step(mode);
+
 		for (float exponent : {2.0F, 0.5F, -1.0F, 3.14159265F})
 		{
 			for (std::uint32_t mantissa = 0; mantissa < (1u << 23); mantissa += step)
@@ -29,6 +30,7 @@ namespace ccm::test::oracle::powf_domains
 	void add_all_x_for_y(campaign_mode mode, AddCaseFn add_case)
 	{
 		const std::uint32_t step = (mode == campaign_mode::quick) ? (1u << 20) : (mode == campaign_mode::extended ? (1u << 12) : (1u << 8));
+
 		for (float exponent : {2.0F, -1.0F, 0.5F})
 		{
 			for (std::uint32_t bits = 0; bits < 0x7f800000u; bits += step)
@@ -42,6 +44,7 @@ namespace ccm::test::oracle::powf_domains
 	void add_all_y_for_x(campaign_mode mode, AddCaseFn add_case)
 	{
 		const std::uint32_t step = (mode == campaign_mode::quick) ? (1u << 20) : (mode == campaign_mode::extended ? (1u << 12) : (1u << 8));
+
 		for (float base : {1.25F, 2.0F, 0.5F, -2.0F})
 		{
 			for (std::uint32_t bits = 0; bits < 0x7f800000u; bits += step)
@@ -76,6 +79,7 @@ namespace ccm::test::oracle::powf_domains
 	void add_subnormal_x(campaign_mode mode, AddCaseFn add_case)
 	{
 		const auto step = mantissa_step(mode);
+
 		for (std::uint32_t bits = 1; bits < 0x00800000u; bits += step)
 		{
 			add_case(ccm::_internal::support::bit_cast<float>(bits), 2.0F, "subnormal-base sweep");
@@ -87,6 +91,7 @@ namespace ccm::test::oracle::powf_domains
 	void add_unit_interval(campaign_mode mode, AddCaseFn add_case)
 	{
 		const auto step = mantissa_step(mode);
+
 		for (float exponent : {2.0F, 0.5F, -1.0F, 3.14159265F})
 		{
 			for (std::uint32_t i = 0; i <= (1u << 23); i += step)

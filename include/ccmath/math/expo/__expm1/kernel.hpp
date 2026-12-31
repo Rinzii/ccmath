@@ -10,38 +10,40 @@
 
 #pragma once
 
+#include "../../../__internal/config/abi.hpp"
+#include "../../../__internal/cpp/limits.hpp"
+#include "../../../__internal/cpp/type_traits.hpp"
 #include "../../../__internal/math/expo/exp_double_impl.hpp"
 #include "../../../__internal/math/expo/exp_float_impl.hpp"
 #include "../../../__internal/math/expo/extended.hpp"
 
-#include <limits>
-#include <type_traits>
-
 /// \cond CCMATH_INTERNAL
-namespace ccm::_internal::gen
-{
+CCM_BEGIN_INTERNAL_NAMESPACE
 
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	constexpr T expm1_gen(T num) noexcept
+	namespace gen
 	{
-		if constexpr (std::is_same_v<T, float>)
+		template <typename T, cpp::enable_if_floating_point_t<T> = true>
+		constexpr T expm1_gen(T num) noexcept
 		{
-			return _internal::impl::expm1_float_impl(num);
+			if constexpr (cpp::is_same_v<T, float>)
+			{
+				return _internal::impl::expm1_float_impl(num);
+			}
+			else if constexpr (cpp::is_same_v<T, double>)
+			{
+				return _internal::impl::expm1_double_impl(num);
+			}
+			else if constexpr (cpp::numeric_limits<T>::digits > cpp::numeric_limits<double>::digits)
+			{
+				return _internal::impl::extended::exponential<_internal::impl::extended::Exponential::minus_one>(num);
+			}
+			else
+			{
+				return static_cast<T>(_internal::impl::expm1_double_impl(static_cast<double>(num)));
+			}
 		}
-		else if constexpr (std::is_same_v<T, double>)
-		{
-			return _internal::impl::expm1_double_impl(num);
-		}
-		else if constexpr (std::numeric_limits<T>::digits > std::numeric_limits<double>::digits)
-		{
-			return _internal::impl::extended::exponential<_internal::impl::extended::Exponential::minus_one>(num);
-		}
-		else
-		{
-			return static_cast<T>(_internal::impl::expm1_double_impl(static_cast<double>(num)));
-		}
-	}
+	} // namespace gen
 
-} // namespace ccm::_internal::gen
+CCM_END_INTERNAL_NAMESPACE
 
 /// \endcond

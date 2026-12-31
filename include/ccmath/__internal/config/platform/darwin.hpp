@@ -30,8 +30,14 @@
 
 	// iPhone
 	// TARGET_OS_IPHONE will be defined on gcc.
-	#if defined(__IPHONE__) || defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__) || (defined(TARGET_IPHONE_SIMULATOR) && TARGET_IPHONE_SIMULATOR) ||     \
-		(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE)
+	#if defined(__IPHONE__) || defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__)
+		#define CCMATH_IPHONE_TARGET 1
+	#elif (defined(TARGET_IPHONE_SIMULATOR) && TARGET_IPHONE_SIMULATOR) || (defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE)
+		#define CCMATH_IPHONE_TARGET 1
+	#endif
+
+	#ifdef CCMATH_IPHONE_TARGET
+		#undef CCMATH_IPHONE_TARGET
 
 		// Check that what we plan to define is not already defined
 		#ifdef CCM_TARGET_PLATFORM_IPHONE

@@ -16,12 +16,11 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/math/nearest/integral_round.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup nearest
 	 * \{
@@ -33,7 +32,7 @@ namespace ccm
 	 * \param num Value to truncate.
 	 * \return The integer part of num in floating-point format, with its sign preserved.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
 	constexpr T trunc(T num) noexcept
 	{
 		return _internal::rt::fixed_round<_internal::support::fp::rounding_mode::eTowardZero>(num);
@@ -45,7 +44,7 @@ namespace ccm
 	 * \param num Integer value.
 	 * \return The value of num as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr double trunc(Integer num) noexcept
 	{
 		return static_cast<double>(num);
@@ -75,4 +74,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

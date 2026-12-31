@@ -83,6 +83,7 @@ class GenerateTest(unittest.TestCase):
         certificate = self.work / "Abs.v"
         result = self.generate(source, goal, "upper=0x1.8p1")
         self.assertEqual(result.returncode, 0, result.stderr)
+
         with goal.open("a", encoding="utf-8") as native:
             native.write("# A native goal may mention @anything@ in a comment.\n")
 
@@ -102,6 +103,7 @@ class GenerateTest(unittest.TestCase):
         empty = "Section Generated_by_Gappa.\nEnd Generated_by_Gappa.\n"
         response = subprocess.CompletedProcess([], 0, empty.encode(), b"")
         no_proof = patch.object(subprocess, "run", return_value=response)
+
         with no_proof, self.assertRaisesRegex(ValueError, "certificate"):
             generate(source, output, [])
 
@@ -125,6 +127,7 @@ class GenerateTest(unittest.TestCase):
         replay = subprocess.check_output(["gappa", "-Bcoq", goal])
         self.assertEqual(certificate.read_bytes(), replay)
         self.assertIn(b"Qed.", replay)
+
         for output in (goal, certificate):
             with self.subTest(output=output):
                 prior = output.read_bytes()
@@ -152,6 +155,7 @@ class GenerateTest(unittest.TestCase):
         good = self.generate(source, output, *(f"{k}={v}" for k, v in natural.items()))
         self.assertEqual(good.returncode, 0, good.stdout + good.stderr)
         prior = output.read_bytes()
+
         for key, bad in (
             ("base", "-1"),
             ("result", "1.0"),
@@ -168,6 +172,7 @@ class GenerateTest(unittest.TestCase):
 
     def test_missing_prover_preserves_prior_output(self):
         env = {**os.environ, "PATH": str(self.work)}
+
         for ext, suffix, tool, contents in (
             ("lean.in", "lean", "lean", "example : True := True.intro"),
             ("g.in", "v", "gappa", "{ 0 in [0,0] }"),
@@ -192,9 +197,11 @@ class GenerateTest(unittest.TestCase):
                 source = self.work / f"src.{ext}"
                 source.write_text(text, encoding="utf-8")
                 output = self.work / f"Prior.{suffix}"
+
                 with patch.object(subprocess, "run", side_effect=FileNotFoundError()):
                     with self.assertRaisesRegex(FileNotFoundError, prover):
                         generate(source, output, [])
+
                 self.assertFalse(output.exists())
 
     def test_unsupported_conversion(self):
@@ -284,6 +291,7 @@ class GenerateTest(unittest.TestCase):
 
     def test_invalid_bindings(self):
         template = TEMPLATES / "DyadicPower.lean.in"
+
         for bindings, diagnostic in [
             ((), "missing bindings"),
             (("unknown=1",), "unknown binding"),

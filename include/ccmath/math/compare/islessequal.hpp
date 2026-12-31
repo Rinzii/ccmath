@@ -16,13 +16,12 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/support/cmath_result.hpp"
 #include "__isunordered/kernel.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup compare
 	 * \{
@@ -35,13 +34,16 @@ namespace ccm
 	 * \param y Right operand.
 	 * \return true if x is less than or equal to y, false otherwise.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	CCM_ALWAYS_INLINE constexpr bool islessequal(T x, T y) noexcept
 	{
 		using Bits = _internal::support::fp::FPBits<T>;
 		const Bits a(x), b(y);
 		if (_internal::gen::isunordered_gen(x, y))
+		{
 			return false;
+		}
+
 		return _internal::gen::order_key<false>(a) <= _internal::gen::order_key<false>(b);
 	}
 
@@ -53,8 +55,8 @@ namespace ccm
 	 * \param y Right operand.
 	 * \return true if x is less than or equal to y after conversion, false otherwise.
 	 */
-	template <typename Arithmetic1, typename Arithmetic2>
-	constexpr auto islessequal(Arithmetic1 x, Arithmetic2 y) noexcept -> _internal::support::enable_if_arithmetic_t<bool, Arithmetic1, Arithmetic2>
+	template <typename Arithmetic1, typename Arithmetic2, typename = _internal::support::enable_if_arithmetic_t<Arithmetic1, Arithmetic2>>
+	constexpr bool islessequal(Arithmetic1 x, Arithmetic2 y) noexcept
 	{
 		using shared_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
 		return ccm::islessequal(_internal::support::cmath_promote<shared_type>(x), _internal::support::cmath_promote<shared_type>(y));
@@ -64,4 +66,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

@@ -16,13 +16,12 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/support/cmath_result.hpp"
 #include "__fmod/fmod_impl.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup basic
 	 * \{
@@ -30,12 +29,8 @@ namespace ccm
 
 	/**
 	 * \brief Computes the remainder after truncating the quotient toward zero.
-	 * \tparam Real Floating-point type of the arguments and result.
-	 * \param x Dividend.
-	 * \param y Divisor.
-	 * \return The remainder with the sign of x or NaN for an infinite dividend or zero divisor.
 	 */
-	template <typename Real, std::enable_if_t<std::is_floating_point_v<Real>, bool> = true>
+	template <typename Real, _internal::cpp::enable_if_floating_point_t<Real> = true>
 	constexpr Real fmod(Real x, Real y)
 	{
 		return _internal::impl::remainder_kernel<false>(x, y);
@@ -43,14 +38,9 @@ namespace ccm
 
 	/**
 	 * \brief Computes the truncating remainder after conversion to a common floating-point type.
-	 * \tparam T Arithmetic type of x.
-	 * \tparam U Arithmetic type of y.
-	 * \param x Dividend.
-	 * \param y Divisor.
-	 * \return The remainder in the common floating-point type.
 	 */
-	template <typename T, typename U>
-	constexpr auto fmod(T x, U y) -> _internal::support::cmath_result_t<T, U>
+	template <typename T, typename U, typename = _internal::support::enable_if_mixed_arithmetic_t<T, U>>
+	constexpr auto fmod(T x, U y)
 	{
 		using shared_type = _internal::support::cmath_result_t<T, U>;
 		return ccm::fmod<shared_type>(_internal::support::cmath_promote<shared_type>(x), _internal::support::cmath_promote<shared_type>(y));
@@ -58,9 +48,6 @@ namespace ccm
 
 	/**
 	 * \brief Single-precision form of ccm::fmod.
-	 * \param x Dividend.
-	 * \param y Divisor.
-	 * \return The truncating remainder as a float.
 	 */
 	constexpr float fmodf(float x, float y)
 	{
@@ -69,9 +56,6 @@ namespace ccm
 
 	/**
 	 * \brief Long double form of ccm::fmod.
-	 * \param x Dividend.
-	 * \param y Divisor.
-	 * \return The truncating remainder as a long double.
 	 */
 	constexpr long double fmodl(long double x, long double y)
 	{
@@ -82,4 +66,12 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+#ifndef CCM_DOXYGEN
+	template <typename T, typename U, _internal::support::enable_if_same_floating_t<T, U> = true>
+	constexpr T fmod(T x, T y)
+	{
+		return ccm::fmod<T>(x, y);
+	}
+#endif
+
+CCM_END_NAMESPACE

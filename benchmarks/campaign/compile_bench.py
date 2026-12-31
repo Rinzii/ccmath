@@ -32,6 +32,7 @@ def workloads(function, *, direct=False):
     for rows in load_families(function=function or "").values():
         for row in rows:
             supported = ccmath_path_operation(row) if direct else row["symbol"] in FUNCTIONS
+
             if supported and all(typ in PRECISIONS for typ in row["inputs"]):
                 yield row
 
@@ -39,12 +40,14 @@ def workloads(function, *, direct=False):
 def probe_modes(mode, input_profile):
     modes = MODES if mode == "all" else (mode,)
     profiles = PROFILES if input_profile == "all" else (input_profile,)
+
     return [(mode, profile) for mode in modes for profile in profiles
             if mode == "constant-init" or profile == "common"]
 
 
 def common_inputs(row, index, count):
     values = []
+
     for axis, domain in enumerate(row["domains"]):
         lo, hi = interval(domain)
         position = ((index + axis * (count // 3)) % count + 0.5) / count
@@ -60,25 +63,30 @@ def hard_inputs(row, index, count):
     binary32 = row["inputs"][0] == "f32"
     count_bits = (count - 1).bit_length()
     fraction = ldexp(index + 1, -1 - count_bits)
+
     if row["symbol"] == "ccm::pow":
         fraction_bits = 23 if binary32 else 52
         direction = -1 if index % 2 else 1
         base = 1.0 + direction * ldexp(index + 1, -fraction_bits - (direction < 0))
         exponent = ldexp(1.0 + fraction, (28 if binary32 else 58) - count_bits)
+
         return base, -exponent if index & 2 else exponent
 
     if row["symbol"] == "ccm::sqrt":
         exponent = (126 if binary32 else 1022) - index % 3
+
         return (ldexp(1.0 + fraction, exponent),)
 
     exponent = (18 if binary32 else 20) + index % 3
     magnitude = ldexp(1.0 + fraction, exponent)
+
     return (-magnitude if index % 2 else magnitude,)
 
 
 def literal_row(row, index, count, profile):
     values = hard_inputs(row, index, count) if profile == "hard" else common_inputs(row, index, count)
     literals = [value.hex() + PRECISIONS[typ] for value, typ in zip(values, row["inputs"])]
+
     return "Input{" + ", ".join(literals) + "}"
 
 
@@ -101,6 +109,7 @@ def render_source(row, mode, count, implementation="ccmath", profile="common"):
     elif implementation in ("ccmath_generic", "gcc_builtin"):
         arguments = ", ".join(name if CPP_TYPES[typ] == result else f"static_cast<{result}>({name})"
                               for name, typ in zip(names, row["inputs"]))
+
         if implementation == "gcc_builtin":
             if mode != "constant-init":
                 raise ValueError("GCC builtins are only measured for constant initialization")
@@ -133,6 +142,7 @@ constexpr {result} evaluate(const Input & input)
     return {call};
 }}
 """
+
     if mode == "runtime":
         return common + """
 Outputs ccm_bench_runtime(const Inputs & inputs)
@@ -150,6 +160,7 @@ Outputs ccm_bench_runtime(const Inputs & inputs)
     initializers = "\n".join(f"constexpr auto result_{index} = evaluate({literal_row(row, index, count, profile)});"
                              for index in range(count))
     elements = "\n".join(f"    result_{index}," for index in range(count))
+
     return common + f"""
 {initializers}
 
@@ -167,6 +178,7 @@ def compile_once(command, resources=None):
     start = perf_counter_ns()
     compiled = subprocess.run(command, check=True, stderr=subprocess.PIPE, text=True, env={**os.environ, "LC_ALL": "C"})
     elapsed = perf_counter_ns() - start
+
     if resources is not None:
         suffix = "maximum resident set size" if sys.platform == "darwin" else "max_rss_kib"
         rss, = [int(line.split()[0]) for line in compiled.stderr.splitlines() if line.endswith(suffix)]
@@ -182,6 +194,7 @@ def report(samples, compiler_id, inputs, *, gcc_builtins=False):
     timings = {case: mean(times) for case, times in samples.items()}
 
     benchmarks = {}
+
     for (name, implementation), elapsed in timings.items():
         if implementation == "gcem":
             baseline_impl = "ccmath_generic" if (name, "ccmath_generic") in timings else "ccmath"
@@ -194,10 +207,12 @@ def report(samples, compiler_id, inputs, *, gcc_builtins=False):
 
         times = samples[name, implementation]
         latency = {"mean": elapsed, "median": median(times)}
+
         if len(times) > 1:
             latency["std_dev"] = stdev(times)
 
         parameters = {"compiler": compiler_id, "inputs": inputs, "implementation": implementation}
+
         if gcc_builtins and implementation == "ccmath_generic" and name.startswith("compile/constant-init/"):
             parameters["gcc_builtin_supported"] = "yes" if (name, "gcc_builtin") in timings else "no"
 
@@ -211,16 +226,19 @@ def report(samples, compiler_id, inputs, *, gcc_builtins=False):
 
 def is_gcc(compiler):
     banner = subprocess.check_output([compiler, "-v"], stderr=subprocess.STDOUT, text=True, env={**os.environ, "LC_ALL": "C"})
+
     return any(line.startswith("gcc version ") for line in banner.splitlines())
 
 
 def supports_gcc_builtin(command_prefix, source, row):
     command = [*command_prefix, "-fsyntax-only", "-fno-diagnostics-show-caret", "-fdiagnostics-color=never", "-fmessage-length=0", str(source)]
     probe = subprocess.run(command, stderr=subprocess.PIPE, text=True, env={**os.environ, "LC_ALL": "C"})
+
     if probe.returncode == 0:
         return True
 
     errors = [line for line in probe.stderr.splitlines() if "in 'constexpr' expansion of" not in line]
+
     if probe.returncode == 1 and errors and all(f": error: '{gcc_builtin(row)}(" in line and
                                               line.endswith(")' is not a constant expression") for line in errors):
         return False
@@ -233,19 +251,23 @@ def measure(rows, modes, compiler, compiler_id, inputs, repetitions, gcem_includ
             gcc_builtins=None, resources=None, omissions=None):
     if gcc_builtins is not False:
         enabled = any(mode == "constant-init" for mode, _ in modes) and is_gcc(compiler)
+
         if gcc_builtins and not enabled:
             raise ValueError("--gcc-builtins requires GCC and a constant initialization probe")
 
         gcc_builtins = enabled
 
     command_prefix = [compiler, *FLAGS, f"-I{ROOT / 'include'}"]
+
     if gcem_include is not None:
         command_prefix.append(f"-I{gcem_include}")
 
     baseline = "ccmath_generic" if direct_ccmath_paths else "ccmath"
+
     with TemporaryDirectory(prefix="ccmath-compile-") as temp:
         directory = Path(temp)
         commands = {}
+
         for row in rows:
             for mode, profile in modes:
                 if profile == "hard" and not row["hard_profile"]:
@@ -254,13 +276,16 @@ def measure(rows, modes, compiler, compiler_id, inputs, repetitions, gcem_includ
                 workload = row["name"] + ("_hard" if profile == "hard" else "")
                 name = f"compile/{mode}/{workload}"
                 peers = ("gcem",) if gcem_include and header_call(row, "gcem", CPP_TYPES)[0] else ()
+
                 if gcc_builtins and mode == "constant-init":
                     peers += ("gcc_builtin",)
 
                 implementations = (baseline,) if resources is None else ("ccmath", "ccmath_generic")
+
                 for implementation in (*implementations, *peers, "control"):
                     source = directory / f"{workload}-{mode}-{implementation}.cpp"
                     source.write_text(render_source(row, mode, inputs, implementation, profile), encoding="utf-8")
+
                     if implementation == "gcc_builtin" and not supports_gcc_builtin(command_prefix, source, row):
                         if omissions is not None:
                             omissions.append({"name": name, "implementation": implementation, "reason": "Not a constant expression"})
@@ -271,8 +296,10 @@ def measure(rows, modes, compiler, compiler_id, inputs, repetitions, gcem_includ
                     commands[name, implementation] = [*command_prefix, str(source), "-o", str(source.with_suffix(".o"))]
 
         samples = {case: [] for case in commands}
+
         for index in range(repetitions + 1):
             cases = list(samples if index % 2 == 0 else reversed(samples))
+
             for case in cases:
                 try:
                     if resources is None or index == 0:
@@ -283,6 +310,7 @@ def measure(rows, modes, compiler, compiler_id, inputs, repetitions, gcem_includ
                         elapsed = compile_once(commands[case], raw)
                 except subprocess.CalledProcessError as error:
                     name, implementation = case
+
                     if implementation != "gcem" or index != 0 or error.returncode != 1:
                         if error.stderr:
                             print(error.stderr, end="", file=sys.stderr)
@@ -308,6 +336,7 @@ def measure(rows, modes, compiler, compiler_id, inputs, repetitions, gcem_includ
 
 def positive_int(text):
     value = int(text)
+
     if value <= 0:
         raise argparse.ArgumentTypeError("Enter a positive integer")
 
@@ -317,6 +346,7 @@ def positive_int(text):
 def compiler_identification(compiler):
     banner = subprocess.check_output([compiler, "--version"], text=True).partition("\n")[0]
     intel_prefix = "Intel(R) oneAPI DPC++/C++ Compiler "
+
     if banner.startswith(intel_prefix):
         version = banner.removeprefix(intel_prefix).split()[0]
     else:
@@ -342,12 +372,16 @@ def main():
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     rows = list(workloads(args.function, direct=args.direct_ccmath_paths or args.list_functions))
+
     if args.list_functions:
         print("\n".join(sorted({row["symbol"] for row in rows
                                 if args.input_profile != "hard" or row["hard_profile"]})))
+
         return
+
     if args.output is None:
         parser.error("--output is required")
+
     if not rows:
         parser.error("No compiler probes for the selected function")
 
@@ -355,6 +389,7 @@ def main():
         parser.error("--gcem-include must point at a directory containing gcem.hpp")
 
     modes = probe_modes(args.mode, args.input_profile)
+
     if not modes:
         parser.error("the hard input profile is only available for constant initialization")
 

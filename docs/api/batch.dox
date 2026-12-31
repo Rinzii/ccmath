@@ -1,5 +1,5 @@
 /**
- * \fn void ccm::ext::batch::sqrt(const T * x, T * out, std::size_t count)
+ * \fn void ccm::ext::batch::sqrt(const T * x, T * out, _internal::cpp::size_t count)
  * \par Contiguous arrays
  * Computes ccm::sqrt(x[i]) for each element. The arrays can be identical or disjoint.
  * Normal alignment for T suffices. A count of zero touches no elements.
@@ -26,7 +26,7 @@
  */
 
 /**
- * \fn void ccm::ext::batch::fmod(const T * x, const T * y, T * out, std::size_t count)
+ * \fn void ccm::ext::batch::fmod(const T * x, const T * y, T * out, _internal::cpp::size_t count)
  * \par Contiguous arrays
  * The result at index i is ccm::fmod(x[i], y[i]). Both inputs have the same floating-point type.
  * The output may replace either input in place. Otherwise it must be disjoint from both inputs.
@@ -51,7 +51,7 @@
  */
 
 /**
- * \fn void ccm::ext::batch::remainder(const T * x, const T * y, T * out, std::size_t count)
+ * \fn void ccm::ext::batch::remainder(const T * x, const T * y, T * out, _internal::cpp::size_t count)
  * Each element uses the quotient nearest to the exact ratio, choosing the even integer on a tie.
  * The output may replace one input or occupy a separate array. The sign of an exact zero follows the dividend.
  *
@@ -73,7 +73,7 @@
  */
 
 /**
- * \fn void ccm::ext::batch::remquo(const T * x, const T * y, T * out, int * quo, std::size_t count)
+ * \fn void ccm::ext::batch::remquo(const T * x, const T * y, T * out, int * quo, _internal::cpp::size_t count)
  * The floating-point results agree with ccm::ext::batch::remainder. Use a separate integer array for
  * the signed low three quotient bits. Output values may replace either floating-point input in place.
  *

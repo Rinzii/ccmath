@@ -18,17 +18,20 @@ class StandardRegistryTest(unittest.TestCase):
 
     def test_library_classifier_follows_the_openlibm_header_abi(self):
         row = self.rows["fpclassify_ld"]
+
         for width, symbol, parameter in [(8, "__fpclassifyd", "double"), (10, "__fpclassifyl", "long double"),
                                          (16, "__fpclassifyl", "long double")]:
             with self.subTest(width=width):
                 call = native_call(row, CPP_TYPES, "openlibm", width)
                 self.assertEqual((call.symbol, call.result, call.parameters), (symbol, "int", [parameter]))
+
         self.assertEqual(native_call(self.rows["isfinite_f32"], CPP_TYPES, "amd_libm", 8).symbol, "finitef")
 
     def test_runtime_comparison_symbols_passed_to_the_resolver(self):
         prefixes = {"amd_libm": "", "openlibm": "", "intel_libm": "", "musl": "",
                     "llvm_libc": "", "glibc_libm": "", "core_math": "cr_", "arm_libm": ""}
         self.assertEqual(tuple(prefixes), PROVIDERS)
+
         for provider, prefix in prefixes.items():
             for operation, arity in CCMATH_PATH_ARITIES.items():
                 for workload, scalar, suffix in ((operation, "double", ""), (operation + "_f32", "float", "f")):
@@ -39,6 +42,7 @@ class StandardRegistryTest(unittest.TestCase):
                         self.assertEqual(call.parameters, [scalar] * arity)
 
         mixed = self.rows["pow_f64_f32"]
+
         for provider in prefixes:
             with self.subTest(provider=provider, workload=mixed["name"]):
                 self.assertIsNone(native_call(mixed, CPP_TYPES, provider, 10))
@@ -53,12 +57,14 @@ class StandardRegistryTest(unittest.TestCase):
                 rows = [row for family in load_families(function=symbol).values() for row in family]
                 self.assertTrue(rows)
                 self.assertEqual(rows, [row for row in self.rows.values() if row["symbol"] == symbol])
+
         for symbol in ("sin", "ccm::si", "ccm::sin*", "ccm::missing", "ccm::ext::clamp"):
             with self.subTest(symbol=symbol), self.assertRaisesRegex(ValueError, "fully qualified"):
                 load_families(function=symbol)
 
     def test_cached_function_change_replaces_corpus_and_generated_sources(self):
         platform = {"ld_digits": 53, "ld_width": 8, "long_width": 8, "fp_constants": {}}
+
         with TemporaryDirectory() as directory:
             corpus = Path(directory) / "corpus"
             generated = Path(directory) / "generated"
@@ -74,6 +80,7 @@ class StandardRegistryTest(unittest.TestCase):
                                  {p.name for p in corpus.glob("*.bin")})
                 self.assertEqual(unrelated.read_bytes(), b"retained")
                 self.assertEqual({row["family"] for row in datasets}, {p.stem for p in generated.glob("*.cpp")})
+
                 return datasets
 
             first = generate("ccm::sin")
@@ -82,6 +89,7 @@ class StandardRegistryTest(unittest.TestCase):
 
     def test_deterministic_hard_profiles_have_distinct_in_domain_batches(self):
         platform = {"ld_digits": 53, "ld_width": 8, "long_width": 8, "fp_constants": {}}
+
         with TemporaryDirectory() as directory:
             root = Path(directory)
             cases = ["sin", "sqrt_f32", "log", "exp", "pow", "fma", "hypot", "abs"]
@@ -90,12 +98,14 @@ class StandardRegistryTest(unittest.TestCase):
                 corpus = root / name
                 prepare(corpus, root / "generated", platform, False, cases=cases)
                 manifest = json.loads((corpus / "corpus.json").read_text())
+
                 return {row["profile"]: (row, (corpus / row["binary_file"]).read_bytes())
                         for row in manifest["datasets"]}
 
             profiles = build("first")
             self.assertEqual(profiles, build("second"))
             self.assertNotIn("abs_hard", profiles)
+
             for case in cases[:-1]:
                 ordinary, hard = (profiles[case + suffix] for suffix in ("_ordinary", "_hard"))
                 self.assertEqual(hard[0]["n"], 4096)
@@ -129,6 +139,7 @@ class StandardRegistryTest(unittest.TestCase):
             platform = {"ld_digits": 53, "ld_width": 8, "long_width": 8, "fp_constants": {}}
             row = {"symbol": "ccm::sin", "ccm": "r0 = ccm::sin(x);", "expand": ["f64", "f32"],
                    "inputs": ["T"], "outputs": ["T"], "domains": ["signed"]}
+
             for family in ("old", "new"):
                 catalog = root / family
                 catalog.mkdir()
@@ -140,6 +151,7 @@ class StandardRegistryTest(unittest.TestCase):
                 self.assertEqual([r["profile"] for r in datasets], [selection[0] + "_ordinary", selection[0] + "_edges"])
                 self.assertEqual({p.name for p in corpus.glob("*.bin")}, {r["binary_file"] for r in datasets})
                 self.assertEqual([p.stem for p in generated.glob("*.cpp")], [family])
+
                 for invalid in ([], [""], [family, family], [family, "missing"], ["ccm::sin"]):
                     with self.subTest(cases=invalid), self.assertRaisesRegex(ValueError, "[Ww]orkload"):
                         load_families(families_dir=catalog, cases=invalid)
@@ -162,11 +174,13 @@ class StandardRegistryTest(unittest.TestCase):
         self.assertIn("ccm::_internal::gen::pow_gen(x, y)", source)
         self.assertIn("measure_pow_ccmath_public", table)
         self.assertIn("measure_pow_ccmath_generic", table)
+
         for name in ("builtin", "mpfr", "gcem"):
             self.assertNotIn(name, source + table)
 
     def test_generic_path_and_native_aliases_for_exp(self):
         rows = [self.rows[name] for name in ("exp_f32", "exp_i32", "exp_ld")]
+
         with TemporaryDirectory() as directory:
             output = Path(directory)
             generate_kernels({"expo": rows}, output, {"f32": 4, "f64": 8, "i32": 4, "ld": 10})
@@ -182,18 +196,22 @@ class StandardRegistryTest(unittest.TestCase):
 
     def test_checkout_only_generation_has_no_reference_dependencies(self):
         rows = load_families()
+
         with TemporaryDirectory() as directory:
             output = Path(directory)
             generate_kernels({"basic": [rows["basic"][0]]}, output, {"f64": 8}, comparisons=False)
             source = (output / "basic.cpp").read_text() + (output / "kernel_table.inc").read_text()
             self.assertIn("ccmath_public", source)
+
             for name in ("mpfr", "boost", "gcem", "libm", "resolve_native"):
                 self.assertNotIn(name, source)
 
     def test_gcem_runtime_registration_is_opt_in(self):
         families = {"trig": [self.rows["sin"]]}
+
         with TemporaryDirectory() as directory:
             output = Path(directory)
+
             for comparisons, enabled in ((False, False), (True, False), (False, True), (True, True)):
                 with self.subTest(comparisons=comparisons, enabled=enabled):
                     generate_kernels(families, output, {"f64": 8, "ld": 8}, comparisons, gcem=enabled)
@@ -209,8 +227,10 @@ class StandardRegistryTest(unittest.TestCase):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             catalog, generated, corpus = root / "catalog", root / "generated", root / "corpus"
+
             for path in (catalog, generated, corpus):
                 path.mkdir()
+
             standard = {"name": "sin", "symbol": "ccm::sin", "ccm": "r0 = ccm::sin(x);",
                         "inputs": ["f64"], "outputs": ["f64"], "domains": ["signed"]}
             retired = dict(standard, name="reciprocal", symbol="ccm::ext::rcp", ccm="r0 = ccm::ext::rcp(x);")
@@ -219,8 +239,10 @@ class StandardRegistryTest(unittest.TestCase):
             (catalog / "historical.json").write_text(json.dumps([retired]))
             families = load_families(families_dir=catalog)
             self.assertEqual({key: [r["name"] for r in rows] for key, rows in families.items()}, {"trig": ["sin"]})
+
             with self.assertRaisesRegex(ValueError, "Unknown benchmark workload IDs"):
                 load_families(families_dir=catalog, cases=["reciprocal"])
+
             with self.assertRaisesRegex(ValueError, "Unknown public benchmark function"):
                 load_families("ccm::ext::rcp", families_dir=catalog)
 

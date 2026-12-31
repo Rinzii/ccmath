@@ -1,12 +1,9 @@
 include(FetchContent)
 
-set(CCMATH_BENCH_CORE_MATH_REVISION "1.2.0" CACHE INTERNAL "CORE-MATH source package version")
-set(CCMATH_BENCH_CORE_MATH_ARCHIVE_SHA256 "927242463f249323f946e94f4b196f26033f11854486c892e7c3dc32c56466c9" CACHE INTERNAL "Benchmark library source archive digest")
+ccm_bench_archive(core_math)
 FetchContent_Declare(ccm_bench_core_math_source
-    URL "https://static.crates.io/crates/core-math-sys/core-math-sys-${CCMATH_BENCH_CORE_MATH_REVISION}.crate"
-    URL_HASH "SHA256=${CCMATH_BENCH_CORE_MATH_ARCHIVE_SHA256}"
     DOWNLOAD_NAME "core-math-sys-${CCMATH_BENCH_CORE_MATH_REVISION}.tar.gz"
-    DOWNLOAD_EXTRACT_TIMESTAMP FALSE
+    ${archive_options}
 )
 FetchContent_MakeAvailable(ccm_bench_core_math_source)
 

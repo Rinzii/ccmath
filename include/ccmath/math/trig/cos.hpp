@@ -16,13 +16,12 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/predef/attributes/always_inline.hpp"
 #include "__cos/kernel.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup trig
 	 * \{
@@ -30,11 +29,8 @@ namespace ccm
 
 	/**
 	 * \brief Computes the cosine of an angle.
-	 * \tparam T Floating-point type of the argument and result.
-	 * \param num Angle in radians.
-	 * \return The cosine in [-1, 1], or NaN for an infinite angle.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
 	CCM_ALWAYS_INLINE constexpr T cos(T num)
 	{
 		return _internal::gen::cos_gen(num);
@@ -42,11 +38,8 @@ namespace ccm
 
 	/**
 	 * \brief Computes the cosine after converting the argument to double.
-	 * \tparam Integer Integral type of the argument.
-	 * \param num Angle in radians.
-	 * \return The cosine as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr double cos(Integer num)
 	{
 		return ccm::cos<double>(static_cast<double>(num));
@@ -54,8 +47,6 @@ namespace ccm
 
 	/**
 	 * \brief Single-precision form of ccm::cos.
-	 * \param num Angle in radians.
-	 * \return The cosine as a float.
 	 */
 	constexpr float cosf(float num)
 	{
@@ -64,8 +55,6 @@ namespace ccm
 
 	/**
 	 * \brief Long double form of ccm::cos.
-	 * \param num Angle in radians.
-	 * \return The cosine as a long double.
 	 */
 	constexpr long double cosl(long double num)
 	{
@@ -76,4 +65,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

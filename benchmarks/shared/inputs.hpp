@@ -20,10 +20,12 @@ namespace ccm::bench
 			std::vector<int> out;
 			out.reserve(static_cast<std::size_t>(count));
 			std::uniform_int_distribution dist(min, max);
+
 			for (std::int64_t i = 0; i < count; ++i)
 			{
 				out.push_back(dist(m_gen));
 			}
+
 			return out;
 		}
 
@@ -33,10 +35,12 @@ namespace ccm::bench
 			std::vector<double> out;
 			out.reserve(static_cast<std::size_t>(count));
 			std::uniform_real_distribution dist(min, max);
+
 			for (std::int64_t i = 0; i < count; ++i)
 			{
 				out.push_back(dist(m_gen));
 			}
+
 			return out;
 		}
 

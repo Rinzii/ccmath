@@ -38,6 +38,7 @@ public:
 		{
 			return true;
 		}
+
 		if (listener)
 		{
 			*listener << "ULP Difference Exceeded:\n"
@@ -46,6 +47,7 @@ public:
 					  << "  ULP Difference: " << ulp_diff << "\n"
 					  << "  Maximum Allowed ULPs: " << max_ulp_;
 		}
+
 		return false;
 	}
 

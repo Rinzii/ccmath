@@ -16,15 +16,14 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
 #include "../../__internal/config/type_support.hpp" // IWYU pragma: keep
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/support/type_traits.hpp" // IWYU pragma: keep
 #include "../../__internal/types/int128_types.hpp"	// IWYU pragma: keep
 #include "__fabs/kernel.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup basic
 	 * \{
@@ -36,8 +35,8 @@ namespace ccm
 	 * \param num Floating-point value.
 	 * \return The magnitude of num, with either signed zero mapped to +0.
 	 */
-	template <typename T>
-	constexpr auto abs(T num) -> std::enable_if_t<std::is_floating_point_v<T> && std::is_signed_v<T>, T>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
+	constexpr T abs(T num)
 	{
 		return _internal::gen::abs(num);
 	}
@@ -80,9 +79,10 @@ namespace ccm
 	 * \param num Unsigned value.
 	 * \return The value of num unchanged.
 	 */
-	template <typename Unsigned>
-	constexpr auto abs(Unsigned num)
-		-> std::enable_if_t<_internal::support::traits::ccm_is_unsigned_v<Unsigned> && !std::is_same_v<decltype(+num), int>, Unsigned>
+	template <typename Unsigned,
+			  typename = _internal::cpp::enable_if_t<_internal::support::traits::ccm_is_unsigned_v<Unsigned> &&
+													 !_internal::cpp::is_same_v<decltype(+Unsigned{}), int>>>
+	constexpr Unsigned abs(Unsigned num)
 	{
 		return num;
 	}
@@ -109,8 +109,8 @@ namespace ccm
 	 * \param num Floating-point value.
 	 * \return The magnitude of num in the original type.
 	 */
-	template <typename T>
-	constexpr auto fabs(T num) -> std::enable_if_t<std::is_floating_point_v<T>, T>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
+	constexpr T fabs(T num)
 	{
 		return ccm::abs<T>(num);
 	}
@@ -121,8 +121,8 @@ namespace ccm
 	 * \param num Integer value.
 	 * \return The magnitude of the converted value as a double.
 	 */
-	template <typename Integer>
-	constexpr auto fabs(Integer num) -> std::enable_if_t<std::is_integral_v<Integer>, double>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
+	constexpr double fabs(Integer num)
 	{
 		return ccm::abs<double>(static_cast<double>(num));
 	}
@@ -171,4 +171,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

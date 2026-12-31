@@ -83,6 +83,7 @@ namespace
 			EXPECT_EQ(flags & FE_INVALID, invalid && signal ? FE_INVALID : 0);
 			EXPECT_EQ(error, invalid && report ? EDOM : 0);
 		};
+
 		for (bool software : {false, true})
 		{
 			verify(T{0}, inf, true, software);

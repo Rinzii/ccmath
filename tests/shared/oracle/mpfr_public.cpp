@@ -50,6 +50,7 @@ namespace
 		mpfr_scratch<1> ref;
 		ref.ensure(Limits<T>::digits + 32);
 		const int end = Limits<T>::digits > 64 ? 35 : (Limits<T>::digits > 24 ? 22 : 12);
+
 		for (int pole = 2; pole < end; ++pole)
 		{
 			for (int side : {0, 1})
@@ -57,19 +58,28 @@ namespace
 				T inside  = -T(pole) - T(0.5);
 				T outside = -T(pole + side);
 				neighbors(inputs, outside);
+
 				for (;;)
 				{
 					const T mid = (inside + outside) / 2;
 					if (mid == inside || mid == outside)
+					{
 						break;
+					}
+
 					mpfr_set_scalar(ref.in[0], mid);
 					int sign{};
 					mpfr_lgamma(ref.out, &sign, ref.in[0], MPFR_RNDN);
 					if (mpfr_sgn(ref.out) < 0)
+					{
 						inside = mid;
+					}
 					else
+					{
 						outside = mid;
+					}
 				}
+
 				neighbors(inputs, inside);
 				neighbors(inputs, outside);
 			}
@@ -77,27 +87,29 @@ namespace
 
 		if constexpr (Limits<T>::digits == 24)
 		{
-			neighbors(inputs, T(0x1.18522p5F));
-			neighbors(inputs, T(0x1.895f1cp121F));
+			neighbors(inputs, T(0x1.18522p5F));	   // tgamma overflow.
+			neighbors(inputs, T(0x1.895f1cp121F)); // lgamma overflow.
 		}
 		else if constexpr (Limits<T>::digits == 53)
 		{
-			neighbors(inputs, T(0x1.573fae561f648p7));
-			neighbors(inputs, T(0x1.754d9278b51a8p1014));
+			neighbors(inputs, T(0x1.573fae561f648p7));	  // tgamma overflow.
+			neighbors(inputs, T(0x1.754d9278b51a8p1014)); // lgamma overflow.
 		}
 		else if constexpr (Limits<T>::digits == 64)
 		{
-			neighbors(inputs, T(0x6.db8c603359a9711p+8L));
-			neighbors(inputs, std::ldexp(T(0x5.c6aa645fffef5fa8p+0L), 16368));
+			neighbors(inputs, T(0x6.db8c603359a9711p+8L));					   // tgamma overflow.
+			neighbors(inputs, std::ldexp(T(0x5.c6aa645fffef5fa8p+0L), 16368)); // lgamma overflow.
 		}
 		else if constexpr (Limits<T>::digits == 113)
 		{
-			neighbors(inputs, T(0x6.db8c603359a971081bc4a2e9dfd4p+8L));
-			neighbors(inputs, std::ldexp(T(0x5.c6aa645fffef5fa912b9b480f7d8p+0L), 16368));
+			neighbors(inputs, T(0x6.db8c603359a971081bc4a2e9dfd4p+8L));					   // tgamma overflow.
+			neighbors(inputs, std::ldexp(T(0x5.c6aa645fffef5fa912b9b480f7d8p+0L), 16368)); // lgamma overflow.
 		}
+
 		neighbors(inputs, Limits<T>::min() / 4);
 		neighbors(inputs, -Limits<T>::min() / 4);
 		const T limit = Limits<T>::max_exponent == 128 ? T(35) : (Limits<T>::max_exponent == 1024 ? T(171) : T(1755));
+
 		for (int j = -3; j < 4; ++j)
 		{
 			neighbors(inputs, limit + T(j) + T(0.5));
@@ -120,11 +132,13 @@ namespace
 	{
 		using L = Limits<T>;
 		std::vector<T> values{T{0}, T(-0.0), L::denorm_min(), -L::denorm_min(), L::max(), -L::max(), L::infinity(), -L::infinity(), L::quiet_NaN()};
+
 		for (const T a : {L::min(), L::epsilon(), T(0.5), T{1}, T{2}, T{8}})
 		{
 			neighbors(values, a);
 			neighbors(values, -a);
 		}
+
 		constexpr T ln2		= T(0.6931471805599453094172321214581765680755L);
 		constexpr T half_pi = T(1.570796326794896619231321691639751442099L);
 		if (domain == Domain::angle)
@@ -134,14 +148,18 @@ namespace
 				neighbors(values, x);
 				neighbors(values, -x);
 			};
+
 			for (int j = 1; j <= 32; ++j)
 			{
 				both(T(j) * half_pi);
 				both(T(2 * j - 1) * (half_pi / 32));
 				both(T(2 * j - 1) * (half_pi / 2));
 			}
+
 			for (int e : {17, 18, 19, 20, 21, 22, 23, 50, 100, L::max_exponent - 1})
+			{
 				both(std::ldexp(T{1}, e));
+			}
 
 			// Tightest centering bounds from tools/proofs/math/check_reduction.py.
 			if constexpr (L::digits == 24)
@@ -155,10 +173,15 @@ namespace
 				both(T(0x1.6ac5b262ca1ffp848));
 			}
 			else if constexpr (L::digits == 64)
+			{
 				both(std::ldexp(T(0x1.e5156cca44a8ddc2p0L), 10593));
+			}
 			else if constexpr (L::digits == 113)
+			{
 				both(std::ldexp(T(0x1.b19ee7c329d7d951906d1e11b5cfp0L), 1963));
+			}
 		}
+
 		if (domain == Domain::exponential)
 		{
 			for (T x : {T(0.0625), T(0.25), T(0x1.375p-3), T(0x1.eedp-3), T(0x1.b2ap-4), T(0x1.2e4p0)})
@@ -166,16 +189,19 @@ namespace
 				neighbors(values, x);
 				neighbors(values, -x);
 			}
+
 			for (int e : {L::max_exponent, L::max_exponent + 1, L::min_exponent - 1, L::min_exponent - L::digits, L::min_exponent - L::digits - 1})
 			{
 				neighbors(values, T(e) * ln2);
 				neighbors(values, T(e));
 			}
 		}
+
 		if (domain == Domain::gamma)
 		{
 			gamma_cases(values);
 			constexpr int bins = L::digits <= 53 ? 32 : 8;
+
 			for (int j = 0; j <= 4 * bins; ++j)
 			{
 				const T power  = std::ldexp(T{1}, j / bins - 1);
@@ -184,7 +210,9 @@ namespace
 				neighbors(values, power * (center + T(0.5) / bins));
 			}
 		}
+
 		std::mt19937_64 rng{85473251};
+
 		for (unsigned j = 0; j < count; ++j)
 		{
 			const T v			 = std::generate_canonical<T, L::digits>(rng);
@@ -205,6 +233,7 @@ namespace
 			}
 			values.push_back(x);
 		}
+
 		return values;
 	}
 
@@ -212,7 +241,10 @@ namespace
 	bool same(T a, T b)
 	{
 		if (std::isnan(a) || std::isnan(b))
+		{
 			return std::isnan(a) && std::isnan(b);
+		}
+
 		return a == b && std::signbit(a) == std::signbit(b);
 	}
 
@@ -220,7 +252,9 @@ namespace
 	unsigned distance(T actual, T expected)
 	{
 		if (same(actual, expected))
+		{
 			return 0;
+		}
 
 		if (std::isfinite(actual) && std::isfinite(expected) && std::signbit(actual) == std::signbit(expected))
 		{
@@ -228,9 +262,12 @@ namespace
 			{
 				expected = std::nextafter(expected, actual);
 				if (same(expected, actual))
+				{
 					return i;
+				}
 			}
 		}
+
 		return std::numeric_limits<unsigned>::max();
 	}
 
@@ -262,27 +299,38 @@ namespace
 		const auto evaluate = [&](mpfr_rnd_t direction)
 		{
 			if (op.reference)
+			{
 				return op.reference(ref.out, ref.in[0], direction);
+			}
+
 			return op.reference_binary(ref.out, ref.in[0], ref.in[1], direction);
 		};
+
 		for (;;)
 		{
 			mpfr_set_scalar(ref.in[0], x);
 			mpfr_set_scalar(ref.in[1], y);
 			const int inexact = evaluate(mode);
 			if (mode != MPFR_RNDN || inexact == 0)
+			{
 				return mpfr_get_scalar<T>(ref.out, mode);
+			}
+
 			evaluate(MPFR_RNDD);
 			const T lo = mpfr_get_scalar<T>(ref.out, mode);
 			evaluate(MPFR_RNDU);
 			const T hi = mpfr_get_scalar<T>(ref.out, mode);
 			if (same(lo, hi))
+			{
 				return lo;
+			}
+
 			if (ref.precision >= 65536)
 			{
 				std::fprintf(stderr, "Ambiguous MPFR interval for %s(%La,%La)\n", op.name, static_cast<long double>(x), static_cast<long double>(y));
 				std::abort();
 			}
+
 			ref.ensure(2 * ref.precision);
 		}
 	}
@@ -291,46 +339,70 @@ namespace
 	bool check(const Case<T> & op, unsigned count)
 	{
 		if (std::fesetround(FE_TONEAREST) != 0)
+		{
 			return false;
+		}
+
 		const auto data = samples<T>(op.domain, count);
 		std::vector<T> other(data.size(), T{1});
 		if (op.apply_binary)
 		{
 			std::mt19937_64 rng{6144879};
+
 			for (std::size_t j = 0; j < data.size(); ++j)
 			{
 				if (j % 4 == 0)
+				{
 					other[j] = -scattered<T>(rng);
+				}
 				else if (j % 4 == 1)
+				{
 					other[j] = data[(j * 17) % data.size()];
+				}
 				else if (j % 4 == 2)
+				{
 					other[j] = T(-1.5);
+				}
 				else
+				{
 					other[j] = T{3};
+				}
 			}
 		}
+
 		if (op.domain == Domain::power)
 		{
 			constexpr T fixed[]{T(3), T(4), T(10), T(-2), T(-3), T(1.5), T(-0.5), T(0.5), T(-1), T(0.25)};
 			std::mt19937_64 rng{84175491};
+
 			for (std::size_t j = 0; j < data.size(); ++j)
 			{
 				if (j % 4 == 0)
+				{
 					other[j] = (2 * std::generate_canonical<T, Limits<T>::digits>(rng) - 1) * 24;
+				}
 				else if (j % 4 != 1)
+				{
 					other[j] = fixed[((j / 4) * 2 + (j % 2)) % 10];
+				}
 			}
 		}
+
 		mpfr_scratch<2> ref;
 		ref.ensure(3 * Limits<T>::digits + 32);
 		bool passed = true;
+
 		for (int mode : {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO})
 		{
 			if (std::fesetround(mode) != 0)
+			{
 				return false;
+			}
+
 			const auto rounding	 = fe_to_mpfr_rounding(mode);
 			unsigned worst		 = 0;
 			std::size_t failures = 0;
+
 			for (std::size_t j = 0; j < data.size(); ++j)
 			{
 				const T expected = reference_value(op, ref, data[j], other[j], rounding);
@@ -339,7 +411,10 @@ namespace
 				const T actual{op.apply ? op.apply(x) : op.apply_binary(x, y)};
 				const auto error = distance(actual, expected);
 				if (error > worst)
+				{
 					worst = error;
+				}
+
 				if (error > op.limit)
 				{
 					if (failures < 3)
@@ -355,12 +430,15 @@ namespace
 									 static_cast<long double>(expected),
 									 error);
 					}
+
 					++failures;
 				}
 			}
+
 			std::printf("%s p=%d mode=%d count=%zu max_ulp=%u failures=%zu\n", op.name, Limits<T>::digits, mode, data.size(), worst, failures);
 			passed = passed && failures == 0 && std::fegetround() == mode;
 		}
+
 		return std::fesetround(FE_TONEAREST) == 0 && passed;
 	}
 
@@ -376,10 +454,14 @@ namespace
 		};
 
 		if (std::fesetround(FE_TONEAREST) != 0)
+		{
 			return false;
+		}
+
 		constexpr T tiny = L::denorm_min();
 		constexpr T high = L::max();
 		std::vector<Triple> inputs;
+
 		for (int e : {L::min_exponent - 1, -1, 0, 1, L::max_exponent - 1})
 		{
 			const T a = std::ldexp(T(1) + L::epsilon(), e);
@@ -387,21 +469,27 @@ namespace
 			inputs.push_back({T(0), -a, T(0)});
 			inputs.push_back({T(-0.0), T(0), a});
 		}
+
 		for (T x : {T(0), tiny, 2 * tiny, 3 * tiny, L::min() - tiny, L::min(), T(1), high / 2, high})
 		{
 			for (T y : {T(0), tiny, 4 * tiny, L::min(), T(1), high / 2, high})
 			{
 				for (T z : {T(0), tiny, 6 * tiny, L::min(), T(1), high / 2, high})
+				{
 					inputs.push_back({-x, y, -z});
+				}
 			}
 		}
+
 		std::mt19937_64 rng{2749071};
+
 		for (unsigned j = 0; j < count; ++j)
 		{
 			const auto random = [&]()
 			{
 				return std::generate_canonical<T, L::digits>(rng);
 			};
+
 			const int e = j % 3 == 0 ? L::min_exponent - 1 : j % 3 == 1 ? L::max_exponent : 2;
 			inputs.push_back({std::ldexp(random(), e), -std::ldexp(random(), e), std::ldexp(random(), e)});
 			inputs.push_back({scattered<T>(rng), -scattered<T>(rng), scattered<T>(rng)});
@@ -412,23 +500,37 @@ namespace
 		mpfr_set_prec(ref.out, 2 * (L::max_exponent - L::min_exponent + L::digits) + 2);
 		mpfr_ptr squares[]{ref.in[0], ref.in[1], ref.in[2]};
 		bool passed = true;
+
 		for (int mode : {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO})
 		{
 			if (std::fesetround(mode) != 0)
+			{
 				return false;
+			}
+
 			const auto rounding	 = fe_to_mpfr_rounding(mode);
 			unsigned worst		 = 0;
 			std::size_t failures = 0;
+
 			for (const auto & input : inputs)
 			{
 				mpfr_set_scalar(squares[0], input.x);
 				mpfr_set_scalar(squares[1], input.y);
 				mpfr_set_scalar(squares[2], input.z);
+
 				for (auto square : squares)
+				{
 					if (mpfr_sqr(square, square, MPFR_RNDN) != 0)
+					{
 						return false;
+					}
+				}
+
 				if (mpfr_sum(ref.out, squares, 3, MPFR_RNDN) != 0)
+				{
 					return false;
+				}
+
 				T expected = T(0);
 				bool exact = true;
 				if (mpfr_zero_p(ref.out) == 0)
@@ -443,11 +545,16 @@ namespace
 					const bool axis = (input.x != 0) + (input.y != 0) + (input.z != 0) == 1;
 					exact			= axis || lost != 0 || root >= L::max_exponent;
 				}
+
 				const T actual		 = ccm::hypot(input.x, input.y, input.z);
 				const unsigned error = distance(actual, expected);
 				if (error > worst)
+				{
 					worst = error;
+				}
+
 				if (error > (exact ? 0U : 4U) && ++failures <= 6)
+				{
 					std::fprintf(stderr,
 								 "hypot3 p=%d mode=%d (%La,%La,%La) actual=%La expected=%La ulp=%u\n",
 								 L::digits,
@@ -458,10 +565,13 @@ namespace
 								 static_cast<long double>(actual),
 								 static_cast<long double>(expected),
 								 error);
+				}
 			}
+
 			std::printf("hypot3 p=%d mode=%d count=%zu max_ulp=%u failures=%zu\n", L::digits, mode, inputs.size(), worst, failures);
 			passed = passed && failures == 0 && std::fegetround() == mode;
 		}
+
 		return std::fesetround(FE_TONEAREST) == 0 && passed;
 	}
 
@@ -470,19 +580,27 @@ namespace
 	{
 		using L = Limits<T>;
 		if (std::fesetround(FE_TONEAREST) != 0)
+		{
 			return false;
+		}
+
 		const auto data = samples<T>(Domain::real, count);
 		mpfr_scratch<1> ref;
 		ref.ensure(L::digits);
 		bool passed			= true;
 		constexpr int bound = 3 * L::max_exponent;
+
 		for (int mode : {FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO})
 		{
 			if (std::fesetround(mode) != 0)
+			{
 				return false;
+			}
+
 			const auto rounding	 = fe_to_mpfr_rounding(mode);
 			std::size_t failures = 0;
 			std::size_t total	 = 0;
+
 			for (T value : data)
 			{
 				mpfr_set_scalar(ref.in[0], value);
@@ -490,21 +608,25 @@ namespace
 				const int normal = L::min_exponent - e;
 				const int high	 = L::max_exponent - e;
 				const int low	 = normal - L::digits;
+
 				for (int exp : {-bound, low - 1, low, low + 1, normal - 1, normal, -1, 0, 1, high, high + 1, bound})
 				{
 					mpfr_mul_2si(ref.out, ref.in[0], exp, MPFR_RNDN);
 					const T expected = mpfr_get_scalar<T>(ref.out, rounding);
 					volatile T x	 = value;
+
 					// Even the smallest magnitude overflows at +bound and the largest underflows at -bound.
 					volatile int k	= exp == bound ? Limits<int>::max() : exp == -bound ? Limits<int>::min() : exp;
 					volatile long l = exp == bound ? Limits<long>::max() : exp == -bound ? Limits<long>::min() : exp;
 					const T results[]{ccm::ldexp(x, k), ccm::scalbn(x, k), ccm::scalbn(x, l), ccm::scalbln(x, l)};
+
 					for (T actual : results)
 					{
 						++total;
 						if (!same(expected, actual))
 						{
 							if (failures < 3)
+							{
 								std::fprintf(stderr,
 											 "scale p=%d mode=%d x=%La exponent=%ld got=%La expected=%La\n",
 											 L::digits,
@@ -513,14 +635,18 @@ namespace
 											 l,
 											 static_cast<long double>(actual),
 											 static_cast<long double>(expected));
+							}
+
 							++failures;
 						}
 					}
 				}
 			}
+
 			std::printf("scale p=%d mode=%d count=%zu mismatches=%zu\n", L::digits, mode, total, failures);
 			passed = passed && failures == 0 && std::fegetround() == mode;
 		}
+
 		return std::fesetround(FE_TONEAREST) == 0 && passed;
 	}
 
@@ -529,21 +655,28 @@ namespace
 	{
 		std::mt19937_64 rng{9212966};
 		mpfr_scratch<1> ref;
+
 		// Reference values are normal or zero here, so 53 bits suffice for exact conversion.
 		ref.ensure(53);
 		bool passed = true;
+
 		for (bool log : {false, true})
 		{
 			for (int mode : {FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO})
 			{
 				if (std::fesetround(mode) != 0)
+				{
 					return false;
+				}
+
 				const auto rounding = fe_to_mpfr_rounding(mode);
 				unsigned worst		= 0;
 				double arg			= 0;
+
 				for (std::uint64_t k = 0; k < 128; ++k)
 				{
 					const auto base = 0x3fe0000000000000ULL + (k << 47U);
+
 					for (unsigned j = 0; j < per_bin; ++j)
 					{
 						const auto half = 1ULL << (j % 3U == 0 ? 46U : (j % 3U == 1 ? 18U : 42U));
@@ -552,9 +685,14 @@ namespace
 						std::memcpy(&input, &key, sizeof(input));
 						mpfr_set_d(ref.in[0], input, MPFR_RNDN);
 						if (log)
+						{
 							log_gamma(ref.out, ref.in[0], rounding);
+						}
 						else
+						{
 							mpfr_gamma(ref.out, ref.in[0], rounding);
+						}
+
 						volatile double x	 = input;
 						const double actual	 = log ? ccm::lgamma(x) : ccm::tgamma(x);
 						const unsigned error = distance(actual, mpfr_get_d(ref.out, rounding));
@@ -565,10 +703,12 @@ namespace
 						}
 					}
 				}
+
 				std::printf("%s p=53 mode=%d count=%llu max_ulp=%u at=%a\n", log ? "lgamma" : "tgamma", mode, 128ULL * per_bin, worst, arg);
 				passed = passed && worst <= 1 && std::fegetround() == mode;
 			}
 		}
+
 		return passed;
 	}
 
@@ -607,17 +747,23 @@ namespace
 		{
 			matched = true;
 			if (!check_hypot3<T>(count))
+			{
 				passed = false;
+			}
 		}
+
 		for (const auto & op : ops)
 		{
 			if (function.empty() || function == op.name)
 			{
 				matched = true;
 				if (!check(op, count))
+				{
 					passed = false;
+				}
 			}
 		}
+
 		return matched && passed;
 	}
 } // namespace
@@ -632,6 +778,7 @@ int main(int argc, char ** argv)
 		const bool ok = count > 0 && gamma_bins(count);
 		return std::fesetround(original) == 0 && ok ? 0 : 1;
 	}
+
 	const bool a = run<float>(count, function);
 	const bool b = run<double>(count, function);
 	const bool c = run<long double>(count, function);

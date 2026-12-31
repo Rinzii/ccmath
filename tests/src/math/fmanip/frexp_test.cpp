@@ -99,11 +99,13 @@ TEST(CcmathFmanipTests, SubnormalExponentAndFraction)
 		using T				 = decltype(one);
 		using Limits		 = std::numeric_limits<T>;
 		constexpr int lowest = Limits::min_exponent - Limits::digits;
+
 		// Check the first and last subnormal with each leading-bit position.
 		for (int exponent = lowest; exponent < Limits::min_exponent - 1; ++exponent)
 		{
 			const T first = std::ldexp(one, exponent);
 			const T last  = std::nextafter(first + first, T{0});
+
 			for (const T value : {first, -first, last, -last})
 			{
 				volatile T input = value;

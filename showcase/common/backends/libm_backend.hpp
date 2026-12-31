@@ -24,7 +24,10 @@ namespace ccm::showcase
 				if (address && dlinfo(handle, RTLD_DI_LINKMAP, &module) == 0 && module && module->l_name && dladdr(address, &owner) && owner.dli_fname &&
 					stat(module->l_name, &requested) == 0 && stat(owner.dli_fname, &resolved) == 0 && requested.st_dev == resolved.st_dev &&
 					requested.st_ino == resolved.st_ino)
+				{
 					return compare(label, reinterpret_cast<unary_function>(address));
+				}
+
 				dlclose(handle);
 			}
 		}

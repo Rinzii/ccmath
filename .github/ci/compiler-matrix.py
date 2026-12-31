@@ -13,7 +13,7 @@ LINUX = [
     ("gcc", "16.2.0", "current", "ubuntu-24.04"),
     ("clang", "23.1.8", "current", "ubuntu-24.04"),
     ("aocc", "6.0.0", "current", "ubuntu-24.04"),
-    ("icx", "2026.3.0", "current", "ubuntu-24.04"),
+    ("icx", "2026.3.1", "current", "ubuntu-24.04"),
     ("nvhpc", "26.11", "current", "ubuntu-24.04"),
     ("edg-gnu", "7.0", "current", "ubuntu-24.04"),
     ("edg-default", "7.0", "current", "ubuntu-24.04"),

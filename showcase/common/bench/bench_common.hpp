@@ -19,11 +19,19 @@ namespace ccm::showcase
 												std::mt19937 random{937162211U};
 												std::uniform_real_distribution<double> sample(0.0, 1.0);
 												std::vector<double> inputs(static_cast<std::size_t>(state.range(0)));
+
 												for (auto & x : inputs)
+												{
 													x = sample(random);
+												}
+
 												for ([[maybe_unused]] auto _ : state)
+												{
 													for (double x : inputs)
+													{
 														benchmark::DoNotOptimize(operation(x));
+													}
+												}
 
 												state.SetItemsProcessed(state.iterations() * state.range(0));
 												state.SetComplexityN(state.range(0));

@@ -20,8 +20,10 @@ def numeric_input(value, hexadecimal=False):
 
 def invocation_input(statement, description):
     types = {"float", "double", "long_double"}
+
     if statement == "SCOPED_TRACE(UnaryComparisonTrace(input, caller_file, caller_line));":
         kind, _, value = description.partition(" input=")
+
         if kind.removeprefix("unary=") in types and kind.startswith("unary=") and numeric_input(value, True):
             return True
     elif '"comparison="' in statement and description in {f"comparison={kind}" for kind in types}:
@@ -29,6 +31,7 @@ def invocation_input(statement, description):
     elif '"backend=' in statement:
         tag, *fields = description.split()
         keys = ["base=", "exponent="] if " base=" in statement else ["exponent="]
+
         if (tag in {"backend=pow", "backend=pow_gen"} and f'"{tag} ' in statement and len(fields) == len(keys)
                 and all(field.startswith(key) and numeric_input(field[len(key):], True) for key, field in zip(keys, fields))):
             return True
@@ -46,6 +49,7 @@ def changed_lines(base, path):
         text=True, errors="replace",
     )
     changes = []
+
     for header in patch.splitlines():
         if header.startswith("@@ -"):
             _, old, new, *_ = header.split()
@@ -70,10 +74,12 @@ def assertion_signatures(name, report):
             filename, _, line = location.rpartition(":")
 
         filename = filename.replace("\\", "/")
+
         if not filename.startswith(source) or not line.isdigit() or int(line) < 1:
             raise ValueError(f"{name} has an unrecognized GoogleTest source location")
 
         path = filename[len(source):]
+
         if Path(path).is_absolute() or ".." in Path(path).parts:
             raise ValueError(f"{name} location outside the source tree")
 
@@ -81,6 +87,7 @@ def assertion_signatures(name, report):
             changes[path] = changed_lines(base, path)
 
         number = int(line)
+
         if path not in sources:
             sources[path] = Path(path).read_text(encoding="utf-8").splitlines()
 
@@ -89,6 +96,7 @@ def assertion_signatures(name, report):
 
         statement = sources[path][number - 1].strip()
         offset = 0
+
         for start, count, old_count in changes.get(path, ()):
             if number < start or (count == 0 and number == start):
                 break
@@ -105,8 +113,10 @@ def assertion_signatures(name, report):
 
     signatures = []
     failed_cases = 0
+
     for case in execution.iter("testcase"):
         assertions = case.findall("failure")
+
         if not assertions:
             continue
 
@@ -118,9 +128,11 @@ def assertion_signatures(name, report):
         lines = sources[case_file]
         case_end = next((number for number in range(case_line, len(lines)) if lines[number] == "}"), case_line)
         failed_cases += 1
+
         for assertion in assertions:
             location, _, message = assertion.get("message", "").partition("\n")
             details, separator, trace = message.partition("\nGoogle Test trace:\n")
+
             if not details.strip() or not separator or not trace.strip():
                 raise ValueError(f"{name} has no GoogleTest input trace for its assertion")
 
@@ -128,17 +140,21 @@ def assertion_signatures(name, report):
             identity = [definition, site, details]
             input_traced = False
             invocation_traced = site_path == case_file and case_line < site_line <= case_end
+
             for frame in trace.rstrip("\n").splitlines():
                 location, separator, value = frame.partition(": ")
+
                 if not separator or not value.strip():
                     raise ValueError(f"{name} has an incomplete GoogleTest trace")
 
                 origin, path, number = main_location(location, trace=True)
                 statement = sources[path][number - 1].strip()
+
                 if statement.startswith("SCOPED_TRACE(") and " caller=" in value:
                     description, _, caller = value.partition(" caller=")
                     call_site, caller_path, caller_line = main_location(caller)
                     has_input = invocation_input(statement, description)
+
                     if caller_path == case_file and case_line < caller_line <= case_end:
                         invocation_traced = True
                         input_traced |= has_input

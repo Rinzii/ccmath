@@ -72,8 +72,10 @@ namespace ccm::test::oracle
 				notes = "expected NaN from reference oracle";
 				return false;
 			}
+
 			return true;
 		}
+
 		if (std::isinf(expected))
 		{
 			if (actual != expected)
@@ -81,8 +83,10 @@ namespace ccm::test::oracle
 				notes = "infinity mismatch";
 				return false;
 			}
+
 			return true;
 		}
+
 		if (actual == T{} && expected == T{})
 		{
 			if (std::signbit(actual) != std::signbit(expected))
@@ -90,18 +94,22 @@ namespace ccm::test::oracle
 				notes = "signed-zero mismatch";
 				return false;
 			}
+
 			return true;
 		}
+
 		if (distance.kind != ccm::test::ulp::relation::finite)
 		{
 			notes = "non-finite mismatch";
 			return false;
 		}
+
 		if (distance.distance > max_ulp)
 		{
 			notes = "ULP threshold exceeded";
 			return false;
 		}
+
 		return true;
 	}
 
@@ -185,6 +193,7 @@ namespace ccm::test::oracle
 															 "mpfr_above_target"));
 				}
 			}
+
 			return std::nullopt;
 		}
 
@@ -207,6 +216,7 @@ namespace ccm::test::oracle
 		{
 			event_log->push_back(record);
 		}
+
 		return record;
 	}
 
@@ -510,6 +520,7 @@ namespace ccm::test::oracle
 																   "mpfr_above_target"));
 				}
 			}
+
 			return std::nullopt;
 		}
 
@@ -529,6 +540,7 @@ namespace ccm::test::oracle
 		{
 			event_log->push_back(record);
 		}
+
 		return record;
 	}
 } // namespace ccm::test::oracle

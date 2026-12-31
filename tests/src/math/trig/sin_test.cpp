@@ -70,6 +70,7 @@ TEST(CcmathTrigonometricTests, LargeMagnitudeReductionMatchesMpfr)
 	constexpr double huge	= 0x1.0p500;
 	constexpr double sine	= 0x1.b78f3ff6b537bp-2;
 	constexpr double cosine = 0x1.ce6de5cd1db81p-1;
+
 	for (double x : {huge, -huge})
 	{
 		volatile double input = x;
