@@ -1,5 +1,8 @@
 /**
  * \fn T ccm::erfc(T x)
+ * \param x Argument of the complementary error function.
+ * \return The integral of 2 exp(-t*t) / sqrt(pi) from x to infinity.
+ *
  * This is the complement of the error function. For large positive arguments, direct evaluation retains small values even after the error function rounds to 1.
  *
  * \anchor ccm_erfc_special_values

@@ -1,5 +1,6 @@
 # Copyright (c) CCMath contributors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 """Read exact dyadic endpoints from named Gappa interval queries."""
 
 import re
@@ -14,6 +15,7 @@ _INTERVAL = re.compile(rf"(\w+) in \[{_DYADIC}{_NOTE}, {_DYADIC}{_NOTE}\]")
 
 def _endpoint(token):
     mantissa, _, exponent = token.partition("b")
+
     return int(mantissa) * Fraction(2) ** int(exponent or 0)
 
 
@@ -25,12 +27,15 @@ def query_intervals(goal, names):
 
     expected = set(names)
     bounds = {}
+
     for line in (proc.stdout + "\n" + proc.stderr).splitlines():
         line = line.strip()
+
         if not line or line == "Results:":
             continue
 
         match = _INTERVAL.fullmatch(line)
+
         if not match or match[1] not in expected or match[1] in bounds:
             raise ValueError(f"Unexpected Gappa output: {line}")
 

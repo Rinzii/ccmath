@@ -105,7 +105,7 @@ headers below are in that directory.
 \begin{enumerate}[label=(O\arabic*)]
   \item \texttt{pow\_impl(double,double)} in \texttt{pow\_impl.hpp};
   \item \texttt{powf\_impl(float,float)} in \texttt{powf\_impl.hpp};
-  \item the shared tables in
+  \item the tables in
     \path{include/ccmath/__internal/support/common_math_constants.hpp}
     and the function-specific tables in \path{powf_data.hpp};
   \item the \Powl{} dispatch \texttt{powl\_impl} / \texttt{powl\_bounded\_integer}
@@ -508,14 +508,14 @@ bounds on the encoded non-FMA circuits.
 
 In the table, \texttt{rnd()} denotes one round-to-nearest-even binary64 operation.
 
-\begin{longtable}{@{}p{0.29\linewidth}p{0.41\linewidth}p{0.12\linewidth}p{0.11\linewidth}@{}}
+\begin{longtable}{@{}p{0.29\linewidth}p{0.41\linewidth}p{0.09\linewidth}p{0.12\linewidth}@{}}
 \toprule
 Source step & Gappa model & Mode & File \\
 \midrule
 \endhead
 \texttt{dx2 = dx * dx}
   & \texttt{x2 = rnd(x * x)}
-  & RN & \texttt{pow\_double\_log\_eval.g} \\[4pt]
+  & RN & \path{pow_double_log_eval.g.in} \\[4pt]
 \texttt{c0 = muladd(dx, C2, C1)}
   & \texttt{m0 = rnd(x * C2);} \texttt{ c0 = rnd(m0 + C1)}
   & RN & same \\[4pt]
@@ -534,7 +534,7 @@ Source step & Gappa model & Mode & File \\
 
 \texttt{lo6\_sqr = lo6 * lo6}
   & \texttt{x2 = rnd(x * x)}
-  & RN & \texttt{pow\_double\_exp\_eval.g} \\[4pt]
+  & RN & \path{pow_double_exp_eval.g.in} \\[4pt]
 \texttt{d0 = muladd(lo6, C2, C1)}
   & \texttt{m0 = rnd(x * C2);} \texttt{ d0 = rnd(m0 + C1)}
   & RN & same \\[4pt]
@@ -547,10 +547,10 @@ Source step & Gappa model & Mode & File \\
 
 \texttt{powf} primary log circuit
   & \texttt{m0/c0, m1/c1, m2/c2, h0,h1,h2}
-  & RN & \texttt{pow\_float\_log\_eval.g} \\[4pt]
+  & RN & \path{pow_float_log_eval.g.in} \\[4pt]
 \texttt{powf} primary exp circuit
   & \texttt{m0/d0, m1/d1, m2/d2, h0,h1,h2}
-  & RN & \texttt{pow\_float\_exp\_eval.g} \\
+  & RN & \path{pow_float_exp_eval.g.in} \\
 \bottomrule
 \end{longtable}
 
@@ -709,7 +709,7 @@ emitted by Sollya.
 \end{lemma}
 
 \begin{proof}[Proof of Lemmas \ref{lem:supnorm-log-dd} and \ref{lem:supnorm-exp-dd}]
-The polynomial runner reads the double-double arrays from \texttt{pow\_impl.hpp}.
+The runner reads the double-double arrays in \texttt{pow\_impl.hpp}.
 The Sollya script \path{pow_polynomial_bounds.sollya} reconstructs each
 coefficient as the exact sum of its two limbs and applies the two \texttt{supnorm} enclosures of
 Section~\ref{sec:poly} on the intervals stated here.  The script checks that
@@ -1038,9 +1038,12 @@ The proof runners for binary32 and binary64 are in
 \begin{enumerate}
   \item \path{polynomial/check.cmake} reads the shared tables from
     \texttt{common\_math\_constants.hpp} and the coefficients from
-    \texttt{pow\_impl.hpp} and \texttt{powf\_impl.hpp}. It checks the Gappa
-    circuits against the headers and prints the bounds from Gappa and Sollya.
-  \item \path{first_reduction/source.cmake} checks the call from
+    \texttt{pow\_impl.hpp} and \texttt{powf\_impl.hpp}.
+    \path{tools/proofs/math/power/power_bindings.py} extracts the literals
+    with Tree-sitter and instantiates the four Gappa templates listed above.
+    \path{power_circuits.py} checks the selected C++ operations and their
+    order. The bounds assume the compiler evaluates the modeled circuit.
+  \item \path{first_reduction/check.cmake} checks the call from
     \texttt{exact\_add} in \texttt{double\_double.hpp} to
     \texttt{fast\_two\_sum} in \texttt{math\_support.hpp}.
     For the first reduction, \path{first_reduction/reduction.g} verifies
@@ -1057,12 +1060,11 @@ The proof runners for binary32 and binary64 are in
     Both local Gappa checks assume gradual underflow and separate binary64
     operations in each IEEE rounding mode, so \texttt{narrow\_eval} is the
     identity. They exclude excess precision, zero signs and exception flags.
-  \item For the 80-bit kernel,
-    \texttt{tools/proofs/math/power/generate\_powl\_ld80\_tables.py} emits
-    \texttt{powl\_ld80\_tables.hpp} from the refit minimax polynomials and the
-    binary64 reduction tables, and
-    the validation command below checks the eight logarithm and seven exponential
-    coefficients against that header before invoking Sollya.
+  \item For the 80-bit kernel, \path{tools/generate.py} with target
+    \texttt{powl} refits both minimax polynomials at 64-bit precision
+    and reuses the binary64 reduction tables.
+    \path{ld80/check.cmake} passes the eight logarithm and seven exponential
+    coefficients from \texttt{powl\_ld80\_tables.hpp} to Sollya.
 \end{enumerate}
 
 Run the polynomial, exponent and residual checks from the repository root.
@@ -1071,15 +1073,6 @@ Run the polynomial, exponent and residual checks from the repository root.
 cmake -P tests/proofs/math/power/polynomial/check.cmake
 cmake -P tests/proofs/math/power/exact_fma/check.cmake
 cmake -P tests/proofs/math/power/exp_residual/check.cmake
-\end{lstlisting}
-
-Gappa certificates:
-
-\begin{lstlisting}[language=bash]
-gappa tests/proofs/math/power/pow_double_log_eval.g
-gappa tests/proofs/math/power/pow_double_exp_eval.g
-gappa tests/proofs/math/power/pow_float_log_eval.g
-gappa tests/proofs/math/power/pow_float_exp_eval.g
 \end{lstlisting}
 
 The 80-bit minimax certificates of \S\ref{sec:powl-poly} are reproduced with:

@@ -29,6 +29,7 @@ namespace
 		{
 			return;
 		}
+
 		const T scale = std::fabs(expected) > T(1) ? std::fabs(expected) : T(1);
 		EXPECT_NEAR(actual, expected, rel_tol * scale);
 	}
@@ -80,6 +81,7 @@ TEST(CcmathMiscTests, GammaMatchesLibmFloat)
 		{
 			continue;
 		}
+
 		ccm::test::ExpectUlpUnaryVsStd(x, ccm::tgamma<float>, static_cast<float (*)(float)>(std::tgamma));
 	}
 }
@@ -95,12 +97,13 @@ TEST(CcmathMiscTests, GammaFloatNearNegativePoles)
 		EXPECT_FLOAT_EQ(ccm::tgammaf(x), expected);
 	};
 
-	check(-0x1.effffep4F, -0x1.434dbap-94F);
-	check(-0x1.f00002p4F, 0x1.434ca4p-94F);
-	check(-0x1.fffffep4F, 0x1.434dbcp-99F);
-	check(-0x1.000002p5F, -0x1.434c16p-100F);
-	check(-0x1.07fffep5F, -0x1.398238p-105F);
-	check(-0x1.080002p5F, 0x1.398012p-105F);
+	check(-0x1.dep4F, 0x1.ec91fcp-105F);	  // Fuzz regression at -29.875.
+	check(-0x1.effffep4F, -0x1.434dbap-94F);  // Next float above -31.
+	check(-0x1.f00002p4F, 0x1.434ca4p-94F);	  // Next float below -31.
+	check(-0x1.fffffep4F, 0x1.434dbcp-99F);	  // Next float above -32.
+	check(-0x1.000002p5F, -0x1.434c16p-100F); // Next float below -32.
+	check(-0x1.07fffep5F, -0x1.398238p-105F); // Next float above -33.
+	check(-0x1.080002p5F, 0x1.398012p-105F);  // Next float below -33.
 }
 
 TEST(CcmathMiscTests, GammaFloatReductionBoundary)
@@ -111,7 +114,7 @@ TEST(CcmathMiscTests, GammaFloatReductionBoundary)
 		EXPECT_LE(ulp_difference(ccm::_internal::impl::gamma_float_impl(x), expected), 1) << std::hexfloat << input;
 	};
 
-	check(-0x1.d3f70ap+3F, -0x1.fded1p-38F);
-	check(-0x1.cff9eep+1F, 0x1.f656dap-3F);
-	check(-0x1.09fe5cp+4F, -0x1.f6102ap-46F);
+	check(-0x1.d3f70ap+3F, -0x1.fded1p-38F);  // Just above -14.625.
+	check(-0x1.cff9eep+1F, 0x1.f656dap-3F);	  // Just above -3.625.
+	check(-0x1.09fe5cp+4F, -0x1.f6102ap-46F); // Just above -16.625.
 }

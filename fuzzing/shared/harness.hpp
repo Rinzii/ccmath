@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "ccmath/__internal/config/compiler/apple_clang.hpp"
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/ccmath.hpp"
 #include "input.hpp"
@@ -19,10 +20,10 @@
 #include <cfenv>
 #include <cmath>
 #include <cstdint> // IWYU pragma: keep
-#include <cstdio>
 #include <cstdlib>
 #include <iostream>
 #include <limits>
+#include <optional>
 #include <string_view>
 #include <type_traits>
 
@@ -37,15 +38,55 @@ namespace ccm::fuzz
 	// nondeterministic and build-context dependent. Directed-mode correctness is covered by
 	// the dedicated all-modes unit tests instead.
 
-#define FUZZ_CHECK(cond)                                                                                                                                       \
-	do                                                                                                                                                         \
-	{                                                                                                                                                          \
-		if (!(cond))                                                                                                                                           \
-		{                                                                                                                                                      \
-			std::fprintf(stderr, "FUZZ_CHECK failed: %s\n", #cond);                                                                                            \
-			std::abort();                                                                                                                                      \
-		}                                                                                                                                                      \
-	} while (0)
+	template <typename T>
+	void write_value(T value)
+	{
+		if constexpr (std::is_floating_point_v<T>)
+		{
+			if (std::isnan(value))
+			{
+				std::cerr << (std::signbit(value) ? "-nan" : "nan");
+				return;
+			}
+		}
+
+		std::cerr << value;
+	}
+
+	template <typename T, typename R>
+	[[noreturn]] void report_failure(std::string_view name, R actual, std::optional<R> expected, T x, T y = {}, T z = {}, int exponent = 0, R mpfr = {},
+									 test::oracle::Reference<R> independent = {})
+	{
+		std::cerr << "CCMATH_FAILURE " << name << " precision=" << std::numeric_limits<T>::digits << std::hexfloat << " x=" << x << " y=" << y << " z=" << z
+				  << " exponent=" << exponent << " actual=";
+		write_value(actual);
+		std::cerr << " expected=";
+		if (expected)
+		{
+			write_value(*expected);
+		}
+		else
+		{
+			std::cerr << "unresolved";
+		}
+
+		if (!independent.source.empty())
+		{
+			std::cerr << " MPFR=" << mpfr << ' ' << independent.source << '=' << independent.value;
+		}
+
+		std::cerr << '\n';
+		std::abort();
+	}
+
+	template <typename T, typename R>
+	void check_exact(std::string_view name, R actual, R expected, T x, T y = {})
+	{
+		if (actual != expected)
+		{
+			report_failure(name, actual, std::optional{expected}, x, y);
+		}
+	}
 
 	template <typename T>
 	std::int64_t ulp_difference(T a, T b)
@@ -62,18 +103,22 @@ namespace ccm::fuzz
 		{
 			return 0;
 		}
+
 		if (fp_a.is_nan() || fp_b.is_nan())
 		{
 			return std::numeric_limits<std::int64_t>::max();
 		}
+
 		if (fp_a.is_inf() && fp_b.is_inf())
 		{
 			if (fp_a.sign() == fp_b.sign())
 			{
 				return 0;
 			}
+
 			return std::numeric_limits<std::int64_t>::max();
 		}
+
 		if (fp_a.is_inf() || fp_b.is_inf())
 		{
 			return std::numeric_limits<std::int64_t>::max();
@@ -93,6 +138,7 @@ namespace ccm::fuzz
 		{
 			return std::numeric_limits<std::int64_t>::max();
 		}
+
 		return static_cast<std::int64_t>(diff);
 	}
 
@@ -124,22 +170,30 @@ namespace ccm::fuzz
 	}
 
 	template <typename T>
-	void check_numeric(std::string_view name, T actual, T x, T y = {}, T z = {}, int exponent = 0, std::int64_t max_ulp = kMaxAllowedUlp)
+	void check_numeric(std::string_view name, T actual, T x, T y = {}, T z = {}, int exponent = 0, std::int64_t max_ulp = kMaxAllowedUlp,
+					   std::string_view operation = {})
 	{
 		const T mpfr		   = test::oracle::mpfr_reference(name, x, y, z, FE_TONEAREST, exponent);
 		const auto independent = test::oracle::independent_reference(name, x, y, z, FE_TONEAREST, exponent);
 		const auto vote		   = test::oracle::compare_references(name, actual, mpfr, independent, x, y, z);
-		FUZZ_CHECK(vote.expected.has_value());
-		if (!matches_floating(actual, *vote.expected, max_ulp))
+		if (!vote.expected || !matches_floating(actual, *vote.expected, max_ulp))
 		{
-			std::cerr << name << std::hexfloat << " x=" << x << " y=" << y << " z=" << z << " exponent=" << exponent << " actual=" << actual << " MPFR=" << mpfr
-					  << ' ' << independent.source << '=' << independent.value << '\n';
-			std::abort();
+			report_failure(operation.empty() ? name : operation, actual, vote.expected, x, y, z, exponent, mpfr, independent);
 		}
 
 		if (((name == "log" || name == "log2" || name == "log10") && x < 0) || (name == "log1p" && x < -1))
 		{
-			FUZZ_CHECK(std::isnan(actual) && std::signbit(actual));
+#if defined(CCMATH_COMPILER_APPLE_CLANG) && !defined(CCM_CONFIG_DETERMINISTIC)
+			const bool negative = name != "log2";
+#else
+			constexpr bool negative = true;
+#endif
+
+			if (!std::isnan(actual) || std::signbit(actual) != negative)
+			{
+				const T nan = std::numeric_limits<T>::quiet_NaN();
+				report_failure(name, actual, std::optional{negative ? -nan : nan}, x);
+			}
 		}
 	}
 
@@ -152,15 +206,12 @@ namespace ccm::fuzz
 		const To mpfr = test::oracle::mpfr_get_scalar<To>(source, MPFR_RNDN);
 		mpfr_clear(source);
 
-		const To independent = test::oracle::softfloat_convert(x, FE_TONEAREST);
-		const auto vote		 = test::oracle::compare_references("cast", actual, mpfr, {independent, "SoftFloat"}, static_cast<To>(x));
-		FUZZ_CHECK(vote.expected.has_value() && values_equal(actual, *vote.expected));
-	}
-
-	template <typename T, typename CcmFn, typename StdFn>
-	void fuzz_binary_exact_int(T x, T y, CcmFn && ccm_fn, StdFn && std_fn)
-	{
-		FUZZ_CHECK(ccm_fn(x, y) == std_fn(x, y));
+		const test::oracle::Reference<To> independent{test::oracle::softfloat_convert(x, FE_TONEAREST), "SoftFloat"};
+		const auto vote = test::oracle::compare_references("cast", actual, mpfr, independent, static_cast<To>(x));
+		if (!vote.expected || !values_equal(actual, *vote.expected))
+		{
+			report_failure(std::is_same_v<To, float> ? "cast.float" : "cast.double", actual, vote.expected, x, From{}, From{}, 0, mpfr, independent);
+		}
 	}
 
 	template <typename T>
@@ -168,13 +219,13 @@ namespace ccm::fuzz
 	{
 		int quotient{};
 		const T remainder = ccm::remquo(x, y, &quotient);
-		check_numeric("remainder", remainder, x, y, T{}, 0, 0);
+		check_numeric("remainder", remainder, x, y, T{}, 0, 0, "remquo.remainder");
 
 		if (!std::isnan(remainder))
 		{
 			int expected{};
 			std::remquo(x, y, &expected);
-			FUZZ_CHECK((quotient & 7) == (expected & 7));
+			check_exact("remquo.quotient", quotient & 7, expected & 7, x, y);
 		}
 	}
 
@@ -187,7 +238,7 @@ namespace ccm::fuzz
 		{
 			int expected{};
 			std::frexp(x, &expected);
-			FUZZ_CHECK(exponent == expected);
+			check_exact("frexp.exponent", exponent, expected, x);
 		}
 	}
 
@@ -196,7 +247,7 @@ namespace ccm::fuzz
 	{
 		T integral{};
 		check_numeric("modf", ccm::modf(x, &integral), x);
-		check_numeric("trunc", integral, x, T{}, T{}, 0, 0);
+		check_numeric("trunc", integral, x, T{}, T{}, 0, 0, "modf.integral");
 	}
 
 } // namespace ccm::fuzz

@@ -35,6 +35,7 @@ class LeanLexTest(unittest.TestCase):
     def test_raw_strings(self):
         source = r'r##"@a@ "# @b@ /-"## @n@ r"\n" @m@'
         self.assertEqual(self.code(source), [" @n@ ", " @m@"])
+
         for name in ["folder", "α.r", "`r", "α₁r", "«α».r"]:
             with self.subTest(name=name):
                 source = name + r'"\" @text@" @n@'

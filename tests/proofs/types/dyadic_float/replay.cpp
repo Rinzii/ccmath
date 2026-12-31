@@ -30,27 +30,32 @@ namespace
 		{
 			return false;
 		}
+
 		x.shift_right(62);
 		if (x.exponent != 5 || x.mantissa != 3)
 		{
 			return false;
 		}
+
 		x.shift_right(1);
 		if (x.exponent != 6 || x.mantissa != 1)
 		{
 			return false;
 		}
+
 		x.shift_left(63);
 		x.shift_left(1);
 		if (x.exponent != -58 || !x.mantissa.is_zero())
 		{
 			return false;
 		}
+
 		x.normalize();
 		if (x.exponent != -58 || x.sign != Sign::NEG)
 		{
 			return false;
 		}
+
 		x.shift_left(64);
 		Small y(Sign::NEG, 0, 1);
 		y.shift_right(65);
@@ -67,6 +72,8 @@ namespace
 		{
 			return false;
 		}
+
+		// Truncate -7/2 to -3 modulo 2^64.
 		x.sign	   = Sign::NEG;
 		x.exponent = -1;
 		x.mantissa = 7;
@@ -74,6 +81,8 @@ namespace
 		{
 			return false;
 		}
+
+		// Shifting left twice discards the top two bits, leaving 3 * 4.
 		x.sign	   = Sign::POS;
 		x.exponent = 2;
 		x.mantissa = Small::mantissa_type(0xc000000000000003ULL);
@@ -95,6 +104,7 @@ namespace
 			std::fputs("DyadicFloat: unexpected sign, exponent or mantissa\n", stderr);
 			return false;
 		}
+
 		return true;
 	}
 

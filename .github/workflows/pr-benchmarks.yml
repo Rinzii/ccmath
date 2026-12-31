@@ -36,6 +36,18 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: |
+            .github/ci/requirements-cpp.txt
+            .github/ci/requirements-runner.txt
+
+      - name: Install selection and measurement dependencies
+        run: |
+          python3 -m pip install --retries 5 --require-hashes --only-binary=:all: -r .github/ci/requirements-runner.txt -r .github/ci/requirements-cpp.txt
+
       - name: Select affected functions
         id: select
         env:
@@ -45,16 +57,6 @@ jobs:
           python3 benchmarks/campaign/pr_bench.py select "$RUNNER_TEMP/ccmath-main" . > "$RUNNER_TEMP/workloads.json"
           echo "selected=$(jq 'length > 0' "$RUNNER_TEMP/workloads.json")" >> "$GITHUB_OUTPUT"
           echo "measure=$(jq 'any(.[]; .cases | length > 0)' "$RUNNER_TEMP/workloads.json")" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
-        if: steps.select.outputs.measure == 'true'
-        with:
-          python-version: '3.13'
-
-      - name: Install CPU measurement support
-        if: steps.select.outputs.measure == 'true'
-        run: |
-          python3 -m pip install --require-hashes --only-binary=:all: -r .github/ci/requirements-runner.txt
 
       - name: Compare base and candidate timings
         if: steps.select.outputs.selected == 'true'

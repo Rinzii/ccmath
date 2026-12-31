@@ -31,6 +31,32 @@ For example, sin and cos share the [range reduction code](include/ccmath/__inter
 | [support](include/ccmath/__internal/support) | Common operations such as polynomial evaluation, [floating-point arithmetic](include/ccmath/__internal/support/fp), and [access to the floating-point environment](include/ccmath/__internal/support/fenv). |
 | [types](include/ccmath/__internal/types)     | Internal numeric types such as BigInt and DoubleDouble.                                                                                                                                                     |
 
+## ABI
+
+Keep the [public ABI](docs/ABI.md) stable across releases. Use CCM_BEGIN_NAMESPACE for public declarations
+and CCM_BEGIN_INTERNAL_NAMESPACE for private code. Declare nested namespaces normally inside these blocks.
+Keep implementation types out of public signatures.
+Constrain mixed overloads with a defaulted type parameter. A constraint in the return type can change the symbol name.
+
+Give each new option a unique, permanent ABI tag in [library.json](packaging/library.json).
+Leave the default symbol names unchanged when adding a disabled option.
+
+Run <code>python3 tests/independence/abi.py</code> with GCC or Clang. Review new symbols before adding them to
+[the ABI 1 list](tests/independence/abi_v1.symbols). Keep existing entries. Cover type and layout changes in
+[the C++ tests](tests/src/abi).
+
+If a break is unavoidable, increment CCMATH_ABI_VERSION in [version.hpp](include/ccmath/version.hpp),
+update the compatibility checks and explain the rebuild requirements in the release notes.
+
+## Modules and numerical tables
+
+Keep module exports in the matching [module](modules) .inc file. The individual modules and ccmath.all share these declarations.
+Run <code>python3 tools/check_module.py</code> to compare them with the public headers.
+
+Prefer handwritten code. Only generate a table when its coefficients need a numerical fit or high-precision arithmetic.
+Run <code>python3 tools/generate.py --check</code> with Sollya and the [proof dependencies](.github/ci/requirements-proofs.txt).
+If a fit changes, use the command in its header. See [build files](CONTRIBUTING.md#library-build-files) for packaging.
+
 ## Dispatch
 
 In the public overload, handle any argument conversions required by cmath.
@@ -41,7 +67,7 @@ If you need a separate implementation for constant evaluation, use our C++17 [is
 Follow IEEE 754 and Annex F of the C standard for NaN propagation, signed zero, and infinities.
 If the result is implementation-defined, follow the behavior of the compiler you're using.
 
-When reporting domain, pole, or range errors, use [set_errno_if_required and raise_except_if_required](include/ccmath/__internal/support/fenv/fenv_support.hpp).
+When an error sets errno and raises an exception, use [report_error](include/ccmath/__internal/support/fenv/fenv_support.hpp).
 
 Leave the caller's rounding mode in effect. Don't call fesetround in a kernel or use `#pragma STDC FENV_ACCESS`.
 If your function doesn't yet round correctly in all four modes, please [document the modes you support and the error bound you've tested](CONTRIBUTING.md#accuracy-and-rounding-goals).
@@ -80,6 +106,9 @@ If you add a build option, set its default in the [headers](include/ccmath).
 Then add it to [library.json](packaging/library.json) and [regenerate the build files](CONTRIBUTING.md#library-build-files).
 
 If a build command fails, make sure the error message tells the user which file or setting to check.
+
+Use <code>python3 tests/independence/check.py --source-only</code> to audit headers and examples with
+[Tree-sitter](.github/ci/requirements-cpp.txt). The compile and link checks run separately.
 
 Before pushing, [build with warnings treated as errors](CONTRIBUTING.md#build-from-the-command-line) and run the same checks we run in CI.
 

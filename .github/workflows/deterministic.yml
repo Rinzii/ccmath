@@ -19,9 +19,10 @@ jobs:
       - name: Compare GCC and Clang in each rounding mode
         shell: bash
         run: |
+          source=$(python3 tools/ccmath_sources.py test deterministic.cpp)
           for compiler in g++-14 clang++-18; do
             "$compiler" -std=c++17 -O2 -ffp-contract=off -frounding-math \
-              -DCCM_CONFIG_DETERMINISTIC -Iinclude tests/independence/deterministic.cpp -o compare
+              -DCCM_CONFIG_DETERMINISTIC -Iinclude "$source" -o compare
             ./compare '*' > "$compiler.raw"
           done
           cmp g++-14.raw clang++-18.raw

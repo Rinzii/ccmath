@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "mpfr_scalar.hpp"
 
+#include <ccmath/__internal/predef/inline_asm.hpp>
 #include <ccmath/__internal/support/fenv/fenv_support.hpp>
 
 #include <array>
@@ -17,7 +18,7 @@
 #if defined(__SSE2__) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2) || (defined(_M_X64) && !defined(_M_ARM64EC))
 	#include <immintrin.h>
 	#define CCM_TEST_ROOT_TRAPS 1
-#elif defined(__linux__) && defined(__aarch64__) && (defined(__GNUC__) || defined(__clang__))
+#elif defined(__linux__) && defined(__aarch64__) && defined(CCM_INLINE_ASM)
 	#define CCM_TEST_ROOT_FZ 1
 #endif
 
@@ -33,13 +34,13 @@ namespace
 	std::uint64_t read_control()
 	{
 		std::uint64_t word;
-		__asm__ volatile("mrs %0, fpcr" : "=r"(word));
+		CCM_INLINE_ASM("mrs %0, fpcr" : "=r"(word));
 		return word;
 	}
 
 	void write_control(std::uint64_t word)
 	{
-		__asm__ volatile("msr fpcr, %0" : : "r"(word) : "memory");
+		CCM_INLINE_ASM("msr fpcr, %0" : : "r"(word) : "memory");
 	}
 #endif
 	using namespace ccm::test::oracle;
@@ -65,10 +66,17 @@ namespace
 		const auto result = _mm_getcsr();
 		_mm_setcsr(saved);
 		if (result != control || !std::signbit(x[1]) || !std::isnan(x[64]))
+		{
 			return false;
+		}
+
 		for (std::size_t k = 0; k < x.size(); ++k)
+		{
 			if (k != 1 && k != 64 && x[k] != T(4))
+			{
 				return false;
+			}
+		}
 #endif
 		return true;
 	}
@@ -90,10 +98,14 @@ namespace
 		alignas(32) std::array<T, capacity + 16> input{}, output{};
 		std::size_t total = 0, wrong = 0;
 		independent::packed_roots<T>(nullptr, nullptr, 0);
+
 		for (int mode : {FE_TONEAREST, FE_UPWARD, FE_TOWARDZERO, FE_DOWNWARD})
 		{
 			if (std::fesetround(mode) != 0)
+			{
 				return false;
+			}
+
 			const auto rnd	 = fe_to_mpfr_rounding(mode);
 			const auto check = [&](std::size_t n, std::size_t offset, int preset, [[maybe_unused]] unsigned control = 0)
 			{
@@ -102,6 +114,7 @@ namespace
 				T * src = input.data() + offset;
 				std::memcpy(src, words.data(), n * sizeof(T));
 				bool domain = false, invalid = false, inexact = false;
+
 				for (std::size_t j = 0; j < n; ++j)
 				{
 					const U w = words[j], a = w & ~sign;
@@ -127,24 +140,33 @@ namespace
 						std::memcpy(&expected[j], &r, sizeof(r));
 					}
 				}
+
 				for (bool inplace : {false, true})
 				{
 					auto & buffer = inplace ? input : output;
 					T * dst		  = buffer.data() + (inplace ? offset : 9 - offset);
 					std::feclearexcept(FE_ALL_EXCEPT);
 					if (preset)
+					{
 						std::feraiseexcept(preset);
+					}
+
 					const int before = std::fetestexcept(flags);
 					errno			 = EILSEQ;
+
 					// Only the consumer runs with DAZ and FTZ. MPFR needs gradual underflow.
 #if defined(CCM_TEST_ROOT_TRAPS)
 					const auto saved = _mm_getcsr();
 					if (control)
+					{
 						_mm_setcsr(saved | control);
+					}
 #elif defined(CCM_TEST_ROOT_FZ)
 					const auto saved = read_control();
 					if (control)
+					{
 						write_control(saved | control);
+					}
 #endif
 					independent::packed_roots(dst, src, n);
 					const int error	 = errno;
@@ -152,23 +174,35 @@ namespace
 #ifdef CCM_TEST_ROOT_TRAPS
 					const auto changed = (_mm_getcsr() ^ (saved | control)) & ~static_cast<unsigned>(_MM_EXCEPT_MASK);
 					if (control)
+					{
 						_mm_setcsr(saved);
+					}
+
 					if (changed)
+					{
 						++wrong;
+					}
 #elif defined(CCM_TEST_ROOT_FZ)
 					const auto changed = read_control() ^ (saved | control);
 					if (control)
+					{
 						write_control(saved);
+					}
+
 					if (changed)
+					{
 						++wrong;
+					}
 #endif
 					const int want = before | ((exceptions && invalid) ? FE_INVALID : 0) | ((exceptions && inexact) ? FE_INEXACT : 0);
+
 					// Hardware sqrt can set FE_INEXACT even with explicit reporting disabled.
 					const int allowed = want | (inexact ? FE_INEXACT : 0);
 					if ((raised & want) != want || (raised & ~allowed) || error != (errors && domain ? EDOM : EILSEQ) || std::fegetround() != mode ||
 						dst[-1] != T(-37) || dst[n] != T(-37) || (!inplace && std::memcmp(src, words.data(), sizeof(T) * n)))
 					{
 						if (++wrong <= 6)
+						{
 							std::fprintf(stderr,
 										 "p%d mode%x n%zu offset%zu inplace%d flags%x/%x errno%d domain%d\n",
 										 L::digits,
@@ -180,7 +214,9 @@ namespace
 										 want,
 										 error,
 										 int(domain));
+						}
 					}
+
 					for (std::size_t j = 0; j < n; ++j)
 					{
 						U got{};
@@ -188,6 +224,7 @@ namespace
 						if (got != expected[j])
 						{
 							if (++wrong <= 6)
+							{
 								std::fprintf(stderr,
 											 "p%d mode%x n%zu lane%zu input%llx got%llx expected%llx\n",
 											 L::digits,
@@ -197,8 +234,10 @@ namespace
 											 static_cast<unsigned long long>(words[j]),
 											 static_cast<unsigned long long>(got),
 											 static_cast<unsigned long long>(expected[j]));
+							}
 						}
 					}
+
 					total += n;
 				}
 			};
@@ -221,11 +260,16 @@ namespace
 									one - 1,
 									one + 1};
 			words.fill(one);
+
 			for (std::size_t n = 0; n <= 65; ++n)
 			{
 				if (n > 25 && (n < 31 || (n > 33 && n < 63)))
+				{
 					continue;
+				}
+
 				check(n, 1 + n % 8, FE_DIVBYZERO);
+
 				for (std::size_t j = 0; j < n; ++j)
 				{
 					for (const auto w : single)
@@ -233,23 +277,34 @@ namespace
 						words[j] = w;
 						check(n, 1 + j % 8, (j % 2) ? FE_DIVBYZERO : 0);
 					}
+
 					words[j] = one;
 				}
 			}
+
 			for (std::size_t block = 0; block < 144; ++block)
 			{
 				for (auto & w : words)
 				{
 					w = U(rng());
 					if (block < 40)
+					{
 						w &= ~sign;
+					}
 					else if (block < 64)
+					{
 						w &= 2 * quiet - 1;
+					}
 					else if (block < 96)
+					{
 						w = (w & (2 * quiet - 1)) | one;
+					}
 					else if (block < 112)
+					{
 						w = (w & (2 * quiet - 1)) | (inf - 2 * quiet);
+					}
 				}
+
 				check(capacity - block % 9, 1 + block % 8, block % 3 ? 0 : FE_INEXACT);
 			}
 #if defined(CCM_TEST_ROOT_TRAPS) && (defined(_M_X64) || defined(__x86_64__))
@@ -259,29 +314,43 @@ namespace
 			if (state[28] & 0x40)
 			{
 				for (auto & w : words)
+				{
 					w = U(rng()) & (quiet * 2 - 1);
+				}
+
 				for (auto mask : {0x40u, 0x8040u})
 				{
 					check(133, 2, FE_DIVBYZERO, mask);
 					check(63, 5, 0, mask);
 					check(1, 1, 0, mask);
 				}
+
 				for (std::size_t j = 0; j < sizeof(single) / sizeof(*single); ++j)
+				{
 					words[j * 7] = single[j];
-				check(129, 3, 0, 0x8040u);
+				}
+
+				check(129, 3, 0, 0x8040u); // DAZ and FTZ enabled.
 			}
 #elif defined(CCM_TEST_ROOT_FZ)
 			constexpr unsigned flush = 1U << 24;
+
 			for (auto & w : words)
+			{
 				w = U(rng()) & (quiet * 2 - 1);
+			}
 			check(133, 2, FE_DIVBYZERO, flush);
 			check(63, 5, 0, flush);
 			check(1, 1, 0, flush);
+
 			for (std::size_t j = 0; j < sizeof(single) / sizeof(*single); ++j)
+			{
 				words[j * 7] = single[j];
+			}
 			check(129, 3, 0, flush);
 #endif
 		}
+
 		std::printf("packed sqrt p%d evaluations=%zu wrong=%zu\n", L::digits, total, wrong);
 		return std::fesetround(FE_TONEAREST) == 0 && wrong == 0 && trap_masks<T>();
 	}

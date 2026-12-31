@@ -9,6 +9,10 @@
 
 /**
  * \fn T ccm::log2(T num)
+ * \tparam T Floating-point type of the argument and result.
+ * \param num Argument of the logarithm.
+ * \return The base-2 logarithm of num. Negative arguments give NaN and either signed zero gives negative infinity.
+ *
  * For a power of two the mathematical result is an integer. To extract just the integer exponent of a floating-point value, use ccm::ilogb. Rounding a logarithm near a power of two can change its integer part.
  *
  * \anchor ccm_log2_special_values
@@ -37,17 +41,27 @@
 
 /**
  * \fn double ccm::log2(Integer num)
+ * \tparam Integer Integer type of the argument.
+ * \param num Integer argument of the logarithm.
+ * \return The base-2 logarithm of num as a double.
+ *
  * The integer is converted to double before evaluation. Large integers can lose precision in the conversion.
  * \see \ref ccm_log2_special_values "Special values and errors".
  */
 
 /**
  * \fn float ccm::log2f(float num)
+ * \param num Argument of the logarithm.
+ * \return The base-2 logarithm of num as a float.
+ *
  * \see \ref ccm_log2_special_values "Special values and errors".
  */
 
 /**
  * \fn long double ccm::log2l(long double num)
+ * \param num Argument of the logarithm.
+ * \return The base-2 logarithm of num as a long double.
+ *
  * For extended formats the kernel normalizes the original significand and exponent, including subnormal inputs.
  * \see \ref ccm_log2_special_values "Special values and errors".
  */

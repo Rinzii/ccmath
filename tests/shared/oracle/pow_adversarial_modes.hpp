@@ -57,6 +57,7 @@ namespace ccm::test::oracle::adversarial
 		for (int exp2 : {-10, -1, 0, 1, 10, 20})
 		{
 			const T base = std::ldexp(static_cast<T>(1), exp2);
+
 			for (T exponent : {static_cast<T>(-2), static_cast<T>(0.5), static_cast<T>(2), static_cast<T>(3)})
 			{
 				cases.push_back({base, exponent, "near-power-of-two"});
@@ -134,6 +135,7 @@ namespace ccm::test::oracle::adversarial
 		std::mt19937_64 rng(seed);
 		std::uniform_real_distribution<double> target_log2(std::numeric_limits<T>::min_exponent - std::numeric_limits<T>::digits,
 														   std::numeric_limits<T>::min_exponent - 2);
+
 		for (std::size_t i = 0; i < count; ++i)
 		{
 			const T base	 = static_cast<T>(0.5) + static_cast<T>(rng() % 1000) / static_cast<T>(10000);
@@ -158,6 +160,7 @@ namespace ccm::test::oracle::adversarial
 	inline void add_field_mutation(std::string_view mode, std::uint64_t seed, std::size_t count, std::vector<pow_case<T>> & cases)
 	{
 		std::mt19937_64 rng(seed);
+
 		for (std::size_t i = 0; i < count; ++i)
 		{
 			if constexpr (std::is_same_v<T, float>)
@@ -172,6 +175,7 @@ namespace ccm::test::oracle::adversarial
 				{
 					base_bits ^= static_cast<std::uint32_t>(1u << (rng() % 23));
 				}
+
 				cases.push_back({ccm::_internal::support::bit_cast<T>(base_bits), ccm::_internal::support::bit_cast<T>(exp_bits), std::string(mode)});
 			}
 			else
@@ -186,6 +190,7 @@ namespace ccm::test::oracle::adversarial
 				{
 					base_bits ^= (1ull << (rng() % 52));
 				}
+
 				cases.push_back({ccm::_internal::support::bit_cast<T>(base_bits), ccm::_internal::support::bit_cast<T>(exp_bits), std::string(mode)});
 			}
 		}
@@ -249,6 +254,7 @@ namespace ccm::test::oracle::adversarial
 				cases.push_back({base, std::nextafter(exponent, std::numeric_limits<T>::infinity()), "nextafter walk on exponent upward"});
 				cases.push_back({base, std::nextafter(exponent, -std::numeric_limits<T>::infinity()), "nextafter walk on exponent downward"});
 			}
+
 			return cases;
 		}
 

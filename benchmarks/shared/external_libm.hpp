@@ -8,9 +8,13 @@
 	#include <link.h>
 #endif
 
-#if defined(CCM_BENCH_OPENLIBM_PATH) || defined(CCM_BENCH_AOCL_PATH) || defined(CCM_BENCH_INTEL_LIBM_PATH) || defined(CCM_BENCH_MUSL_PATH) ||                  \
-	defined(CCM_BENCH_LLVM_LIBC_PATH) || defined(CCM_BENCH_CORE_MATH_PATH) || defined(CCM_BENCH_USE_GLIBC_LIBM) || defined(CCM_BENCH_ARM_LIBM_PATH)
+#if defined(CCM_BENCH_OPENLIBM_PATH) || defined(CCM_BENCH_AOCL_PATH) || defined(CCM_BENCH_INTEL_LIBM_PATH) || defined(CCM_BENCH_MUSL_PATH)
 	#define CCM_BENCH_EXTERNAL_LIBM_LOADING
+#elif defined(CCM_BENCH_LLVM_LIBC_PATH) || defined(CCM_BENCH_CORE_MATH_PATH) || defined(CCM_BENCH_USE_GLIBC_LIBM) || defined(CCM_BENCH_ARM_LIBM_PATH)
+	#define CCM_BENCH_EXTERNAL_LIBM_LOADING
+#endif
+
+#ifdef CCM_BENCH_EXTERNAL_LIBM_LOADING
 	#include <dlfcn.h>
 	#include <sys/stat.h>
 #endif

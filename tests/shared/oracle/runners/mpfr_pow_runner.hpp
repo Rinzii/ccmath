@@ -55,7 +55,7 @@ namespace ccm::test::oracle::pow_mpfr
 
 					for (auto const & test_case : cases)
 					{
-						(void)evaluate_case(
+						evaluate_case( // NOLINT(bugprone-unused-return-value)
 							test_case,
 							traits<T>::function_name,
 							pow_path::path_name(path),
@@ -164,15 +164,7 @@ namespace ccm::test::oracle::pow_mpfr
 			}
 		}
 
-		print_hard_failures(events);
-		if (output_path.has_value())
-		{
-			write_failure_json(*output_path, events);
-			std::cout << "oracle event log: " << *output_path << " events=" << events.size()
-					  << " hard_failures=" << (has_hard_oracle_failure(events) ? "yes" : "no") << '\n';
-		}
-
-		return has_hard_oracle_failure(events) ? 1 : 0;
+		return report_pow_failures(events, output_path);
 	}
 
 } // namespace ccm::test::oracle::pow_mpfr

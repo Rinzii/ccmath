@@ -48,10 +48,13 @@ def library_label(run, key):
 def text(pdf, x, y, value, size=9, color=INK, bold=False, *, right=False, width=None):
     font = "Bold" if bold else "Regular"
     value = str(value)
+
     if width:
         measured = pdfmetrics.stringWidth(value, font, size)
+
         if measured > width:
             size = max(6, size * width / measured)
+
             if pdfmetrics.stringWidth(value, font, size) > width + 0.1:
                 while value and pdfmetrics.stringWidth(value + "…", font, size) > width:
                     value = value[:-1]
@@ -79,12 +82,14 @@ def page(pdf, title, caption, run=None, *, bookmark=True, level=None, comparison
     number = pdf.getPageNumber()
     target = f"p{number}"
     pdf.bookmarkPage(target)
+
     if bookmark:
         depth = int(run is not None and title != run["name"]) if level is None else level
         pdf.addOutlineEntry(title, target, level=depth, closed=depth > 0)
 
     fill(pdf, LEFT, 25, 11, 11, TEAL)
     text(pdf, LEFT + 18, 34, "CCMath   /   BENCHMARKS", 9, INK, True)
+
     if run and title != run["name"]:
         text(pdf, RIGHT, 34, run["name"], 9, MUTED, right=True)
 
@@ -99,6 +104,7 @@ def page(pdf, title, caption, run=None, *, bookmark=True, level=None, comparison
 
     text(pdf, LEFT, 73, title, 23, INK, True, width=RIGHT - LEFT - (192 if metric else 0))
     text(pdf, LEFT, 94, caption, 9, MUTED, width=RIGHT - LEFT - (346 if comparisons else 0))
+
     if comparisons:
         for x, direction in ((RIGHT - 338, "faster"), (RIGHT - 284, "slower")):
             fill(pdf, x, 83, 50, 15, TINTS[direction])
@@ -107,6 +113,7 @@ def page(pdf, title, caption, run=None, *, bookmark=True, level=None, comparison
         text(pdf, RIGHT, 94, "vs CCMath. Color when the 95% CI excludes 0%.", 8.6, MUTED, right=True, width=228)
 
     line(pdf, LEFT, 565, RIGHT, 565)
+
     if number > 1:
         text(pdf, LEFT, 585, "Contents", 8, BLUE, True)
         pdf.linkRect("", "p1", (LEFT, 22, LEFT + 56, 39), relative=0, thickness=0)
@@ -139,6 +146,7 @@ def ulps(x):
         return ABSENT
 
     value = distance_label(x)
+
     return Highlight(value, "warning") if x > 1 else value
 
 
@@ -155,6 +163,7 @@ def cover(pdf, runs):
     meta = runs[0]["manifest"]
     revision = meta["commit"][:12] + (" + local changes" if meta["dirty"] else "")
     page(pdf, "Runtime and numerical accuracy", f"{meta['started'][:10]} UTC   /   Revision {revision}   /   Suite v{meta['version']}")
+
     for index, (label, count) in enumerate((("Configurations", len(runs)), ("Timed cases", sum(r["rows"] for r in runs)),
                                             ("Paired blocks per case", ", ".join(sorted({str(r["manifest"]["configuration"]["blocks"]) for r in runs}))))):
         x = LEFT + index * 266
@@ -176,9 +185,11 @@ def cover(pdf, runs):
 
     y = 262 + 28 * len(runs)
     charts = {key: number for run in reversed(runs) for key, number in run.get("library_pages", {}).items()}
+
     if charts:
         text(pdf, LEFT, y - 23, "Math libraries", 9, INK, True)
         x = LEFT + 87
+
         for key in MATH_LIBRARIES:
             if key not in charts:
                 continue
@@ -189,6 +200,7 @@ def cover(pdf, runs):
             x += 27 + width
 
     text(pdf, LEFT, y, "Reading the tables", 14, INK, True)
+
     for index, statement in enumerate((
             "Batch time measures independent calls. Latency includes the dependent load between calls.",
             "Direct calls use CCMath default as the baseline. Native libraries use CCMath via the same function pointer loop.",
@@ -201,12 +213,14 @@ def cover(pdf, runs):
         text(pdf, LEFT, 422, "Sections", 13, INK, True)
         sections = runs[0].get("sections", {})
         spacing = min(27, 78 / max(1, (len(sections) - 1) // 4))
+
         for index, (title, number) in enumerate(sections.items()):
             x = LEFT + 198 * (index % 4)
             y = 446 + spacing * (index // 4)
             link(pdf, x, y, f"{title}    {number}", f"p{number}", 175, 10)
 
     link(pdf, LEFT, 551, "Methods and limits", "p2", 120, 10)
+
     if len(runs) > 1 and any(r["history"][-1]["series"] for r in runs):
         link(pdf, LEFT + 152, 551, "Compare platforms", "p3", 126, 10)
 
@@ -231,6 +245,7 @@ def methods(pdf):
         ("Reproduction", "Run archives contain seeds, corpus hashes, kernel sources, build commands, disassembly, raw timings and output checks.",
          "History compares matching CPUs, operating systems, compilers, runtimes, flags, settings and input sets."),
     ]
+
     for index, (title, first, second) in enumerate(entries):
         y = 127 + index * 61
         text(pdf, LEFT, y, title, 10.8, BLUE, True)
@@ -243,6 +258,7 @@ def methods(pdf):
 def bar(pdf, key, x, top, width, height):
     color, _, pattern = PALETTE[key]
     fill(pdf, x, top, width, height, color)
+
     if pattern == "solid" or width < 1 or height < 1:
         return
 
@@ -251,6 +267,7 @@ def bar(pdf, key, x, top, width, height):
     clip.rect(x, HEIGHT - top - height, width, height)
     pdf.clipPath(clip, stroke=0, fill=0)
     pdf.setFillColor("white")
+
     for i in range(2, int(width) + 6, 5):
         if pattern in ("vertical", "grid"):
             line(pdf, x + i, top, x + i, top + height, "white", 0.8)
@@ -282,6 +299,7 @@ def function_index(pdf, run, families):
     widths = [max(pdfmetrics.stringWidth(label, "Bold", 1) for label, _ in sections[i::columns]) for i in range(columns)]
     size = min(9, (RIGHT - LEFT - 8 * columns) / sum(widths))
     gap = (RIGHT - LEFT - size * sum(widths)) / columns
+
     for i, (label, target) in enumerate(sections):
         if i % columns == 0:
             position = LEFT
@@ -291,12 +309,14 @@ def function_index(pdf, run, families):
         position += width + gap
 
     y = 140 if len(sections) <= columns else 157
+
     for family, names in families.items():
         if not names:
             continue
 
         line(pdf, LEFT, y - 4, RIGHT, y - 4)
         link(pdf, LEFT, y + 10, FAMILIES[family], f"p{run['family_pages'].get(family, 1)}", 167, 9.4)
+
         for i, name in enumerate(names):
             x = LEFT + 180 + i % 4 * 154
             baseline = y + 10 + i // 4 * 17
@@ -312,6 +332,7 @@ def function_index(pdf, run, families):
 
 def row_lines(row):
     lines = 1
+
     for cell in row:
         if isinstance(cell, list):
             lines = max(lines, len(cell))
@@ -327,8 +348,10 @@ def chunks(rows, limit, group, *, split_overloads=False):
     sections = [(None, [row]) for row in rows] if not group else [(key, list(items)) for key, items in groupby(rows, group)]
     current = []
     used = 0
+
     for key, items in sections:
         lines = sum(map(row_lines, items))
+
         if lines > limit and split_overloads:
             if current:
                 yield current
@@ -356,15 +379,18 @@ def chunks(rows, limit, group, *, split_overloads=False):
 def number_cell(pdf, x, y, width, height, cell):
     color = INK
     bold = False
+
     if isinstance(cell, Highlight):
         color = INKS.get(cell.tone, MUTED)
         bold = bool(cell.tone) and cell.mark
+
         if bold:
             fill(pdf, x + 1, y - 2.8 - height / 2 + 1, width - 2, height - 2, TINTS[cell.tone])
 
         if cell.delta:
             text(pdf, x + width - 4, y - 5.2, cell.value, 8.4, INK, right=True, width=width - 8)
             text(pdf, x + width - 4, y + 5.2, cell.delta, 8, color, bold, right=True, width=width - 8)
+
             return
 
         if cell.destination:
@@ -378,6 +404,7 @@ def number_cell(pdf, x, y, width, height, cell):
 
 def wrap_cell(cell, width):
     lines = []
+
     for part in simpleSplit(cell, "Regular", 8.4, width):
         if pdfmetrics.stringWidth(part, "Regular", 8.4) <= width:
             lines.append(part)
@@ -390,15 +417,18 @@ def wrap_cell(cell, width):
 def table(pdf, run, title, caption, headers, widths, rows, *, labels=1, note="", limit=27, group=None, level=None,
           library=None, index=False, related=None, destinations=None, comparisons=False, wrap=(), metric=None):
     scale = (RIGHT - LEFT) / sum(widths)
+
     if wrap:
         rows = [[wrap_cell(cell, widths[j] * scale - 9) if j in wrap else cell
                  for j, cell in enumerate(row)] for row in rows]
 
     paired = {i for row in rows for i, cell in enumerate(row) if isinstance(cell, tuple)}
     sections = list(chunks(rows, 32 if paired else limit, group, split_overloads=bool(wrap)))
+
     for number, chunk in enumerate(sections):
         heading = title + (f"    {number + 1}/{len(sections)}" if len(sections) > 1 else "")
         page(pdf, heading, caption, run, bookmark=number == 0, level=level, comparisons=comparisons, metric=metric)
+
         if related:
             runtime = run["manifest"]["runtime_library"]
             link(pdf, LEFT + 170, 34, f"{runtime}   /   C++ calls    {related}", f"p{related}", 292)
@@ -408,11 +438,13 @@ def table(pdf, run, title, caption, headers, widths, rows, *, labels=1, note="",
         line_height = min(13.5 if lines > len(chunk) else 24, (540 - top) / lines)
         fill(pdf, LEFT, 111, RIGHT - LEFT, top - 112, INK)
         previous = None
+
         for i, cells in enumerate([headers, *chunk]):
             if i == 0:
                 y = 131 if paired else 125
             else:
                 height = line_height * row_lines(cells)
+
                 if i % 2 == 1:
                     fill(pdf, LEFT, top, RIGHT - LEFT, height, "#F0F5FA")
 
@@ -427,12 +459,14 @@ def table(pdf, run, title, caption, headers, widths, rows, *, labels=1, note="",
                 top += height
 
             x = LEFT
+
             for j, (cell, weight) in enumerate(zip(cells, widths, strict=True)):
                 width = weight * scale
                 right = j >= labels
                 emphasis = j == 0 or cell in (DEFAULT, POINTER)
                 color = "white" if i == 0 else BLUE if emphasis else INK
                 inset = 5
+
                 if i and j == library:
                     bar(pdf, cell, x + 4, y - 7, 9, 9)
                     cell = library_label(run, cell)
@@ -450,6 +484,7 @@ def table(pdf, run, title, caption, headers, widths, rows, *, labels=1, note="",
                     target = run["pages"].setdefault(cell, pdf.getPageNumber())
                     text(pdf, x + inset, y, cell, 8.4, BLUE, True, width=width - inset - 29)
                     text(pdf, x + width - 5, y, target, 8, MUTED, right=True)
+
                     if target != pdf.getPageNumber():
                         pdf.linkRect("", f"p{target}", (x, HEIGHT - top, x + width, HEIGHT - top + height), relative=0, thickness=0)
                 elif isinstance(cell, list):
@@ -469,6 +504,7 @@ def table(pdf, run, title, caption, headers, widths, rows, *, labels=1, note="",
                 x += width
 
         footer = note(chunk) if callable(note) else note
+
         if footer:
             text(pdf, LEFT, 554, footer, 8, MUTED, width=RIGHT - LEFT)
 
@@ -484,11 +520,13 @@ def machine(pdf, run, index):
     controls = f"CPU {cpu}" if cpu is not None else "No affinity lock"
     controls += f", core reservation {host['core_reservation']}, governor {host['frequency_governor'] or 'unreported'}"
     system = f"{host['system']} {host.get('os_version') or host['kernel']}, {host['machine']}, {host['logical_cpus']} logical CPUs"
+
     if "workers" in meta:
         workers = [worker_summary(worker) for worker in meta["workers"]]
         pinned = sum(worker["core"] is not None for worker in workers)
         busy = sum(worker["quiet"] is False for worker in workers)
         controls = f"{pinned} of {len(workers)} pinned. Physical core reservation unverified."
+
         if busy:
             controls += f" {busy} above 5% load at start."
 
@@ -499,11 +537,13 @@ def machine(pdf, run, index):
     precision = "same precision as double" if ld == 53 else "extended precision"
     timing = run["timing"]
     duration = f"{config['blocks']} blocks, {config['warmup'] * 1000:g} ms warmup and {config['seconds'] * 1000:g} ms minimum per block"
+
     if timing.get("rejected_blocks"):
         duration += f". Reran {timing['rejected_blocks']} interrupted paired block{'s' if timing['rejected_blocks'] != 1 else ''} across this build."
 
     gaps = (f"Wall time exceeded CPU time by over 10% in {timing['over_10_percent']:,} of {timing['observations']:,} samples. "
             f"Largest gap {fmt(1000 * timing['max_gap_seconds'])} ms.")
+
     if "cpu_step_ms" in timing:
         gaps += f" CPU totals in {timing['cpu_step_ms']:g} ms steps can exaggerate gaps."
 
@@ -519,6 +559,7 @@ def machine(pdf, run, index):
         ("Counters", counters),
         ("Corpus SHA-256", meta["corpus_sha256"]),
     ]
+
     for i, (label, value) in enumerate(rows):
         y = 129 + i * 20
         text(pdf, LEFT, y, label, 9, MUTED, True)
@@ -527,6 +568,7 @@ def machine(pdf, run, index):
     line(pdf, LEFT, 327, RIGHT, 327)
     text(pdf, LEFT, 352, "Linked executables", 13, INK, True)
     text(pdf, LEFT, 371, "Sizes include the harness and any libraries built into the default executable.", 9, MUTED)
+
     for i, (key, build) in enumerate(run["binaries"].items()):
         y = 395 + i * 20
         label = library_label(run, key) if key == "platform" else PROVIDERS[key]
@@ -537,10 +579,12 @@ def machine(pdf, run, index):
 
     controls = [f"{TYPES[typ]}  {fmt(providers[DEFAULT]['latency']['ns'][0])} ns"
                 for (typ, _, _), providers in run["groups"].items() if providers[DEFAULT]["throughput"]["family"] == "control"]
+
     if controls:
         text(pdf, LEFT, 519, "Identity chain (not subtracted)     " + "     /     ".join(controls), 9, MUTED)
 
     text(pdf, LEFT, 540, f"{run['rows']:,} timed cases", 9, MUTED)
+
     if "workers" in meta:
         link(pdf, RIGHT - 170, 540, "Runner assignments", f"p{pdf.getPageNumber() + 1}", 170)
 
@@ -549,16 +593,19 @@ def machine(pdf, run, index):
 
 def runner_table(pdf, run):
     meta = run["manifest"]
+
     if "workers" not in meta:
         return
 
     run["sections"]["Runners"] = pdf.getPageNumber()
     rows = []
+
     for worker in map(worker_summary, meta["workers"]):
         number = worker["number"]
         functions = sorted(symbol.removeprefix("ccm::") for symbol, shard in meta["placement"].items() if shard == number)
         settings = [worker["cpu"], ", ".join(v for v in (worker["priority"], worker["power"]) if v)]
         load = f"{worker['load']:.1f}%" if worker["load"] is not None else "–"
+
         if worker["quiet"] is False:
             load += " !"
 
@@ -568,6 +615,7 @@ def runner_table(pdf, run):
                      str(worker["core"]) if worker["core"] is not None else "–", load, f"{delayed:.1%}", f"{worker['cases']:,}"])
 
     note = "CPU is the pinned logical processor. ! marks load above 5%. Wall gap counts samples with elapsed time over 110% of CPU time."
+
     if "cpu_step_ms" in run["timing"]:
         note += " A coarse CPU timer can inflate this count."
 
@@ -580,12 +628,14 @@ def vertical_scale(pdf, left, right, bottom, height, highest):
     ticks = scale_ticks(highest)
     labels = [f"{tick:g}" for tick in ticks]
     axis = left + max(22, 5 + max(pdfmetrics.stringWidth(label, "Regular", 7.5) for label in labels))
+
     for i, label in enumerate(labels):
         y = bottom - height * i / (len(labels) - 1)
         text(pdf, axis - 4, y + 2.5, label, 7.5, MUTED, right=True)
         line(pdf, axis - 2, y, right, y, LINE if i else MUTED)
 
     line(pdf, axis, bottom - height, axis, bottom, LINE)
+
     return axis, ticks[-1]
 
 
@@ -595,17 +645,20 @@ def chart_panels(rows):
     libraries = [key for key in MATH_LIBRARIES if key in available]
     yield "Direct calls" if libraries else "", builds
     width = 6 if len(libraries) <= 6 else math.ceil(len(libraries) / 2)
+
     for offset in range(0, len(libraries), width):
         yield "Math libraries" if not offset else "More libraries", [POINTER, *libraries[offset:offset + width]]
 
 
 def paired_chart(pdf, run):
     grouped = {typ: {} for typ in ("f64", "f32", "ld")}
+
     for typ, name, profile, providers in display_rows(run):
         if name in FEATURED and profile == "ordinary" and typ in grouped:
             grouped[typ][name] = providers
 
     panels = []
+
     for typ, rows in grouped.items():
         if not rows or (typ == "ld" and run["manifest"]["long_double"]["mant_dig"] == 53):
             continue
@@ -614,8 +667,10 @@ def paired_chart(pdf, run):
             panels.append((TYPES[typ] + ("   /   " + title if title else ""), rows, providers))
 
     charts = run["library_pages"] = {}
+
     for mode, label in zip(MODES, ("Batch throughput", "Dependency-chain latency")):
         first = pdf.getPageNumber()
+
         for index, (panel, rows, providers) in enumerate(panels):
             for key in providers:
                 if key in MATH_LIBRARIES:
@@ -624,10 +679,12 @@ def paired_chart(pdf, run):
             run["sections"][mode.title()] = first
             page(pdf, f"{label}   /   {panel}", "Common inputs. Whiskers show 95% intervals.", run, comparisons=True)
             chart_grid(pdf, run, rows, providers, mode)
+
             for i, (name, _, _) in enumerate(panels):
                 width = (RIGHT - LEFT) / len(panels)
                 x = LEFT + width * i
                 short = name.replace("Direct calls", "API").replace("Math libraries", "libm").replace("More libraries", "libm 2")
+
                 if index == i:
                     text(pdf, x, 552, short, 8.4, INK, True, width=width - 6)
                 else:
@@ -640,6 +697,7 @@ def chart_grid(pdf, run, rows, providers, mode):
     names = [name for name in FEATURED if name in rows and any(key in rows[name] for key in providers[1:] or providers)]
     standard = standard_label(run["manifest"].get("standard_library"))
     columns = math.ceil(len(providers) / 2) if len(providers) > 4 else len(providers)
+
     for i, key in enumerate(providers):
         spacing = (RIGHT - LEFT) / columns
         x, y = LEFT + spacing * (i % columns), 109 + 18 * (i // columns)
@@ -648,6 +706,7 @@ def chart_grid(pdf, run, rows, providers, mode):
 
     cols = min(6, len(names))
     slot = (RIGHT - LEFT + 12) / cols
+
     for i, name in enumerate(names):
         highest = max(max(rows[name][key][mode]["ns"]) for key in providers if key in rows[name])
         left = LEFT + (i % cols) * slot
@@ -660,6 +719,7 @@ def chart_grid(pdf, run, rows, providers, mode):
         step = min(20, (right - axis - 4) / len(providers))
         pdf.linkRect("", f"p{run['pages'].get(name, 1)}", (left, HEIGHT - bottom, right, HEIGHT - bottom + 98),
                      relative=0, thickness=0)
+
         for j, key in enumerate(providers):
             if key not in rows[name]:
                 continue
@@ -669,27 +729,32 @@ def chart_grid(pdf, run, rows, providers, mode):
             bar(pdf, key, x, bottom - value, step - 2, value)
             mid = x + (step - 2) / 2
             line(pdf, mid, bottom - low, mid, bottom - high, INK, 0.9)
+
             for limit in (low, high):
                 line(pdf, mid - 1.8, bottom - limit, mid + 1.8, bottom - limit, INK, 0.8)
 
     gap = (RIGHT - LEFT - 110) / len(names)
     fill(pdf, LEFT, 368, RIGHT - LEFT, 17, "#EEF4FA")
     text(pdf, LEFT + 3, 380, "ns/call and speed", 8.2, MUTED, True)
+
     for i, name in enumerate(names):
         text(pdf, LEFT + 106 + gap * (i + 1), 380, name, 8.2, MUTED, True, right=True)
 
     warnings = False
     row_height = min(27, 132 / max(1, len(providers) - 1))
+
     for j, key in enumerate(providers):
         y = 397 if j == 0 else 405 + (j - .5) * row_height
         bar(pdf, key, LEFT, y - 8, 9, 9)
         text(pdf, LEFT + 14, y, library_label(run, key), 8.4, bold=True, width=94)
+
         for i, name in enumerate(names):
             benchmark = rows[name].get(key, {}).get(mode)
             x = LEFT + 110 + gap * i
             alert = benchmark and benchmark["accuracy"] and benchmark["accuracy"]["class"] in WARNINGS
             inset = 9 if alert else 0
             number_cell(pdf, x + inset, y, gap - inset, row_height, reading(benchmark))
+
             if alert:
                 warnings = True
                 text(pdf, x + 3, y, "!", 10, INKS["warning"], True)
@@ -705,6 +770,7 @@ def ratio_ticks(intervals):
     low = min(1, *(triple[1] for triple in intervals))
     high = max(1, *(triple[2] for triple in intervals))
     extent = max(1 / low, high)
+
     for step in (1.1, 1.25, 1.5, 2):
         if extent <= step:
             return (1 / step, 1, step)
@@ -714,6 +780,7 @@ def ratio_ticks(intervals):
     before = 2 if left >= 2 * right else 1
     after = 2 if right >= 2 * left else 1
     power = math.ceil(max(left / before, right / after))
+
     return tuple(2.0 ** (i * power) for i in range(-before, after + 1))
 
 
@@ -735,6 +802,7 @@ def interval_mark(pdf, left, right, y, ticks, key, measurement, field):
     middle, low, high = (ratio_position(x, ticks, left, right) for x in speed)
     color = PALETTE[key][0]
     line(pdf, low, y, high, y, color, 1.25)
+
     for x in (low, high):
         line(pdf, x, y - 2, x, y + 2, color, 0.8)
 
@@ -743,14 +811,17 @@ def interval_mark(pdf, left, right, y, ticks, key, measurement, field):
     pdf.setLineWidth(1.25)
     pdf.circle(middle, HEIGHT - y, 2.5, stroke=1, fill=1)
     direction = speed_direction(speed)
+
     if direction:
         fill(pdf, right + 8, y - 5.7, 47, 11.4, TINTS[direction])
 
     text(pdf, right + 52, y + 2.8, speed_change(speed[0]), 8, INKS.get(direction, MUTED),
          bool(direction), right=True, width=42)
     quality = measurement["accuracy"]
+
     if quality and quality["class"] in WARNINGS:
         text(pdf, left - 12, y + 3, "!", 10, INKS["warning"], True)
+
         return True
 
     return False
@@ -758,6 +829,7 @@ def interval_mark(pdf, left, right, y, ticks, key, measurement, field):
 
 def interval_note(pdf, warnings):
     text(pdf, LEFT, 553, "Log scale with paired 95% intervals. 1× means no change.", 8.2, MUTED)
+
     if warnings:
         text(pdf, RIGHT, 553, "!  Over 1 ULP or a disagreement in the tested sample", 8.3, INKS["warning"], True, right=True)
 
@@ -765,6 +837,7 @@ def interval_note(pdf, warnings):
 def error_counts(rows, key, mode):
     counts = [0] * 5
     pairs = 0
+
     for providers in rows:
         if mode not in providers.get(key, {}):
             continue
@@ -772,14 +845,17 @@ def error_counts(rows, key, mode):
         measurement = providers[key][mode]
         sample = measurement["accuracy"]
         reference = providers[baseline_for(key)][mode]["accuracy"]
+
         if not sample or not reference:
             continue
 
         pairs += 1
+
         if speed_direction(measurement["speedup"]) != "faster":
             continue
 
         peak, base = sample["max_ulp"], reference["max_ulp"]
+
         if "disagreement" in (sample["class"], reference["class"]):
             counts[3] += 1
         elif peak is None or base is None:
@@ -797,12 +873,15 @@ def error_counts(rows, key, mode):
 def speed_accuracy(pdf, run, rows):
     samples = [values for typ, _, profile, values in rows if profile == "ordinary"
                and (typ != "ld" or run["manifest"]["long_double"]["mant_dig"] > 53)]
+
     for mode, title in zip(MODES, ("Batch throughput", "Dependency-chain latency")):
         entries = [(key, *error_counts(samples, key, mode)) for key in PROVIDERS if key != baseline_for(key)]
+
         if not any(pairs for _, pairs, _ in entries):
             continue
 
         categories = [("Lower", "#1757A1"), ("Equal", "#899BAE"), ("Higher", "#B74E09"), ("Mismatch", "#A01659")]
+
         if any(counts[4] for _, _, counts in entries):
             categories.append(("No finite", "#64508A"))
 
@@ -815,6 +894,7 @@ def speed_accuracy(pdf, run, rows):
         text(pdf, left - 14, 129, "Faster / pairs", 8.8, "#FFFFFF", True, right=True)
         text(pdf, left, 129, "Share of faster cases by maximum ULP error", 8.7, "#FFFFFF", True, width=right - left)
         column = (RIGHT - right) / len(categories)
+
         for i, (label, color) in enumerate(categories):
             edge = right + column * (i + 1) - 6
             fill(pdf, edge - pdfmetrics.stringWidth(label, "Bold", 8) - 12, 122, 8, 8, color)
@@ -825,14 +905,17 @@ def speed_accuracy(pdf, run, rows):
             text(pdf, x - 6, 152, f"{25 * step}%", 7.6, MUTED)
 
         top = 156
+
         for reference in (DEFAULT, POINTER):
             panel = [(key, pairs, counts) for key, pairs, counts in entries if pairs and baseline_for(key) == reference]
+
             if not panel:
                 continue
 
             fill(pdf, LEFT, top, RIGHT - LEFT, 19, "#E7EFF6")
             text(pdf, LEFT + 5, top + 13, "Compared with " + PROVIDERS[reference], 8.5, INK, True)
             top += 19
+
             for key, pairs, counts in panel:
                 wins = sum(counts)
                 bar(pdf, key, LEFT + 5, top + 6, 11, 11)
@@ -840,8 +923,10 @@ def speed_accuracy(pdf, run, rows):
                 text(pdf, LEFT + 22, top + 15, label, 8.5, INK, True, width=137)
                 text(pdf, left - 14, top + 15, f"{wins} / {pairs}", 9, right=True)
                 x = left
+
                 for i, (_, color) in enumerate(categories):
                     count = counts[i]
+
                     if count:
                         width = count * (right - left) / wins
                         fill(pdf, x, top + 6, width, 11, color)
@@ -876,12 +961,14 @@ def interval_grid(pdf, run, rows, providers, mode):
     for i, (name, typ, values) in enumerate(rows):
         top = 156 + stride * i
         y = top + stride / 2
+
         if i % 2 == 0:
             fill(pdf, LEFT, top, RIGHT - LEFT, stride, "#F4F7FB")
 
         if not i or name != rows[i - 1][0]:
             link(pdf, LEFT + 4, y + 3, name.replace("_", " "),
                  f"p{run['pages'].get(name, 1)}", start - LEFT - (57 if applications else 8), 8.7)
+
             if applications:
                 line(pdf, LEFT, top, RIGHT, top, "#A6BAD1")
 
@@ -889,6 +976,7 @@ def interval_grid(pdf, run, rows, providers, mode):
             text(pdf, start - 6, y + 3, TYPES[typ], 7.7, MUTED, right=True)
 
     warnings = False
+
     for j, key in enumerate(providers):
         x = start + j * slot
         left, right = x + 16, x + slot - 61
@@ -901,6 +989,7 @@ def interval_grid(pdf, run, rows, providers, mode):
 
         for i, (_, _, values) in enumerate(rows):
             center = 156 + stride * (i + 0.5)
+
             if key not in values:
                 text(pdf, x + slot / 2, center + 3, ABSENT, 8, MUTED)
                 continue
@@ -914,6 +1003,7 @@ def interval_grid(pdf, run, rows, providers, mode):
 def packed_throughput(pdf, run, rows):
     samples = []
     simd = run["manifest"].get("simd")
+
     for typ, name, profile, values in rows:
         if "ccmath_simd" not in values:
             continue
@@ -921,10 +1011,12 @@ def packed_throughput(pdf, run, rows):
         measure = values["ccmath_simd"]["throughput"]
         accuracy = measure["accuracy"]
         quality = accuracy["class"] if accuracy else ABSENT
+
         if quality in WARNINGS:
             quality = Highlight(quality, "warning")
 
         profiles = distribution_labels(name)
+
         if name == "squared_distance":
             profiles.update(ordinary="Independent", structured="Correlated")
 
@@ -947,8 +1039,10 @@ def packed_throughput(pdf, run, rows):
 
 def simd_switch(pdf, run, rows):
     functions = {}
+
     for typ, name, profile, providers in rows:
         disabled = providers.get("ccmath_no_simd")
+
         if not disabled or profile != "ordinary" or "latency" not in disabled:
             continue
 
@@ -959,6 +1053,7 @@ def simd_switch(pdf, run, rows):
     groups.sort(key=lambda row: (list(FAMILIES).index(row[0]), row[1]))
     panels = list(chunks(groups, 20, lambda row: row[0]))
     columns = [(typ, mode) for typ in ("f32", "f64") for mode in MODES]
+
     for index, panel in enumerate(panels):
         run["sections"].setdefault("Runtime SIMD", pdf.getPageNumber())
         title = "Runtime SIMD off" + (f"    {index + 1}/{len(panels)}" if len(panels) > 1 else "")
@@ -971,8 +1066,10 @@ def simd_switch(pdf, run, rows):
         slot = (RIGHT - start) / 4
         height = min(27, 379 / len(panel))
         bottom = 156 + height * len(panel)
+
         for i, (family, name, _) in enumerate(panel):
             y = 156 + height * i
+
             if i % 2 == 0:
                 fill(pdf, LEFT, y, RIGHT - LEFT, height, "#F4F7FB")
 
@@ -982,6 +1079,7 @@ def simd_switch(pdf, run, rows):
             link(pdf, LEFT + 5, y + height / 2 + 3, name, f"p{run['pages'].get(name, 1)}", 84, 8.8)
 
         warnings = False
+
         for j, (typ, mode) in enumerate(columns):
             x = start + j * slot
             left, right = x + 16, x + slot - 61
@@ -990,8 +1088,10 @@ def simd_switch(pdf, run, rows):
             text(pdf, x + 12, 125, f"{TYPES[typ]}   /   {label}", 9, INK, True)
             interval_axis(pdf, left, right, bottom, ticks)
             text(pdf, right + 52, 150, "Speed", 7.7, MUTED, True, right=True)
+
             for i, (_, _, types) in enumerate(panel):
                 center = 156 + height * (i + .5)
+
                 if typ in types:
                     warnings |= interval_mark(pdf, left, right, center, ticks, "ccmath_no_simd", types[typ][mode], "speedup")
                 else:
@@ -1021,10 +1121,13 @@ def interval_pages(pdf, run):
         peers = [key for key in PROVIDERS if key in available and key not in direct and key not in ("ccmath_simd", "ccmath_no_simd")]
         panels = [direct] if direct else []
         panels.extend(peers[i:i + 4] for i in range(0, len(peers), 4))
+
         for mode in (("throughput",) if apps else MODES):
             label = "Batch throughput" if mode == "throughput" else "Dependency-chain latency"
+
             for i, keys in enumerate(panels):
                 selected = [row for row in samples if any(mode in row[2].get(key, {}) for key in keys)]
+
                 if not selected:
                     continue
 
@@ -1037,10 +1140,12 @@ def interval_pages(pdf, run):
 
 def libraries(pdf, run):
     sources = run["libraries"]
+
     if not sources:
         return
 
     run["sections"]["Libraries"] = pdf.getPageNumber()
+
     for key in sources:
         if key in MATH_LIBRARIES:
             run["library_pages"].setdefault(key, pdf.getPageNumber())
@@ -1072,8 +1177,10 @@ def input_sets(pdf, run):
         "other": ("Specialized", "Function-specific double distributions"),
     }
     totals = {}
+
     for entry in run["inputs"].values():
         profile = entry["profile"]
+
         if profile == "ordinary" and entry["case"].startswith("app_"):
             profile = "application"
 
@@ -1096,6 +1203,7 @@ def input_sets(pdf, run):
 
 def draw_counts(run, key, mode):
     faster = slower = opposite = uncertain = 0
+
     for (precision, case, profile), providers in run["groups"].items():
         if profile != "holdout" or mode not in providers.get(key, {}):
             continue
@@ -1103,6 +1211,7 @@ def draw_counts(run, key, mode):
         common = run["groups"][precision, case, "ordinary"][key][mode]
         first = speed_direction(common["speedup"])
         second = speed_direction(providers[key][mode]["speedup"])
+
         if not first or not second:
             uncertain += 1
         elif first != second:
@@ -1117,12 +1226,14 @@ def draw_counts(run, key, mode):
 
 def second_draw(pdf, run):
     rows = []
+
     for key in PROVIDERS:
         if key in (DEFAULT, POINTER):
             continue
 
         for mode, label in zip(MODES, ("Batch", "Latency")):
             counts = draw_counts(run, key, mode)
+
             if sum(counts):
                 baseline = "Pointer" if baseline_for(key) == POINTER else "API"
                 rows.append([key, baseline, label, sum(counts), *counts])
@@ -1139,9 +1250,11 @@ def second_draw(pdf, run):
 
 def accuracy_summary(pdf, run):
     rows = []
+
     for key in PROVIDERS:
         samples = [providers[key]["throughput"]["accuracy"] for providers in run["groups"].values()
                    if key in providers and providers[key]["throughput"]["accuracy"]]
+
         if not samples:
             continue
 
@@ -1166,10 +1279,12 @@ def accuracy_summary(pdf, run):
 
 def path_differences(pdf, run):
     rows = []
+
     for (_, case, profile), providers in sorted(run["groups"].items()):
         for key, modes in providers.items():
             batch = modes["throughput"]
             quality = batch["accuracy"]
+
             if not quality or not quality.get("different_outputs"):
                 continue
 
@@ -1196,6 +1311,7 @@ def comparison(speed):
     bounds = f"[{low}, {high}]"
     label = f"{value}  {bounds}"
     direction = speed_direction(speed)
+
     if len(label) > 26:
         return Highlight(value, direction, delta=bounds)
 
@@ -1208,6 +1324,7 @@ def reading(benchmark, *, rate=False, mark=True):
 
     value = fmt(benchmark["calls_per_second"] / 1e6 if rate else benchmark["ns"][0])
     direction = speed_direction(benchmark["speedup"])
+
     if mark and benchmark.get("variant") not in (DEFAULT, POINTER):
         return Highlight(value, direction, delta=speed_change(benchmark["speedup"][0]))
 
@@ -1218,9 +1335,11 @@ def performance(pdf, run, name, groups):
     rows = []
     focus = {}
     labels = {"ordinary": "", "hard": " hard", "stratified": " range", "transition": " edge", "classes": " classes"}
+
     for typ in ("f64", "f32", "ld"):
         for profile, suffix in labels.items():
             providers = groups.get((typ, profile), {})
+
             for key in PROVIDERS:
                 if key not in providers or key in ("ccmath_simd", "ccmath_no_simd"):
                     continue
@@ -1229,14 +1348,17 @@ def performance(pdf, run, name, groups):
                 latency = providers[key].get("latency")
                 quality = batch["accuracy"]
                 sample = TYPES[typ] + suffix
+
                 if profile in ("hard", "transition"):
                     item = run["inputs"][batch["workload"]]
+
                     if "focus" in item:
                         focus[sample] = f"{suffix.strip().title()} ({item['focus']})"
 
                 p99 = quality["p99_ulp"] if quality else None
                 maximum = quality["max_ulp"] if quality else None
                 category = quality["class"] if quality else ABSENT
+
                 if quality and quality.get("different_outputs"):
                     target = run["sections"]["Output differences"]
                     category = Highlight(f"Paths p. {target}", "warning", destination=target)
@@ -1256,6 +1378,7 @@ def performance(pdf, run, name, groups):
     sampled = any(row[-1] != ABSENT for row in rows)
     headers = ["Input", "Library", "Batch", "M/s", "Batch speed [95% CI]", "Latency", "Latency speed [95% CI]"]
     widths = [80, 92, 39, 40, 122, 44, 122]
+
     if sampled:
         headers.extend(["p99 ULP", "Max ULP", "NF", "±0", "Batch sample"])
         widths.extend([46, 46, 28, 28, 71])
@@ -1264,6 +1387,7 @@ def performance(pdf, run, name, groups):
 
     def input_note(chunk):
         notes = list(dict.fromkeys(focus[row[0]] for row in chunk if row[0] in focus))
+
         if sampled:
             notes.append("NF and ±0 count non-finite and signed-zero differences.")
 
@@ -1290,8 +1414,10 @@ def distributions(pdf, run, name, groups):
 
     labels = distribution_labels(name)
     rows = []
+
     for typ in ("f64", "f32", "ld"):
         profiles = {profile for precision, profile in groups if precision == typ}
+
         for profile in [*PROFILES, *sorted(profiles - PROFILES.keys())]:
             if profile not in profiles:
                 continue
@@ -1308,9 +1434,11 @@ def distributions(pdf, run, name, groups):
 def family_tables(pdf, run, family, functions):
     groups = [(name, TYPES[typ], samples[typ, "ordinary"])
               for name, samples in functions.items() for typ in ("f64", "f32", "ld") if (typ, "ordinary") in samples]
+
     for baseline in (DEFAULT, POINTER):
         columns = [key for key in PROVIDERS if key != baseline and baseline_for(key) == baseline
                    and any(key in providers for _, _, providers in groups)]
+
         for offset in range(0, len(columns), 5):
             selected = [baseline, *columns[offset:offset + 5]]
             section = "Math libraries" if baseline == POINTER else "Direct calls"
@@ -1329,14 +1457,17 @@ def family_tables(pdf, run, family, functions):
 def overloads(pdf, run):
     columns = [DEFAULT, "ccmath_generic", "ccmath_deterministic", "platform"]
     families = {family: [] for family in FAMILIES}
+
     for (_, case, profile), providers in run["groups"].items():
         row = providers[DEFAULT]["throughput"]
+
         if canonical(row) or row["family"] == "control" or profile not in ("ordinary", "hard"):
             continue
 
         arguments, returns = signature_types(row["symbol"], case, row["input_types"], row["output_types"])
         quality = row["accuracy"]
         maximum = ulps(quality["max_ulp"]) if quality else ABSENT
+
         if quality and quality["class"] == "disagreement":
             maximum = Highlight("disagreement", "warning")
 
@@ -1350,6 +1481,7 @@ def overloads(pdf, run):
         run["sections"].setdefault("Overloads", pdf.getPageNumber())
         headers = ["Function", "Inputs", "Returns", "Profile", *(library_label(run, k) for k in columns)]
         widths = [75, 132, 68, 52, 102, 102, 102, 102]
+
         if any(row[-1] != ABSENT for row in rows):
             headers.append("Default max ULP")
             widths.append(96)
@@ -1357,6 +1489,7 @@ def overloads(pdf, run):
             rows = [row[:-1] for row in rows]
 
         note = ""
+
         if any(row[-1] == Highlight("disagreement", "warning") for row in rows):
             note = "Disagreement indicates a non-finite, representation or signed-zero difference."
 
@@ -1366,10 +1499,12 @@ def overloads(pdf, run):
 
 def applications(pdf, run):
     columns = [*COMPARISONS]
+
     if "ccmath_no_simd" in run["binaries"]:
         columns.append("ccmath_no_simd")
 
     destinations = {}
+
     for profile, title, note in (
             ("ordinary", "Uniform inputs", "Each argument is drawn independently. Squared distance is the arithmetic control."),
             ("structured", "Correlated inputs", "64-step sequences use rotating points, local and distant pairs, harmonic phases, fixed time steps and varying logit gaps.")):
@@ -1391,8 +1526,10 @@ def call_targets(calls, imports=None):
         return ABSENT
 
     labels = set()
+
     for call in calls:
         symbol = target_label(call).partition("(")[0]
+
         if "OUTLINED_FUNCTION_" in symbol:
             labels.add("outlined helper")
         elif "clang_call_terminate" in symbol:
@@ -1401,6 +1538,7 @@ def call_targets(calls, imports=None):
             labels.add(symbol.split("::")[-1])
 
     parts = sorted(labels)
+
     if imports:
         parts.append("loads " + ", ".join(imports))
 
@@ -1414,11 +1552,13 @@ def emitted_code(row):
     parts = [call_targets(row["targets"], row.get("imports"))] if row["targets"] or row.get("imports") else []
     instructions = row["instructions"]
     forms = {}
+
     for mnemonic in instructions:
         operation, _, suffix = mnemonic.partition(".")
         forms.setdefault(operation, set()).add("." + suffix if suffix else "scalar")
 
     shared = {frozenset(suffixes) for suffixes in forms.values()}
+
     if len(instructions) > 6 and len(forms) < len(instructions) and len(shared) == 1:
         parts.append(", ".join(forms) + " (" + " and ".join(sorted(shared.pop())) + ")")
     else:
@@ -1430,6 +1570,7 @@ def emitted_code(row):
 def paired_code(providers, mode, library):
     public = emitted_code(providers[DEFAULT].get(mode))
     standard = emitted_code(providers["platform"].get(mode))
+
     if public == standard:
         return "Both / " + public if public != ABSENT else ABSENT
 
@@ -1440,12 +1581,14 @@ def standard_calls(pdf, run):
     meta = run["manifest"]
     library = standard_label(meta["standard_library"]).rsplit(" ", 1)[0]
     families = {family: [] for family in FAMILIES}
+
     for (_, case, profile), providers in run["groups"].items():
         if "platform" not in providers or profile != "ordinary":
             continue
 
         batch = providers["platform"]["throughput"]
         name = batch["symbol"].removeprefix("ccm::")
+
         if case.startswith("hypot3"):
             name = "hypot (3D)"
         elif case in ("nanf", "nanl"):
@@ -1465,6 +1608,7 @@ def standard_calls(pdf, run):
             continue
 
         run["sections"].setdefault("C++ calls", pdf.getPageNumber())
+
         if family == "application":
             run["standard_pages"]["applications"] = pdf.getPageNumber()
 
@@ -1479,18 +1623,21 @@ def diagnostics(pdf, run):
         return call_targets(run["kernels"].get(symbol), run.get("imports", {}).get(symbol))
 
     rows, counters = [], []
+
     for typ, name, profile, values in sorted(display_rows(run)):
         if typ != "f64" or profile != "ordinary" or name not in FEATURED:
             continue
 
         for key in (DEFAULT, "ccmath_generic", "ccmath_deterministic", "platform"):
             symbol = f"{name}_{key}"
+
             if key in values:
                 rows.append([name, key, targets(symbol), targets(symbol + "_latency")])
 
         for provider in PROVIDERS:
             for mode, benchmark in values.get(provider, {}).items():
                 samples = benchmark["counters"]
+
                 if samples:
                     counters.append([name, provider, mode, *(fmt(samples.get(k)) for k in ("cycles", "instructions", "branch_misses"))])
 
@@ -1511,12 +1658,14 @@ def diagnostics(pdf, run):
 
 def compiler(pdf, run):
     samples = run["compile"]
+
     if not samples:
         return
 
     run["sections"]["Compilation"] = pdf.getPageNumber()
     omitted = {(record["name"], record["implementation"]) for record in samples.get("omissions", [])}
     rows = []
+
     for name, values in sorted(samples["measurements"].items()):
         _, kind, operation = name.split("/")
         timings = [fmt(median(s["wall_ns"] for s in values[k]) / 1e6) if k in values else "Omitted" if (name, k) in omitted else ABSENT
@@ -1535,11 +1684,13 @@ def compiler(pdf, run):
 
 def history(pdf, run):
     points = run["history"]
+
     if len(points) < 2:
         return
 
     run["sections"]["History"] = pdf.getPageNumber()
     page(pdf, "Default API history", "Median ns/call on common double inputs. Scales vary by function.", run, metric="Time")
+
     for x, color, label in ((LEFT, BLUE, "Batch time per call"), (LEFT + 148, TEAL, "Dependency-chain latency")):
         fill(pdf, x, 116, 11, 8, color)
         text(pdf, x + 17, 124, label, 9, color, True)
@@ -1553,10 +1704,12 @@ def history(pdf, run):
         maximum = max(p["series"][name][mode][0] for p in points for mode in MODES)
         text(pdf, left, top + 8, name, 10, INK, True)
         axis, ceiling = vertical_scale(pdf, left, left + 243, top + 78, 55, maximum)
+
         for j, (mode, color) in enumerate(zip(MODES, (BLUE, TEAL))):
             trend = [p["series"][name][mode][0] for p in points]
             text(pdf, left + 182 + 60 * j, top + 8, fmt(trend[-1]) + " ns", 8.3, color, True, right=True)
             coords = [(axis + (left + 243 - axis) * k / (len(trend) - 1), top + 78 - 55 * v / ceiling) for k, v in enumerate(trend)]
+
             for a, b in zip(coords, coords[1:]):
                 line(pdf, *a, *b, color, 1.5)
 
@@ -1571,6 +1724,7 @@ def history(pdf, run):
 def document(pdf, runs):
     cover(pdf, runs)
     methods(pdf)
+
     if len(runs) > 1:
         for mode in MODES:
             rows = [[name, run["name"], *(fmt(v) for v in run["history"][-1]["series"][name][mode])]
@@ -1586,6 +1740,7 @@ def document(pdf, runs):
         run.setdefault("family_pages", {})
         run.setdefault("sections", {})["Build"] = pdf.getPageNumber()
         families = {family: {} for family in FAMILIES}
+
         for typ, name, profile, values in display_rows(run):
             family = values[DEFAULT]["throughput"]["family"]
             families[family].setdefault(name, {})[typ, profile] = values
@@ -1602,8 +1757,10 @@ def document(pdf, runs):
         second_draw(pdf, run)
         libraries(pdf, run)
         history(pdf, run)
+
         for family, functions in families.items():
             run["family_pages"][family] = pdf.getPageNumber()
+
             if family == "application":
                 applications(pdf, run)
             elif functions:
@@ -1617,6 +1774,7 @@ def document(pdf, runs):
 
 def render(runs, output):
     fonts = Path(get_data_path()) / "fonts/ttf"
+
     for name, file in (("Regular", "DejaVuSans.ttf"), ("Bold", "DejaVuSans-Bold.ttf")):
         pdfmetrics.registerFont(TTFont(name, str(fonts / file)))
 

@@ -28,6 +28,7 @@ def fixture(directory, family=(), symbol="", variants=("ccmath_generic", "glibc_
     group = {"id": "f64/ordinary", "workload": "ordinary", "precision": "f64",
              "corpus_sha256": "1" * 64, "cases": cases}
     plan = {"phase": "pilot", "blocks": 2, "groups": [group], "binary_sha256": "2" * 64}
+
     if family:
         plan.update(phase="confirmatory", family_member=family[1], family_members=family)
 
@@ -35,9 +36,11 @@ def fixture(directory, family=(), symbol="", variants=("ccmath_generic", "glibc_
     timings = []
     accuracy = []
     inputs, outputs = {}, {}
+
     for index, case in enumerate(cases):
         mean = 4.0 + index
         timings.append(case | {"mean_ns": mean, "ci_ns": [mean - 0.5, mean + 0.5]})
+
         for block, elapsed in enumerate([mean - 0.5, mean + 0.5], 1):
             measurements.append(f"f64/ordinary,{case['implementation']},{block},{elapsed}")
 
@@ -57,6 +60,7 @@ def fixture(directory, family=(), symbol="", variants=("ccmath_generic", "glibc_
                "variant": c["implementation"], "symbol": symbol} for c in cases]})
     write_json(directory / "validation-manifest.json", {"inputs": inputs, "outputs": outputs})
     write_json(directory / "corpus.json", {"inputs": inputs})
+
     for name, key in (("host.json", "host_sha256"), ("model.json", "model_sha256"), ("corpus.json", "corpus_manifest_sha256"),
                       ("validation-manifest.json", "validation_manifest_sha256")):
         plan[key] = plot.digest(directory / name)
@@ -65,12 +69,14 @@ def fixture(directory, family=(), symbol="", variants=("ccmath_generic", "glibc_
 
     (analysis / "observations.csv").write_text("\n".join(measurements) + "\n")
     raw_hashes = {}
+
     for number in range(1, 3):
         filename = f"block-{number:04d}.json"
         write_json(raw / filename, {"block": number})
         raw_hashes[filename] = plot.digest(raw / filename)
 
     contrasts = []
+
     if "glibc_libm" in variants:
         contrasts = [{"candidate": path, "reference": "glibc_libm", "change_pct": -20, "ci_pct": [-23, -16], "test": True}
                      for path in ("ccmath_generic", "ccmath_public", "ccmath_builtin", "builtin") if path in variants]
@@ -82,6 +88,7 @@ def fixture(directory, family=(), symbol="", variants=("ccmath_generic", "glibc_
     summary = {"phase": plan["phase"], "blocks": 2, "groups": [summary_group], "plan_sha256": plan_digest,
                "run_sha256": plot.digest(directory / "run.json"), "raw_sha256": raw_hashes,
                "observations_sha256": plot.digest(analysis / "observations.csv")}
+
     if family:
         summary_group["contrasts"][0].update(difference_ns=-1.0, difference_ci_ns=[-1.0, -1.0],
                                              moving_difference_ci_ns={"3": None, "5": None}, p_holm=None, direction=None)
@@ -123,6 +130,7 @@ class PlotTest(unittest.TestCase):
             campaign["accuracy"] = None
 
             profiles = []
+
             for kind, figure in plot.pages(campaign, [campaign]):
                 try:
                     if kind.endswith("timing-overview"):
@@ -170,6 +178,7 @@ class PlotTest(unittest.TestCase):
             self.assertEqual(len(links), len(manifest["pages"]))
             self.assertIn("Elapsed time by workload (binary64)", links[0])
             self.assertIn("Maximum finite ULP distance (binary64)", links[3])
+
             for page, link in enumerate(links, 1):
                 self.assertTrue(link.endswith(f"(#chart-{page:03d})"))
                 self.assertEqual(charts.count(f'<a name="chart-{page:03d}"></a>'), 1)
@@ -183,6 +192,7 @@ class PlotTest(unittest.TestCase):
 
             for page in manifest["pages"]:
                 self.assertEqual(page["sha256"], plot.digest(figures / page["png"]))
+
                 for forbidden in ("Fixture CPU", "Fixture compiler", "Whiskers", "Dash =", "Dashed lines"):
                     self.assertFalse(any(forbidden in label for label in page["text"]))
 
@@ -206,6 +216,7 @@ class PlotTest(unittest.TestCase):
                 for symbol in ("ccm::abs", "ccm::abs", "ccm::sqrt")
             ]
             figures = directory / "figures"
+
             with patch.object(plot, "load_campaign", return_value=campaign):
                 plot.render([directory], figures)
 
@@ -280,6 +291,7 @@ class PlotTest(unittest.TestCase):
             prototype = campaign["summary"]["groups"][0]
             reference = campaign["accuracy"]["rows"][0]
             groups, accuracy = [], []
+
             for i in range(25):
                 symbol = f"ccm::signature_{i}"
                 workload = f"signature_{i}_ordinary"
@@ -308,6 +320,7 @@ class PlotTest(unittest.TestCase):
             campaign["summary"]["groups"] = groups
             campaign["accuracy"]["rows"] = accuracy
             titles = []
+
             for name, figure in plot.pages(campaign, [campaign]):
                 titles.append(name)
                 self.assertFalse(any("public" in label.get_text().lower() for label in figure.findobj(plot.Text)))
@@ -318,6 +331,7 @@ class PlotTest(unittest.TestCase):
                 "accuracy-timed-ccmath_generic", "accuracy-edge-ccmath_generic", "block-order",
             ])
             campaign["model"]["timing_references"] = ["glibc_libm", "mpfr", "openlibm"]
+
             for group in groups:
                 group["timings"].append(group["timings"][1] | {"implementation": "mpfr", "mean_ns": 400})
                 group["contrasts"].append(group["contrasts"][0] | {"reference": "mpfr", "change_pct": -99})
@@ -341,11 +355,13 @@ class PlotTest(unittest.TestCase):
 
             pages = list(plot.pages(campaign, [campaign], symbols=["ccm::signature_7"]))
             self.assertIn("estimates", {name for name, _ in pages})
+
             for _, figure in pages:
                 plot.plt.close(figure)
 
             campaign["model"]["timing_references"] = []
             campaign["accuracy"] = None
+
             for group in groups:
                 group["timings"] = group["timings"][:1]
                 group["contrasts"] = []
@@ -354,6 +370,7 @@ class PlotTest(unittest.TestCase):
             self.assertEqual([name for name, _ in pages], ["runtime-ccmath_generic", "block-order"])
             self.assertEqual(len(pages[0][1].axes), 1)
             self.assertTrue(all("CCMath public API" not in ax.get_title(loc="left") for ax in pages[1][1].axes))
+
             for _, figure in pages:
                 plot.plt.close(figure)
 
@@ -364,11 +381,13 @@ class PlotTest(unittest.TestCase):
             campaign = plot.load_campaign(directory)
             group = campaign["summary"]["groups"][0]
             peer = group["timings"][1]
+
             for implementation, mean in (("core_math", 39), ("gcem", 40), ("openlibm", 80)):
                 group["timings"].append(peer | {"implementation": implementation, "mean_ns": mean, "ci_ns": None})
                 campaign["series"][group["id"], implementation] = [(1, mean), (2, mean)]
 
             figures = {}
+
             for name, figure in plot.pages(campaign, [campaign], workloads=["ordinary"]):
                 if name in ("estimates", "slow-estimates"):
                     self.addCleanup(plot.plt.close, figure)
@@ -382,6 +401,7 @@ class PlotTest(unittest.TestCase):
             self.assertEqual([bar.get_width() for bar in slow.patches], [40, 80])
             self.assertEqual([label.get_text() for label in slow.get_yticklabels()], ["GCEM", "OpenLibm"])
             self.assertLess(main.get_xlim()[1], slow.get_xlim()[1])
+
             for axis in (main, slow):
                 self.assertEqual(axis.get_xlim()[0], 0)
                 self.assertEqual(axis.get_xscale(), "linear")
@@ -393,6 +413,7 @@ class PlotTest(unittest.TestCase):
                 fixture(directory)
                 path = directory / "accuracy.json"
                 accuracy = json.loads(path.read_text())
+
                 if field == "missing":
                     accuracy["rows"].pop()
                 elif field == "corpus":
@@ -407,11 +428,13 @@ class PlotTest(unittest.TestCase):
                     write_json(directory / "host.json", {})
                 else:
                     accuracy["complete"] = False
+
                 write_json(path, accuracy)
                 checksum(path, directory / "accuracy.json.sha256")
 
                 with self.assertRaises(ValueError):
                     plot.render([directory], directory / "figures")
+
                 self.assertFalse((directory / "figures").exists())
 
     def test_altered_plotted_statistics_rejected(self):
@@ -421,6 +444,7 @@ class PlotTest(unittest.TestCase):
                 fixture(directory)
                 path = directory / ("accuracy.json" if field == "accuracy" else "analysis/summary.json")
                 record = json.loads(path.read_bytes())
+
                 if field == "accuracy":
                     record["rows"][0]["max_ulp"] = 7
                 elif field == "ci":
@@ -429,11 +453,13 @@ class PlotTest(unittest.TestCase):
                     record["groups"][0]["timings"][0]["mean_ns"] = 400000
 
                 write_json(path, record)
+
                 if field == "inconsistent_mean":
                     checksum(path, directory / "analysis/summary.sha256")
 
                 with self.assertRaisesRegex(ValueError, "Mean differs" if field == "inconsistent_mean" else "producer checksum"):
                     plot.render([directory], directory / "figures")
+
                 self.assertFalse((directory / "figures").exists())
 
     def test_acquisition_record_and_raw_inventory(self):
@@ -443,6 +469,7 @@ class PlotTest(unittest.TestCase):
                 fixture(directory)
                 path = directory / "run.json"
                 run = json.loads(path.read_bytes())
+
                 if field == "completed_blocks":
                     run[field] = [1]
                 elif field == "plan_sha256":
@@ -455,6 +482,7 @@ class PlotTest(unittest.TestCase):
                     run["ended_at"] = "altered"
 
                 write_json(path, run)
+
                 if field != "run_record":
                     path = directory / "analysis/summary.json"
                     summary = json.loads(path.read_bytes())
@@ -478,6 +506,7 @@ class PlotTest(unittest.TestCase):
             summary["family"]["members"] = ["gcc"]
             write_json(path, summary)
             checksum(path, directory / "analysis/summary.sha256")
+
             with self.assertRaisesRegex(ValueError, "family differs"):
                 plot.load_campaign(directory)
 

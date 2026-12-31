@@ -16,14 +16,13 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/predef/attributes/always_inline.hpp"
 #include "../../__internal/support/cmath_result.hpp"
 #include "__fmod/fmod_impl.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup basic
 	 * \{
@@ -37,7 +36,7 @@ namespace ccm
 	 * \param quo Pointer to an int that receives signed low bits of the rounded quotient.
 	 * \return The remainder with quotient ties rounded to even or NaN for an infinite dividend or zero divisor.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	CCM_ALWAYS_INLINE constexpr T remquo(T x, T y, int * quo)
 	{
 		return _internal::impl::remainder_kernel<true>(x, y, quo);
@@ -52,8 +51,8 @@ namespace ccm
 	 * \param quo Pointer to an int that receives signed low bits of the rounded quotient.
 	 * \return The remainder in the common floating-point type.
 	 */
-	template <typename Arithmetic1, typename Arithmetic2>
-	constexpr auto remquo(Arithmetic1 x, Arithmetic2 y, int * quo) -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>
+	template <typename Arithmetic1, typename Arithmetic2, typename = _internal::support::enable_if_mixed_arithmetic_t<Arithmetic1, Arithmetic2>>
+	constexpr auto remquo(Arithmetic1 x, Arithmetic2 y, int * quo)
 	{
 		using shared_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
 		return ccm::remquo<shared_type>(_internal::support::cmath_promote<shared_type>(x), _internal::support::cmath_promote<shared_type>(y), quo);
@@ -87,4 +86,12 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+#ifndef CCM_DOXYGEN
+	template <typename T, typename U, _internal::support::enable_if_same_floating_t<T, U> = true>
+	constexpr T remquo(T x, T y, int * quo)
+	{
+		return ccm::remquo<T>(x, y, quo);
+	}
+#endif
+
+CCM_END_NAMESPACE

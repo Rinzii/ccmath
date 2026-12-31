@@ -26,6 +26,7 @@ namespace
 		{
 			return;
 		}
+
 		ccm::test::ExpectUlpUnaryVsStd(input, ccm_fn, std_fn);
 	}
 

@@ -61,8 +61,8 @@ TEST(PowlFallbackPolicy, Ld80BoundedIntegerDoesNotUseReducedFallback)
 	ExpectPath(2.0L, 10.0L, PowlImplementationPath::Ld80BoundedInteger);
 	ExpectPath(3.0L, -1.0L, PowlImplementationPath::Ld80BoundedInteger);
 	ExpectPath(3.0L, 10.0L, PowlImplementationPath::Ld80BoundedInteger);
-	ExpectPath(0x3p-8300L, 2.0L, PowlImplementationPath::Ld80GeneralFinite);
-	ExpectPath(0x3p8200L, -2.0L, PowlImplementationPath::Ld80GeneralFinite);
+	ExpectPath(0x3p-8300L, 2.0L, PowlImplementationPath::Ld80GeneralFinite); // Below half the least subnormal.
+	ExpectPath(0x3p8200L, -2.0L, PowlImplementationPath::Ld80GeneralFinite); // Inexact subnormal reciprocal square.
 	EXPECT_FALSE(powl_path_is_reduced_precision(classify_powl_gen_path(2.0L, 10.0L)));
 	EXPECT_EQ(ccm::_internal::gen::pow_gen(2.0L, 10.0L), 1024.0L);
 }
@@ -70,8 +70,8 @@ TEST(PowlFallbackPolicy, Ld80BoundedIntegerDoesNotUseReducedFallback)
 TEST(PowlFallbackPolicy, Ld80ExactSubnormalUsesNativePrecision)
 {
 	constexpr auto path = PowlImplementationPath::Ld80ExactSubnormal;
-	ExpectPath(0x3p-8200L, 2.0L, path);
-	ExpectPath(0x9p-10928L, 1.5L, path);
+	ExpectPath(0x3p-8200L, 2.0L, path);	 // Exact 9 * 2^-16400.
+	ExpectPath(0x9p-10928L, 1.5L, path); // Exact 27 * 2^-16392.
 	EXPECT_TRUE(powl_path_is_native_phase1(path));
 	EXPECT_FALSE(powl_path_is_reduced_precision(path));
 	EXPECT_STREQ(ccm::test::oracle::powl_path_name(path), "ld80_exact_subnormal");
@@ -102,8 +102,8 @@ TEST(PowlFallbackPolicy, Ld128UsesNativePrecision)
 	constexpr long double adjacent = 0x1.0000000000000000000000000001p0L;
 	static_assert(ccm::_internal::gen::pow_gen(adjacent, 1.0L) == adjacent);
 	static_assert(ccm::_internal::gen::pow_gen(2.0L, -16494.0L) == std::numeric_limits<long double>::denorm_min());
-	EXPECT_EQ(ccm::_internal::gen::pow_gen(0x1p-10000L, -1.0L), 0x1p10000L);
-	EXPECT_EQ(ccm::_internal::gen::pow_gen(-1.0L, 0x1.0000000000000000000000000001p112L), -1.0L);
+	EXPECT_EQ(ccm::_internal::gen::pow_gen(0x1p-10000L, -1.0L), 0x1p10000L);					  // Reciprocal beyond double range.
+	EXPECT_EQ(ccm::_internal::gen::pow_gen(-1.0L, 0x1.0000000000000000000000000001p112L), -1.0L); // Odd exponent 2^112 + 1.
 	EXPECT_EQ(ccm::_internal::gen::pow_gen(81.0L, 0.25L), 3.0L);
 
 	ExpectPath(1.5L, 1.25L, PowlImplementationPath::Ld128Native);
@@ -112,9 +112,9 @@ TEST(PowlFallbackPolicy, Ld128UsesNativePrecision)
 	ExpectPath(2.0L, 0.5L, PowlImplementationPath::Ld128Native);
 	EXPECT_TRUE(powl_path_is_native_phase1(PowlImplementationPath::Ld128Native));
 	EXPECT_FALSE(powl_path_is_reduced_precision(PowlImplementationPath::Ld128Native));
-	EXPECT_EQ(ccm::_internal::gen::pow_gen(2.0L, 1200.0L), 0x1p1200L);
-	EXPECT_EQ(ccm::_internal::gen::pow_gen(-1.0L, 0x1p100L + 1.0L), -1.0L);
-	EXPECT_EQ(ccm::_internal::gen::pow_gen(1.0L + 0x1p-112L, 2.0L), 1.0L + 0x1p-111L);
+	EXPECT_EQ(ccm::_internal::gen::pow_gen(2.0L, 1200.0L), 0x1p1200L);				   // Beyond double range.
+	EXPECT_EQ(ccm::_internal::gen::pow_gen(-1.0L, 0x1p100L + 1.0L), -1.0L);			   // Odd beyond 64 bits.
+	EXPECT_EQ(ccm::_internal::gen::pow_gen(1.0L + 0x1p-112L, 2.0L), 1.0L + 0x1p-111L); // Square rounds to 1 + 2 ULPs.
 }
 #elif !defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT64) && !defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80)
 TEST(PowlFallbackPolicy, UnsupportedTierPolicy)

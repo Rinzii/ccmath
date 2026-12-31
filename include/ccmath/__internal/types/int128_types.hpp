@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "../config/abi.hpp"
 #include "../config/type_support.hpp"
 
 #ifndef CCM_TYPES_HAS_INT128
@@ -17,17 +18,19 @@
 #endif
 
 /// \cond CCMATH_INTERNAL
-namespace ccm::_internal::types
-{
+CCM_BEGIN_INTERNAL_NAMESPACE
 
+	namespace types
+	{
 #ifdef CCM_TYPES_HAS_INT128
-	using int128_t	= __int128_t;
-	using uint128_t = __uint128_t;
+		using int128_t	= __int128_t;
+		using uint128_t = __uint128_t;
 #else
-	using int128_t	= Int<128>;
-	using uint128_t = UInt<128>;
+		using int128_t	= Int<128>;
+		using uint128_t = UInt<128>;
 #endif
+	} // namespace types
 
-} // namespace ccm::_internal::types
+CCM_END_INTERNAL_NAMESPACE
 
 /// \endcond

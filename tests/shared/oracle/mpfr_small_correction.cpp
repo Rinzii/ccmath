@@ -34,17 +34,20 @@ namespace
 		mpfr_scratch<2> ref;
 		ref.ensure(2 * L::digits + 8);
 		std::uint64_t cases = 0, wrong = 0;
+
 		for (int mode : {FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO})
 		{
 			if (std::fesetround(mode) != 0)
+			{
 				return false;
+			}
 #if !defined(CCM_CONFIG_HAS_FENV) || defined(CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY)
 			// CCM_MATH_NO_EXCEPT alone still honors the host rounding mode.
 			constexpr auto rnd = MPFR_RNDN;
 #else
 			const auto rnd = fe_to_mpfr_rounding(mode);
 #endif
-			const auto test = [&](T x, Sign direction, bool preset = false)
+			const auto check = [&](T x, Sign direction, bool preset, auto evaluate)
 			{
 				mpfr_set_scalar(ref.in[0], x);
 				mpfr_abs(ref.in[1], ref.in[0], MPFR_RNDN);
@@ -55,18 +58,24 @@ namespace
 				const bool overflow	 = std::isinf(expected);
 				const int want		 = exceptions ? ((x != 0 ? FE_INEXACT : 0) | (tiny ? FE_UNDERFLOW : 0) | (overflow ? FE_OVERFLOW : 0)) : 0;
 				const int want_error = errors && (tiny || overflow) ? ERANGE : 0;
-				volatile T input	 = x;
 				std::feclearexcept(FE_ALL_EXCEPT);
 				if (preset)
+				{
 					std::feraiseexcept(FE_DIVBYZERO);
+				}
 #ifdef CCM_TEST_CORRECTION_MXCSR
 				const auto saved  = _mm_getcsr();
 				const auto active = preset ? saved | _MM_FLUSH_ZERO_ON | _MM_DENORMALS_ZERO_ON : saved;
 				if (preset)
+				{
 					_mm_setcsr(active);
+				}
 #endif
-				errno			 = preset ? EDOM : 0;
-				const T got		 = round_with_small_correction(static_cast<T>(input), direction);
+				errno = preset ? EDOM : 0;
+
+				const volatile T observed = evaluate();
+				const T got				  = observed;
+
 				const int err	 = errno;
 				const int raised = std::fetestexcept(FE_INEXACT | FE_UNDERFLOW | FE_OVERFLOW | FE_DIVBYZERO | FE_INVALID);
 #ifdef CCM_TEST_CORRECTION_MXCSR
@@ -75,7 +84,10 @@ namespace
 					const auto altered = (_mm_getcsr() ^ active) & ~static_cast<unsigned>(_MM_EXCEPT_MASK);
 					_mm_setcsr(saved);
 					if (altered)
+					{
 						++wrong;
+						std::printf("p%d mode %x changed MXCSR bits %x\n", L::digits, mode, altered);
+					}
 				}
 #endif
 				++cases;
@@ -96,6 +108,19 @@ namespace
 								preset ? EDOM : want_error);
 				}
 			};
+
+			const auto test = [&](T x, Sign direction, bool preset = false)
+			{
+				volatile T input = x;
+				check(x,
+					  direction,
+					  preset,
+					  [&]
+					  {
+						  return round_with_small_correction(static_cast<T>(input), direction);
+					  });
+			};
+
 			const auto both = [&](T x)
 			{
 				for (T y : {x, -x})
@@ -104,7 +129,9 @@ namespace
 					test(y, Sign::NEG);
 				}
 			};
+
 			std::mt19937_64 gen(0x53544550U);
+
 			for (int e = L::min_exponent - 1; e < L::max_exponent; ++e)
 			{
 				const T x = std::ldexp(T(1), e);
@@ -114,20 +141,34 @@ namespace
 				const T fraction = std::ldexp(static_cast<T>(gen() >> (65 - L::digits)), 1 - L::digits);
 				both(x * (1 + fraction));
 			}
+
 			for (T x : {T(0), L::denorm_min(), T(2) * L::denorm_min(), L::max()})
+			{
 				both(x);
+			}
 
 			const T first = std::ldexp(L::min(), L::digits + 2);
-			for (T x : {first, std::nextafter(first, T(1)), T(1), std::nextafter(T(4), T(0))})
-				for (T y : {x, -x})
-					for (Sign sign : {Sign::POS, Sign::NEG})
-						test(y, sign, true);
 
-			std::feclearexcept(FE_ALL_EXCEPT);
-			(void)round_with_small_correction(T(1), Sign::NEG);
-			if ((std::fetestexcept(FE_INEXACT) != 0) != exceptions)
-				++wrong;
+			for (T x : {first, std::nextafter(first, T(1)), T(1), std::nextafter(T(4), T(0))})
+			{
+				for (T y : {x, -x})
+				{
+					for (Sign sign : {Sign::POS, Sign::NEG})
+					{
+						test(y, sign, true);
+					}
+				}
+			}
+
+			check(T{1},
+				  Sign::NEG,
+				  false,
+				  []
+				  {
+					  return round_with_small_correction(T{1}, Sign::NEG);
+				  });
 		}
+
 		std::printf("small correction p=%d cases=%llu wrong=%llu\n", L::digits, static_cast<unsigned long long>(cases), static_cast<unsigned long long>(wrong));
 		return std::fesetround(FE_TONEAREST) == 0 && wrong == 0;
 	}

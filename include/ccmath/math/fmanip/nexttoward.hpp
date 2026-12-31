@@ -16,13 +16,12 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/support/is_constant_evaluated.hpp"
 #include "__nextafter/kernel.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup fmanip
 	 * \{
@@ -35,7 +34,7 @@ namespace ccm
 	 * \param to Long double target that determines the direction.
 	 * \return The next value of type T in the given direction. Equal arguments give the target.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	constexpr T nexttoward(T from, long double to) noexcept
 	{
 		if (!_internal::support::is_constant_evaluated())
@@ -53,7 +52,7 @@ namespace ccm
 	 * \param to Long double target that determines the direction.
 	 * \return The next double in the given direction. Equal arguments give the target.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr double nexttoward(Integer from, long double to) noexcept
 	{
 		return ccm::nexttoward(static_cast<double>(from), to);
@@ -85,4 +84,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

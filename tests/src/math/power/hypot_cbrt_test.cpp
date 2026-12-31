@@ -110,12 +110,12 @@ TEST(CcmathPowerTests, HypotGenericOverflowBoundary)
 			}
 		};
 
-		check(0x1p115F, false, false);
-		check(0x1p116F, true, false);
+		check(0x1p115F, false, false); // Only upward overflows.
+		check(0x1p116F, true, false);  // Just past the overflow midpoint.
 		check(std::numeric_limits<float>::max(), true, true);
-		check(0x1p997, false, false);
-		check(0x1.8p997, true, false);
-		check(0x1p998, true, true);
+		check(0x1p997, false, false);  // Only upward overflows.
+		check(0x1.8p997, true, false); // Past the overflow midpoint.
+		check(0x1p998, true, true);	   // Every mode overflows.
 	}
 }
 
@@ -142,11 +142,13 @@ TEST(CcmathPowerTests, HypotRoundsIntoTheTopBinade)
 {
 	const ccm::test::ScopedFenvEnvironment environment;
 	ASSERT_TRUE(environment.active());
+
 	for (const int mode : ccm::test::kCcmathRoundingModes)
 	{
 		const ccm::test::ScopedRoundingMode rounding(mode);
 		ASSERT_TRUE(rounding.active());
 		SCOPED_TRACE(ccm::test::RoundingModeName(mode));
+
 		// With both coordinates at max/2, the exact length is (2^p - 1)/sqrt(2) in top-binade ulps.
 		const auto check = [mode](auto lower, auto upper, bool nearest_up)
 		{
@@ -156,8 +158,9 @@ TEST(CcmathPowerTests, HypotRoundsIntoTheTopBinade)
 			EXPECT_EQ(ccm::hypot(-x, x), expected);
 			EXPECT_EQ(ccm::hypot(x, T(-0.0), -x), expected);
 		};
-		check(0x1.6a09e4p+127F, 0x1.6a09e6p+127F, false);
-		check(0x1.6a09e667f3bcbp+1023, 0x1.6a09e667f3bccp+1023, true);
+
+		check(0x1.6a09e4p+127F, 0x1.6a09e6p+127F, false);			   // Nearest rounds down.
+		check(0x1.6a09e667f3bcbp+1023, 0x1.6a09e667f3bccp+1023, true); // Nearest rounds up.
 	}
 }
 
@@ -166,6 +169,7 @@ TEST(CcmathPowerTests, HypotThreeArgsRoundsOnceAtTheSubnormalBoundary)
 	using ccm::test::runtime_value;
 	const ccm::test::ScopedFenvEnvironment environment;
 	ASSERT_TRUE(environment.active());
+
 	for (const int mode : ccm::test::kCcmathRoundingModes)
 	{
 		const ccm::test::ScopedRoundingMode rounding(mode);
@@ -187,6 +191,7 @@ TEST(CcmathPowerTests, HypotThreeArgsRoundsOnceAtTheSubnormalBoundary)
 			EXPECT_EQ(ccm::hypot(T(-0.0), T(0), -axis), axis);
 			EXPECT_EQ(ccm::test::CurrentFenvExceptions(), 0);
 		};
+
 		check(std::numeric_limits<float>::denorm_min());
 		check(std::numeric_limits<double>::denorm_min());
 		check(std::numeric_limits<long double>::denorm_min());

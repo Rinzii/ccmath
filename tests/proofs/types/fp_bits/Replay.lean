@@ -66,5 +66,5 @@ private def rows (f : Format) (tag : Nat) : IO Nat := do
 def main : IO Unit := do
   let mut total := 0
   for (f, n) in [(Format.binary32, 32), (.binary64, 64), (.x87, 80), (.binary128, 128)] do
-    total := total + (← rows f n)
+    total := total + (<- rows f n)
   IO.println s!"end {total}"

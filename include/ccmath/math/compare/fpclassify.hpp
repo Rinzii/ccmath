@@ -16,13 +16,12 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/support/fp/fp_bits.hpp"
 #include "__fpclassify/platform_codes.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup compare
 	 * \{
@@ -60,7 +59,7 @@ namespace ccm
 	 * \return One of \c ccm::fp_nan, \c ccm::fp_infinite, \c ccm::fp_zero, \c ccm::fp_subnormal, or \c ccm::fp_normal.
 	 *         With \c CCM_CONFIG_DETERMINISTIC defined, the codes are fixed. Otherwise they match the platform macros.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	constexpr int fpclassify(T num)
 	{
 		const _internal::support::fp::FPBits<T> bits(num);
@@ -83,7 +82,7 @@ namespace ccm
 	 * \param num Integer to classify.
 	 * \return \c ccm::fp_zero if \p num is zero or \c ccm::fp_normal otherwise.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr int fpclassify(Integer num)
 	{
 		return ccm::fpclassify(static_cast<double>(num));
@@ -93,4 +92,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

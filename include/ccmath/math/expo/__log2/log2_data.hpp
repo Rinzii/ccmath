@@ -12,23 +12,23 @@
 
 #pragma once
 
-#include <cstddef>
-#include <type_traits>
+#include "../../../__internal/config/abi.hpp"
+#include "../../../__internal/cpp/cstdint.hpp"
+#include "../../../__internal/cpp/type_traits.hpp"
 
 /// \cond CCMATH_INTERNAL
-namespace ccm::_internal
-{
+CCM_BEGIN_INTERNAL_NAMESPACE
 
 	// Float constants
-	constexpr std::size_t k_log2TableBitsFlt = 4;
-	constexpr std::size_t k_log2PolyOrderFlt = 4;
+	inline constexpr cpp::size_t k_log2TableBitsFlt = 4;
+	inline constexpr cpp::size_t k_log2PolyOrderFlt = 4;
 
 	// Double constants
-	constexpr std::size_t k_log2TableBitsDbl  = 6;
-	constexpr std::size_t k_log2PolyOrderDbl  = 7;
-	constexpr std::size_t k_log2Poly1OrderDbl = 11;
+	inline constexpr cpp::size_t k_log2TableBitsDbl	 = 6;
+	inline constexpr cpp::size_t k_log2PolyOrderDbl	 = 7;
+	inline constexpr cpp::size_t k_log2Poly1OrderDbl = 11;
 
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, cpp::enable_if_floating_point_t<T> = true>
 	struct log2_data;
 
 	template <>
@@ -188,6 +188,6 @@ namespace ccm::_internal
 	struct log2_data<long double> : log2_data<double>
 	{};
 
-} // namespace ccm::_internal
+CCM_END_INTERNAL_NAMESPACE
 
 /// \endcond

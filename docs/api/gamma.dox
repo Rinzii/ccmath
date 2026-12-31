@@ -10,6 +10,10 @@
 
 /**
  * \fn T ccm::tgamma(T num)
+ * \tparam T Floating-point type of the argument and result.
+ * \param num Argument of the gamma function.
+ * \return The value of the gamma function at num. Negative integers give NaN.
+ *
  * For a positive integer n, the gamma function gives the factorial of n - 1. For example, ccm::tgamma(5) gives 24. To compute the logarithm of the magnitude without first forming a potentially overflowing factorial, use ccm::lgamma.
  *
  * \anchor ccm_tgamma_special_values
@@ -38,29 +42,47 @@
 
 /**
  * \fn double ccm::tgamma(Integer num)
+ * \tparam Integer Integer type of the argument.
+ * \param num Integer argument of the gamma function.
+ * \return The value of the gamma function at num as a double.
+ *
  * The integer is converted to double before evaluation. Large integers can lose precision in the conversion.
  * \see \ref ccm_tgamma_special_values "Special values and errors".
  */
 
 /**
  * \fn T ccm::gamma(T num)
+ * \tparam T Floating-point type of the argument and result.
+ * \param num Argument of the gamma function.
+ * \return The value of the gamma function at num.
+ *
  * This alias returns ccm::tgamma(num). For the logarithm of the magnitude use ccm::lgamma.
  * \see \ref ccm_tgamma_special_values "Special values and errors".
  */
 
 /**
  * \fn double ccm::gamma(Integer num)
+ * \tparam Integer Integer type of the argument.
+ * \param num Integer argument of the gamma function.
+ * \return The value of the gamma function at num as a double.
+ *
  * This alias forwards the integer to ccm::tgamma.
  * \see \ref ccm_tgamma_special_values "Special values and errors".
  */
 
 /**
  * \fn float ccm::tgammaf(float num)
+ * \param num Argument of the gamma function.
+ * \return The value of the gamma function at num as a float.
+ *
  * \see \ref ccm_tgamma_special_values "Special values and errors".
  */
 
 /**
  * \fn long double ccm::tgammal(long double num)
+ * \param num Argument of the gamma function.
+ * \return The value of the gamma function at num as a long double.
+ *
  * For extended formats, the kernel uses a scaled recurrence to keep intermediate products in range.
  * \see \ref ccm_tgamma_special_values "Special values and errors".
  */

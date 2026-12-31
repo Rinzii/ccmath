@@ -45,6 +45,7 @@ TEST(CcmathExponentialTests, Log10DoubleLastTableBucket)
 		0x1.5ep-512,
 		0x1.5ffffffffffffp+512,
 	};
+
 	for (double input : inputs)
 	{
 		ccm::test::ExpectUlpUnaryVsStd(ccm::test::runtime_value(input), ccm::_internal::gen::log10_gen<double>, static_cast<double (*)(double)>(std::log10));

@@ -16,12 +16,11 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "__logb/logb_impl.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup fmanip
 	 * \{
@@ -33,7 +32,7 @@ namespace ccm
 	 * \param num Value to decompose.
 	 * \return For finite nonzero num, the unbiased exponent in the same type as num.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	constexpr T logb(T num) noexcept
 	{
 		return _internal::impl::logb_impl(num);
@@ -45,7 +44,7 @@ namespace ccm
 	 * \param num Integer to decompose.
 	 * \return The exponent of the converted value as a double or negative infinity for zero.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr double logb(Integer num) noexcept
 	{
 		return ccm::logb(static_cast<double>(num));
@@ -75,4 +74,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

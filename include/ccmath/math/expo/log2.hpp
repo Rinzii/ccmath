@@ -16,12 +16,11 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "__log2/kernel.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup expo
 	 * \{
@@ -29,11 +28,8 @@ namespace ccm
 
 	/**
 	 * \brief Computes the base-2 logarithm.
-	 * \tparam T Floating-point type of the argument and result.
-	 * \param num Argument of the logarithm.
-	 * \return The base-2 logarithm of num. Negative arguments give NaN and either signed zero gives negative infinity.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
 	constexpr T log2(T num) noexcept
 	{
 		return _internal::gen::log2_gen(num);
@@ -41,11 +37,8 @@ namespace ccm
 
 	/**
 	 * \brief Computes the base-2 logarithm after converting an integer to double.
-	 * \tparam Integer Integer type of the argument.
-	 * \param num Integer argument of the logarithm.
-	 * \return The base-2 logarithm of num as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr double log2(Integer num) noexcept
 	{
 		return ccm::log2<double>(static_cast<double>(num));
@@ -53,8 +46,6 @@ namespace ccm
 
 	/**
 	 * \brief Single-precision form of ccm::log2.
-	 * \param num Argument of the logarithm.
-	 * \return The base-2 logarithm of num as a float.
 	 */
 	constexpr float log2f(float num)
 	{
@@ -63,8 +54,6 @@ namespace ccm
 
 	/**
 	 * \brief Long double form of ccm::log2.
-	 * \param num Argument of the logarithm.
-	 * \return The base-2 logarithm of num as a long double.
 	 */
 	constexpr long double log2l(long double num)
 	{
@@ -75,4 +64,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

@@ -12,23 +12,22 @@
 
 #pragma once
 
-#include <cstddef>
-#include <cstdint> // IWYU pragma: keep
-#include <type_traits>
+#include "../../config/abi.hpp"
+#include "../../cpp/cstdint.hpp"
+#include "../../cpp/type_traits.hpp"
 
 /// \cond CCMATH_INTERNAL
-namespace ccm::_internal
-{
+CCM_BEGIN_INTERNAL_NAMESPACE
 
 	// Float constants
-	constexpr std::size_t k_exp_table_bits_flt = 5;
-	constexpr std::size_t k_exp_poly_order_flt = 3;
+	inline constexpr cpp::size_t k_exp_table_bits_flt = 5;
+	inline constexpr cpp::size_t k_exp_poly_order_flt = 3;
 
 	// Double constants
-	constexpr std::size_t k_exp_table_bits_dbl = 7;
-	constexpr std::size_t k_exp_poly_order_dbl = 5;
+	inline constexpr cpp::size_t k_exp_table_bits_dbl = 7;
+	inline constexpr cpp::size_t k_exp_poly_order_dbl = 5;
 
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, cpp::enable_if_floating_point_t<T> = true>
 	struct exp_data;
 
 	template <>
@@ -36,7 +35,7 @@ namespace ccm::_internal
 	{
 		double invln2_scaled{0x1.71547652b82fep0 * (1 << k_exp_table_bits_flt)};
 		double shift{0x1.8p+52};
-		std::uint64_t tab[(1 << k_exp_table_bits_flt)] = {
+		cpp::uint64_t tab[(1 << k_exp_table_bits_flt)] = {
 			0x3ff0000000000000, 0x3fefd9b0d3158574, 0x3fefb5586cf9890f, 0x3fef9301d0125b51, 0x3fef72b83c7d517b, 0x3fef54873168b9aa, 0x3fef387a6e756238,
 			0x3fef1e9df51fdee1, 0x3fef06fe0a31b715, 0x3feef1a7373aa9cb, 0x3feedea64c123422, 0x3feece086061892d, 0x3feebfdad5362a27, 0x3feeb42b569d4f82,
 			0x3feeab07dd485429, 0x3feea47eb03a5585, 0x3feea09e667f3bcd, 0x3fee9f75e8ec5f74, 0x3feea11473eb0187, 0x3feea589994cce13, 0x3feeace5422aa0db,
@@ -74,7 +73,7 @@ namespace ccm::_internal
 		// 2^(k/N) ~= H[k]*(1 + T[k]) for int k in [0,N)
 		// tab[2*k] = ccm::_internal::support::bit_cast<std::uint64_t>(T[k])
 		// tab[2*k+1] = ccm::_internal::support::bit_cast<std::uint64_t>(H[k]) - (k << 52)/N
-		std::uint64_t tab[static_cast<std::size_t>(2 * (1 << k_exp_table_bits_dbl))]{
+		cpp::uint64_t tab[static_cast<cpp::size_t>(2 * (1 << k_exp_table_bits_dbl))]{
 			0x0,
 			0x3ff0000000000000,
 			0x3c9b3b4f1a88bf6e,
@@ -338,6 +337,6 @@ namespace ccm::_internal
 	struct exp_data<long double> : exp_data<double>
 	{};
 
-} // namespace ccm::_internal
+CCM_END_INTERNAL_NAMESPACE
 
 /// \endcond

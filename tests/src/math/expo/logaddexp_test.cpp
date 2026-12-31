@@ -86,7 +86,7 @@ TEST(CcmathExponentialTests, LogaddexpOverloads)
 	static_assert(ccm::logaddexp(-1000.0F, -1000.0F) == -0x1.f3a746p9F);
 	static_assert(ccm::logaddexp(0.0F, -40) == 0x1.39792499b1a24p-58);
 	static_assert(ccm::logaddexp(1.0L, -1000.0) == 1.0L);
-	static_assert(ccm::logaddexp(-0x1.62e42fefa39efp-1, -0x1.62e42fefa39efp-1) == 0x1.abc9e3b39803fp-56);
+	static_assert(ccm::logaddexp(-0x1.62e42fefa39efp-1, -0x1.62e42fefa39efp-1) == 0x1.abc9e3b39803fp-56); // Residual after canceling ln(2).
 }
 
 TEST(CcmathExponentialTests, LogaddexpSpecialValues)
@@ -98,18 +98,18 @@ TEST(CcmathExponentialTests, LogaddexpSpecialValues)
 
 TEST(CcmathExponentialTests, LogaddexpCancellation)
 {
-	check_pair(-0x1.62e43p-1F, -0x1.62e43p-1F, -0x1.05c61p-29F);
-	check_pair(-0x1.62e42fefa39efp-1, -0x1.62e42fefa39efp-1, 0x1.abc9e3b39803fp-56);
-	check_pair(-0.5, -0.625, 0x1.0f90154158dcfp-3);
-	check_pair(-0x1.fffffffffffffp-2, -0.625, 0x1.0f90154158ddp-3);
+	check_pair(-0x1.62e43p-1F, -0x1.62e43p-1F, -0x1.05c61p-29F);					 // Float rounds -ln(2) down.
+	check_pair(-0x1.62e42fefa39efp-1, -0x1.62e42fefa39efp-1, 0x1.abc9e3b39803fp-56); // Double rounds -ln(2) up.
+	check_pair(-0.5, -0.625, 0x1.0f90154158dcfp-3);									 // Gap of exactly 1/8.
+	check_pair(-0x1.fffffffffffffp-2, -0.625, 0x1.0f90154158ddp-3);					 // Next double above -1/2.
 }
 
 TEST(CcmathExponentialTests, LogaddexpMidpoints)
 {
 	static_assert(ccm::logaddexp(-0x1.000bcp-10F, -0x1.9e38a6p-40F) == 0x1.62a432p-1F);
-	check_pair(-0x1.000bcp-10F, -0x1.9e38a6p-40F, 0x1.62a432p-1F);
-	check_pair(-0x1.0003cp-10F, 0x1.f2dd7ep-35F, 0x1.62a432p-1F);
-	check_pair(-0x1.87790052016a6p-42, -0x1.07655b93db718p+6, -0x1.87790052016a5p-42);
+	check_pair(-0x1.000bcp-10F, -0x1.9e38a6p-40F, 0x1.62a432p-1F);					   // Just above the lower midpoint.
+	check_pair(-0x1.0003cp-10F, 0x1.f2dd7ep-35F, 0x1.62a432p-1F);					   // Just below the upper midpoint.
+	check_pair(-0x1.87790052016a6p-42, -0x1.07655b93db718p+6, -0x1.87790052016a5p-42); // Just above the lower midpoint.
 }
 
 TEST(CcmathExponentialTests, LogaddexpRangeAndRounding)
@@ -117,6 +117,7 @@ TEST(CcmathExponentialTests, LogaddexpRangeAndRounding)
 	constexpr double maximum = std::numeric_limits<double>::max();
 	constexpr double large	 = maximum * 0.75;
 	constexpr double tiny	 = std::numeric_limits<double>::denorm_min();
+
 	for (const int mode : ccm::test::kCcmathRoundingModes)
 	{
 		SCOPED_TRACE(ccm::test::RoundingModeName(mode));
@@ -125,20 +126,20 @@ TEST(CcmathExponentialTests, LogaddexpRangeAndRounding)
 		const bool up			   = mode == FE_UPWARD;
 		const bool toward_positive = up || mode == FE_TOWARDZERO;
 		check_pair(large, -large, up ? std::nextafter(large, maximum) : large);
-		check_pair(-0x1.fffffffffffffp53, -0x1p54, toward_positive ? -0x1.ffffffffffffep53 : -0x1.fffffffffffffp53);
+		check_pair(-0x1.fffffffffffffp53, -0x1p54, toward_positive ? -0x1.ffffffffffffep53 : -0x1.fffffffffffffp53); // Adjacent doubles at -2^54.
 		check_pair(maximum, maximum, up ? std::numeric_limits<double>::infinity() : maximum, up ? FE_OVERFLOW : 0);
-		check_pair(0.0, -1000.0, up ? tiny : 0.0, FE_UNDERFLOW);
+		check_pair(0.0, -1000.0, up ? tiny : 0.0, FE_UNDERFLOW); // Below half the least subnormal.
 		check_pair(-0.0, -maximum, up ? tiny : 0.0, FE_UNDERFLOW);
-		check_pair(-tiny, -1000.0, toward_positive ? -0.0 : -tiny, FE_UNDERFLOW);
-		check_pair(0.0, -720.0, up ? 0x1.32769b92cp-1039 : 0x1.32769b92ap-1039, FE_UNDERFLOW);
-		check_pair(1.0, -1000.0, up ? 0x1.0000000000001p0 : 1.0);
+		check_pair(-tiny, -1000.0, toward_positive ? -0.0 : -tiny, FE_UNDERFLOW);			   // Rounds to -0 toward zero.
+		check_pair(0.0, -720.0, up ? 0x1.32769b92cp-1039 : 0x1.32769b92ap-1039, FE_UNDERFLOW); // Nonzero subnormal tail.
+		check_pair(1.0, -1000.0, up ? 0x1.0000000000001p0 : 1.0);							   // Only upward advances 1.
 		check_pair(1.0, -maximum, up ? 0x1.0000000000001p0 : 1.0);
 		check_pair(1.0F, -std::numeric_limits<float>::max(), up ? 0x1.000002p0F : 1.0F);
 		check_pair(1.0L, -std::numeric_limits<long double>::max(), up ? std::nextafter(1.0L, 2.0L) : 1.0L);
-		check_pair(-1.0, -1000.0, toward_positive ? -0x1.fffffffffffffp-1 : -1.0);
-		check_pair(0.0, -40.0, up ? 0x1.39792499b1a25p-58 : 0x1.39792499b1a24p-58);
-		check_pair(0.0, -600.0, up ? 0x1.4dd4d0d12c072p-866 : 0x1.4dd4d0d12c071p-866);
-		check_pair(tiny, -0.001, up || mode == FE_TONEAREST ? 0x1.62a2aaea15bd9p-1 : 0x1.62a2aaea15bd8p-1);
+		check_pair(-1.0, -1000.0, toward_positive ? -0x1.fffffffffffffp-1 : -1.0);							// Toward zero also advances -1.
+		check_pair(0.0, -40.0, up ? 0x1.39792499b1a25p-58 : 0x1.39792499b1a24p-58);							// Tail below half an ULP at 1.
+		check_pair(0.0, -600.0, up ? 0x1.4dd4d0d12c072p-866 : 0x1.4dd4d0d12c071p-866);						// Normal tail, square underflows.
+		check_pair(tiny, -0.001, up || mode == FE_TONEAREST ? 0x1.62a2aaea15bd9p-1 : 0x1.62a2aaea15bd8p-1); // Subnormal input, normal result.
 		check_pair(-1.0, -2.0, toward_positive ? -0x1.5f9c2a0209f6dp-1 : -0x1.5f9c2a0209f6ep-1);
 	}
 }

@@ -14,7 +14,7 @@ if ! git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
     exit 1
 fi
 
-source_pathspec=('*.hpp' '*.cpp' '*.h' ':!:docs/**' ':!:thirdparty/**' ':!:cmake/**')
+source_pathspec=('*.hpp' '*.cpp' '*.cppm' '*.h' ':!:docs/**' ':!:thirdparty/**' ':!:cmake/**')
 
 if [ -z "$(git ls-files -- "${source_pathspec[@]}" | head -n 1)" ]; then
     echo "No source files found."

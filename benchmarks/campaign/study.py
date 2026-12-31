@@ -48,6 +48,7 @@ def collect(binary, build_dir, destination, phase, blocks, seconds, warmup, cpu,
     command = [sys.executable, CAMPAIGN / "run.py", "--binary", binary,
                "--build-dir", build_dir, "--output", destination, "--phase", phase,
                "--blocks", blocks, "--min-time", seconds, "--warmup", warmup]
+
     if cpu is not None:
         command.extend(["--cpu", cpu])
 
@@ -55,6 +56,7 @@ def collect(binary, build_dir, destination, phase, blocks, seconds, warmup, cpu,
         command.append("--no-comparisons")
 
     run(*command, *extra)
+
     if comparisons:
         run(sys.executable, CAMPAIGN / "accuracy.py", destination / "validation",
             "--output", destination / "accuracy.json")
@@ -62,14 +64,17 @@ def collect(binary, build_dir, destination, phase, blocks, seconds, warmup, cpu,
 
 def block_plan(pilot, target_pct, minimum, maximum, comparisons=True):
     summary = json.loads((pilot / "analysis" / "summary.json").read_text())
+
     with (pilot / "analysis" / "observations.csv").open(newline="") as stream:
         observations = list(csv.DictReader(stream))
 
     requirements = []
     timing_requirements = []
     use_contrasts = comparisons and any(c["test"] for g in summary["groups"] for c in g["contrasts"])
+
     for group in summary["groups"]:
         times = {}
+
         for row in observations:
             if row["group"] == group["id"]:
                 times.setdefault(row["implementation"], {})[int(row["block"])] = float(row["ns_per_result"])
@@ -87,6 +92,7 @@ def block_plan(pilot, target_pct, minimum, maximum, comparisons=True):
 
             candidate = times[contrast["candidate"]]
             reference = times[contrast["reference"]]
+
             if candidate.keys() != reference.keys() or len(reference) < 2:
                 raise ValueError(f"Incomplete pilot pairing in {group['id']}")
 
@@ -100,11 +106,13 @@ def block_plan(pilot, target_pct, minimum, maximum, comparisons=True):
                                  "reference": contrast["reference"], "estimated_blocks": needed})
 
     estimates = requirements if use_contrasts else timing_requirements
+
     if not estimates:
         raise ValueError(f"No pilot estimates in {pilot}")
 
     largest = max(row["estimated_blocks"] for row in estimates)
     target = "target_half_width_percentage_points" if use_contrasts else "target_relative_mean_half_width_pct"
+
     return {target: target_pct, "minimum": minimum,
             "maximum": maximum, "selected": min(maximum, max(minimum, largest)),
             "exceeds_cap": largest > maximum, "contrasts": requirements, "timings": timing_requirements}
@@ -134,6 +142,7 @@ def main():
     args = parser.parse_args()
 
     durations = (args.pilot_seconds, args.pilot_warmup, args.min_time, args.warmup, args.target_half_width)
+
     if not all(math.isfinite(value) and value > 0 for value in durations):
         parser.error("Durations and target half-width must be positive and finite")
 
@@ -141,13 +150,16 @@ def main():
         parser.error("Pilot and main studies require at least six blocks, with minimum <= maximum")
 
     suites = list(dict.fromkeys(args.suite or (["standard"] if args.function is not None else SUITE_TARGETS)))
+
     if args.function is not None and suites != ["standard"]:
         parser.error("--function requires the standard suite alone")
 
     comparisons = not args.no_comparisons
     compilers = []
+
     for name in args.compiler or [os.environ.get("CXX", "c++")]:
         executable = shutil.which(name)
+
         if not executable:
             parser.error(f"Compiler not found: {name}")
 
@@ -157,8 +169,10 @@ def main():
         compilers.append(executable)
 
     declarations = None
+
     if "standard" in suites:
         declarations = public_api.inventory(args.inventory_compiler)
+
         try:
             functions = public_api.select_functions(declarations["functions"], args.function)
         except ValueError as error:
@@ -182,13 +196,16 @@ def main():
 
     registrations = {}
     measurements = []
+
     for index, compiler in enumerate(compilers, 1):
         label = f"{index}-{Path(compiler).name}"
         build_dir = args.build_root.resolve() / label
         build(compiler, build_dir, suites, args.cmake_arg, comparisons, args.function)
+
         for suite in suites:
             executable = SUITE_TARGETS[suite] + (".exe" if os.name == "nt" else "")
             binary = build_dir / "benchmarks" / executable
+
             if suite == "standard":
                 model = json.loads(subprocess.check_output([binary, "--describe"]))
                 registrations[label] = public_api.coverage_report(functions, model)
@@ -209,6 +226,7 @@ def main():
     if args.phase == "confirmatory":
         designs = {}
         families = {suite: [] for suite in suites}
+
         for suite, label, _, _ in measurements:
             pilot = destination / label / suite / "pilot"
             designs[f"{label}/{suite}"] = block_plan(pilot, args.target_half_width, args.min_blocks, args.max_blocks, comparisons)
@@ -218,6 +236,7 @@ def main():
             designs[f"{label}/{suite}"]["family_members"] = sorted(families[suite])
 
         write_json(destination / "sample-size.json", designs)
+
         for suite, label, build_dir, binary in measurements:
             directory = destination / label / suite
             blocks = designs[f"{label}/{suite}"]["selected"]
@@ -229,6 +248,7 @@ def main():
 
     for suite in suites:
         roots = [destination / label / suite / args.phase for measured, label, _, _ in measurements if measured == suite]
+
         if args.phase == "confirmatory":
             run(sys.executable, CAMPAIGN / "analyze.py", *roots)
 
@@ -239,14 +259,18 @@ def main():
             analysis = destination / label / "standard" / args.phase / "analysis" / "summary.json"
             summary = json.loads(analysis.read_text())
             measured = {case["name"] for group in summary["groups"] for case in group["timings"]}
+
             for symbol, entry in inventory["functions"].items():
                 missing = set(entry["cases"]) - measured
+
                 if missing:
                     raise ValueError(f"{label}: {symbol} is missing measured cases {sorted(missing)}")
 
         coverage = {"phase": args.phase, "compilers": registrations}
+
         if args.function is not None:
             coverage["function"] = args.function
+
         write_json(destination / "coverage.json", coverage)
 
     print(destination)

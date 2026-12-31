@@ -46,6 +46,7 @@ namespace ccm::test::oracle
 		{
 			return mpfr_get_ld(value, rounding);
 		}
+
 		const bool negative	  = mpfr_signbit(value) != 0;
 		const bool outward	  = rounding == MPFR_RNDA || (negative ? rounding == MPFR_RNDD : rounding == MPFR_RNDU);
 		const auto e		  = mpfr_get_exp(value);
@@ -61,9 +62,11 @@ namespace ccm::test::oracle
 				up = mpfr_cmpabs(value, midpoint) > 0;
 				mpfr_clear(midpoint);
 			}
+
 			const long double result = up ? L::denorm_min() : 0.0L;
 			return negative ? -result : result;
 		}
+
 		mpfr_t rounded;
 		mpfr_init2(rounded, e < L::min_exponent ? e - minimum : L::digits);
 		mpfr_set(rounded, value, rounding);
@@ -73,6 +76,7 @@ namespace ccm::test::oracle
 			const long double result = (outward || rounding == MPFR_RNDN) ? L::infinity() : L::max();
 			return negative ? -result : result;
 		}
+
 		const long double result = mpfr_get_ld(rounded, MPFR_RNDN);
 		mpfr_clear(rounded);
 		return result;
@@ -117,6 +121,7 @@ namespace ccm::test::oracle
 				{
 					mpfr_clear(in[i]);
 				}
+
 				mpfr_clear(out);
 			}
 		}
@@ -127,18 +132,22 @@ namespace ccm::test::oracle
 			{
 				return;
 			}
+
 			if (precision != 0)
 			{
 				for (std::size_t i = 0; i < N; ++i)
 				{
 					mpfr_clear(in[i]);
 				}
+
 				mpfr_clear(out);
 			}
+
 			for (std::size_t i = 0; i < N; ++i)
 			{
 				mpfr_init2(in[i], wanted);
 			}
+
 			mpfr_init2(out, wanted);
 			precision = wanted;
 		}

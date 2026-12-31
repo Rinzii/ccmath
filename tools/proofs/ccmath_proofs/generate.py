@@ -1,5 +1,6 @@
 # Copyright (c) CCMath contributors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 """Instantiate a trusted native proof template. Bind @name@ slots with name=literal.
 
     generate.py template.lean.in Witness.lean name=literal ...
@@ -21,8 +22,10 @@ from .native_template import compile_template
 
 def parse_bindings(bindings):
     values = {}
+
     for binding in bindings:
         name, sep, value = binding.partition("=")
+
         if not sep:
             raise ValueError(f"expected name=literal binding, got {binding!r}")
 
@@ -37,6 +40,7 @@ def parse_bindings(bindings):
 def generate(source, output, bindings):
     lean = source.name.endswith(".lean.in") and output.suffix == ".lean"
     text = source.read_bytes().decode("utf-8")
+
     if lean or (source.name.endswith(".g.in") and output.suffix in (".g", ".v")):
         template = compile_template(text, "lean" if lean else "gappa")
         text = template.render(parse_bindings(bindings))
@@ -48,10 +52,12 @@ def generate(source, output, bindings):
 
     output = output.parent.resolve() / output.name
     root = Path.cwd() if lean and output.is_relative_to(Path.cwd()) else output.parent
+
     with tempfile.TemporaryDirectory(dir=output.parent) as work:
         # Private Lean names depend on the destination module name.
         temp = Path(work) / output.relative_to(root)
         temp.parent.mkdir(parents=True, exist_ok=True)
+
         if lean:
             temp.write_bytes(text.encode("utf-8"))
             checked = run_prover(
@@ -91,6 +97,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("bindings", metavar="name=literal", nargs="*")
     args = parser.parse_args()
+
     try:
         generate(args.source, args.output, args.bindings)
     except (ValueError, OSError) as error:

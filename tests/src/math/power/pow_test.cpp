@@ -64,8 +64,7 @@ TEST(CcmathPowerTests, PowFloatingOverloadsAreConstexpr)
 #if CCMATH_TEST_CONSTEXPR_MULTIWORD_MUL
 	static_assert(ccm::pow(2.0, 3.0) == 8.0, "ccm::pow must be usable in constant evaluation");
 
-	#if defined(CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL) && !defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT64) && !defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128) &&     \
-		!defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80)
+	#if defined(CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL) && defined(CCM_TYPES_LONG_DOUBLE_IS_OTHER)
 	static_assert(ccm::isnan(ccm::powl(2.0L, 3.0L)));
 	static_assert(ccm::isnan(ccm::powl(2.0L, 0.0L)));
 	static_assert(ccm::isnan(ccm::powl(2.0L, 10.0L)));

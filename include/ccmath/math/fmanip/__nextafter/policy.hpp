@@ -10,34 +10,36 @@
 
 #pragma once
 
+#include "../../../__internal/config/abi.hpp"
+#include "../../../__internal/cpp/type_traits.hpp"
 #include "../../../__internal/math/accel/scalar.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
 #include "kernel.hpp"
 
-#include <type_traits>
-
 /// \cond CCMATH_INTERNAL
-namespace ccm::_internal::rt
-{
+CCM_BEGIN_INTERNAL_NAMESPACE
 
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	[[nodiscard]] T nextafter_rt(T x, T y) noexcept
+	namespace rt
 	{
-		if constexpr (ScalarMath<T>::available)
+		template <typename T, cpp::enable_if_floating_point_t<T> = true>
+		[[nodiscard]] T nextafter_rt(T x, T y) noexcept
 		{
-			using Bits = support::fp::FPBits<T>;
-			const Bits bits(x);
-			const auto magnitude = bits.abs().uintval();
-			if (magnitude > Bits::min_normal().uintval() && magnitude < Bits::max_normal().uintval() && !Bits{y}.is_nan())
+			if constexpr (ScalarMath<T>::available)
 			{
-				const int step = (x < y) == bits.is_pos() ? 1 : -1;
-				return x == y ? y : ScalarMath<T>::template add_bits<0>(scalar_input(x), step);
+				using Bits = support::fp::FPBits<T>;
+				const Bits bits(x);
+				const auto magnitude = bits.abs().uintval();
+				if (magnitude > Bits::min_normal().uintval() && magnitude < Bits::max_normal().uintval() && !Bits{y}.is_nan() && use_native_math())
+				{
+					const int step = (x < y) == bits.is_pos() ? 1 : -1;
+					return x == y ? y : ScalarMath<T>::template add_bits<0>(scalar_input(x), step);
+				}
 			}
+
+			return gen::nextafter_gen(x, y);
 		}
+	} // namespace rt
 
-		return gen::nextafter_gen(x, y);
-	}
-
-} // namespace ccm::_internal::rt
+CCM_END_INTERNAL_NAMESPACE
 
 /// \endcond

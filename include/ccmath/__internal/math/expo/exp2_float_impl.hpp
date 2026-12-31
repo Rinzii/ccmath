@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include "../../config/abi.hpp"
+#include "../../cpp/cstdint.hpp"
 #include "../../predef/attributes/always_inline.hpp"
 #include "../../predef/attributes/never_inline.hpp"
 #include "../../predef/unlikely.hpp" // IWYU pragma: keep
@@ -21,11 +23,10 @@
 #include "exp2_data.hpp"
 
 #include <cerrno>
-#include <cstdint>
 
 /// \cond CCMATH_INTERNAL
-namespace ccm::_internal
-{
+CCM_BEGIN_INTERNAL_NAMESPACE
+
 	namespace impl
 	{
 		inline constexpr exp2_data<float> exp2_data_float{};
@@ -42,7 +43,7 @@ namespace ccm::_internal
 			constexpr double shift = exp2_data_float.shift_scaled;
 			const double input	   = static_cast<double>(x);
 			const double biased	   = sp::fp::narrow_eval(input + shift);
-			const auto index	   = sp::bit_cast<std::uint64_t>(biased);
+			const auto index	   = sp::bit_cast<cpp::uint64_t>(biased);
 			const double r		   = input - (biased - shift);
 			const auto word		   = lookup_table[index % shifted_table_bits] + (index << (sp::fp::FPBits<double>::fraction_length - table_bits));
 			const double scale	   = sp::bit_cast<double>(word);
@@ -55,6 +56,8 @@ namespace ccm::_internal
 			return static_cast<float>(scale * (1.0 + r * p));
 		}
 
+		inline constexpr auto exp2_tiny = support::fp::FPBits<float>(0x1p-25F).uintval();
+
 		[[nodiscard]] CCM_NEVER_INLINE constexpr float exp2_special(float x) noexcept
 		{
 			using Bits = support::fp::FPBits<float>;
@@ -63,43 +66,51 @@ namespace ccm::_internal
 			{
 				return support::fp::nan_from_inputs(x);
 			}
+
 			if (bits.is_inf())
 			{
 				return bits.is_neg() ? 0.0F : x;
 			}
-			if (bits.abs().uintval() < Bits(0x1p-25F).uintval())
+
+			// 2^x differs from one by less than 2^-25, the midpoint distance below one.
+			if (bits.abs().uintval() < exp2_tiny)
 			{
 				return bits.is_zero() ? 1.0F : support::fp::round_with_small_correction(1.0F, bits.sign());
 			}
-			if (x >= 128)
+
+			if (x >= 128) // First exponent beyond binary32.
 			{
 				return support::fp::overflow_result<float>();
 			}
-			if (x <= -150)
+
+			if (x <= -150) // Half the least subnormal at -150.
 			{
 				return support::fp::underflow_result<float>();
 			}
+
 			// Integer powers of two are exact even in the subnormal range.
 			if (x < -126 && x != static_cast<float>(static_cast<int>(x)))
 			{
 				support::fenv::set_errno_if_required(ERANGE);
 			}
+
 			return exp2_reduced(x);
 		}
 
 		constexpr float exp2_float_impl(float x) noexcept
 		{
-			using Bits			= support::fp::FPBits<float>;
-			const auto mag		= Bits(x).abs().uintval();
-			constexpr auto tiny = Bits(0x1p-25F).uintval();
-			if (CCM_UNLIKELY(mag - tiny >= Bits(126.0F).uintval() - tiny))
+			using Bits			 = support::fp::FPBits<float>;
+			const auto magnitude = Bits(x).abs().uintval();
+
+			if (CCM_UNLIKELY(magnitude - exp2_tiny >= Bits(126.0F).uintval() - exp2_tiny))
 			{
 				return exp2_special(x);
 			}
+
 			return exp2_reduced(x);
 		}
 	} // namespace impl
 
-} // namespace ccm::_internal
+CCM_END_INTERNAL_NAMESPACE
 
 /// \endcond

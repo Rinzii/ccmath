@@ -44,14 +44,17 @@ namespace ccm::test::oracle::fma_oracle
 		{
 			return validation_path::public_default;
 		}
+
 		if (raw == "software" || raw == "software_fallback")
 		{
 			return validation_path::software_fallback;
 		}
+
 		if (raw == "quiet" || raw == "quiet_generic")
 		{
 			return validation_path::quiet_generic;
 		}
+
 		return std::nullopt;
 	}
 
@@ -155,6 +158,7 @@ namespace ccm::test::oracle::fma_oracle
 															   : (mode == campaign_mode::extended ? (std::is_same_v<T, float> ? 8192U : 4096U)
 																								  : (std::is_same_v<T, float> ? 32768U : 16384U));
 		std::mt19937_64 rng(seed);
+
 		for (std::size_t i = 0; i < count; ++i)
 		{
 			if constexpr (std::is_same_v<T, float>)
@@ -240,6 +244,7 @@ namespace ccm::test::oracle::fma_oracle
 				{
 					continue;
 				}
+
 				for (const auto & test_case : cases)
 				{
 					if (auto failure = evaluate_ternary_mpfr_case(

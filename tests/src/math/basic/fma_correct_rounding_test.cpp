@@ -17,6 +17,7 @@
 // The cases cover the classic double-rounding killers, an inexact normal result, exact results,
 // and the overflow and underflow boundaries where directed rounding diverges from round-to-nearest.
 
+#include "ccmath/__internal/support/bit_cast.hpp"
 #include "ccmath/ccmath.hpp"
 #include "utils/fenv_fixture.hpp"
 
@@ -25,37 +26,10 @@
 #include <array>
 #include <cfenv>
 #include <cstdint> // IWYU pragma: keep
-#include <cstring>
 
 namespace
 {
-	float f_from_bits(std::uint32_t u)
-	{
-		float f{};
-		std::memcpy(&f, &u, sizeof(f));
-		return f;
-	}
-
-	std::uint32_t f_to_bits(float f)
-	{
-		std::uint32_t u{};
-		std::memcpy(&u, &f, sizeof(u));
-		return u;
-	}
-
-	double d_from_bits(std::uint64_t u)
-	{
-		double f{};
-		std::memcpy(&f, &u, sizeof(f));
-		return f;
-	}
-
-	std::uint64_t d_to_bits(double f)
-	{
-		std::uint64_t u{};
-		std::memcpy(&u, &f, sizeof(u));
-		return u;
-	}
+	using ccm::_internal::support::bit_cast;
 
 	struct FloatCase
 	{
@@ -124,39 +98,45 @@ namespace
 TEST(CcmathFmaCorrectRounding, FloatAllModes)
 {
 	const int saved = std::fegetround();
+
 	for (const auto & c : kFloatCases)
 	{
-		const float x = f_from_bits(c.x);
-		const float y = f_from_bits(c.y);
-		const float z = f_from_bits(c.z);
+		const float x = bit_cast<float>(c.x);
+		const float y = bit_cast<float>(c.y);
+		const float z = bit_cast<float>(c.z);
+
 		for (std::size_t m = 0; m < kModes.size(); ++m)
 		{
 			std::fesetround(kModes[m]);
 			const float got = ccm::fma(x, y, z);
 			std::fesetround(saved);
 			SCOPED_TRACE(kName[m]);
-			EXPECT_EQ(f_to_bits(got), c.expected[m]) << "x=0x" << std::hex << c.x << " y=0x" << c.y << " z=0x" << c.z;
+			EXPECT_EQ(bit_cast<std::uint32_t>(got), c.expected[m]) << "x=0x" << std::hex << c.x << " y=0x" << c.y << " z=0x" << c.z;
 		}
 	}
+
 	std::fesetround(saved);
 }
 
 TEST(CcmathFmaCorrectRounding, DoubleAllModes)
 {
 	const int saved = std::fegetround();
+
 	for (const auto & c : kDoubleCases)
 	{
-		const double x = d_from_bits(c.x);
-		const double y = d_from_bits(c.y);
-		const double z = d_from_bits(c.z);
+		const double x = bit_cast<double>(c.x);
+		const double y = bit_cast<double>(c.y);
+		const double z = bit_cast<double>(c.z);
+
 		for (std::size_t m = 0; m < kModes.size(); ++m)
 		{
 			std::fesetround(kModes[m]);
 			const double got = ccm::fma(x, y, z);
 			std::fesetround(saved);
 			SCOPED_TRACE(kName[m]);
-			EXPECT_EQ(d_to_bits(got), c.expected[m]) << "x=0x" << std::hex << c.x << " y=0x" << c.y << " z=0x" << c.z;
+			EXPECT_EQ(bit_cast<std::uint64_t>(got), c.expected[m]) << "x=0x" << std::hex << c.x << " y=0x" << c.y << " z=0x" << c.z;
 		}
 	}
+
 	std::fesetround(saved);
 }

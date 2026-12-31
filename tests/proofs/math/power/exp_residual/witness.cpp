@@ -23,6 +23,7 @@ bool check_first_reduction()
 	constexpr auto & reciprocals = ccm::_internal::support::constants::RD;
 	constexpr double width		 = 1.0 / static_cast<double>(std::size(reciprocals));
 	constexpr double ulp		 = std::numeric_limits<double>::epsilon();
+
 	for (int mode : {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO})
 	{
 		if (std::fesetround(mode) != 0)
@@ -33,6 +34,7 @@ bool check_first_reduction()
 		for (std::size_t bucket = 0; bucket < std::size(reciprocals); ++bucket)
 		{
 			const double left = 1.0 + static_cast<double>(bucket) * width;
+
 			for (double offset : {0.0, ulp, width / 2, width - ulp})
 			{
 				const double mantissa = left + offset;

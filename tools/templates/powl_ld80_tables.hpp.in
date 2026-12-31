@@ -1,0 +1,60 @@
+$preamble
+
+#include "$config/abi.hpp"
+#include "$config/type_support.hpp"
+
+// Fit log2(1+x)/x on [-1/256, 1/128] and 2^(x/64) on [-1/2, 1/2] with a 64-bit significand.
+// $command
+
+#ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT80
+
+/// \cond CCMATH_INTERNAL
+CCM_BEGIN_INTERNAL_NAMESPACE
+
+	namespace gen::impl::internal::impl::powl_ld80_tables
+	{
+		inline constexpr long double POW_LOG2_COEFFS[8] = {
+			$log_coeffs
+		};
+
+		inline constexpr long double POW_EXP2_COEFFS[7] = {
+			$exp_coeffs
+		};
+
+		// Reuse the binary64 reciprocals and split logarithms and exponentials without rounding their words.
+		// clang-format off
+		inline constexpr long double RD[128] = {
+			$rd
+		};
+
+		inline constexpr long double CD[128] = {
+			$cd
+		};
+
+		inline constexpr long double EXP2_HI[64] = {
+			$exp_hi
+		};
+
+		inline constexpr long double EXP2_MID[64] = {
+			$exp_mid
+		};
+
+		inline constexpr long double LOG2_R_HI[128] = {
+			$log_hi
+		};
+
+		inline constexpr long double LOG2_R_MID[128] = {
+			$log_mid
+		};
+
+		inline constexpr long double LOG2_R_LO[128] = {
+			$log_lo
+		};
+		// clang-format on
+	} // namespace gen::impl::internal::impl::powl_ld80_tables
+
+CCM_END_INTERNAL_NAMESPACE
+
+/// \endcond
+
+#endif

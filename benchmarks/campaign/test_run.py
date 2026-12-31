@@ -39,13 +39,16 @@ class BlockTests(unittest.TestCase):
                 orders = [b["order"] for b in blocks]
                 group_orders = [[group for group, _ in row[::size]] for row in orders]
                 case_orders = [[[case for group, case in row if group == index] for row in orders] for index in range(size)]
+
                 for rows in [group_orders, *case_orders]:
                     for row in rows:
                         self.assertCountEqual(row, range(size))
+
                     for column in zip(*rows):
                         self.assertEqual(set(Counter(column[:cycle]).values()), {cycle // size})
                         counts = Counter(column)
                         self.assertLessEqual(max(counts.values()) - min(counts.values()), 1)
+
                     pairs = Counter(pair for row in rows[:cycle] for pair in zip(row, row[1:]))
                     self.assertEqual(pairs, {(i, j): cycle // size for i in range(size) for j in range(size) if i != j})
 
@@ -53,6 +56,7 @@ class BlockTests(unittest.TestCase):
         for field in ("operation", "symbol", "input_types", "output_types", "channels"):
             with self.subTest(field=field):
                 cases = [self.cases[0], {**self.cases[1], field: "different"}]
+
                 with self.assertRaisesRegex(ValueError, "signature"):
                     group_cases({**self.model, "cases": cases}, self.inputs, None, None)
 
@@ -70,6 +74,7 @@ class BlockTests(unittest.TestCase):
 
     def test_public_comparisons_use_available_libraries(self):
         variants = ["ccmath_public", "openlibm", "amd_libm", "musl", "glibc_libm", "boost_math"]
+
         for names in (variants, variants[:2], variants[:1], ["ccmath_public", "amd_libm"]):
             with self.subTest(names=names):
                 self.assertEqual(contrasts([*names, "ccmath_builtin", "mpfr"]), contrasts(names))
@@ -97,6 +102,7 @@ class BlockTests(unittest.TestCase):
         first, second = "1" * 64, "2" * 64
         self.assertEqual(comparison_family(first, None), {"family_member": first, "family_members": [first]})
         self.assertEqual(comparison_family(second, [second, first])["family_members"], [first, second])
+
         for members in ([first], [second, second], [second, "unrecognized"]):
             with self.subTest(members=members), self.assertRaises(ValueError):
                 comparison_family(second, members)
@@ -105,6 +111,7 @@ class BlockTests(unittest.TestCase):
         singleton = group_cases({**self.model, "cases": self.cases[:1]}, self.inputs, None, None)
         self.assertEqual(singleton[0]["contrasts"], [])
         self.assertTrue(singleton[0]["comparison_unavailable"])
+
         for changes, workloads in (({"timing_backend": "simulation"}, None),
                                    ({"cases": self.cases * 2}, None),
                                    ({"batch_size": 0}, None), ({}, ["missing"])):
@@ -115,10 +122,12 @@ class BlockTests(unittest.TestCase):
         names = [case["name"] for case in self.cases]
         rows = [{"name": name, "run_type": "iteration", "time_unit": "ns", "real_time": 2, "cpu_time": 1,
                  "iterations": 30, "threads": 1, "items_per_second": 2e12} for name in names]
+
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "block-0001.json"
             path.write_text(json.dumps({"context": self.context, "benchmarks": [*rows, {"run_type": "aggregate"}]}))
             verify_block(path, names, 1, "digest", self.environment)
+
             for context, observations in (({"block_id": "2"}, rows), ({"plan_sha256": ""}, rows),
                                           ({"ftz": "true"}, rows), ({"dry_run": "true"}, rows),
                                           ({}, rows[:1]), ({}, rows[::-1]), ({}, rows * 2),
@@ -137,8 +146,10 @@ class BlockTests(unittest.TestCase):
 
     def test_interrupted_timing_rejects_the_block(self):
         name = self.cases[0]["name"]
+
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "block.json"
+
             for unit, scale in (("ns", 1e9), ("us", 1e6), ("ms", 1e3), ("s", 1)):
                 for wall, cpu, interrupted in ((2.01, 0.015, True), (1.01, 0.015, False), (4, 2.5, False)):
                     with self.subTest(unit=unit, wall=wall, cpu=cpu):
@@ -146,6 +157,7 @@ class BlockTests(unittest.TestCase):
                                "time_unit": unit, "real_time": wall * scale / 590, "cpu_time": cpu * scale / 590,
                                "items_per_second": 590 * 4096 / wall}
                         path.write_text(json.dumps({"context": self.context, "benchmarks": [row]}))
+
                         if interrupted:
                             with self.assertRaisesRegex(ValueError, "interrupted"):
                                 verify_block(path, [name], 1, "digest", self.environment)
@@ -156,12 +168,14 @@ class BlockTests(unittest.TestCase):
         with TemporaryDirectory() as tmp, patch("run.tempfile.gettempdir", return_value=tmp):
             destination = Path(tmp) / "pilot"
             args = ["--output", str(destination), "--build-dir", tmp, "--binary", __file__, "--phase", "pilot"]
+
             with patch("run.collect", side_effect=ValueError("broken measurement")), self.assertRaises(ValueError):
                 main(args)
 
             record = json.loads((destination / "run.json").read_text())
             self.assertEqual(record["status"], "failed")
             self.assertIn("broken measurement", record["error"])
+
             with self.assertRaises(FileExistsError):
                 main(args)
 

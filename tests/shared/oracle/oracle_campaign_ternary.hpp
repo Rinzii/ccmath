@@ -20,6 +20,7 @@ namespace ccm::test::oracle
 	{
 		std::ofstream out(output_path, std::ios::trunc);
 		out << "[\n";
+
 		for (std::size_t i = 0; i < events.size(); ++i)
 		{
 			const auto & event = events[i];
@@ -48,6 +49,7 @@ namespace ccm::test::oracle
 			out << "    \"notes\": \"" << json_escape(event.notes) << "\"\n";
 			out << "  }" << (i + 1 == events.size() ? "\n" : ",\n");
 		}
+
 		out << "]\n";
 	}
 

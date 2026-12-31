@@ -16,15 +16,14 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/limits.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/support/is_constant_evaluated.hpp"
 #include "__nextafter/kernel.hpp"
 #include "__nextafter/policy.hpp"
 
-#include <limits>
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup fmanip
 	 * \{
@@ -36,15 +35,15 @@ namespace ccm
 	 * \param x Starting value.
 	 * \return The least value of type T greater than x. Positive infinity is unchanged.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	constexpr T nextup(T x) noexcept
 	{
 		if (_internal::support::is_constant_evaluated())
 		{
-			return _internal::gen::nextafter_gen(x, std::numeric_limits<T>::infinity());
+			return _internal::gen::nextafter_gen(x, _internal::cpp::numeric_limits<T>::infinity());
 		}
 
-		return _internal::rt::nextafter_rt(x, std::numeric_limits<T>::infinity());
+		return _internal::rt::nextafter_rt(x, _internal::cpp::numeric_limits<T>::infinity());
 	}
 
 	/**
@@ -53,7 +52,7 @@ namespace ccm
 	 * \param x Starting value.
 	 * \return The least double greater than the converted value.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr double nextup(Integer x) noexcept
 	{
 		return ccm::nextup(static_cast<double>(x));
@@ -83,4 +82,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

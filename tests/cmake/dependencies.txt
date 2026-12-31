@@ -1,0 +1,38 @@
+name version sha256 urls
+
+googletest 1.15.2 7b42b4d6ed48810c5362c265a17faebe90dc2373c885e5216439d37927f02926 https://github.com/google/googletest/releases/download/v@version@/googletest-@version@.tar.gz https://mirror.bazel.build/github.com/google/googletest/releases/download/v@version@/googletest-@version@.tar.gz
+benchmark 1.9.1 32131c08ee31eeff2c8968d7e874f3cb648034377dfc32a4c377fa8796d84981 https://github.com/google/benchmark/archive/refs/tags/v@version@.tar.gz https://deb.debian.org/debian/pool/main/b/benchmark/benchmark_@version@.orig.tar.gz
+gcem 012ae73c6d0a2cb09ffe86475f5c6fba3926e200 34ab0ee87a9eb26d3087fa9b49c2572ea8ee03db0c9705b83648301a3a3fc172 https://codeload.github.com/kthohr/gcem/tar.gz/@version@
+softfloat 7ba7965422693f5f45b41378481f25916673d3b1 dafd66b2e6089206e7a90266701fdf90c4eab1b2776b203eae6b1d5dd58460b0 https://codeload.github.com/ucb-bar/berkeley-softfloat-3/tar.gz/@version@
+mpfr 4.2.2 b67ba0383ef7e8a8563734e2e889ef5ec3c3b898a01d00fa0a6869ad81c6ce01 https://www.mpfr.org/mpfr-@version@/mpfr-@version@.tar.xz https://ftp.gnu.org/gnu/mpfr/mpfr-@version@.tar.xz
+
+boost fc7881cffec58231af1d11b2b21938053380af75 821ab33789de89150f859b69f3ee1fba32a8196bd916b28e41747cc49b6f6bcb https://codeload.github.com/boostorg/math/tar.gz/@version@
+openlibm 5fe399749f9276eaa0b8403e507470da05cbbb3f 91a8e0b21c3f2188d01a1dd57454673a1a6f2230be7e5d235e5d4878dee9424f https://codeload.github.com/JuliaMath/openlibm/tar.gz/@version@
+arm_libm 4be260a5117480382690c6d8c300bc784e927d76 fa645b8c252ba7cfebb6a8b59b643ce726130115df31a62376e4aedd7ec33d96 https://codeload.github.com/ARM-software/optimized-routines/tar.gz/@version@
+musl 1.2.5 a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4 https://distfiles.alpinelinux.org/distfiles/v3.21/musl-@version@.tar.gz https://musl.libc.org/releases/musl-@version@.tar.gz
+aocl 155b5ab00879dd0d4fcf89aa602415ced5546218 fb1b7fdd24998f64a363840e564faae92298eafca1266f08a73a296f600da0dc https://codeload.github.com/amd/aocl-libm-ose/tar.gz/@version@
+core_math 1.2.0 927242463f249323f946e94f4b196f26033f11854486c892e7c3dc32c56466c9 https://static.crates.io/crates/core-math-sys/core-math-sys-@version@.crate
+llvm_libc-arm64 20.1.2-0ubuntu1~24.04.3 70c2265afa4e4efd565c8ec93966bab303ceea142bbd7998a65acbd9efec39de https://ports.ubuntu.com/ubuntu-ports/pool/universe/l/llvm-toolchain-20/libllvmlibc-20-dev_@version@_arm64.deb
+llvm_libc-amd64 20.1.2-0ubuntu1~24.04.3 9b713b7194ba949c5c5ce49f7ae49e4efff267d7b3c5a098582f7fba51cfa2a4 https://archive.ubuntu.com/ubuntu/pool/universe/l/llvm-toolchain-20/libllvmlibc-20-dev_@version@_amd64.deb
+
+premake 5.0.0-beta8 63edd3e7461eebdd45b500a3c7e8ad4e7a67d68f230010f9a97cbb71b4ec59c8 https://github.com/premake/premake-core/releases/download/v@version@/premake-@version@-linux.tar.gz
+bazel 8.4.0 43445203739a7fd4eb28abbbee8803f24998e6259cc618a3323fb32bd7fa4f30 https://github.com/bazelbuild/bazel/releases/download/@version@/bazel-@version@-linux-x86_64
+actionlint 1.7.12 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 https://github.com/rhysd/actionlint/releases/download/v@version@/actionlint_@version@_linux_amd64.tar.gz
+gappa 1.8.0 740d603b04645bb944a34e1b3257451d7d0286cf2031b774625e3f1e160ae2aa https://gappa.gitlabpages.inria.fr/releases/gappa-@version@.tar.gz
+freebsd-ppc64 v2.2.9 7643c456302cc1235343197f40b6c46ded447f3bb36511a8b99c858dd8fa57fe https://github.com/anyvm-org/freebsd-builder/releases/download/@version@/freebsd-14.4-powerpc64.profile.json
+llvm 22.1.6 c5ac8ef89ca39d30cb32e9b83772f995dd891c685ebc188d593c943a64d5f8b5 https://github.com/llvm/llvm-project/releases/download/llvmorg-@version@/LLVM-@version@-Linux-X64.tar.xz
+llvm 23.1.8 d14d3b1a4aa77813d489e79ea27c9dd8f9d560f6be416ece307dffaf8e3a4c0b https://github.com/llvm/llvm-project/releases/download/llvmorg-@version@/LLVM-@version@-Linux-X64.tar.zst
+
+gcc 9.3.0 c4a3163eac0a508f9c67291b0d697e07acf994b5a213066ec690308c8ae4b2d3 https://compiler-explorer.s3.amazonaws.com/opt/gcc-@version@.tar.xz
+gcc 11.1.0 363f0f66ed9c86cf14958d65ada16a4e33a49f15e2f0e432592e515a56971fb6 https://compiler-explorer.s3.amazonaws.com/opt/gcc-@version@.tar.xz
+gcc 16.2.0 7bffbfc6b2eb997a7a6e3cbd013372b41de5746850ded8b6453f9820e5678828 https://compiler-explorer.s3.amazonaws.com/opt/gcc-@version@.tar.xz
+clang 9.0.0 99238ece5d71486463e3185585279e831d50985bf81b11b5104fef36b2a2fa23 https://compiler-explorer.s3.amazonaws.com/opt/clang-@version@.tar.xz
+edg 7.0 c215d0405e1e867079256525defc88dec494a79e2ec38db3824c7ab6eab5a8a5 https://compiler-explorer.s3.amazonaws.com/opt/edg-@version@.tar.xz
+edg 6.5 4a98144813f6b61d9f4dcab2ef5e9cb7ca91c33ba789a1e87f53cb7eb15b52a1 https://codeload.github.com/edgcpp/compiler/tar.gz/3ec2bc568142a0c5eb2119b8cef62cc7544db575
+aocc 3.2.0 98ef7f3007fa40105f2a7fdb94e7f5869495c353f3ec558c32442d9b83f75201 https://download.amd.com/developer/eula/aocc-compiler/aocc-compiler-@version@_1_amd64.deb
+aocc 6.0.0 917c0228eb662ccd6ddb023e4b59a70578769804c853d9bb24e20aefed503e5e https://download.amd.com/developer/eula/aocc/aocc-6-0/aocc-compiler-@version@_1_amd64.deb
+intel-key - db932ba032a71f732dc415eef5f4f185fc7ae768487d7a357bc2772746b6c48c https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB
+nvhpc 22.7 3a364ddf553ac328249eb85278cbe642b805bf3cef56d276e73ac27e1eca6420 https://developer.download.nvidia.com/hpc-sdk/ubuntu/amd64/nvhpc-22-7_@version@_amd64.deb
+nvhpc 26.11 3fdcae555ce694bab20f6eb16a540fc84ecf8b927b3558d5b439f64976bef712 https://developer.download.nvidia.com/hpc-sdk/ubuntu/amd64/nvhpc-26-11_@version@-0_amd64.deb
+CLTools_Executables 12.0.0 80de9cffd83943911dad7847487d2896e5f2f45d6f7344191734207a3a0e6b5b https://swcdn.apple.com/content/downloads/46/21/001-89745-A_56FM390IW5/v1um2qppgfdnam2e9cdqcqu2r6k8aa3lis/CLTools_Executables.pkg
+CLTools_macOSLMOS_SDK 12.0.0 edb4c8c65491dfb49acff7dbd80ac6cbddccb4908567cd5ce9f9513e549be7fa https://swcdn.apple.com/content/downloads/46/21/001-89745-A_56FM390IW5/v1um2qppgfdnam2e9cdqcqu2r6k8aa3lis/CLTools_macOSLMOS_SDK.pkg

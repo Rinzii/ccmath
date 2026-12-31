@@ -10,6 +10,10 @@
 
 /**
  * \fn T ccm::sqrt(T num)
+ * \tparam T Floating-point type of the argument and result.
+ * \param num Value whose square root is requested.
+ * \return The square root of num or NaN if num is negative.
+ *
  * \anchor ccm_sqrt_special_values
  * \par Special values
  * Positive infinity and both signed zeros are returned unchanged. A NaN gives NaN.
@@ -38,16 +42,26 @@
 
 /**
  * \fn double ccm::sqrt(Integer num)
+ * \tparam Integer Non-floating-point type explicitly convertible to double.
+ * \param num Value to convert to double.
+ * \return The result of the double overload.
+ *
  * An integer larger than the exact integer range of double can lose low bits before evaluation.
  * \see \ref ccm_sqrt_special_values "Special values and errors".
  */
 
 /**
  * \fn float ccm::sqrtf(float num)
+ * \param num Value whose square root is requested.
+ * \return The principal square root of num as a float.
+ *
  * \see \ref ccm_sqrt_special_values "Special values and errors".
  */
 
 /**
  * \fn long double ccm::sqrtl(long double num)
+ * \param num Value whose square root is requested.
+ * \return The principal square root of num as a long double.
+ *
  * \see \ref ccm_sqrt_special_values "Special values and errors".
  */

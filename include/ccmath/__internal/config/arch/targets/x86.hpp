@@ -20,10 +20,11 @@
 /// x86_64 Architecture
 // VS defines: _M_X64 and _M_AMD64
 // GCC defines: __amd64__, __amd64, __x86_64__, and __x86_64
-#elif !defined(_M_ARM64EC) && !defined(__arm64ec__) &&                                                                                                         \
-	(defined(_M_X64) || defined(_M_AMD64) || defined(__amd64__) || defined(__amd64) || defined(__x86_64__) || defined(__x86_64))
-	#define CCMATH_TARGET_ARCH_X64 1
-	#define CCM_TARGET_ARCH_X86_64 1
+#elif !defined(_M_ARM64EC) && !defined(__arm64ec__)
+	#if defined(_M_X64) || defined(_M_AMD64) || defined(__amd64__) || defined(__amd64) || defined(__x86_64__) || defined(__x86_64)
+		#define CCMATH_TARGET_ARCH_X64 1
+		#define CCM_TARGET_ARCH_X86_64 1
+	#endif
 #endif
 
 #if defined(CCM_TARGET_ARCH_X86_32) || defined(CCM_TARGET_ARCH_X86_64)

@@ -10,21 +10,25 @@
 
 #pragma once
 
+#include "../config/abi.hpp"
+
 /// \cond CCMATH_INTERNAL
-namespace ccm::_internal::support
-{
+CCM_BEGIN_INTERNAL_NAMESPACE
 
-	[[noreturn]] inline void unreachable()
+	namespace support
 	{
+		[[noreturn]] inline void unreachable()
+		{
 #if defined(_MSC_VER) && !defined(__clang__)
-		__assume(false);
+			__assume(false);
 #elif defined(__GNUC__) || defined(__clang__)
-		__builtin_unreachable();
+			__builtin_unreachable();
 #else
-		static_cast<void>(0);
+			static_cast<void>(0);
 #endif
-	}
+		}
+	} // namespace support
 
-} // namespace ccm::_internal::support
+CCM_END_INTERNAL_NAMESPACE
 
 /// \endcond

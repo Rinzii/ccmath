@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include "../config/abi.hpp"
+
 #include <cfloat>
 
 #ifdef FLT_EVAL_METHOD
@@ -24,8 +26,7 @@
 	#define CCM_FLT_EVAL_METHOD 2
 #endif
 
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 
 #if CCM_FLT_EVAL_METHOD == 0 || CCM_FLT_EVAL_METHOD == 16
 	using float_t  = float;
@@ -40,4 +41,4 @@ namespace ccm
 	#error "Unknown CCM_FLT_EVAL_METHOD"
 #endif
 
-} // namespace ccm
+CCM_END_NAMESPACE

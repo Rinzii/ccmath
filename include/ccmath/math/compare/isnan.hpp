@@ -16,12 +16,11 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "__isnan/kernel.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup compare
 	 * \{
@@ -33,7 +32,7 @@ namespace ccm
 	 * \param num Value to classify.
 	 * \return true for a NaN of either sign, false otherwise.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
 	constexpr bool isnan(T num) noexcept
 	{
 		return _internal::gen::isnan_gen(num);
@@ -45,7 +44,7 @@ namespace ccm
 	 * \param num Integer to test.
 	 * \return false for every integer.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr bool isnan([[maybe_unused]] Integer num)
 	{
 		return false; // Integers can never be NaN.
@@ -55,4 +54,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

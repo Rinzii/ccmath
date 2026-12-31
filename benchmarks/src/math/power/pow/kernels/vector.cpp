@@ -29,6 +29,7 @@ namespace ccm::bench::power::CCM_POW_NAMESPACE
 		};
 
 		std::size_t i = 0;
+
 		for (; count - i >= lanes; i += lanes)
 		{
 			Vector x{};

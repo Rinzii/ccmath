@@ -21,14 +21,17 @@ namespace
 	std::filesystem::path repo_root()
 	{
 		auto current = std::filesystem::path(__FILE__).parent_path();
+
 		while (!current.empty() && current != current.root_path())
 		{
 			if (std::filesystem::exists(current / "include" / "ccmath"))
 			{
 				return current;
 			}
+
 			current = current.parent_path();
 		}
+
 		return std::filesystem::path(__FILE__).parent_path();
 	}
 
@@ -47,23 +50,28 @@ namespace
 			{
 				return false;
 			}
+
 			line.remove_prefix(pos + token.size());
 			return true;
 		};
+
 		if (!consume("#") || !consume("include"))
 		{
 			return false;
 		}
+
 		consume("_next");
 		if (!consume("<") && !consume("\""))
 		{
 			return false;
 		}
+
 		line = line.substr(0, line.find_first_of(">\""));
 		if (const auto pos = line.find_last_of("/\\"); pos != std::string_view::npos)
 		{
 			line.remove_prefix(pos + 1);
 		}
+
 		return line == "cmath" || line == "math.h" || line == "ctgmath" || line == "tgmath.h" || line == "corecrt_math.h" || line == "corecrt_math_defines.h";
 	}
 } // namespace
@@ -90,6 +98,7 @@ TEST(CcmathImplementationPolicyTests, LibraryHeadersDoNotIncludeCmath)
 		{
 			continue;
 		}
+
 		if (!is_library_source_file(entry.path()))
 		{
 			continue;
@@ -100,6 +109,7 @@ TEST(CcmathImplementationPolicyTests, LibraryHeadersDoNotIncludeCmath)
 
 		std::string line;
 		int line_number = 0;
+
 		while (std::getline(input, line))
 		{
 			++line_number;

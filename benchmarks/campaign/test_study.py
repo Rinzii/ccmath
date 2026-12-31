@@ -33,13 +33,16 @@ class PilotAllocation(unittest.TestCase):
             contrasts = [{"candidate": "public", "reference": "std", "test": True},
                          {"candidate": "public", "reference": "control", "test": False}]
             groups = [{"id": "ordinary", "contrasts": contrasts if comparisons and paired else []}]
+
             if unpaired:
                 groups.append({"id": "hypot3", "contrasts": []})
 
             (analysis / "summary.json").write_text(json.dumps({"groups": groups}))
+
             with (analysis / "observations.csv").open("w", newline="") as stream:
                 writer = csv.writer(stream)
                 writer.writerow(("group", "implementation", "block", "ns_per_result"))
+
                 for name, times in (("public", candidate), ("std", reference)):
                     for block, seconds in enumerate(times, start=1):
                         writer.writerow(("ordinary", name, block, seconds))

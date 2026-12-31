@@ -16,9 +16,9 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "__exp/kernel.hpp"
-
-#include <type_traits>
 
 #if defined(_MSC_VER) && !defined(__clang__)
 	#include "../../__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
@@ -26,8 +26,7 @@
 CCM_DISABLE_MSVC_WARNING(4702) // 4702: unreachable code
 #endif
 
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup expo
 	 * \{
@@ -39,7 +38,7 @@ namespace ccm
 	 * \param num Exponent.
 	 * \return e raised to num.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
 	constexpr T exp(T num)
 	{
 		return _internal::gen::exp_gen(num);
@@ -51,7 +50,7 @@ namespace ccm
 	 * \param num Integer exponent.
 	 * \return e raised to num as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr double exp(Integer num)
 	{
 		return ccm::exp<double>(static_cast<double>(num));
@@ -81,7 +80,7 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE
 
 #if defined(_MSC_VER) && !defined(__clang__)
 CCM_RESTORE_MSVC_WARNING()

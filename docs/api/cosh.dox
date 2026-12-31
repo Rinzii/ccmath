@@ -1,5 +1,9 @@
 /**
  * \fn T ccm::cosh(T x)
+ * \tparam T Floating-point type of the argument and result.
+ * \param x Any real number.
+ * \return The hyperbolic cosine of x, at least 1 for real inputs.
+ *
  * \anchor ccm_cosh_special_values
  * \par Special values
  * Both signed zeros give 1. Either infinity gives positive infinity. A quiet NaN gives NaN.
@@ -25,15 +29,25 @@
 
 /**
  * \fn double ccm::cosh(Integer x)
+ * \tparam Integer Integral type of the argument.
+ * \param x Any real number.
+ * \return The hyperbolic cosine of x, at least 1 for real inputs.
+ *
  * \see \ref ccm_cosh_special_values "Special values and errors".
  */
 
 /**
  * \fn float ccm::coshf(float x)
+ * \param x Any real number.
+ * \return The hyperbolic cosine of x, at least 1 for real inputs.
+ *
  * \see \ref ccm_cosh_special_values "Special values and errors".
  */
 
 /**
  * \fn long double ccm::coshl(long double x)
+ * \param x Any real number.
+ * \return The hyperbolic cosine of x, at least 1 for real inputs.
+ *
  * \see \ref ccm_cosh_special_values "Special values and errors".
  */

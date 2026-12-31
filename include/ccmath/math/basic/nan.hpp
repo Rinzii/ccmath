@@ -16,11 +16,11 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
 #include "../../__internal/config/type_support.hpp" // IWYU pragma: keep
 #include "__nan/kernel.hpp"
 
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup basic
 	 * \{
@@ -65,4 +65,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

@@ -1,7 +1,10 @@
+include("${CMAKE_CURRENT_LIST_DIR}/ccmath-arch.cmake")
+target_compile_definitions(ccmath INTERFACE CCMATH_CONFIGURED)
+
 function(ccmath_option name definition description)
     option(CCMATH_${name} "${description}" OFF)
     if (CCMATH_${name})
-        target_compile_definitions(ccmath INTERFACE CCM_CONFIG_${definition})
+        ccmath_target_definitions(ccmath INTERFACE CCM_CONFIG_${definition})
         if (ARGC GREATER 3)
             set(flag "${ARGV3}")
             if (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
@@ -16,7 +19,7 @@ endfunction()
 ccmath_option(DISABLE_RUNTIME_SIMD DISABLE_RUNTIME_SIMD
         "Disable packed kernels while retaining scalar instructions")
 ccmath_option(ENABLE_RUNTIME_CPU_DETECTION ENABLE_RUNTIME_CPU_DETECTION
-        "Detect and cache x86 CPU and OS features once at runtime")
+        "Detect and cache x86 or ARM64 CPU features at runtime")
 ccmath_option(DISABLE_RUNTIME_BUILTIN_FMA DISABLE_RUNTIME_BUILTIN_FMA
         "Disable native fused multiply-add instructions" "-ffp-contract=off")
 ccmath_option(DISABLE_INLINE_ASM DISABLE_INLINE_ASM
@@ -54,5 +57,4 @@ if (CCMATH_ENABLE_DETERMINISTIC)
     return()
 endif ()
 
-include("${CMAKE_CURRENT_LIST_DIR}/ccmath-arch.cmake")
 ccmath_select_arch(ccmath)

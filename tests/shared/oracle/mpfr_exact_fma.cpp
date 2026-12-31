@@ -17,7 +17,10 @@ namespace
 	bool campaign(int mode)
 	{
 		if (std::fesetround(mode) != 0)
+		{
 			return false;
+		}
+
 		mpfr_scratch<3> ref;
 		ref.ensure(53);
 		const auto rnd = fe_to_mpfr_rounding(mode);
@@ -28,6 +31,7 @@ namespace
 			const auto raw = (gen() & 0x800fffffffffffffULL) | (static_cast<std::uint64_t>(e + 1023) << 52);
 			return ccm::_internal::support::bit_cast<double>(static_cast<std::uint64_t>(raw));
 		};
+
 		const auto test = [&](double x, double y, double z)
 		{
 			// Nonzero results in this campaign are guaranteed normal.
@@ -37,15 +41,16 @@ namespace
 			const bool exact	= mpfr_fma(ref.out, ref.in[0], ref.in[1], ref.in[2], rnd) == 0;
 			const double wanted = mpfr_get_d(ref.out, rnd);
 			volatile double a = x, b = y, c = z;
+
 			for (bool sticky : {false, true})
 			{
 				std::feclearexcept(FE_ALL_EXCEPT);
 				if (sticky)
 				{
-					volatile double one	  = 1.0;
-					volatile double third = one / 3.0;
-					(void)third;
+					const volatile double one			   = 1.0;
+					[[maybe_unused]] volatile double third = one / 3.0;
 				}
+
 				const int initial = std::fetestexcept(FE_ALL_EXCEPT);
 				errno			  = 0;
 				const double got  = ccm::_internal::types::exact_fma(a, b, c);
@@ -60,6 +65,7 @@ namespace
 				}
 			}
 		};
+
 		for (int e : {-991, -990, -901, -900, -512, -52, -1, 0, 1, 52, 512, 900, 989, 990, 991})
 		{
 			for (int ez : {-901, -900, -53, -1, 0, 1, 989, 990, 991})
@@ -70,17 +76,22 @@ namespace
 				test(operand(e), operand(-e), operand(ez));
 			}
 		}
+
 		for (int k = 0; k < 16384; ++k)
 		{
 			const int ex = static_cast<int>(gen() % 1981) - 990;
 			const int ey = static_cast<int>(gen() % 1981) - 990;
 			if (ex + ey < -901 || ex + ey > 991)
+			{
 				continue;
+			}
+
 			const double x = operand(ex), y = operand(ey);
 			test(x, y, operand(static_cast<int>(gen() % 1893) - 901));
 			test(x, y, -(x * y));
 			test(x, y, operand(ex + ey - 53));
 		}
+
 		std::printf("exact_fma mode %d, %u checks, %u mismatches\n", mode, checks, wrong);
 		return wrong == 0;
 	}
@@ -89,7 +100,11 @@ namespace
 int main()
 {
 	bool ok = true;
+
 	for (int mode : {FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO})
+	{
 		ok = campaign(mode) && ok;
+	}
+
 	return std::fesetround(FE_TONEAREST) == 0 && ok ? 0 : 1;
 }

@@ -126,6 +126,7 @@ TEST(CcmathExponentialTests, Expm1LargeNegativeKernelRoundsByMode)
 #endif
 			// the exact result sits just above -1 so upward and toward zero take the next double
 			const double expected = (mode == FE_UPWARD || mode == FE_TOWARDZERO) ? kNextDoubleAboveMinusOne : -1.0;
+
 			for (const double input : kExpm1LargeNegativeDouble)
 			{
 				SCOPED_TRACE(input);
@@ -134,6 +135,7 @@ TEST(CcmathExponentialTests, Expm1LargeNegativeKernelRoundsByMode)
 
 			constexpr float next_above_minus_one = -0x1.fffffep-1F;
 			const float expected_float			 = (mode == FE_UPWARD || mode == FE_TOWARDZERO) ? next_above_minus_one : -1.0F;
+
 			for (const float input : {-0x1.154246p4F, -40.0F, -104.0F, std::numeric_limits<float>::lowest()})
 			{
 				SCOPED_TRACE(input);
@@ -175,6 +177,7 @@ TEST(CcmathExponentialTests, Expm1LargeNegativeLongDoubleKernelRoundsByMode)
 			{
 				expected = std::nextafter(-1.0L, 0.0L);
 			}
+
 			ccm::test::ExpectFpEq(ccm::_internal::gen::expm1_gen(ccm::test::runtime_value(-1024.0L)), expected);
 		});
 }
@@ -216,6 +219,7 @@ TEST(CcmathExponentialTests, Expm1LargeNegativePublicIsMinusOne)
 		SCOPED_TRACE(input);
 		ccm::test::ExpectFpEq(ccm::expm1(ccm::test::runtime_value(input)), -1.0);
 	}
+
 	ccm::test::ExpectFpEq(ccm::expm1f(ccm::test::runtime_value(-708.0F)), -1.0F);
 	ccm::test::ExpectFpEq(ccm::expm1l(ccm::test::runtime_value(-708.0L)), -1.0L);
 }

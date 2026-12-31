@@ -68,6 +68,7 @@ class GappaReplayTest(unittest.TestCase):
     def test_requires_native_goals(self):
         template = self.root / "template.g.in"
         template.write_text("{ 1 in [1,1] }", encoding="utf-8")
+
         for path in [self.root, template]:
             with self.subTest(path=path):
                 result = self.replay(path)
@@ -86,6 +87,7 @@ class GappaReplayTest(unittest.TestCase):
     @unittest.skipUnless(shutil.which("gappa"), "requires Gappa")
     def test_empty_and_query_inputs(self):
         goal = self.root / "input.g"
+
         for source, diagnostic in [
             ("", "syntax error"),
             ("{ x in [0,2] -> x+x in ? }", "explicit bounds"),
@@ -100,6 +102,7 @@ class GappaReplayTest(unittest.TestCase):
     def test_incomplete_certificates(self):
         section = "Require Import Gappa.Gappa_library.\nSection Generated_by_Gappa.\n"
         end = "End Generated_by_Gappa.\n"
+
         for fragment in [
             section + end,
             "Proof.\nQed.\n" + end,
@@ -109,6 +112,7 @@ class GappaReplayTest(unittest.TestCase):
             with self.subTest(fragment=fragment):
                 result = subprocess.CompletedProcess([], 0, fragment.encode(), b"")
                 solver = patch.object(subprocess, "run", return_value=result)
+
                 with solver, self.assertRaisesRegex(ValueError, "certificate"):
                     gappa.gappa_certificate("{ 1 in [1,1] }")
 
@@ -123,10 +127,12 @@ class GappaReplayTest(unittest.TestCase):
             "End Generated_by_Gappa.",
             "",
         ]
+
         for separator in ("\n", "\r\n"):
             with self.subTest(separator=separator):
                 certificate = separator.join(lines)
                 proof = subprocess.CompletedProcess([], 0, certificate.encode(), b"")
+
                 with patch.object(subprocess, "run", return_value=proof):
                     self.assertEqual(gappa.gappa_certificate("{ 1 in [1,1] }"), certificate)
 
@@ -135,6 +141,7 @@ class GappaReplayTest(unittest.TestCase):
             "Require Import Gappa.Gappa_library.\nSection Generated_by_Gappa.\n"
             "Lemma one : True.\nProof.\n exact I.\nQed.\nEnd Generated_by_Gappa.\n"
         )
+
         for status, stdout, stderr in [
             (0, certificate, "Warning: questionable hint"),
             (0, "Error: unexpected output\n" + certificate, ""),
@@ -145,6 +152,7 @@ class GappaReplayTest(unittest.TestCase):
                     [], status, stdout.encode(), stderr.encode()
                 )
                 solver = patch.object(subprocess, "run", return_value=result)
+
                 with solver, self.assertRaises(ValueError):
                     gappa.gappa_certificate("{ 1 in [1,1] }")
 

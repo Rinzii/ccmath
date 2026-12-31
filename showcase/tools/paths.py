@@ -6,6 +6,7 @@
 # See LICENSE for more information.
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 """Shared paths for showcase tools."""
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ NINJA_BUILD_DIR = ROOT / "out" / "build" / "ninja" / NINJA_PRESET
 
 def build_dir_candidates() -> list[Path]:
     explicit = os.environ.get("CCMATH_SHOWCASE_BUILD_DIR")
+
     return [Path(explicit), NINJA_BUILD_DIR] if explicit else [NINJA_BUILD_DIR]
 
 
@@ -37,10 +39,13 @@ def find_build_dir(explicit: Path | None = None) -> Path | None:
     for name in ("showcase_bench_sqrt", "showcase_accuracy"):
         for match in sorted(ROOT.glob(f"out/**/{name}")):
             cur = match.parent
+
             for _ in range(8):
                 if (cur / "CMakeCache.txt").is_file():
                     return cur
+
                 cur = cur.parent
+
     return None
 
 
@@ -53,12 +58,16 @@ def find_executable(build_dir: Path, name: str) -> Path | None:
     ]:
         if candidate.exists():
             return candidate
+
     matches = list(build_dir.rglob(name))
+
     return matches[0] if matches else None
 
 
 def gcem_include_dir(build_dir: Path | None) -> Path | None:
     if build_dir is None:
         return None
+
     candidate = build_dir / "_deps" / "gcem-src" / "include"
+
     return candidate if candidate.is_dir() else None

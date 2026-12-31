@@ -16,37 +16,40 @@
 
 #pragma once
 
+#include "../__internal/config/abi.hpp"
+#include "../__internal/cpp/type_traits.hpp"
 #include "../__internal/support/fp/range_result.hpp"
 #include "../math/numbers.hpp"
 
-#include <type_traits>
+CCM_BEGIN_NAMESPACE
 
-namespace ccm::ext
-{
-	/**
-	 * \addtogroup ext
-	 * \{
-	 */
-
-	/**
-	 * \brief Converts an angle from degrees to radians.
-	 * \tparam T Floating-point type of the angle.
-	 * \param degrees Angle in degrees.
-	 * \return The equivalent angle in radians.
-	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	constexpr T radians(T degrees) noexcept
+	namespace ext
 	{
-		if (_internal::support::fp::needs_explicit_nan(degrees))
+		/**
+		 * \addtogroup ext
+		 * \{
+		 */
+
+		/**
+		 * \brief Converts an angle from degrees to radians.
+		 * \tparam T Floating-point type of the angle.
+		 * \param degrees Angle in degrees.
+		 * \return The equivalent angle in radians.
+		 */
+		template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
+		constexpr T radians(T degrees) noexcept
 		{
-			return _internal::support::fp::nan_from_inputs(degrees);
+			if (_internal::support::fp::needs_explicit_nan(degrees))
+			{
+				return _internal::support::fp::nan_from_inputs(degrees);
+			}
+
+			return (numbers::pi_v<T> * degrees) / static_cast<T>(180);
 		}
 
-		return (numbers::pi_v<T> * degrees) / static_cast<T>(180);
-	}
+		/**
+		 * \}
+		 */
+	} // namespace ext
 
-	/**
-	 * \}
-	 */
-
-} // namespace ccm::ext
+CCM_END_NAMESPACE

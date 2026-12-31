@@ -16,36 +16,39 @@
 
 #pragma once
 
+#include "../__internal/config/abi.hpp"
+#include "../__internal/cpp/type_traits.hpp"
 #include "../__internal/support/fp/range_result.hpp"
 
-#include <type_traits>
+CCM_BEGIN_NAMESPACE
 
-namespace ccm::ext
-{
-	/**
-	 * \addtogroup ext
-	 * \{
-	 */
-
-	/**
-	 * \brief Computes the reciprocal by floating-point division.
-	 * \tparam T Floating-point type of the divisor and result.
-	 * \param x Divisor.
-	 * \return One divided by x.
-	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	constexpr T rcp(T x) noexcept
+	namespace ext
 	{
-		if (_internal::support::fp::needs_explicit_nan(x))
+		/**
+		 * \addtogroup ext
+		 * \{
+		 */
+
+		/**
+		 * \brief Computes the reciprocal by floating-point division.
+		 * \tparam T Floating-point type of the divisor and result.
+		 * \param x Divisor.
+		 * \return One divided by x.
+		 */
+		template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
+		constexpr T rcp(T x) noexcept
 		{
-			return _internal::support::fp::nan_from_inputs(x);
+			if (_internal::support::fp::needs_explicit_nan(x))
+			{
+				return _internal::support::fp::nan_from_inputs(x);
+			}
+
+			return static_cast<T>(1) / x;
 		}
 
-		return static_cast<T>(1) / x;
-	}
+		/**
+		 * \}
+		 */
+	} // namespace ext
 
-	/**
-	 * \}
-	 */
-
-} // namespace ccm::ext
+CCM_END_NAMESPACE

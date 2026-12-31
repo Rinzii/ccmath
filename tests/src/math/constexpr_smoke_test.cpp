@@ -41,8 +41,10 @@ namespace
 
 	constexpr bool remquo_smoke()
 	{
+		constexpr double (*remquo)(double, double, int *) = ccm::remquo<double>;
+
 		int quo			 = 0;
-		const double rem = ccm::remquo(10.0, 3.0, &quo);
+		const double rem = remquo(10.0, 3.0, &quo);
 		return rem == 1.0 && quo == 3;
 	}
 
@@ -54,6 +56,11 @@ TEST(CcmathMathConstexprSmokeTest, ExplicitArithmeticArguments)
 	static_assert(ccm::isless<double, double>(2.0, 3.0));
 	static_assert(!ccm::isunordered<int, int>(1, 2));
 	static_assert(ccm::fdim<double, double>(3.0, 1.0) == 2.0);
+	static_assert(ccm::pow<double, double>(2.0, 3.0) == 8.0);
+	static_assert(ccm::pow<int, int>(2, -1) == 0.5);
+	static_assert(ccm::min<int, int>(1, 2) == 1);
+	static_assert(ccm::fma<float, float>(2.0F, 3.0F, 1.0F) == 7.0F);
+	static_assert(std::is_same_v<decltype(ccm::fma<float, float>(2.0F, 3.0F, 1.0)), double>);
 	static_assert(ccm::fma<double, double, double>(1.0, 2.0, 3.0) == 5.0);
 	static_assert(std::is_same_v<decltype(ccm::nextafter<float, float>(1.0F, 2.0F)), float>);
 }
@@ -61,7 +68,17 @@ TEST(CcmathMathConstexprSmokeTest, ExplicitArithmeticArguments)
 TEST(CcmathMathConstexprSmokeTest, ArithmeticFunctionPointers)
 {
 	using Binary = double (*)(double, double);
-	static_assert(static_cast<Binary>(ccm::pow<double>)(2.0, 3.0) == 8.0);
+
+	constexpr Binary power			= ccm::pow<double>;
+	constexpr Binary explicit_power = ccm::pow<double, double>;
+	static_assert(power(2.0, 3.0) == 8.0);
+	static_assert(explicit_power(2.0, 3.0) == 8.0);
+	static_assert(static_cast<Binary>(ccm::fdim<double>)(2.0, 1.0) == 1.0);
+	static_assert(static_cast<Binary>(ccm::fmod<double>)(7.0, 2.0) == 1.0);
+	static_assert(static_cast<Binary>(ccm::copysign<double>)(1.0, -1.0) == -1.0);
+	static_assert(static_cast<Binary>(ccm::max<double>)(1.0, 2.0) == 2.0);
+	static_assert(static_cast<Binary>(ccm::fmin<double>)(1.0, 2.0) == 1.0);
+	static_assert(static_cast<Binary>(ccm::logaddexp<double>)(0.0, 0.0) > 0.0);
 	static_assert(static_cast<Binary>(ccm::hypot<double>)(3.0, 4.0) == 5.0);
 	static_assert(static_cast<Binary>(ccm::remainder)(7.0, 3.0) == 1.0);
 	static_assert(static_cast<Binary>(ccm::atan2<double>)(0.0, 1.0) == 0.0);
@@ -91,6 +108,7 @@ TEST(CcmathMathConstexprSmokeTest, AllImplementedFunctions)
 	static_assert(ccm::min(1.0, 2.0) == 1.0);
 	static_assert(ccm::isnan(ccm::nan("")));
 	static_assert(ccm::isnan(ccm::nanf("")));
+
 	// nanl omitted here for the same reason as nan_test.cpp
 	static_assert(ccm::remainder(7.0, 3.0) == 1.0);
 	static_assert(remquo_smoke());
@@ -222,6 +240,7 @@ TEST(CcmathMathConstexprSmokeTest, SincosInfinityAndNanPayload)
 	{
 		EXPECT_NE(std::fetestexcept(FE_INVALID), 0);
 	}
+
 	if ((handling & get_mode(ccm_math_err_mode::eErrno)) != 0)
 	{
 		EXPECT_EQ(errno, EDOM);

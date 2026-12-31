@@ -11,6 +11,7 @@
 #include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/ccmath.hpp"
 #include "ccmath/math/power/__pow/kernel.hpp"
+#include "utils/campaign_metadata.hpp"
 #include "utils/math_samples.hpp"
 #include "utils/ulp_distance.hpp"
 
@@ -29,21 +30,6 @@ using namespace ccm::_internal::support::fp;
 
 namespace
 {
-	std::string compiler_id()
-	{
-#if defined(__clang__)
-		return std::string("clang ") + __clang_version__;
-#elif defined(__GNUC__)
-		return std::string("gcc ") + __VERSION__;
-#elif defined(_MSC_FULL_VER)
-		return "msvc " + std::to_string(_MSC_FULL_VER);
-#elif defined(_MSC_VER)
-		return "msvc " + std::to_string(_MSC_VER);
-#else
-		return "unknown";
-#endif
-	}
-
 	const char * target_arch()
 	{
 #if defined(__aarch64__) || defined(_M_ARM64)
@@ -102,10 +88,12 @@ struct Stats
 		{
 			min = ulp;
 		}
+
 		if (ulp > max)
 		{
 			max = ulp;
 		}
+
 		sum += static_cast<long double>(ulp);
 		++count;
 	}
@@ -120,6 +108,7 @@ template <typename T, typename Fn, typename RefFn>
 Stats measure_suite(const std::array<T, 6> & bases, const std::array<T, 6> & exponents, Fn fn, RefFn ref)
 {
 	Stats stats;
+
 	for (std::size_t i = 0; i < bases.size(); ++i)
 	{
 		const T expected = ref(bases[i], exponents[i]);
@@ -127,8 +116,10 @@ Stats measure_suite(const std::array<T, 6> & bases, const std::array<T, 6> & exp
 		{
 			continue;
 		}
+
 		stats.add(ulp_difference_local(fn(bases[i], exponents[i]), expected));
 	}
+
 	return stats;
 }
 
@@ -136,6 +127,7 @@ template <typename T, std::size_t NB, std::size_t NE, typename Fn, typename RefF
 Stats measure_grid(const std::array<T, NB> & bases, const std::array<T, NE> & exponents, Fn fn, RefFn ref)
 {
 	Stats stats;
+
 	for (T base : bases)
 	{
 		for (T exponent : exponents)
@@ -145,9 +137,11 @@ Stats measure_grid(const std::array<T, NB> & bases, const std::array<T, NE> & ex
 			{
 				continue;
 			}
+
 			stats.add(ulp_difference_local(fn(base, exponent), expected));
 		}
 	}
+
 	return stats;
 }
 
@@ -168,6 +162,7 @@ Stats measure_random(Fn fn, RefFn ref)
 		{
 			continue;
 		}
+
 		stats.add(ulp_difference_local(fn(base, exponent), expected));
 	}
 
@@ -183,7 +178,7 @@ void print_stats(const char * label, const Stats & stats)
 
 int main()
 {
-	std::cout << "compiler=" << compiler_id() << '\n';
+	std::cout << "compiler=" << ccm::test::compiler_id() << '\n';
 	std::cout << "target_arch=" << target_arch() << '\n';
 	std::cout << "rounding_mode=" << rounding_mode_name(std::fegetround()) << '\n';
 	std::cout << "fast_math=" << fast_math_status() << '\n';

@@ -25,7 +25,9 @@ namespace
 	Word bits(const T & x)
 	{
 		if constexpr (std::is_integral_v<T>)
+		{
 			return static_cast<Word>(x);
+		}
 		else
 		{
 			UInt<T> out;
@@ -54,7 +56,9 @@ namespace
 			0, 1, unit - 1, unit, unit + 1, one - 1, one, one + 1, one - unit, one + unit, inf - 1, inf, inf + 17, inf + unit / 2 + 7, inf + unit - 1};
 		U raw;
 		if (j < 2 * sizeof(cases) / sizeof(cases[0]))
+		{
 			raw = cases[j / 2] | ((j & 1U) ? sign : U(0));
+		}
 		else
 		{
 			const auto rnd = next(state);
@@ -63,6 +67,7 @@ namespace
 				x = static_cast<T>(static_cast<int>(rnd & 65535U) - 32768) * (j % 3 == 1 ? T(0x1p-11) : T(0x1p-15));
 				return;
 			}
+
 			raw = static_cast<U>(rnd);
 		}
 
@@ -83,6 +88,7 @@ namespace
 		constexpr int precision = std::numeric_limits<T>::digits;
 		Column columns[128]{};
 		unsigned count = 0;
+
 		for (unsigned i = 0; i < 1024; ++i)
 		{
 			T x, y, z, w, v;
@@ -99,7 +105,10 @@ namespace
 			const auto add = [&](const char * name, const auto & result)
 			{
 				if (count >= sizeof(columns) / sizeof(*columns))
+				{
 					std::abort();
+				}
+
 				auto & out	   = columns[count++];
 				out.name	   = name;
 				const Word raw = bits(result);
@@ -120,6 +129,7 @@ namespace
 								static_cast<unsigned long long>(raw));
 				}
 			};
+
 			add("abs", ccm::abs(x));
 			add("fabs", ccm::fabs(x));
 			add("fdim", ccm::fdim(x, y));
@@ -220,8 +230,11 @@ namespace
 			add("ext::unsafe::repeat", ccm::ext::unsafe::repeat(x, y));
 			add("ext::unsafe::unlerp", ccm::ext::unsafe::unlerp(x, y, z));
 		}
+
 		for (unsigned j = 0; j < count; ++j)
+		{
 			std::printf("BITS %d %d %s %016llx\n", precision, mode, columns[j].name, static_cast<unsigned long long>(columns[j].checksum));
+		}
 	}
 } // namespace
 
@@ -229,13 +242,19 @@ int main(int argc, char ** argv)
 {
 	const int modes[]  = {FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO};
 	const char * trace = argc > 1 ? argv[1] : nullptr;
+
 	for (int j = 0; j < 4; ++j)
 	{
 		if (std::fesetround(modes[j]) != 0)
+		{
 			return 1;
+		}
+
 		run<float>(j, trace);
 		run<double>(j, trace);
 		if (std::fegetround() != modes[j])
+		{
 			return 1;
+		}
 	}
 }

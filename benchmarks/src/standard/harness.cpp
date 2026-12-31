@@ -96,6 +96,7 @@ namespace
 	std::vector<Row> timing_rows()
 	{
 		std::vector<Row> rows;
+
 		for (const auto & function : std::span(functions, function_count))
 		{
 			const auto prefix = timing_prefix(function, "ordinary");
@@ -103,6 +104,7 @@ namespace
 			rows.push_back({prefix + function.variant, &function, function.variant, function.category});
 #ifdef CCM_BENCHMARK_COMPARISONS
 			std::ostringstream references;
+
 			for (std::size_t i = 0; i < native_providers.size(); ++i)
 			{
 				const auto provider = native_providers[i];
@@ -141,6 +143,7 @@ namespace
 						' ');
 					references << "\"unavailable\":" << std::quoted(reason);
 				}
+
 				references << '}';
 			}
 
@@ -189,6 +192,7 @@ namespace
 							   << std::quoted(*peer.unavailable ? std::string(peer.unavailable)
 																: std::string(labels[i]) + " headers unavailable in this build.");
 				}
+
 				references << '}';
 			}
 			references << '}';
@@ -200,6 +204,7 @@ namespace
 #endif
 
 			const auto end{rows.size()};
+
 			for (const auto & profile : function.profiles)
 			{
 				if (profile.name == "ordinary")
@@ -208,6 +213,7 @@ namespace
 				}
 
 				const auto profile_prefix = timing_prefix(function, profile.name);
+
 				for (auto i = begin; i < end; ++i)
 				{
 					Row row{rows[i]};
@@ -232,6 +238,7 @@ namespace
 		const auto path		  = corpus_directory / (prefix(function, workload) + ".bin");
 		const auto bytes	  = fs::file_size(path);
 		std::size_t row_bytes = 0;
+
 		for (std::size_t i = 0; i < function.arity; ++i)
 		{
 			row_bytes += function.inputs[i].wire_bytes;
@@ -246,6 +253,7 @@ namespace
 		Dataset dataset{count, {}, {}};
 		std::ifstream input(path, std::ios::binary);
 		input.exceptions(std::ios::failbit | std::ios::badbit);
+
 		for (std::size_t i = 0; i < function.arity; ++i)
 		{
 			const auto type = function.inputs[i];
@@ -258,6 +266,7 @@ namespace
 			else
 			{
 				std::memset(plane, 0, count * type.native_bytes);
+
 				for (std::size_t n = 0; n < count; ++n)
 				{
 					input.read(plane + n * type.native_bytes, static_cast<std::streamsize>(type.wire_bytes));
@@ -327,6 +336,7 @@ namespace
 
 #ifdef CCM_BENCHMARK_COMPARISONS
 		stream << ",\"comparisons_enabled\":true,\"timing_references\":[";
+
 		for (std::size_t i = 0; i < native_providers.size(); ++i)
 		{
 			stream << (i == 0 ? "" : ",") << std::quoted(external::name(native_providers[i]));
@@ -355,6 +365,7 @@ namespace
 		write_platform(std::cout);
 		std::cout << ",\"cases\":[";
 		const char * separator = "";
+
 		for (const auto & row : rows)
 		{
 			const auto workload = workload_name(*row.function, row.profile);
@@ -424,6 +435,7 @@ namespace
 		write_platform(manifest);
 		manifest << ",\"datasets\":[";
 		const char * separator = "";
+
 		for (const auto & function : std::span(functions, function_count))
 		{
 			if (function.latency != latency)
@@ -454,10 +466,12 @@ namespace
 				auto dataset		  = load(function, workload, count);
 				const auto input_name = stem + ".inputs.bin";
 				auto inputs			  = create(directory / input_name);
+
 				for (std::size_t i = 0; i < function.arity; ++i)
 				{
 					write_plane(inputs, dataset.inputs.buffers[i].get(), dataset.count, function.inputs[i]);
 				}
+
 				inputs.close();
 
 				manifest << separator << "{\"precision\":" << std::quoted(function.precision) << ",\"workload\":" << std::quoted(workload)
@@ -466,6 +480,7 @@ namespace
 						 << ",\"output_planes\":{";
 				std::ostringstream first_planes;
 				const char * variant_separator = "";
+
 				for (const auto & row : rows)
 				{
 					if (row.function != &function || row.profile != (timed ? profile : "ordinary"))
@@ -483,6 +498,7 @@ namespace
 					ccm::bench::check_environment();
 
 					manifest << variant_separator << std::quoted(row.variant) << ":[";
+
 					for (std::size_t i = 0; i < function.results; ++i)
 					{
 						const auto suffix	   = i == 0 ? ".outputs.bin" : ".out" + std::to_string(i) + ".bin";
@@ -498,11 +514,14 @@ namespace
 						{
 							manifest << ',';
 						}
+
 						manifest << std::quoted(output_name);
 					}
+
 					manifest << ']';
 					variant_separator = ",";
 				}
+
 				manifest << "},\"outputs\":{" << first_planes.str() << "}}";
 				separator = ",";
 			}

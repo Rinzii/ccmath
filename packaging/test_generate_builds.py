@@ -20,6 +20,7 @@ class GenerateBuildsTest(unittest.TestCase):
         command = ["ccmath", "generate", *options]
         run = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
         self.assertEqual(run.returncode, status, run.stderr)
+
         return run.stderr
 
     def test_checked_in_files(self):
@@ -63,6 +64,7 @@ class GenerateBuildsTest(unittest.TestCase):
         self.assertFalse((directory / "CMakeLists.txt").exists())
         props = ET.parse(directory / "ccmath.props")
         definitions = {node.text for node in props.findall(".//ms:PreprocessorDefinitions", MSBUILD)}
+
         for option in OPTIONS.values():
             self.assertIn(f"CCM_CONFIG_{option.definition};%(PreprocessorDefinitions)", definitions)
 
@@ -72,14 +74,17 @@ class GenerateBuildsTest(unittest.TestCase):
         self.generate("--msbuild", "--examples", *names, "--output-dir", projects, "--check")
 
         guids = set()
+
         for name in names:
             project = projects / name
             xml = ET.parse(project / f"{name}.vcxproj")
             guids.add(xml.findtext(".//ms:ProjectGuid", namespaces=MSBUILD))
             configs = xml.findall("ms:PropertyGroup[@Label='Configuration']", MSBUILD)
             self.assertTrue(configs)
+
             for config in configs:
                 self.assertEqual(config.findtext("ms:PlatformToolset", namespaces=MSBUILD), "$(DefaultPlatformToolset)")
+
             sources = xml.findall("ms:ItemGroup/ms:ClCompile", MSBUILD)
             self.assertEqual([item.get("Include") for item in sources], [f"{name}.cpp"])
             self.assertTrue((project / "subprojects/ccmath/ccmath.props").is_file())
@@ -123,6 +128,7 @@ class GenerateBuildsTest(unittest.TestCase):
     def test_conflicting_templates(self):
         (self.output / "1.2.3.txt.in").touch()
         (self.output / "[[ version ]].txt.in").touch()
+
         with self.assertRaises(ValueError) as error:
             dict(generate_builds.template_paths(self.output, {"version": "1.2.3"}))
 

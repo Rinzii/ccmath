@@ -15,6 +15,7 @@ namespace ccm::test::oracle
 		int exponent		  = 0;
 		T fraction			  = std::frexp(std::abs(x), &exponent);
 		mpz_class significand = 0;
+
 		while (fraction != 0)
 		{
 			fraction		 = std::ldexp(fraction, 16);
@@ -78,6 +79,7 @@ namespace ccm::test::oracle
 		}
 
 		T rounded{};
+
 		for (int bit = Limits::digits; bit >= 0; --bit)
 		{
 			rounded = 2 * rounded + static_cast<T>(mpz_tstbit(significand.get_mpz_t(), bit));

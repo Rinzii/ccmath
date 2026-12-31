@@ -13,6 +13,7 @@ namespace
 		{
 			ccm::bench::measure_scalar(state, fn, 4.0);
 		};
+
 		benchmark::RegisterBenchmark((name + "_positive_finite_general").c_str(), positive_finite)->UseRealTime();
 	}
 } // namespace

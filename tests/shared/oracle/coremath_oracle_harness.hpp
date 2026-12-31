@@ -71,6 +71,7 @@ namespace ccm::test::oracle
 														 "CCMath and MPFR agree, CORE-MATH disagrees",
 														 "coremath_oracle_corrected"));
 			}
+
 			return std::nullopt;
 		}
 
@@ -98,6 +99,7 @@ namespace ccm::test::oracle
 		{
 			event_log->push_back(record);
 		}
+
 		return record;
 	}
 

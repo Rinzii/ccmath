@@ -58,6 +58,7 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual((ROOT / VERSION_HEADER).read_bytes(), original)
 
         assets = self.output / "assets"
+
         with zipfile.ZipFile(assets / "ccmath-1.42.507-headers.zip") as headers:
             self.assertEqual(set(headers.namelist()), {f"ccmath-1.42.507/{name}" for name in library_files()})
             self.assertEqual(header_version(headers.read(f"ccmath-1.42.507/{VERSION_HEADER}")), "1.42.507")
@@ -71,6 +72,7 @@ class ReleaseTest(unittest.TestCase):
         checksums = {overlay / name: digest for name, digest in metadata["overlay"].items()}
         self.assertEqual(set(checksums), {path for path in overlay.rglob("*") if path.is_file()})
         checksums[archive] = metadata["integrity"]
+
         for path, checksum in checksums.items():
             expected = base64.b64encode(hashlib.sha256(path.read_bytes()).digest()).decode()
             self.assertEqual(checksum, f"sha256-{expected}")
@@ -90,6 +92,7 @@ class ReleaseTest(unittest.TestCase):
 
     def test_existing_directories_are_preserved(self):
         self.output.mkdir()
+
         with self.assertRaises(ValueError):
             build_release("1.2.3", self.output)
 

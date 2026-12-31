@@ -18,13 +18,16 @@ def offline_explorer(folder):
     explorer = (templates / "benchmark-explorer.html").read_text(encoding="utf-8")
     styles = "\n".join((assets / name).read_text(encoding="utf-8") for name in ("ccmath.css", "benchmark-explorer.css"))
     scripts = "\n".join((assets / name).read_text(encoding="utf-8") for name in ("bench-display.js", "benchmark-explorer.js"))
+
     with ZipFile(folder / "observations.zip") as archive:
         catalog = archive.read("index.json").decode()
         index = json.loads(catalog)
+
         if index["summarySha256"] != sha256((folder / "summary.json").read_bytes().strip()).hexdigest():
             raise ValueError("Benchmark summary and observations describe different runs")
 
         records = []
+
         for number, run in enumerate(index["runs"]):
             for name in ("draws", *sorted({case["family"] for case in run["cases"]})):
                 if not name.isidentifier():
@@ -42,10 +45,12 @@ def offline_explorer(folder):
 
 def package_report(folder, directories):
     offline_explorer(folder)
+
     with tarfile.open(folder / "evidence.tar.gz", "x:gz", compresslevel=3) as archive:
         for directory in directories:
             manifest = json.loads((directory / "manifest.json").read_bytes())
             archive.add(directory, directory.name)
+
             for i in range(1, manifest.get("parts", 0) + 1):
                 part = directory.with_name(f"{directory.name}-part-{i}")
                 archive.add(part, part.name)

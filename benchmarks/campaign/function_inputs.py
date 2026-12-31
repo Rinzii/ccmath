@@ -96,6 +96,7 @@ for operation in ("floor", "trunc"):
 
 def uniform_samples(rng, low, high, count):
     width = high - low
+
     return np.fromiter((math.fma(value, width, low) for value in rng.random(count)), dtype=np.float64, count=count)
 
 
@@ -121,9 +122,11 @@ def workloads(operation):
         return np.column_stack((values, np.zeros(COUNT)))
 
     indices = np.arange(1, COUNT + 1, dtype=np.float64)
+
     if operation in ("sqrt", "cbrt"):
         cubes = operation == "cbrt"
         perfect = indices * indices
+
         if cubes:
             perfect *= indices
 
@@ -192,4 +195,5 @@ def workloads(operation):
         raise ValueError(f"No binary64 input profiles for {operation}")
 
     names = [key for panel in WORKLOADS[operation] for key, _ in panel]
+
     return dict(zip(names, pairs, strict=True))

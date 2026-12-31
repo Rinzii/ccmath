@@ -36,13 +36,16 @@ namespace ccm::test::oracle::unary_oracle
 		{
 			return;
 		}
+
 		static std::mutex mutex;
 		const std::lock_guard<std::mutex> lock(mutex);
 		output << "rounding=" << mpfr_print_rnd_mode(rounding) << " inputs=";
+
 		for (const T input : inputs)
 		{
 			output << bits_hex(input) << ' ';
 		}
+
 		output << "actual=" << bits_hex(actual) << " expected=" << bits_hex(expected) << '\n';
 	}
 } // namespace ccm::test::oracle::unary_oracle

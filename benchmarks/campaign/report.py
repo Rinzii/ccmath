@@ -12,10 +12,10 @@ if __name__ == "__main__":
     destination.add_argument("--package", type=Path)
     parser.add_argument("--snapshot", type=Path)
     parser.add_argument("--preview", type=Path)
-    parser.add_argument("--readme", type=Path)
     parser.add_argument("--previous", type=Path)
     parser.add_argument("--history", type=Path)
     args = parser.parse_args()
+
     if args.package:
         if args.snapshot or args.history or args.preview:
             parser.error("--package writes the snapshot, history and preview in the package directory")
@@ -26,7 +26,8 @@ if __name__ == "__main__":
         args.history = args.package / "history.json"
         args.preview = args.package / "comparison.svg"
 
-    generate(args.evidence, args.output, args.snapshot, args.previous, args.history, args.readme, args.preview)
+    generate(args.evidence, args.output, args.snapshot, args.previous, args.history, chart=args.preview)
+
     if args.package:
         from artifact import package_report
 

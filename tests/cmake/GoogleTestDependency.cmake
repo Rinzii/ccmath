@@ -9,6 +9,8 @@ if (CCMATH_FIND_GTEST_PACKAGE)
 endif ()
 
 include(FetchContent)
+include("${CMAKE_CURRENT_LIST_DIR}/ArchiveOptions.cmake")
+
 set(BUILD_GMOCK OFF)
 set(INSTALL_GTEST OFF)
 
@@ -21,9 +23,12 @@ if (CMAKE_CXX_COMPILER_ID MATCHES "^(Intel|IntelLLVM)$")
     set(HAVE_STD_REGEX CACHE BOOL ON "")
 endif ()
 
+# Rebuild tests on GoogleTest downgrades too.
+ccmath_archive_options(googletest archive_options)
+string(REPLACE "\\" "/" googletest_download_dir "$ENV{CCMATH_DOWNLOAD_CACHE}")
 FetchContent_Declare(googletest
-        GIT_REPOSITORY https://github.com/google/googletest.git
-        GIT_TAG b514bdc898e2951020cbdca1304b75f5950d1f59)
+        DOWNLOAD_DIR "${googletest_download_dir}"
+        ${archive_options})
 FetchContent_MakeAvailable(googletest)
 
 if (APPLE AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")

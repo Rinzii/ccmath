@@ -31,6 +31,7 @@ namespace ccm::test
 		{
 			ADD_FAILURE() << "could not set " << RoundingModeName(rounding_mode);
 		}
+
 		ExpectSameFloatingAsStd(ccm_fn(input), std_fn(input), max_ulp);
 	}
 
@@ -75,6 +76,7 @@ namespace ccm::test
 		{
 			ADD_FAILURE() << "could not set " << RoundingModeName(rounding_mode);
 		}
+
 		ExpectSameFloatingAsStd(ccm_fn(x, y), std_fn(x, y), max_ulp);
 	}
 
@@ -114,6 +116,7 @@ namespace ccm::test
 					{
 						continue;
 					}
+
 					ExpectUlpBinaryVsStdInMode(mode, bases[i], exponents[i], ccm_fn, std_fn, max_ulp);
 				}
 			});
@@ -130,6 +133,7 @@ namespace ccm::test
 				{
 					ADD_FAILURE() << "could not set " << RoundingModeName(mode);
 				}
+
 				ExpectFpEq(ccm_fn(x, y, z), std_fn(x, y, z));
 			});
 	}
@@ -158,6 +162,7 @@ namespace ccm::test
 				{
 					ADD_FAILURE() << "could not set " << RoundingModeName(mode);
 				}
+
 				ExpectFpEq(ccm_fn(input), std_fn(input));
 			});
 	}
@@ -184,6 +189,7 @@ namespace ccm::test
 				{
 					ADD_FAILURE() << "could not set " << RoundingModeName(mode);
 				}
+
 				ExpectSameFloatingAsStd(ccm_fn(input), std_fn(input), kMaxAllowedUlp);
 			});
 	}

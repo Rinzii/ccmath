@@ -16,50 +16,54 @@
 
 #pragma once
 
-#include <limits>
-#include <type_traits>
+#include "../__internal/config/abi.hpp"
+#include "../__internal/cpp/limits.hpp"
+#include "../__internal/cpp/type_traits.hpp"
 
-namespace ccm::ext
-{
-	/**
-	 * \addtogroup ext
-	 * \{
-	 */
+CCM_BEGIN_NAMESPACE
 
-	/**
-	 * \brief Rounds an integer quotient toward positive infinity.
-	 * \tparam T Integer type other than bool.
-	 * \param value Dividend.
-	 * \param divisor Divisor.
-	 * \return The ceiling of the quotient or zero if divisor is zero.
-	 */
-	template <typename T, std::enable_if_t<std::is_integral_v<T> && !std::is_same_v<std::remove_cv_t<T>, bool>, bool> = true>
-	constexpr T ceil_div(T value, T divisor) noexcept
+	namespace ext
 	{
-		if (divisor == T(0))
-		{
-			return T(0);
-		}
+		/**
+		 * \addtogroup ext
+		 * \{
+		 */
 
-		// Divide first, then add the correction, so there is no pre-division addition that can overflow.
-		if constexpr (std::is_signed_v<T>)
+		/**
+		 * \brief Rounds an integer quotient toward positive infinity.
+		 * \tparam T Integer type other than bool.
+		 * \param value Dividend.
+		 * \param divisor Divisor.
+		 * \return The ceiling of the quotient or zero if divisor is zero.
+		 */
+		template <typename T, _internal::cpp::enable_if_integer_except_bool_t<T> = true>
+		constexpr T ceil_div(T value, T divisor) noexcept
 		{
-			if (value == std::numeric_limits<T>::min() && divisor == -1)
+			if (divisor == T(0))
 			{
-				return std::numeric_limits<T>::max();
+				return T(0);
 			}
 
-			const bool quotient_positive = (value < 0) == (divisor < 0);
-			return static_cast<T>(value / divisor + (value % divisor != 0 && quotient_positive));
-		}
-		else
-		{
-			return static_cast<T>(value / divisor + (value % divisor != 0));
-		}
-	}
+			// Divide first, then add the correction, so there is no pre-division addition that can overflow.
+			if constexpr (_internal::cpp::is_signed_v<T>)
+			{
+				if (value == _internal::cpp::numeric_limits<T>::min() && divisor == -1)
+				{
+					return _internal::cpp::numeric_limits<T>::max();
+				}
 
-	/**
-	 * \}
-	 */
+				const bool quotient_positive = (value < 0) == (divisor < 0);
+				return static_cast<T>(value / divisor + (value % divisor != 0 && quotient_positive));
+			}
+			else
+			{
+				return static_cast<T>(value / divisor + (value % divisor != 0));
+			}
+		}
 
-} // namespace ccm::ext
+		/**
+		 * \}
+		 */
+	} // namespace ext
+
+CCM_END_NAMESPACE

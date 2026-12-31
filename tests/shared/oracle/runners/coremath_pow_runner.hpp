@@ -120,15 +120,7 @@ namespace ccm::test::oracle::pow_coremath
 			}
 		}
 
-		print_hard_failures(events);
-		if (output_path.has_value())
-		{
-			write_failure_json(*output_path, events);
-			std::cout << "oracle event log: " << *output_path << " events=" << events.size()
-					  << " hard_failures=" << (has_hard_oracle_failure(events) ? "yes" : "no") << '\n';
-		}
-
-		return has_hard_oracle_failure(events) ? 1 : 0;
+		return report_pow_failures(events, output_path);
 	}
 
 } // namespace ccm::test::oracle::pow_coremath

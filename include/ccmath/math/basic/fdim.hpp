@@ -16,15 +16,14 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/support/cmath_result.hpp"
 #include "../../__internal/support/is_constant_evaluated.hpp"
 #include "__fdim/kernel.hpp"
 #include "__fdim/policy.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup basic
 	 * \{
@@ -37,7 +36,7 @@ namespace ccm
 	 * \param y Value to subtract.
 	 * \return The difference x - y if x exceeds y, +0 otherwise, or NaN if either argument is NaN.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	constexpr T fdim(T x, T y)
 	{
 		if (!_internal::support::is_constant_evaluated())
@@ -56,8 +55,8 @@ namespace ccm
 	 * \param y Value to subtract.
 	 * \return The positive difference in the common floating-point type.
 	 */
-	template <typename T, typename U>
-	constexpr auto fdim(T x, U y) -> _internal::support::cmath_result_t<T, U>
+	template <typename T, typename U, typename = _internal::support::enable_if_mixed_arithmetic_t<T, U>>
+	constexpr auto fdim(T x, U y)
 	{
 		using shared_type = _internal::support::cmath_result_t<T, U>;
 		return ccm::fdim<shared_type>(_internal::support::cmath_promote<shared_type>(x), _internal::support::cmath_promote<shared_type>(y));
@@ -89,4 +88,12 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+#ifndef CCM_DOXYGEN
+	template <typename T, typename U, _internal::support::enable_if_same_floating_t<T, U> = true>
+	constexpr T fdim(T x, T y)
+	{
+		return ccm::fdim<T>(x, y);
+	}
+#endif
+
+CCM_END_NAMESPACE

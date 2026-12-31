@@ -15,12 +15,11 @@
  */
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/math/misc/erf_impl.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup misc
 	 * \{
@@ -28,10 +27,8 @@ namespace ccm
 
 	/**
 	 * \brief Evaluates the complementary error function directly in its positive tail.
-	 * \param x Argument of the complementary error function.
-	 * \return The integral of 2 exp(-t*t) / sqrt(pi) from x to infinity.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	constexpr T erfc(T x) noexcept
 	{
 		return _internal::impl::gaussian::evaluate<true>(x);
@@ -40,7 +37,7 @@ namespace ccm
 	/**
 	 * \brief Evaluates the complementary error function after conversion to double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr double erfc(Integer x) noexcept
 	{
 		return ccm::erfc(static_cast<double>(x));
@@ -66,4 +63,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

@@ -64,16 +64,19 @@ def detailed_profiles(operation, arity, seed, ordinary):
     import numpy as np
 
     campaign = str(Path(__file__).resolve().parents[2] / "campaign")
+
     if campaign not in sys.path:
         sys.path.insert(0, campaign)
 
     import paired_profiles
 
     groups = {}
+
     for name, pairs in paired_profiles.corpora(operation, "all"):
         groups.setdefault(name.rstrip("0123456789"), []).append(pairs)
 
     rng = np.random.default_rng(seed)
+
     for name, batches in groups.items():
         if name == "control":
             grouped = np.concatenate([batch[start:end] for start, end in ((0, 10000), (10000, 15000), (15000, 20000))
@@ -84,6 +87,7 @@ def detailed_profiles(operation, arity, seed, ordinary):
         else:
             pairs = np.concatenate(batches)
             rng.shuffle(pairs)
+
             if name == "ordinary":
                 name = "fresh"
 
@@ -100,6 +104,7 @@ def detailed_profiles(operation, arity, seed, ordinary):
 
 def extra_profiles(row, specs, seed, count, ordinary):
     typ = row["precision"]
+
     if not primary(row) or row["oracle"] not in CCMATH_PATH_ARITIES:
         return
 
@@ -143,6 +148,7 @@ SCALAR_CALLS = {
 
 def kernel_inputs(row):
     inputs, output = row["inputs"], row["outputs"][0]
+
     if output not in FLOATS or row["oracle"] == "nan":
         return inputs
 
@@ -154,8 +160,10 @@ def kernel_inputs(row):
 
 def generic_call(row, long_double_bytes=8):
     op = row["oracle"]
+
     if row["family"] == "application":
         expression = row["ccm"]
+
         for name in CCMATH_PATH_ARITIES:
             expression = expression.replace(f"ccm::{name}(", f"{generic_symbol(name)}(")
 
@@ -166,6 +174,7 @@ def generic_call(row, long_double_bytes=8):
 
     inputs = kernel_inputs(row)
     typ = inputs[0]
+
     if row["family"] == "compare" or op in ("acosh", "asinh", "atanh", "tanh") or (op == "abs" and typ not in FLOATS):
         return row["ccm"]
 
@@ -175,14 +184,17 @@ def generic_call(row, long_double_bytes=8):
     if op in ("gamma", "lgamma"):
         if typ == "ld" and long_double_bytes > 8:
             logarithm = "true" if op == "lgamma" else "false"
+
             return f"r0 = ccm::_internal::impl::ExtendedGamma<long double>::evaluate<{logarithm}>(x);"
 
         suffix = "float" if typ == "f32" else "double"
         arg = "static_cast<double>(x)" if typ == "ld" else "x"
+
         return f"r0 = ccm::_internal::impl::{op}_{suffix}_impl({arg});"
 
     if op in DIRECT_BASIC:
         _, name = DIRECT_BASIC[op]
+
         return row["ccm"].replace(row["symbol"], f"ccm::_internal::gen::{name}")
 
     if op in CCMATH_PATH_ARITIES or op in ROUNDING_KERNELS or op in ("logaddexp", "nextafter"):
@@ -196,6 +208,7 @@ def platform_call(row):
         return row["ccm"].replace("ccm::", "std::")
 
     op = row["oracle"]
+
     if op == "nan":
         return row["ccm"].replace("ccm::", "std::")
 
@@ -206,15 +219,18 @@ def platform_call(row):
         return row["ccm"].replace("ccm::", "std::")
 
     function = {"gamma": "tgamma", "hypot3": "hypot"}.get(op, op)
+
     if op == "scalbn" and row["inputs"][1] == "long":
         function = "scalbln"
 
     expression = row["ccm"].replace(row["symbol"], f"std::{function}")
+
     return expression.replace("(x, r1)", "(x, &r1)") if op == "frexp" else expression
 
 
 def packed_body(row, simd):
     typ = row["precision"]
+
     if typ not in ("f32", "f64") or any(t != typ for t in row["inputs"]):
         return None
 
@@ -228,12 +244,14 @@ def packed_body(row, simd):
         return None
 
     lanes = simd[typ]
+
     if lanes < 2 or any(n % lanes for _, n in row.get("profiles", [])):
         raise ValueError(f"Invalid pack width for {row['name']}")
 
     scalar = CPP_TYPES[typ]
     loads = [f"    const auto {var} = Pack::load(static_cast<const {scalar} *>((*input)[{i}]) + index);"
              for i, var in enumerate(OPERANDS[:len(row["inputs"])])]
+
     return calculation, [f"using Pack = ccm::_internal::simd::NativePack<{scalar}>;",
             f"static_assert(Pack::lanes == {lanes});",
             *(["static_assert(Pack::has_fma);"] if row["oracle"] == "fma" else []),
@@ -248,6 +266,7 @@ def mode_rows(rows, mode, long_double_bytes=8, simd=None):
 
         if mode == "ccmath_simd":
             packed = packed_body(row, simd)
+
             if packed:
                 calculation, body = packed
                 yield dict(row, body=body, source_expression=calculation, packed=True, headers=["ccmath/__internal/math/accel/simd.hpp"])
@@ -259,6 +278,7 @@ def mode_rows(rows, mode, long_double_bytes=8, simd=None):
             continue
 
         call = row["ccm"]
+
         if mode == "ccmath_generic":
             call = generic_call(row, long_double_bytes)
         elif mode == "platform":
@@ -267,29 +287,35 @@ def mode_rows(rows, mode, long_double_bytes=8, simd=None):
         if call:
             headers = list(row.get("headers", []))
             op = row["oracle"]
+
             if mode == "ccmath_generic" and op in (*CCMATH_PATH_ARITIES, *ROUNDING_KERNELS, *DIRECT_BASIC, "logaddexp", "nan", "nextafter"):
                 folder = DIRECT_BASIC[op][0] if op in DIRECT_BASIC else op
                 headers.append(generic_header(row["family"], folder))
 
             kernel = dict(row, body=call.splitlines(), headers=headers, source_expression=call)
+
             if mode == "ccmath_generic":
                 kernel["kernel_inputs"] = kernel_inputs(row)
 
             yield kernel
+
             if row["family"] != "application":
                 yield dict(kernel, latency=True)
 
 
 def generate_suite(families, output, wire, comparisons, gcem, simd):
     modes = ["ccmath_public", "ccmath_generic", "ccmath_deterministic", "platform"]
+
     if simd:
         modes.extend(("ccmath_simd", "ccmath_no_simd"))
 
     simd_cases = {}
     targets = []
+
     for mode in modes:
         grouped = {family: list(mode_rows(rows, mode, wire["ld"], simd)) for family, rows in families.items()}
         selected = {key: rows for key, rows in grouped.items() if rows}
+
         if not selected:
             continue
 
@@ -303,4 +329,5 @@ def generate_suite(families, output, wire, comparisons, gcem, simd):
         targets.append(f"add_suite_binary({mode} {' '.join(selected)})")
 
     (output / "suite.cmake").write_text("\n".join(targets) + "\n")
+
     return simd_cases

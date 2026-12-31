@@ -1,12 +1,14 @@
 # Power proof checks
 
-From the repository root, run this command to check that the binary32 and binary64 polynomial proofs match the kernel sources.
+Install the [Python dependencies](../../.github/ci/requirements-proofs.txt) first.
+Tree-sitter reads the polynomial coefficients and checks the selected operations in each kernel.
+Run the following from the repository root.
 
 ```sh
 cmake -DSMOKE=ON -P tests/proofs/math/power/polynomial/check.cmake
 ```
 
-Leave off `-DSMOKE=ON` to also run Gappa and Sollya.
+Omit <code>-DSMOKE=ON</code> to run Gappa and Sollya on the extracted coefficients.
 To run the full suite, including the Lean proofs, use the following command instead.
 
 ```sh

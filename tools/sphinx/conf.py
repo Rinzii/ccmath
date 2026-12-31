@@ -21,24 +21,29 @@ breathe_default_project = "CCMath"
 html_theme = "pydata_sphinx_theme"
 measurements = output.parent / "benchmarks/reports/summary.json"
 observations = measurements.with_name("observations.zip")
+
 with ZipFile(observations) as archive:
     catalog = json.loads(archive.read("index.json"))
 
 snapshot = measurements.read_bytes().strip()
+
 if sha256(snapshot).hexdigest() != catalog["summarySha256"]:
     raise ValueError("Benchmark summary and observations describe different runs")
 
 overview = json.loads(snapshot)
 overview["summarySha256"] = catalog["summarySha256"]
 deferred = {}
+
 for number, build in enumerate(overview["runs"]):
     samples = build.pop("samples")
+
     for precision, profiles in build["series"].items():
         if precision not in ("f32", "f64", "ld"):
             raise ValueError(f"Unknown precision {precision}")
 
         for profile, cases in profiles.items():
             panel = {"cases": cases, "samples": samples[precision][profile]}
+
             if number == 0 and precision == "f64" and profile == "ordinary":
                 profiles[profile] = panel
             else:
@@ -89,6 +94,7 @@ def export_observations(app, exception):
         for index, run in enumerate(catalog["runs"]):
             target = Path(app.outdir) / "_static" / "measurements" / str(index)
             target.mkdir(parents=True, exist_ok=True)
+
             for precision in overview["runs"][index]["series"]:
                 if (index, precision) in deferred:
                     write_measurements(target / f"overview-{precision}.js", deferred[index, precision])

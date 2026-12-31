@@ -1,14 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 cmake_minimum_required(VERSION 3.18)
 include("${CMAKE_CURRENT_LIST_DIR}/../native_replay/common.cmake")
-include("${CMAKE_CURRENT_LIST_DIR}/source_binding.cmake")
-
-string(REPLACE " " "" compact "${impl}")
-string(REGEX MATCH "if\\(exp_bits[.]abs\\(\\)[.]get_val\\(\\)>=((0x[0-9a-f]+[.][0-9a-f]+p[+-]?[0-9]+))\\)" guard "${compact}")
-if(NOT guard)
-    message(FATAL_ERROR "Missing binary64 exponent cutoff")
-endif()
-set(cutoff "${CMAKE_MATCH_1}")
+include("${CMAKE_CURRENT_LIST_DIR}/../source.cmake")
+bind_power(special_cases)
 replay_run(sollya --noprompt --warnonstderr "${CMAKE_CURRENT_LIST_DIR}/huge_exponent.sollya" --args ${cutoff})
 if(NOT output STREQUAL "PASS huge exponent range")
     message(FATAL_ERROR "Huge exponent cutoff is not sufficient: ${cutoff}")

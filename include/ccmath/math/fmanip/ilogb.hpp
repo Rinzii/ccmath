@@ -16,13 +16,13 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/math/fmanip/ilogb_impl.hpp"
 
 #include <climits>
-#include <type_traits>
 
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup fmanip
 	 * \{
@@ -52,7 +52,7 @@ namespace ccm
 	 *         With \c CCM_CONFIG_DETERMINISTIC defined, zero and NaN both give \c INT_MIN.
 	 *         Otherwise their results match \c FP_ILOGB0 and \c FP_ILOGBNAN, respectively.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	constexpr int ilogb(T num) noexcept
 	{
 		return _internal::impl::ilogb_impl(num);
@@ -64,7 +64,7 @@ namespace ccm
 	 * \param num Integer to decompose.
 	 * \return The exponent of the converted value or \c ccm::ilogb_zero for zero.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr int ilogb(Integer num) noexcept
 	{
 		return ccm::ilogb(static_cast<double>(num));
@@ -94,4 +94,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

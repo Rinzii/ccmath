@@ -6,6 +6,7 @@
 # See LICENSE for more information.
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 """Run showcase accuracy, performance, and compile-time measurements."""
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from paths import NINJA_PRESET, REPORTS, SHOWCASE, find_build_dir, find_executab
 
 def run_cmd(cmd: list[str]) -> int:
     print("+", " ".join(cmd))
+
     return subprocess.run(cmd, check=False).returncode
 
 
@@ -35,12 +37,14 @@ def main() -> int:
     args = parser.parse_args()
 
     build_dir = find_build_dir(args.build_dir)
+
     if build_dir is None:
         print(
             f"showcase: no build directory found. Run cmake --preset {NINJA_PRESET} "
             f"and cmake --build --preset build-{NINJA_PRESET}.",
             file=sys.stderr,
         )
+
         return 1
 
     print(f"showcase build_dir={build_dir}")
@@ -56,18 +60,22 @@ def main() -> int:
     if not args.skip_perf:
         for fn, target in [("sqrt", "showcase_bench_sqrt"), ("sin", "showcase_bench_sin")]:
             exe = find_executable(build_dir, target)
+
             if exe is None:
                 print(f"missing perf executable: {target}")
                 exit_code = 1
                 continue
+
             out_json = REPORTS / "perf" / f"{fn}.json"
             code = run_cmd([str(exe), f"--benchmark_out={out_json}", "--benchmark_out_format=json"])
             exit_code |= code
+
             if out_json.exists():
                 summary["perf"][fn] = json.loads(out_json.read_text())
 
     if not args.skip_accuracy:
         exe = find_executable(build_dir, "showcase_accuracy")
+
         if exe is None:
             print("missing showcase_accuracy executable")
             exit_code = 1
@@ -83,16 +91,20 @@ def main() -> int:
         script = SHOWCASE / "tools" / "measure_compile.py"
         compile_cmd = [sys.executable, str(script), "--json-out", str(compile_json)]
         gcem = gcem_include_dir(build_dir)
+
         if gcem is not None:
             compile_cmd.extend(["--gcem-include", str(gcem)])
+
         code = run_cmd(compile_cmd)
         exit_code |= code
+
         if compile_json.exists():
             summary["compile"] = json.loads(compile_json.read_text())
 
     summary_path = REPORTS / "summary.json"
     summary_path.write_text(json.dumps(summary, indent=2) + "\n")
     print(f"wrote {summary_path}")
+
     return exit_code
 
 

@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include "../../../__internal/config/abi.hpp"
+#include "../../../__internal/cpp/cstdint.hpp"
 #include "../../../__internal/predef/unlikely.hpp" // IWYU pragma: keep
 #include "../../../__internal/support/bits.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
@@ -17,25 +19,22 @@
 #include "../../../__internal/types/fp_types.hpp"
 #include "log2_data.hpp"
 
-#include <cstdint> // IWYU pragma: keep
-
 /// \cond CCMATH_INTERNAL
-namespace ccm::_internal
-{
+CCM_BEGIN_INTERNAL_NAMESPACE
 
 	namespace impl
 	{
 		inline constexpr auto internalLog2DataFlt	 = _internal::log2_data<float>();
 		inline constexpr auto & log2_tab_values_flt	 = _internal::log2_data<float>::tab;
 		inline constexpr auto & log2_poly_values_flt = internalLog2DataFlt.poly;
-		constexpr auto k_log2TableN_flt				 = (1 << _internal::k_log2TableBitsFlt);
-		constexpr auto k_log2TableOff_flt			 = 0x3f330000;
+		inline constexpr auto k_log2TableN_flt		 = (1 << _internal::k_log2TableBitsFlt);
+		inline constexpr auto k_log2TableOff_flt	 = 0x3f330000;
 
 		constexpr float log2_float_impl(float x)
 		{
 			using Bits				  = support::fp::FPBits<float>;
 			constexpr auto min_normal = Bits::min_normal().uintval();
-			auto intX				  = support::bit_cast<std::uint32_t>(x);
+			auto intX				  = support::bit_cast<cpp::uint32_t>(x);
 
 			// Return positive zero even in downward rounding mode.
 			if (CCM_UNLIKELY(intX == 0x3f800000))
@@ -51,19 +50,17 @@ namespace ccm::_internal
 				}
 
 				// If x is subnormal, normalize it
-				intX = support::bit_cast<std::uint32_t>(x * 0x1p23F);
+				intX = support::bit_cast<cpp::uint32_t>(x * 0x1p23F);
 				intX -= 23 << 23;
 			}
 
-			// x = 2^expo * normVal. normVal is in range [k_logTableOff_flt, 2 * k_logTableOff_flt] and exact.
-			// We split the range into N sub-intervals.
-			// The i-th sub-interval contains normVal and c is near its center.
-			const std::uint32_t tmp		= intX - k_log2TableOff_flt;
+			// Split x exactly as 2^expo * normVal and use the table entry near the center of the interval containing normVal.
+			const cpp::uint32_t tmp		= intX - k_log2TableOff_flt;
 			const int i					= (tmp >> (23 - _internal::k_log2TableBitsFlt)) % k_log2TableN_flt; // NOLINT
-			const std::uint32_t top		= tmp & 0xff800000;
-			const std::uint32_t intNorm = intX - top;
+			const cpp::uint32_t top		= tmp & 0xff800000;
+			const cpp::uint32_t intNorm = intX - top;
 			// NOLINTNEXTLINE
-			const int expo					   = static_cast<std::int32_t>(tmp) >> 23;
+			const int expo					   = static_cast<cpp::int32_t>(tmp) >> 23;
 			const ccm::double_t inverseCoeff   = log2_tab_values_flt[static_cast<unsigned long>(i)].invc;
 			const ccm::double_t logarithmCoeff = log2_tab_values_flt[static_cast<unsigned long>(i)].logc;
 			const auto normVal				   = static_cast<ccm::double_t>(support::bit_cast<float>(intNorm));
@@ -83,6 +80,6 @@ namespace ccm::_internal
 		}
 	} // namespace impl
 
-} // namespace ccm::_internal
+CCM_END_INTERNAL_NAMESPACE
 
 /// \endcond

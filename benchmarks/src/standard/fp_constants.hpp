@@ -24,6 +24,7 @@ namespace ccm::bench::standard
 		static_assert(names.size() == codes.size());
 
 		stream << ",\"fp_constants\":{";
+
 		for (std::size_t i = 0; i < names.size(); ++i)
 		{
 			stream << (i == 0 ? "" : ",") << '"' << names[i] << "\":" << codes[i];

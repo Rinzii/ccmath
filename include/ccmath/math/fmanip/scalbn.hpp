@@ -16,13 +16,13 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "ldexp.hpp"
 
 #include <climits>
-#include <type_traits>
 
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup fmanip
 	 * \{
@@ -35,7 +35,7 @@ namespace ccm
 	 * \param exp Power of the radix to scale by.
 	 * \return The product of num and the floating-point radix raised to exp.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
 	constexpr T scalbn(T num, int exp) noexcept
 	{
 		// All supported floating-point formats have radix two.
@@ -49,7 +49,7 @@ namespace ccm
 	 * \param exp Power of the radix to scale by.
 	 * \return The product of num and the floating-point radix raised to exp.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
 	constexpr T scalbn(T num, long exp) noexcept
 	{
 		// Clamping before narrowing is safe because even the largest supported exponent difference fits in int.
@@ -64,7 +64,7 @@ namespace ccm
 	 * \param exp Power of the radix to scale by.
 	 * \return The product of the converted value and the floating-point radix raised to exp as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr double scalbn(Integer num, int exp) noexcept
 	{
 		return ccm::scalbn<double>(static_cast<double>(num), exp);
@@ -77,7 +77,7 @@ namespace ccm
 	 * \param exp Power of the radix to scale by.
 	 * \return The product of the converted value and the floating-point radix raised to exp as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr double scalbn(Integer num, long exp) noexcept
 	{
 		return ccm::scalbn<double>(static_cast<double>(num), exp);
@@ -90,7 +90,7 @@ namespace ccm
 	 * \param exp Power of the radix to scale by.
 	 * \return The product of num and the floating-point radix raised to exp.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
 	constexpr T scalbln(T num, long int exp) noexcept
 	{
 		return ccm::scalbn(num, exp);
@@ -103,7 +103,7 @@ namespace ccm
 	 * \param exp Power of the radix to scale by.
 	 * \return The product of the converted value and the floating-point radix raised to exp as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr double scalbln(Integer num, long int exp) noexcept
 	{
 		return ccm::scalbn<double>(static_cast<double>(num), exp);
@@ -179,4 +179,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

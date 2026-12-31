@@ -4,69 +4,69 @@ local root = _SCRIPT_DIR
 local options = {
     {
         name = "ccmath-enable-runtime-simd",
-        define = "CCM_CONFIG_DISABLE_RUNTIME_SIMD",
+        define = "DISABLE_RUNTIME_SIMD",
         help = "Enable runtime SIMD",
         inverse = true,
     },
     {
         name = "ccmath-enable-runtime-cpu-detection",
-        define = "CCM_CONFIG_ENABLE_RUNTIME_CPU_DETECTION",
-        help = "Detect and cache x86 CPU and OS features once at runtime",
+        define = "ENABLE_RUNTIME_CPU_DETECTION",
+        help = "Detect and cache x86 or ARM64 CPU features at runtime",
     },
     {
         name = "ccmath-disable-runtime-builtin-fma",
-        define = "CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA",
+        define = "DISABLE_RUNTIME_BUILTIN_FMA",
         help = "Disable native fused multiply-add instructions",
         non_msvc_flag = "-ffp-contract=off",
     },
     {
         name = "ccmath-disable-inline-asm",
-        define = "CCM_CONFIG_DISABLE_INLINE_ASM",
+        define = "DISABLE_INLINE_ASM",
         help = "Disable inline assembly",
     },
     {
         name = "ccmath-disable-errno",
-        define = "CCM_CONFIG_DISABLE_ERRNO",
+        define = "DISABLE_ERRNO",
         help = "Disable runtime errno writes",
     },
     {
         name = "ccmath-disable-permissive-errno-constants",
-        define = "CCM_CONFIG_DISABLE_PERMISSIVE_ERRNO_CONSTANTS",
+        define = "DISABLE_PERMISSIVE_ERRNO_CONSTANTS",
         help = "Reject errno errors in constant expressions",
     },
     {
         name = "ccmath-disable-fenv",
-        define = "CCM_CONFIG_DISABLE_FENV",
+        define = "DISABLE_FENV",
         help = "Disable host floating-point environment access",
     },
     {
         name = "ccmath-assume-round-nearest-only",
-        define = "CCM_CONFIG_ASSUME_ROUND_NEAREST_ONLY",
+        define = "ASSUME_ROUND_NEAREST_ONLY",
         help = "Assume round-to-nearest at runtime",
     },
     {
         name = "ccmath-freestanding",
-        define = "CCM_CONFIG_FREESTANDING",
+        define = "FREESTANDING",
         help = "Use freestanding headers",
     },
     {
         name = "ccmath-disable-reduced-precision-powl",
-        define = "CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL",
+        define = "DISABLE_REDUCED_PRECISION_POWL",
         help = "Disable the double fallback for powl",
     },
     {
         name = "ccmath-enable-nonstandard-extensions",
-        define = "CCM_CONFIG_NONSTANDARD_EXTENSIONS",
+        define = "NONSTANDARD_EXTENSIONS",
         help = "Enable nonstandard overloads",
     },
     {
         name = "ccmath-exit-on-rounding-failure",
-        define = "CCM_CONFIG_EXIT_ON_ROUNDING_FAILURE",
+        define = "EXIT_ON_ROUNDING_FAILURE",
         help = "Exit if the final rounding check is inconclusive",
     },
     {
         name = "ccmath-deterministic",
-        define = "CCM_CONFIG_DETERMINISTIC",
+        define = "DETERMINISTIC",
         help = "Use deterministic math kernels",
         non_msvc_flag = "-ffp-contract=off",
     },
@@ -97,10 +97,11 @@ local function selected(option)
 end
 
 function ccmath.defines()
-    local defs = {}
+    local defs = { "CCMATH_CONFIGURED" }
     for _, option in ipairs(options) do
         if selected(option) then
-            table.insert(defs, option.define)
+            table.insert(defs, "CCM_CONFIG_" .. option.define)
+            table.insert(defs, "CCMATH_TARGET_" .. option.define)
         end
     end
 
@@ -126,7 +127,12 @@ function ccmath.use()
     if _OPTIONS["ccmath-deterministic"] ~= "true" and _OPTIONS["ccmath-freestanding"] ~= "true" then
         local portable = _OPTIONS["ccmath-enable-runtime-cpu-detection"] == "true" or _OPTIONS["ccmath-simd-prefer"] == "sse2"
         filter "architecture:x86 or x86_64"
+            defines { portable and "CCMATH_TARGET_SSE2" or "CCMATH_TARGET_AVX2" }
             vectorextensions(portable and "SSE2" or "AVX2")
+        if portable then
+            filter { "architecture:x86_64", "toolset:gcc or clang" }
+                buildoptions { "-march=x86-64" }
+        end
         filter { "architecture:x86", "toolset:gcc" }
             buildoptions { "-mfpmath=sse" }
         filter {}

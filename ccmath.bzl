@@ -1,27 +1,32 @@
 _OPTIONS = {
-    "disable_runtime_simd": ("CCM_CONFIG_DISABLE_RUNTIME_SIMD", ""),
-    "enable_runtime_cpu_detection": ("CCM_CONFIG_ENABLE_RUNTIME_CPU_DETECTION", ""),
-    "disable_runtime_builtin_fma": ("CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA", "-ffp-contract=off"),
-    "disable_inline_asm": ("CCM_CONFIG_DISABLE_INLINE_ASM", ""),
-    "disable_errno": ("CCM_CONFIG_DISABLE_ERRNO", ""),
-    "disable_permissive_errno_constants": ("CCM_CONFIG_DISABLE_PERMISSIVE_ERRNO_CONSTANTS", ""),
-    "disable_fenv": ("CCM_CONFIG_DISABLE_FENV", ""),
-    "assume_round_nearest_only": ("CCM_CONFIG_ASSUME_ROUND_NEAREST_ONLY", ""),
-    "freestanding": ("CCM_CONFIG_FREESTANDING", ""),
-    "disable_reduced_precision_powl": ("CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL", ""),
-    "enable_nonstandard_extensions": ("CCM_CONFIG_NONSTANDARD_EXTENSIONS", ""),
-    "exit_on_rounding_failure": ("CCM_CONFIG_EXIT_ON_ROUNDING_FAILURE", ""),
-    "deterministic": ("CCM_CONFIG_DETERMINISTIC", "-ffp-contract=off"),
+    "disable_runtime_simd": ("DISABLE_RUNTIME_SIMD", ""),
+    "enable_runtime_cpu_detection": ("ENABLE_RUNTIME_CPU_DETECTION", ""),
+    "disable_runtime_builtin_fma": ("DISABLE_RUNTIME_BUILTIN_FMA", "-ffp-contract=off"),
+    "disable_inline_asm": ("DISABLE_INLINE_ASM", ""),
+    "disable_errno": ("DISABLE_ERRNO", ""),
+    "disable_permissive_errno_constants": ("DISABLE_PERMISSIVE_ERRNO_CONSTANTS", ""),
+    "disable_fenv": ("DISABLE_FENV", ""),
+    "assume_round_nearest_only": ("ASSUME_ROUND_NEAREST_ONLY", ""),
+    "freestanding": ("FREESTANDING", ""),
+    "disable_reduced_precision_powl": ("DISABLE_REDUCED_PRECISION_POWL", ""),
+    "enable_nonstandard_extensions": ("NONSTANDARD_EXTENSIONS", ""),
+    "exit_on_rounding_failure": ("EXIT_ON_ROUNDING_FAILURE", ""),
+    "deterministic": ("DETERMINISTIC", "-ffp-contract=off"),
 }
 
 def _cxxopts_impl(ctx):
     options = list(ctx.attr.flags)
-    if ctx.attr.cpu and ctx.attr.avx2:
+    cpu = ctx.attr.cpu if ctx.attr.select_arch else ""
+    if cpu and ctx.attr.avx2:
         options.append("/arch:AVX2" if ctx.attr.msvc else "-mavx2")
-    elif ctx.attr.cpu == "x86_32":
+    elif cpu == "x86_32":
         options.append("/arch:SSE2" if ctx.attr.msvc else "-msse2")
-    if ctx.attr.cpu == "x86_32" and not ctx.attr.msvc:
+    elif cpu == "x86_64" and not ctx.attr.msvc:
+        options.append("-march=x86-64")
+
+    if cpu == "x86_32" and not ctx.attr.msvc:
         options.append("-mfpmath=sse")
+
     flags = " ".join(options)
     if flags:
         print("Warning: CCMath adds %s to C++ targets using the ccmath wrapper." % flags)
@@ -31,6 +36,7 @@ _cxxopts = rule(
     implementation = _cxxopts_impl,
     attrs = {
         "flags": attr.string_list(),
+        "select_arch": attr.bool(),
         "avx2": attr.bool(),
         "cpu": attr.string(),
         "msvc": attr.bool(),
@@ -38,7 +44,7 @@ _cxxopts = rule(
 )
 
 def declare_ccmath_options():
-    defines = []
+    defines = ["CCMATH_CONFIGURED"]
     flags = []
     for option, (macro, flag) in _OPTIONS.items():
         enabled = {"ccmath_" + option: "true"}
@@ -69,7 +75,7 @@ def declare_ccmath_options():
             })
 
         defines = defines + select({
-            ":" + option: [macro],
+            ":" + option: ["CCM_CONFIG_" + macro, "CCMATH_TARGET_" + macro],
             "//conditions:default": [],
         })
 
@@ -82,10 +88,13 @@ def declare_ccmath_options():
     _cxxopts(
         name = "ccmath_cxxopts",
         flags = flags,
-        avx2 = select({
-            ":prefer_sse2": False,
+        select_arch = select({
             ":deterministic": False,
             ":freestanding": False,
+            "//conditions:default": True,
+        }),
+        avx2 = select({
+            ":prefer_sse2": False,
             ":enable_runtime_cpu_detection": False,
             "//conditions:default": True,
         }),

@@ -17,6 +17,7 @@ c++ -std=c++17 "$@" -Iinclude .github/ci/builtin_bit_cast_floor.cpp .github/ci/q
 
 # On PowerPC, the compiler can use a different helper for binary128 comparisons at -O2.
 if [ "$guest_os" = Linux ] && [ "$guest_arch" = ppc64le ]; then
-  c++ -std=c++17 -O2 -ffp-contract=off -frounding-math "$@" -Iinclude tests/independence/probe.cpp -o /tmp/ccmath-probe
+  probe=$(python3 tools/ccmath_sources.py test probe.cpp)
+  c++ -std=c++17 -O2 -ffp-contract=off -frounding-math "$@" -Iinclude "$probe" -o /tmp/ccmath-probe
   /tmp/ccmath-probe
 fi

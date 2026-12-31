@@ -94,6 +94,7 @@ class LeanReplayTest(unittest.TestCase):
                     self.assertEqual(
                         result.returncode == 0, ok, result.stdout + result.stderr
                     )
+
                     if ok:
                         self.assertIn("Ceiling.bounded", result.stdout)
                         self.assertIn("declarations with no errors", result.stdout)

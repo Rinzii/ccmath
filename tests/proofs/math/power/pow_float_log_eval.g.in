@@ -1,12 +1,12 @@
 @rnd = float<ieee_64, ne>;
 
 # The float kernel evaluates this polynomial in binary64.
-a0 = rnd(0x1.71547652b82fep0);
-a1 = rnd(-0x1.71547652b7a07p-1);
-a2 = rnd(0x1.ec709dc458db1p-2);
-a3 = rnd(-0x1.715479c2266c9p-2);
-a4 = rnd(0x1.2776ae1ddf8fp-2);
-a5 = rnd(-0x1.e7b2178870157p-3);
+a0 = rnd(@a0@);
+a1 = rnd(@a1@);
+a2 = rnd(@a2@);
+a3 = rnd(@a3@);
+a4 = rnd(@a4@);
+a5 = rnd(@a5@);
 
 x2 = rnd(x * x);
 x2e = x * x;
@@ -43,4 +43,4 @@ P = h2e + c0e;
   h0 - h0e in [-372227047963215627b-126, 372227047963215627b-126] /\
   h1 - h1e in [-578757989989174559b-113, 578757989989174559b-113] /\
   h2 - h2e in [-1145029739038678327b-127, 1145029739038678327b-127] /\
-  log_eval - P in [-577604123977524393b-111, 577604123977524393b-111] }
+  log_eval - P in [@lower@, @upper@] }

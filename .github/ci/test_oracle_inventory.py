@@ -33,9 +33,11 @@ class QuickCampaignTest(unittest.TestCase):
 
         with TemporaryDirectory() as temporary:
             report = Path(temporary) / "ctest.xml"
+
             for abi in ("x87_float80 digits=64 max_exponent=16384", "ieee_binary128 digits=113 max_exponent=16384"):
                 output.text = f"powl MPFR harness format={abi} rounding_modes=4"
                 ET.ElementTree(suite).write(report)
+
                 with self.subTest(abi=abi), self.assertRaises(ValueError):
                     completed_cases(report, {powl, extended}, 0)
 
@@ -45,29 +47,37 @@ class QuickCampaignTest(unittest.TestCase):
 
             reason.set("message", "SKIP_RETURN_CODE=0")
             ET.ElementTree(suite).write(report)
+
             with self.assertRaises(ValueError):
                 completed_cases(report, {powl, extended}, 0)
 
             ET.SubElement(skipped, "skipped", message="SKIP_RETURN_CODE=77")
             ET.ElementTree(suite).write(report)
+
             with self.assertRaises(ValueError):
                 completed_cases(report, {powl, extended}, 0)
 
     def test_completed_inventory_rejects_a_missing_or_repeated_campaign(self):
         expected = {"ccmath-rigorous-conformance", "ccmath-rigorous-mpfr-unary-log-double"}
+
         with TemporaryDirectory() as temporary:
             report = Path(temporary) / "ctest.xml"
+
             for names in ([], [min(expected)], [min(expected), min(expected)]):
                 with self.subTest(names=names):
                     suite = ET.Element("testsuite")
+
                     for name in names:
                         ET.SubElement(suite, "testcase", name=name, status="run")
+
                     ET.ElementTree(suite).write(report)
+
                     with self.assertRaises(ValueError):
                         completed_cases(report, expected, 0)
 
     def test_quick_registrations_and_execution(self):
         driver = Path(__file__).with_name("native-oracles.py").resolve()
+
         with TemporaryDirectory() as temporary:
             source = Path(temporary)
             (source / "campaign.cpp").write_text("int main() { return 0; }\n")
@@ -110,6 +120,7 @@ elseif("$ENV{ORACLE_FIXTURE}" STREQUAL "skipped")
   set_tests_properties(ccmath-rigorous-coremath-powf PROPERTIES SKIP_RETURN_CODE 0)
 endif()
 """)
+
             if os.name != "nt":
                 run = subprocess.run([sys.executable, driver, "no-builtin", "--quick", "--build-dir", "no-builtin"], cwd=source,
                                      env={k: v for k, v in os.environ.items() if k != "CI_FAILURE_REPORT"},
@@ -124,6 +135,7 @@ endif()
                         env = {**os.environ, "ORACLE_FIXTURE": variant}
                         env.pop("CI_FAILURE_REPORT", None)
                         report = source / f"{variant}.json"
+
                         if reporting:
                             env["CI_FAILURE_REPORT"] = str(report)
 

@@ -10,8 +10,9 @@
 
 #pragma once
 
-#include <cfloat>  // LDBL_MANT_DIG
-#include <cstdint> // UINT64_MAX, __SIZEOF_INT128__
+#include <stdint.h> // UINT64_MAX, __SIZEOF_INT128__
+
+#include <cfloat> // LDBL_MANT_DIG
 
 #if defined(CCM_CONFIG_DETERMINISTIC) && (defined(__FAST_MATH__) || defined(_M_FP_FAST) || (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__ > 0))
 	#error "CCMath deterministic mode requires fast math and finite-only math to be disabled"
@@ -35,8 +36,7 @@
 #ifdef CCM_TYPES_HAS_INT128
 	#error CCM_TYPES_HAS_INT128 cannot be directly set
 #elif defined(__SIZEOF_INT128__) && !defined(_WIN32)
-	#if (defined(__clang__) && !defined(_WIN32)) || (defined(__CUDACC__) && __CUDACC_VER_MAJOR__ >= 9) ||                                                      \
-		(defined(__GNUC__) && !defined(__clang__) && !defined(__CUDACC__))
+	#if defined(__clang__) || (defined(__CUDACC__) && __CUDACC_VER_MAJOR__ >= 9) || (defined(__GNUC__) && !defined(__CUDACC__))
 		#define CCM_TYPES_HAS_INT128 1
 	#elif defined(__CUDACC__)
 		// __CUDACC_VER__ is a full version number before CUDA 9, and is defined to a
@@ -62,4 +62,6 @@
 	#define CCM_TYPES_LONG_DOUBLE_IS_FLOAT80
 #elif (LDBL_MANT_DIG == 113)
 	#define CCM_TYPES_LONG_DOUBLE_IS_FLOAT128
+#else
+	#define CCM_TYPES_LONG_DOUBLE_IS_OTHER
 #endif

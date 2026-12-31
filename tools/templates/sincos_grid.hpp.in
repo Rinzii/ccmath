@@ -1,0 +1,63 @@
+$preamble
+
+#include "$config/abi.hpp"
+
+/// \cond CCMATH_INTERNAL
+CCM_BEGIN_INTERNAL_NAMESPACE
+
+	namespace sincos_double_data
+	{
+		// Split sin and cos on the 1/32 grid, snapping nearby centers to multiples of pi/2.
+		// $command
+		struct GridSample
+		{
+			double center;
+			double sin_hi;
+			double cos_hi;
+			double sin_lo;
+			double cos_lo;
+		};
+
+		// clang-format off
+		inline constexpr double SMALL[2][6] = {
+			$small
+		};
+		inline constexpr GridSample CENTERS[257] = {
+			$centers
+		};
+		// clang-format on
+
+		// Separate the centers so the displacement and coefficient loads can run in parallel.
+		struct Row
+		{
+			double sin_hi;
+			double cos_hi;
+			double sin_lo;
+			double cos_lo;
+		};
+
+		struct Grid
+		{
+			// Put the rows first to preserve their alignment.
+			Row values[513]{};
+			double center[513]{};
+
+			constexpr Grid()
+			{
+				for (unsigned j = 0; j <= 256; ++j)
+				{
+					const auto & p	= CENTERS[j];
+					center[256 - j] = -p.center;
+					center[256 + j] = p.center;
+					values[256 - j] = {-p.sin_hi, p.cos_hi, -p.sin_lo, p.cos_lo};
+					values[256 + j] = {p.sin_hi, p.cos_hi, p.sin_lo, p.cos_lo};
+				}
+			}
+		};
+
+		alignas(64) inline constexpr Grid GRID{};
+	} // namespace sincos_double_data
+
+CCM_END_INTERNAL_NAMESPACE
+
+/// \endcond

@@ -251,6 +251,7 @@ TEST(CcmathTrigKernelRegression, TangentSpecialValues)
 			using Word	  = typename Bits::storage_type;
 			using Operand = std::conditional_t<std::is_integral_v<Word>, Word, T>;
 			constexpr int prior_exceptions[]{0, FE_DIVBYZERO};
+
 			for (const int prior : prior_exceptions)
 			{
 				ASSERT_TRUE(ccm::test::ClearFenvExceptions());
@@ -275,6 +276,7 @@ TEST(CcmathTrigKernelRegression, TangentSpecialValues)
 						EXPECT_EQ(passed.uintval(), target.uintval());
 					}
 				}
+
 				EXPECT_EQ(actual.uintval(), target.uintval());
 				const bool reports_errno = (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrno)) != 0;
 				EXPECT_EQ(observed, reports_errno && error != 0 ? error : EILSEQ);
@@ -306,18 +308,19 @@ TEST(CcmathTrigKernelRegression, TangentSpecialValues)
 					return Bits(sign.is_neg() ? -x : x);
 				};
 
-				check(signed_bits(0x1p-967), signed_bits(away ? 0x1.0000000000001p-967 : 0x1p-967), 0, FE_INEXACT);
-				check(signed_bits(0x1.20000ffffffe6p-2), signed_bits(away ? 0x1.27d79c9699fbp-2 : 0x1.27d79c9699fafp-2), 0, FE_INEXACT);
+				check(signed_bits(0x1p-967), signed_bits(away ? 0x1.0000000000001p-967 : 0x1p-967), 0, FE_INEXACT); // Cubic term underflows.
+				check(signed_bits(0x1.20000ffffffe6p-2), signed_bits(away ? 0x1.27d79c9699fbp-2 : 0x1.27d79c9699fafp-2), 0, FE_INEXACT); // Below midpoint.
 				check(signed_bits(0.5), signed_bits(away ? 0x1.17b4f5bf3474bp-1 : 0x1.17b4f5bf3474ap-1), 0, FE_INEXACT);
-				check(signed_bits(0x1.921fb54442d18p-1), signed_bits(away ? 1.0 : 0x1.fffffffffffffp-1), 0, FE_INEXACT);
-				check(signed_bits(0x1.fffffffffffffp-7), signed_bits(away ? 0x1.0005557778549p-6 : 0x1.0005557778548p-6), 0, FE_INEXACT);
-				check(signed_bits(0x1.87fffffffffffp-1), signed_bits(away ? 0x1.ec24707bf6686p-1 : 0x1.ec24707bf6685p-1), 0, FE_INEXACT);
-				check(signed_bits(0x1.88p-1), signed_bits(away ? 0x1.ec24707bf6688p-1 : 0x1.ec24707bf6687p-1), 0, FE_INEXACT);
-				check(signed_bits(0x1.8800000000001p-1), signed_bits(away ? 0x1.ec24707bf668ap-1 : 0x1.ec24707bf6689p-1), 0, FE_INEXACT);
+				check(signed_bits(0x1.921fb54442d18p-1), signed_bits(away ? 1.0 : 0x1.fffffffffffffp-1), 0, FE_INEXACT); // Nearest double to pi/4.
+				check(signed_bits(0x1.fffffffffffffp-7), signed_bits(away ? 0x1.0005557778549p-6 : 0x1.0005557778548p-6), 0, FE_INEXACT); // Just below 1/64.
+				check(signed_bits(0x1.87fffffffffffp-1), signed_bits(away ? 0x1.ec24707bf6686p-1 : 0x1.ec24707bf6685p-1), 0, FE_INEXACT); // Just below 49/64.
+				check(signed_bits(0x1.88p-1), signed_bits(away ? 0x1.ec24707bf6688p-1 : 0x1.ec24707bf6687p-1), 0, FE_INEXACT); // Table center at 49/64.
+				check(signed_bits(0x1.8800000000001p-1), signed_bits(away ? 0x1.ec24707bf668ap-1 : 0x1.ec24707bf6689p-1), 0, FE_INEXACT); // Just above 49/64.
+
 				const bool upper = away || mode == FE_TONEAREST;
-				check(signed_bits(0x1p-6), signed_bits(upper ? 0x1.0005557778549p-6 : 0x1.0005557778548p-6), 0, FE_INEXACT);
-				check(signed_bits(0x1.0000000000001p-6), signed_bits(upper ? 0x1.000555777854ap-6 : 0x1.0005557778549p-6), 0, FE_INEXACT);
-				check(signed_bits(0x1.fffffffffffffp-12), signed_bits(upper ? 0x1.0000015555577p-11 : 0x1.0000015555576p-11), 0, FE_INEXACT);
+				check(signed_bits(0x1p-6), signed_bits(upper ? 0x1.0005557778549p-6 : 0x1.0005557778548p-6), 0, FE_INEXACT); // Table center at 1/64.
+				check(signed_bits(0x1.0000000000001p-6), signed_bits(upper ? 0x1.000555777854ap-6 : 0x1.0005557778549p-6), 0, FE_INEXACT); // Just above 1/64.
+				check(signed_bits(0x1.fffffffffffffp-12), signed_bits(upper ? 0x1.0000015555577p-11 : 0x1.0000015555576p-11), 0, FE_INEXACT); // Below 1/2048.
 			}
 
 			for (const auto tiny : {Bits::min_subnormal(sign), Bits::max_subnormal(sign), Bits::min_normal(sign), Bits(sign.is_neg() ? -cutoff : cutoff)})
@@ -342,6 +345,7 @@ TEST(CcmathTrigKernelRegression, TangentSpecialValues)
 TEST(CcmathTrigKernelRegression, DoubleWithinContract)
 {
 	volatile std::uint64_t input[]{0x3ff8000000000000ULL, 0x4170000000000000ULL, 0x430c6bf526340000ULL, 0x7feffffc57ca82aeULL, 0x419d6f3454000000ULL};
+
 	// {arg_bits, golden_bits} from MPFR. sin(1.5) was float-grade. The large args collapsed.
 	EXPECT_LE(d_ulp(ccm::_internal::gen::sin_gen<double>(d_from(input[0])), d_from(0x3fefeb7a9b2c6d8bULL)), 4); // sin(1.5)
 	EXPECT_LE(d_ulp(ccm::_internal::gen::sin_gen<double>(d_from(input[1])), d_from(0xbfe8f22f8433d6eeULL)), 4); // sin(2^24)
@@ -379,6 +383,7 @@ TEST(CcmathTrigKernelRegression, AsinTinyArgument)
 	// The tiny-|x| fast path used the wrong cubic sign (returned x - x^3/6 instead of x + x^3/6).
 	EXPECT_LE(d_ulp(ccm::_internal::impl::asin_impl<double>(d_from(0x3f0f75104d551d69ULL)), d_from(0x3f0f75104da62dffULL)), 4); // asin(6e-5)
 	EXPECT_EQ(d_bits(ccm::_internal::impl::asin_impl<double>(d_from(0x3ddb7cdfd9d7bdbbULL))), 0x3ddb7cdfd9d7bdbbULL);			// asin(1e-10) = x
+
 	// asin(x) must exceed x for small x > 0.
 	EXPECT_GT(ccm::_internal::impl::asin_impl<double>(6e-5), 6e-5);
 }

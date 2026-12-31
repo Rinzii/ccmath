@@ -83,6 +83,7 @@ def load_campaign(directory):
         "model": "model.json", "validation": "validation-manifest.json",
     }
     campaign, inputs = {}, {}
+
     for key, path in paths.items():
         contents = (directory / path).read_bytes()
         inputs[path] = hashlib.sha256(contents).hexdigest()
@@ -90,6 +91,7 @@ def load_campaign(directory):
 
     checksums = [(paths["summary"], "analysis/summary.sha256")]
     accuracy = None
+
     if campaign["model"].get("comparisons_enabled", True):
         contents = (directory / "accuracy.json").read_bytes()
         accuracy = json.loads(contents)
@@ -97,6 +99,7 @@ def load_campaign(directory):
         checksums.append(("accuracy.json", "accuracy.json.sha256"))
 
     campaign["accuracy"] = accuracy
+
     for path, sidecar in checksums:
         checksum = (directory / sidecar).read_bytes()
         require(checksum == f"{inputs[path]}\n".encode("ascii"), f"{path}: producer checksum differs")
@@ -110,6 +113,7 @@ def load_campaign(directory):
     require(summary["run_sha256"] == inputs["run.json"], "Acquisition record changed after analysis")
     require(plan["phase"] == summary["phase"] and plan["blocks"] == summary["blocks"],
             "Analysis phase or block count differs from the plan")
+
     if plan["phase"] == "confirmatory":
         members = sorted(plan["family_members"])
         family = summary["family"]
@@ -124,6 +128,7 @@ def load_campaign(directory):
     observations = (directory / observations_file).read_bytes()
     inputs[observations_file] = hashlib.sha256(observations).hexdigest()
     inputs["corpus.json"] = digest(directory / "corpus.json")
+
     for key, field in (("host", "host_sha256"), ("model", "model_sha256"), ("validation", "validation_manifest_sha256")):
         require(inputs[paths[key]] == plan[field], f"{paths[key]} changed after plan was frozen")
 
@@ -134,6 +139,7 @@ def load_campaign(directory):
     require(set(summary["raw_sha256"]) == names == {path.name for path in (directory / "raw").glob("block-*.json")},
             "Raw measurement files differ from plan")
     require(set(run["raw_sha256"]) == {f"raw/{name}" for name in names}, "Acquisition block inventory differs")
+
     for name, checksum in summary["raw_sha256"].items():
         path = f"raw/{name}"
         inputs[path] = digest(directory / path)
@@ -142,6 +148,7 @@ def load_campaign(directory):
     planned = {group["id"]: group for group in plan["groups"]}
     require({g["id"] for g in summary["groups"]} == set(planned), "Analysis groups differ from plan")
     validated = {}
+
     if accuracy is not None:
         require(accuracy["complete"] is True, f"{directory}: incomplete accuracy validation")
         require(accuracy["binary_sha256"] == plan["binary_sha256"], "Accuracy and timing binaries differ")
@@ -156,11 +163,13 @@ def load_campaign(directory):
                 "Incomplete validation coverage for timed and edge cases")
 
     samples = campaign["validation"]
+
     for (precision, workload, variant), row in validated.items():
         stem = f"{precision}_{workload}"
         require(row["input_sha256"] == samples["inputs"][f"{stem}.inputs.bin"] and
                 row["output_sha256"] == samples["outputs"][f"{stem}.{variant}.outputs.bin"],
                 f"Validation digest differs for {stem}/{variant}")
+
         for channel in row.get("channels", []):
             require(channel["sha256"] == samples["outputs"][channel["file"]],
                     f"Validation channel digest differs for {channel['file']}")
@@ -169,11 +178,13 @@ def load_campaign(directory):
         design = planned[group["id"]]
         require({t["implementation"] for t in group["timings"]} ==
                 {c["implementation"] for c in design["cases"]}, "Timing implementations differ from plan")
+
         for timing in group["timings"]:
             key = (group["precision"], group["workload"], timing["implementation"])
             stem = f"{key[0]}_{key[1]}"
             require(samples["inputs"].get(f"{stem}.inputs.bin") == design["corpus_sha256"] and
                     f"{stem}.{key[2]}.outputs.bin" in samples["outputs"], f"Missing timed corpus or output for {key}")
+
             if accuracy is not None:
                 require(key in validated and validated[key]["scope"] == "timed", f"Missing timed accuracy results for {key}")
 
@@ -181,6 +192,7 @@ def load_campaign(directory):
                     f"Invalid elapsed time for {key}")
 
     series = defaultdict(list)
+
     for row in csv.DictReader(observations.decode("utf-8").splitlines()):
         series[row["group"], row["implementation"]].append((int(row["block"]), float(row["ns_per_result"])))
 
@@ -196,6 +208,7 @@ def load_campaign(directory):
 
     cases = campaign["model"]["cases"]
     extension_cases = [case for case in cases if case.get("symbol", "").startswith("ccm::ext::")]
+
     if extension_cases:
         excluded = expected_coverage(extension_cases)
         summary["groups"] = [g for g in summary["groups"] if (g["precision"], g["workload"]) not in excluded]
@@ -207,12 +220,14 @@ def load_campaign(directory):
     campaign["cases"] = {(c["precision"], c["workload"], c["variant"]): c for c in cases}
     campaign["series"] = series
     campaign["source_hashes"] = inputs
+
     return campaign
 
 
 def frame(campaign, title, rows=1, columns=1, group=None, height=6.5, **options):
     fig, axes = plt.subplots(rows, columns, figsize=(13.4, height), layout="constrained", squeeze=False, **options)
     fig.get_layout_engine().set(rect=(.022, .025, .956, .975 - .64 / height), h_pad=.10, w_pad=.14)
+
     if profile := campaign.get("input_profile"):
         title = f"{profile}: {title}"
 
@@ -221,6 +236,7 @@ def frame(campaign, title, rows=1, columns=1, group=None, height=6.5, **options)
         fig.set_label(f"{profile}: {symbol}" if profile and symbol else symbol)
 
     fig.text(.033, 1 - .42 / height, title, fontsize=18.5, weight="bold", color=INK)
+
     return fig, axes
 
 
@@ -243,6 +259,7 @@ def value_column(ax, labels, heading=None):
     column.set_yticks(range(len(labels)), labels)
     column.spines[:].set_visible(False)
     column.tick_params(length=0, pad=5, labelsize=9, colors=INK)
+
     if heading:
         ax.text(1.005, 1.012, heading, transform=ax.transAxes, size=8,
                 weight="bold", color=MUTED, va="bottom")
@@ -258,6 +275,7 @@ def format_tick(value, _position):
 def bounds(values):
     low, high = min(0.0, min(values)), max(0.0, max(values))
     width = max(high - low, 1e-9)
+
     return (low - width * 0.06 if low < 0 else 0), high + width * 0.06
 
 
@@ -265,6 +283,7 @@ def timing_panel(group, slow=False):
     timings = group["timings"]
     times = {item["implementation"]: item["mean_ns"] for item in timings}
     baseline = next((times[name] for name in CCMATH_PATHS if name in times), None)
+
     if baseline is None:
         return [] if slow else timings
 
@@ -273,14 +292,17 @@ def timing_panel(group, slow=False):
 
 def shared_limits(campaigns, workload, field, ci, *, slow=False):
     values = []
+
     for campaign in campaigns:
         for group in campaign["summary"]["groups"]:
             if group["workload"] != workload:
                 continue
 
             items = timing_panel(group, slow) if field == "mean_ns" else group["contrasts"]
+
             for item in items:
                 values.append(item[field])
+
                 if item[ci] is not None:
                     values.extend(item[ci])
 
@@ -295,6 +317,7 @@ def estimates(campaign, campaigns, group, *, slow=False):
     fig, axes = frame(campaign, signature(campaign, group), columns=2 if contrasts else 1, group=group, height=height)
     ax = axes[0, 0]
     ax.set_yticks(range(len(timings)), [display(t["implementation"], VARIANTS) for t in timings])
+
     for y, item in enumerate(timings):
         shade = report_timing.color(report_timing.library_name(item["implementation"]))
         ax.barh(y, item["mean_ns"], color=shade, height=0.64)
@@ -314,6 +337,7 @@ def estimates(campaign, campaigns, group, *, slow=False):
         changes = axes[0, 1]
         labels = [f"{display(c['candidate'], VARIANTS)} / {display(c['reference'], VARIANTS)}" for c in contrasts]
         changes.set_yticks(range(len(contrasts)), labels, fontsize=8.5)
+
         for y, item in enumerate(contrasts):
             color = change_color(item["change_pct"])
             interval(changes, item["ci_pct"], y, INK)
@@ -337,12 +361,14 @@ def estimates(campaign, campaigns, group, *, slow=False):
 def chronological(campaign, group):
     timings = group["timings"]
     blocks = campaign["plan"]["blocks"]
+
     for start in range(0, len(timings), 12):
         selected = timings[start:start + 12]
         columns = min(3, len(selected))
         rows = math.ceil(len(selected) / columns)
         title = f"Measurement blocks for {signature(campaign, group)}"
         fig, axes = frame(campaign, title, rows, columns, group=group, sharex=True, height=.9 + 2.1 * rows)
+
         for ax, timing in zip(axes.flat, selected):
             points = campaign["series"][group["id"], timing["implementation"]]
             block_ids, elapsed = zip(*points)
@@ -354,6 +380,7 @@ def chronological(campaign, group):
             ax.ticklabel_format(axis="y", useOffset=False)
             ax.set_title(display(timing["implementation"], VARIANTS), fontsize=10, loc="left", weight="bold")
             clean_axis(ax, "y")
+
             if ax.get_subplotspec().is_first_col():
                 ax.set_ylabel("ns / result (lower is better)")
 
@@ -373,6 +400,7 @@ def sensitivity(campaign, comparisons):
                           columns=2, gridspec_kw={"width_ratios": [3.3, 1]})
         ax, table = axes[0]
         cases = []
+
         for y, (group, contrast) in enumerate(selected):
             cases.append(f"{signature(campaign, group)}\n"
                          f"{display(contrast['candidate'], VARIANTS)} / {display(contrast['reference'], VARIANTS)}")
@@ -381,6 +409,7 @@ def sensitivity(campaign, comparisons):
                 ("Consecutive 3", contrast["moving_difference_ci_ns"]["3"], ORANGE, "s"),
                 ("Consecutive 5", contrast["moving_difference_ci_ns"]["5"], "#77558D", "^"),
             ]
+
             for n, (label, ci, color, marker) in enumerate(series):
                 if ci is None:
                     continue
@@ -402,6 +431,7 @@ def sensitivity(campaign, comparisons):
         ax.legend(loc="lower left", bbox_to_anchor=(0, 1), ncols=3, frameon=False, fontsize=8)
         table.set_ylim(ax.get_ylim())
         table.set_axis_off()
+
         for x, title in ((0.2, "Holm p"), (0.72, "Direction")):
             table.text(x, 1.02, title, transform=table.transAxes, ha="center", va="bottom",
                        weight="bold", fontsize=10)
@@ -427,6 +457,7 @@ def heatmap(campaign, title, row_names, column_names, values, labels, norm, pale
     for (i, j), label in np.ndenumerate(labels):
         value = values[i, j]
         color = MUTED
+
         if np.isfinite(value):
             rgb = np.array(cmap(norm(value))[:3])
             linear = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
@@ -439,6 +470,7 @@ def heatmap(campaign, title, row_names, column_names, values, labels, norm, pale
     cbar.outline.set_visible(False)
     cbar.ax.tick_params(length=3, labelsize=9)
     cbar.set_label(scale)
+
     return fig
 
 
@@ -446,6 +478,7 @@ def timing_matrix(campaign, precision, groups, scale):
     variants = list(dict.fromkeys(t["implementation"] for g in groups for t in g["timings"]))
     values = np.full((len(variants), len(groups)), np.nan)
     labels = np.full(values.shape, "n/a", dtype=object)
+
     for j, group in enumerate(groups):
         for timing in group["timings"]:
             i = variants.index(timing["implementation"])
@@ -454,6 +487,7 @@ def timing_matrix(campaign, precision, groups, scale):
 
     columns = [textwrap.fill(signature(campaign, g), 22, break_long_words=False) if any(t.get("symbol") for t in g["timings"])
                else textwrap.fill(display(g["workload"], WORKLOADS), 14) for g in groups]
+
     return heatmap(campaign, f"Elapsed time by workload ({display(precision, PRECISIONS)})",
                    variants, columns, values, labels, scale, "Blues",
                    "Mean ns / result (lower is better)")
@@ -464,13 +498,17 @@ def accuracy_matrices(campaign, precision, rows, limits):
     workloads = list(dict.fromkeys(r["workload"] for r in rows))
     counts = {r["workload"]: r["count"] for r in rows}
     columns = [f"{textwrap.fill(display(w, WORKLOADS), 11)}\nn={counts[w]:,}" for w in workloads]
+
     for metric in ("max_ulp", "exact", "classification"):
         values = np.full((len(variants), len(workloads)), np.nan)
         labels = np.full(values.shape, "n/a", dtype=object)
+
         for row in rows:
             i, j = variants.index(row["variant"]), workloads.index(row["workload"])
+
             if metric == "max_ulp":
                 distance = row["max_ulp"]
+
                 if distance is not None:
                     values[i, j] = distance
                     labels[i, j] = str(distance) if distance < 100000 else f"{distance:.2g}"
@@ -479,6 +517,7 @@ def accuracy_matrices(campaign, precision, rows, limits):
             elif metric == "exact":
                 exact = row.get("all_outputs_exact", row["exact"])
                 compared = row["count"] - row.get("without_reference", 0)
+
                 if not compared:
                     labels[i, j] = "n/a"
                     continue
@@ -486,6 +525,7 @@ def accuracy_matrices(campaign, precision, rows, limits):
                 pct = 100 * exact / compared
                 values[i, j] = pct
                 labels[i, j] = "100" if exact == compared else f"{pct:.4g}"
+
                 if pct < 100 and labels[i, j] == "100":
                     labels[i, j] = "<100"
             else:
@@ -509,8 +549,10 @@ def accuracy_matrices(campaign, precision, rows, limits):
 
 def path_inventory(campaign, groups, reference, implementation):
     records = []
+
     for group in groups:
         timing = next((t for t in group["timings"] if t["implementation"] == implementation), None)
+
         if timing is None:
             continue
 
@@ -525,9 +567,11 @@ def signature(campaign, group):
     workload, precision = group["workload"], group["precision"]
     case = campaign["cases"].get((precision, workload, "ccmath_public"), {})
     symbol = case.get("symbol") or next((t["symbol"] for t in group["timings"] if t.get("symbol")), None)
+
     if symbol:
         if case.get("input_types") and case.get("output_types"):
             return function_label(symbol, workload, case["input_types"], case["output_types"])
+
         return symbol
 
     return f"{display(workload.removesuffix('_ordinary'), WORKLOADS)} ({display(precision, PRECISIONS)})"
@@ -536,6 +580,7 @@ def signature(campaign, group):
 def time_ratio(entry):
     _, group, timing, contrast = entry
     reference = next(t for t in group["timings"] if t["implementation"] == contrast["reference"])
+
     return timing["mean_ns"] / reference["mean_ns"]
 
 
@@ -545,6 +590,7 @@ def path_overview(campaign, inventory, reference, implementation):
     fig, axes = frame(campaign, title, columns=2 if reference else 1, height=max(3.4, 1.7 + .52 * len(families)))
     elapsed = axes[0, 0]
     elapsed_labels, ratio_labels = [], []
+
     for y, family in enumerate(families):
         subset = [entry for entry in inventory if entry[0] == family]
         times = [row[2]["mean_ns"] for row in subset]
@@ -552,6 +598,7 @@ def path_overview(campaign, inventory, reference, implementation):
         elapsed_labels.append(f"{np.median(times):.3g}")
         ratio_labels.append(f"{np.median(ratios):.3g}x" if ratios else "n/a")
         panels = [(elapsed, times, BLUE)]
+
         if reference:
             panels.append((axes[0, 1], ratios, [change_color(v - 1) for v in ratios]))
 
@@ -590,8 +637,10 @@ def largest_changes(campaign, ranked, peer, implementation):
     title = f"{display(implementation, VARIANTS)} versus {peer_label}"
     fig, axes = frame(campaign, title, height=max(3.2, 1.7 + .42 * len(ranked)))
     ax = axes[0, 0]
+
     for y, entry in enumerate(ranked):
         contrast = entry[3]
+
         if contrast["ci_pct"] is not None:
             interval(ax, [1 + change / 100 for change in contrast["ci_pct"]], y, INK)
 
@@ -605,17 +654,20 @@ def largest_changes(campaign, ranked, peer, implementation):
     value_column(ax, [f"{time_ratio(entry):.3g}x" for entry in ranked], "Time ratio")
     ax.set_xlabel(f"CCMath time / {peer_label} time (lower is better)")
     clean_axis(ax)
+
     return fig
 
 
 def drift_overview(campaign, groups):
     rows = [(group, t) for group in groups for t in group["timings"]]
+
     if campaign["plan"]["blocks"] < 2:
         return
 
     ranked = sorted(rows, key=lambda item: item[1]["time_order"]["sd_ns"] / item[1]["mean_ns"], reverse=True)
     selected = ranked[:5]
     median = ranked[len(ranked) // 2]
+
     if median not in selected:
         selected.append(median)
 
@@ -623,6 +675,7 @@ def drift_overview(campaign, groups):
     columns = min(3, len(selected))
     rows = math.ceil(len(selected) / columns)
     fig, axes = frame(campaign, title, rows=rows, columns=columns, height=.9 + rows * 2.6)
+
     for ax, (group, timing) in zip(axes.flat, selected):
         points = campaign["series"][group["id"], timing["implementation"]]
         block_ids, ns = zip(*points)
@@ -630,8 +683,10 @@ def drift_overview(campaign, groups):
         ax.plot(block_ids, ns, color=BLUE, marker="o", markersize=3.5, linewidth=1.3)
         label = signature(campaign, group)
         name, separator, types = label.partition("(")
+
         if separator:
             label = name.rstrip() + "\n" + separator + types
+
         label += "\n" + display(timing["implementation"], VARIANTS)
 
         ax.set_title(label, fontsize=9, loc="left")
@@ -650,13 +705,16 @@ def drift_overview(campaign, groups):
 
 def path_accuracy(campaign, inventory, scope, implementation):
     membership = {}
+
     for family, group, _, _ in inventory:
         workload = group["workload"]
         membership[group["precision"], workload if scope == "timed" else workload.removesuffix("_ordinary") + "_edges"] = family
 
     totals = defaultdict(lambda: [0, 0, 0, 0, 0, None, 0])
+
     for row in campaign["accuracy"]["rows"]:
         key = row["precision"], row["workload"]
+
         if row["scope"] != scope or row["variant"] != implementation or key not in membership:
             continue
 
@@ -665,10 +723,12 @@ def path_accuracy(campaign, inventory, scope, implementation):
         counts[0] += row["count"] - missing
         counts[1] += row["output_mismatches"]
         counts[6] += missing
+
         for channel in row["channels"]:
             counts[2] += channel["classification_mismatches"]
             counts[3] += channel["signed_zero_mismatches"]
             counts[4] += channel["integer_mismatches"]
+
             if channel["max_ulp"] is not None:
                 counts[5] = max(counts[5] or 0, channel["max_ulp"])
 
@@ -681,18 +741,22 @@ def path_accuracy(campaign, inventory, scope, implementation):
     plot, table = axes[0]
     families = sorted(totals)
     percentages = []
+
     for y, family in enumerate(families):
         compared, differences, classes, zeros, integers, worst, missing = totals[family]
+
         if y % 2 == 0:
             for panel in (plot, table):
                 panel.axhspan(y - 0.5, y + 0.5, color="#F2F5F7", linewidth=0, zorder=0)
 
         percentages.append(f"{100 * differences / compared:.3g}%" if compared else "n/a")
+
         if compared:
             plot.plot(100 * differences / compared, y, "o", color=ORANGE if differences else MUTED)
 
         fields = [f"{compared:,}", f"{classes:,}", f"{zeros:,}", f"{integers:,}",
                   "n/a" if worst is None else (f"{worst:,}" if worst < 100000 else f"{worst:.3g}"), f"{missing:,}"]
+
         for x, field in enumerate(fields):
             table.text(x + 0.32, y, field, ha="right", va="center", fontsize=10, color=INK)
 
@@ -707,6 +771,7 @@ def path_accuracy(campaign, inventory, scope, implementation):
     table.set_xlim(-0.55, 5.5)
     table.set_ylim(plot.get_ylim())
     table.set_axis_off()
+
     for x, header in enumerate(("Compared", "Class", "Signed zero", "Integer", "Max ULP", "No oracle")):
         table.text(x + 0.32, 1.015, header, ha="right", va="bottom", transform=table.get_xaxis_transform(), weight="bold", fontsize=9.5)
 
@@ -715,8 +780,10 @@ def path_accuracy(campaign, inventory, scope, implementation):
 
 def chart_campaign(campaign):
     groups = []
+
     for group in campaign["summary"]["groups"]:
         timings = [t for t in group["timings"] if t["implementation"] not in HIDDEN_VARIANTS]
+
         if not timings:
             continue
 
@@ -724,6 +791,7 @@ def chart_campaign(campaign):
         groups.append(group | {"timings": timings, "contrasts": contrasts})
 
     accuracy = campaign["accuracy"]
+
     if accuracy is not None:
         accuracy = accuracy | {"rows": [r for r in accuracy["rows"] if r["variant"] not in HIDDEN_VARIANTS]}
 
@@ -733,6 +801,7 @@ def chart_campaign(campaign):
 def pages(campaign, campaigns, workloads=(), symbols=()):
     groups = campaign["summary"]["groups"]
     detailed = bool(workloads or symbols)
+
     if detailed:
         groups = [g for g in groups if (not workloads or g["workload"] in workloads) and
                   (not symbols or any(t.get("symbol") in symbols for t in g["timings"]))]
@@ -743,15 +812,19 @@ def pages(campaign, campaigns, workloads=(), symbols=()):
     campaigns = [charts if other is campaign else chart_campaign(other) for other in campaigns]
     campaign = charts
     groups = [g for g in campaign["summary"]["groups"] if (g["precision"], g["workload"]) in selected]
+
     if not groups:
         return
 
     hard = [g for g in groups if g["workload"].endswith("_hard")]
+
     if not hard:
         yield from workload_pages(campaign, campaigns, groups, detailed)
+
         return
 
     common = [g for g in groups if not g["workload"].endswith("_hard")]
+
     if common:
         yield from workload_pages(campaign | {"input_profile": "Common inputs"}, campaigns, common, detailed)
 
@@ -762,16 +835,20 @@ def pages(campaign, campaigns, workloads=(), symbols=()):
 def workload_pages(campaign, campaigns, groups, detailed, hard=False):
     available_paths = {t["implementation"] for g in groups for t in g["timings"]}
     paths = [path for path in CCMATH_PATHS if path in available_paths]
+
     if paths and not detailed and len(groups) > 20 and all(any(t.get("symbol") for t in g["timings"]) for g in groups):
         references = campaign["model"].get("timing_references", ["glibc_libm", "llvm_libc"])
+
         for path in paths:
             available = {c["reference"] for g in groups for c in g["contrasts"] if c["candidate"] == path}
+
             for ref in [key for key in references if key in available] or [None]:
                 inventory = path_inventory(campaign, groups, ref, path)
                 suffix = f"-{path}-{ref}" if ref and len(references) > 1 else f"-{path}"
                 yield "runtime" + suffix, path_overview(campaign, inventory, ref, path)
                 ranked = sorted((r for r in inventory if r[3]), key=lambda row: abs(math.log(time_ratio(row))),
                                 reverse=True)[:12]
+
                 if ranked:
                     yield "largest-changes" + suffix, largest_changes(campaign, ranked, ref, path)
 
@@ -782,6 +859,7 @@ def workload_pages(campaign, campaigns, groups, detailed, hard=False):
             if campaign["accuracy"] is not None:
                 for scope in ("timed",) if hard else ("timed", "edge"):
                     accuracy = path_accuracy(campaign, inventory, scope, path)
+
                     if accuracy is not None:
                         yield f"accuracy-{scope}-{path}", accuracy
 
@@ -798,8 +876,10 @@ def workload_pages(campaign, campaigns, groups, detailed, hard=False):
     }
 
     pow_overview = not detailed and len(groups) > 8 and any(g["workload"] == "fixed_7" for g in groups)
+
     for precision in dict.fromkeys(g["precision"] for g in groups):
         matching = [g for g in groups if g["precision"] == precision]
+
         for start in range(0, len(matching), 7):
             yield "timing-overview", timing_matrix(campaign, precision, matching[start:start + 7], scale)
 
@@ -808,6 +888,7 @@ def workload_pages(campaign, campaigns, groups, detailed, hard=False):
                 continue
 
             yield "estimates", estimates(campaign, campaigns, group)
+
             if timing_panel(group, slow=True):
                 yield "slow-estimates", estimates(campaign, campaigns, group, slow=True)
 
@@ -819,17 +900,21 @@ def workload_pages(campaign, campaigns, groups, detailed, hard=False):
             continue
 
         rows = [r for r in campaign["accuracy"]["rows"] if r["precision"] == precision]
+
         if detailed or campaign.get("input_profile"):
             chosen = {g["workload"] for g in matching}
             edges = {w.removesuffix("_ordinary") + "_edges" for w in chosen} if not hard else set()
+
             if chosen & {"ordinary", "large_exponents", "wide_range", "integer_exponents"}:
                 edges.add("accuracy_edges")
 
             rows = [r for r in rows if r["workload"] in (chosen | edges)]
 
         profiles = list(dict.fromkeys(r["workload"] for r in rows))
+
         for start in range(0, len(profiles), 9):
             selected = set(profiles[start:start + 9])
+
             for metric, fig in accuracy_matrices(campaign, precision, [r for r in rows if r["workload"] in selected], limits):
                 yield f"accuracy-{metric}", fig
 
@@ -839,6 +924,7 @@ def workload_pages(campaign, campaigns, groups, detailed, hard=False):
 
     if campaign["plan"]["phase"] == "confirmatory":
         comparisons = [(g, c) for g in groups for c in g["contrasts"] if c["test"]]
+
         for fig in sensitivity(campaign, comparisons):
             yield "paired-sensitivity", fig
 
@@ -847,6 +933,7 @@ def render(directories, output, workloads=(), symbols=()):
     campaigns = [load_campaign(path) for path in directories]
     require(not output.exists() or (output.is_dir() and not any(output.iterdir())), f"Choose an empty output directory: {output}")
     output.parent.mkdir(parents=True, exist_ok=True)
+
     with tempfile.TemporaryDirectory(dir=output.parent) as scratch:
         figures = Path(scratch) / "figures"
         figures.mkdir()
@@ -857,6 +944,7 @@ def render(directories, output, workloads=(), symbols=()):
         back_to_top = "[Back to top](#ccmath-benchmarks)"
         manifest = {"matplotlib": matplotlib.__version__, "numpy": np.__version__, "png_dpi": 180,
                     "sources": [c["source_hashes"] for c in campaigns], "pages": [], "markdown": None}
+
         with plt.rc_context({"font.family": "DejaVu Sans", "font.size": 10,
                              "text.color": INK, "axes.labelcolor": MUTED, "xtick.color": MUTED,
                              "ytick.color": INK, "axes.titlepad": 9}):
@@ -864,21 +952,25 @@ def render(directories, output, workloads=(), symbols=()):
                 for kind, fig in pages(campaign, campaigns, workloads, symbols):
                     page = len(manifest["pages"]) + 1
                     path = figures / f"{page:03d}-{kind}.png"
+
                     try:
                         fig.canvas.draw()
                         fig.savefig(path, dpi=180)
                         title = fig.texts[0].get_text()
+
                         if kind.endswith("estimates"):
                             title = f"{fig.axes[0].get_title(loc='left')} for {title}"
 
                         alt = title.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
                         symbol = fig.get_label()
+
                         if previous_symbol and previous_symbol != symbol:
                             sections.append(back_to_top)
 
                         if not symbol or symbol != previous_symbol:
                             anchor = f"chart-{page:03d}"
                             name = symbol or alt
+
                             if len(campaigns) > 1:
                                 name = f"Campaign {index + 1}: {name}"
 
@@ -898,6 +990,7 @@ def render(directories, output, workloads=(), symbols=()):
 
         if sections:
             header = "# CCMath benchmarks"
+
             if any(VARIANTS["ccmath_generic"] in label for page in manifest["pages"] for label in page["text"]):
                 header += "\n\n" + report_timing.GENERIC_NOTE
 
@@ -915,6 +1008,7 @@ def main():
     parser.add_argument("--workload", action="append", default=[], help="Exact workload ID for detailed pages; repeatable")
     parser.add_argument("--symbol", action="append", default=[], help="Exact public C++ symbol for detailed pages; repeatable")
     args = parser.parse_args()
+
     if len(args.directories) > 1 and args.output is None:
         parser.error("--output is required for multiple campaigns")
 

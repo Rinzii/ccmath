@@ -35,10 +35,12 @@ class GoogleTestFailureTest(unittest.TestCase):
 
         # On Windows, patch.dict can drop empty Git config values when it restores the environment.
         key = "CI_MAIN_BASE"
+
         if key in os.environ:
             self.addCleanup(os.environ.__setitem__, key, os.environ[key])
         else:
             self.addCleanup(os.environ.pop, key, None)
+
         os.environ[key] = base
 
     def signatures(self, assertion_line=4, trace_line=2, value="1.25", source=None, windows=False, trace_source=None,
@@ -46,9 +48,11 @@ class GoogleTestFailureTest(unittest.TestCase):
         file = (source or self.source).resolve()
         trace_file = (trace_source or file).resolve()
         failure = f"{(assertion_source or file).resolve()}:{assertion_line}\nExpected equality of actual and expected"
+
         if trace_line is not None:
             trace = f"{trace_file}({trace_line})" if windows else f"{trace_file}:{trace_line}"
             failure += f"\nGoogle Test trace:\n{trace}: {value}\n"
+
             if comparison_line is not None:
                 failure += f"{self.helper.resolve()}:4: comparison=double caller={file}:{comparison_line}\n"
 
@@ -60,11 +64,13 @@ class GoogleTestFailureTest(unittest.TestCase):
         ET.SubElement(case, "failure", message=failure)
         report = Path("result.xml")
         ET.ElementTree(execution).write(report)
+
         return assertion_signatures("native", report)
 
     def test_swapped_untraced_template_failures_cannot_be_waived(self):
         for specialization in ("float", "double"):
             self.source.write_text(self.original + f"check(KernelAbs<{specialization}>{{}});\n")
+
             with self.subTest(specialization=specialization), self.assertRaises(ValueError):
                 self.signatures(trace_line=None)
 
@@ -83,19 +89,23 @@ class GoogleTestFailureTest(unittest.TestCase):
 
         def traced(kind, line):
             value = f"unary={kind} input=0x1.4p+0 caller={self.source.resolve()}:{line}"
+
             return self.signatures(trace_line=3, trace_source=self.helper, value=value)
 
         baseline = traced("double", 3)
         self.assertNotEqual(baseline, traced("float", 3))
         self.assertNotEqual(baseline, traced("double", 2))
+
         with self.assertRaises(ValueError):
             traced("other", 3)
+
         with self.assertRaises(ValueError):
             traced("double", 5)
 
     def test_changed_assertion_and_trace_are_not_mapped_to_main(self):
         for old, new in (("actual, expected", "expected, actual"), ("TRACE(input)", "TRACE(value)")):
             self.source.write_text(self.original.replace(old, new))
+
             with self.subTest(change=new), self.assertRaises(ValueError):
                 self.signatures()
 
@@ -105,11 +115,13 @@ class GoogleTestFailureTest(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             power(None)
+
         self.assertNotEqual(power(3), power(4))
 
     def test_new_file_and_label_only_trace_cannot_be_waived(self):
         added = Path("added_test.cpp")
         added.write_text(self.original)
+
         with self.assertRaises(ValueError):
             self.signatures(source=added)
 
@@ -121,6 +133,7 @@ class GoogleTestFailureTest(unittest.TestCase):
         inputs = "backend=pow_gen base=0x8.000000000000001p-3 exponent=-0xap+4000"
         instrumented = self.original.replace("check(input);", extra + "check(input);")
         self.source.write_text(instrumented)
+
         def traced(line, value):
             return self.signatures(line + 1, line - 1, f"{value} caller={self.source.resolve()}:{line}")
 

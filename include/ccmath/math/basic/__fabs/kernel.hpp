@@ -10,20 +10,22 @@
 
 #pragma once
 
+#include "../../../__internal/config/abi.hpp"
+#include "../../../__internal/cpp/type_traits.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
 
-#include <type_traits>
-
 /// \cond CCMATH_INTERNAL
-namespace ccm::_internal::gen
-{
+CCM_BEGIN_INTERNAL_NAMESPACE
 
-	template <typename T>
-	constexpr auto abs(T num) -> std::enable_if_t<std::is_floating_point_v<T> && std::is_signed_v<T>, T>
+	namespace gen
 	{
-		return support::fp::FPBits<T>::abs_value(num);
-	}
+		template <typename T>
+		constexpr auto abs(T num) -> cpp::enable_if_t<cpp::is_floating_point_v<T> && cpp::is_signed_v<T>, T>
+		{
+			return support::fp::FPBits<T>::abs_value(num);
+		}
+	} // namespace gen
 
-} // namespace ccm::_internal::gen
+CCM_END_INTERNAL_NAMESPACE
 
 /// \endcond

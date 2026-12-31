@@ -9,10 +9,12 @@ class PublicCoverage(unittest.TestCase):
     def test_inventory_uses_public_math_headers(self):
         with TemporaryDirectory() as directory:
             include = Path(directory)
+
             for path in ("math/power/pow.hpp", "math/power/__pow/kernel.hpp", "math/detail/helper.hpp", "ext/pow.hpp"):
                 header = include / "ccmath" / path
                 header.parent.mkdir(parents=True, exist_ok=True)
                 header.touch()
+
             self.assertEqual(public_headers(include), ["ccmath/math/power/pow.hpp"])
 
     def test_namespace_and_deleted_overloads(self):
@@ -26,11 +28,13 @@ class PublicCoverage(unittest.TestCase):
 
     def test_exact_selection_keeps_aliases_distinct(self):
         headers = {name: ["sqrt.hpp"] for name in ("ccm::sqrt", "ccm::sqrtf")}
+
         for symbol in headers:
             with self.subTest(symbol=symbol):
                 self.assertEqual(select_functions(headers, symbol), {symbol: ["sqrt.hpp"]})
 
         self.assertEqual(select_functions(headers, None), headers)
+
         for invalid in ("", "sqrt", "ccm::ext::sqrt"):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "Unknown public CCMath function"):
                 select_functions(headers, invalid)
@@ -39,12 +43,14 @@ class PublicCoverage(unittest.TestCase):
         headers = {"ccm::sqrt": ["sqrt.hpp"], "ccm::sqrtf": ["sqrt.hpp"]}
         case = {"name": "sqrt", "variant": "ccmath_public", "symbol": "ccm::sqrt"}
         other = {"name": "sqrtf", "variant": "std", "symbol": "ccm::sqrtf"}
+
         with self.assertRaisesRegex(ValueError, "Missing.*sqrtf"):
             compare(headers, [case, other])
 
         other["variant"] = "ccmath_public"
         self.assertEqual(compare(headers, [case, other])["ccm::sqrtf"]["cases"], ["sqrtf"])
         other["symbol"] = "ccm::abs"
+
         with self.assertRaisesRegex(ValueError, "Unexpected.*abs"):
             compare(headers, [case, other])
 
@@ -58,6 +64,7 @@ class PublicCoverage(unittest.TestCase):
         headers = {"ccm::sqrt": ["sqrt.hpp"]}
         self.assertEqual(coverage_report(headers, model), {"functions": compare(headers, [case]), "unavailable": [unavailable]})
         unavailable["symbol"] = "ccm::ext::sqrt"
+
         with self.assertRaisesRegex(ValueError, "outside the math benchmark scope"):
             coverage_report(headers, model)
 
@@ -88,14 +95,19 @@ class PublicCoverage(unittest.TestCase):
         off = timing_libraries({"timing_references": [], "comparisons_enabled": False})
         off_signature, = compare(headers, [pair | {"references": {}}], off)["ccm::hypot"]["timing_references"]
         self.assertEqual(off_signature["references"], {})
+
         with self.assertRaisesRegex(ValueError, "library inventory"):
             reference_signatures([pair, peer, openlibm], None)
+
         with self.assertRaisesRegex(ValueError, "library inventory"):
             reference_signatures([{"variant": "arm_libm"}], None)
+
         for invalid in ([], ["mpfr", "mpfr"], "mpfr", ["ccmath_public"]):
             with self.subTest(libraries=invalid), self.assertRaisesRegex(ValueError, "library inventory"):
                 timing_libraries({"timing_references": invalid, "comparisons_enabled": True})
+
         missing = refs | {"mpfr": {"unavailable": ""}}
+
         for invalid in ([peer], [pair], [pair, peer, peer], [pair, openlibm, peer | {"output_types": ["f64"]}],
                         [pair, peer, openlibm | {"source_library": "/usr/lib/libm.so"}],
                         [pair, peer, openlibm | {"source_symbol": "hypot"}],

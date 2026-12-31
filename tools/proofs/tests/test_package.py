@@ -11,6 +11,7 @@ from pathlib import Path
 class ProofPackageTest(unittest.TestCase):
     def test_import_from_outside_checkout(self):
         tools = Path(__file__).resolve().parents[1]
+
         with tempfile.TemporaryDirectory() as work:
             subprocess.run(
                 [

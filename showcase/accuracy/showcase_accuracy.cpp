@@ -24,6 +24,7 @@ namespace
 				return std::string(arg.substr(prefix.size()));
 			}
 		}
+
 		return std::nullopt;
 	}
 } // namespace

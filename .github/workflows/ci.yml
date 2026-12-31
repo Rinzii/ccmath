@@ -91,6 +91,7 @@ jobs:
           call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvarsall.bat" %VCVARS_TARGET% || exit /b 1
           %CXX% /nologo /std:c++17 /Zc:__cplusplus /permissive- /EHsc /Iinclude /c .github\ci\builtin_bit_cast_floor.cpp || exit /b 1
           python tests/independence/check.py --minimal-link --headers --profile default enable_runtime_cpu_detection freestanding deterministic debug disable_errno disable_fenv disable_inline_asm disable_runtime_simd disable_runtime_builtin_fma || exit /b 1
+          python tests/independence/abi.py || exit /b 1
           python tests/independence/target/run.py || exit /b 1
           python tests/independence/check.py --profile default deterministic disable_runtime_builtin_fma --flag=/arch:AVX2 --object-only
 
@@ -168,24 +169,31 @@ jobs:
       full: ${{ needs.scope.outputs.full == 'true' }}
 
   programs:
-    name: Build examples, benchmarks and showcase
+    name: Build programs (${{ matrix.runner }})
     needs: [scope, actionlint]
     if: needs.scope.outputs.examples == 'true' || needs.scope.outputs.benchmarks == 'true' || needs.scope.outputs.showcase == 'true'
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(needs.scope.outputs.showcase == 'true' && '["ubuntu-24.04","ubuntu-24.04-arm"]' || '["ubuntu-24.04"]') }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - if: needs.scope.outputs.showcase == 'true'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libmpfr-dev libgmp-dev pkg-config
+        run: bash .github/ci/install-apt.sh libmpfr-dev libgmp-dev pkg-config
       - env:
-          EXAMPLES: ${{ needs.scope.outputs.examples }}
-          BENCHMARKS: ${{ needs.scope.outputs.benchmarks }}
+          EXAMPLES: ${{ matrix.runner == 'ubuntu-24.04' && needs.scope.outputs.examples == 'true' }}
+          BENCHMARKS: ${{ matrix.runner == 'ubuntu-24.04' && needs.scope.outputs.benchmarks == 'true' }}
           SHOWCASE: ${{ needs.scope.outputs.showcase }}
         run: bash .github/ci/build-programs.sh
+      - name: Check the accuracy showcase
+        if: needs.scope.outputs.showcase == 'true'
+        run: |
+          build-programs/showcase/accuracy/showcase_accuracy --function=sqrt --backend=ccmath
+          build-programs/showcase/accuracy/showcase_accuracy --function=sin --backend=ccmath
 
   fuzz:
     needs: [scope, actionlint, baseline]
@@ -199,36 +207,52 @@ jobs:
     if: needs.scope.outputs.proofs == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
-    env:
-      GAPPA_VERSION: 1.8.0
-      GAPPA_SHA256: 740d603b04645bb944a34e1b3257451d7d0286cf2031b774625e3f1e160ae2aa
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: |
+            .github/ci/requirements-accuracy.txt
+            .github/ci/requirements-cpp.txt
+            .github/ci/requirements-proofs.txt
+      - name: Read Gappa version and checksum
+        run: |
+          echo "GAPPA_VERSION=$(bash .github/ci/download.sh gappa --version)" >> "$GITHUB_ENV"
+          echo "GAPPA_SHA256=$(bash .github/ci/download.sh gappa --sha256)" >> "$GITHUB_ENV"
       - name: Restore Gappa
         id: gappa
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ runner.temp }}/gappa/bin/gappa
           key: gappa-ubuntu-24.04-x64-${{ env.GAPPA_SHA256 }}
-      - name: Install Sollya
+      - name: Install proof dependencies
+        env:
+          CACHED_GAPPA: ${{ steps.gappa.outputs.cache-hit }}
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends sollya python3-gmpy2
-      - name: Check polynomial bounds and regenerate coefficients
+          python3 -m pip install --retries 5 --require-hashes --only-binary=:all: -r .github/ci/requirements-proofs.txt
+          packages=(sollya)
+          if [[ "$CACHED_GAPPA" != true ]]; then
+            packages+=(bison flex libboost-dev libgmp-dev libmpfr-dev)
+          fi
+          bash .github/ci/install-apt.sh "${packages[@]}"
+      - name: Audit headers and examples
+        run: python3 tests/independence/check.py --source-only
+      - name: Check polynomial bounds and stored coefficients
         run: |
+          python3 tools/generate.py --check
           python3 tools/proofs/math/check_coefficients.py --sollya
           python3 tools/proofs/math/check_reduction.py
-          /usr/bin/python3 tools/proofs/math/check_references.py
-          /usr/bin/python3 tools/proofs/math/misc/gamma.py --check
+          python3 tools/proofs/math/check_references.py
+          python3 tools/proofs/math/misc/gamma.py --check
       - name: Build Gappa
         if: steps.gappa.outputs.cache-hit != 'true'
         working-directory: ${{ runner.temp }}
         run: |
-          sudo apt-get install -y --no-install-recommends bison flex libboost-dev libgmp-dev libmpfr-dev
-          curl --fail --location --retry 2 -o gappa.tar.gz "https://gappa.gitlabpages.inria.fr/releases/gappa-$GAPPA_VERSION.tar.gz"
-          echo "$GAPPA_SHA256  gappa.tar.gz" | sha256sum --check
+          bash "$GITHUB_WORKSPACE/.github/ci/download.sh" gappa gappa.tar.gz
           tar -xzf gappa.tar.gz
           cd "gappa-$GAPPA_VERSION"
           ./configure

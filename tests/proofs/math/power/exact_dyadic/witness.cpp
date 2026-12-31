@@ -22,6 +22,7 @@ int main()
 	volatile double exponent = 0.75;
 	const int saved			 = std::fegetround();
 	bool correct			 = true;
+
 	for (const auto mode : {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO})
 	{
 		if (std::fesetround(mode) != 0 || std::fegetround() != mode)

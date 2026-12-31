@@ -42,6 +42,7 @@ namespace
 		EXPECT_EQ(ccm::erf(-L::denorm_min()), -L::denorm_min());
 		EXPECT_EQ(ccm::erf(L::max()), T(1));
 		EXPECT_EQ(ccm::erfc(L::max()), T(0));
+
 		// Recover an accurate tail after the direct integral has rounded to one.
 		const T x = L::digits == 24 ? T(5) : T(10);
 		EXPECT_EQ(ccm::erf(x), T(1));
@@ -54,6 +55,7 @@ namespace
 	{
 		const T eps = std::numeric_limits<T>::epsilon();
 		T a = -1, b = 2;
+
 		for (int j = -3072; j <= 3072; ++j)
 		{
 			const T x = T(j) / 256;
