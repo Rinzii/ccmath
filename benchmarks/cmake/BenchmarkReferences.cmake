@@ -1,29 +1,28 @@
 include(FetchContent)
-if (POLICY CMP0135)
-    cmake_policy(SET CMP0135 NEW)
-endif ()
+
 option(CCM_BENCH_POW_FETCH_REFERENCES "Fetch pinned benchmark comparison headers" ON)
 set(CCM_BENCH_BOOST_INCLUDE "" CACHE PATH "Boost.Math benchmark include directory")
 set(CCM_BENCH_GCEM_INCLUDE "" CACHE PATH "GCEM benchmark include directory")
 
-function(ccm_bench_headers key project repository revision digest header)
+function(ccm_bench_headers key project repository header)
     set(root "${CCM_BENCH_${key}_INCLUDE}")
     set(source "{\"mode\":\"unavailable\"}")
     if (root)
         set(source "{\"mode\":\"include_override\"}")
     elseif (CCM_BENCH_POW_FETCH_REFERENCES)
         string(TOLOWER "pow_reference_${key}" dependency)
+        string(TOLOWER "${key}" package)
+        ccmath_archive_options("${package}" archive_options)
         FetchContent_Declare(${dependency}
-            URL "https://codeload.github.com/${repository}/tar.gz/${revision}"
-            URL_HASH "SHA256=${digest}"
+            ${archive_options}
             SOURCE_SUBDIR ccmath-headers-only)
         FetchContent_MakeAvailable(${dependency})
         set(root "${${dependency}_SOURCE_DIR}/include")
         if (FETCHCONTENT_SOURCE_DIR_POW_REFERENCE_${key})
             set(source "{\"mode\":\"fetchcontent_override\"}")
         else ()
-            set(source "{\"mode\":\"pinned_archive\",\"repository\":\"${repository}\",\"revision\":\"${revision}\",\"archive_sha256\":\"${digest}\"}")
-            set(label "${project} ${revision}")
+            set(source "{\"mode\":\"pinned_archive\",\"repository\":\"${repository}\",\"revision\":\"${archive_options_VERSION}\",\"archive_sha256\":\"${archive_options_SHA256}\"}")
+            set(label "${project} ${archive_options_VERSION}")
         endif ()
     endif ()
 
@@ -43,12 +42,10 @@ function(ccm_bench_headers key project repository revision digest header)
     set(${key}_include "${root}" PARENT_SCOPE)
 endfunction()
 
-ccm_bench_headers(BOOST Boost.Math boostorg/math fc7881cffec58231af1d11b2b21938053380af75
-    821ab33789de89150f859b69f3ee1fba32a8196bd916b28e41747cc49b6f6bcb boost/math/special_functions/pow.hpp)
+ccm_bench_headers(BOOST Boost.Math boostorg/math boost/math/special_functions/pow.hpp)
 
 if (CCM_BENCHMARK_GCEM)
-    ccm_bench_headers(GCEM GCEM kthohr/gcem 012ae73c6d0a2cb09ffe86475f5c6fba3926e200
-        34ab0ee87a9eb26d3087fa9b49c2572ea8ee03db0c9705b83648301a3a3fc172 gcem.hpp)
+    ccm_bench_headers(GCEM GCEM kthohr/gcem gcem.hpp)
     if (NOT GCEM_include)
         message(FATAL_ERROR "GCEM runtime benchmarks require pinned reference fetching or CCM_BENCH_GCEM_INCLUDE")
     endif ()

@@ -52,6 +52,9 @@ TEST(CcmathExtConstexprSmokeTest, AllFunctions)
 	static_assert(ccm::ext::approximately(1.0, 1.0, 0.001));
 	static_assert(ccm::ext::ceil_div(7, 3) == 3);
 	static_assert(ccm::ext::clamp(5.0, 0.0, 10.0) == 5.0);
+	constexpr double (*clamp)(double, double, double) = ccm::ext::clamp<double>;
+	static_assert(clamp(2.0, 0.0, 1.0) == 1.0);
+	static_assert(ccm::ext::clamp<double, double, double>(2.0) == 1.0);
 	static_assert(ccm::ext::cubic(0.0, 1.0, 2.0, 3.0, 0.5) == 1.5);
 	static_assert(ccm::ext::degrees(ccm::numbers::pi_v<double>) == 180.0);
 	static_assert(ccm::ext::delta_angle(0.0, ccm::numbers::pi_v<double>) == ccm::numbers::pi_v<double>);

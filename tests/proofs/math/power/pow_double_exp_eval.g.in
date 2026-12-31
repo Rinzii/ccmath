@@ -1,11 +1,11 @@
 @rnd = float<ieee_64, ne>;
 
 # Reconstruction adds the constant term separately.
-a1 = rnd(0x1.62e42fefa39efp-7);
-a2 = rnd(0x1.ebfbdff82a23ap-15);
-a3 = rnd(0x1.c6b08d7076268p-23);
-a4 = rnd(0x1.3b2ad33f8b48bp-31);
-a5 = rnd(0x1.5d870c4d84445p-40);
+a1 = rnd(@a1@);
+a2 = rnd(@a2@);
+a3 = rnd(@a3@);
+a4 = rnd(@a4@);
+a5 = rnd(@a5@);
 
 x2 = rnd(x * x);
 x2e = x * x;
@@ -36,4 +36,4 @@ P = h2e + d0e;
   h0 - h0e in [-15156152616109125b-148, 15156152616109125b-148] /\
   h1 - h1e in [-288512313657493937b-133, 288512313657493937b-133] /\
   h2 - h2e in [-560784715382587265b-135, 560784715382587265b-135] /\
-  exp_eval - P in [-577027980704685549b-118, 577027980704685549b-118] }
+  exp_eval - P in [@lower@, @upper@] }

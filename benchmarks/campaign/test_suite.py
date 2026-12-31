@@ -25,10 +25,12 @@ from suite_kernels import applications, constant_result, controls, generic_call,
 class KernelTests(unittest.TestCase):
     def test_independent_builds_and_paired_inputs(self):
         platform = {"ld_digits": 64, "ld_width": 16, "long_width": 8, "fp_constants": {}}
+
         with TemporaryDirectory() as scratch:
             source = Path(scratch) / "generated"
             corpus = Path(scratch) / "corpus"
             prepare(corpus, source, platform, function="ccm::sin", suite=True, comparisons=False)
+
             for variant, call in [(suite.DEFAULT, "ccm::sin(x)"), ("ccmath_generic", "gen::sin_gen(x)"),
                                   ("ccmath_deterministic", "ccm::sin(x)"), ("platform", "std::sin(x)")]:
                 kernel = (source / variant / "trig.cpp").read_text()
@@ -49,6 +51,7 @@ class KernelTests(unittest.TestCase):
 
     def test_standard_expressions_come_from_the_measured_kernels(self):
         calls = {}
+
         for rows in [*load_families().values(), applications()]:
             for kernel in mode_rows(rows, "platform"):
                 self.assertEqual(kernel["source_expression"], "\n".join(kernel["body"]))
@@ -61,15 +64,18 @@ class KernelTests(unittest.TestCase):
 
     def test_direct_calls_and_matched_native_loops(self):
         platform = {"ld_digits": 64, "ld_width": 16, "long_width": 8, "fp_constants": {}}
+
         with TemporaryDirectory() as scratch:
             source = Path(scratch) / "generated"
             prepare(Path(scratch) / "corpus", source, platform, function="ccm::sin", suite=True, comparisons=True)
             public = (source / suite.DEFAULT / "trig.cpp").read_text()
             standard = (source / "platform/trig.cpp").read_text()
             table = (source / suite.DEFAULT / "kernel_table.inc").read_text()
+
             for suffix in ("", "_latency"):
                 def loop(code, variant):
                     start = f"void measure_sin_{variant}{suffix}("
+
                     return code.split(start, 1)[1].split("\n}", 1)[0]
 
                 direct = loop(public, suite.DEFAULT)
@@ -85,6 +91,7 @@ class KernelTests(unittest.TestCase):
     def test_ordinary_overloads_preserve_argument_and_result_types(self):
         cases = {row["name"]: row for family in load_families().values() for row in family}
         self.assertEqual({row["symbol"] for row in cases.values() if row.get("unavailable_overloads")}, {"ccm::abs"})
+
         for name in ("fma_i32", "fmin_i32", "fmax_integer", "nextafter_f32_f64", "nexttoward_integer",
                      "cbrt_i32", "hypot_i32", "hypot_f32_f64", "hypot3_i32", "hypot3_f32_i32_f32",
                      "atan2_i32", "atan2_f32_f64", "fmod_mixed", "min_i32_f64", "remquo_integer"):
@@ -97,6 +104,7 @@ class KernelTests(unittest.TestCase):
         self.assertEqual(platform_call(cases["nextafter_f32_f64"]), "r0 = std::nextafter(x, y);")
         self.assertEqual(platform_call(cases["fabs_integer"]), "r0 = std::fabs(x);")
         self.assertEqual(platform_call(cases["scalbn_integer_long_exponent"]), "r0 = std::scalbln(x, y);")
+
         for op in ("isless", "islessequal", "isgreater", "isgreaterequal", "islessgreater"):
             self.assertEqual(cases[op + "_integer"]["inputs"], ["i32", "i32"])
 
@@ -105,6 +113,7 @@ class KernelTests(unittest.TestCase):
             build = Path(scratch)
             source = build / "benchmarks/standard/generated/platform"
             source.mkdir(parents=True)
+
             for name in ("power.cpp", "trig.cpp", "kernel_table.inc"):
                 (source / name).write_text(name)
 
@@ -119,6 +128,7 @@ class KernelTests(unittest.TestCase):
         self.assertEqual(suite.optimization_flags("clang++ -DSOURCE='a b' " + " ".join(flags)), flags)
         msvc = ["/O2", "/Ob2", "/Oi", "/fp:precise", "/std:c++20"]
         self.assertEqual(suite.optimization_flags("cl.exe " + " ".join(msvc)), msvc)
+
         for option in ("-fno-inline", "-fno-builtin-sin", "-ffreestanding", "/Ob0", "/Oi-", "/Od", "-O0"):
             with self.assertRaisesRegex(ValueError, "Inlining"):
                 suite.optimization_flags("clang++ -O3 " + option)
@@ -127,6 +137,7 @@ class KernelTests(unittest.TestCase):
         model = {"rounding": "nearest", "ftz": False, "daz": False, "long_double": {},
                  "standard_library": "libc++ 220106", "cases": []}
         models = [json.dumps(model), json.dumps(dict(model, standard_library="libstdc++ 13"))]
+
         with patch("suite.subprocess.check_output", side_effect=models):
             with self.assertRaisesRegex(ValueError, "Inconsistent standard library"):
                 suite.registrations_for({suite.DEFAULT: "default", "platform": "platform"},
@@ -140,6 +151,7 @@ class KernelTests(unittest.TestCase):
         self.assertEqual(report_data.build_name(manifest), "macOS x64 via Rosetta, AppleClang")
         model = {"rounding": "nearest", "ftz": False, "daz": False, "long_double": {}, "standard_library": "libc++",
                  "target_arch": "x64", "rosetta": True, "cases": []}
+
         for change in ({"target_arch": "arm64"}, {"rosetta": False}):
             with patch("suite.subprocess.check_output", side_effect=[json.dumps(model), json.dumps(dict(model, **change))]):
                 with self.assertRaisesRegex(ValueError, "Inconsistent execution target"):
@@ -148,8 +160,10 @@ class KernelTests(unittest.TestCase):
 
     def test_generic_kernels_cover_oracle_operations(self):
         families = load_families()
+
         for typ in ("f32", "f64", "ld"):
             selected = {}
+
             for rows in families.values():
                 for row in rows:
                     if row["precision"] != typ or not report_data.canonical(dict(row, case_id=row["name"])):
@@ -157,8 +171,10 @@ class KernelTests(unittest.TestCase):
 
                     case = dict(row, operation=row["oracle"], workload=row["name"] + "_ordinary",
                                 input_types=row["inputs"], output_types=row["outputs"])
+
                     if report_accuracy.eligible(case, None, suite=True):
                         selected[row["oracle"]] = row
+
                         for width in (8, 10, 16):
                             with self.subTest(name=row["name"], width=width):
                                 if row["oracle"] in ("acosh", "asinh", "atanh", "tanh"):
@@ -170,8 +186,10 @@ class KernelTests(unittest.TestCase):
             self.assertIn("support::fp::generic_fma(", generic_call(selected["fma"]))
             self.assertIn("impl::atan2_impl(", generic_call(selected["atan2"]))
             self.assertIn("gen::lerp_gen(", generic_call(selected["lerp"]))
+
             if typ == "ld":
                 self.assertIn("gamma_double_impl(static_cast<double>(x))", generic_call(selected["gamma"], 8))
+
                 for width in (10, 16):
                     self.assertIn("ExtendedGamma<long double>::evaluate<false>(x)", generic_call(selected["gamma"], width))
                     self.assertIn("impl::hypot3(x, y, z)", generic_call(selected["hypot3"], width))
@@ -179,8 +197,10 @@ class KernelTests(unittest.TestCase):
     def test_all_nonconstant_signatures_have_isolated_generic_kernels(self):
         rows = [r for family in load_families().values() for r in family if not constant_result(r)]
         cases = {row["name"] for row in rows}
+
         for width in (8, 10, 16):
             kernels = list(mode_rows(rows, "ccmath_generic", width))
+
             for chain in (False, True):
                 measured = [row["name"] for row in kernels if bool(row.get("latency")) == chain]
                 self.assertCountEqual(measured, cases)
@@ -198,6 +218,7 @@ class KernelTests(unittest.TestCase):
     def test_applications_keep_one_algorithm(self):
         cases = list(applications())
         self.assertEqual(Counter(row["precision"] for row in cases), {"f32": 6, "f64": 6, "ld": 6})
+
         for row in cases:
             self.assertEqual(platform_call(row).replace("std::", "ccm::"), row["ccm"])
             self.assertEqual(generic_call(row).replace("ccm::_internal::gen::", "ccm::").replace("_gen(", "("), row["ccm"])
@@ -211,6 +232,7 @@ class KernelTests(unittest.TestCase):
         basic = load_families()["basic"]
         packs = list(mode_rows(basic, "ccmath_simd", simd=backend))
         self.assertCountEqual([row["name"] for row in packs], ["abs", "abs_f32", "fabs", "fabs_f32", "fma", "fma_f32"])
+
         for row in packs:
             code = "\n".join(row["body"])
             self.assertIn(f"Pack::lanes == {backend[row['precision']]}", code)
@@ -226,12 +248,14 @@ class KernelTests(unittest.TestCase):
                 list(mode_rows(basic, "ccmath_simd", simd=backend))
 
         platform = {"ld_digits": 64, "ld_width": 16, "long_width": 8, "fp_constants": {}, "simd": backend}
+
         with TemporaryDirectory() as scratch:
             source, corpus = Path(scratch) / "generated", Path(scratch) / "corpus"
             prepare(corpus, source, platform, function="ccm::fma", suite=True, comparisons=False)
             manifest = json.loads((corpus / "corpus.json").read_bytes())
             self.assertEqual(manifest["simd"], backend)
             self.assertCountEqual(manifest["simd_cases"], ["ccmath_simd", "ccmath_no_simd"])
+
             for key, names in manifest["simd_cases"].items():
                 self.assertCountEqual(names, ["fma", "fma_f32"])
                 code = (source / key / "basic.cpp").read_text()
@@ -245,8 +269,10 @@ class MeasurementTests(unittest.TestCase):
         self.root = Path(self.directory.name)
         self.cases = {}
         self.registration = {}
+
         for provider in (suite.DEFAULT, "ccmath_generic", "ccmath_deterministic"):
             rows = []
+
             for mode in report_data.MODES:
                 prefix = "standard" if mode == "throughput" else "latency"
                 name = f"{prefix}/f64/abs_ordinary/{provider}/real_time"
@@ -266,32 +292,39 @@ class MeasurementTests(unittest.TestCase):
         environment.write_json(self.root / "benchmarks/kernel-references.json", {})
         output = self.root / "evidence"
         output.mkdir()
+
         for mode, flags in (("ccmath_deterministic", ""), ("ccmath_generic", "-DCCM_CONFIG_DETERMINISTIC"),
                             ("ccmath_no_simd", ""), (suite.DEFAULT, "-DCCM_CONFIG_DISABLE_RUNTIME_SIMD")):
             source = {"file": f"benchmarks/standard/generated/{mode}/compare.cpp", "command": f"clang++ {flags} compare.cpp"}
             environment.write_json(self.root / "compile_commands.json", [source])
+
             with self.assertRaisesRegex(ValueError, f"compile definitions for {mode}"):
                 suite.collect_build(self.root, output, {mode: binary}, {})
 
         sources = [{"file": f"benchmarks/standard/generated/platform/{family}.cpp", "command": f"clang++ {flag} {family}.cpp"}
                    for family, flag in (("trig", "-O3"), ("expo", "-O2"))]
         environment.write_json(self.root / "compile_commands.json", sources)
+
         with self.assertRaisesRegex(ValueError, "Different optimization flags"):
             suite.collect_build(self.root, output, {"platform": binary}, {})
 
         inputs = self.root / "f64_abs_ordinary.bin"
         inputs.write_bytes(bytes(64))
         digest = environment.sha256(inputs)
+
         for model in self.registration.values():
             model.update(rounding="nearest", ftz=False, daz=False, long_double={})
+
             for row in model["cases"]:
                 row.update(input_file=str(inputs), input_sha256=digest, channels=["value"])
 
         dataset = dict(next(iter(self.cases.values())), profile="abs_ordinary", binary_sha256=digest, n=8)
         corpus = {"datasets": [dataset], "long_double": {}}
         binaries = {key: key for key in self.registration}
+
         with patch("suite.subprocess.check_output", side_effect=lambda args: json.dumps(self.registration[args[0]])):
             self.assertEqual(suite.registrations_for(binaries, corpus), self.registration)
+
             for mode in ("ccmath_simd", "ccmath_no_simd"):
                 with patch.dict(corpus, simd_cases={mode: ["abs"]}):
                     with self.assertRaisesRegex(ValueError, mode + " workloads"):
@@ -302,11 +335,13 @@ class MeasurementTests(unittest.TestCase):
 
             cases = self.registration[suite.DEFAULT]["cases"]
             direct = cases.copy()
+
             for provider in ("musl", suite.POINTER):
                 cases.extend(dict(r, name=r["name"].replace(suite.DEFAULT, provider), variant=provider,
                                   adapter="measure_abs_" + r["measurement"]) for r in direct)
 
             self.assertEqual(suite.registrations_for(binaries, corpus, ["musl"]), self.registration)
+
             with patch.dict(cases[2], source_symbol="fabs", source_expression="r0 = ccm::abs(x);"):
                 with self.assertRaisesRegex(ValueError, "Ambiguous call metadata"):
                     suite.registrations_for(binaries, corpus)
@@ -320,15 +355,18 @@ class MeasurementTests(unittest.TestCase):
                     suite.registrations_for(binaries, corpus)
 
             cases.pop()
+
             with self.assertRaisesRegex(ValueError, "matched CCMath function pointer"):
                 suite.registrations_for(binaries, corpus)
 
             cases.pop(3)
+
             with self.assertRaisesRegex(ValueError, "Missing dependency-chain"):
                 suite.registrations_for(binaries, corpus, ["musl"])
 
             cases[:] = direct
             del binaries["ccmath_generic"]
+
             with self.assertRaisesRegex(ValueError, "Missing ccmath_generic"):
                 suite.registrations_for(binaries, corpus)
 
@@ -337,6 +375,7 @@ class MeasurementTests(unittest.TestCase):
         self.assertEqual(plan, list(suite.schedule(self.registration, 6, 1)))
         self.assertNotEqual(plan, list(suite.schedule(self.registration, 6, 2)))
         self.assertEqual(Counter(row["mode"] for row in plan[::3]), {key: 2 for key in self.registration})
+
         for block in range(6):
             observed = [name for job in plan if job["block"] == block for name in job["cases"]]
             self.assertCountEqual(observed, self.cases.keys())
@@ -346,6 +385,7 @@ class MeasurementTests(unittest.TestCase):
         names = [suite.DEFAULT, suite.POINTER, "glibc_libm", "core_math"]
         rows = [dict(direct, name=name, variant=name) for name in names]
         jobs = list(suite.schedule({suite.DEFAULT: {"cases": rows}}, 12, 25))
+
         for column in zip(*(job["cases"] for job in jobs), strict=True):
             self.assertEqual(Counter(column), dict.fromkeys(names, 3))
 
@@ -360,6 +400,7 @@ class MeasurementTests(unittest.TestCase):
 
         def compare(left, right):
             samples = {suite.DEFAULT: left, "platform": right}
+
             return suite.summarize(direct, samples, {}, {}, 1000, 23)[1]["speedup"]
 
         left = [1, 4, 2, 8, 1, 6]
@@ -369,11 +410,13 @@ class MeasurementTests(unittest.TestCase):
 
     def test_paired_speedup_uses_matched_blocks_and_modes(self):
         samples = {name: [1, 10, 100] if row["variant"] == suite.DEFAULT else [9, 1, 11] for name, row in self.cases.items()}
+
         for name, row in self.cases.items():
             if row["measurement"] == "latency":
                 samples[name] = [10, 10, 10]
 
         estimates = suite.summarize(self.cases, samples, {}, {}, 1000, 21)
+
         for row in estimates:
             if row["variant"] == suite.DEFAULT or row["measurement"] == "latency":
                 self.assertEqual(row["speedup"], [1, 1, 1])
@@ -399,11 +442,13 @@ class MeasurementTests(unittest.TestCase):
 
         values["items_per_second"] *= 8
         environment.write_json(self.root / "raw/0.json", {"benchmarks": [values]})
+
         with self.assertRaisesRegex(ValueError, "normalization"):
             suite.observations(self.root, [job], case, 1, [])
 
     def test_accuracy_classes_distinguish_numerical_disagreements(self):
         pair = {"max_ulp": 0, "signed_zero_mismatches": 0, "nonfinite_class_mismatches": 0, "noncanonical_pairs": 0}
+
         for value, expected in [(0, "exact"), (1, "within 1 ULP"), (2, "over 1 ULP"), (None, "no finite pairs")]:
             self.assertEqual(suite_accuracy.classification(dict(pair, max_ulp=value)), expected)
 
@@ -423,6 +468,7 @@ class MeasurementTests(unittest.TestCase):
         self.assertEqual((comparison["p99_ulp"], comparison["max_ulp"]), (1, 9))
         self.assertEqual(comparison["signed_zero_mismatches"], 3)
         self.assertEqual(comparison["class"], "disagreement")
+
         with self.assertRaisesRegex(ValueError, "Conflicting"):
             suite_accuracy.quality_by_case({"cases": [fraction, fraction]})
 
@@ -455,6 +501,7 @@ class MeasurementTests(unittest.TestCase):
 
     def test_windows_import_loads_are_distinct_from_indirect_calls(self):
         symbols = {0x180002088: "__imp_remainder", 0x180002090: "__imp_sin", 0x180002000: "__real@3ff8000000000000"}
+
         for code, target, imported in [
             (["180001021: movsd 0xfd7(%rip), %xmm6 # 0x180002000", "180001029: movq 0x1060(%rip), %r15 # 0x180002090",
               "180001039: callq *%r15"], "*%r15", "__imp_sin"),
@@ -477,12 +524,14 @@ class MeasurementTests(unittest.TestCase):
         environment.write_json(path, {})
         digest = environment.sha256(path)
         manifest = {"version": suite.VERSION, "files": {path.name: digest}, "corpus_sha256": digest}
+
         with self.assertRaisesRegex(ValueError, "incomplete"):
             report_data.check_files(self.root, manifest)
 
         manifest["completed"] = "2026-12-20"
         report_data.check_files(self.root, manifest)
         environment.write_json(path, {"changed": True})
+
         with self.assertRaisesRegex(ValueError, "Changed"):
             report_data.check_files(self.root, manifest)
 
@@ -490,6 +539,7 @@ class MeasurementTests(unittest.TestCase):
         manifest = {"version": suite.VERSION, "shard": 1}
         environment.write_json(self.root / "manifest.json", manifest)
         paths = [self.root / "path-checks" / mode / "manifest.json" for mode in report_data.MODES]
+
         for path in paths:
             path.parent.mkdir(parents=True)
             environment.write_json(path, {"mode": path.parent.name})
@@ -499,6 +549,7 @@ class MeasurementTests(unittest.TestCase):
         self.assertEqual(recorded["files"], {p.relative_to(self.root).as_posix(): environment.sha256(p) for p in paths})
         report_data.check_files(self.root, recorded)
         environment.write_json(paths[1], {"changed": True})
+
         with self.assertRaisesRegex(ValueError, "Changed"):
             report_data.check_files(self.root, recorded)
 
@@ -539,6 +590,7 @@ class MeasurementTests(unittest.TestCase):
         manifest = {"configuration": {"blocks": 2, "resamples": 1000, "seed": 21, "counters": []},
                     "files": {"schedule.json": environment.sha256(folder / "schedule.json")},
                     "compiler": "MSVC", "google_benchmark": "1.9", "standard_library": "libc++ 220106"}
+
         for row in self.cases.values():
             row["operation"] = "identity"
 
@@ -553,15 +605,18 @@ class MeasurementTests(unittest.TestCase):
         self.assertEqual(validate(), {"observations": 12, "over_10_percent": 0, "max_gap_seconds": 0, "rejected_blocks": 1})
         skipped = rejected.with_name("0-2")
         rejected.rename(skipped)
+
         with self.assertRaisesRegex(ValueError, "skipped attempt"):
             validate()
 
         skipped.rename(rejected)
         (rejected / "1.json").rename(folder / "interruption.json")
+
         with self.assertRaisesRegex(ValueError, "Incomplete rejected"):
             validate()
 
         (rejected / "1.json").write_bytes((folder / "raw/1.json").read_bytes())
+
         with self.assertRaisesRegex(ValueError, "valid paired block"):
             validate()
 
@@ -569,6 +624,7 @@ class MeasurementTests(unittest.TestCase):
             measure(self.root / "repeated", lambda _: 0)
 
         self.assertEqual(calls, order[:3] * 3)
+
         for number, bad in enumerate([-1, False, None, float("nan")]):
             with self.subTest(cpu=bad), self.assertRaisesRegex(ValueError, "invalid cpu_time"):
                 measure(self.root / str(number), lambda _: bad)
@@ -578,6 +634,7 @@ class MeasurementTests(unittest.TestCase):
     def test_report_recomputes_intervals_and_rejects_incomplete_output_checks(self):
         for row in self.cases.values():
             row["operation"] = "identity"
+
         for entry in self.registration.values():
             entry.update(ftz=False, daz=False)
 
@@ -588,6 +645,7 @@ class MeasurementTests(unittest.TestCase):
         manifest = {"configuration": config, "files": {"schedule.json": digest}, "compiler": "Clang",
                     "google_benchmark": "1.9", "standard_library": "libc++ 220106"}
         (self.root / "raw").mkdir()
+
         for index, job in enumerate(schedule):
             context = {"compiler": "Clang", "library_version": "1.9", "rounding": "nearest", "timing_backend": "google_benchmark",
                        "ftz": "false", "daz": "false", "plan_sha256": digest, "block_id": job["block"], "library_build_type": "release"}
@@ -606,8 +664,10 @@ class MeasurementTests(unittest.TestCase):
         self.assertEqual(validate(), {"observations": 18, "over_10_percent": 0, "max_gap_seconds": 0})
         _, effects, traces = report_data.verify_metrics(self.root, manifest, self.registration, metrics, {})
         self.assertFalse(effects)
+
         for block in range(config["blocks"]):
             order = [name for job in schedule if job["block"] == block for name in job["cases"]]
+
             for i, name in enumerate(order, 1):
                 row = self.cases[name]
                 trace = traces[row["precision"], row["workload"], row["measurement"], row["variant"]]
@@ -622,9 +682,11 @@ class MeasurementTests(unittest.TestCase):
         observations["benchmarks"][1]["cpu_time"] = 15
         environment.write_json(first, observations)
         self.assertEqual(validate(), {"observations": 18, "over_10_percent": 1, "max_gap_seconds": 200e-9})
+
         for index, job in enumerate(schedule):
             path = self.root / "raw" / f"{index}.json"
             block = json.loads(path.read_bytes())
+
             for sample in block["benchmarks"]:
                 sample["iterations"] = 2_000_000
                 sample["cpu_time"] = (2 + job["block"] % 2) * 15_625_000 / sample["iterations"]
@@ -632,6 +694,7 @@ class MeasurementTests(unittest.TestCase):
             environment.write_json(path, block)
 
         self.assertEqual(validate()["cpu_step_ms"], 15.625)
+
         with patch.dict(manifest, standard_library="libstdc++ 13"):
             with self.assertRaisesRegex(ValueError, "Inconsistent standard library"):
                 validate()
@@ -640,25 +703,30 @@ class MeasurementTests(unittest.TestCase):
         validate()
         self.assertEqual(metrics[0]["speedup"], [1.0, 1.0, 1.0])
         metrics[0]["ns"][0] = np.nextafter(2.0, 3.0)
+
         with self.assertRaisesRegex(ValueError, "Summary disagrees"):
             validate()
 
         metrics[0]["ns"][0] = 2.0
         metrics[0]["speedup"][2] = 1.0 + 1e-12
+
         with self.assertRaisesRegex(ValueError, "Summary disagrees"):
             validate()
 
         metrics[0]["speedup"][2] = 1.0
         environment.write_json(self.root / "checksums.json", checks[:-1])
+
         with self.assertRaisesRegex(ValueError, "Incomplete output"):
             validate()
 
         checks[0]["checked_latency"] = False
         environment.write_json(self.root / "checksums.json", checks)
+
         with self.assertRaisesRegex(ValueError, "Unmatched output"):
             validate()
 
         environment.write_json(self.root / "schedule.json", schedule[::-1])
+
         with self.assertRaisesRegex(ValueError, "Schedule differs"):
             validate()
 
@@ -674,6 +742,7 @@ class MeasurementTests(unittest.TestCase):
         second["manifest"]["started"] = "2026-12-20"
         report_data.history_for([second], previous)
         self.assertEqual(len(second["history"]), 2)
+
         with self.assertRaisesRegex(ValueError, "Duplicate"):
             report_data.check_runs([first, second])
 
@@ -699,6 +768,7 @@ class MeasurementTests(unittest.TestCase):
         report_data.history_for([second], previous)
         self.assertEqual(len(second["history"]), 1)
         second["manifest"]["attempt"] = "2"
+
         with self.assertRaisesRegex(ValueError, "different revisions or attempts"):
             report_data.check_runs([first, second])
 
@@ -708,6 +778,7 @@ class MeasurementTests(unittest.TestCase):
                     "sources": sources, "host": {"cpu_model": "Apple M1 Max"}}
         runs = [{"name": "GCC", "manifest": manifest}, {"name": "Clang", "manifest": deepcopy(manifest)}]
         report_data.check_runs(runs)
+
         with patch.dict(sources["tracked_changes"], sha256="0" * 64):
             with self.assertRaisesRegex(ValueError, "source changes"):
                 report_data.check_runs(runs)
@@ -718,6 +789,7 @@ class MeasurementTests(unittest.TestCase):
 
     def test_output_differences_require_a_reference(self):
         identity = "f64", "abs_ordinary", suite.DEFAULT
+
         with patch("suite_accuracy.checked_dump", side_effect=[({}, {identity: ["a"]}), ({}, {identity: ["b"]})]):
             with self.assertRaisesRegex(ValueError, "changed outputs"):
                 suite_accuracy.collect({suite.DEFAULT: Path("ccm_benchmark_standard")}, self.registration, self.root)
@@ -752,6 +824,7 @@ class MeasurementTests(unittest.TestCase):
         key = "f32", "round_f32_shuffled", "throughput", "platform"
         args = self.root, evidence, {key: rows[0]}, {key: entry}
         suite_accuracy.verify_paths(*args)
+
         with patch.dict(entry, latency_outputs=entry["outputs"]):
             with self.assertRaisesRegex(ValueError, "path checksum"):
                 suite_accuracy.verify_paths(*args)
@@ -770,6 +843,7 @@ class MeasurementTests(unittest.TestCase):
                 suite_accuracy.collect({"platform": Path("ccm_benchmark_platform")}, {"platform": {"cases": rows}}, self.root)
 
         root = self.root / "path-checks"
+
         with patch("suite_accuracy.report_accuracy.read_planes", return_value=((inputs,), "")):
             with self.assertRaisesRegex(ValueError, "Identical outputs"):
                 suite_accuracy.check_paths(root)
@@ -779,6 +853,7 @@ class MeasurementTests(unittest.TestCase):
         key = row["precision"], row["workload"], row["variant"]
         batch = ({"datasets": [row]}, {key: ["a"]})
         chain = ({}, {key: ["b"]})
+
         for repeats in ([chain], [batch, batch]):
             with patch("suite_accuracy.checked_dump", side_effect=[batch, chain, *repeats]):
                 with self.assertRaisesRegex(ValueError, "Unstable"):
@@ -794,20 +869,24 @@ class NavigationTests(unittest.TestCase):
         cases = [{"variant": key, "source_symbol": symbol} for key in providers for symbol in ("exp", "exp", "expf")]
         args = build, {"runtime_library": "glibc 2.39"}, {suite.DEFAULT: {"cases": cases}}
         records = report_data.library_info(*args)
+
         for key, label in zip(providers, ("glibc 2.39", "20.1.2", "1.2.5", "a" * 12, "core-math-sys 1.2.0"), strict=True):
             self.assertEqual(records[key], {"version": label, "symbols": 2, "sha256": "e" * 64})
 
         settings["CCM_BENCH_LLVM_LIBC"] = "libcustom.so"
         settings["FETCHCONTENT_SOURCE_DIR_CCM_BENCH_CORE_MATH_SOURCE"] = "local"
+
         for key in ("llvm_libc", "core_math"):
             self.assertEqual(report_data.library_info(*args)[key]["version"], "Local override")
 
     def test_chart_panels_preserve_all_available_libraries_and_the_baseline(self):
         libraries = ["glibc_libm", "llvm_libc", "musl", "core_math", "arm_libm", "amd_libm", "intel_libm", "openlibm"]
+
         for count in range(len(libraries) + 1):
             keys = [*report_data.COMPARISONS, *libraries[:count]]
             panels = list(pdf_report.chart_panels({"exp": dict.fromkeys([*keys, suite.POINTER])}))
             self.assertCountEqual([key for _, providers in panels for key in providers[1:]], keys[1:])
+
             for _, providers in panels:
                 self.assertEqual({suite.baseline_for(key) for key in providers}, {providers[0]})
                 self.assertLessEqual(len(providers), 7)
@@ -818,6 +897,7 @@ class NavigationTests(unittest.TestCase):
         keys = ["glibc_libm", "llvm_libc", "arm_libm", "musl", "core_math"]
         measurements = dict.fromkeys([*report_data.COMPARISONS, suite.POINTER, *keys, "openlibm"])
         run = {"sections": {}, "manifest": {"long_double": {"mant_dig": 113}}}
+
         with (patch("pdf_report.Canvas") as pdf,
               patch("pdf_report.display_rows", return_value=[("f64", "sin", "ordinary", measurements)]),
               patch("pdf_report.page"), patch("pdf_report.chart_grid"), patch("pdf_report.text"), patch("pdf_report.link")):
@@ -875,6 +955,7 @@ class NavigationTests(unittest.TestCase):
 
     def test_call_tables_accept_every_standard_overload(self):
         groups = {}
+
         for family in load_families().values():
             for kernel in mode_rows(family, "platform"):
                 if kernel.get("latency") or constant_result(kernel):
@@ -886,6 +967,7 @@ class NavigationTests(unittest.TestCase):
 
         run = {"manifest": {"standard_library": "libc++", "runtime_library": "Apple libSystem"},
                "groups": groups, "sections": {}, "standard_pages": {}}
+
         with patch("pdf_report.table") as table, patch("pdf_report.Canvas") as canvas:
             pdf_report.standard_calls(canvas, run)
 
@@ -902,6 +984,7 @@ class NavigationTests(unittest.TestCase):
         series = {"f64": {"ordinary": {"sin": {key: timings for key in (*report_data.COMPARISONS, suite.POINTER, "glibc_libm")}}}}
         view = {"runs": [{"name": "Linux x64, GCC", "cpu": "Xeon", "runtime": "glibc", "series": series, "standardLibrary": "libstdc++ 13 (20240904)",
                           "date": "2026-12-19", "blocks": 12, "commit": "a" * 40, "dirty": False}]}
+
         with TemporaryDirectory() as scratch:
             chart = Path(scratch) / "comparison.svg"
             report_data.preview(chart, view)
@@ -931,6 +1014,7 @@ class NavigationTests(unittest.TestCase):
 
         wrapped = [["cos", ["cos@plt"]], ["hypot", ["hypot@plt"]], ["hypot", ["__addtf3@plt,", "__multf3@plt"]]]
         self.assertEqual(list(pdf_report.chunks(wrapped, 3, lambda row: row[0])), [wrapped[:1], wrapped[1:]])
+
         with self.assertRaisesRegex(ValueError, "hypot"):
             list(pdf_report.chunks(wrapped, 2, lambda row: row[0]))
 
@@ -950,6 +1034,7 @@ class NavigationTests(unittest.TestCase):
 
             self.assertEqual([call.args[2] for call in labels.call_args_list], [f"{k}  {n}" for k, n in sections.items()])
             right = {}
+
             for call, number in zip(links.call_args_list, sections.values(), strict=True):
                 self.assertEqual(call.args[1], f"p{number}")
                 x, y, end, _ = call.args[2]
@@ -973,6 +1058,7 @@ class NavigationTests(unittest.TestCase):
     def test_family_index_links_each_page_number_once(self):
         run = {"pages": {"cos": 45, "sin": 47}}
         rows = [["cos", "double"], ["cos", "float"], ["sin", "double"]]
+
         with (patch("pdf_report.Canvas") as pdf, patch("pdf_report.page"), patch("pdf_report.text") as text,
               patch("pdf_report.line"), patch("pdf_report.fill")):
             pdf.getPageNumber.return_value = 39
@@ -989,6 +1075,7 @@ class NavigationTests(unittest.TestCase):
         batch = {"variant": suite.DEFAULT, "ns": [2], "speedup": [1, 1, 1], "calls_per_second": 5e8,
                  "accuracy": None, "workload": "sin_hard"}
         providers = {suite.DEFAULT: {"throughput": batch, "latency": batch}}
+
         with patch("pdf_report.table") as table, patch("pdf_report.Canvas") as pdf:
             pdf_report.performance(pdf, run, "sin", {("f64", "ordinary"): providers, ("f64", "hard"): providers})
 
@@ -1028,11 +1115,13 @@ class NavigationTests(unittest.TestCase):
         self.assertIn("[+11671.1%, +11740.9%]", drawn)
         self.assertEqual(pdf_report.fmt(0.000024), "2.4e-5")
         self.assertEqual(pdf_report.fmt(234567), "2.3e5")
+
         for target in targets:
             self.assertIn(target, "".join(drawn))
 
     def test_library_colors_are_shared_and_distinct(self):
         self.assertEqual(report_data.PALETTE.keys(), report_data.PROVIDERS.keys())
+
         for column in (0, 1):
             self.assertEqual(len({style[column] for style in report_data.PALETTE.values()}), len(report_data.PROVIDERS))
 

@@ -12,6 +12,8 @@ from gtest_failures import assertion_signatures
 from native_cmake import executable_path, reply, request_codemodel, test_executables, test_pattern, unbuilt_tests
 
 
+UNIT_TIMEOUT_SECONDS = 180
+
 MODE_OPTIONS = {
     "default": [],
     "deterministic": ["CCMATH_ENABLE_DETERMINISTIC=ON"],
@@ -57,6 +59,7 @@ POWL_POLICY_CASES = {
 
 def execute(command, check=True, **kwargs):
     print("+", subprocess.list2cmdline([str(arg) for arg in command]), flush=True)
+
     return subprocess.run(command, check=check, **kwargs)
 
 
@@ -64,10 +67,12 @@ def verify_build(build, target, expected_id, standard, mode):
     toolchains = reply(build, "toolchains-v1")["toolchains"]
     compiler = next(t["compiler"] for t in toolchains if t["language"] == "CXX")
     print("CMake compiler", compiler, flush=True)
+
     if compiler["id"] != expected_id:
         raise ValueError(f"Expected {expected_id}, found {compiler['id']}")
 
     groups = [group for group in target["compileGroups"] if group["language"] == "CXX"]
+
     if not groups:
         raise ValueError("Power tests have no C++ compile group")
 
@@ -75,10 +80,12 @@ def verify_build(build, target, expected_id, standard, mode):
         definitions = {d["define"].split("=")[0] for d in group.get("defines", [])}
         flags = " ".join(f["fragment"] for f in group["compileCommandFragments"])
         print("Power test compile group", group.get("languageStandard"), sorted(definitions), flags, flush=True)
+
         if group["languageStandard"]["standard"] != standard:
             raise ValueError(f"Expected C++{standard} for power tests")
 
         required = MODE_DEFINITIONS.get(mode)
+
         if required and required not in definitions:
             raise ValueError(f"Missing mode definition {required}")
 
@@ -95,8 +102,9 @@ def verify_build(build, target, expected_id, standard, mode):
             raise ValueError("Deterministic mode lost its FP contraction option")
 
         if mode in ("lowest", "highest"):
-            expected_isa = "-msse2" if mode == "lowest" else "-march=x86-64-v3"
+            expected_isa = "-march=x86-64" if mode == "lowest" else "-march=x86-64-v3"
             selected_isa = [flag for flag in flags.split() if flag.startswith(("-march=", "-msse", "-mavx"))]
+
             if selected_isa[-1:] != [expected_isa]:
                 raise ValueError(f"Expected {expected_isa} for {mode}, found {selected_isa}")
 
@@ -109,6 +117,7 @@ def verify_simple_suites(report, required):
         if case.get("status") not in {"run", "fail"} or case.find("skipped") is not None
     }
     missing = required - names
+
     if missing or skipped:
         raise ValueError(f"Simple CTest suites missing: {sorted(missing)}, skipped: {sorted(skipped)}")
 
@@ -117,12 +126,14 @@ def write_assertion_report(destination, ctest_report, targets, reports):
     signatures = []
     ctest = ET.parse(ctest_report).getroot()
     failed_suites = 0
+
     for suite in ctest.iter("testcase"):
         if suite.get("status") == "run" and suite.find("failure") is None and suite.find("error") is None:
             continue
 
         name = suite.attrib["name"]
         failure = suite.find("failure")
+
         if (name not in targets or suite.get("status") != "fail" or suite.find("error") is not None
                 or failure is None or failure.get("message") != "Failed"):
             return
@@ -170,9 +181,10 @@ def allowed_power_skips(digits, mode):
 def verify_google_test(executable, name, reports, allowed_skips):
     registered = reports / "registered" / f"{name}.xml"
     subprocess.run([executable, "--gtest_list_tests", "--gtest_filter=*", f"--gtest_output=xml:{registered}"],
-                   stdout=subprocess.DEVNULL, check=True)
+                   stdout=subprocess.DEVNULL, check=True, timeout=UNIT_TIMEOUT_SECONDS)
 
     report = reports / f"{executable.stem if os.name == 'nt' else executable.name}.xml"
+
     if not registered.is_file():
         raise ValueError(f"{name} did not produce its GoogleTest case inventory")
 
@@ -185,19 +197,23 @@ def verify_google_test(executable, name, reports, allowed_skips):
 def verify_google_test_cases(name, registered, report, allowed_skips):
     inventory = [(suite.attrib["name"], case.attrib["name"]) for suite in registered for case in suite.findall("testcase")]
     expected = set(inventory)
+
     if len(expected) != len(inventory):
         raise ValueError(f"{name} registered duplicate GoogleTest cases")
 
     observed = set()
     completed = 0
+
     for case in report.iter("testcase"):
         identity = (case.attrib["classname"], case.attrib["name"])
+
         if identity in observed:
             raise ValueError(f"{name} reported duplicate GoogleTest case {identity}")
 
         observed.add(identity)
         state = case.get("status"), case.get("result")
         skipped = case.findall("skipped")
+
         if state == ("run", "completed") and not skipped and case.find("error") is None:
             completed += 1
             continue
@@ -208,6 +224,7 @@ def verify_google_test_cases(name, registered, report, allowed_skips):
 
         if state == ("run", "skipped") and len(skipped) == 1 and len(case) == 1:
             reason = skipped[0].get("message", "").splitlines()[1:]
+
             if name == "ccmath-simple-power" and identity in allowed_skips and reason == [allowed_skips[identity]]:
                 continue
 
@@ -223,6 +240,7 @@ def verify_google_test_cases(name, registered, report, allowed_skips):
 
 def verify_cases(directory, suite, expected):
     executed = set()
+
     for report in directory.glob("*.xml"):
         for case in ET.parse(report).iter("testcase"):
             if case.get("classname") == suite and case.get("result") == "completed":
@@ -245,9 +263,11 @@ def long_double_digits(system, arch, family):
 def verify_long_double(build, digits):
     log = (build / "Testing/Temporary/LastTest.log").read_text(errors="replace")
     expected = f"long double format: digits={digits} "
+
     for line in log.splitlines():
         if line.startswith(expected):
             print(line, flush=True)
+
             return
 
     raise ValueError(f"The power tests did not report the expected {digits}-bit long double significand")
@@ -265,6 +285,7 @@ def main():
     args = parser.parse_args()
     host = platform.machine().lower()
     arch = {"amd64": "x64", "x86_64": "x64", "arm64": "arm64", "aarch64": "arm64"}.get(host)
+
     if arch != args.arch:
         raise ValueError(f"Expected a native {args.arch} runner, found {host}")
 
@@ -272,19 +293,23 @@ def main():
     request_codemodel(build)
 
     configure = ["cmake", "-S", ".", "-B", build]
+
     if args.compiler in ("cl", "clang-cl"):
         vs2026 = arch == "arm64" or args.mode == "zc-cmath"
         generator = "Visual Studio 18 2026" if vs2026 else "Visual Studio 17 2022"
         configure += ["-G", generator, "-A", "ARM64" if arch == "arm64" else "x64"]
+
         if args.compiler == "clang-cl":
             configure += ["-T", "ClangCL"]
     else:
         driver = shutil.which(args.compiler)
+
         if not driver:
             raise ValueError(f"Compiler {args.compiler} is absent from PATH")
 
         execute([driver, "--version"])
         configure += ["-G", "Ninja", f"-DCMAKE_CXX_COMPILER={driver}", f"-DCMAKE_BUILD_TYPE={args.profile}"]
+
         if os.environ.get("NATIVE_LIBCXX") == "true":
             configure += ["-DCMAKE_CXX_FLAGS=-stdlib=libc++"]
 
@@ -304,7 +329,7 @@ def main():
     def check(function, *arguments):
         try:
             function(*arguments)
-        except (ValueError, OSError, ET.ParseError, subprocess.CalledProcessError) as error:
+        except (ValueError, OSError, ET.ParseError, subprocess.SubprocessError) as error:
             failures.append(str(error))
 
     if "ccmath-simple-power" in targets:
@@ -316,15 +341,19 @@ def main():
     build_targets = ["cmake", "--build", build, "--config", args.profile, "--parallel", "4", "--target"]
     keep_going = [] if args.compiler in ("cl", "clang-cl") else ["--", "-k0"]
     batch = execute([*build_targets, *targets, *keep_going], check=False)
+
     if batch.returncode:
         failures.append(f"Unit build exited {batch.returncode}")
+
         for name in targets:
             outcome = execute([*build_targets, name], check=False)
+
             if outcome.returncode:
                 failed_targets.add(name)
                 failures.append(f"Failed to build {name} (exit {outcome.returncode})")
 
-    test = ["ctest", "--test-dir", build, "-C", args.profile, "--output-on-failure", "--no-tests=error", "-L", "simple"]
+    test = ["ctest", "--test-dir", build, "-C", args.profile, "--output-on-failure", "--no-tests=error",
+            "--timeout", str(UNIT_TIMEOUT_SECONDS), "-L", "simple"]
     registered = json.loads(execute([*test, "--show-only=json-v1"], stdout=subprocess.PIPE).stdout)["tests"]
     standalone = {case["name"] for case in registered for prop in case["properties"]
                   if prop["name"] == "LABELS" and "standalone" in prop["value"]}
@@ -334,6 +363,7 @@ def main():
         print("Skipping CTest registrations for unbuilt targets:", ", ".join(sorted(excluded)), flush=True)
         test += ["-E", test_pattern(excluded)]
         selected = json.loads(execute([*test, "--show-only=json-v1"], stdout=subprocess.PIPE).stdout)["tests"]
+
         if any(case["name"] in excluded for case in selected):
             raise ValueError("CTest did not exclude unbuilt targets")
 
@@ -345,6 +375,7 @@ def main():
     system = platform.system()
     digits = long_double_digits(system, arch, args.family)
     skips = allowed_power_skips(digits, args.mode)
+
     for name, target in targets.items():
         if name not in failed_targets and name not in standalone:
             check(verify_google_test, executable_path(build, target), name, reports, skips)
@@ -359,10 +390,12 @@ def main():
         check(verify_cases, reports, "PowDeterministic", DETERMINISTIC_CASES)
 
     destination = os.environ.get("CI_FAILURE_REPORT")
+
     if destination and Path(destination).is_absolute() and outcome.returncode == 8 and not failures:
         check(write_assertion_report, destination, ctest_report, targets, reports)
 
     check(outcome.check_returncode)
+
     if failures:
         raise SystemExit("\n".join(failures))
 

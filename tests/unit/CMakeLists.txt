@@ -1,3 +1,4 @@
+ccmath_add_suite(simple abi OWN_MAIN SOURCES ../src/abi/v1_test.cpp ../src/abi/header.cpp)
 ccmath_add_suite(simple basic DIRECTORY ../src/math/basic
         EXCLUDE abs_nonstandard_extensions_config_test.cpp fma_constexpr_upward_config_test.cpp)
 ccmath_add_suite(simple compare DIRECTORY ../src/math/compare)

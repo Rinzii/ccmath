@@ -75,6 +75,7 @@ namespace
 
 		std::vector<ccm::test::oracle::failure_record<T>> failures;
 		ccm::test::oracle::run_summary<T> summary;
+
 		for (const auto & test_case : cases)
 		{
 			if (auto failure =

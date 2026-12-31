@@ -35,12 +35,14 @@ def generate_functions(app):
         definitions = ElementTree.parse(source)
         group_name = group.findtext("name")
         headers = {}
+
         for member in definitions.findall(".//memberdef[@kind='function']"):
             header = member.find("location").get("file")
             name = member.findtext("name")
             headers.setdefault(header, {}).setdefault(name, member)
 
         app.ccmath_groups[group_name] = source, headers
+
         for header, family in headers.items():
             for name, member in family.items():
                 if base_name(name, family) != name:
@@ -58,12 +60,14 @@ def generate_functions(app):
                     f".. cpp:namespace:: {namespace}\n\n.. ccmath-function:: {group_name} {' '.join(variants)}\n"
                 )
                 path = app.srcdir / (page + ".rst")
+
                 if not path.exists() or path.read_text(encoding="utf-8") != contents:
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_text(contents, encoding="utf-8")
 
     for path in (app.srcdir / "functions").rglob("*.rst"):
         relative = path.relative_to(app.srcdir)
+
         if relative.with_suffix("").as_posix() not in app.ccmath_pages:
             app.config.exclude_patterns.append(relative.as_posix())
 
@@ -90,10 +94,12 @@ def preserve_function_links(app, doctree, docname):
 
         for link in index.findall(nodes.reference):
             page = app.ccmath_anchors.get(link["ids"][0])
+
             if not page:
                 continue
 
             function = app.env.get_doctree(page)
+
             for node in function.findall(lambda item: isinstance(item, (addnodes.desc_signature, nodes.target))):
                 link[0]["ids"].extend(anchor for anchor in node["ids"] if anchor.startswith(("_CPP", "ccm::", "group__")))
 
@@ -110,6 +116,7 @@ class FunctionPage(BaseDirective):
         targets = create_target_handler(self.options, self.env)
         render_filter = breathe_filter.create_outline_filter(self.options)
         functions = []
+
         for name in names:
             for member, compound in index.members[name]:
                 if compound.kind.value != "group" or compound.name != group:
@@ -124,6 +131,7 @@ class FunctionPage(BaseDirective):
 def page_link(page, text):
     link = addnodes.pending_xref(refdomain="std", reftype="doc", reftarget="/" + page, refexplicit=True)
     link += nodes.inline("", text)
+
     return link
 
 
@@ -137,10 +145,13 @@ class FunctionIndex(SphinxDirective):
         summaries = dict(line.split(None, 1) for line in self.content if line.strip())
         index = nodes.definition_list(classes=["function-index"])
         entries = []
+
         for family in headers.values():
             term = nodes.term()
+
             for name, member in family.items():
                 title = qualified_name(member)
+
                 if base_name(name, family) == name:
                     page = function_page(title)
                     label = title.removeprefix("ccm::").removeprefix("ext::")
@@ -158,42 +169,60 @@ class FunctionIndex(SphinxDirective):
             index += nodes.definition_list_item("", term, nodes.definition("", nodes.paragraph("", brief)))
 
         tree = self.parse_text_to_nodes("\n".join([".. toctree::", "   :hidden:", "", *entries]))
+
         return [index, *tree]
 
 
 def simplify_template(signature):
+    for ref in list(signature.findall(addnodes.pending_xref)):
+        if ref.astext() not in ("common_type_t", "make_unsigned_t", "size_t"):
+            continue
+
+        parent = ref.parent
+        end = parent.index(ref)
+
+        if [part.astext() for part in parent[end - 4:end]] == ["_internal", "::", "cpp", "::"]:
+            parent[end - 4:end - 1] = [nodes.inline("", "std", classes=["cpp-type"])]
+
     if len(signature) < 2:
         return
 
     template = signature[0]
-    for i, token in enumerate(template):
-        if token.astext() in ("enable_if_t", "enable_if_arithmetic_t"):
-            comma = max(j for j in range(i) if template[j].astext() == ",")
+    tokens = [token.astext() for token in template]
+    result_type = None
+
+    for i, name in enumerate(tokens):
+        if name in ("common_type_t", "make_unsigned_t"):
+            result_type = template[i - 2:tokens.index(">", i) + 1]
+
+    for i, name in enumerate(tokens):
+        if name == "void_t" or (name.startswith("enable_if_") and name.endswith("_t")):
+            comma = max(j for j in range(i) if tokens[j] == ",")
             del template[comma:-1]
             break
+
+    return result_type
 
 
 def simplify_signature(signature, content):
     original = signature.astext()
-    simplify_template(signature)
+    result_type = simplify_template(signature)
     declaration = signature[-1]
     name = next(declaration.findall(addnodes.desc_name))
     end = declaration.index(name) - 1
     params = next(declaration.findall(addnodes.desc_parameterlist))
-    common = "cmath_result_t" in declaration.astext()
+    common = "arithmetic_t" in original and declaration[end - 1].astext() == "auto"
     floating = (
-        ("std::is_floating_point_v" in original and "!std::is_floating_point_v" not in original)
-        or "!std::is_integral_v" in original
+        "enable_if_floating_point_t" in original or "enable_if_non_integral_t" in original
+        or ("is_floating_point_v" in original and "!_internal::cpp::is_floating_point_v" not in original)
     ) and "=" not in params.astext()
 
-    if "enable_if_t" in declaration.astext():
-        start = next(i for i, token in enumerate(declaration) if token.astext() == "std")
-        declaration[start:end] = [declaration[end - 2]]
+    if result_type:
+        declaration[end - 1:end] = result_type
     elif common:
-        start = next(i for i, token in enumerate(declaration) if token.astext() == "_internal")
         link = addnodes.pending_xref(refdomain="std", reftype="ref", reftarget="ccm-common-type", refexplicit=True)
         link += nodes.inline("", "common-floating-point-type")
-        declaration[start:end] = [
+        declaration[end - 1:end] = [
             nodes.emphasis("", "", nodes.Text("/* "), link, nodes.Text(" */"), classes=["cpp-type-comment"])
         ]
     elif "int128_t" in declaration.astext():
@@ -206,6 +235,7 @@ def simplify_signature(signature, content):
     if floating:
         type_name = next(signature[0].findall(addnodes.desc_name)).astext()
         signature.remove(signature[0])
+
         for token in list(declaration.findall(addnodes.pending_xref)):
             if token.get("reftarget") == type_name:
                 token.replace_self(nodes.emphasis("", "/* floating-point-type */", classes=["cpp-type-comment"]))
@@ -219,6 +249,7 @@ def simplify_signature(signature, content):
             ref.replace_self(nodes.inline("", ref.astext(), classes=["cpp-type"]))
 
     declaration += addnodes.desc_sig_punctuation("", ";")
+
     if floating or common:
         split = declaration.index(name)
         prefix = addnodes.desc_signature_line()
@@ -247,6 +278,7 @@ def number_overload(signature, content, number):
 
 def restore_example_indentation(section, xml):
     examples = {}
+
     for listing in xml.findall(".//programlisting"):
         for space in listing.iter("sp"):
             space.text = " "
@@ -256,6 +288,7 @@ def restore_example_indentation(section, xml):
 
     for block in section.findall(nodes.literal_block):
         key = tuple(line.lstrip() for line in block.astext().splitlines())
+
         if key in examples:
             block.rawsource = examples[key]
             block[:] = [nodes.Text(block.rawsource)]
@@ -272,9 +305,11 @@ def overload_details(functions):
     targets = {target["ids"][0] for target in shared.findall(nodes.target)}
     targets.update(ref["reftarget"] for see in shared.findall(addnodes.seealso) for ref in see.findall(addnodes.pending_xref))
     fields = {field.astext() for field in shared.findall(nodes.field)}
+
     for _, content in functions[1:]:
         for see in list(content.findall(addnodes.seealso)):
             refs = list(see.findall(addnodes.pending_xref))
+
             if len(refs) == 1 and refs[0]["reftarget"] in targets:
                 see.parent.remove(see)
 
@@ -291,11 +326,13 @@ def subsection(section, title):
     heading = nodes.section(ids=[nodes.make_id(title)])
     heading += nodes.title("", title)
     section += heading
+
     return heading
 
 
 def add_sections(section, content, title):
     current = None
+
     for block in content[1:]:
         if not block.astext().strip() and next(block.findall(nodes.target), None) is None:
             continue
@@ -311,11 +348,13 @@ def add_sections(section, content, title):
             for term, body in definitions:
                 current = subsection(section, term.astext())
                 current.extend(body.children)
+
                 if term.astext() == "Example":
                     current["names"].append("ccm-" + function_anchor(title) + "-example")
                     section.document.note_explicit_target(current)
 
         paragraph = nodes.paragraph()
+
         for child in block:
             if isinstance(child, nodes.definition_list):
                 continue
@@ -336,18 +375,21 @@ def add_sections(section, content, title):
 def describe_function(section, content, family, name):
     fields = next(content.findall(nodes.field_list))
     content.remove(fields)
+
     for label, body in fields:
         heading = subsection(section, label.astext())
         heading["classes"].append("api-field")
         heading.extend(body.children)
 
     see_also = []
+
     for see in list(content.findall(addnodes.seealso)):
         see.parent.remove(see)
         see_also.extend(see.children)
 
     add_sections(section, content, qualified_name(family[name]))
     owner = next(iter(family))
+
     if name != owner and not any("example" in part["ids"] for part in section.findall(nodes.section)):
         label = "ccm-" + function_anchor(qualified_name(family[owner])) + "-example"
         link = addnodes.pending_xref(refdomain="std", reftype="ref", reftarget=label, refexplicit=True)
@@ -360,6 +402,7 @@ def describe_function(section, content, family, name):
         current = subsection(section, "See also")
         related = nodes.paragraph(classes=["related-functions"])
         linked = {ref.astext() for paragraph in see_also for ref in paragraph.findall(addnodes.pending_xref)}
+
         for other, member in family.items():
             if other != name and base_name(other, family) == other and qualified_name(member) not in linked:
                 related += page_link(function_page(qualified_name(member)), other)
@@ -381,6 +424,7 @@ def format_function(section, header, family, functions):
     section.insert(section.index(functions[0]), include)
 
     variants = set()
+
     for number, (signature, content) in enumerate(functions, 1):
         spelling = next(signature[-1].findall(addnodes.desc_name)).astext()
         simplify_signature(signature, content)
@@ -431,14 +475,17 @@ class PublicAPI(SphinxTransform):
         for rubric in self.document.findall(nodes.rubric):
             if "breathe-sectiondef-title" in rubric["classes"]:
                 anchor = rubric["ids"][0]
+
                 if anchor in self.document.ids:
                     rubric["ids"].clear()
 
                 self.document.set_id(rubric, suggested_prefix=anchor)
 
         groups = [node for node in self.document.findall(addnodes.desc) if node.get("objtype") == "group"]
+
         for group in groups:
             target = next(group[0].findall(nodes.target))
+
             for fn in group.parent:
                 if isinstance(fn, addnodes.desc) and fn.get("objtype") == "var":
                     simplify_template(fn[0])
@@ -469,8 +516,10 @@ def label_navigation(app, pagename, templatename, context, doctree):
 
     def navigation(kind, **kwargs):
         tree = generate(kind, **kwargs)
+
         for summary in tree.select("li > details > summary"):
             heading = summary.parent.find_previous_sibling("a")
+
             if heading:
                 summary["aria-label"] = "Toggle " + heading.get_text(strip=True)
 
@@ -485,6 +534,7 @@ def render_math(translator, node):
     translator.body.append(translator.starttag(node, tag, "", CLASS="math notranslate nohighlight"))
     translator.body.append(tex2mathml(node.astext(), as_block=block))
     translator.body.append(f"</{tag}>")
+
     raise nodes.SkipNode
 
 
@@ -496,4 +546,5 @@ def setup(app):
     app.add_directive("ccmath-index", FunctionIndex)
     app.add_directive("ccmath-function", FunctionPage)
     app.add_transform(PublicAPI)
+
     return {"parallel_read_safe": True, "parallel_write_safe": True}

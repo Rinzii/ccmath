@@ -10,6 +10,7 @@ X86_OPS = {"sqrt", "rsqrt", "round", "rndscale", "fmadd", "fmsub", "fnmadd", "fn
 
 def address(token):
     token = token.removeprefix("0x")
+
     if not token or any(c not in string.hexdigits for c in token):
         return None
 
@@ -18,11 +19,13 @@ def address(token):
 
 def macho_stubs(path):
     stubs = {}
+
     if not path.is_file():
         return stubs
 
     for line in path.read_text().splitlines():
         fields = line.split()
+
         if len(fields) >= 3 and fields[0].startswith("0x") and fields[1].isdigit():
             stubs[int(fields[0], 16)] = fields[2]
 
@@ -31,10 +34,12 @@ def macho_stubs(path):
 
 def instruction(line):
     at, colon, rest = line.strip().partition(":")
+
     if not colon or address(at) is None:
         return None
 
     fields = rest.split()
+
     while fields and len(fields[0]) in {2, 8} and all(c in string.hexdigits for c in fields[0]):
         fields.pop(0)
 
@@ -46,15 +51,18 @@ def instruction(line):
 
 def linked_symbols(path):
     symbols = {}
+
     if not path.is_file():
         return symbols
 
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         fields = line.split()
+
         if len(fields) < 3 or ":" not in fields[0] or address(fields[2]) is None:
             continue
 
         symbol = fields[1]
+
         if symbol.startswith("?measure_") and "@standard@bench@ccm@@" in symbol:
             symbol = "ccm::bench::standard::" + symbol[1:].partition("@")[0]
 
@@ -68,14 +76,18 @@ def import_slot(mnemonic, operands, pages):
         return address(operands.partition(" # ")[2].partition(" ")[0])
 
     register, _, source = operands.partition(", ")
+
     if mnemonic == "adrp":
         pages[register] = address(source.partition(" ")[0])
+
         return None
 
     slot = None
+
     if mnemonic == "ldr" and source.startswith("[") and source.endswith("]"):
         base, _, offset = source[1:-1].partition(", #")
         page = pages.get(base)
+
         if page is not None and (not offset or offset.isdecimal() or (offset.startswith("0x") and address(offset) is not None)):
             slot = page + int(offset or "0", 0)
 
@@ -93,14 +105,17 @@ def details(symbol, rows, stubs, symbols=None):
     math_sites = {}
     pages = {}
     imports = {}
+
     for number, line in rows:
         decoded = instruction(line)
+
         if decoded is None:
             continue
 
         at, mnemonic, operands = decoded
         stem = mnemonic.removeprefix("v")
         x86 = stem.endswith(("sd", "ss", "pd", "ps", "sh", "ph")) and stem[:-2].rstrip("123") in X86_OPS
+
         if x86 or stem in ("pand", "pandd", "pandq") or stem.partition(".")[0] in FLOAT_OPS:
             register, _, lanes = operands.partition(",")[0].partition(".")
             op = mnemonic + ("." + lanes if lanes and register.startswith("v") else "")
@@ -116,12 +131,14 @@ def details(symbol, rows, stubs, symbols=None):
 
         branch = mnemonic.startswith(("j", "b.")) or mnemonic in {"b", "br", "cbz", "cbnz", "tbz", "tbnz"}
         is_call = mnemonic in {"call", "callq", "bl", "blr", "blx"}
+
         if symbols:
             if branch or is_call:
                 pages.clear()
             else:
                 slot = import_slot(mnemonic, operands, pages)
                 imported = symbols.get(slot, "")
+
                 if imported.startswith("__imp_"):
                     imports.setdefault(imported, {"first_line": number, "address": hex(slot)})
 
@@ -131,12 +148,15 @@ def details(symbol, rows, stubs, symbols=None):
         before, _, label = operands.partition("<")
         label = label.rsplit(">", 1)[0] if label else None
         target = None
+
         for word in reversed(before.replace(",", " ").split()):
             target = address(word)
+
             if target is not None:
                 break
 
         internal = label == name or (label is not None and label.startswith(name + "+0x"))
+
         if symbols and target is not None:
             if target in symbols:
                 label = symbols[target]
@@ -147,6 +167,7 @@ def details(symbol, rows, stubs, symbols=None):
             loops.append((target, at, number))
 
         tail = mnemonic in {"b", "br", "jmp", "jmpq"}
+
         if (is_call or (tail and not internal)) and not internal:
             resolved = stubs.get(target, label)
             calls.append({"line": number, "address": hex(at), "instruction": mnemonic,
@@ -169,10 +190,12 @@ def audit(directory):
     kernels = []
     current = None
     rows = []
+
     with (directory / "disassembly.txt").open(encoding="utf-8") as assembly:
         for number, line in enumerate(assembly, 1):
             if symbols:
                 position = address(line.partition(":")[0].strip())
+
                 if position is None:
                     continue
 
@@ -190,6 +213,7 @@ def audit(directory):
                 continue
 
             at, separator, rest = line.strip().partition(" <")
+
             if separator and rest.endswith(">:") and address(at) is not None:
                 if current:
                     kernels.append(details(current, rows, stubs))

@@ -31,11 +31,19 @@ public:
 	static std::string GetName(float)
 	{
 		if constexpr (std::is_same_v<T, float>)
+		{
 			return "float";
+		}
+
 		if constexpr (std::is_same_v<T, double>)
+		{
 			return "double";
+		}
+
 		if constexpr (std::is_same_v<T, long double>)
+		{
 			return "longDouble";
+		}
 	}
 };
 
@@ -127,6 +135,7 @@ TYPED_TEST(CcmathFmanipTests, LdexpRangeRounding)
 	{
 		const ccm::test::ScopedRoundingMode rounding(mode);
 		ASSERT_TRUE(rounding.active());
+
 		for (const bool negative : {false, true})
 		{
 			const TypeParam unit = negative ? -static_cast<TypeParam>(1) : static_cast<TypeParam>(1);
@@ -160,6 +169,7 @@ TYPED_TEST(CcmathFmanipTests, LdexpSubnormalTail)
 	{
 		const ccm::test::ScopedRoundingMode rounding(mode);
 		ASSERT_TRUE(rounding.active());
+
 		for (const bool negative : {false, true})
 		{
 			const TypeParam unit = negative ? TypeParam{-1} : TypeParam{1};

@@ -21,6 +21,7 @@ class WorkflowRequirementsTest(unittest.TestCase):
     def test_benchmark_selection(self):
         def builds(target, *flags):
             command = [sys.executable, ROOT / ".github/ci/benchmark-matrix.py", target, *flags]
+
             return json.loads(subprocess.check_output(command))["include"]
 
         x64 = {"name": "windows-x64-msvc", "runner": "windows-2022", "arch": "x64"}
@@ -59,9 +60,11 @@ class WorkflowRequirementsTest(unittest.TestCase):
                     self.assertEqual(lock, f".github/ci/requirements-{name}.txt")
 
                     pinned = set()
+
                     for requirement, *hashes in packages(ROOT / lock):
                         self.assertIn("==", requirement)
                         self.assertTrue(hashes)
+
                         for digest in hashes:
                             self.assertTrue(digest.startswith("--hash=sha256:"))
                             self.assertEqual(len(bytes.fromhex(digest.split(":")[1])), 32)
@@ -69,6 +72,7 @@ class WorkflowRequirementsTest(unittest.TestCase):
                         pinned.add(requirement.lower())
 
                     direct = {spec.lower() for spec, *_ in packages(ROOT / inputs)}
+
                     if name == "runtime":
                         self.assertEqual(pinned, {spec for spec in direct if spec.startswith(("gmpy2==", "numpy==", "psutil=="))})
                     elif name == "runner":

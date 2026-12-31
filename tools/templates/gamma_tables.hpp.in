@@ -1,0 +1,41 @@
+$preamble
+
+#include "$config/abi.hpp"
+#include "$config/type_support.hpp"
+
+// Newton interpolation at Chebyshev nodes with 640-bit MPFR.
+// $command
+
+// clang-format off
+
+/// \cond CCMATH_INTERNAL
+CCM_BEGIN_INTERNAL_NAMESPACE
+
+	namespace impl::data
+	{
+		// At 32 centers per binade, store Gamma(c) as hi + lo followed by the coefficients of (Gamma(c+t) - Gamma(c))/t.
+		inline constexpr double TGAMMA[][12] = {
+			$tgamma
+		};
+
+		// Use 8 centers per binade for log(Gamma(x))/(x-r), taking digamma(r) at the nearest root r = 1 or 2.
+		inline constexpr double LGAMMA[][16] = {
+			$lgamma
+		};
+
+		// Split the coefficients of (Gamma(2+t) - 1)/t on [-1/2, 1/2] into high and low words.
+#ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT80
+		inline constexpr long double WIDE_GAMMA[][2] = {
+			$wide64
+		};
+#elif defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
+		inline constexpr long double WIDE_GAMMA[][2] = {
+			$wide113
+		};
+#endif
+	} // namespace impl::data
+
+CCM_END_INTERNAL_NAMESPACE
+
+/// \endcond
+// clang-format on

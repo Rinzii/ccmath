@@ -22,10 +22,12 @@ REGISTRIES = PACKAGING / "registries"
 @contextmanager
 def new_directory(output: Path) -> Generator[Path, None, None]:
     output = output.resolve()
+
     if output.exists() or PACKAGING in output.parents:
         raise ValueError("Choose a new output directory outside packaging")
 
     output.parent.mkdir(parents=True, exist_ok=True)
+
     with TemporaryDirectory(dir=output.parent) as temporary:
         staging = Path(temporary) / output.name
         staging.mkdir()
@@ -48,6 +50,7 @@ def check_version(archive: bytes, version: str) -> None:
         for name, expected in declarations.items():
             member = tar.getmember(f"ccmath-{version}/{name}")
             contents = tar.extractfile(member) if member.isfile() else None
+
             if contents is None:
                 raise ValueError(f"{name} must be a regular file")
 
@@ -62,6 +65,7 @@ def check_version(archive: bytes, version: str) -> None:
 
 def integrity(contents: bytes) -> str:
     digest = hashlib.sha256(contents).digest()
+
     return "sha256-" + base64.b64encode(digest).decode("ascii")
 
 
@@ -75,6 +79,7 @@ def port_tree(port: Path) -> str:
 
         shutil.copytree(port, repository, dirs_exist_ok=True)
         subprocess.run([*git, "add", "--force", "."], env=environment, check=True)
+
         return subprocess.check_output([*git, "write-tree"], env=environment, text=True).strip()
 
 
@@ -93,8 +98,10 @@ def write_registries(entries: Path, archive: bytes, version: str) -> None:
     module = entries / "bazel-central-registry/modules/ccmath" / version
     manifests = (module / "source.json", entries / "vcpkg/versions/c-/ccmath.json")
     templates = {entries / name: template for name, template in template_paths(REGISTRIES, values)}
+
     for path, template in templates.items():
         path.parent.mkdir(parents=True, exist_ok=True)
+
         if path not in manifests:
             path.write_bytes(render_template(template, values))
 
@@ -105,6 +112,7 @@ def write_registries(entries: Path, archive: bytes, version: str) -> None:
         if path.is_relative_to(overlay)
     }
     values["vcpkg_tree"] = port_tree(entries / "vcpkg/ports/ccmath")
+
     for path in manifests:
         path.write_bytes(render_template(templates[path], values))
 
@@ -113,6 +121,7 @@ def prepare(output: Path, archive_file: Path | None, version: str) -> None:
     with new_directory(output) as entries:
         if archive_file is None:
             url = archive_url(version)
+
             try:
                 with urlopen(url, timeout=60) as release:
                     archive = release.read()

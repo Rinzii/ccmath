@@ -61,23 +61,43 @@ namespace
 	{
 		T left[9]{}, right[9]{}, out[9]{};
 		int bits[9]{};
+
 		for (unsigned i = 0; i < 9; ++i)
 		{
 			left[i]	 = (i & 1U) ? -x : x;
 			right[i] = y;
 		}
+
 		ccm::ext::batch::fmod(left, right, out, 9);
+
 		for (unsigned i = 0; i < 9; ++i)
+		{
 			if (out[i] != ((i & 1U) ? T(-1) : T(1)))
+			{
 				return false;
+			}
+		}
+
 		ccm::ext::batch::remainder(left, right, out, 9);
+
 		for (unsigned i = 0; i < 9; ++i)
+		{
 			if (out[i] != ((i & 1U) ? T(1) : T(-1)))
+			{
 				return false;
+			}
+		}
+
 		ccm::ext::batch::remquo(left, right, right, bits, 9);
+
 		for (unsigned i = 0; i < 9; ++i)
+		{
 			if (out[i] != right[i] || bits[i] != ((i & 1U) ? -4 : 4))
+			{
 				return false;
+			}
+		}
+
 		return true;
 	}
 
@@ -86,9 +106,15 @@ namespace
 	{
 		T data[13]{x, x, x, x, x, x, x, x, x, x, x, x, x};
 		ccm::ext::batch::sqrt(data, data, 13);
+
 		for (T r : data)
+		{
 			if (r != T(3))
+			{
 				return false;
+			}
+		}
+
 		return true;
 	}
 
@@ -133,14 +159,19 @@ namespace
 		int exponent	 = 0;
 		int q			 = 0;
 		T whole{};
+
 #define CCM_CHECK_ALIAS(name, expected, ...)                                                                                                                   \
 	if constexpr (std::is_same_v<T, float>)                                                                                                                    \
 	{                                                                                                                                                          \
 		if (ccm::name##f(__VA_ARGS__) != (expected))                                                                                                           \
+		{                                                                                                                                                      \
 			return false;                                                                                                                                      \
+		}                                                                                                                                                      \
 	}                                                                                                                                                          \
 	else if (ccm::name##l(__VA_ARGS__) != (expected))                                                                                                          \
-	return false
+	{                                                                                                                                                          \
+		return false;                                                                                                                                          \
+	}
 
 		CCM_CHECK_ALIAS(acos, zero, one);
 		CCM_CHECK_ALIAS(acosh, zero, one);
@@ -230,11 +261,13 @@ namespace
 			volatile T observed = value;
 			T lo				= expected;
 			T hi				= expected;
+
 			for (int i = 0; i < ulps; ++i)
 			{
 				lo = ccm::nextdown(lo);
 				hi = ccm::nextup(hi);
 			}
+
 			if (!(observed >= lo && observed <= hi))
 			{
 #if !defined(CCM_CONFIG_FREESTANDING)
@@ -376,6 +409,7 @@ namespace
 		{
 			return false;
 		}
+
 		using Limits	 = std::numeric_limits<T>;
 		constexpr T inf	 = Limits::infinity();
 		constexpr T nan	 = Limits::quiet_NaN();
@@ -518,6 +552,7 @@ namespace
 							  ERANGE,
 							  FE_UNDERFLOW | FE_INEXACT}};
 		bool passed = true;
+
 		for (const auto & test : probes)
 		{
 			const int sticky = (test.flags & FE_INEXACT) ? FE_DIVBYZERO : FE_INEXACT;
@@ -526,6 +561,7 @@ namespace
 				passed = false;
 				break;
 			}
+
 			volatile T arg	   = test.input;
 			errno			   = EILSEQ;
 			volatile T result  = test.operation(arg);
@@ -620,7 +656,7 @@ namespace
 									  [](T v)
 									  {
 										  T k{};
-										  (void)ccm::modf(v, &k);
+										  ccm::modf(v, &k); // NOLINT(bugprone-unused-return-value)
 										  return k;
 									  }},
 									 {"ldexp",
@@ -737,9 +773,11 @@ namespace
 										  return ccm::remquo(T(1), v, &q);
 									  }}};
 		const auto quiet = Bits::quiet_nan(Sign::NEG, 0x123);
+
 		for (int signaling = 0; signaling < 2; ++signaling)
 		{
 			const auto input = signaling ? Bits::signaling_nan(Sign::NEG, 0x123) : quiet;
+
 			for (const auto & test : propagation)
 			{
 				// Loading a signaling NaN into an x87 register can quiet it before we call the function.
@@ -748,13 +786,18 @@ namespace
 				T object{};
 				static_assert(sizeof(source) == sizeof(object));
 				auto * storage = reinterpret_cast<unsigned char *>(&object);
+
 				for (std::size_t j = 0; j < sizeof(object); ++j)
+				{
 					storage[j] = bytes[j];
+				}
+
 				if (std::feclearexcept(FE_ALL_EXCEPT))
 				{
 					passed = false;
 					break;
 				}
+
 				errno			   = EILSEQ;
 				volatile T answer  = test.apply(object);
 				const int observed = errno;
@@ -778,6 +821,7 @@ namespace
 		}
 
 		const int modes[]{FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO};
+
 		for (int mode : modes)
 		{
 			if (std::fesetround(mode) != 0)
@@ -785,7 +829,9 @@ namespace
 				passed = false;
 				continue;
 			}
+
 			volatile T divisor = T(1.5);
+
 			// Set the sign explicitly as repeated addition can give us -0 when rounding down.
 			for (int j = 0; j < 20; ++j)
 			{
@@ -795,6 +841,7 @@ namespace
 				const T y		  = divisor;
 				int q			  = 0;
 				const T results[]{ccm::fmod(x, y), ccm::remainder(x, y), ccm::remquo(x, y, &q)};
+
 				for (T result : results)
 				{
 					if (result != T(0) || ccm::signbit(result) != (j >= 10) || q % 8 != n % 8)
@@ -806,6 +853,7 @@ namespace
 				}
 			}
 		}
+
 		const int restored = std::fesetenv(&env);
 		errno			   = saved_errno;
 		return passed && restored == 0;

@@ -58,6 +58,7 @@ class ScopeTest(unittest.TestCase):
 
         with TemporaryDirectory() as directory:
             event_path = Path(directory) / "event.json"
+
             for event, payload, base in (
                 ("pull_request", {}, "HEAD^1"),
                 ("push", {"before": base_sha}, base_sha),
@@ -65,6 +66,7 @@ class ScopeTest(unittest.TestCase):
             ):
                 with self.subTest(event=event):
                     event_path.write_text(json.dumps(payload), encoding="utf-8")
+
                     with patch.dict(os.environ, GITHUB_EVENT_PATH=str(event_path)):
                         with patch.object(subprocess, "run", return_value=diff) as git:
                             self.assertEqual(scope.changed_paths(event), paths)
@@ -80,6 +82,7 @@ class ScopeTest(unittest.TestCase):
         for code, paths in ((0, b""), (1, b"README.md\0")):
             with self.subTest(code=code, paths=paths):
                 diff = subprocess.CompletedProcess([], code, paths)
+
                 with patch.object(subprocess, "run", return_value=diff):
                     outputs = scope.classify(scope.changed_paths("pull_request"))
 
@@ -87,6 +90,7 @@ class ScopeTest(unittest.TestCase):
 
         with TemporaryDirectory() as directory:
             event_path = Path(directory) / "event.json"
+
             for event, payload in (
                 ("push", {"before": "0" * 40}),
                 ("push", {"before": "HEAD"}),
@@ -96,6 +100,7 @@ class ScopeTest(unittest.TestCase):
             ):
                 with self.subTest(event=event, payload=payload):
                     event_path.write_text(json.dumps(payload), encoding="utf-8")
+
                     with patch.dict(os.environ, GITHUB_EVENT_PATH=str(event_path)):
                         outputs = scope.classify(scope.changed_paths(event))
 
@@ -192,6 +197,7 @@ class ScopeTest(unittest.TestCase):
         for failed in ("extended", "rigorous"):
             with self.subTest(failed=failed):
                 broken = {**statuses, failed: "failure"}
+
                 for event in ("pull_request", "push", "merge_group"):
                     gate = self.run_required(event, outputs, broken)
                     self.assertEqual(gate.returncode, 0, gate.stderr)

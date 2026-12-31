@@ -1,5 +1,6 @@
 # Copyright (c) CCMath contributors
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 """Numeric operands in trusted Lean and Gappa source templates."""
 
 import re
@@ -49,11 +50,13 @@ def _tokens(source, language):
 
 def _choices(spec):
     result = {}
+
     for name, values in spec.items():
         if isinstance(values, str):
             raise TypeError(f"expected a collection of choices for {name!r}")
 
         allowed = frozenset(values)
+
         if not allowed or any(
             value != "" and not re.fullmatch(r"[A-Za-z][A-Za-z_0-9]*", value)
             for value in allowed
@@ -71,6 +74,7 @@ def _slots(source, language):
         *_tokens(source, language),
         ("sep", len(source), len(source)),
     ]
+
     for i, (kind, start, end) in enumerate(tokens):
         if kind != "slot":
             continue
@@ -81,6 +85,7 @@ def _slots(source, language):
         ):
             line = source.count("\n", 0, start) + 1
             column = start - source.rfind("\n", 0, start)
+
             raise ValueError(
                 f"{line}:{column}: {source[start:end]} must be a whole operand"
             )
@@ -101,6 +106,7 @@ class NativeTemplate:
             raise ValueError("unknown binding: " + ", ".join(sorted(extra)))
 
         values = {}
+
         for name, value in bindings.items():
             if name in self.choices:
                 if value not in self.choices[name]:
@@ -129,11 +135,13 @@ def compile_template(source, language, *, choices=None):
         raise ValueError(f"unknown proof language: {language!r}")
 
     choices = _choices(choices or {})
+
     if choices and language != "gappa":
         raise ValueError("identifier choices require a Gappa template")
 
     parts, names = [], []
     last = 0
+
     if SLOT.search(source):
         for start, end, name in _slots(source, language):
             if "" in choices.get(name, ()) and not source.startswith("(", end):
@@ -147,4 +155,5 @@ def compile_template(source, language, *, choices=None):
         raise ValueError("unused choice declarations: " + ", ".join(sorted(unused)))
 
     parts.append(source[last:])
+
     return NativeTemplate(language, tuple(parts), tuple(names), choices)

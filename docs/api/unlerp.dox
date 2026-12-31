@@ -9,6 +9,12 @@
 
 /**
  * \fn T ccm::ext::unlerp(T start, T end, T value)
+ * \tparam T Floating-point type of the arguments and result.
+ * \param start First endpoint.
+ * \param end Second endpoint.
+ * \param value Value to locate.
+ * \return The unclamped parameter or zero for an interval of zero length.
+ *
  * \anchor ccm_ext_unlerp_details
  * \par Endpoints and extrapolation
  * The first endpoint corresponds to zero and the second to one. Reversing the endpoints reverses this mapping. Values outside the interval give parameters below zero or above one. Use ccm::ext::normalize to clamp the parameter.
@@ -29,6 +35,12 @@
 
 /**
  * \fn T ccm::ext::unsafe::unlerp(T start, T end, T value)
+ * \tparam T Floating-point type of the arguments and result.
+ * \param start First endpoint.
+ * \param end Second endpoint.
+ * \param value Value to locate.
+ * \return The relative position of value without clamping.
+ *
  * Use distinct endpoints. A zero interval length can give infinity or NaN on IEEE systems.
  * \see \ref ccm_ext_unlerp_details "Endpoints and extrapolation".
  */

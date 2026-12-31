@@ -38,6 +38,7 @@ def declared_members(record):
             "The confirmatory family requires a nonempty list of member IDs")
     require(len(set(members)) == len(members), "Duplicate member in the declared confirmatory family")
     require(record.get("family_member") in members, "The current member is absent from the confirmatory family")
+
     return set(members)
 
 
@@ -46,8 +47,10 @@ def read_plan(directory):
     plan = json.loads(contents)
     require(plan["schema_version"] == 1, "Unsupported plan schema")
     require(plan["phase"] in ("pilot", "confirmatory"), "Unknown measurement phase")
+
     if plan["phase"] == "confirmatory":
         declared_members(plan)
+
     require(positive_integer(plan["blocks"]), "Invalid block count")
     require(plan["groups"], "No comparison groups in plan")
 
@@ -58,6 +61,7 @@ def read_plan(directory):
 
     groups = set()
     names = {}
+
     for group in plan["groups"]:
         group_id = group["id"]
         require(group_id and group_id not in groups, f"Duplicate or empty group {group_id!r}")
@@ -68,6 +72,7 @@ def read_plan(directory):
 
         labels = set()
         sizes = set()
+
         for case in group["cases"]:
             name, label = case["name"], case["implementation"]
             require(name and name not in names, f"Duplicate or empty case {name!r}")
@@ -79,6 +84,7 @@ def read_plan(directory):
 
         require(len(sizes) == 1, f"Missing cases or unequal batch sizes in {group_id}")
         pairs = set()
+
         for contrast in group["contrasts"]:
             first, second = contrast["candidate"], contrast["reference"]
             require(first != second and {first, second} <= labels,
@@ -143,6 +149,7 @@ def observations(directory, plan, plan_hash, names):
     hashes = {}
     require([entry["block_id"] for entry in plan["schedule"]] == blocks,
             "The schedule must contain every block in chronological order")
+
     for block, filename, entry in zip(blocks, expected, plan["schedule"]):
         order = entry["order"]
         require(len(order) == len(names) and set(order) == names.keys(),
@@ -161,6 +168,7 @@ def observations(directory, plan, plan_hash, names):
                 f"{filename} was collected with a debug or dry-run configuration")
 
         by_name = {}
+
         for row in record["benchmarks"]:
             if row["run_type"] == "aggregate":
                 continue
@@ -173,6 +181,7 @@ def observations(directory, plan, plan_hash, names):
 
         require(by_name.keys() == names.keys(), f"Missing cases in {filename}: {sorted(names.keys() - by_name.keys())}")
         require(list(by_name) == order, f"Observed case order differs from the frozen schedule in {filename}")
+
         for position, name in enumerate(order, 1):
             rows.append(by_name[name] | {"scheduled_position": position})
 
@@ -185,6 +194,7 @@ def bootstrap_weights(blocks, resamples, length, rng):
     indices = indices.reshape(resamples, -1)[:, :blocks]
     offsets = blocks * np.arange(resamples)[:, None]
     counts = np.bincount((indices + offsets).ravel(), minlength=resamples * blocks)
+
     return counts.reshape(resamples, blocks) / blocks
 
 
@@ -195,6 +205,7 @@ def interval(values):
 def serial_stats(values):
     split = len(values) // 2
     lag = None
+
     if len(values) >= 3 and np.ptp(values[:-1]) and np.ptp(values[1:]):
         lag = float(np.corrcoef(values[:-1], values[1:])[0, 1])
 
@@ -210,6 +221,7 @@ def summarize_group(group, rows, weights, phase, precision_target):
     cases = group["cases"]
     labels = [case["implementation"] for case in cases]
     by_case = {name: [] for name in labels}
+
     for row in rows:
         by_case[row["implementation"]].append((row["ns_per_result"], row["cpu_ns_per_result"]))
 
@@ -218,6 +230,7 @@ def summarize_group(group, rows, weights, phase, precision_target):
     boot = {k: w @ elapsed for k, w in weights.items()}
     cpu_boot = weights[1] @ cpu if 1 in weights else None
     timings = []
+
     for n, case in enumerate(cases):
         bounds = interval(boot[1][:, n]) if 1 in boot else None
         width = float(50 * (bounds[1] - bounds[0]) / means[n]) if bounds else None
@@ -231,6 +244,7 @@ def summarize_group(group, rows, weights, phase, precision_target):
         })
 
     contrasts = []
+
     for contrast in group["contrasts"]:
         a, b = labels.index(contrast["candidate"]), labels.index(contrast["reference"])
         differences = elapsed[:, a] - elapsed[:, b]
@@ -238,6 +252,7 @@ def summarize_group(group, rows, weights, phase, precision_target):
         ns = {k: interval(sample[:, a] - sample[:, b]) for k, sample in boot.items()}
         widths = {k: (bounds[1] - bounds[0]) / 2 for k, bounds in changes.items()}
         p, test_status = None, "pilot" if phase == "pilot" else "descriptive"
+
         if phase == "confirmatory" and contrast.get("test", True):
             test_status = "insufficient blocks"
 
@@ -291,14 +306,17 @@ def summarize(directory):
         "intervals": "Pointwise 95% percentile intervals. Moving blocks are circular and truncated to the planned block count.",
         "groups": groups,
     }
+
     if plan["phase"] == "confirmatory":
         summary.update(family_members=plan["family_members"], family_member=plan["family_member"])
+
     if "min_time_seconds" in plan:
         minimum = plan["min_time_seconds"]
         require(positive_number(minimum), "Invalid planned minimum timing interval")
         intervals = [row["measured_interval_seconds"] for row in rows]
         summary["calibration"] = {"planned_minimum_seconds": minimum, "shortest_measured_seconds": min(intervals),
                                   "observations_below_minimum": sum(value < minimum for value in intervals)}
+
     return summary, rows
 
 
@@ -307,6 +325,7 @@ def family_metadata(summaries):
     plans = [s["plan_sha256"] for s in summaries]
     require(len(set(plans)) == len(plans), "The same frozen plan appears twice in the Holm family")
     total = sum(c["test"] for s in summaries for g in s["groups"] for c in g["contrasts"])
+
     if summaries[0]["phase"] == "pilot":
         return {"planned_tests": total, "plan_sha256": plans}
 
@@ -316,6 +335,7 @@ def family_metadata(summaries):
     require(len(set(observed)) == len(observed), "Duplicate confirmatory family member supplied")
     require(set(observed) == members, "Supply exactly the members of the declared confirmatory family")
     by_member = dict(zip(observed, plans))
+
     return {"planned_tests": total, "members": sorted(members), "plan_sha256": [by_member[m] for m in sorted(members)]}
 
 
@@ -326,6 +346,7 @@ def validate_family(summaries):
 
 def correct_family(summaries):
     metadata = family_metadata(summaries)
+
     for summary in summaries:
         summary["family"] = metadata
 
@@ -334,6 +355,7 @@ def correct_family(summaries):
 
     family = [c for s in summaries for g in s["groups"] for c in g["contrasts"] if c["test"]]
     previous = 0.0
+
     for index, contrast in enumerate(sorted(family, key=lambda c: c["p_raw"] if c["p_raw"] is not None else 1)):
         if contrast["p_raw"] is None:
             continue
@@ -341,6 +363,7 @@ def correct_family(summaries):
         previous = min(1.0, max(previous, (len(family) - index) * contrast["p_raw"]))
         contrast["p_holm"] = previous
         bounds = [contrast["difference_ci_ns"], *contrast["moving_difference_ci_ns"].values()]
+
         if previous < 0.05 and all(bounds):
             if all(upper < 0 for _, upper in bounds):
                 contrast["direction"] = "lower"
@@ -360,9 +383,11 @@ def analyze(directories):
     require(len(set(d.resolve() for d in directories)) == len(directories), "Repeated campaign directory")
     campaigns = [summarize(d) for d in directories]
     correct_family([summary for summary, _ in campaigns])
+
     for directory, (summary, rows) in zip(directories, campaigns):
         output = directory / "analysis"
         output.mkdir(exist_ok=True)
+
         with io.StringIO(newline="") as stream:
             writer = csv.DictWriter(stream, fieldnames=rows[0].keys())
             writer.writeheader()
@@ -380,6 +405,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Analyze complete native benchmark blocks with paired pointwise intervals.")
     parser.add_argument("campaign", type=Path, nargs="+", help="Run directories in one prespecified Holm family")
     args = parser.parse_args()
+
     try:
         analyze(args.campaign)
     except (ValueError, OSError, KeyError, TypeError) as error:

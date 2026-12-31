@@ -2,18 +2,15 @@
 set -euo pipefail
 
 stage=$(mktemp -d "$RUNNER_TEMP/ccmath-xcode12.XXXXXX")
-release_url=https://swcdn.apple.com/content/downloads/46/21/001-89745-A_56FM390IW5/v1um2qppgfdnam2e9cdqcqu2r6k8aa3lis
 
 extract_package() {
-    local package=$1 digest=$2
-    curl --proto '=https' --proto-redir '=https' --fail --location --silent --show-error --retry 2 \
-        --output "$stage/$package.pkg" "$release_url/$package.pkg"
-    echo "$digest  $stage/$package.pkg" | shasum -a 256 --check
+    local package=$1
+    bash .github/ci/download.sh "$package" "$stage/$package.pkg"
     pkgutil --expand-full "$stage/$package.pkg" "$stage/$package"
 }
 
-extract_package CLTools_Executables 80de9cffd83943911dad7847487d2896e5f2f45d6f7344191734207a3a0e6b5b
-extract_package CLTools_macOSLMOS_SDK edb4c8c65491dfb49acff7dbd80ac6cbddccb4908567cd5ce9f9513e549be7fa
+extract_package CLTools_Executables
+extract_package CLTools_macOSLMOS_SDK
 
 tools=Payload/Library/Developer/CommandLineTools
 cxx="$stage/CLTools_Executables/$tools/usr/bin/clang++"

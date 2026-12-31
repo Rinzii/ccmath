@@ -10,6 +10,10 @@
 
 /**
  * \fn T ccm::tan(T num)
+ * \tparam T Floating-point type of the argument and result.
+ * \param num Angle in radians.
+ * \return The tangent of num, or NaN for an infinite angle.
+ *
  * \anchor ccm_tan_special_values
  * \par Special values
  * Both +0 and -0 retain their sign. Either infinity gives NaN. A quiet NaN gives NaN.
@@ -39,17 +43,27 @@
 
 /**
  * \fn double ccm::tan(Integer num)
+ * \tparam Integer Integral type of the argument.
+ * \param num Angle in radians.
+ * \return The tangent as a double.
+ *
  * An integer too large to represent exactly as a double can lose precision before evaluation.
  * \see \ref ccm_tan_special_values "Special values and errors".
  */
 
 /**
  * \fn float ccm::tanf(float num)
+ * \param num Angle in radians.
+ * \return The tangent as a float.
+ *
  * \see \ref ccm_tan_special_values "Special values and errors".
  */
 
 /**
  * \fn long double ccm::tanl(long double num)
+ * \param num Angle in radians.
+ * \return The tangent as a long double.
+ *
  * The generic implementation uses the full long double significand to reduce the angle. Near a pole, a small change in the angle can change the sign of the tangent.
  * \see \ref ccm_tan_special_values "Special values and errors".
  */

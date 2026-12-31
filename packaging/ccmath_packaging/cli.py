@@ -17,12 +17,14 @@ from .verify import verify, verify_bazel, verify_msbuild
 def generate_files(args: argparse.Namespace) -> None:
     systems = builds.SYSTEMS if args.all else args.systems or ["cmake"]
     version = library_version()
+
     if args.examples is not None:
         output = args.output_dir or ROOT / "out/examples"
         files = builds.example_files(version, systems, args.examples)
     else:
         output = args.output_dir or ROOT
         files = builds.combined_files(builds.build_files(version, systems, with_tests=args.output_dir is None))
+
         if args.output_dir is None:
             files[f"{HEADERS}/__internal/config/configuration.hpp"] = builds.render_template(
                 PACKAGING / "configuration.hpp.in", {}
@@ -58,6 +60,7 @@ def command_parser() -> argparse.ArgumentParser:
 
     generate = commands.add_parser("generate", help="Generate build files", description="Defaults to CMake.")
     generate.set_defaults(run=generate_files)
+
     for system in builds.SYSTEMS:
         generate.add_argument(
             f"--{system}", dest="systems", action="append_const", const=system, help=f"Generate {system} files"
@@ -97,6 +100,7 @@ def command_parser() -> argparse.ArgumentParser:
 def main() -> None:
     parser = command_parser()
     args = parser.parse_args()
+
     try:
         args.run(args)
     except subprocess.CalledProcessError as error:

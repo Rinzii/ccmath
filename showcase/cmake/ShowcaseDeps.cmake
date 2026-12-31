@@ -1,18 +1,18 @@
 include_guard(GLOBAL)
 
 include(FetchContent)
+include("${CMAKE_CURRENT_LIST_DIR}/../../tests/cmake/ArchiveOptions.cmake")
 
 function(ccmath_showcase_fetch_gcem)
     if (NOT CCMATH_SHOWCASE_ENABLE_GCEM OR TARGET showcase::gcem)
         return()
     endif ()
 
-    set(_CCMATH_GCEM_VERSION v1.18.0)
+    # Recompile the showcase when GCEM headers change.
+    ccmath_archive_options(gcem archive_options)
     FetchContent_Declare(
             gcem
-            GIT_REPOSITORY https://github.com/kthohr/gcem.git
-            GIT_TAG ${_CCMATH_GCEM_VERSION}
-            GIT_SHALLOW TRUE
+            ${archive_options}
             SOURCE_SUBDIR include
     )
     FetchContent_MakeAvailable(gcem)

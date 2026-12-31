@@ -12,6 +12,7 @@ class NativeTemplateTest(unittest.TestCase):
         template = compile_template(
             source, "gappa", choices={"mode": ("ne", "up"), "op": ("", "rnd")}
         )
+
         for op in ("", "rnd"):
             self.assertEqual(
                 template.render({"mode": "ne", "op": op, "scale": "-3b-9"}),
@@ -20,6 +21,7 @@ class NativeTemplateTest(unittest.TestCase):
 
     def test_closed_choices(self):
         source = "@rnd = float<ieee_64,@mode@>;"
+
         for choices in (
             {"mode": ()},
             {"mode": ("ne", "x + 1")},
@@ -29,6 +31,7 @@ class NativeTemplateTest(unittest.TestCase):
                 compile_template(source, "gappa", choices=choices)
 
         template = compile_template(source, "gappa", choices={"mode": ("ne", "up")})
+
         with self.assertRaises(TypeError):
             compile_template(source, "gappa", choices={"mode": "ne"})
 
@@ -39,6 +42,7 @@ class NativeTemplateTest(unittest.TestCase):
     def test_unbound_and_unused(self):
         source = "{ @x@ in [@x@,@x@] } # @documentation@"
         template = compile_template(source, "gappa")
+
         for values in ({}, {"x": "1", "documentation": "10"}, {"x": "1 + 2"}):
             with self.subTest(values=values), self.assertRaises(ValueError):
                 template.render(values)
@@ -79,6 +83,7 @@ class NativeTemplateTest(unittest.TestCase):
                 self.assertEqual(
                     compile_template(source, lang).render({"n": "3"}), "size1e-3"
                 )
+
                 with self.assertRaisesRegex(ValueError, "whole operand"):
                     compile_template("1e-@n@", lang)
 

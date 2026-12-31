@@ -122,6 +122,7 @@ TEST(CcmathRoundingMode, SmallCorrectionsFollowActiveMode)
 
 	const ccm::test::ScopedFenvEnvironment environment;
 	ASSERT_TRUE(environment.active());
+
 	for (int mode : ccm::test::kCcmathRoundingModes)
 	{
 		SCOPED_TRACE(ccm::test::RoundingModeName(mode));

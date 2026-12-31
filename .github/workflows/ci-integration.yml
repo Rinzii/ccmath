@@ -103,9 +103,21 @@ jobs:
         with:
           version: "0.11.30"
 
+      - name: Match the symbol reader and dependency scanner to Clang
+        if: startsWith(matrix.compiler, 'clang')
+        run: |
+          version=${CXX##*-}
+          if ! command -v "llvm-nm-$version" || ! command -v "clang-scan-deps-$version"; then
+            bash .github/ci/install-apt.sh "llvm-$version" "clang-tools-$version"
+          fi
+          echo "NM=llvm-nm-$version" >> "$GITHUB_ENV"
+
+      - name: Check the public header ABI across builds
+        run: python3 tests/independence/abi.py
+
       - name: Check module exports against the public headers
         if: startsWith(matrix.compiler, 'clang')
-        run: python3 tools/generate_module.py --compiler "$CXX" --check
+        run: python3 tools/check_module.py --compiler "$CXX"
 
       - name: Test C++17 headers and C++20 imports from source and installed packages
         run: |

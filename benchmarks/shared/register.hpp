@@ -62,6 +62,7 @@ namespace ccm::bench
 				ternary_scalar<T>(state, fn);
 			}
 		};
+
 		register_range(name + "_scalar", workload);
 	}
 
@@ -85,6 +86,7 @@ namespace ccm::bench
 		{
 			measure_vector(state, fn, random_plane<T>(state.range(0), Index)...);
 		};
+
 		register_range(name + (std::is_integral_v<T> ? "_rand_int" : "_rand_double"), workload);
 	}
 
@@ -104,6 +106,7 @@ namespace ccm::bench
 		{
 			return 1;
 		}
+
 		benchmark::RunSpecifiedBenchmarks();
 		benchmark::Shutdown();
 		return 0;

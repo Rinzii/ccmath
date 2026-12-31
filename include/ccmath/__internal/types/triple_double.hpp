@@ -10,17 +10,21 @@
 
 #pragma once
 
+#include "../config/abi.hpp"
+
 /// \cond CCMATH_INTERNAL
-namespace ccm::_internal::types
-{
+CCM_BEGIN_INTERNAL_NAMESPACE
 
-	struct TripleDouble
+	namespace types
 	{
-		double lo{0.0};
-		double mid{0.0};
-		double hi{0.0};
-	};
+		struct TripleDouble
+		{
+			double lo{0.0};
+			double mid{0.0};
+			double hi{0.0};
+		};
+	} // namespace types
 
-} // namespace ccm::_internal::types
+CCM_END_INTERNAL_NAMESPACE
 
 /// \endcond

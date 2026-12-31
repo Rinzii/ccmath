@@ -16,13 +16,12 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/support/fp/range_result.hpp"
 #include "__cbrt/kernel.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup power
 	 * \{
@@ -34,7 +33,7 @@ namespace ccm
 	 * \param num Value whose cube root is requested.
 	 * \return The cube root of num with the sign of num.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	constexpr T cbrt(T num) noexcept
 	{
 		if (_internal::support::fp::needs_explicit_nan(num))
@@ -51,7 +50,7 @@ namespace ccm
 	 * \param num Integer radicand.
 	 * \return The real cube root of num as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr double cbrt(Integer num) noexcept
 	{
 		return ccm::cbrt(static_cast<double>(num));
@@ -81,4 +80,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

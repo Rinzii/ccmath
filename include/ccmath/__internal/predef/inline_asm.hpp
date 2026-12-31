@@ -16,8 +16,8 @@
 	#endif
 
 	#ifdef __SSE2__
-		#define CCM_ASM_FP_REGISTER "x"
+		#define CCM_ASM_FP_REGISTER(value) "+x"(value)
 	#elif defined(__aarch64__) && defined(__ARM_NEON)
-		#define CCM_ASM_FP_REGISTER "w"
+		#define CCM_ASM_FP_REGISTER(value) "+w"(value)
 	#endif
 #endif

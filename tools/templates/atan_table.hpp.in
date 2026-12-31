@@ -1,0 +1,27 @@
+$preamble
+
+#include "$config/abi.hpp"
+
+// Fit the local atan residual with Sollya fpminimax on each interval.
+// $command
+CCM_BEGIN_INTERNAL_NAMESPACE
+
+	namespace impl::atan_detail
+	{
+		struct Cell
+		{
+			double hi;
+			double lo;
+			double coeff[7];
+			double center;
+			double linear;
+		};
+
+		// clang-format off
+		alignas(64) inline constexpr Cell CELLS[] = {
+			$cells
+		};
+		// clang-format on
+	} // namespace impl::atan_detail
+
+CCM_END_INTERNAL_NAMESPACE

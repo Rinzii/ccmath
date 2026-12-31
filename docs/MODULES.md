@@ -30,5 +30,8 @@ int main()
 
 Use <code>ccmath.numbers</code> for mathematical constants, <code>ccmath.ext</code> for extensions or <code>ccmath.all</code> for all three.
 
+Modules have no [ABI stability guarantee](ABI.md). Rebuild them and their importers together.
+
 > [!NOTE]
-> With GCC 15 or 16, include any headers before importing modules to avoid redefinition errors.
+> With GCC 15 or 16, include standard library and extension headers before importing CCMath.
+> You can include [numbers.hpp](../include/ccmath/math/numbers.hpp) after <code>import ccmath</code>.

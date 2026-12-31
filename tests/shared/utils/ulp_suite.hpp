@@ -16,9 +16,7 @@
 
 #include <ccmath/__internal/predef/has_builtin.hpp>
 
-#include <array>
 #include <cmath>
-#include <cstddef>
 #include <cstdint> // IWYU pragma: keep
 #include <ios>
 #include <type_traits>
@@ -94,20 +92,10 @@ namespace ccm::test
 		ExpectSameFloatingAsStd(ccm_fn(x, y), std_fn(x, y), max_ulp);
 	}
 
-	template <typename T, typename CcmFn, typename StdFn, std::size_t N>
-	void ExpectUlpUnaryOver(const T (&inputs)[N], CcmFn ccm_fn, StdFn std_fn, std::int64_t max_ulp = kMaxAllowedUlp)
+	template <typename Inputs, typename CcmFn, typename StdFn>
+	void ExpectUlpUnaryOver(const Inputs & inputs, CcmFn ccm_fn, StdFn std_fn, std::int64_t max_ulp = kMaxAllowedUlp)
 	{
-		for (T input : inputs)
-		{
-			SCOPED_TRACE(input);
-			ExpectUlpUnaryVsStd(input, ccm_fn, std_fn, max_ulp);
-		}
-	}
-
-	template <typename T, typename CcmFn, typename StdFn, std::size_t N>
-	void ExpectUlpUnaryOver(const std::array<T, N> & inputs, CcmFn ccm_fn, StdFn std_fn, std::int64_t max_ulp = kMaxAllowedUlp)
-	{
-		for (T input : inputs)
+		for (const auto input : inputs)
 		{
 			SCOPED_TRACE(input);
 			ExpectUlpUnaryVsStd(input, ccm_fn, std_fn, max_ulp);

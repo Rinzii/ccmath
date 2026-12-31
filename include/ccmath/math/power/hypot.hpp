@@ -16,14 +16,13 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/predef/attributes/always_inline.hpp"
 #include "../../__internal/support/cmath_result.hpp"
 #include "__hypot/kernel.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup power
 	 * \{
@@ -36,7 +35,7 @@ namespace ccm
 	 * \param y Second coordinate.
 	 * \return The square root of the sum of the squared coordinates.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	CCM_ALWAYS_INLINE constexpr T hypot(T x, T y) noexcept
 	{
 		return _internal::impl::length(x, y);
@@ -50,8 +49,8 @@ namespace ccm
 	 * \param y Second coordinate.
 	 * \return The length in the common floating-point type.
 	 */
-	template <typename Arithmetic1, typename Arithmetic2>
-	constexpr auto hypot(Arithmetic1 x, Arithmetic2 y) noexcept -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>
+	template <typename Arithmetic1, typename Arithmetic2, typename = _internal::support::enable_if_mixed_arithmetic_t<Arithmetic1, Arithmetic2>>
+	constexpr auto hypot(Arithmetic1 x, Arithmetic2 y) noexcept
 	{
 		using shared_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
 		return ccm::hypot(_internal::support::cmath_promote<shared_type>(x), _internal::support::cmath_promote<shared_type>(y));
@@ -103,8 +102,11 @@ namespace ccm
 	 * \param z Third coordinate.
 	 * \return The length in the common floating-point type.
 	 */
-	template <typename Arithmetic1, typename Arithmetic2, typename Arithmetic3>
-	constexpr auto hypot(Arithmetic1 x, Arithmetic2 y, Arithmetic3 z) noexcept -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2, Arithmetic3>
+	template <typename Arithmetic1,
+			  typename Arithmetic2,
+			  typename Arithmetic3,
+			  typename = _internal::support::enable_if_arithmetic_t<Arithmetic1, Arithmetic2, Arithmetic3>>
+	constexpr auto hypot(Arithmetic1 x, Arithmetic2 y, Arithmetic3 z) noexcept
 	{
 		using shared_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2, Arithmetic3>;
 		return ccm::hypot(_internal::support::cmath_promote<shared_type>(x),
@@ -138,4 +140,12 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+#ifndef CCM_DOXYGEN
+	template <typename T, typename U, _internal::support::enable_if_same_floating_t<T, U> = true>
+	constexpr T hypot(T x, T y) noexcept
+	{
+		return ccm::hypot<T>(x, y);
+	}
+#endif
+
+CCM_END_NAMESPACE

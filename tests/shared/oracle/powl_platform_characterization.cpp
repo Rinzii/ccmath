@@ -48,6 +48,7 @@ namespace
 			report.mpfr_oracle_supported = false;
 			report.mpfr_skip_reason		 = "Unrecognized long double format";
 			return;
+
 			// ReSharper enable CppDFAUnreachableCode
 		}
 
@@ -103,9 +104,11 @@ namespace
 		out << "  \"digits\": " << report.digits << ",\n";
 		out << "  \"max_exponent\": " << report.max_exponent << ",\n";
 		out << "  \"classification\": \"" << report.classification_name << "\",\n";
+
 		// ReSharper disable once CppDFAConstantConditions
 		out << "  \"fallback_enabled\": " << (report.fallback_enabled ? "true" : "false") << ",\n";
 		out << "  \"powl_path\": \"" << report.powl_path << "\",\n";
+
 		// ReSharper disable once CppDFAConstantConditions
 		out << "  \"mpfr_oracle_supported\": " << (report.mpfr_oracle_supported ? "true" : "false") << ",\n";
 		out << "  \"mpfr_skip_reason\": \"" << ccm::test::oracle::json_escape(report.mpfr_skip_reason) << "\",\n";
@@ -139,18 +142,22 @@ int main(int argc, char ** argv)
 	std::cout << "  sizeof(long double)=" << report.sizeof_long_double << " digits=" << report.digits << " max_exponent=" << report.max_exponent << '\n';
 	std::cout << "  classification=" << report.classification_name << " fallback_enabled=" << (report.fallback_enabled ? "yes" : "no")
 			  << " powl_path=" << report.powl_path << '\n';
+
 	// ReSharper disable once CppDFAConstantConditions
 	std::cout << "  mpfr_oracle_supported=" << (report.mpfr_oracle_supported ? "yes" : "no");
 	if (!report.mpfr_skip_reason.empty())
 	{
 		std::cout << " reason=" << report.mpfr_skip_reason;
 	}
+
 	std::cout << '\n';
+
 	// ReSharper disable once CppDFAConstantConditions
 	if (report.mpfr_oracle_supported)
 	{
 		std::cout << "  oracle_case_count=" << report.oracle_case_count << " oracle_max_ulp=" << report.oracle_max_ulp << '\n';
 	}
+
 	std::cout << "  json=" << json_output << '\n';
 
 	// ReSharper disable once CppDFAConstantConditions

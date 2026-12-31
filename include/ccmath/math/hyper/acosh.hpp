@@ -16,17 +16,16 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/limits.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/support/fp/range_result.hpp"
 #include "../expo/log.hpp"
 #include "../expo/log1p.hpp"
 #include "../numbers.hpp"
 #include "../power/sqrt.hpp"
 
-#include <limits>
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup hyper
 	 * \{
@@ -38,25 +37,28 @@ namespace ccm
 	 * \param x A number greater than or equal to 1.
 	 * \return The nonnegative inverse hyperbolic cosine, or NaN below 1.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	constexpr T acosh(T x) noexcept
 	{
-		using Wide = std::common_type_t<T, double>;
+		using Wide = _internal::cpp::common_type_t<T, double>;
 		const _internal::support::fp::FPBits<T> bits(x);
 		if (bits.is_nan())
 		{
 			return _internal::support::fp::nan_from_inputs(x);
 		}
+
 		if (x < T(1))
 		{
-			return _internal::support::fp::domain_error(-std::numeric_limits<T>::quiet_NaN());
+			return _internal::support::fp::domain_error(-_internal::cpp::numeric_limits<T>::quiet_NaN());
 		}
+
 		if (bits.is_inf() || x == T(1))
 		{
 			return bits.is_inf() ? x : T(0);
 		}
+
 		const Wide a = x;
-		if (bits.get_exponent() > std::numeric_limits<T>::digits / 2)
+		if (bits.get_exponent() > _internal::cpp::numeric_limits<T>::digits / 2)
 		{
 			return static_cast<T>(ccm::log(a) + numbers::ln2_v<Wide>);
 		}
@@ -71,7 +73,7 @@ namespace ccm
 	 * \param x A number greater than or equal to 1.
 	 * \return The nonnegative inverse hyperbolic cosine, or NaN below 1.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr double acosh(Integer x) noexcept
 	{
 		return ccm::acosh(static_cast<double>(x));
@@ -100,4 +102,4 @@ namespace ccm
 	/**
 	 * \}
 	 */
-} // namespace ccm
+CCM_END_NAMESPACE

@@ -96,6 +96,7 @@ TEST(CcmathBasicTests, RemainderExactMultipleWithSubnormalDivisor)
 		{
 			const volatile double x = 0x1.f00dfffff003dp-912;
 			const volatile double y = 0x0.000000000018p-1022;
+
 			for (const double dividend : {x, -x})
 			{
 				int quotient		= 0;
@@ -155,7 +156,7 @@ TEST(CcmathBasicTests, RemainderQuotientParity)
 			check(odd, divisor, -half, 6);
 			check(odd + step, divisor, step - half, 6);
 			check(even - half, divisor, 0.0, 4);
-			check(0x1.00000006bp23, 0x0.0f3p0, 0x0.0798p0, 4);
+			check(0x1.00000006bp23, 0x0.0f3p0, 0x0.0798p0, 4); // Even tie with a normal divisor.
 
 			constexpr double unit = std::numeric_limits<double>::denorm_min();
 			check(2 * unit, 3 * unit, -unit, 1);
@@ -211,6 +212,7 @@ TEST(CcmathBasicTests, Remainder)
 		{1.0, 1.0},	 {1.0, 0.0},  {0.0, 1.0}, {0.0, 0.0}, {-1.0, 1.0}, {1.0, -1.0},	 {-1.0, -1.0},	{-1.0, 0.0},	{5.0, 3.0},	 {7.5, 2.0},   {-5.0, 3.0},
 		{5.0, -3.0}, {-7.5, 2.0}, {9.0, 4.0}, {2.0, 1.0}, {3.0, 2.0},  {10.5, 3.25}, {-10.5, 3.25}, {123.456, 7.0}, {0.1, 0.03}, {-0.1, 0.03},
 	};
+
 	for (const auto & c : doubles)
 	{
 		ccm::test::ExpectBinaryMatchesStd(c[0], c[1], ccm::remainder<double>, static_cast<double_fn>(std::remainder));
@@ -229,6 +231,7 @@ TEST(CcmathBasicTests, Remainder)
 		{123.456F, 7.0F},
 		{0.1F, 0.03F},
 	};
+
 	for (const auto & c : floats)
 	{
 		ccm::test::ExpectBinaryMatchesStd(c[0], c[1], ccm::remainder<float>, static_cast<float_fn>(std::remainder));

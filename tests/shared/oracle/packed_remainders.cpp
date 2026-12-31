@@ -9,11 +9,17 @@ namespace independent
 	void packed_remainders(int op, T * dst, const T * x, const T * y, int * quot, std::size_t n)
 	{
 		if (op == 0)
+		{
 			ccm::ext::batch::fmod(x, y, dst, n);
+		}
 		else if (op == 1)
+		{
 			ccm::ext::batch::remainder(x, y, dst, n);
+		}
 		else
+		{
 			ccm::ext::batch::remquo(x, y, dst, quot, n);
+		}
 	}
 
 	template void packed_remainders(int, float *, const float *, const float *, int *, std::size_t);

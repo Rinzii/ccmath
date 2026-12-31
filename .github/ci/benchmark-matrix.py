@@ -20,11 +20,13 @@ if __name__ == "__main__":
     target = args.target
 
     builds = []
+
     if target == "all":
         builds.extend(dict(name=name, runner=runner, compiler=compiler, parts=parts) for name, runner, compiler, parts in UNIX)
 
     for arch, runner in MSVC.items():
         name = f"windows-{arch}-msvc"
+
         if target in ("all", "windows-msvc", name):
             parts = 12 if target == "all" else 40 if target == "windows-msvc" else 80
             builds.append(dict(name=name, runner=runner, arch=arch, parts=parts))

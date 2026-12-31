@@ -40,6 +40,8 @@
  */
 #define CCMATH_VERSION_PATCH 0
 
+#define CCMATH_ABI_VERSION 1
+
 /**
  * \brief Packs a version into an integer for comparison.
  * \param MAJOR Major version number.

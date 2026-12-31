@@ -16,13 +16,12 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/math/trig/atan_impl.hpp"
 #include "../../__internal/predef/attributes/always_inline.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup trig
 	 * \{
@@ -34,7 +33,7 @@ namespace ccm
 	 * \param num Tangent of the angle.
 	 * \return An angle in [-π/2, π/2] radians.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
 	CCM_ALWAYS_INLINE constexpr T atan(T num)
 	{
 		return _internal::impl::atan_impl(num);
@@ -46,7 +45,7 @@ namespace ccm
 	 * \param num Tangent of the angle.
 	 * \return The principal angle in radians as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr double atan(Integer num)
 	{
 		return ccm::atan<double>(static_cast<double>(num));
@@ -76,4 +75,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

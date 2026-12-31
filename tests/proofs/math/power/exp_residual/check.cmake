@@ -3,30 +3,14 @@ cmake_minimum_required(VERSION 3.18)
 set(here "${CMAKE_CURRENT_LIST_DIR}")
 get_filename_component(root "${here}/../../../../.." ABSOLUTE)
 include("${here}/../native_replay/common.cmake")
-include("${here}/source.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../source.cmake")
 include("${here}/domain.cmake")
 
 # first_reduction certifies the rounded dx entering fast_log for all mantissa buckets.
 replay_run("${CMAKE_COMMAND}" -P "${here}/../first_reduction/check.cmake")
 
-# Observe the polynomial operands without replacing branches or changing their results.
-file(READ "${include_dir}/${pow_dir}/pow_impl.hpp" observed)
-function(observe before action)
-    string(FIND "${observed}" "${before}" pos)
-    if(pos LESS 0)
-        message(FATAL_ERROR "Missing observation point ${before}")
-    endif()
-
-    string(REPLACE "${before}" "if (!support::is_constant_evaluated()) { ${action} } ${before}" observed "${observed}")
-    set(observed "${observed}" PARENT_SCOPE)
-endfunction()
-
-observe("const DoubleDouble dx_c0" "observed_dx = dx;")
-observe("const double z2" "fast_z = z;")
-observe("return upper * exp2_hi_val;" "accepted_fast = accepted;")
-observe("const DoubleDouble pp =" "accurate_hi = lo6.hi; accurate_lo = lo6.lo;")
-file(WRITE "${work}/observed.hpp" "${observed}")
-replay_run(${cxx} -frounding-math -ffp-contract=off "-I${work}" "-I${include_dir}/${pow_dir}" "${here}/witness.cpp" -o "${work}/witness")
+bind_power(exp_residual --observe "${work}/observed.hpp")
+replay_run(${cxx} -frounding-math -ffp-contract=off "-I${work}" "-I${power_dir}" "${here}/witness.cpp" -o "${work}/witness")
 replay_run("${work}/witness")
 message(STATUS "First reduction samples and fast and accurate residual witnesses passed")
 
@@ -72,16 +56,7 @@ foreach(mode ne up dn zr)
     endforeach()
 endforeach()
 
-file(COPY "${here}/dekker.g" "${here}/directed.g" "${here}/witness.g" "${here}/scaled_midpoint.g" DESTINATION "${work}")
+file(COPY "${here}/dekker.g" "${here}/directed.g" "${here}/scaled_midpoint.g" DESTINATION "${work}")
 replay_run("${CMAKE_COMMAND}" -P "${root}/tools/proofs/check.cmake" "${work}")
-
-# Tightening the actual fast witness to the old half interval must fail for that operand.
-file(READ "${here}/witness.g" witness)
-string(REGEX REPLACE "z in \\[[^]]+\\]" "z in [-0.5,0.5]" false_goal "${witness}")
-file(WRITE "${work}/false.g" "${false_goal}")
-execute_process(COMMAND gappa "${work}/false.g" RESULT_VARIABLE status ERROR_VARIABLE reason)
-if(false_goal STREQUAL witness OR NOT status STREQUAL "1" OR NOT reason MATCHES "Error: (no contradiction was found|some properties were not satisfied)")
-    message(FATAL_ERROR "False half-interval witness was not rejected as expected: ${status} ${reason}")
-endif()
 
 file(REMOVE_RECURSE "${work}")

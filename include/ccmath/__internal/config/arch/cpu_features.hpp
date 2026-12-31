@@ -11,11 +11,10 @@
 #pragma once
 
 #include "../../support/is_constant_evaluated.hpp"
+#include "../abi.hpp"
 #include "check_scalar_support.hpp"
-#include "targets/x86.hpp"
 
-#if defined(CCM_CONFIG_ENABLE_RUNTIME_CPU_DETECTION) && defined(CCMATH_HAS_SCALAR_SSE2) && defined(CCM_TARGET_ARCH_X86) &&                                     \
-	(defined(_MSC_VER) || defined(__GNUC__) || defined(__clang__))
+#if defined(CCM_CONFIG_ENABLE_RUNTIME_CPU_DETECTION) && defined(CCMATH_HAS_SCALAR_SSE2) && (defined(_MSC_VER) || defined(__GNUC__) || defined(__clang__))
 	#define CCMATH_RUNTIME_X86 1
 	#include "../../predef/attributes/never_inline.hpp"
 	#if defined(_MSC_VER)
@@ -49,8 +48,7 @@ extern "C" __declspec(dllimport) int __stdcall IsProcessorFeaturePresent(unsigne
 
 #if defined(CCMATH_RUNTIME_X86) || defined(CCMATH_RUNTIME_ARM64)
 /// \cond CCMATH_INTERNAL
-namespace ccm::_internal
-{
+CCM_BEGIN_INTERNAL_NAMESPACE
 	#ifdef CCMATH_RUNTIME_X86
 	struct CpuFeatures
 	{
@@ -156,22 +154,26 @@ namespace ccm::_internal
 		static const CpuFeatures features = cpu_detail::detect();
 		return features;
 	}
-} // namespace ccm::_internal
+CCM_END_INTERNAL_NAMESPACE
 
 /// \endcond
 #endif
 
-namespace ccm::_internal::rt
-{
-	[[nodiscard]] constexpr bool use_native_math() noexcept
+CCM_BEGIN_INTERNAL_NAMESPACE
+
+	namespace rt
 	{
+		[[nodiscard]] constexpr bool use_native_math() noexcept
+		{
 #ifdef CCMATH_RUNTIME_ARM64
-		return !support::is_constant_evaluated() && cpu_features().neon;
+			return !support::is_constant_evaluated() && cpu_features().neon;
 #else
-		return !support::is_constant_evaluated();
+			return !support::is_constant_evaluated();
 #endif
-	}
-} // namespace ccm::_internal::rt
+		}
+	} // namespace rt
+
+CCM_END_INTERNAL_NAMESPACE
 
 // Limit optional x86 instructions to the functions selected at runtime.
 #if defined(CCMATH_RUNTIME_X86) && (defined(__GNUC__) || defined(__clang__))

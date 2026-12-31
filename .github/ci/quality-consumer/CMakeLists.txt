@@ -34,8 +34,11 @@ if (CCMATH_TEST_MODULE)
 
     target_compile_definitions(consumer PRIVATE CCMATH_TEST_CXX17)
 
-    add_executable(module-consumer module.cpp module_header.cpp module_extensions.cpp)
-    target_link_libraries(module-consumer PRIVATE ccmath::module)
+    add_library(module-header OBJECT module_header.cpp)
+    target_link_libraries(module-header PRIVATE ccmath::ccmath)
+
+    add_executable(module-consumer module.cpp module_extensions.cpp module_numbers.cpp)
+    target_link_libraries(module-consumer PRIVATE ccmath::module module-header)
     if (CCMATH_TEST_MODULE_OPTIONS)
         target_compile_definitions(module-consumer PRIVATE CCMATH_TEST_MODULE_OPTIONS)
     endif ()

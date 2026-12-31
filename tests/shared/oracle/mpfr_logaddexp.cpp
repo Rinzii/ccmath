@@ -36,6 +36,7 @@ namespace
 
 		evaluate(bounds.in[2], MPFR_RNDD);
 		evaluate(bounds.out, MPFR_RNDU);
+
 		for (const int mode : ccm::test::kCcmathRoundingModes)
 		{
 			SCOPED_TRACE(::testing::Message() << std::hexfloat << x << ", " << y << ", " << ccm::test::RoundingModeName(mode));
@@ -77,11 +78,13 @@ namespace
 
 		constexpr int precision = std::numeric_limits<T>::digits;
 		constexpr int exponent	= 11 - precision;
+
 		for (unsigned half_steps = 1; half_steps < 128; half_steps += 2)
 		{
 			mpfr_set_ui_2exp(gap, half_steps, exponent - precision, MPFR_RNDN);
 			mpfr_expm1(gap, gap, MPFR_RNDN);
 			mpfr_log(gap, gap, MPFR_RNDN);
+
 			for (const double anchor : {-1.5, 1.5})
 			{
 				mpfr_add_d(partner, gap, std::ldexp(anchor, exponent), MPFR_RNDN);
@@ -118,6 +121,7 @@ namespace
 		constexpr T normal	= std::numeric_limits<T>::min();
 		constexpr T tiny	= std::numeric_limits<T>::denorm_min();
 		const T binade		= std::ldexp(T{1}, std::numeric_limits<T>::digits);
+
 		for (const T hi : {maximum, -maximum, binade, -binade, T{1}, T{-1}, normal, -normal, tiny, -tiny, T{0}})
 		{
 			check_logaddexp(hi, hi);
@@ -129,6 +133,7 @@ namespace
 		const T minus_ln2  = -std::log(T{2});
 		const T spacing	   = std::nextafter(minus_ln2, T{0}) - minus_ln2;
 		constexpr T cutoff = static_cast<T>(std::numeric_limits<T>::digits + 3 - std::numeric_limits<T>::min_exponent) * T{0x1.64p-1};
+
 		for (const T boundary : {-cutoff, T{-512}, T{64} * minus_ln2, minus_ln2, T{-0x1p-64}})
 		{
 			check_logaddexp(T{0}, std::nextafter(boundary, -maximum));
@@ -147,6 +152,7 @@ namespace
 		std::mt19937_64 engine(20261221);
 		std::uniform_real_distribution<T> central(-8, 8);
 		std::uniform_real_distribution<T> tail(std::log(tiny) - 4, 0);
+
 		for (int i = 0; i < 1024; ++i)
 		{
 			const T a = central(engine);

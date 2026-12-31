@@ -6,6 +6,7 @@
 # See LICENSE for more information.
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 """Update docs/ULP_STATUS.md with the measured MPFR results."""
 import argparse
 import json
@@ -32,8 +33,10 @@ CLASS_LABEL = {
 def load_summary(logs_dir, glob_pattern, fn_id, fp_type):
     name = glob_pattern.format(id=fn_id, type=fp_type)
     path = os.path.join(logs_dir, name)
+
     if not os.path.isfile(path):
         return None
+
     with open(path, encoding="utf-8") as handle:
         return json.load(handle)
 
@@ -44,12 +47,14 @@ def format_ulp(value):
     # outliers compactly so the tables stay readable.
     if value >= 1000000:
         return "{:.1e}".format(value)
+
     return str(value)
 
 
 def format_avg(value):
     if value == 0:
         return "0"
+
     return "{:.3g}".format(value)
 
 
@@ -64,23 +69,32 @@ TYPES = [
 
 def kernel_for_type(fn, cpp):
     symbol = fn.get("symbol", "")
+
     if not symbol:
         return ""
+
     if symbol.endswith("_float_impl"):
         if cpp == "long double":
             return fn["long_double_symbol"]
+
         base = symbol[: -len("_float_impl")]
+
         return symbol if cpp == "float" else base + "_double_impl"
+
     return "{}<{}>".format(symbol, cpp)
 
 
 def measured_cells(fn, summary_type, logs_dir, glob_pattern):
     fn_id = fn.get("id")
+
     if summary_type is None or not fn_id:
         return ("pending", "pending")
+
     summary = load_summary(logs_dir, glob_pattern, fn_id, summary_type)
+
     if summary is None:
         return ("pending", "pending")
+
     return (format_ulp(summary.get("max_observed_ulp", 0)), format_avg(summary.get("average_ulp", 0.0)))
 
 
@@ -92,17 +106,21 @@ def build_row(fn, logs_dir, glob_pattern):
 
     if klass == "exact":
         return [name, label, "0", "0", note]
+
     if klass == "not_rounding":
         return [name, label, "n/a", "n/a", note]
+
     if klass == "not_implemented":
         return [name, label, "not impl", "not impl", note]
 
     fn_id = fn.get("id")
     summary = load_summary(logs_dir, glob_pattern, fn_id, "float") if fn_id else None
+
     if summary is None:
         # fma is correctly rounded by its own campaign even without a unary summary.
         if klass == "correctly_rounded" and fn_id is None:
             return [name, label, "0", "0", note]
+
         return [name, label, "pending", "pending", note]
 
     return [name, label, format_ulp(summary.get("max_observed_ulp", 0)), format_avg(summary.get("average_ulp", 0.0)),
@@ -113,6 +131,7 @@ def build_by_type_rows(family, logs_dir, glob_pattern):
     # Accuracy-bearing families break each function into its float, double, and long double variant
     # rows (expf, exp, expl), each with its own measured numbers and the exact kernel that runs.
     rows = [["Variant", "Class", "Max ULP", "Avg ULP", "Tested kernel", "Notes"]]
+
     for fn in family["functions"]:
         name = fn["name"]
         label = CLASS_LABEL.get(fn["class"], fn["class"])
@@ -138,12 +157,14 @@ def render_family(family, logs_dir, glob_pattern):
 
     widths = [max(map(len, column)) for column in zip(*rows)]
     lines = []
+
     for row in rows:
         cells = (cell.ljust(width) for cell, width in zip(row, widths))
         lines.append("| " + " | ".join(cells) + " |")
 
     separator = "|" + "|".join("-" * (width + 2) for width in widths) + "|"
     lines.insert(1, separator)
+
     return [f"### {family['name']}", "", *lines, ""]
 
 
@@ -151,18 +172,24 @@ def first_available_summary(registry, logs_dir, glob_pattern):
     for family in registry["families"]:
         for fn in family["functions"]:
             fn_id = fn.get("id")
+
             if not fn_id:
                 continue
+
             summary = load_summary(logs_dir, glob_pattern, fn_id, "float")
+
             if summary is not None:
                 return summary
+
     return None
 
 
 def render_provenance(registry, logs_dir, glob_pattern):
     summary = first_available_summary(registry, logs_dir, glob_pattern)
+
     if summary is None:
         return ["> No campaign summaries found yet. Run `tools/measure_ulp.sh` then `tools/ulp_status.py`.", ""]
+
     return [
         "> Each maximum covers the inputs scored by that MPFR campaign. The recorded corpus for {} ({}) "
         "was {}. That campaign ran on {} with {} at {}.".format(
@@ -175,8 +202,10 @@ def render_provenance(registry, logs_dir, glob_pattern):
 def generate_block(registry, logs_dir, glob_pattern):
     lines = []
     lines.extend(render_provenance(registry, logs_dir, glob_pattern))
+
     for family in registry["families"]:
         lines.extend(render_family(family, logs_dir, glob_pattern))
+
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -190,6 +219,7 @@ def main():
 
     with open(args.registry, encoding="utf-8") as handle:
         registry = json.load(handle)
+
     glob_pattern = registry.get("summary_glob", "mpfr-unary-{id}-{type}-summary.json")
 
     block = generate_block(registry, args.logs, glob_pattern)
@@ -199,6 +229,7 @@ def main():
 
     if BEGIN_MARKER not in doc or END_MARKER not in doc:
         sys.stderr.write("error: doc is missing the generated markers\n")
+
         return 2
 
     head, rest = doc.split(BEGIN_MARKER, 1)
@@ -208,13 +239,17 @@ def main():
     if args.check:
         if new_doc != doc:
             sys.stderr.write("error: docs/ULP_STATUS.md is stale, run tools/ulp_status.py\n")
+
             return 1
+
         return 0
 
     if new_doc != doc:
         with open(args.doc, "w", encoding="utf-8") as handle:
             handle.write(new_doc)
+
         sys.stderr.write("updated {}\n".format(args.doc))
+
     return 0
 
 

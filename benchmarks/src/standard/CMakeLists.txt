@@ -21,6 +21,10 @@ if (MSVC AND (NOT CCM_BENCH_SUITE OR CCM_BENCHMARK_COMPARISONS))
 endif ()
 
 if (CCM_BENCH_SUITE)
+    if (NOT COMMAND ccmath_target_definitions)
+        include("${CCMATH_BENCH_ROOT}/../cmake/ccmath-arch.cmake")
+    endif ()
+
     if (CCMATH_ENABLE_DETERMINISTIC OR CCMATH_DISABLE_RUNTIME_SIMD)
         message(FATAL_ERROR "Use the default library configuration for the suite. Each target selects its own mode.")
     endif ()

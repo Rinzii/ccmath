@@ -14,51 +14,63 @@ from paired_profiles import encode_schedule, kernel_order, profile_names, regist
 
 def read_timings(path, manifest):
     operation = manifest["operation"]
+
     if sha256(path.read_bytes()).hexdigest() != manifest["timings_sha256"]:
         raise ValueError(f"The {operation} timings do not match the measurement manifest")
 
     vendor = manifest["vendor"]
+
     if (vendor != "none" or operation == "pow") and vendor != TARGETS[manifest["architecture"]][1]:
         raise ValueError(f"Incorrect vendor for {operation} on {manifest['architecture']}")
 
     kernels = kernel_order(vendor)
+
     if manifest.get("kernels") != list(kernels):
         raise ValueError(f"Expected paired kernels {kernels} for {operation}")
 
     libraries = {"ccmath": report_timing.GENERIC}
+
     for kernel in kernels[1:]:
         libraries[kernel] = report_timing.library_name(f"{vendor}_libm" if kernel == vendor else kernel)
 
     profiles = profile_names(operation, manifest["input_profile"])
+
     if list(profiles) != manifest["profiles"]:
         raise ValueError(f"Unexpected {operation} workload selection")
 
     with path.open(encoding="utf-8", newline="") as stream:
         rows = {}
+
         for row in csv.DictReader(stream):
             key = row["profile"], row["kernel"]
+
             if key in rows:
                 raise ValueError(f"Duplicate {operation} measurement for {key}")
 
             rows[key] = row
 
     expected = {(profile, kernel) for profile in profiles for kernel in libraries}
+
     if rows.keys() != expected:
         raise ValueError(f"Incomplete {operation} workload comparisons: missing {sorted(expected - rows.keys())}, "
                          f"unexpected {sorted(rows.keys() - expected)}")
 
     cases = {}
+
     for profile in profiles:
         baseline = float(rows[profile, "ccmath"]["median_ns"])
         variants = {}
+
         for kernel, library in libraries.items():
             row = rows[profile, kernel]
             low, value, high = (float(row[key]) for key in ("ci_low_ns", "median_ns", "ci_high_ns"))
+
             if not 0 < low <= value <= high < math.inf:
                 raise ValueError(f"Invalid {operation} timing interval for {profile} and {kernel}")
 
             change = float(row["ccmath_vs_kernel_time_pct"])
             bounds = float(row["ci_low_pct"]), float(row["ci_high_pct"])
+
             if not (-math.inf < bounds[0] <= bounds[1] < math.inf and
                     math.isclose(change, 100 * (baseline / value - 1), abs_tol=1e-9)):
                 raise ValueError(f"Invalid {operation} comparison for {profile} and {kernel}")
@@ -73,13 +85,16 @@ def read_timings(path, manifest):
 def load(directory):
     root = directory / "profiles"
     operations = selected_functions(directory / "registration.json")
+
     if not operations or sorted(path.name for path in root.iterdir() if path.is_dir()) != list(operations):
         raise ValueError("Paired workloads must match the registered generic functions")
 
     measurements = {}
+
     for operation, providers in operations.items():
         folder = root / operation
         manifest = json.loads((folder / "manifest.json").read_bytes())
+
         if manifest["operation"] != operation:
             raise ValueError(f"Expected {operation} measurements in {folder}")
 
@@ -92,10 +107,12 @@ def load(directory):
     first = next(iter(measurements.values()))
     fields = ("architecture", "platform", "compiler", "commit", "branch", "runUrl", "cpus", "binary_sha256", "owners",
               "input_profile", "blocks", "minimum_calls", "bootstrap_samples")
+
     if any(row[key] != first[key] for row in measurements.values() for key in fields):
         raise ValueError("Paired workload measurements belong to different campaigns")
 
     target = "AArch64" if first["architecture"] == "arm64" else "x64"
+
     return dict(first, source=f"Native Linux {target}", testbed="GitHub runner", directory=root, measurements=measurements)
 
 
@@ -108,11 +125,13 @@ def expected_corpora(operation, selection):
 @cache
 def expected_schedule(operation, selection, count):
     plan = schedule(operation, profile_names(operation, selection), count)
+
     return sha256(encode_schedule(plan).encode()).hexdigest()
 
 
 def check_complete(profiles):
     expected = set(function_inputs.WORKLOADS) | {"pow"}
+
     if profiles["measurements"].keys() != expected or profiles["input_profile"] != "all":
         raise ValueError("Expected all paired workloads for every generic function")
 
@@ -124,6 +143,7 @@ def check_complete(profiles):
             raise ValueError(f"Unexpected paired workload inputs for {operation} on {profiles['architecture']}")
 
         count = len(kernel_order(manifest["vendor"]))
+
         if manifest.get("schedule_sha256") != expected_schedule(operation, "all", count):
             raise ValueError(f"Unexpected paired workload schedule for {operation} on {profiles['architecture']}")
 
@@ -132,6 +152,7 @@ def check_campaign(profiles, campaign):
     native = "platform" in campaign
     architecture = "arm64" if native else "x64"
     compiler, _, version = campaign["compiler"].partition(" ")
+
     if campaign["kind"] == "compile":
         parts = version.split(".")
         matches = (compiler == "g++-13" and len(parts) == 3 and parts[0] == "13" and all(part.isdecimal() for part in parts)
@@ -156,11 +177,13 @@ def panels(operation):
                  ("Input order and fixed exponents", (*pow_inputs.CONTROLS.items(), *labels(pow_inputs.FIXED))))
         individual = (("Repository workloads", labels(pow_inputs.REPOSITORY)),
                       ("Hard inputs", (("difficult", "Hard mix"), *labels(pow_inputs.HARD_INPUTS))))
+
         return mixes, individual
 
     common, hard = function_inputs.WORKLOADS[operation]
     mixes = (("Input mixes and order", MIXES),)
     individual = (("Common inputs", common), ("Hard inputs", (("difficult", "Hard mix"), *hard)))
+
     return mixes, individual
 
 
@@ -176,10 +199,12 @@ def render(profiles, output):
 
     vendor = report_timing.library_name(TARGETS[profiles["architecture"]][1] + "_libm")
     missing = [op for op, row in profiles["measurements"].items() if row["vendor"] == "none"]
+
     if missing:
         notes.append(f"\nThis run did not include a double implementation from {vendor} for {', '.join(missing)}.")
 
     notes.append("\n### Input mixes\n")
+
     if profiles["input_profile"] != "hard":
         campaign = f"https://github.com/Rinzii/ccmath/blob/{source['commit']}/benchmarks/campaign"
 
@@ -198,6 +223,7 @@ def render(profiles, output):
 
     index = {}
     sections = ["## Detailed workloads"]
+
     for operation, manifest in profiles["measurements"].items():
         csv_path = profiles["directory"] / operation / "timings.csv"
         cases = read_timings(csv_path, manifest)
@@ -207,14 +233,18 @@ def render(profiles, output):
 
         sections.extend([f"### Detailed {operation} workloads",
                          f"[Source timings (CSV)](profiles/{operation}/timings.csv) | [Input mixes](#input-mixes)"])
+
         if operation != "pow" and manifest["input_profile"] == "all":
             sections.append(function_inputs.DESCRIPTIONS[operation])
 
         mixes, individual = panels(operation)
+
         for filename, title, groups in (("mixes", "Input mixes", mixes), ("diagnostics", "Individual workloads", individual)):
             chart = []
+
             for heading, workloads in groups:
                 comparisons = [(label, report_timing.GENERIC, cases[key]) for key, label in workloads if key in cases]
+
                 if comparisons:
                     chart.append((heading, comparisons))
 

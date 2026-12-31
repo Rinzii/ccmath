@@ -16,34 +16,37 @@
 
 #pragma once
 
+#include "../__internal/config/abi.hpp"
+#include "../__internal/cpp/type_traits.hpp"
 #include "../__internal/support/fp/range_result.hpp"
 #include "delta_angle.hpp"
 
-#include <type_traits>
+CCM_BEGIN_NAMESPACE
 
-namespace ccm::ext
-{
-	/**
-	 * \addtogroup ext
-	 * \{
-	 */
-
-	/**
-	 * \brief Interpolates between angles along the shortest arc.
-	 * \tparam T Floating-point type of the arguments and result.
-	 * \param start Starting angle in radians.
-	 * \param end Target angle in radians.
-	 * \param t Unclamped interpolation parameter.
-	 * \return The angle in radians relative to the same origin as start.
-	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	constexpr T lerp_angle(T start, T end, T t) noexcept
+	namespace ext
 	{
-		return _internal::support::fp::deterministic_result(start + (ext::delta_angle(start, end) * t), start, end, t);
-	}
+		/**
+		 * \addtogroup ext
+		 * \{
+		 */
 
-	/**
-	 * \}
-	 */
+		/**
+		 * \brief Interpolates between angles along the shortest arc.
+		 * \tparam T Floating-point type of the arguments and result.
+		 * \param start Starting angle in radians.
+		 * \param end Target angle in radians.
+		 * \param t Unclamped interpolation parameter.
+		 * \return The angle in radians relative to the same origin as start.
+		 */
+		template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
+		constexpr T lerp_angle(T start, T end, T t) noexcept
+		{
+			return _internal::support::fp::deterministic_result(start + (ext::delta_angle(start, end) * t), start, end, t);
+		}
 
-} // namespace ccm::ext
+		/**
+		 * \}
+		 */
+	} // namespace ext
+
+CCM_END_NAMESPACE

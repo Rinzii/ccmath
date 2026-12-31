@@ -16,14 +16,13 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/predef/attributes/always_inline.hpp"
 #include "../../__internal/support/cmath_result.hpp"
 #include "__fmod/fmod_impl.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup basic
 	 * \{
@@ -36,7 +35,7 @@ namespace ccm
 	 * \param y Divisor.
 	 * \return The signed remainder or NaN for an infinite dividend or zero divisor.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	CCM_ALWAYS_INLINE constexpr T remainder(T x, T y)
 	{
 		return _internal::impl::remainder_kernel<true>(x, y);
@@ -50,8 +49,8 @@ namespace ccm
 	 * \param y Divisor.
 	 * \return The remainder in the common floating-point type.
 	 */
-	template <typename T, typename U>
-	constexpr auto remainder(T x, U y) -> _internal::support::cmath_result_t<T, U>
+	template <typename T, typename U, typename = _internal::support::enable_if_mixed_arithmetic_t<T, U>>
+	constexpr auto remainder(T x, U y)
 	{
 		using shared_type = _internal::support::cmath_result_t<T, U>;
 		return ccm::remainder<shared_type>(_internal::support::cmath_promote<shared_type>(x), _internal::support::cmath_promote<shared_type>(y));
@@ -83,4 +82,12 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+#ifndef CCM_DOXYGEN
+	template <typename T, typename U, _internal::support::enable_if_same_floating_t<T, U> = true>
+	constexpr T remainder(T x, T y)
+	{
+		return ccm::remainder<T>(x, y);
+	}
+#endif
+
+CCM_END_NAMESPACE

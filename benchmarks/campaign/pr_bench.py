@@ -26,12 +26,14 @@ def math_symbols(names):
 def selection(root, sha, symbols, fallback):
     catalog = root / "benchmarks/src/standard/families"
     has_catalog = catalog.is_dir()
+
     if not has_catalog:
         catalog = fallback
 
     rows = {row["name"]: row for family in load_families(families_dir=catalog).values()
             for row in family if row["symbol"] in symbols}
     missing = symbols - {row["symbol"] for row in rows.values()}
+
     if missing and has_catalog:
         raise ValueError("Missing public benchmark descriptors for " + ", ".join(sorted(missing)))
 
@@ -43,16 +45,19 @@ def plan(main, pr):
     main, pr = main.resolve(), pr.resolve()
     base_sha, pr_sha = revision(main), revision(pr)
     base_names, pr_names = map(math_symbols, changed_functions(main, pr, base_sha, pr_sha))
+
     if not base_names and not pr_names:
         return {}
 
     fallback = pr / "benchmarks/src/standard/families"
+
     if not fallback.is_dir():
         fallback = STANDARD / "families"
 
     base, base_rows = selection(main, base_sha, base_names, fallback)
     candidate, pr_rows = selection(pr, pr_sha, pr_names, fallback)
     retired = [name for name in base["cases"] if name not in pr_rows and base_rows[name]["symbol"] in candidate["symbols"]]
+
     if retired:
         base["retired"] = retired
         base["cases"] = sorted(base_rows.keys() - set(retired))
@@ -74,14 +79,17 @@ def build(side, directory):
                     "-DCMAKE_BUILD_TYPE=Release", "-DCCM_PR_SOURCE_DIR=" + side["source"],
                     "-DCCM_PR_FAMILIES_DIR=" + side["families"], "-DCCM_PR_CASES=" + ";".join(side["cases"])], check=True)
     subprocess.run(["cmake", "--build", directory, "--target", "ccm_benchmark_standard", "--parallel", "4"], check=True)
+
     return directory / "ccm_benchmark_standard"
 
 
 def comparison_side(side):
     if revision(side["source"]) != side["revision"]:
         raise ValueError("Benchmark source revision changed after selection")
+
     symbols = set(side["symbols"] + side["unmeasured"])
     retained = math_symbols(symbols)
+
     if retained == symbols:
         return side
 
@@ -99,6 +107,7 @@ def compare(planned, directory, *, evidence=None, stabilize=False):
 
     base_binary = build(main, directory / "main")
     pr_binary = build(pr, directory / "pr")
+
     if base_binary or pr_binary:
         if stabilize:
             from stability import stable_host
@@ -108,8 +117,10 @@ def compare(planned, directory, *, evidence=None, stabilize=False):
             host = host_info(None)
 
         report = measure(base_binary, pr_binary, set(main["symbols"]), set(pr["symbols"]), evidence=evidence)
+
         if evidence is not None:
             builds = {}
+
             for side, binary, config in (("main", base_binary, main), ("pr", pr_binary, pr)):
                 if binary:
                     commands = json.loads((directory / side / "compile_commands.json").read_bytes())
@@ -124,8 +135,10 @@ def compare(planned, directory, *, evidence=None, stabilize=False):
         report += "".join(f"- {name}\n" for name in main["retired"])
 
     unmeasured = sorted(set(main["unmeasured"]) | set(pr["unmeasured"]))
+
     if unmeasured:
         report += "\nFunctions without workloads on revisions that predate the benchmark catalog\n\n"
+
         for symbol in unmeasured:
             sides = ", ".join(label for label, side in (("main", main), ("PR", pr)) if symbol in side["unmeasured"])
             report += f"- `{symbol}` ({sides})\n"
@@ -151,6 +164,7 @@ def main():
         print(json.dumps(plan(args.main_tree, args.pr_tree)))
     else:
         report = compare(json.loads(args.plan.read_text()), args.build_directory, evidence=args.evidence, stabilize=args.stabilize)
+
         with args.summary.open("a", encoding="utf-8") as summary:
             summary.write(report)
 

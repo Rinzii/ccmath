@@ -109,6 +109,7 @@ int main()
 	ExtendedOracle campaign;
 	campaign.scratch.ensure(Limits::digits);
 	std::mt19937_64 random{0xccee12U};
+
 	for (int exponent = bottom; exponent < Limits::max_exponent; ++exponent)
 	{
 		const long double fraction = std::ldexp(static_cast<long double>(random() >> 1), -63) + std::ldexp(static_cast<long double>(random()), -127);
@@ -134,10 +135,11 @@ int main()
 			campaign.binary("pow", x, power, gen::pow_gen(x, power), mpfr_pow);
 		}
 	};
-	tiny_power(0x3p-8200L, 2.0L);
-	tiny_power(-0x3p-5464L, 3.0L);
-	tiny_power(0x9p-10928L, 1.5L);
-	tiny_power(0x1p-16384L, 0x1.fff8p-1L);
+
+	tiny_power(0x3p-8200L, 2.0L);		   // Center gives 9 * 2^-16400.
+	tiny_power(-0x3p-5464L, 3.0L);		   // Center gives -27 * 2^-16392.
+	tiny_power(0x9p-10928L, 1.5L);		   // Center gives 27 * 2^-16392.
+	tiny_power(0x1p-16384L, 0x1.fff8p-1L); // Center gives 2^-16383.
 
 	for (long double edge : {0.0L, -0.0L, Limits::denorm_min(), Limits::min(), 1.0L, ccm::numbers::pi_v<long double> / 2, 0x1p1024L, 0x1p16000L, Limits::max()})
 	{

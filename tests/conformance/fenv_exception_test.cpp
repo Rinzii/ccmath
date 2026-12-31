@@ -55,6 +55,7 @@ namespace
 			EXPECT_EQ(flags, domain && raises ? FE_INVALID : 0);
 			EXPECT_EQ(error, domain && writes ? EDOM : EILSEQ);
 		};
+
 		check(T(0), ccm::ilogb_zero, true);
 		check(-T(0), ccm::ilogb_zero, true);
 		check(Limits::infinity(), ccm::ilogb_infinite, true);
@@ -161,6 +162,7 @@ TEST(CcmathFenvExceptionTests, DomainErrorsRaiseInvalidLikeStd)
 			consume(std::tgamma(runtime_value(-1.0)));
 		},
 		FE_INVALID);
+
 	// [c.math]/1: pow inherits the C library domain-error semantics, including FE_INVALID for negative bases with non-integral exponents.
 	ccm::test::ExpectFenvFlagsMatchStd(
 		[]
@@ -275,6 +277,7 @@ TEST(CcmathFenvExceptionTests, PoleErrorsRaiseDivByZeroLikeStd)
 			consume(std::log10(runtime_value(0.0)));
 		},
 		FE_DIVBYZERO);
+
 	// [c.math]/1: pow raises FE_DIVBYZERO for zero raised to a finite negative exponent.
 	ccm::test::ExpectFenvFlagsMatchStd(
 		[]
@@ -427,17 +430,18 @@ TEST(CcmathFenvExceptionTests, ExtendedSubnormalPowers)
 			mask);
 	};
 
-	check(0x3p-8200L, 2.0L, 0);
-	check(-0x3p-5464L, 3.0L, 0);
-	check(0x9p-10928L, 1.5L, 0);
-	check(0x1p-16384L, 0x1.fff8p-1L, 0);
-	check(std::nextafter(0x3p-8200L, 1.0L), 2.0L, FE_UNDERFLOW | FE_INEXACT);
-	check(std::nextafter(0x9p-10928L, 0.0L), 1.5L, FE_UNDERFLOW | FE_INEXACT);
+	check(0x3p-8200L, 2.0L, 0);												   // Exact 9 * 2^-16400.
+	check(-0x3p-5464L, 3.0L, 0);											   // Exact -27 * 2^-16392.
+	check(0x9p-10928L, 1.5L, 0);											   // Exact 27 * 2^-16392.
+	check(0x1p-16384L, 0x1.fff8p-1L, 0);									   // Exact 2^-16383.
+	check(std::nextafter(0x3p-8200L, 1.0L), 2.0L, FE_UNDERFLOW | FE_INEXACT);  // Inexact square just above.
+	check(std::nextafter(0x9p-10928L, 0.0L), 1.5L, FE_UNDERFLOW | FE_INEXACT); // Inexact 3/2 power just below.
 }
 
 TEST(CcmathFenvExceptionTests, ExtendedExponentialUnderflow)
 {
 	constexpr int mask = FE_UNDERFLOW | FE_INEXACT;
+
 	for (long double x : {-16383.0L, -16382.0L, 1200.0L})
 	{
 		ccm::test::ExpectFenvFlags(

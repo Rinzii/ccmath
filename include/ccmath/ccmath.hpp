@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include "__internal/config/abi.hpp"
 #include "math/basic.hpp"
 #include "math/compare.hpp"
 #include "math/expo.hpp"
@@ -32,3 +33,7 @@
 #include "math/power.hpp"
 #include "math/special.hpp"
 #include "math/trig.hpp"
+
+CCM_BEGIN_NAMESPACE
+	inline constexpr unsigned abi_version = CCMATH_ABI_VERSION;
+CCM_END_NAMESPACE

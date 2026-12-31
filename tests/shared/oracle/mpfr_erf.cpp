@@ -39,7 +39,9 @@ namespace
 		ref.ensure(L::digits);
 		const auto old_emin = mpfr_get_emin();
 		if (mpfr_set_emin(L::min_exponent - L::digits + 1))
+		{
 			return false;
+		}
 
 #if defined(CCM_CONFIG_DISABLE_ERRNO) || defined(__NO_MATH_ERRNO__) || defined(CCM_MATH_HAS_NO_ERRNO)
 		constexpr bool writes_errno = false;
@@ -52,17 +54,23 @@ namespace
 		constexpr bool reports = true;
 #endif
 		std::size_t failure = 0;
+
 		for (int mode : {FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO})
 		{
 			if (std::fesetround(mode))
+			{
 				return false;
+			}
+
 			const auto rnd = fe_to_mpfr_rounding(mode);
 			std::size_t counts[2][9]{};
+
 			// ULP distances for binary64 need 64 bits even on a 32-bit host.
 			unsigned long long max_error[2]{};
 			const auto check = [&](T x)
 			{
 				mpfr_set_scalar(ref.in[0], x);
+
 				for (int c = 0; c < 2; ++c)
 				{
 					const int status = c ? mpfr_erfc(ref.out, ref.in[0], rnd) : mpfr_erf(ref.out, ref.in[0], rnd);
@@ -89,19 +97,25 @@ namespace
 					else
 					{
 						T v0 = actual;
+
 						while (v0 != expected && diff < 99)
 						{
 							v0 = std::nextafter(v0, expected);
 							++diff;
 						}
 					}
+
 					++counts[c][diff > 8 ? 8 : static_cast<unsigned>(diff)];
 					if (diff > max_error[c])
+					{
 						max_error[c] = diff;
+					}
+
 					constexpr int limit = 1;
 					if ((!ok_flags || diff > limit || std::signbit(expected) != std::signbit(actual) || ((expected == 0) != (actual == 0)) ||
 						 (bad & ~FE_UNDERFLOW) || ((code || (bad & FE_UNDERFLOW)) && std::abs(expected) > L::min())) &&
 						++failure <= 24)
+					{
 						std::printf("%s(%La) p=%d mode=%d gave %La wanted %La diff=%llu flags %x errno %d\n",
 									c ? "erfc" : "erf",
 									static_cast<long double>(x),
@@ -112,51 +126,87 @@ namespace
 									diff,
 									bad,
 									code);
+					}
 				}
 			};
+
 			const auto both = [&](T a)
 			{
 				check(a);
 				check(-a);
 			};
+
 			const auto around = [&](T a)
 			{
 				both(a);
 				both(std::nextafter(a, T(0)));
 				both(std::nextafter(a, L::infinity()));
 			};
+
 			for (T a : {T(0), L::denorm_min(), L::min(), std::ldexp(T(1), -L::digits - 2), T(0.5), T(1)})
+			{
 				around(a);
+			}
+
 			for (int j = 0; j <= 256; ++j)
+			{
 				around(T(j) / T(64));
+			}
+
 			for (int j = 0; j <= 8; ++j)
+			{
 				around(T(4 + j));
+			}
+
 			if constexpr (L::digits > 24)
+			{
 				for (int j = 24; j <= 28; ++j)
+				{
 					around(T(j));
+				}
+			}
+
 			if constexpr (L::digits > 53)
+			{
 				for (int j = 104; j <= 108; ++j)
+				{
 					around(T(j));
+				}
+			}
+
 			for (int j = L::min_exponent - L::digits; j <= 0; j += 1 + int(L::digits > 53) * 40)
+			{
 				both(std::ldexp(T(1), j));
+			}
+
 			std::mt19937_64 gen(0x45524643UL);
 			constexpr int edge = L::digits == 24 ? 11 : L::digits == 53 ? 28 : 108;
+
 			for (T threshold : {L::min(), L::denorm_min()})
 			{
 				T lo = 4, hi = edge;
+
 				for (int j = 0; j < L::digits + 8; ++j)
 				{
 					const T mid = (lo + hi) / 2;
 					if (mid == lo || mid == hi)
+					{
 						break;
+					}
+
 					mpfr_set_scalar(ref.in[0], mid);
 					const int status = mpfr_erfc(ref.out, ref.in[0], MPFR_RNDN);
 					mpfr_subnormalize(ref.out, status, MPFR_RNDN);
 					if (mpfr_get_scalar<T>(ref.out, MPFR_RNDN) < threshold)
+					{
 						hi = mid;
+					}
 					else
+					{
 						lo = mid;
+					}
 				}
+
 				for (int j = 0; j < 8; ++j)
 				{
 					check(lo);
@@ -165,10 +215,12 @@ namespace
 					hi = std::nextafter(hi, L::infinity());
 				}
 			}
+
 			const auto uniform = [&]()
 			{
 				return std::ldexp(T(gen() >> 11), -53);
 			};
+
 			for (unsigned i = 0; i < trials; ++i)
 			{
 				switch (i % 5)
@@ -180,14 +232,20 @@ namespace
 				default: check(std::ldexp(uniform() - T(0.5), L::min_exponent + int(gen() % (L::digits + 1))));
 				}
 			}
+
 			for (int k = 0; k < 2; ++k)
 			{
 				std::printf("%s p=%d mode=%d max=%llu ULP counts [0..8+] ", k ? "erfc" : "erf", L::digits, mode, max_error[k]);
+
 				for (auto n : counts[k])
+				{
 					std::printf(" %zu", n);
+				}
+
 				std::puts("");
 			}
 		}
+
 		return mpfr_set_emin(old_emin) == 0 && std::fesetround(FE_TONEAREST) == 0 && failure == 0;
 	}
 } // namespace
@@ -197,6 +255,9 @@ int main()
 	bool ok = gaussian<float>(CCM_TEST_ERF_TRIALS);
 	ok		= gaussian<double>(CCM_TEST_ERF_TRIALS) && ok;
 	if constexpr (std::numeric_limits<long double>::digits > 53)
+	{
 		ok = gaussian<long double>(CCM_TEST_ERF_TRIALS) && ok;
+	}
+
 	return ok ? 0 : 1;
 }

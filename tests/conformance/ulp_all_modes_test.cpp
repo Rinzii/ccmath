@@ -64,6 +64,7 @@ namespace
 			[&](int mode)
 			{
 				const std::size_t column = mode == FE_TONEAREST ? 0 : mode == FE_UPWARD ? 1 : mode == FE_DOWNWARD ? 2 : 3;
+
 				for (std::size_t j = 0; j < expected.size(); ++j)
 				{
 					const double x = ccm::test::runtime_value(ccm::test::samples::kAllModesProbeDouble[j]);

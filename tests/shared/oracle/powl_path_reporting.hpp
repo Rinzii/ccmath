@@ -74,10 +74,12 @@ namespace ccm::test::oracle
 			{
 				return true;
 			}
+
 			if (base == 1.0L)
 			{
 				return true;
 			}
+
 			if (ccm::isnan(base) || ccm::isnan(exp))
 			{
 				return true;
@@ -91,18 +93,22 @@ namespace ccm::test::oracle
 			{
 				return true;
 			}
+
 			if (base_bits.is_inf())
 			{
 				return true;
 			}
+
 			if (exp_bits.is_inf())
 			{
 				return true;
 			}
+
 			if (base_bits.is_neg() && !_internal::gen::internal::powl_bits::is_integer(exp))
 			{
 				return true;
 			}
+
 			return false;
 		}
 
@@ -112,16 +118,19 @@ namespace ccm::test::oracle
 			{
 				return PowlImplementationPath::Ld80SpecialCase;
 			}
+
 			using Bits = _internal::support::fp::FPBits<long double>;
 			if (_internal::gen::impl::internal::impl::pow_int_detail::exact_tiny_power(Bits(base), exp))
 			{
 				return PowlImplementationPath::Ld80ExactSubnormal;
 			}
+
 			std::int64_t ignored = 0;
 			if (_internal::gen::internal::powl_bits::try_bounded_integer(Bits(base), Bits(exp), ignored))
 			{
 				return PowlImplementationPath::Ld80BoundedInteger;
 			}
+
 			return PowlImplementationPath::Ld80GeneralFinite;
 		}
 

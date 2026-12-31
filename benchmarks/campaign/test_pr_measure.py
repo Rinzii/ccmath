@@ -49,6 +49,7 @@ class PrMeasureTests(unittest.TestCase):
 
     def invoke(self, arguments, **options):
         binary = arguments[0]
+
         if arguments[1] == "--describe":
             return CompletedProcess(arguments, 0, json.dumps(self.models[binary]).encode())
 
@@ -64,12 +65,14 @@ class PrMeasureTests(unittest.TestCase):
         rows = [{"name": name, "run_type": "iteration", "threads": 1, "iterations": 4, "time_unit": "ns",
                  "real_time": elapsed * 8, "cpu_time": elapsed * 8, "items_per_second": 1e9 / elapsed} for name in names]
         Path(settings["benchmark_out"]).write_text(json.dumps({"context": context, "benchmarks": self.rewrite(rows)}))
+
         return CompletedProcess(arguments, 0)
 
     def test_multiple_typed_cases_and_alternation(self):
         self.add_case(self.pr, "ccm::sin", "sin_new", "f64")
         report = measure(self.base, self.pr, {"ccm::sin", "ccm::cos"}, {"ccm::sin"})
         self.assertEqual(len(self.calls), 18)
+
         for block in range(1, 4):
             calls = [(side, names) for side, number, names in self.calls[:12] if number == block]
             first, second = (self.base, self.pr) if block % 2 else (self.pr, self.base)
@@ -79,6 +82,7 @@ class PrMeasureTests(unittest.TestCase):
             self.assertEqual(calls[1][1], shared)
             self.assertEqual(calls[2][1], shared[::-1])
             self.assertEqual(calls[3][1], shared[::-1])
+
         self.assertTrue(all(all("/ccmath_public/" in n for n in names) for _, _, names in self.calls))
         self.assertTrue(all(len(names) == 1 for _, _, names in self.calls[12:]))
         self.assertIn("ccm::sin(float)", report)
@@ -102,6 +106,7 @@ class PrMeasureTests(unittest.TestCase):
     def test_linear_drift_cancels_between_identical_revisions(self):
         def drift(rows):
             elapsed = 1 + len(self.calls)
+
             return [dict(row, real_time=elapsed * 8, cpu_time=elapsed * 8, items_per_second=1e9 / elapsed) for row in rows]
 
         self.rewrite = drift
@@ -122,6 +127,7 @@ class PrMeasureTests(unittest.TestCase):
             measure(self.base, self.pr, {"ccm::sin"}, {"ccm::sin"}, evidence=self.root / "debug")
 
         self.modes[self.pr] = "release"
+
         with self.assertRaisesRegex(ValueError, "library mode"):
             measure(self.base, self.pr, {"ccm::sin"}, {"ccm::sin"})
 
@@ -146,6 +152,7 @@ class PrMeasureTests(unittest.TestCase):
             self.assertEqual(len(list((evidence / "raw").glob("*.json"))), 32)
             reports = json.loads((evidence / "regressions.json").read_bytes())
             self.assertEqual({items[0]["parameters"]["measurement"] for items in reports.values()}, {"throughput", "latency"})
+
             for items in reports.values():
                 self.assertEqual(items[0]["measures"]["paired-ratio"], {"value": last, "median": 1.25})
 
@@ -157,21 +164,27 @@ class PrMeasureTests(unittest.TestCase):
         self.assertEqual(report.count("PR only | n/a |"), 2)
         self.assertTrue(all(side == self.pr for side, _, _ in self.calls))
         self.assertIn("No affected", measure(None, None, set(), set()))
+
         with self.assertRaisesRegex(ValueError, "Missing native"):
             measure(None, self.pr, {"ccm::sin"}, {"ccm::sin"})
 
     def test_invalid_selections_and_inputs(self):
         with self.assertRaisesRegex(ValueError, "No ordinary CCMath case"):
             measure(self.base, self.pr, {"ccm::erf"}, set())
+
         row = self.models[self.pr]["cases"][0]
         row["channels"] = ["other"]
+
         with self.assertRaisesRegex(ValueError, "Typed signature"):
             measure(self.base, self.pr, {"ccm::sin"}, {"ccm::sin"})
+
         row["channels"] = ["value"]
         path = Path(row["input_file"])
         path.write_bytes(bytes([1]) + bytes(path.stat().st_size - 1))
+
         with self.assertRaisesRegex(ValueError, "Different corpus"):
             measure(self.base, self.pr, {"ccm::sin"}, {"ccm::sin"})
+
         self.assertFalse(self.calls)
 
     def test_invalid_raw_data_never_produces_deltas(self):
@@ -181,17 +194,21 @@ class PrMeasureTests(unittest.TestCase):
             lambda rows: [dict(rows[0], error_occurred=True)],
             lambda rows: [dict(rows[0], items_per_second=0.25)],
         ]
+
         for rewrite in corruptions:
             with self.subTest(rewrite=rewrite):
                 self.rewrite = rewrite
+
                 with self.assertRaises(ValueError):
                     measure(self.base, self.pr, {"ccm::cos"}, {"ccm::cos"})
 
     def test_selected_call_labels(self):
         self.assertEqual(function_label("ccm::nan", "nan_ordinary", ["u8"], ["f64"]), "ccm::nan(const char*) returns double")
+
         for qualifier, suffix in [("", "*"), ("_reference", "&")]:
             self.assertEqual(function_label("ccm::frexp", f"frexp{qualifier}_ordinary", ["f64"], ["f64", "i32"]),
                              f"ccm::frexp(double, int{suffix}) returns double")
+
         self.assertEqual(function_label("ccm::modff", "modff_ordinary", ["f32"], ["f32", "f32"]),
                          "ccm::modff(float, float*) returns float")
 

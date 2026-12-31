@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include "../../../__internal/config/abi.hpp"
+#include "../../../__internal/cpp/cstdint.hpp"
 #include "../../../__internal/math/expo/log_data.hpp"
 #include "../../../__internal/math/expo/log_double_impl.hpp"
 #include "../../../__internal/math/expo/log_float_impl.hpp"
@@ -18,172 +20,172 @@
 #include "../../../__internal/types/fp_types.hpp"
 #include "../../../__internal/types/sign.hpp"
 
-#include <cstdint> // IWYU pragma: keep
-
 /// \cond CCMATH_INTERNAL
-namespace ccm::_internal::impl
-{
+CCM_BEGIN_INTERNAL_NAMESPACE
 
-	inline constexpr float log1p_ln2_hi_f = 0x1.62e430p-1f;
-	inline constexpr float log1p_ln2_lo_f = 0x1.05c610p-29f;
-	inline constexpr float log1p_lg1_f	  = 0x1.555556p-1f;
-	inline constexpr float log1p_lg2_f	  = 0x1.99999ap-2f;
-	inline constexpr float log1p_lg3_f	  = 0x1.24924ap-2f;
-	inline constexpr float log1p_lg4_f	  = 0x1.f0a3d8p-3f;
-
-	inline constexpr double log1p_lg1_d = 0x1.5555555555558p-1;
-	inline constexpr double log1p_lg2_d = 0x1.9999999994a3bp-2;
-	inline constexpr double log1p_lg3_d = 0x1.2492492ee4327p-2;
-	inline constexpr double log1p_lg4_d = 0x1.c71c61b2ab36ep-3;
-	inline constexpr double log1p_lg5_d = 0x1.74630b29b3a19p-3;
-	inline constexpr double log1p_lg6_d = 0x1.39f340a262ac4p-3;
-	inline constexpr double log1p_lg7_d = 0x1.2be07d1576947p-3;
-
-	inline constexpr auto log1p_log_data_flt = _internal::log_data<double>();
-	inline constexpr auto log1p_ln2_hi_d	 = log1p_log_data_flt.ln2hi;
-	inline constexpr auto log1p_ln2_lo_d	 = log1p_log_data_flt.ln2lo;
-
-	constexpr float log1p_float_impl(float x)
+	namespace impl
 	{
-		if (x > 0.414284F || x < -0.292893F)
-		{
-			const float u = x >= 0x1p24F ? x : 1.0F + x;
+		inline constexpr float log1p_ln2_hi_f = 0x1.62e430p-1f;
+		inline constexpr float log1p_ln2_lo_f = 0x1.05c610p-29f;
+		inline constexpr float log1p_lg1_f	  = 0x1.555556p-1f;
+		inline constexpr float log1p_lg2_f	  = 0x1.99999ap-2f;
+		inline constexpr float log1p_lg3_f	  = 0x1.24924ap-2f;
+		inline constexpr float log1p_lg4_f	  = 0x1.f0a3d8p-3f;
 
-			return log_float_impl(u);
+		inline constexpr double log1p_lg1_d = 0x1.5555555555558p-1;
+		inline constexpr double log1p_lg2_d = 0x1.9999999994a3bp-2;
+		inline constexpr double log1p_lg3_d = 0x1.2492492ee4327p-2;
+		inline constexpr double log1p_lg4_d = 0x1.c71c61b2ab36ep-3;
+		inline constexpr double log1p_lg5_d = 0x1.74630b29b3a19p-3;
+		inline constexpr double log1p_lg6_d = 0x1.39f340a262ac4p-3;
+		inline constexpr double log1p_lg7_d = 0x1.2be07d1576947p-3;
+
+		inline constexpr auto log1p_log_data_flt = _internal::log_data<double>();
+		inline constexpr auto log1p_ln2_hi_d	 = log1p_log_data_flt.ln2hi;
+		inline constexpr auto log1p_ln2_lo_d	 = log1p_log_data_flt.ln2lo;
+
+		constexpr float log1p_float_impl(float x)
+		{
+			if (x > 0.414284F || x < -0.292893F)
+			{
+				const float u = x >= 0x1p24F ? x : 1.0F + x;
+
+				return log_float_impl(u);
+			}
+
+			cpp::uint32_t ix = support::bit_cast<cpp::uint32_t>(x);
+			int k			 = 1;
+			ccm::double_t f{};
+			ccm::double_t c{};
+			ccm::double_t s{};
+			ccm::double_t z{};
+			ccm::double_t w{};
+			ccm::double_t t1{};
+			ccm::double_t t2{};
+			ccm::double_t r{};
+			ccm::double_t hfsq{};
+			ccm::double_t dk{};
+
+			if (ix < 0x3ed413d0U || (ix >> 31) != 0U)
+			{
+				if ((ix << 1U) < (0x33800000U << 1U))
+				{
+					return support::fp::round_with_small_correction(x, types::Sign::NEG);
+				}
+
+				if (ix <= 0xbe95f619U)
+				{
+					k = 0;
+					c = 0.0;
+					f = x;
+				}
+			}
+
+			if (k != 0)
+			{
+				const float u	 = 1.0F + x;
+				cpp::uint32_t iu = support::bit_cast<cpp::uint32_t>(u);
+				iu += 0x3f800000U - 0x3f3504f3U;
+				k = static_cast<int>(iu >> 23) - 0x7f;
+				if (k < 25)
+				{
+					c = k >= 2 ? static_cast<ccm::double_t>(1.0F - (u - x)) : static_cast<ccm::double_t>(x - (u - 1.0F));
+					c /= u;
+				}
+				else
+				{
+					c = 0.0;
+				}
+
+				iu = (iu & 0x007fffffU) + 0x3f3504f3U;
+				f  = support::bit_cast<float>(iu) - 1.0F;
+			}
+
+			s	 = f / (2.0F + f);
+			z	 = s * s;
+			w	 = z * z;
+			t1	 = w * (log1p_lg2_f + w * log1p_lg4_f);
+			t2	 = z * (log1p_lg1_f + w * log1p_lg3_f);
+			r	 = t2 + t1;
+			hfsq = 0.5F * f * f;
+			dk	 = static_cast<ccm::double_t>(k);
+
+			return static_cast<float>(s * (hfsq + r) + (dk * log1p_ln2_lo_f + c) - hfsq + f + dk * log1p_ln2_hi_f);
 		}
 
-		std::uint32_t ix = support::bit_cast<std::uint32_t>(x);
-		int k			 = 1;
-		ccm::double_t f{};
-		ccm::double_t c{};
-		ccm::double_t s{};
-		ccm::double_t z{};
-		ccm::double_t w{};
-		ccm::double_t t1{};
-		ccm::double_t t2{};
-		ccm::double_t r{};
-		ccm::double_t hfsq{};
-		ccm::double_t dk{};
-
-		if (ix < 0x3ed413d0U || (ix >> 31) != 0U)
+		constexpr double log1p_double_impl(double x)
 		{
-			if ((ix << 1U) < (0x33800000U << 1U))
+			if (x > 0.414284 || x < -0.292893)
 			{
-				return support::fp::round_with_small_correction(x, types::Sign::NEG);
+				const double u = x >= 0x1p53 ? x : 1.0 + x;
+
+				return log_double_impl(u);
 			}
 
-			if (ix <= 0xbe95f619U)
+			cpp::uint64_t ix = support::bit_cast<cpp::uint64_t>(x);
+			cpp::uint32_t hx = static_cast<cpp::uint32_t>(ix >> 32);
+			int k			 = 1;
+			ccm::double_t f{};
+			ccm::double_t c{};
+			ccm::double_t s{};
+			ccm::double_t z{};
+			ccm::double_t w{};
+			ccm::double_t t1{};
+			ccm::double_t t2{};
+			ccm::double_t r{};
+			ccm::double_t hfsq{};
+			ccm::double_t dk{};
+
+			if (hx < 0x3fda827aU || (hx >> 31) != 0U)
 			{
-				k = 0;
-				c = 0.0;
-				f = x;
+				if ((hx << 1U) < (0x3ca00000U << 1U))
+				{
+					return support::fp::round_with_small_correction(x, types::Sign::NEG);
+				}
+
+				if (hx <= 0xbfd2bec4U)
+				{
+					k = 0;
+					c = 0.0;
+					f = x;
+				}
 			}
+
+			if (k != 0)
+			{
+				const double u	 = 1.0 + x;
+				cpp::uint64_t iu = support::bit_cast<cpp::uint64_t>(u);
+				cpp::uint32_t hu = static_cast<cpp::uint32_t>(iu >> 32);
+				hu += 0x3ff00000U - 0x3fe6a09eU;
+				k = static_cast<int>(hu >> 20) - 0x3ff;
+				if (k < 54)
+				{
+					c = k >= 2 ? 1.0 - (u - x) : x - (u - 1.0);
+					c /= u;
+				}
+				else
+				{
+					c = 0.0;
+				}
+
+				hu = (hu & 0x000fffffU) + 0x3fe6a09eU;
+				iu = (static_cast<cpp::uint64_t>(hu) << 32) | (iu & 0xffffffffULL);
+				f  = support::bit_cast<double>(iu) - 1.0;
+			}
+
+			s	 = f / (2.0 + f);
+			z	 = s * s;
+			w	 = z * z;
+			t1	 = w * (log1p_lg2_d + w * (log1p_lg4_d + w * log1p_lg6_d));
+			t2	 = z * (log1p_lg1_d + w * (log1p_lg3_d + w * (log1p_lg5_d + w * log1p_lg7_d)));
+			r	 = t2 + t1;
+			hfsq = 0.5 * f * f;
+			dk	 = static_cast<ccm::double_t>(k);
+
+			return s * (hfsq + r) + (dk * log1p_ln2_lo_d + c) - hfsq + f + dk * log1p_ln2_hi_d;
 		}
+	} // namespace impl
 
-		if (k != 0)
-		{
-			const float u	 = 1.0F + x;
-			std::uint32_t iu = support::bit_cast<std::uint32_t>(u);
-			iu += 0x3f800000U - 0x3f3504f3U;
-			k = static_cast<int>(iu >> 23) - 0x7f;
-			if (k < 25)
-			{
-				c = k >= 2 ? static_cast<ccm::double_t>(1.0F - (u - x)) : static_cast<ccm::double_t>(x - (u - 1.0F));
-				c /= u;
-			}
-			else
-			{
-				c = 0.0;
-			}
-
-			iu = (iu & 0x007fffffU) + 0x3f3504f3U;
-			f  = support::bit_cast<float>(iu) - 1.0F;
-		}
-
-		s	 = f / (2.0F + f);
-		z	 = s * s;
-		w	 = z * z;
-		t1	 = w * (log1p_lg2_f + w * log1p_lg4_f);
-		t2	 = z * (log1p_lg1_f + w * log1p_lg3_f);
-		r	 = t2 + t1;
-		hfsq = 0.5F * f * f;
-		dk	 = static_cast<ccm::double_t>(k);
-
-		return static_cast<float>(s * (hfsq + r) + (dk * log1p_ln2_lo_f + c) - hfsq + f + dk * log1p_ln2_hi_f);
-	}
-
-	constexpr double log1p_double_impl(double x)
-	{
-		if (x > 0.414284 || x < -0.292893)
-		{
-			const double u = x >= 0x1p53 ? x : 1.0 + x;
-
-			return log_double_impl(u);
-		}
-
-		std::uint64_t ix = support::bit_cast<std::uint64_t>(x);
-		std::uint32_t hx = static_cast<std::uint32_t>(ix >> 32);
-		int k			 = 1;
-		ccm::double_t f{};
-		ccm::double_t c{};
-		ccm::double_t s{};
-		ccm::double_t z{};
-		ccm::double_t w{};
-		ccm::double_t t1{};
-		ccm::double_t t2{};
-		ccm::double_t r{};
-		ccm::double_t hfsq{};
-		ccm::double_t dk{};
-
-		if (hx < 0x3fda827aU || (hx >> 31) != 0U)
-		{
-			if ((hx << 1U) < (0x3ca00000U << 1U))
-			{
-				return support::fp::round_with_small_correction(x, types::Sign::NEG);
-			}
-
-			if (hx <= 0xbfd2bec4U)
-			{
-				k = 0;
-				c = 0.0;
-				f = x;
-			}
-		}
-
-		if (k != 0)
-		{
-			const double u	 = 1.0 + x;
-			std::uint64_t iu = support::bit_cast<std::uint64_t>(u);
-			std::uint32_t hu = static_cast<std::uint32_t>(iu >> 32);
-			hu += 0x3ff00000U - 0x3fe6a09eU;
-			k = static_cast<int>(hu >> 20) - 0x3ff;
-			if (k < 54)
-			{
-				c = k >= 2 ? 1.0 - (u - x) : x - (u - 1.0);
-				c /= u;
-			}
-			else
-			{
-				c = 0.0;
-			}
-
-			hu = (hu & 0x000fffffU) + 0x3fe6a09eU;
-			iu = (static_cast<std::uint64_t>(hu) << 32) | (iu & 0xffffffffULL);
-			f  = support::bit_cast<double>(iu) - 1.0;
-		}
-
-		s	 = f / (2.0 + f);
-		z	 = s * s;
-		w	 = z * z;
-		t1	 = w * (log1p_lg2_d + w * (log1p_lg4_d + w * log1p_lg6_d));
-		t2	 = z * (log1p_lg1_d + w * (log1p_lg3_d + w * (log1p_lg5_d + w * log1p_lg7_d)));
-		r	 = t2 + t1;
-		hfsq = 0.5 * f * f;
-		dk	 = static_cast<ccm::double_t>(k);
-
-		return s * (hfsq + r) + (dk * log1p_ln2_lo_d + c) - hfsq + f + dk * log1p_ln2_hi_d;
-	}
-
-} // namespace ccm::_internal::impl
+CCM_END_INTERNAL_NAMESPACE
 
 /// \endcond

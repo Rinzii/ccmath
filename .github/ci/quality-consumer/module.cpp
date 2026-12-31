@@ -6,12 +6,15 @@ import ccmath.numbers;
 import ccmath.ext;
 #endif
 
-#ifdef CCM_IF_CONSTEVAL
+#if defined(CCM_IF_CONSTEVAL) || defined(CCMATH_ABI_VERSION) || defined(CCM_BEGIN_NAMESPACE)
 	#error Importing ccmath leaked a header macro
 #endif
 
 double (*header_sqrt())(double);
 const int * header_zero();
+const double * header_pi();
+const double * mixed_pi();
+bool header_rounds_up(ccm::ext::AR::Direction direction);
 bool check_extensions();
 
 static_assert(ccm::abs(-3) == 3);
@@ -50,12 +53,12 @@ int main()
 		return 1;
 	}
 
-	if (header_sqrt() != &ccm::sqrt<double> || header_zero() != &ccm::fp_zero)
+	if (header_sqrt() != &ccm::sqrt<double> || header_zero() != &ccm::fp_zero || header_pi() != &ccm::numbers::pi || mixed_pi() != &ccm::numbers::pi)
 	{
 		return 2;
 	}
 
-	if (!check_extensions())
+	if (!header_rounds_up(ccm::ext::AR::Direction::eUp) || !check_extensions())
 	{
 		return 3;
 	}

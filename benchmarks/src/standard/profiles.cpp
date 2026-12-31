@@ -123,6 +123,7 @@ static void check(const Runners<Kernel> & runners)
 {
 	std::cout << "file,kernel,count,checksum\n";
 	bool found = false;
+
 	for (const auto & entry : std::filesystem::directory_iterator("corpus"))
 	{
 		const auto & path = entry.path();
@@ -133,9 +134,11 @@ static void check(const Runners<Kernel> & runners)
 
 		const auto pairs = read_pairs(path);
 		found			 = true;
+
 		for (auto [name, invoke] : runners)
 		{
 			std::uint64_t checksum = 0;
+
 			for (auto [x, y] : pairs)
 			{
 				if constexpr (std::is_same_v<Kernel, Unary>)
@@ -162,6 +165,7 @@ template <typename Kernel>
 CCM_NEVER_INLINE static std::int64_t elapsed_ns(Kernel invoke, const Pair * pairs, double * output, std::size_t count)
 {
 	const auto start = std::chrono::steady_clock::now();
+
 	for (std::size_t i = 0; i < count; ++i)
 	{
 		if constexpr (std::is_same_v<Kernel, Unary>)
@@ -233,6 +237,7 @@ static void measure(const Runners<Kernel> & runners, std::string_view operation,
 	}
 
 	std::uint64_t stream = 0;
+
 	for (auto [x, y] : pairs)
 	{
 		stream = (stream ^ fingerprint(x)) * 1099511628211ULL;
@@ -240,6 +245,7 @@ static void measure(const Runners<Kernel> & runners, std::string_view operation,
 	}
 
 	std::vector<double> output(pairs.size());
+
 	for (std::size_t pos = 0; pos < order.size(); ++pos)
 	{
 		const auto [name, invoke] = runners[order[pos]];
@@ -248,6 +254,7 @@ static void measure(const Runners<Kernel> & runners, std::string_view operation,
 		const auto elapsed = elapsed_ns(invoke, pairs.data(), output.data(), pairs.size());
 
 		std::uint64_t checksum = 0;
+
 		for (double v : output)
 		{
 			checksum += fingerprint(v);
@@ -264,6 +271,7 @@ static void run_block(const Runners<Kernel> & runners, std::string_view operatio
 	std::vector<unsigned> indices(runners.size());
 	std::iota(indices.begin(), indices.end(), 0U);
 	std::string line;
+
 	while (std::getline(std::cin, line))
 	{
 		std::istringstream plan(line);
@@ -274,12 +282,14 @@ static void run_block(const Runners<Kernel> & runners, std::string_view operatio
 		}
 
 		std::cout << "block,profile,file,position,kernel,calls,repeats,elapsed_ns,input_hash,output_hash\n";
+
 		do
 		{
 			std::string profile, file;
 			unsigned seed;
 			std::vector<unsigned> order(runners.size());
 			plan >> profile >> file >> seed;
+
 			for (auto & index : order)
 			{
 				plan >> index;

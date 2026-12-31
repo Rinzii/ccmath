@@ -15,6 +15,7 @@ if __name__ == "__main__":
     parser.add_argument("--previous", type=Path)
     parser.add_argument("--history", type=Path)
     args = parser.parse_args()
+
     if args.package:
         if args.snapshot or args.history or args.preview:
             parser.error("--package writes the snapshot, history and preview in the package directory")

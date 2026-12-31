@@ -6,6 +6,7 @@
 # See LICENSE for more information.
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 """Plot google-benchmark CSV or JSON output for CCMath benchmarks.
 
 Derived from https://github.com/lakshayg/google_benchmark_plot/ with CCMath-specific tweaks.
@@ -35,12 +36,15 @@ TRANSFORMS = {"": lambda x: x, "inverse": lambda x: 1.0 / x}
 def get_default_ylabel(args):
     """Compute default ylabel for commandline args"""
     label = ""
+
     if args.transform == "":
         label = args.metric
     else:
         label = args.transform + "(" + args.metric + ")"
+
     if args.relative_to is not None:
         label += " relative to %s" % args.relative_to
+
     return label
 
 
@@ -97,21 +101,26 @@ def parse_args():
     )
 
     args = parser.parse_args()
+
     if args.ylabel is None:
         args.ylabel = get_default_ylabel(args)
+
     return args
 
 
 def parse_input_size(name):
     splits = name.split("/")
+
     if len(splits) == 1:
         return 1
+
     return int(splits[1])
 
 
 def read_data(args):
     """Read and process dataframe using commandline args"""
     extension = pathlib.Path(args.file.name).suffix
+
     try:
         if extension == ".csv":
             data = pd.read_csv(args.file, usecols=["name", args.metric])
@@ -120,6 +129,7 @@ def read_data(args):
             data = pd.DataFrame(json_data["benchmarks"])
 
             context = json_data.get("context")
+
             if isinstance(context, dict) and isinstance(context.get("compiler"), str):
                 data.attrs["compiler"] = context["compiler"]
         else:
@@ -130,9 +140,11 @@ def read_data(args):
             'Could not parse the benchmark data. Did you forget "--benchmark_format=[csv|json] when running the benchmark"?'
         )
         exit(1)
+
     data["label"] = data["name"].apply(lambda x: x.split("/")[0])
     data["input"] = data["name"].apply(parse_input_size)
     data[args.metric] = data[args.metric].apply(TRANSFORMS[args.transform])
+
     return data
 
 
@@ -141,6 +153,7 @@ def metric_direction(metric, transform):
         return "Calibration count"
 
     lower_is_better = metric in ("real_time", "cpu_time")
+
     if transform == "inverse":
         lower_is_better = not lower_is_better
 
@@ -149,18 +162,23 @@ def metric_direction(metric, transform):
 
 def plot_groups(label_groups, args, compiler):
     """Display the processed data"""
+
     for label, group in label_groups.items():
         plt.plot(group["input"], group[args.metric], label=label, marker=".")
+
     if args.logx:
         plt.xscale("log")
+
     if args.logy:
         plt.yscale("log")
+
     plt.xlabel(args.xlabel)
     plt.ylabel(f"{args.ylabel}\n{metric_direction(args.metric, args.transform)}")
 
     compiler_label = f"Compiler: {compiler.strip() or 'unrecorded'}"
     plt.title(f"{args.title}\n{compiler_label}" if args.title else compiler_label)
     plt.legend()
+
     if args.output:
         logging.info("Saving to %s" % args.output)
         plt.savefig(args.output)
@@ -173,8 +191,10 @@ def main():
     args = parse_args()
     data = read_data(args)
     label_groups = {}
+
     for label, group in data.groupby("label"):
         label_groups[label] = group.set_index("input", drop=False)
+
     if args.relative_to is not None:
         try:
             baseline = label_groups[args.relative_to][args.metric].copy()
@@ -186,6 +206,7 @@ def main():
     if args.relative_to is not None:
         for label in label_groups:
             label_groups[label][args.metric] /= baseline
+
     compiler = args.compiler if args.compiler is not None else data.attrs.get("compiler", "")
     plot_groups(label_groups, args, compiler)
 

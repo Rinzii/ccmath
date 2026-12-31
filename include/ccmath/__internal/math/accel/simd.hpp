@@ -1,6 +1,8 @@
 #pragma once
 
+#include "../../config/abi.hpp"
 #include "../../config/arch/check_simd_support.hpp"
+#include "../../cpp/type_traits.hpp"
 #include "simd/pack.hpp"
 #include "simd/scalar.hpp"
 
@@ -12,16 +14,18 @@
 	#include "simd/sse2.hpp"
 #endif
 
-#include <type_traits>
+CCM_BEGIN_INTERNAL_NAMESPACE
 
-namespace ccm::_internal::simd
-{
-	template <class T>
+	namespace simd
+	{
+		template <class T>
 #if defined(CCMATH_HAS_SIMD_SSE2)
-	using NativePack = Pack<std::conditional_t<std::is_same_v<T, float> || std::is_same_v<T, double>, Sse2<T>, Scalar<T>>>;
+		using NativePack = Pack<cpp::conditional_t<cpp::is_same_v<T, float> || cpp::is_same_v<T, double>, Sse2<T>, Scalar<T>>>;
 #elif defined(CCMATH_HAS_SIMD_NEON64)
-	using NativePack = Pack<std::conditional_t<std::is_same_v<T, float> || std::is_same_v<T, double>, Neon<T>, Scalar<T>>>;
+		using NativePack = Pack<cpp::conditional_t<cpp::is_same_v<T, float> || cpp::is_same_v<T, double>, Neon<T>, Scalar<T>>>;
 #else
-	using NativePack = Pack<Scalar<T>>;
+		using NativePack = Pack<Scalar<T>>;
 #endif
-} // namespace ccm::_internal::simd
+	} // namespace simd
+
+CCM_END_INTERNAL_NAMESPACE

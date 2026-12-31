@@ -14,18 +14,40 @@
 	#endif
 #endif
 
-#if defined(_MSC_VER) && defined(_WIN32)
-{% macro detect_mismatch(name) %}
-	#ifdef [[ name ]]
-		#pragma detect_mismatch("CCMath.[[ name ]]", "1")
-	#else
-		#pragma detect_mismatch("CCMath.[[ name ]]", "0")
-	#endif
-{%- endmacro %}
-{% for option in options %}
-[[ detect_mismatch("CCM_CONFIG_" ~ option.definition) ]]
-{% endfor %}
-{% for feature in ["__SSE2__", "__SSE4_1__", "__AVX__", "__AVX2__", "__FMA__", "__ARM_NEON"] %}
-[[ detect_mismatch(feature) ]]
-{% endfor %}
+#define CCM_DETAIL_ABI_JOIN_IMPL(a, b) a##b
+
+#define CCM_DETAIL_ABI_JOIN(a, b) CCM_DETAIL_ABI_JOIN_IMPL(a, b)
+
+#if defined(__LDBL_MANT_DIG__)
+	#define CCM_DETAIL_CONFIG_0 CCM_DETAIL_ABI_JOIN(cfg_p, __LDBL_MANT_DIG__)
+#elif defined(_MSC_VER)
+	#define CCM_DETAIL_CONFIG_0 cfg_p53
+#else
+	#define CCM_DETAIL_CONFIG_0 cfg
 #endif
+{% set features = [
+    ("defined(__SSE2__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2) || defined(CCM_CONFIG_RT_SIMD_HAS_SSE2)", "sse2"),
+    ("defined(__SSE4_1__) || defined(CCM_CONFIG_RT_SIMD_HAS_SSE4_1)", "sse41"),
+    ("defined(__SSE4_2__) || defined(CCM_CONFIG_RT_SIMD_HAS_SSE4_2)", "sse42"),
+    ("defined(__AVX__)", "avx"),
+    ("defined(__AVX2__) || defined(CCM_CONFIG_RT_SIMD_HAS_AVX2)", "avx2"),
+    ("defined(__FMA__) || defined(CCM_CONFIG_RT_SIMD_HAS_FMA)", "fma"),
+    ("defined(__FMA4__)", "fma4"),
+    ("defined(__ARM_FEATURE_FMA)", "armfma"),
+    ("defined(__FLT_EVAL_METHOD__) && __FLT_EVAL_METHOD__ == 1", "eval64"),
+    ("defined(__FLT_EVAL_METHOD__) && __FLT_EVAL_METHOD__ == 2", "evalext"),
+    ("defined(__ARM_NEON) || defined(__ARM_NEON__) || defined(CCM_CONFIG_RT_SIMD_HAS_NEON) || (defined(_M_ARM64) && !defined(_M_ARM64EC))", "neon"),
+    ("defined(__FAST_MATH__) || defined(_M_FP_FAST)", "fast"),
+    ("defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__ > 0", "finite"),
+    ("defined(__NO_MATH_ERRNO__)", "nomatherrno"),
+] | abi_features %}
+{% for condition, tag in features %}
+
+#if [[ condition ]]
+	#define CCM_DETAIL_CONFIG_[[ loop.index ]] CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_[[ loop.index0 ]], _[[ tag ]])
+#else
+	#define CCM_DETAIL_CONFIG_[[ loop.index ]] CCM_DETAIL_CONFIG_[[ loop.index0 ]]
+#endif
+{% endfor %}
+
+#define CCMATH_CONFIG_NAMESPACE CCM_DETAIL_CONFIG_[[ features | length ]]

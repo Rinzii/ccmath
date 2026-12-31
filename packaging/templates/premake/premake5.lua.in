@@ -74,6 +74,10 @@ function ccmath.use()
         filter "architecture:x86 or x86_64"
             defines { portable and "CCMATH_TARGET_SSE2" or "CCMATH_TARGET_AVX2" }
             vectorextensions(portable and "SSE2" or "AVX2")
+        if portable then
+            filter { "architecture:x86_64", "toolset:gcc or clang" }
+                buildoptions { "-march=x86-64" }
+        end
         filter { "architecture:x86", "toolset:gcc" }
             buildoptions { "-mfpmath=sse" }
         filter {}

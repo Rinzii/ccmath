@@ -1,13 +1,13 @@
 @rnd = float<ieee_64, ne>;
 
 # The log kernel adds the linear term after evaluating the polynomial in x squared.
-a0 = rnd(0x1.71547652b82fep0);
-a1 = rnd(-0x1.71547652b82e7p-1);
-a2 = rnd(0x1.ec709dc3b1fd5p-2);
-a3 = rnd(-0x1.7154766124215p-2);
-a4 = rnd(0x1.2776bd90259d8p-2);
-a5 = rnd(-0x1.ec586c6f3d311p-3);
-a6 = rnd(0x1.9c4775eccf524p-3);
+a0 = rnd(@a0@);
+a1 = rnd(@a1@);
+a2 = rnd(@a2@);
+a3 = rnd(@a3@);
+a4 = rnd(@a4@);
+a5 = rnd(@a5@);
+a6 = rnd(@a6@);
 
 x2 = rnd(x * x);
 x2e = x * x;
@@ -50,4 +50,4 @@ P = h4e + x * a0;
   h2 - h2e in [-1075541560839878441b-127, 1075541560839878441b-127] /\
   h3 - h3e in [-36101217195867233b-108, 36101217195867233b-108] /\
   h4 - h4e in [-537155963485289135b-125, 537155963485289135b-125] /\
-  log_eval - P in [-584853814232881131b-119, 584853814232881131b-119] }
+  log_eval - P in [@lower@, @upper@] }

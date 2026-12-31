@@ -1,7 +1,10 @@
+#include <ccmath/ext/clamp.hpp>
+
 import ccmath.ext;
 import ccmath.numbers;
 import ccmath;
 
+static_assert(ccm::ext::clamp(ccm::sqrt(4.0)) == 1.0);
 static_assert(ccm::numbers::pi_v<float> > 3.14F);
 static_assert(ccm::ext::align<int, 4, ccm::ext::AR::Direction::eUp>(5) == 8);
 static_assert(ccm::ext::unsafe::repeat(5.0, 2.0) == 1.0);

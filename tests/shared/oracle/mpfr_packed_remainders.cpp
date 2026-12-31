@@ -72,13 +72,19 @@ namespace
 		alignas(16) unsigned char state[512]{};
 		_fxsave(state);
 		if (state[28] & 0x40)
+		{
 			flush = 0x8040u;
+		}
 #endif
 		if (std::fesetround(FE_TONEAREST))
+		{
 			return false;
+		}
+
 		const auto check = [&](std::size_t count, unsigned round, [[maybe_unused]] unsigned control = 0)
 		{
 			bool domain = false, invalid = false;
+
 			for (std::size_t j = 0; j < count; ++j)
 			{
 				const U x = a[j] & ~sign, y = b[j] & ~sign;
@@ -103,23 +109,34 @@ namespace
 					mpfr_set_scalar(api.in[1], bits<T>(b[j]));
 					long quotient = 0;
 					if (mpfr_remquo(api.out, &quotient, api.in[0], api.in[1], MPFR_RNDN) != 0)
+					{
 						return false;
+					}
+
 					q[j] = static_cast<int>(quotient % 8);
 					r[j] = bits<U>(mpfr_get_scalar<T>(api.out, MPFR_RNDN));
 					if (mpfr_fmod(api.out, api.in[0], api.in[1], MPFR_RNDN) != 0)
+					{
 						return false;
+					}
+
 					f[j] = bits<U>(mpfr_get_scalar<T>(api.out, MPFR_RNDN));
 				}
 			}
+
 			const auto nbytes = sizeof(T) * count;
 			const auto offset = 1 + round % 8;
 			auto * x		  = left.data() + offset;
 			auto * y		  = right.data() + 9 - offset;
 			auto * qp		  = quot.data() + offset;
+
 			for (int mode : {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO})
 			{
 				if (std::fesetround(mode))
+				{
 					return false;
+				}
+
 				for (int op = 0; op < 3; ++op)
 				{
 					for (int alias = 0; alias < 3; ++alias)
@@ -129,19 +146,31 @@ namespace
 						T * out = alias == 1 ? x : alias == 2 ? y : dst.data() + 1;
 						out[-1] = out[count] = T(-37);
 						qp[-1] = qp[count] = 43;
+
 						for (std::size_t j = 0; j < count; ++j)
+						{
 							qp[j] = 43;
+						}
+
 						if (std::feclearexcept(FE_ALL_EXCEPT))
+						{
 							return false;
+						}
+
 						const int preset = round % 3 == 0 ? FE_INEXACT : round % 3 == 1 ? FE_DIVBYZERO : 0;
 						if (preset && std::feraiseexcept(preset))
+						{
 							return false;
+						}
+
 						const int before = std::fetestexcept(flags);
 						errno			 = EILSEQ;
 #ifdef CCM_TEST_REDUCTION_MXCSR
 						const auto saved = _mm_getcsr();
 						if (control)
+						{
 							_mm_setcsr(saved | control);
+						}
 #endif
 						independent::packed_remainders(op, out, x, y, qp, count);
 						const int error	 = errno;
@@ -149,9 +178,14 @@ namespace
 #ifdef CCM_TEST_REDUCTION_MXCSR
 						const auto changed = (_mm_getcsr() ^ (saved | control)) & ~static_cast<unsigned>(_MM_EXCEPT_MASK);
 						if (control)
+						{
 							_mm_setcsr(saved);
+						}
+
 						if (changed)
+						{
 							return false;
+						}
 #endif
 						const int want = before | ((exceptions && invalid) ? FE_INVALID : 0);
 						if (raised != want || error != (domain && errors ? EDOM : EILSEQ) || std::fegetround() != mode || out[-1] != T(-37) ||
@@ -172,6 +206,7 @@ namespace
 										 int(domain));
 							return false;
 						}
+
 						for (std::size_t j = 0; j < count; ++j)
 						{
 							const auto z = bits<U>(out[j]);
@@ -195,10 +230,12 @@ namespace
 								return false;
 							}
 						}
+
 						total += count;
 					}
 				}
 			}
+
 			return std::fesetround(FE_TONEAREST) == 0;
 		};
 
@@ -208,10 +245,13 @@ namespace
 			a[j] = (one + j) | (j & 1 ? sign : 0);
 			b[j] = (U(1) << (j % (L::digits - 1))) | (j & 2 ? sign : 0);
 		}
+
 		for (unsigned count : {1u, 2u, 3u, 4u, 7u, 8u, 9u, 16u, 17u, 33u})
 		{
 			if (!check(count, 3000 + count) || !check(count, 3000 + count, flush))
+			{
 				return false;
+			}
 		}
 
 		// The first payload wins even when only the second NaN signals.
@@ -235,13 +275,17 @@ namespace
 							 sign | inf | quiet | 17};
 		constexpr std::size_t n = sizeof(values) / sizeof(*values);
 		static_assert(n * n <= capacity);
+
 		for (std::size_t j = 0; j < n * n; ++j)
 		{
 			a[j] = values[j / n];
 			b[j] = values[j % n];
 		}
+
 		if (!check(n * n, 0) || !check(n * n, 1, flush))
+		{
 			return false;
+		}
 
 		constexpr U pairs[][2] = {{one, two},
 								  {one + 1, two},
@@ -259,19 +303,26 @@ namespace
 								  {unit + 1, 1},
 								  {inf - 1, unit - 1},
 								  {sign | one, sign | two}};
+
 		for (unsigned count = 0; count <= 33; ++count)
 		{
 			a.fill(sign | (one - 1));
 			b.fill(two);
 			if (!check(count, count))
+			{
 				return false;
+			}
+
 			for (unsigned j = 0; j < count; ++j)
 			{
 				const auto & pair = pairs[(j + 3 * count) % 16];
 				a[j]			  = pair[0];
 				b[j]			  = pair[1];
 				if (!check(count, 37 * count + j))
+				{
 					return false;
+				}
+
 				a[j] = sign | (one - 1);
 				b[j] = two;
 			}
@@ -282,17 +333,25 @@ namespace
 		{
 			a.fill(one + unit + quiet);
 			b.fill(one);
+
 			for (unsigned j = 0; j < 16 + k; ++j)
+			{
 				a[j] = one - unit - 1;
+			}
+
 			a[16 + k] = (k & 1) ? (inf | 3) : inf;
 			if (!check(96, 2000 + k))
+			{
 				return false;
+			}
 		}
 
 		constexpr int highest = L::max_exponent - L::min_exponent;
+
 		for (int gap = 0; gap <= highest; ++gap)
 		{
 			const U ex = U(gap + 1) * unit;
+
 			for (unsigned j = 0; j < 19; ++j)
 			{
 				const U ma = (j % 3 == 0) ? unit - 1 : (j % 3 == 1) ? U(0) : (U(random()) & (unit - 1));
@@ -300,8 +359,11 @@ namespace
 				a[j]	   = ex | ma | (U(random()) & sign);
 				b[j]	   = unit | mb | (U(random()) & sign);
 			}
+
 			if (!check(19, 3000 + static_cast<unsigned>(gap), gap % 2 ? flush : 0))
+			{
 				return false;
+			}
 		}
 
 		// Eight lanes cover every mask for the narrower vectors too.
@@ -321,8 +383,11 @@ namespace
 					b[j] = two | (U(random()) & sign);
 				}
 			}
+
 			if (!check(128, mask) || !check(128, mask, flush))
+			{
 				return false;
+			}
 		}
 
 		// Adjacent normal inputs can still have a subnormal difference.
@@ -335,9 +400,13 @@ namespace
 				a[j]		= num | ((j & 1) ? sign : 0);
 				b[j]		= den | ((j & 2) ? sign : 0);
 			}
+
 			if (!check(97, 1000 + e) || !check(97, 1000 + e, flush))
+			{
 				return false;
+			}
 		}
+
 		for (unsigned k = 0; k < 320; ++k)
 		{
 			for (unsigned j = 0; j < capacity; ++j)
@@ -369,12 +438,17 @@ namespace
 					x &= sign | (2 * unit - 1);
 					y &= sign | (2 * unit - 1);
 				}
+
 				a[j] = x;
 				b[j] = y;
 			}
+
 			if (!check(capacity - k % 8, k, k % 2 ? flush : 0))
+			{
 				return false;
+			}
 		}
+
 		std::printf("packed reductions p%d evaluations=%zu wrong=0\n", L::digits, total);
 		return true;
 	}

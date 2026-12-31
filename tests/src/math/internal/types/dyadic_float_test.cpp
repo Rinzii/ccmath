@@ -98,6 +98,7 @@ TEST(CcmathInternalTypesTests, DyadicFloatTininessAfterRounding)
 	constexpr bool reports_exceptions = (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0;
 	const ccm::test::ScopedFenvEnvironment environment;
 	ASSERT_TRUE(environment.active());
+
 	for (int mode : ccm::test::kStdRoundingModes)
 	{
 		ccm::test::ScopedRoundingMode rounding(mode);
@@ -109,6 +110,7 @@ TEST(CcmathInternalTypesTests, DyadicFloatTininessAfterRounding)
 		for (const Sign sign : {Sign::POS, Sign::NEG})
 		{
 			const bool away = mode == (sign.is_neg() ? FE_DOWNWARD : FE_UPWARD);
+
 			for (unsigned eighths = 1; eighths < 8; ++eighths)
 			{
 				const Float128 value{sign, -1077, (Mantissa{1} << 55U) - Mantissa{eighths}};
@@ -145,6 +147,7 @@ TEST(CcmathInternalTypesTests, DyadicRoundDiscardsWholeMantissa)
 {
 	using ccm::_internal::types::Sign;
 	using Mantissa = Float128::mantissa_type;
+
 	for (int mode : ccm::test::kStdRoundingModes)
 	{
 		ccm::test::ScopedRoundingMode rounding(mode);
@@ -157,6 +160,7 @@ TEST(CcmathInternalTypesTests, DyadicRoundDiscardsWholeMantissa)
 		{
 			const bool away		= sign.is_neg() ? mode == FE_DOWNWARD : mode == FE_UPWARD;
 			const Mantissa half = Mantissa(1) << 127U;
+
 			for (const unsigned shift : {128U, 129U})
 			{
 				EXPECT_EQ(rounding_direction(Mantissa(0), shift, sign), 0);

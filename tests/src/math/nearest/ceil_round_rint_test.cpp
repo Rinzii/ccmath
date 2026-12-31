@@ -222,6 +222,7 @@ TEST(CcmathNearestCeilRoundRintTests, RintAndNearbyintFollowRoundingMode)
 {
 	const ccm::test::ScopedFenvEnvironment environment;
 	ASSERT_TRUE(environment.active());
+
 	for (const int mode : ccm::test::kCcmathRoundingModes)
 	{
 		SCOPED_TRACE(ccm::test::RoundingModeName(mode));
@@ -301,6 +302,7 @@ TEST(CcmathNearestCeilRoundRintTests, RoundHalfwayMatchesStd)
 		SCOPED_TRACE(input);
 		ccm::test::ExpectUnaryMatchesStd(input, ccm::round<double>, static_cast<double (*)(double)>(std::round));
 	}
+
 	for (float input : ccm::test::samples::kNearestHalfwayFloat)
 	{
 		SCOPED_TRACE(input);

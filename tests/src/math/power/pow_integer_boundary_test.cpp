@@ -63,14 +63,14 @@ namespace
 
 TEST(CcmathPowerIntegerBoundaryTests, FloatParityThresholdsAroundTwoTo23AndTwoTo24)
 {
-	ExpectParityResult(8388607.0F, -1.0F);
-	ExpectParityResult(8388608.0F, 1.0F);
-	ExpectParityResult(8388609.0F, -1.0F);
-	ExpectParityResult(16777215.0F, -1.0F);
-	ExpectParityResult(16777216.0F, 1.0F);
-	ExpectParityResult(std::nextafter(16777216.0F, std::numeric_limits<float>::infinity()), 1.0F);
-	ExpectParityResult(-8388607.0F, -1.0F);
-	ExpectParityResult(-8388608.0F, 1.0F);
+	ExpectParityResult(8388607.0F, -1.0F);														   // 2^23 - 1.
+	ExpectParityResult(8388608.0F, 1.0F);														   // Unit spacing starts.
+	ExpectParityResult(8388609.0F, -1.0F);														   // 2^23 + 1.
+	ExpectParityResult(16777215.0F, -1.0F);														   // Largest odd float.
+	ExpectParityResult(16777216.0F, 1.0F);														   // Spacing doubles to 2.
+	ExpectParityResult(std::nextafter(16777216.0F, std::numeric_limits<float>::infinity()), 1.0F); // 2^24 + 2.
+	ExpectParityResult(-8388607.0F, -1.0F);														   // 1 - 2^23.
+	ExpectParityResult(-8388608.0F, 1.0F);														   // -2^23.
 	ExpectParityResult(std::numeric_limits<float>::max(), std::pow(-1.0F, std::numeric_limits<float>::max()));
 }
 
@@ -85,13 +85,13 @@ TEST(CcmathPowerIntegerBoundaryTests, FloatNonIntegerExponentsRemainDomainErrors
 
 TEST(CcmathPowerIntegerBoundaryTests, DoubleParityThresholdsAroundTwoTo52AndTwoTo53)
 {
-	ExpectParityResult(0x1.ffffffffffffep51, -1.0);
-	ExpectParityResult(0x1.0p52, 1.0);
-	ExpectParityResult(0x1.0000000000001p52, -1.0);
-	ExpectParityResult(0x1.fffffffffffffp52, -1.0);
-	ExpectParityResult(0x1.0p53, 1.0);
-	ExpectParityResult(std::nextafter(0x1.0p53, std::numeric_limits<double>::infinity()), 1.0);
-	ExpectParityResult(-0x1.ffffffffffffep51, -1.0);
+	ExpectParityResult(0x1.ffffffffffffep51, -1.0);												// 2^52 - 1.
+	ExpectParityResult(0x1.0p52, 1.0);															// Unit spacing starts.
+	ExpectParityResult(0x1.0000000000001p52, -1.0);												// 2^52 + 1.
+	ExpectParityResult(0x1.fffffffffffffp52, -1.0);												// Largest odd double.
+	ExpectParityResult(0x1.0p53, 1.0);															// Spacing doubles to 2.
+	ExpectParityResult(std::nextafter(0x1.0p53, std::numeric_limits<double>::infinity()), 1.0); // 2^53 + 2.
+	ExpectParityResult(-0x1.ffffffffffffep51, -1.0);											// 1 - 2^52.
 	ExpectParityResult(-0x1.0p52, 1.0);
 	ExpectParityResult(std::numeric_limits<double>::max(), std::pow(-1.0, std::numeric_limits<double>::max()));
 }
@@ -100,7 +100,7 @@ TEST(CcmathPowerIntegerBoundaryTests, HugeDoubleExponentRoundsAtBothEnds)
 {
 	constexpr double above = 0x1.0000000000001p0;
 	constexpr double below = 0x1.fffffffffffffp-1;
-	constexpr double first = 0x1.74910d52d3053p62;
+	constexpr double first = 0x1.74910d52d3053p62; // Huge exponent cutoff in pow.
 	using Limits		   = std::numeric_limits<double>;
 #if CCMATH_TEST_CONSTEXPR_MULTIWORD_MUL && defined(CCMATH_HAS_PERMISSIVE_ERRNO_CONSTANTS)
 	static_assert(ccm::pow(above, first) == Limits::infinity());
@@ -117,6 +117,7 @@ TEST(CcmathPowerIntegerBoundaryTests, HugeDoubleExponentRoundsAtBothEnds)
 #endif
 			const double large = mode == FE_DOWNWARD || mode == FE_TOWARDZERO ? Limits::max() : Limits::infinity();
 			const double small = mode == FE_UPWARD ? Limits::denorm_min() : 0.0;
+
 			for (double y : {first, Limits::max()})
 			{
 				for (double sign : {-1.0, 1.0})
@@ -126,6 +127,7 @@ TEST(CcmathPowerIntegerBoundaryTests, HugeDoubleExponentRoundsAtBothEnds)
 					EXPECT_EQ(ccm::pow(ccm::test::runtime_value(sign * below), ccm::test::runtime_value(y)), small);
 					EXPECT_EQ(ccm::pow(ccm::test::runtime_value(sign * above), ccm::test::runtime_value(-y)), small);
 				}
+
 				EXPECT_EQ(ccm::pow(ccm::test::runtime_value(-1.0), ccm::test::runtime_value(y)), 1.0);
 			}
 		});
@@ -194,8 +196,8 @@ TEST(CcmathPowerIntegerBoundaryTests, DoubleNonIntegerExponentsRemainDomainError
 TEST(CcmathPowerIntegerBoundaryTests, LongDoubleParityThresholdsRespectPlatformShape)
 {
 #if defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT64)
-	ExpectParityResult(static_cast<long double>(0x1.fffffffffffffp52), static_cast<long double>(-1.0));
-	ExpectParityResult(static_cast<long double>(0x1.0p53), static_cast<long double>(1.0));
+	ExpectParityResult(static_cast<long double>(0x1.fffffffffffffp52), static_cast<long double>(-1.0)); // Largest odd double.
+	ExpectParityResult(static_cast<long double>(0x1.0p53), static_cast<long double>(1.0));				// Spacing doubles to 2.
 	ExpectNegativeBaseDomainError(static_cast<long double>(1.5));
 #elif defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80)
 	const long double two_to_62 = 0x1.0p62L;
@@ -204,11 +206,11 @@ TEST(CcmathPowerIntegerBoundaryTests, LongDoubleParityThresholdsRespectPlatformS
 	ExpectGenParityResult(two_to_62 + 1.0L, -1.0L);
 	ExpectGenParityResult(two_to_62 + 2.0L, 1.0L);
 	ExpectGenParityResult(0x1.0p63L - 1.0L, -1.0L);
-	ExpectGenParityResult(0x1.0p63L, 1.0L);
-	ExpectGenParityResult(0x1.0p64L, 1.0L);
-	ExpectGenParityResult(0x1.0p65L, 1.0L);
+	ExpectGenParityResult(0x1.0p63L, 1.0L); // Unit spacing starts.
+	ExpectGenParityResult(0x1.0p64L, 1.0L); // Spacing doubles to 2.
+	ExpectGenParityResult(0x1.0p65L, 1.0L); // Spacing doubles to 4.
 	ExpectGenParityResult(std::nextafter(0x1.0p65L, std::numeric_limits<long double>::infinity()),
-						  std::pow(-1.0L, std::nextafter(0x1.0p65L, std::numeric_limits<long double>::infinity())));
+						  std::pow(-1.0L, std::nextafter(0x1.0p65L, std::numeric_limits<long double>::infinity()))); // 2^65 + 4.
 	ExpectGenNegativeBaseDomainError(1.5L);
 #elif defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
 	constexpr long double large_odd = 0x1p64L + 1.0L;
@@ -223,12 +225,12 @@ TEST(CcmathPowerIntegerBoundaryTests, LongDoubleParityThresholdsRespectPlatformS
 	ExpectGenNegativeBaseDomainError(fractional);
 	ExpectGenParityResult(large_odd, -1.0L);
 	ExpectGenParityResult(-large_odd, -1.0L);
-	ExpectGenParityResult(0x1p64L, 1.0L);
+	ExpectGenParityResult(0x1p64L, 1.0L); // Beyond uint64_t.
 	ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(-0.0L, -large_odd), -infinity, 0);
 	ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(-infinity, -large_odd), -0.0L, 0);
 	ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(std::nextafter(1.0L, 0.0L), infinity), 0.0L, 0);
-	ExpectGenParityResult(0x1p112L + 1.0L, -1.0L);
-	ExpectGenParityResult(0x1p113L, 1.0L);
+	ExpectGenParityResult(0x1p112L + 1.0L, -1.0L); // First odd above 2^112.
+	ExpectGenParityResult(0x1p113L, 1.0L);		   // Spacing doubles to 2.
 #else
 	GTEST_SKIP() << "unknown long double representation";
 #endif

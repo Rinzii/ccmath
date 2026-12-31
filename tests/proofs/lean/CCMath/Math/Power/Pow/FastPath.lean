@@ -16,11 +16,11 @@ section RoundingTest
 
 variable {R F : Type} [LE R] [LE F] [Std.IsPartialOrder F]
 
-theorem round_eq_of_bracket (rnd : R → F) (mono : ∀ a b : R, a ≤ b → rnd a ≤ rnd b)
-    {lo t hi : R} (hlo : lo ≤ t) (hhi : t ≤ hi) (h : rnd lo = rnd hi) : rnd t = rnd hi := by
+theorem round_eq_of_bracket (rnd : R -> F) (mono : forall a b : R, a <= b -> rnd a <= rnd b)
+    {lo t hi : R} (hlo : lo <= t) (hhi : t <= hi) (h : rnd lo = rnd hi) : rnd t = rnd hi := by
   apply Std.IsPartialOrder.le_antisymm
-  · exact mono t hi hhi
-  · rw [← h]
+  . exact mono t hi hhi
+  . rw [<- h]
     exact mono lo t hlo
 
 end RoundingTest
@@ -29,11 +29,11 @@ section ScaledRounding
 
 variable {R : Type} [LE R] [LT R] [Std.LawfulOrderLT R] [Std.IsLinearOrder R]
 
-theorem scaled_nearest_of_interior (fine coarse : R → R)
-    (mono : ∀ a b, a ≤ b → fine a ≤ fine b)
+theorem scaled_nearest_of_interior (fine coarse : R -> R)
+    (mono : forall a b, a <= b -> fine a <= fine b)
     {x lo hi : R} (fixLo : fine lo = lo) (fixHi : fine hi = hi)
-    (inside : lo < fine x ∧ fine x < hi)
-    (cell : ∀ a b, lo < a → a < hi → lo < b → b < hi → coarse a = coarse b) :
+    (inside : lo < fine x /\ fine x < hi)
+    (cell : forall a b, lo < a -> a < hi -> lo < b -> b < hi -> coarse a = coarse b) :
     coarse x = coarse (fine x) := by
   have left : lo < x := by
     have := mono x lo
@@ -44,17 +44,17 @@ theorem scaled_nearest_of_interior (fine coarse : R → R)
   exact cell x (fine x) left right inside.1 inside.2
 
 omit [LT R] [Std.LawfulOrderLT R] in
-theorem scaled_directed (fine coarse : R → R)
-    (mono : ∀ a b, a ≤ b → fine a ≤ fine b)
-    (ordered : ∀ a b, a ≤ b → coarse a ≤ coarse b)
+theorem scaled_directed (fine coarse : R -> R)
+    (mono : forall a b, a <= b -> fine a <= fine b)
+    (ordered : forall a b, a <= b -> coarse a <= coarse b)
     {x : R} (fixed : fine (coarse x) = coarse x) (idem : coarse (coarse x) = coarse x)
-    (direction : (x ≤ fine x ∧ x ≤ coarse x) ∨ (fine x ≤ x ∧ coarse x ≤ x)) :
+    (direction : (x <= fine x /\ x <= coarse x) \/ (fine x <= x /\ coarse x <= x)) :
     coarse x = coarse (fine x) := by
-  rcases direction with ⟨hx, hc⟩ | ⟨hx, hc⟩
-  · have h := mono x (coarse x) hc
+  rcases direction with h | h <;> cases h <;> rename_i hx hc
+  . have h := mono x (coarse x) hc
     rw [fixed] at h
     exact ((round_eq_of_bracket coarse ordered hx h idem.symm).trans idem).symm
-  · have h := mono (coarse x) x hc
+  . have h := mono (coarse x) x hc
     rw [fixed] at h
     exact (round_eq_of_bracket coarse ordered h hx idem).symm
 
@@ -65,32 +65,32 @@ section Bracket
 variable {R : Type} [Lean.Grind.Field R] [LE R] [LT R] [Std.LawfulOrderLT R] [Std.IsLinearOrder R]
   [Lean.Grind.OrderedRing R]
 
-/-- The rounded values a and b of l - err and l + err must still enclose l ± e. -/
-theorem bracket_of_error (t h l a b e : R) (herr₁ : t - (h + l) ≤ e) (herr₂ : -e ≤ t - (h + l))
-    (ha : a ≤ l - e) (hb : l + e ≤ b) : h + a ≤ t ∧ t ≤ h + b := by
+/-- The rounded values a and b of l - err and l + err must still enclose l - e and l + e. -/
+theorem bracket_of_error (t h l a b e : R) (herr1 : t - (h + l) <= e) (herr2 : -e <= t - (h + l))
+    (ha : a <= l - e) (hb : l + e <= b) : h + a <= t /\ t <= h + b := by
   constructor <;> grind
 
 variable {F : Type} [LE F] [Std.IsPartialOrder F]
 
-theorem fast_result_correct (rnd : R → F) (mono : ∀ a b : R, a ≤ b → rnd a ≤ rnd b)
-    (t h l a b e : R) (herr₁ : t - (h + l) ≤ e) (herr₂ : -e ≤ t - (h + l))
-    (ha : a ≤ l - e) (hb : l + e ≤ b) (accept : rnd (h + a) = rnd (h + b)) :
+theorem fast_result_correct (rnd : R -> F) (mono : forall a b : R, a <= b -> rnd a <= rnd b)
+    (t h l a b e : R) (herr1 : t - (h + l) <= e) (herr2 : -e <= t - (h + l))
+    (ha : a <= l - e) (hb : l + e <= b) (accept : rnd (h + a) = rnd (h + b)) :
     rnd t = rnd (h + b) := by
-  have hbr := bracket_of_error t h l a b e herr₁ herr₂ ha hb
+  have hbr := bracket_of_error t h l a b e herr1 herr2 ha hb
   exact round_eq_of_bracket rnd mono hbr.1 hbr.2 accept
 
 /-- For negative r_hi the signed allowance r_hi * eps reverses the endpoints. -/
-theorem fast_result_correct_neg (rnd : R → F) (mono : ∀ a b : R, a ≤ b → rnd a ≤ rnd b)
-    (t h l a b e : R) (herr₁ : t - (h + l) ≤ e) (herr₂ : -e ≤ t - (h + l))
-    (ha : l + e ≤ a) (hb : b ≤ l - e) (accept : rnd (h + a) = rnd (h + b)) :
+theorem fast_result_correct_neg (rnd : R -> F) (mono : forall a b : R, a <= b -> rnd a <= rnd b)
+    (t h l a b e : R) (herr1 : t - (h + l) <= e) (herr2 : -e <= t - (h + l))
+    (ha : l + e <= a) (hb : b <= l - e) (accept : rnd (h + a) = rnd (h + b)) :
     rnd t = rnd (h + b) := by
-  have hbr := bracket_of_error t h l b a e herr₁ herr₂ hb ha
+  have hbr := bracket_of_error t h l b a e herr1 herr2 hb ha
   exact (round_eq_of_bracket rnd mono hbr.1 hbr.2 accept.symm).trans accept
 
 end Bracket
 
 theorem tangent_factor_bounds :
-    (2^24 : Nat)^10 < 2 * (2^24 - 1)^10 ∧ (2^24 + 1 : Nat)^6 < 2 * (2^24)^6 := by
+    (2^24 : Nat)^10 < 2 * (2^24 - 1)^10 /\ (2^24 + 1 : Nat)^6 < 2 * (2^24)^6 := by
   decide +kernel
 
 section Identities
@@ -105,8 +105,8 @@ theorem log_poly_shape (dx C1 C2 C3 C4 C5 C6 : R) :
 
 /-- d1 and d2 are the Fast2Sum errors in pow_kernel. Gappa bounds the low-word error dG. The final additions contribute d3. -/
 theorem log2_assembly (ex hi mid lo C0 dx p h0 l0 A H Lw lop H2 L2 L2' d1 dG d2 d3 : R)
-    (hprod : h0 + l0 = C0 * dx) (hA : A = ex + hi) (hsum₁ : H + Lw = A + h0 + d1)
-    (hlop : lop = dx * dx * p + (l0 + mid) + dG) (hsum₂ : H2 + L2 = H + lop + d2)
+    (hprod : h0 + l0 = C0 * dx) (hA : A = ex + hi) (hsum1 : H + Lw = A + h0 + d1)
+    (hlop : lop = dx * dx * p + (l0 + mid) + dG) (hsum2 : H2 + L2 = H + lop + d2)
     (hlow : L2' = L2 + (Lw + lo) + d3) :
     H2 + L2' = ex + hi + mid + lo + C0 * dx + dx * dx * p + (d1 + dG + d2 + d3) := by
   grind
@@ -118,10 +118,10 @@ theorem exponent_split (y6 H2 L2' Th Tl0 Tl hm lo6hi z zl d4 d5 : R)
     hm + (z + zl) = y6 * (H2 + L2') + (d4 + d5) := by
   grind
 
-theorem compensated_horner_step (x l b q c k m e t₁ t₂ h t w f g : R) :
+theorem compensated_horner_step (x l b q c k m e t1 t2 h t w f g : R) :
     h + g - ((c + k) + (x + l) * (b + q)) =
-      (g - (w + f)) + (f - (k + t₂)) + (w - (m - t)) - (t - (h - c)) +
-      (t₂ - (l * b + t₁)) + (t₁ - (x * q + e)) + (e - (x * b - m)) - l * q := by
+      (g - (w + f)) + (f - (k + t2)) + (w - (m - t)) - (t - (h - c)) +
+      (t2 - (l * b + t1)) + (t1 - (x * q + e)) + (e - (x * b - m)) - l * q := by
   grind
 
 theorem scale_pair (h l s p r : R) (hs : s * r = 1) :

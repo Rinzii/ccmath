@@ -36,6 +36,7 @@ namespace ccm::fuzz
 			std::memcpy(bytes.data(), &value, sizeof(T));
 			const bool integer_bit	= (bytes[7] & 0x80U) != 0;
 			const unsigned exponent = (static_cast<unsigned>(bytes[9] & 0x7FU) << 8) | bytes[8];
+
 			// Canonical iff the integer bit is set exactly when the biased exponent is non-zero.
 			return integer_bit == (exponent != 0);
 		}
@@ -131,16 +132,19 @@ namespace ccm::fuzz
 		{
 			return;
 		}
+
 		const std::uint8_t selector = data[selector_offset];
 		if ((selector & 0x80U) == 0)
 		{
 			return;
 		}
+
 		T substituted = special_value<T>(static_cast<std::uint8_t>(selector & 0x3FU));
 		if ((selector & 0x40U) != 0)
 		{
 			substituted = -substituted;
 		}
+
 		value = substituted;
 	}
 
@@ -158,6 +162,7 @@ namespace ccm::fuzz
 			{
 				return false;
 			}
+
 			x = load_floating<T>(data, size, 0);
 			apply_selector(x, data, size, sizeof(T));
 			return is_testable_operand(x);
@@ -169,6 +174,7 @@ namespace ccm::fuzz
 			{
 				return false;
 			}
+
 			x = load_floating<T>(data, size, 0);
 			y = load_floating<T>(data, size, sizeof(T));
 			apply_selector(x, data, size, 2 * sizeof(T));
@@ -182,6 +188,7 @@ namespace ccm::fuzz
 			{
 				return false;
 			}
+
 			x = load_floating<T>(data, size, 0);
 			y = load_floating<T>(data, size, sizeof(T));
 			z = load_floating<T>(data, size, 2 * sizeof(T));
@@ -197,6 +204,7 @@ namespace ccm::fuzz
 			{
 				return false;
 			}
+
 			x = load_floating<T>(data, size, 0);
 			y = load_floating<T>(data, size, sizeof(T));
 			i = load_i32(data, size, 2 * sizeof(T));

@@ -5,16 +5,16 @@ import @module@
 open Lean Elab Command
 
 run_cmd do
-  let env ← getEnv
+  let env <- getEnv
   let some idx := env.getModuleIdx? `@module@ | throwError "module not loaded"
-  let requested := (← IO.FS.lines "requested").toList
+  let requested := (<- IO.FS.lines "requested").toList
   let mut roots := #[]
   for decl in env.header.moduleData[idx.toNat]!.constants do
     if decl.isTheorem && env.getModuleIdxFor? decl.name == some idx &&
         !isPrivateName decl.name && !decl.name.isInternalDetail then
       let name := decl.name.toString
       if requested.isEmpty || requested.contains name then
-        let axioms ← collectAxioms decl.name
+        let axioms <- collectAxioms decl.name
         let forbidden := axioms.filter fun a => ![``propext, ``Classical.choice, ``Quot.sound].contains a
         unless forbidden.isEmpty do
           throwError "{name} depends on unapproved axioms: {forbidden}"

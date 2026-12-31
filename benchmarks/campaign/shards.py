@@ -11,11 +11,13 @@ import environment
 
 def assignment(registration, count):
     weights = Counter(row["symbol"] for model in registration.values() for row in model["cases"])
+
     if not 1 <= count <= len(weights):
         raise ValueError(f"Cannot divide {len(weights)} functions among {count} shards")
 
     loads = [0] * count
     placement = {}
+
     for symbol, weight in sorted(weights.items(), key=lambda item: (-item[1], item[0])):
         index = loads.index(min(loads))
         placement[symbol] = index + 1
@@ -26,8 +28,10 @@ def assignment(registration, count):
 
 def select(registration, placement, number):
     selected = {}
+
     for mode, model in registration.items():
         cases = [row for row in model["cases"] if placement[row["symbol"]] == number]
+
         if cases:
             selected[mode] = dict(model, cases=cases)
 
@@ -47,11 +51,13 @@ def pack(bundle, build, binaries, evidence, source, gcem):
 
         corpus = build / "benchmarks/standard/corpus"
         archive.add(corpus, corpus.relative_to(build))
+
         for directory in (build / "benchmarks/libms").glob("*/lib"):
             if directory.parent.name != "intel_libm":
                 archive.add(directory, directory.relative_to(build))
 
         archive.add(source / "LICENSE", "LICENSE")
+
         for license_file in (build / "_deps").glob("*-src/LICEN*"):
             if license_file.is_file():
                 archive.add(license_file, license_file.relative_to(build))
@@ -62,10 +68,12 @@ def pack(bundle, build, binaries, evidence, source, gcem):
 
 def unpack(bundle, build):
     build.mkdir(parents=True)
+
     with tarfile.open(bundle, "r:gz") as archive:
         archive.extractall(build, filter="data")
 
     manifest = json.loads((build / "manifest.json").read_bytes())
+
     for name in ("build.json", "registration.json"):
         if environment.sha256(build / name) != manifest["files"][name]:
             raise ValueError(f"Unexpected {name} in the benchmark bundle")
@@ -81,9 +89,11 @@ def unpack(bundle, build):
         raise ValueError("Bundle does not match this workflow")
 
     libraries = json.loads((build / "build.json").read_bytes())["references"]
+
     if "intel_libm" in libraries:
         dest = build / "benchmarks/libms/intel_libm/lib"
         dest.mkdir(parents=True)
+
         for name in ("libimf.so", "libintlc.so.5"):
             shutil.copyfile(Path(os.environ["ONEAPI_LIBDIR"]) / name, dest / name)
 
@@ -95,6 +105,7 @@ def verify_probes(probe, symbols, repetitions):
     expected = {f"compile/{mode}/" + row["name"] + ("_hard" if profile == "hard" else "")
                 for row in compile_bench.workloads(None, direct=True) if row["symbol"] in symbols
                 for mode, profile in modes if profile != "hard" or row["hard_profile"]}
+
     if not expected and probe is None:
         return
 
@@ -103,6 +114,7 @@ def verify_probes(probe, symbols, repetitions):
 
     for name, samples in probe["measurements"].items():
         providers = {row["parameters"]["implementation"] for row in probe["summary"][name]}
+
         if not {"control", "ccmath", "ccmath_generic"} <= providers or providers != set(samples):
             raise ValueError(f"Missing compiler comparison for {name}")
 
@@ -115,6 +127,7 @@ def merge_probes(probes):
         return None
 
     merged = dict(probes[0], summary={}, measurements={}, omissions=[])
+
     for probe in probes:
         if any(merged[key] != probe[key] for key in ("compiler", "flags", "inputs", "repetitions")):
             raise ValueError("Inconsistent compiler probes")

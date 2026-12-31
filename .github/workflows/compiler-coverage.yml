@@ -49,7 +49,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ runner.temp }}/compiler-cache
-          key: compiler-${{ matrix.runner }}-${{ runner.arch }}-${{ steps.host.outputs.abi }}-${{ matrix.family }}-${{ matrix.version }}-${{ hashFiles('.github/ci/compiler-linux.sh', '.github/ci/compiler-edg.sh', '.github/ci/compiler-extract-llvm.py') }}
+          key: compiler-${{ matrix.runner }}-${{ runner.arch }}-${{ steps.host.outputs.abi }}-${{ matrix.family }}-${{ matrix.version }}-${{ hashFiles('tests/cmake/dependencies.txt', '.github/ci/compiler-linux.sh', '.github/ci/compiler-edg.sh', '.github/ci/compiler-extract-llvm.py') }}
       - env:
           FAMILY: ${{ matrix.family }}
           VERSION: ${{ matrix.version }}

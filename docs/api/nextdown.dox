@@ -9,6 +9,10 @@
 
 /**
  * \fn T ccm::nextdown(T x)
+ * \tparam T Floating-point type of the argument and result.
+ * \param x Starting value.
+ * \return The greatest value of type T less than x. Negative infinity is unchanged.
+ *
  * \anchor ccm_nextdown_special_values
  * \par Special values
  * Both signed zeros give the negative subnormal nearest zero. The smallest positive subnormal steps to +0.
@@ -36,16 +40,26 @@
 
 /**
  * \fn double ccm::nextdown(Integer x)
+ * \tparam Integer Integer type of the input.
+ * \param x Starting value.
+ * \return The greatest double less than the converted value.
+ *
  * The step starts at the converted double. For large integers the conversion can round first.
  * \see \ref ccm_nextdown_special_values "Special values and errors".
  */
 
 /**
  * \fn float ccm::nextdownf(float x)
+ * \param x Starting value.
+ * \return The greatest float less than x. Negative infinity is unchanged.
+ *
  * \see \ref ccm_nextdown_special_values "Special values and errors".
  */
 
 /**
  * \fn long double ccm::nextdownl(long double x)
+ * \param x Starting value.
+ * \return The greatest long double less than x. Negative infinity is unchanged.
+ *
  * \see \ref ccm_nextdown_special_values "Special values and errors".
  */

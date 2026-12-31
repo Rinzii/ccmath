@@ -56,11 +56,13 @@ TEST(CcmathBasicTests, RemquoLongDoubleWrapsAtEight)
 {
 	// Quarter steps cover ties in both directions and a carry through all three quotient bits.
 	volatile long double divisor = 1.5L;
+
 	for (int k = 0; k < 128; ++k)
 	{
 		const int whole	  = k / 4;
 		const int tail	  = k % 4;
 		const int nearest = whole + (tail > 2 || (tail == 2 && (whole & 1) != 0) ? 1 : 0);
+
 		for (int sx : {-1, 1})
 		{
 			for (int sy : {-1, 1})

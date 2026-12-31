@@ -97,6 +97,7 @@ GRID = "#dbe3e8"
 def plot_label(value):
     labels = {"\u00d7": "x", "\u00b7": "|", "\u2013": "-", "\u2014": "-", "\u2019": "'", "\u00b5": "u"}
     text = value.translate(str.maketrans(labels))
+
     return "\u2192".join(section.encode("ascii", "backslashreplace").decode("ascii")
                           for section in text.split("\u2192"))
 
@@ -107,6 +108,7 @@ def library_name(value):
 
 def library_order(name):
     order = tuple(COLORS)
+
     return (order.index(name) if name in COLORS else len(order), name.casefold())
 
 
@@ -151,25 +153,32 @@ def hidden_library(name, measurement):
 def report_groups(source):
     difficulties = (RUNTIME_COMPILE,) if source["measurement"] == "Runtime compile time" else DIFFICULTIES
     constants = source.get("constantCases", {})
+
     for entry in source["functions"]:
         name = plot_label(entry["name"])
+
         for group in entry["groups"]:
             difficulty = group.get("difficulty", difficulties[0])
+
             if difficulty not in difficulties:
                 raise ValueError(f"Unknown workload difficulty: {difficulty}")
 
             variants = []
+
             for variant in group["variants"]:
                 library = library_name(variant["library"])
+
                 if not hidden_library(library, source["measurement"]) and positive(variant.get("latency")):
                     variants.append(dict(variant, library=library))
 
             reference = library_name(group.get("referenceLibrary", BASELINE))
+
             if hidden_library(reference, source["measurement"]):
                 if not any(variant["library"] == GENERIC for variant in variants):
                     continue
 
                 reference = GENERIC
+
                 for variant in variants:
                     if "matchedBaseline" in variant:
                         variant["separateBatch"] = True
@@ -182,6 +191,7 @@ def report_groups(source):
 
 def baseline_for(variants, library=BASELINE):
     times = [variant["latency"] for variant in variants if variant["library"] == library]
+
     return median(times) if times else None
 
 
@@ -190,6 +200,7 @@ def matched_baseline(variant, baseline):
         return None
 
     paired = variant.get("matchedBaseline")
+
     return paired if positive(paired) else baseline
 
 
@@ -197,23 +208,28 @@ def summary_inputs(groups, difficulties):
     raw = {name: defaultdict(list) for name in difficulties}
     matched = {name: defaultdict(list) for name in difficulties}
     layout = {name: defaultdict(list) for name in difficulties}
+
     for _, group in groups:
         difficulty = group["difficulty"]
         variants = group["variants"]
         baseline_library = group.get("referenceLibrary", BASELINE)
         baseline = baseline_for(variants, baseline_library)
+
         for variant in variants:
             library = variant["library"]
             elapsed = variant["latency"]
             raw[difficulty][library].append(elapsed)
+
             if library in RUNTIME_CONTROLS:
                 continue
 
             reference = matched_baseline(variant, baseline)
+
             if reference is not None and library != baseline_library:
                 matched[difficulty][library].append(elapsed / reference)
 
             scale_reference = reference if reference is not None else baseline
+
             if scale_reference is not None and library != baseline_library:
                 layout[difficulty][library].append(elapsed / scale_reference)
 
@@ -236,10 +252,12 @@ def format_axis(axis, values, ylabel, ratio=False):
     axis.tick_params(axis="x", length=0, labelsize=8.5, pad=6, colors=MUTED)
     axis.set_axisbelow(True)
     axis.grid(axis="y", color=GRID, linewidth=.65)
+
     for side, spine in axis.spines.items():
         spine.set_visible(side == "bottom")
 
     axis.spines["bottom"].set_color("#a8bac8")
+
     if ratio and axis.get_ylim()[1] >= 1:
         axis.axhline(1, color=MUTED, linewidth=.6, linestyle="--")
 
@@ -247,8 +265,10 @@ def format_axis(axis, values, ylabel, ratio=False):
 def bars(axis, observations, ylabel, constant, ratio=False):
     labels = []
     heights = []
+
     for position, (name, value, count) in enumerate(observations):
         label = COMPACT_LABELS.get(name) or textwrap.fill(name, width=10, break_long_words=False)
+
         if name in constant or name in {GENERIC, GCC_BUILTIN, "GCEM", "GCEM integer"}:
             label += "\n(constant)"
 
@@ -256,6 +276,7 @@ def bars(axis, observations, ylabel, constant, ratio=False):
         axis.bar(position, value, width=.58, color=color(name), linewidth=0)
         heights.append(value)
         annotation = number(value)
+
         if value >= 1_000_000:
             annotation = f"{value / 1_000_000:.3g}M"
         elif value >= 1_000:
@@ -271,6 +292,7 @@ def bars(axis, observations, ylabel, constant, ratio=False):
     axis_width = axis.get_position().width * axis.get_figure().get_figwidth()
     half_width = max(1.1 if axis_width < 2 else 1.6, len(labels) / 2 + .15)
     axis.set_xticks(range(len(labels)), labels)
+
     for tick, (name, *_) in zip(axis.get_xticklabels(), observations, strict=True):
         if name in CCMATH:
             tick.set_fontweight("bold")
@@ -284,6 +306,7 @@ def bars(axis, observations, ylabel, constant, ratio=False):
 def timing_panels(groups):
     primary = defaultdict(list)
     isolated = defaultdict(list)
+
     for group in groups:
         precision = PRECISIONS.get(group["precision"], group["precision"])
         label = plot_label(group.get("label") or f"{precision} | {group['workload']}")
@@ -291,8 +314,10 @@ def timing_panels(groups):
         difficulty = group["difficulty"]
         reference = group["referenceLibrary"]
         variants = {}
+
         for variant in sorted(group["variants"], key=lambda item: library_order(item["library"])):
             library = variant["library"]
+
             if positive(variant.get("matchedBaseline")) and not variant.get("separateBatch"):
                 matched = {"library": reference, "latency": variant["matchedBaseline"],
                            "latencyStdDev": variant.get("matchedBaselineStdDev")}
@@ -317,11 +342,13 @@ def time_change(baseline, peer):
         return "-", MUTED
 
     change = (baseline["latency"] / peer["latency"] - 1) * 100
+
     if abs(change) < .05:
         return "Same to 0.1%", MUTED
 
     interval = peer.get("changeInterval")
     neutral = interval is not None and interval[0] <= 0 <= interval[1]
+
     if change < 0:
         return f"{-change:.1f}% less time", MUTED if neutral else "#006C58"
 
@@ -330,6 +357,7 @@ def time_change(baseline, peer):
 
 def comparison_rows(cases, unit, paired):
     libraries = sorted({name for _, _, variants in cases for name in variants}, key=library_order)
+
     if paired:
         for library in libraries:
             if library in CCMATH:
@@ -344,6 +372,7 @@ def comparison_rows(cases, unit, paired):
             if library in CCMATH or library in {GCC_BUILTIN, "GCEM", "GCEM integer"}:
                 label = "CCMath" if library in CCMATH else library
                 differences = []
+
                 for _, _, variants in cases:
                     if library in variants and CONTROL in variants:
                         difference = variants[library]["latency"] - variants[CONTROL]["latency"]
@@ -362,11 +391,13 @@ def grouped_bars(axis, cases, divisor, ylabel):
     centers = []
     heights = []
     edge = 0
+
     for _, _, variants in cases:
         span = group_width(variants)
         center = edge + span / 2
         centers.append(center)
         edge += span
+
         for index, library in enumerate(sorted(variants, key=library_order)):
             variant = variants[library]
             x = center + index - (len(variants) - 1) / 2
@@ -375,6 +406,7 @@ def grouped_bars(axis, cases, divisor, ylabel):
             spread = deviation / divisor if positive(deviation) else 0
             low, high = variant.get("interval", (max(0, value - spread), value + spread))
             axis.bar(x, value, width=.88, color=color(library), linewidth=0)
+
             if high > low:
                 axis.errorbar(x, value, yerr=[[value - low], [high - value]], fmt="none",
                               ecolor=INK, elinewidth=.95, capsize=2, capthick=.9)
@@ -391,11 +423,13 @@ def grouped_bars(axis, cases, divisor, ylabel):
     axis.tick_params(axis="y", labelsize=9.5)
     axis.grid(axis="x", color=GRID, linewidth=.65)
     axis.spines["bottom"].set_visible(False)
+
     return [center / edge for center in centers]
 
 
 def function_figure(source, function, groups):
     title = f"Generic {function}" if all(group["referenceLibrary"] == GENERIC for group in groups) else function
+
     return grouped_figure(source, title, list(timing_panels(groups)))
 
 
@@ -424,15 +458,18 @@ def grouped_figure(source, title, sections):
     left = max(.035 + 1.83 / width, .08) if any(rows for _, _, rows in panels) else .035 + .78 / width
     span = .97 - left
     top = header
+
     for heading, cases, rows in panels:
         figure.text(.035, 1 - (top + .27) / height, heading, color=INK, fontsize=14, weight="bold")
         bottom = top + 2.91
         axis = figure.add_axes([left, 1 - bottom / height, span, 2.43 / height])
         centers = grouped_bars(axis, cases, divisor, ylabel)
         offset = .74 if any("\n" in label for label, _, _ in cases) else .54
+
         for index, (label, changes) in enumerate(rows):
             y = 1 - (bottom + offset + index * .28) / height
             figure.text(.035, y, label, color=MUTED, fontsize=10.4, weight="bold")
+
             for position, (text, shade) in zip(centers, changes, strict=True):
                 figure.text(left + span * position, y, text, color=shade, ha="center", fontsize=10.7, weight="bold")
 
@@ -444,21 +481,25 @@ def grouped_figure(source, title, sections):
 def summary_panel(figure, bounds, samples, pooled, ylabel, constant, outliers, average, ratio=False):
     observations = [(library, average(samples[library]), len(samples[library]))
                     for library in sorted(samples, key=library_order) if not (ratio and library == BASELINE)]
+
     if pooled:
         observations.append(("All cases", average(pooled), len(pooled)))
 
     if not observations:
         axis = figure.add_axes(bounds)
         axis.set_axis_off()
+
         return
 
     main, separate = [], []
+
     for observation in observations:
         panel = separate if observation[0] in outliers else main
         panel.append(observation)
 
     if not main or not separate:
         bars(figure.add_axes(bounds), observations, ylabel, constant, ratio)
+
         return
 
     left, bottom, width, height = bounds
@@ -491,6 +532,7 @@ def summary_figure(source, groups):
     height = (top - bottom - .145) / 2
 
     cutoff = source["cutoff"]
+
     for column, difficulty in enumerate(difficulties):
         left = (column + .95 / width) / columns
         figure.text(left, top + .22 / figure.get_figheight(), difficulty, color=INK, fontsize=13, fontweight="bold", va="bottom")
@@ -516,18 +558,22 @@ def summary_figure(source, groups):
 
 def render(source, output, cutoff, constants=None, detail_workloads=None):
     measurement = source.get("measurement", "Runtime")
+
     if measurement not in MEASUREMENTS:
         raise ValueError(f"Unknown measurement: {measurement}")
 
     unit = source.get("unit", "ns" if measurement == "Runtime" else "ms")
+
     if unit not in ("ns", "ms"):
         raise ValueError(f"Unknown unit: {unit}")
 
     statistic = source.get("statistic")
+
     if statistic is not None and statistic not in ("median", "mean"):
         raise ValueError(f"Unknown case statistic: {statistic}")
 
     repetitions = source.get("repetitions")
+
     if repetitions is not None and (type(repetitions) is not int or repetitions < 1):
         raise ValueError("Repetitions must be a positive integer")
 
@@ -550,6 +596,7 @@ def render(source, output, cutoff, constants=None, detail_workloads=None):
     functions = {}
     profiles = defaultdict(set)
     batches = defaultdict(dict)
+
     for name, group in groups:
         if detail_workloads is not None and group["workload"] not in detail_workloads:
             continue
@@ -560,14 +607,17 @@ def render(source, output, cutoff, constants=None, detail_workloads=None):
         function = name.removeprefix("ccm::")
         functions.setdefault(function, []).append(group)
         profiles[function].add(group["difficulty"].removesuffix(" inputs"))
+
         for variant in group["variants"]:
             if variant.get("reportUrl"):
                 batches[function][variant["reportUrl"]] = None
 
     index = {}
     details = []
+
     for function, cases in functions.items():
         filename = "".join(char if char.isalnum() or char in "-_" else "-" for char in function) + ".png"
+
         with (directory / filename).open("xb") as stream:
             figure = function_figure(source, function, cases)
             figure.savefig(stream, format="png", dpi=150)
@@ -577,6 +627,7 @@ def render(source, output, cutoff, constants=None, detail_workloads=None):
         index[function] = f"[{label}](#{prefix}-for-{function})"
         caption = f"{measurement} for {function}, {label.lower()} inputs by overload"
         details.extend([f"### {measurement} for {function}", f"![{caption}]({section}/{filename})"])
+
         if batches[function]:
             links = [f"[{index}]({url})" for index, url in enumerate(batches[function], 1)]
             details.append("Bencher batches " + " | ".join(links))
@@ -594,6 +645,7 @@ def main():
     parser.add_argument("--constant-results", type=Path)
     parser.add_argument("--preview-workload", action="append")
     args = parser.parse_args()
+
     if not math.isfinite(args.cutoff) or args.cutoff <= 1:
         parser.error("--cutoff must be greater than one")
 
@@ -604,6 +656,7 @@ def main():
     args.output.mkdir()
     overview, details, index = render(source, args.output, args.cutoff, constants, args.preview_workload)
     lines = ["# CCMath benchmarks"]
+
     if index:
         lines.extend(["## Index", "\n".join(f"- {name} {index[name]}" for name in sorted(index))])
 

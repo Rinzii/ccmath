@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "../config/abi.hpp"
 #include "../predef/has_builtin.hpp"
 
 #if CCM_HAS_BUILTIN(__builtin_is_constant_evaluated)
@@ -35,18 +36,20 @@
 #endif
 
 /// \cond CCMATH_INTERNAL
-namespace ccm::_internal::support
-{
+CCM_BEGIN_INTERNAL_NAMESPACE
 
-	constexpr bool is_constant_evaluated() noexcept
+	namespace support
 	{
+		constexpr bool is_constant_evaluated() noexcept
+		{
 #ifdef CCMATH_HAS_BUILTIN_IS_CONSTANT_EVALUATED
-		return __builtin_is_constant_evaluated();
+			return __builtin_is_constant_evaluated();
 #else
-		return false;
+			return false;
 #endif
-	}
+		}
+	} // namespace support
 
-} // namespace ccm::_internal::support
+CCM_END_INTERNAL_NAMESPACE
 
 /// \endcond

@@ -65,8 +65,11 @@ IncludeCategories:
     Priority: 50
 IndentPPDirectives: BeforeHash
 IndentWidth: 4
+InsertBraces: true
 InsertNewlineAtEOF: true
 Language: Cpp
+MacroBlockBegin: '^CCM_BEGIN_(INTERNAL_)?NAMESPACE$'
+MacroBlockEnd: '^CCM_END_(INTERNAL_)?NAMESPACE$'
 NamespaceIndentation: All
 PackConstructorInitializers: CurrentLine
 PointerAlignment: Middle

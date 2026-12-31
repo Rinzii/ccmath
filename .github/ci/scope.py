@@ -16,18 +16,21 @@ BUILD_FILES = {
     "premake5.lua", "BUILD.bazel", "MODULE.bazel", "ccmath.bzl", "vcpkg.json", "vcpkg-configuration.json",
 }
 NATIVE_WORKFLOWS = {
-    "architectures.yml", "ci-extended.yml", "ci-integration.yml", "ci-linux.yml", "ci-macos.yml",
+    "architectures.yml", "ci.yml", "ci-extended.yml", "ci-integration.yml", "ci-linux.yml", "ci-macos.yml",
     "ci-rigorous.yml", "ci-windows.yml", "compiler-coverage.yml", "deterministic.yml", "fuzz.yml",
     "native.yml",
 }
+DEPENDENCY_MANIFEST = "tests/cmake/dependencies.txt"
 BUILD_PATHS = {
     ".github/ci/arch-linux.sh", ".github/ci/build-programs.sh", ".github/ci/check-oracles.py",
-    ".github/ci/compare-main.py", ".github/ci/quality-fuzz.py", ".github/ci/vm-consumer.sh",
-    "tools/ccmath_api.py", "tools/generate_module.py",
+    ".github/ci/compare-main.py", ".github/ci/download.sh", ".github/ci/install-apt.sh",
+    ".github/ci/quality-fuzz.py", ".github/ci/vm-consumer.sh",
+    DEPENDENCY_MANIFEST, "tools/ccmath_api.py", "tools/ccmath_sources.py",
+    "tools/generate.py", "tools/generation.py", "tools/check_module.py",
     "fuzzing/scripts/generate_seeds.py", "pyproject.toml", "uv.lock",
 }
 BUILD_PATH_PREFIXES = (
-    "include/", "cmake/", "thirdparty/", "tools/coremath/", "packaging/",
+    "include/", "cmake/", "thirdparty/", "tests/independence/", "tools/coremath/", "tools/templates/", "packaging/",
     ".github/ci/compiler-", ".github/ci/native-", ".github/ci/native_",
     ".github/ci/quality-consumer",
 )
@@ -62,14 +65,17 @@ def changed_paths(event):
         stdout=subprocess.PIPE,
     )
     paths = [os.fsdecode(path) for path in diff.stdout.split(b"\0") if path]
+
     if diff.returncode or not paths:
         return None
+
     return paths
 
 
 def cpp_build_input(path):
     file = PurePosixPath(path)
     suffix = file.suffix.lower()
+
     return (
         suffix in CPP_SUFFIXES
         or suffix == ".cmake"
@@ -93,11 +99,13 @@ def classify(paths):
 
     changes = [path for path in (paths or []) if not documentation(path)]
     build_changes = [path for path in changes if cpp_build_input(path)]
-    proofs = ("tests/proofs/", "tools/proofs/", "docs/proofs/")
+    proofs = ("tests/proofs/", "tools/proofs/", "docs/proofs/", "tools/ccmath_cpp.py",
+              ".github/ci/requirements-cpp.txt",
+              ".github/ci/requirements-accuracy.txt", ".github/ci/requirements-proofs.txt")
     numerical = ("include/", "tests/", "fuzzing/", *proofs)
     scoped = numerical + ("examples/", "benchmarks/", "showcase/")
 
-    full = paths is None or any(not path.startswith(scoped) for path in build_changes)
+    full = paths is None or DEPENDENCY_MANIFEST in changes or any(not path.startswith(scoped) for path in build_changes)
 
     def affected(*prefixes):
         return full or any(path.startswith(prefixes) for path in build_changes)

@@ -22,10 +22,12 @@ class CompileBenchmarks(unittest.TestCase):
                 ("--version",): "Intel(R) oneAPI DPC++/C++ Compiler 2025.2.1 (2025.2.0.20250806)\nTarget: x86_64-unknown-linux-gnu\n",
                 ("-dumpfullversion", "-dumpversion"): "21.0.0git\n",
             }
+
             return outputs[tuple(command[1:])]
 
         with TemporaryDirectory() as directory:
             args = ["compile_bench.py", "--compiler", "icpx", "--output", str(Path(directory) / "result.json")]
+
             with patch.object(sys, "argv", args), redirect_stdout(StringIO()):
                 with patch("compile_bench.subprocess.check_output", side_effect=driver_version):
                     with patch("compile_bench.measure", return_value={}) as measure_call:
@@ -36,12 +38,15 @@ class CompileBenchmarks(unittest.TestCase):
     def test_default_pow_probes_emit_runtime_code_and_constant_data(self):
         compiler = shutil.which(os.environ.get("CXX", "c++"))
         nm = shutil.which("nm")
+
         if not compiler or not nm:
             self.skipTest("A C++ compiler and nm are required")
 
         row = next(workloads("ccm::pow"))
+
         with TemporaryDirectory() as directory:
             symbols = {}
+
             for mode in ("runtime", "constant-init"):
                 source = Path(directory) / (mode + ".cpp")
                 source.write_text(render_source(row, mode, 64), encoding="utf-8")
@@ -63,6 +68,7 @@ class CompileBenchmarks(unittest.TestCase):
             (above_reference, "ccmath"): [100, 100],
             (above_reference, "gcem"): [120, 132],
         }
+
         with redirect_stdout(StringIO()) as diagnostic:
             benchmarks = report(samples, "c++ 1", 64)
 
@@ -97,6 +103,7 @@ class CompileBenchmarks(unittest.TestCase):
         self.assertEqual(probe_modes("runtime", "hard"), [])
 
         count = 64
+
         for row in workloads(None):
             with self.subTest(workload=row["name"]):
                 common = {tuple(common_inputs(row, index, count)) for index in range(count)}
@@ -106,6 +113,7 @@ class CompileBenchmarks(unittest.TestCase):
                 self.assertTrue(all(isfinite(value) for values in hard for value in values))
 
                 binary32 = row["inputs"][0] == "f32"
+
                 if row["symbol"] == "ccm::pow":
                     near_one = 2.0 ** (-17 if binary32 else -46)
                     self.assertTrue(all(0.0 < abs(base - 1.0) <= near_one and abs(exponent) > 8.0
@@ -120,6 +128,7 @@ class CompileBenchmarks(unittest.TestCase):
 
     def test_control_uses_the_same_probe_without_math_library_code(self):
         row = next(workloads("ccm::pow"))
+
         for mode, profile in probe_modes("all", "all"):
             with self.subTest(mode=mode, profile=profile):
                 control = render_source(row, mode, 8, "control", profile)
@@ -136,6 +145,7 @@ class CompileBenchmarks(unittest.TestCase):
 
     def test_direct_probes_use_generic_and_promote_mixed_pow(self):
         row = next(row for row in workloads("ccm::pow") if row["inputs"] == ["f64", "f32"])
+
         for mode in ("runtime", "constant-init"):
             with self.subTest(mode=mode):
                 source = render_source(row, mode, 8, "ccmath_generic")
@@ -149,6 +159,7 @@ class CompileBenchmarks(unittest.TestCase):
     def test_direct_rounding_probes_select_the_requested_direction(self):
         for name, direction in (("floor", "eDownward"), ("trunc", "eTowardZero")):
             row = next(workloads(f"ccm::{name}", direct=True))
+
             for mode in ("runtime", "constant-init"):
                 with self.subTest(operation=name, mode=mode):
                     source = render_source(row, mode, 8, "ccmath_generic")
@@ -165,6 +176,7 @@ class CompileBenchmarks(unittest.TestCase):
 
     def test_direct_compile_report_alternates_generic_peer_and_control(self):
         row = next(workloads("ccm::sin"))
+
         with patch("compile_bench.compile_once", return_value=100) as compile_call:
             with redirect_stdout(StringIO()) as diagnostic:
                 benchmarks = measure([row], probe_modes("all", "all"), "c++", "c++ 1", 8, 2,
@@ -173,6 +185,7 @@ class CompileBenchmarks(unittest.TestCase):
         self.assertEqual(list(benchmarks), ["compile/runtime/sin", "compile/constant-init/sin", "compile/constant-init/sin_hard"])
 
         implementations = ["ccmath_generic", "gcem", "control"]
+
         for entries in benchmarks.values():
             self.assertEqual([entry["parameters"]["implementation"] for entry in entries], implementations)
 
@@ -185,10 +198,12 @@ class CompileBenchmarks(unittest.TestCase):
         for row in workloads(None, direct=True):
             name = row["symbol"].removeprefix("ccm::")
             suffix = "f" if row["outputs"] == ["f32"] else ""
+
             with self.subTest(workload=row["name"]):
                 generic = render_source(row, "constant-init", 8, "ccmath_generic")
                 builtin = render_source(row, "constant-init", 8, "gcc_builtin")
                 self.assertEqual(builtin, generic.split("\n\n", 1)[1].replace(generic_symbol(name), f"__builtin_{name}{suffix}"))
+
                 with self.assertRaisesRegex(ValueError, "constant initialization"):
                     render_source(row, "runtime", 8, "gcc_builtin")
 
@@ -202,6 +217,7 @@ class CompileBenchmarks(unittest.TestCase):
         with TemporaryDirectory() as directory:
             args = ["compile_bench.py", "--compiler", "/usr/bin/g++-13", "--gcc-builtins", "--direct-ccmath-paths",
                     "--mode", "constant-init", "--output", str(Path(directory) / "timings.json")]
+
             with patch.object(sys, "argv", args), redirect_stdout(StringIO()):
                 with patch("subprocess.check_output", side_effect=["g++-13 (Ubuntu) 13.3.0", "13.3.0"]):
                     with patch("compile_bench.measure", return_value={}) as probes:
@@ -213,16 +229,19 @@ class CompileBenchmarks(unittest.TestCase):
     def test_gcc_comparison_is_strict_on_request_and_automatic_only_for_gcc(self):
         row = next(workloads("ccm::sin"))
         modes = probe_modes("all", "all")
+
         with patch("compile_bench.is_gcc", return_value=False), patch("compile_bench.compile_once", return_value=1):
             with self.assertRaisesRegex(ValueError, "requires GCC"):
                 measure([row], modes, "g++", "g++ 4.2.1", 8, 1, None, direct_ccmath_paths=True, gcc_builtins=True)
 
             benchmarks = measure([row], modes, "g++", "g++ 4.2.1", 8, 1, None, direct_ccmath_paths=True)
+
             for entries in benchmarks.values():
                 self.assertEqual([entry["parameters"]["implementation"] for entry in entries], ["ccmath_generic", "control"])
                 self.assertNotIn("gcc_builtin_supported", entries[0]["parameters"])
 
         omissions = []
+
         with patch("compile_bench.is_gcc", return_value=True), patch("compile_bench.compile_once", return_value=1) as compile_call:
             with patch("compile_bench.supports_gcc_builtin", side_effect=[True, False]), redirect_stdout(StringIO()):
                 benchmarks = measure([row], modes, "g++-13", "g++-13 13.3.0", 8, 2, None, direct_ccmath_paths=True, omissions=omissions)
@@ -230,6 +249,7 @@ class CompileBenchmarks(unittest.TestCase):
         self.assertEqual(omissions, [{"name": "compile/constant-init/sin_hard", "implementation": "gcc_builtin",
                                       "reason": "Not a constant expression"}])
         probes = []
+
         for case, support in (("runtime/sin", None), ("constant-init/sin", "yes"), ("constant-init/sin_hard", "no")):
             mode, name = case.split("/")
             implementations = ["ccmath_generic", "gcc_builtin", "control"] if support == "yes" else ["ccmath_generic", "control"]
@@ -247,10 +267,12 @@ class CompileBenchmarks(unittest.TestCase):
         row = next(workloads("ccm::sin"))
         context = "probe.cpp:19:35:   in 'constexpr' expansion of 'evaluate(Input{1.0})'\n"
         error = "probe.cpp:15:25: error: '__builtin_sin(1.0e+0)' is not a constant expression\n"
+
         for status, stderr in ((0, ""), (1, context + error), (1, error + error), (1, ""), (1, error.replace("sin", "exp")),
                                (1, error + "probe.cpp:55: error: syntax error"), (1, "fatal error: missing header"), (-9, error)):
             with self.subTest(status=status, stderr=stderr), redirect_stderr(StringIO()):
                 probe = subprocess.CompletedProcess(["g++-13"], status, stderr=stderr)
+
                 with patch("subprocess.run", return_value=probe) as run:
                     if status == 1 and stderr in (context + error, error + error):
                         self.assertFalse(supports_gcc_builtin(["g++-13", *FLAGS], "probe.cpp", row))
@@ -265,15 +287,19 @@ class CompileBenchmarks(unittest.TestCase):
 
     def test_supported_gcc_builtin_failure_always_aborts(self):
         row = next(workloads("ccm::sin"))
+
         for failure in (1, 2, 3):
             attempts = 0
 
             def compile_variant(command):
                 nonlocal attempts
+
                 if command[-1].endswith("-gcc_builtin.o"):
                     attempts += 1
+
                     if attempts == failure:
                         raise subprocess.CalledProcessError(1, command)
+
                 return 100
 
             with (self.subTest(failure=failure), patch("compile_bench.compile_once", side_effect=compile_variant),
@@ -285,6 +311,7 @@ class CompileBenchmarks(unittest.TestCase):
     def test_generic_compile_failure_is_propagated(self):
         row = next(workloads("ccm::sin"))
         error = subprocess.CalledProcessError(1, ["c++"], stderr="probe.cpp:12: error: invalid syntax")
+
         with patch("compile_bench.compile_once", side_effect=error):
             with redirect_stderr(StringIO()) as diagnostics, self.assertRaises(subprocess.CalledProcessError):
                 measure([row], probe_modes("runtime", "common"), "c++", "c++ 1", 8, 2, None,
@@ -301,6 +328,7 @@ class CompileBenchmarks(unittest.TestCase):
 
         row = next(workloads("ccm::sin"))
         omissions = []
+
         with patch("compile_bench.compile_once", side_effect=compile_variant) as compile_call:
             with redirect_stdout(StringIO()) as diagnostic:
                 benchmarks = measure([row], probe_modes("all", "hard"), "c++", "c++ 1", 64, 2, Path("gcem"),
@@ -315,13 +343,16 @@ class CompileBenchmarks(unittest.TestCase):
 
     def test_gcem_crash_or_failure_after_warmup_aborts_measurement(self):
         row = next(workloads("ccm::sin"))
+
         for failure, status in ((1, -9), (2, 1), (3, 1)):
             attempts = 0
 
             def compile_variant(command):
                 nonlocal attempts
+
                 if command[-1].endswith("-gcem.o"):
                     attempts += 1
+
                     if attempts == failure:
                         raise subprocess.CalledProcessError(status, command)
 

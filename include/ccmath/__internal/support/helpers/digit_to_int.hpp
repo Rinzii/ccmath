@@ -10,30 +10,34 @@
 
 #pragma once
 
+#include "../../config/abi.hpp"
+
 /// \cond CCMATH_INTERNAL
-namespace ccm::_internal::support::helpers
-{
+CCM_BEGIN_INTERNAL_NAMESPACE
 
-	constexpr int digit_to_int(int c)
+	namespace support::helpers
 	{
-		if ('0' <= c && c <= '9')
+		constexpr int digit_to_int(int c)
 		{
-			return (c - '0');
+			if ('0' <= c && c <= '9')
+			{
+				return (c - '0');
+			}
+
+			if ('A' <= c && c <= 'F')
+			{
+				return (c - 'A' + 10);
+			}
+
+			if ('a' <= c && c <= 'f')
+			{
+				return (c - 'a' + 10);
+			}
+
+			return -1;
 		}
+	} // namespace support::helpers
 
-		if ('A' <= c && c <= 'F')
-		{
-			return (c - 'A' + 10);
-		}
-
-		if ('a' <= c && c <= 'f')
-		{
-			return (c - 'a' + 10);
-		}
-
-		return -1;
-	}
-
-} // namespace ccm::_internal::support::helpers
+CCM_END_INTERNAL_NAMESPACE
 
 /// \endcond

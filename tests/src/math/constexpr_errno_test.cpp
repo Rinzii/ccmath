@@ -50,6 +50,7 @@ TEST(CcmathConstexprErrno, PowerDependsOnTheArguments)
 	static_assert(can_evaluate_pow<0>(0));
 	static_assert(can_evaluate_pow<1>(0) == skip_errno);
 	static_assert(can_evaluate_pow<2>(0) == skip_errno);
+
 	// These round to the same subnormal in round-to-nearest. Only the second reports underflow.
 	static_assert(can_evaluate_pow<3>(0));
 	static_assert(can_evaluate_pow<4>(0) == skip_errno);

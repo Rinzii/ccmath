@@ -48,100 +48,178 @@
 	#endif
 #endif
 
-#if defined(_MSC_VER) && defined(_WIN32)
-	#ifdef CCM_CONFIG_DISABLE_RUNTIME_SIMD
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_DISABLE_RUNTIME_SIMD", "1")
-	#else
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_DISABLE_RUNTIME_SIMD", "0")
-	#endif
-	#ifdef CCM_CONFIG_ENABLE_RUNTIME_CPU_DETECTION
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_ENABLE_RUNTIME_CPU_DETECTION", "1")
-	#else
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_ENABLE_RUNTIME_CPU_DETECTION", "0")
-	#endif
-	#ifdef CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA", "1")
-	#else
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA", "0")
-	#endif
-	#ifdef CCM_CONFIG_DISABLE_INLINE_ASM
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_DISABLE_INLINE_ASM", "1")
-	#else
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_DISABLE_INLINE_ASM", "0")
-	#endif
-	#ifdef CCM_CONFIG_DISABLE_ERRNO
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_DISABLE_ERRNO", "1")
-	#else
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_DISABLE_ERRNO", "0")
-	#endif
-	#ifdef CCM_CONFIG_DISABLE_PERMISSIVE_ERRNO_CONSTANTS
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_DISABLE_PERMISSIVE_ERRNO_CONSTANTS", "1")
-	#else
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_DISABLE_PERMISSIVE_ERRNO_CONSTANTS", "0")
-	#endif
-	#ifdef CCM_CONFIG_DISABLE_FENV
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_DISABLE_FENV", "1")
-	#else
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_DISABLE_FENV", "0")
-	#endif
-	#ifdef CCM_CONFIG_ASSUME_ROUND_NEAREST_ONLY
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_ASSUME_ROUND_NEAREST_ONLY", "1")
-	#else
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_ASSUME_ROUND_NEAREST_ONLY", "0")
-	#endif
-	#ifdef CCM_CONFIG_FREESTANDING
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_FREESTANDING", "1")
-	#else
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_FREESTANDING", "0")
-	#endif
-	#ifdef CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL", "1")
-	#else
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL", "0")
-	#endif
-	#ifdef CCM_CONFIG_NONSTANDARD_EXTENSIONS
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_NONSTANDARD_EXTENSIONS", "1")
-	#else
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_NONSTANDARD_EXTENSIONS", "0")
-	#endif
-	#ifdef CCM_CONFIG_EXIT_ON_ROUNDING_FAILURE
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_EXIT_ON_ROUNDING_FAILURE", "1")
-	#else
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_EXIT_ON_ROUNDING_FAILURE", "0")
-	#endif
-	#ifdef CCM_CONFIG_DETERMINISTIC
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_DETERMINISTIC", "1")
-	#else
-		#pragma detect_mismatch("CCMath.CCM_CONFIG_DETERMINISTIC", "0")
-	#endif
-	#ifdef __SSE2__
-		#pragma detect_mismatch("CCMath.__SSE2__", "1")
-	#else
-		#pragma detect_mismatch("CCMath.__SSE2__", "0")
-	#endif
-	#ifdef __SSE4_1__
-		#pragma detect_mismatch("CCMath.__SSE4_1__", "1")
-	#else
-		#pragma detect_mismatch("CCMath.__SSE4_1__", "0")
-	#endif
-	#ifdef __AVX__
-		#pragma detect_mismatch("CCMath.__AVX__", "1")
-	#else
-		#pragma detect_mismatch("CCMath.__AVX__", "0")
-	#endif
-	#ifdef __AVX2__
-		#pragma detect_mismatch("CCMath.__AVX2__", "1")
-	#else
-		#pragma detect_mismatch("CCMath.__AVX2__", "0")
-	#endif
-	#ifdef __FMA__
-		#pragma detect_mismatch("CCMath.__FMA__", "1")
-	#else
-		#pragma detect_mismatch("CCMath.__FMA__", "0")
-	#endif
-	#ifdef __ARM_NEON
-		#pragma detect_mismatch("CCMath.__ARM_NEON", "1")
-	#else
-		#pragma detect_mismatch("CCMath.__ARM_NEON", "0")
-	#endif
+#define CCM_DETAIL_ABI_JOIN_IMPL(a, b) a##b
+
+#define CCM_DETAIL_ABI_JOIN(a, b) CCM_DETAIL_ABI_JOIN_IMPL(a, b)
+
+#if defined(__LDBL_MANT_DIG__)
+	#define CCM_DETAIL_CONFIG_0 CCM_DETAIL_ABI_JOIN(cfg_p, __LDBL_MANT_DIG__)
+#elif defined(_MSC_VER)
+	#define CCM_DETAIL_CONFIG_0 cfg_p53
+#else
+	#define CCM_DETAIL_CONFIG_0 cfg
 #endif
+
+#if defined(__SSE2__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2) || defined(CCM_CONFIG_RT_SIMD_HAS_SSE2)
+	#define CCM_DETAIL_CONFIG_1 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_0, _sse2)
+#else
+	#define CCM_DETAIL_CONFIG_1 CCM_DETAIL_CONFIG_0
+#endif
+
+#if defined(__SSE4_1__) || defined(CCM_CONFIG_RT_SIMD_HAS_SSE4_1)
+	#define CCM_DETAIL_CONFIG_2 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_1, _sse41)
+#else
+	#define CCM_DETAIL_CONFIG_2 CCM_DETAIL_CONFIG_1
+#endif
+
+#if defined(__SSE4_2__) || defined(CCM_CONFIG_RT_SIMD_HAS_SSE4_2)
+	#define CCM_DETAIL_CONFIG_3 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_2, _sse42)
+#else
+	#define CCM_DETAIL_CONFIG_3 CCM_DETAIL_CONFIG_2
+#endif
+
+#if defined(__AVX__)
+	#define CCM_DETAIL_CONFIG_4 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_3, _avx)
+#else
+	#define CCM_DETAIL_CONFIG_4 CCM_DETAIL_CONFIG_3
+#endif
+
+#if defined(__AVX2__) || defined(CCM_CONFIG_RT_SIMD_HAS_AVX2)
+	#define CCM_DETAIL_CONFIG_5 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_4, _avx2)
+#else
+	#define CCM_DETAIL_CONFIG_5 CCM_DETAIL_CONFIG_4
+#endif
+
+#if defined(__FMA__) || defined(CCM_CONFIG_RT_SIMD_HAS_FMA)
+	#define CCM_DETAIL_CONFIG_6 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_5, _fma)
+#else
+	#define CCM_DETAIL_CONFIG_6 CCM_DETAIL_CONFIG_5
+#endif
+
+#if defined(__FMA4__)
+	#define CCM_DETAIL_CONFIG_7 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_6, _fma4)
+#else
+	#define CCM_DETAIL_CONFIG_7 CCM_DETAIL_CONFIG_6
+#endif
+
+#if defined(__ARM_FEATURE_FMA)
+	#define CCM_DETAIL_CONFIG_8 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_7, _armfma)
+#else
+	#define CCM_DETAIL_CONFIG_8 CCM_DETAIL_CONFIG_7
+#endif
+
+#if defined(__FLT_EVAL_METHOD__) && __FLT_EVAL_METHOD__ == 1
+	#define CCM_DETAIL_CONFIG_9 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_8, _eval64)
+#else
+	#define CCM_DETAIL_CONFIG_9 CCM_DETAIL_CONFIG_8
+#endif
+
+#if defined(__FLT_EVAL_METHOD__) && __FLT_EVAL_METHOD__ == 2
+	#define CCM_DETAIL_CONFIG_10 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_9, _evalext)
+#else
+	#define CCM_DETAIL_CONFIG_10 CCM_DETAIL_CONFIG_9
+#endif
+
+#if defined(__ARM_NEON) || defined(__ARM_NEON__) || defined(CCM_CONFIG_RT_SIMD_HAS_NEON) || (defined(_M_ARM64) && !defined(_M_ARM64EC))
+	#define CCM_DETAIL_CONFIG_11 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_10, _neon)
+#else
+	#define CCM_DETAIL_CONFIG_11 CCM_DETAIL_CONFIG_10
+#endif
+
+#if defined(__FAST_MATH__) || defined(_M_FP_FAST)
+	#define CCM_DETAIL_CONFIG_12 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_11, _fast)
+#else
+	#define CCM_DETAIL_CONFIG_12 CCM_DETAIL_CONFIG_11
+#endif
+
+#if defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__ > 0
+	#define CCM_DETAIL_CONFIG_13 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_12, _finite)
+#else
+	#define CCM_DETAIL_CONFIG_13 CCM_DETAIL_CONFIG_12
+#endif
+
+#if defined(__NO_MATH_ERRNO__)
+	#define CCM_DETAIL_CONFIG_14 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_13, _nomatherrno)
+#else
+	#define CCM_DETAIL_CONFIG_14 CCM_DETAIL_CONFIG_13
+#endif
+
+#if defined(CCM_CONFIG_DETERMINISTIC)
+	#define CCM_DETAIL_CONFIG_15 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_14, _det)
+#else
+	#define CCM_DETAIL_CONFIG_15 CCM_DETAIL_CONFIG_14
+#endif
+
+#if defined(CCM_CONFIG_ENABLE_RUNTIME_CPU_DETECTION)
+	#define CCM_DETAIL_CONFIG_16 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_15, _dispatch)
+#else
+	#define CCM_DETAIL_CONFIG_16 CCM_DETAIL_CONFIG_15
+#endif
+
+#if defined(CCM_CONFIG_NONSTANDARD_EXTENSIONS)
+	#define CCM_DETAIL_CONFIG_17 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_16, _extensions)
+#else
+	#define CCM_DETAIL_CONFIG_17 CCM_DETAIL_CONFIG_16
+#endif
+
+#if defined(CCM_CONFIG_FREESTANDING)
+	#define CCM_DETAIL_CONFIG_18 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_17, _free)
+#else
+	#define CCM_DETAIL_CONFIG_18 CCM_DETAIL_CONFIG_17
+#endif
+
+#if defined(CCM_CONFIG_ASSUME_ROUND_NEAREST_ONLY)
+	#define CCM_DETAIL_CONFIG_19 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_18, _nearest)
+#else
+	#define CCM_DETAIL_CONFIG_19 CCM_DETAIL_CONFIG_18
+#endif
+
+#if defined(CCM_CONFIG_DISABLE_INLINE_ASM)
+	#define CCM_DETAIL_CONFIG_20 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_19, _noasm)
+#else
+	#define CCM_DETAIL_CONFIG_20 CCM_DETAIL_CONFIG_19
+#endif
+
+#if defined(CCM_CONFIG_DISABLE_ERRNO)
+	#define CCM_DETAIL_CONFIG_21 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_20, _noerrno)
+#else
+	#define CCM_DETAIL_CONFIG_21 CCM_DETAIL_CONFIG_20
+#endif
+
+#if defined(CCM_CONFIG_DISABLE_FENV)
+	#define CCM_DETAIL_CONFIG_22 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_21, _nofenv)
+#else
+	#define CCM_DETAIL_CONFIG_22 CCM_DETAIL_CONFIG_21
+#endif
+
+#if defined(CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA)
+	#define CCM_DETAIL_CONFIG_23 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_22, _nofma)
+#else
+	#define CCM_DETAIL_CONFIG_23 CCM_DETAIL_CONFIG_22
+#endif
+
+#if defined(CCM_CONFIG_DISABLE_RUNTIME_SIMD)
+	#define CCM_DETAIL_CONFIG_24 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_23, _nosimd)
+#else
+	#define CCM_DETAIL_CONFIG_24 CCM_DETAIL_CONFIG_23
+#endif
+
+#if defined(CCM_CONFIG_EXIT_ON_ROUNDING_FAILURE)
+	#define CCM_DETAIL_CONFIG_25 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_24, _strict)
+#else
+	#define CCM_DETAIL_CONFIG_25 CCM_DETAIL_CONFIG_24
+#endif
+
+#if defined(CCM_CONFIG_DISABLE_PERMISSIVE_ERRNO_CONSTANTS)
+	#define CCM_DETAIL_CONFIG_26 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_25, _stricterrno)
+#else
+	#define CCM_DETAIL_CONFIG_26 CCM_DETAIL_CONFIG_25
+#endif
+
+#if defined(CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL)
+	#define CCM_DETAIL_CONFIG_27 CCM_DETAIL_ABI_JOIN(CCM_DETAIL_CONFIG_26, _widepow)
+#else
+	#define CCM_DETAIL_CONFIG_27 CCM_DETAIL_CONFIG_26
+#endif
+
+#define CCMATH_CONFIG_NAMESPACE CCM_DETAIL_CONFIG_27

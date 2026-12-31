@@ -63,6 +63,8 @@ if host_machine.cpu_family() in ['x86', 'x86_64'] and not get_option('determinis
         ccmath_args += '-DCCMATH_TARGET_SSE2'
         if host_machine.cpu_family() == 'x86'
             ccmath_args += ms ? '/arch:SSE2' : '-msse2'
+        elif not ms
+            ccmath_args += '-march=x86-64'
         endif
     endif
     if host_machine.cpu_family() == 'x86' and compiler.get_id() == 'gcc'

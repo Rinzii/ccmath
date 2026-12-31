@@ -1,74 +1,78 @@
 #pragma once
 
+#include "../../../config/abi.hpp"
+#include "../../../cpp/cstdint.hpp"
 #include "../../../support/fp/fp_bits.hpp"
 
-#include <cstddef>
+CCM_BEGIN_INTERNAL_NAMESPACE
 
-namespace ccm::_internal::simd
-{
-	template <typename T>
-	struct Scalar
+	namespace simd
 	{
-		using value_type  = T;
-		using vector_type = T;
-		using mask_type	  = bool;
-
-		static constexpr std::size_t lanes{1};
-		static constexpr bool has_fma{false};
-
-		[[nodiscard]] static T load(const T * values) noexcept
+		template <typename T>
+		struct Scalar
 		{
-			return *values;
-		}
+			using value_type  = T;
+			using vector_type = T;
+			using mask_type	  = bool;
 
-		static void store(T * values, T x) noexcept
-		{
-			*values = x;
-		}
+			static constexpr cpp::size_t lanes{1};
+			static constexpr bool has_fma{false};
 
-		[[nodiscard]] static T splat(T x) noexcept
-		{
-			return x;
-		}
+			[[nodiscard]] static T load(const T * values) noexcept
+			{
+				return *values;
+			}
 
-		[[nodiscard]] static T first(T x) noexcept
-		{
-			return x;
-		}
+			static void store(T * values, T x) noexcept
+			{
+				*values = x;
+			}
 
-		[[nodiscard]] static T add(T x, T y) noexcept
-		{
-			return x + y;
-		}
+			[[nodiscard]] static T splat(T x) noexcept
+			{
+				return x;
+			}
 
-		[[nodiscard]] static T sub(T x, T y) noexcept
-		{
-			return x - y;
-		}
+			[[nodiscard]] static T first(T x) noexcept
+			{
+				return x;
+			}
 
-		[[nodiscard]] static T mul(T x, T y) noexcept
-		{
-			return x * y;
-		}
+			[[nodiscard]] static T add(T x, T y) noexcept
+			{
+				return x + y;
+			}
 
-		[[nodiscard]] static T div(T x, T y) noexcept
-		{
-			return x / y;
-		}
+			[[nodiscard]] static T sub(T x, T y) noexcept
+			{
+				return x - y;
+			}
 
-		[[nodiscard]] static bool less(T x, T y) noexcept
-		{
-			return x < y;
-		}
+			[[nodiscard]] static T mul(T x, T y) noexcept
+			{
+				return x * y;
+			}
 
-		[[nodiscard]] static T select(bool mask, T yes, T no) noexcept
-		{
-			return mask ? yes : no;
-		}
+			[[nodiscard]] static T div(T x, T y) noexcept
+			{
+				return x / y;
+			}
 
-		[[nodiscard]] static T abs(T x) noexcept
-		{
-			return support::fp::FPBits<T>::abs_value(x);
-		}
-	};
-} // namespace ccm::_internal::simd
+			[[nodiscard]] static bool less(T x, T y) noexcept
+			{
+				return x < y;
+			}
+
+			[[nodiscard]] static T select(bool mask, T yes, T no) noexcept
+			{
+				return mask ? yes : no;
+			}
+
+			[[nodiscard]] static T abs(T x) noexcept
+			{
+				return support::fp::FPBits<T>::abs_value(x);
+			}
+		};
+	} // namespace simd
+
+CCM_END_INTERNAL_NAMESPACE

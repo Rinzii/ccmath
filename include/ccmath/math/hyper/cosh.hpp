@@ -16,12 +16,11 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/math/hyper/sinh_cosh.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup hyper
 	 * \{
@@ -29,11 +28,8 @@ namespace ccm
 
 	/**
 	 * \brief Computes the hyperbolic cosine.
-	 * \tparam T Floating-point type of the argument and result.
-	 * \param x Any real number.
-	 * \return The hyperbolic cosine of x, at least 1 for real inputs.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	constexpr T cosh(T x) noexcept
 	{
 		return _internal::impl::sinh_cosh<true>(x);
@@ -41,11 +37,8 @@ namespace ccm
 
 	/**
 	 * \brief Computes the hyperbolic cosine after converting the argument to double.
-	 * \tparam Integer Integral type of the argument.
-	 * \param x Any real number.
-	 * \return The hyperbolic cosine of x, at least 1 for real inputs.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr double cosh(Integer x) noexcept
 	{
 		return ccm::cosh(static_cast<double>(x));
@@ -53,8 +46,6 @@ namespace ccm
 
 	/**
 	 * \brief Single-precision form of ccm::cosh.
-	 * \param x Any real number.
-	 * \return The hyperbolic cosine of x, at least 1 for real inputs.
 	 */
 	constexpr float coshf(float x) noexcept
 	{
@@ -63,8 +54,6 @@ namespace ccm
 
 	/**
 	 * \brief Long double form of ccm::cosh.
-	 * \param x Any real number.
-	 * \return The hyperbolic cosine of x, at least 1 for real inputs.
 	 */
 	constexpr long double coshl(long double x) noexcept
 	{
@@ -74,4 +63,4 @@ namespace ccm
 	/**
 	 * \}
 	 */
-} // namespace ccm
+CCM_END_NAMESPACE

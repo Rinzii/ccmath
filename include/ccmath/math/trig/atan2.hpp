@@ -16,13 +16,12 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/math/trig/atan_impl.hpp"
 #include "../../__internal/support/cmath_result.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup trig
 	 * \{
@@ -35,7 +34,7 @@ namespace ccm
 	 * \param x Horizontal coordinate.
 	 * \return An angle in [-π, π] radians, with the quadrant determined by both signs.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	constexpr T atan2(T y, T x)
 	{
 		return _internal::impl::atan2_impl(y, x);
@@ -49,8 +48,8 @@ namespace ccm
 	 * \param x Horizontal coordinate.
 	 * \return The angle in radians in the common floating-point type.
 	 */
-	template <typename Arithmetic1, typename Arithmetic2>
-	constexpr auto atan2(Arithmetic1 y, Arithmetic2 x) -> _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>
+	template <typename Arithmetic1, typename Arithmetic2, typename = _internal::support::enable_if_mixed_arithmetic_t<Arithmetic1, Arithmetic2>>
+	constexpr auto atan2(Arithmetic1 y, Arithmetic2 x)
 	{
 		using result_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
 		return ccm::atan2<result_type>(_internal::support::cmath_promote<result_type>(y), _internal::support::cmath_promote<result_type>(x));
@@ -82,4 +81,12 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+#ifndef CCM_DOXYGEN
+	template <typename T, typename U, _internal::support::enable_if_same_floating_t<T, U> = true>
+	constexpr T atan2(T y, T x)
+	{
+		return ccm::atan2<T>(y, x);
+	}
+#endif
+
+CCM_END_NAMESPACE

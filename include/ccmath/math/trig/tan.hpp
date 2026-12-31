@@ -16,12 +16,11 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "__tan/kernel.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup trig
 	 * \{
@@ -29,11 +28,8 @@ namespace ccm
 
 	/**
 	 * \brief Computes the tangent of an angle.
-	 * \tparam T Floating-point type of the argument and result.
-	 * \param num Angle in radians.
-	 * \return The tangent of num, or NaN for an infinite angle.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
 	constexpr T tan(T num)
 	{
 		return _internal::gen::tan_gen(num);
@@ -41,11 +37,8 @@ namespace ccm
 
 	/**
 	 * \brief Computes the tangent after converting the argument to double.
-	 * \tparam Integer Integral type of the argument.
-	 * \param num Angle in radians.
-	 * \return The tangent as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr double tan(Integer num)
 	{
 		return ccm::tan<double>(static_cast<double>(num));
@@ -53,8 +46,6 @@ namespace ccm
 
 	/**
 	 * \brief Single-precision form of ccm::tan.
-	 * \param num Angle in radians.
-	 * \return The tangent as a float.
 	 */
 	constexpr float tanf(float num)
 	{
@@ -63,8 +54,6 @@ namespace ccm
 
 	/**
 	 * \brief Long double form of ccm::tan.
-	 * \param num Angle in radians.
-	 * \return The tangent as a long double.
 	 */
 	constexpr long double tanl(long double num)
 	{
@@ -75,4 +64,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

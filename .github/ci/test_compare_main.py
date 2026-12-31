@@ -84,18 +84,22 @@ class CompareMainTest(unittest.TestCase):
             if candidate[1] is None or base == "" or candidate[0] == 0:
                 self.assertNotIn("comparison_dir", outputs)
                 self.assertEqual(set(build.iterdir()), previous)
+
                 return
 
             archive = Path(outputs["comparison_dir"])
             self.assertEqual(set(build.iterdir()) - previous, {archive})
             expected = {"pr.json": candidate[1]}
+
             if main is not None and (main[1] is not None or main[0] == 0):
                 expected[f"main-{self.base}.json"] = main[1] if main[1] is not None else "[]"
+
             self.assertEqual({p.name: p.read_text().strip() for p in archive.iterdir()}, expected)
 
     def test_compares_individual_failures_including_multiplicity(self):
         first = "ccmath-simple-power Pow.SpecialCases assertion one"
         second = "ccmath-simple-power Pow.SpecialCases assertion two"
+
         for candidate, main, inherited in (
             ([first], [first], True),
             ([first, second], [first], False),
@@ -138,6 +142,7 @@ class OracleReportTest(unittest.TestCase):
 
         def search(command, *, cwd, **kwargs):
             (cwd / "pow-search-results.json").write_text(json.dumps(events))
+
             return subprocess.CompletedProcess(command, status)
 
         with tempfile.TemporaryDirectory() as build, patch("subprocess.run", side_effect=search):
@@ -152,6 +157,7 @@ class OracleReportTest(unittest.TestCase):
 class TimeoutReportTest(unittest.TestCase):
     def test_named_timeout_prevents_either_driver_from_reporting_comparable_failures(self):
         unit = runpy.run_path(str(Path(__file__).with_name("native-unit.py")))
+
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
             report = directory / "ctest.xml"

@@ -18,7 +18,7 @@ Unless you'd prefer to remain anonymous, we'll also credit you in the security a
 
 ## Using CCMath with untrusted input
 
-Use the same CCMath options and target instruction set in every translation unit so that inline definitions agree.
+Use the same [ABI, CCMath options and CPU target](docs/ABI.md) in every translation unit.
 The library makes no constant-time guarantee.
 
 - Pass valid, writable output pointers to frexp, modf and remquo.

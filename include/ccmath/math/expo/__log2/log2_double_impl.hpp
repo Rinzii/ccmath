@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include "../../../__internal/config/abi.hpp"
+#include "../../../__internal/cpp/cstdint.hpp"
 #include "../../../__internal/predef/unlikely.hpp" // IWYU pragma: keep
 #include "../../../__internal/support/bits.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
@@ -19,13 +21,10 @@
 #include "../../../__internal/types/number_pair.hpp"
 #include "log2_data.hpp"
 
-#include <cstdint> // IWYU pragma: keep
-
 // TODO: Replace with more modern implementation.
 
 /// \cond CCMATH_INTERNAL
-namespace ccm::_internal
-{
+CCM_BEGIN_INTERNAL_NAMESPACE
 
 	namespace impl
 	{
@@ -41,8 +40,8 @@ namespace ccm::_internal
 
 		constexpr types::NumberPair<ccm::double_t> log2_linear_term(ccm::double_t rem) noexcept
 		{
-			constexpr auto high_mask = support::mask_trailing_zeros<std::uint64_t, 32>();
-			const auto bits			 = support::bit_cast<std::uint64_t>(static_cast<double>(rem));
+			constexpr auto high_mask = support::mask_trailing_zeros<cpp::uint64_t, 32>();
+			const auto bits			 = support::bit_cast<cpp::uint64_t>(static_cast<double>(rem));
 			const ccm::double_t hi	 = support::bit_cast<double>(bits & high_mask);
 			const ccm::double_t lo	 = rem - hi;
 
@@ -53,16 +52,16 @@ namespace ccm::_internal
 		{
 			using Bits				  = support::fp::FPBits<double>;
 			constexpr auto min_normal = Bits::min_normal().uintval();
-			auto intX				  = support::bit_cast<std::uint64_t>(x);
+			auto intX				  = support::bit_cast<cpp::uint64_t>(x);
 
-			constexpr std::uint64_t low	 = support::bit_cast<std::uint64_t>(1.0 - 0x1.5b51p-5);
-			constexpr std::uint64_t high = support::bit_cast<std::uint64_t>(1.0 + 0x1.6ab2p-5);
+			constexpr cpp::uint64_t low	 = support::bit_cast<cpp::uint64_t>(1.0 - 0x1.5b51p-5);
+			constexpr cpp::uint64_t high = support::bit_cast<cpp::uint64_t>(1.0 + 0x1.6ab2p-5);
 
 			// Handle special cases where x is very close to 1.0
 			if (CCM_UNLIKELY(intX - low < high - low))
 			{
 				// Handle the case where x is exactly 1.0
-				if (CCM_UNLIKELY(intX == support::bit_cast<std::uint64_t>(1.0)))
+				if (CCM_UNLIKELY(intX == support::bit_cast<cpp::uint64_t>(1.0)))
 				{
 					return 0.0;
 				}
@@ -92,19 +91,19 @@ namespace ccm::_internal
 				}
 
 				// x is subnormal, normalize it.
-				intX = support::bit_cast<std::uint64_t>(x * 0x1p52); // 0x1p52 = 4.5036e+15 = 2^52
+				intX = support::bit_cast<cpp::uint64_t>(x * 0x1p52); // 0x1p52 = 4.5036e+15 = 2^52
 				intX -= 52ULL << 52;
 			}
 
 			// x = 2^expo normVal. normVal is in range [k_logTableOff_dbl, 2 * k_logTableOff_dbl) and exact.
 			//  The range is split into N sub-intervals.
 			// The ith sub-interval contains normVal and c is near its center.
-			const std::uint64_t tmp = intX - k_log2TableOff_dbl;
+			const cpp::uint64_t tmp = intX - k_log2TableOff_dbl;
 			// NOLINTBEGIN
-			std::int64_t i	  = (tmp >> (52 - _internal::k_log2TableBitsDbl)) % k_log2TableN_dbl;
-			std::int64_t expo = static_cast<std::int64_t>(tmp) >> 52; // Arithmetic shift.
+			cpp::int64_t i	  = (tmp >> (52 - _internal::k_log2TableBitsDbl)) % k_log2TableN_dbl;
+			cpp::int64_t expo = static_cast<cpp::int64_t>(tmp) >> 52; // Arithmetic shift.
 			// NOLINTEND
-			const std::uint64_t intNorm		   = intX - (tmp & 0xfffULL << 52);
+			const cpp::uint64_t intNorm		   = intX - (tmp & 0xfffULL << 52);
 			const ccm::double_t inverseCoeff   = log2_tab_values_dbl[static_cast<unsigned long>(i)].invc;
 			const ccm::double_t logarithmCoeff = log2_tab_values_dbl[static_cast<unsigned long>(i)].logc;
 			const ccm::double_t normVal		   = support::bit_cast<double>(intNorm);
@@ -135,6 +134,6 @@ namespace ccm::_internal
 		}
 	} // namespace impl
 
-} // namespace ccm::_internal
+CCM_END_INTERNAL_NAMESPACE
 
 /// \endcond

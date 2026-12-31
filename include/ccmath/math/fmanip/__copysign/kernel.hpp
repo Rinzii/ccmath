@@ -10,21 +10,23 @@
 
 #pragma once
 
+#include "../../../__internal/config/abi.hpp"
+#include "../../../__internal/cpp/type_traits.hpp"
 #include "../../../__internal/support/fp/fp_bits.hpp"
 
-#include <type_traits>
-
 /// \cond CCMATH_INTERNAL
-namespace ccm::_internal::gen
-{
+CCM_BEGIN_INTERNAL_NAMESPACE
 
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	constexpr T copysign_gen(T mag, T sgn) noexcept
+	namespace gen
 	{
-		using Bits = support::fp::FPBits<T>;
-		return Bits(Bits(mag).abs().uintval() | (Bits(sgn).uintval() & Bits::sign_mask)).get_val();
-	}
+		template <typename T, cpp::enable_if_floating_point_t<T> = true>
+		constexpr T copysign_gen(T mag, T sgn) noexcept
+		{
+			using Bits = support::fp::FPBits<T>;
+			return Bits(Bits(mag).abs().uintval() | (Bits(sgn).uintval() & Bits::sign_mask)).get_val();
+		}
+	} // namespace gen
 
-} // namespace ccm::_internal::gen
+CCM_END_INTERNAL_NAMESPACE
 
 /// \endcond

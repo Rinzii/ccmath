@@ -16,6 +16,7 @@ class ReferenceTest(unittest.TestCase):
     def test_integer_input_neighbors_use_output_precision(self):
         fmt = FORMATS["f64"]
         integer = IntegerFormat(4, True)
+
         for operation, operands, expected in (("nextup", [15], 0x402e000000000001), ("nextdown", [-8], 0xc020000000000001),
                                               ("nexttoward", [15, 19], 0x402e000000000001), ("nextafter", [-8, -12], 0xc020000000000001)):
             with self.subTest(operation=operation):
@@ -25,13 +26,16 @@ class ReferenceTest(unittest.TestCase):
     def test_extended_formats_preserve_excess_precision_and_subnormal_steps(self):
         for name in ("f80", "f128"):
             fmt = FORMATS[name]
+
             with self.subTest(precision=name):
                 one = fmt.bits(1)
                 tiny = fmt.bits(fmt.value(1))
                 minimum = (1 << (fmt.fraction_bits + fmt.explicit_bit)) | (1 << fmt.fraction_bits if fmt.explicit_bit else 0)
+
                 for word in [0, fmt.sign, 1, fmt.sign | 1, one - 2, one + 1, one + 17, minimum, fmt.sign | minimum]:
                     if fmt.explicit_bit and word == one - 2:
                         word -= 1 << fmt.fraction_bits
+
                     self.assertEqual(fmt.bits(fmt.value(word)), word)
 
                 self.assertEqual(tiny, 1)
@@ -42,6 +46,7 @@ class ReferenceTest(unittest.TestCase):
     def test_multi_output_and_integer_rounding_policies(self):
         fmt = FORMATS["f64"]
         integer = IntegerFormat(4, True)
+
         for operation, operands, outputs, expected in (
             ("frexp", [12.0], [fmt, integer], [fmt.bits(0.75), 4]),
             ("frexp", [math.inf], [fmt, integer], [fmt.bits(math.inf), None]),
@@ -64,12 +69,14 @@ class ReferenceTest(unittest.TestCase):
         for name in FORMATS:
             fmt = FORMATS[name]
             model = {"long_double": {"mant_dig": fmt.precision, "max_exp": fmt.bias + 1, "wire_bytes": fmt.size}}
+
             if name != "f32":
                 self.assertEqual(wire_format("ld", model), fmt)
 
             nan = fmt.bits(math.nan) | fmt.sign
             words = [nan, fmt.bits(-math.inf), fmt.sign, 1, fmt.bits(1)]
             constants = {"FP_NAN": 17, "FP_INFINITE": 8, "FP_ZERO": 2, "FP_SUBNORMAL": -8, "FP_NORMAL": 3}
+
             for op, expected in (("fpclassify", [17, 8, 2, -8, 3]), ("isnormal", [0, 0, 0, 0, 1]),
                                  ("signbit", [1, 1, 1, 0, 0])):
                 result, _ = typed_reference(op, [words], [fmt], [IntegerFormat(4, True)], constants)
@@ -120,6 +127,7 @@ class ReferenceTest(unittest.TestCase):
             ("logaddexp", [0, -745], 5e-324), ("logaddexp", [-2000, 1], 1.0), ("logaddexp", [-math.inf, -0.0], -0.0),
             ("logaddexp", [math.inf, -math.inf], math.inf), ("logaddexp", [-math.inf, -math.inf], -math.inf),
         ]
+
         for operation, operands, expected in cases:
             with self.subTest(operation=operation, operands=operands):
                 actual, _ = reference_values(fmt, operation, [[fmt.bits(x)] for x in operands])
@@ -167,6 +175,7 @@ class ReferenceTest(unittest.TestCase):
         self.assertEqual(changed, {0, 1, 2})
         self.assertEqual(metrics["finite_count"], 0)
         self.assertIsNone(metrics["max_ulp"])
+
         for word in (invalid, pseudo_denormal):
             with self.assertRaisesRegex(ValueError, "noncanonical binary80 encoding"):
                 reference_values(fmt, "abs", [[word]])
@@ -174,6 +183,7 @@ class ReferenceTest(unittest.TestCase):
     def test_permitted_zero_signs_are_reported_separately(self):
         fmt = FORMATS["f64"]
         planes = [[0, 0], [fmt.sign, 0]]
+
         for operation, count in (("fmin", 1), ("fmax", 1), ("min", 0), ("max", 0), ("lerp", 2), ("fmod", 0)):
             with self.subTest(operation=operation):
                 permitted = optional_zero_signs(operation, [fmt, fmt], planes, 2)
@@ -194,6 +204,7 @@ class CoverageTest(unittest.TestCase):
         self.hashes = {"inputs": {}, "outputs": {}, "binary_sha256": "f" * 64}
         self.corpus = {"datasets": []}
         self.manifest = {"datasets": [], "rounding": "nearest", "ftz": False, "daz": None}
+
         for profile, scope, count in (("abs_ordinary", "timed", 4096), ("abs_edges", "edge", 1)):
             inputs = profile + ".inputs.bin"
             out = profile + ".std.outputs.bin"
@@ -212,6 +223,7 @@ class CoverageTest(unittest.TestCase):
         (self.dump / "manifest.json").write_text(json.dumps(self.manifest))
         self.hashes["dump_manifest_sha256"] = hashlib.sha256((self.dump / "manifest.json").read_bytes()).hexdigest()
         plan = {"binary_sha256": "f" * 64}
+
         for name, key, value in (("model", "model", self.model), ("corpus", "corpus_manifest", self.corpus),
                                  ("validation-manifest", "validation_manifest", self.hashes)):
             frozen = json.dumps(value).encode()
@@ -219,6 +231,7 @@ class CoverageTest(unittest.TestCase):
             plan[key + "_sha256"] = hashlib.sha256(frozen).hexdigest()
 
         (self.campaign / "plan.json").write_text(json.dumps(plan))
+
         return validate(self.dump)
 
     def test_complete_and_numerically_exact_are_independent(self):
@@ -234,14 +247,19 @@ class CoverageTest(unittest.TestCase):
                   "output_types": [output], "channels": ["value"]}
         variants = ["ccmath_public", *(name for name, entry in references.items() if "function" in entry)]
         self.model = {"timing_references": list(references), "cases": []}
+
         for variant in variants:
             case = dict(self.case, name=f"{operation}/{variant}", variant=variant, symbol="ccm::" + operation,
                         workload=operation + "_ordinary", references=references, **fields)
+
             if variant != "ccmath_public":
                 case.update(source_library=references[variant]["library"], source_symbol=references[variant]["function"])
+
             self.model["cases"].append(case)
+
         self.hashes["inputs"].clear()
         self.hashes["outputs"].clear()
+
         for dataset, entry in zip(self.manifest["datasets"], self.corpus["datasets"], strict=True):
             profile = operation + ("_edges" if dataset["scope"] == "edge" else "_ordinary")
             count = dataset["count"]
@@ -249,6 +267,7 @@ class CoverageTest(unittest.TestCase):
             contents = b"".join(struct.pack("<d", value) * count for value in operand_values)
             self.write_blob(dataset["inputs"], contents, "inputs")
             entry.update(profile=profile, binary_sha256=self.hashes["inputs"][dataset["inputs"]], **fields)
+
             for variant in variants:
                 filename = f"{profile}.{variant}.outputs.bin"
                 dataset["outputs"][variant] = filename
@@ -260,17 +279,22 @@ class CoverageTest(unittest.TestCase):
                 "openlibm": {"function": "fabs", "library": "libopenlibm.so"}}
         self.timing_model("abs", [-2], refs)
         self.write_blob("abs_ordinary.mpfr.outputs.bin", struct.pack("<d", 3) * 4096, "outputs")
+
         for variant in ["ccmath_public", *refs]:
             self.write_blob(f"abs_edges.{variant}.outputs.bin", struct.pack("<d", 3), "outputs")
+
         rows = {(r["scope"], r["variant"]): r for r in self.check()["rows"]}
         self.assertEqual(rows["timed", "ccmath_public"]["all_outputs_exact"], 4096)
         self.assertEqual(rows["timed", "mpfr"]["output_mismatches"], 4096)
+
         for variant, entry in refs.items():
             self.assertEqual(rows["timed", variant]["source_symbol"], entry["function"])
             self.assertEqual(rows["timed", variant]["source_library"], entry["library"])
+
         self.assertEqual([rows["edge", v]["output_mismatches"] for v in ["ccmath_public", *refs]], [1] * 4)
 
         self.manifest["datasets"][0]["operation"] = self.corpus["datasets"][0]["operation"] = "sqrt"
+
         with self.assertRaisesRegex(ValueError, "registered signature"):
             self.check()
 
@@ -291,10 +315,13 @@ class CoverageTest(unittest.TestCase):
         self.model["fp_constants"] = self.manifest["fp_constants"] = self.corpus["fp_constants"] = host
         self.write_blob("fpclassify_ordinary.openlibm.outputs.bin", struct.pack("<i", 4) * 4096, "outputs")
         rows = {(r["scope"], r["variant"]): r for r in self.check()["rows"]}
+
         for variant in ("ccmath_public", "openlibm"):
             self.assertEqual(rows["timed", variant]["all_outputs_exact"], 4096)
+
         self.assertEqual(rows["edge", "openlibm"]["first_integer_mismatch"]["expected_integer"], 4)
         provider["FP_NAN"] = provider["FP_NORMAL"]
+
         with self.assertRaisesRegex(ValueError, "classification constants"):
             self.check()
 
@@ -320,42 +347,52 @@ class CoverageTest(unittest.TestCase):
 
     def test_missing_edge_invalidates_campaign(self):
         self.manifest["datasets"].pop()
+
         with self.assertRaises(ValueError):
             self.check()
 
     def test_missing_variant_invalidates_campaign(self):
         self.model["cases"].append({**self.case, "variant": "ccmath_public"})
+
         with self.assertRaises(ValueError):
             self.check()
 
     def test_changed_corpus_even_with_new_validation_hash_is_rejected(self):
         self.write_blob("abs_edges.inputs.bin", struct.pack("<d", 4.0), "inputs")
+
         with self.assertRaises(ValueError) as error:
             self.check()
+
         self.assertIn("source corpus", str(error.exception))
 
     def test_validation_executable_matches_timing_plan(self):
         self.hashes["binary_sha256"] = "a" * 64
+
         with self.assertRaises(ValueError) as error:
             self.check()
+
         self.assertIn("different binaries", str(error.exception))
 
     def test_evidence_changed_after_plan_is_rejected(self):
         self.check()
         (self.campaign / "corpus.json").write_text("{}")
+
         with self.assertRaises(ValueError) as error:
             validate(self.dump)
+
         self.assertIn("timing plan", str(error.exception))
 
     def test_dump_kernel_mapping_is_frozen(self):
         self.check()
         self.manifest["datasets"][0]["outputs"]["std"] = "abs_edges.std.outputs.bin"
         (self.dump / "manifest.json").write_text(json.dumps(self.manifest))
+
         with self.assertRaisesRegex(ValueError, "manifest.json differs"):
             validate(self.dump)
 
     def test_operation_is_bound_to_frozen_corpus(self):
         self.manifest["datasets"][0].update(operation="sqrt", input_types=["f64"], output_types=["f64"], channels=["value"])
+
         with self.assertRaisesRegex(ValueError, "operation differs"):
             self.check()
 
@@ -365,15 +402,19 @@ class CoverageTest(unittest.TestCase):
                 path = self.dump / name
                 original = path.read_bytes()
                 path.write_bytes(original[::-1])
+
                 with self.assertRaises(ValueError) as error:
                     self.check()
+
                 self.assertIn("checksum mismatch", str(error.exception))
                 path.write_bytes(original)
 
     def test_padding_is_excluded(self):
         self.write_blob("abs_edges.std.outputs.bin", struct.pack("<dd", 2.0, 2.0), "outputs")
+
         with self.assertRaises(ValueError) as error:
             self.check()
+
         self.assertIn("wrong byte count", str(error.exception))
 
     def test_invalid_mode_is_rejected(self):
@@ -381,8 +422,10 @@ class CoverageTest(unittest.TestCase):
             with self.subTest(key=key):
                 original = self.manifest[key]
                 self.manifest[key] = value
+
                 with self.assertRaises(ValueError):
                     self.check()
+
                 self.manifest[key] = original
 
     def test_duplicate_registrations_are_rejected(self):
@@ -397,11 +440,14 @@ class CoverageTest(unittest.TestCase):
     def test_new_accuracy_reports_exclude_extensions_but_frozen_inventory_stays_intact(self):
         case = self.case | {"symbol": "ccm::ext::abs", "workload": "ext_abs_ordinary"}
         self.assertEqual(set(expected_coverage([case])), {("f64", "ext_abs_ordinary"), ("f64", "ext_abs_edges")})
+
         for record in (self.case, self.corpus["datasets"][0], self.manifest["datasets"][0]):
             with self.subTest(record=record):
                 record["symbol"] = case["symbol"]
+
                 with self.assertRaisesRegex(ValueError, "outside the math benchmark scope"):
                     self.check()
+
                 del record["symbol"]
 
     def populate_fixed_edges(self, variant="std"):
@@ -410,6 +456,7 @@ class CoverageTest(unittest.TestCase):
         self.hashes["outputs"].clear()
         self.manifest["datasets"].clear()
         self.model["cases"] = [{"precision": "f32", "workload": p, "variant": variant} for p in ("ordinary", "fixed_3")]
+
         for profile, x, y in (
             ("ordinary", [1.0] * 4096, [0.5] * 4096),
             ("fixed_3", [1.0] * 4096, [3.0] * 4096),
@@ -423,11 +470,13 @@ class CoverageTest(unittest.TestCase):
             dataset = {"precision": "f32", "workload": profile, "count": count, "inputs": inputs,
                        "scope": "edge" if profile.endswith("_edges") else "timed", "outputs": {variant: outputs}}
             self.manifest["datasets"].append(dataset)
+
             if profile == "fixed_3_edges":
                 continue
 
             source = {"precision": "f32", "profile": profile, "n": count, "binary_sha256": self.hashes["inputs"][inputs]}
             self.corpus["datasets"].append(source)
+
             if profile == "accuracy_edges":
                 dataset["categories"] = "f32_accuracy_edges.categories.txt"
                 contents = b"odd\nodd\none\n"
@@ -441,43 +490,59 @@ class CoverageTest(unittest.TestCase):
         general = next(row for row in report["rows"] if row["workload"] == "accuracy_edges")
         self.assertEqual(general["by_category"]["odd"]["exact"], 2)
         self.write_blob("fixed_3_edges.inputs.bin", struct.pack("<4f", 0, 0, 3, 3), "inputs")
+
         with self.assertRaises(ValueError) as error:
             self.check()
+
         self.assertIn("unique base bits", str(error.exception))
 
     def test_pow_providers_follow_general_and_fixed_edge_cases(self):
         self.populate_fixed_edges("mpfr")
         self.model.update(timing_references=["mpfr"], comparisons_enabled=True)
+
         for case in self.model["cases"]:
             case.update(source_library="MPFR 4.2", source_symbol="mpfr_pow" if case["workload"] == "ordinary" else "mpfr_pow_ui")
+
         rows = {r["workload"]: r for r in self.check()["rows"]}
         self.assertEqual(rows["accuracy_edges"]["source_symbol"], "mpfr_pow")
         self.assertEqual(rows["fixed_3_edges"]["source_symbol"], "mpfr_pow_ui")
         del self.model["cases"][1]["source_library"]
+
         with self.assertRaisesRegex(ValueError, "timing provider"):
             self.check()
+
         self.model["timing_references"] = ["gcem"]
+
         with self.assertRaisesRegex(ValueError, "Undeclared"):
             self.check()
+
         self.model["cases"][0]["variant"] = "arm_libm"
+
         with self.assertRaisesRegex(ValueError, "Undeclared arm_libm"):
             self.check()
+
         self.model.update(timing_references=[], comparisons_enabled=False)
+
         with self.assertRaisesRegex(ValueError, "CCMath-only"):
             self.check()
+
         self.populate_fixed_edges("ccmath_public")
         self.assertEqual(len(self.check()["rows"]), 4)
 
     def test_fixed_exponent_matches_kernel_and_categories_match_source(self):
         self.populate_fixed_edges()
         self.write_blob("fixed_3_edges.inputs.bin", struct.pack("<4f", 0, -0.0, 3, 7), "inputs")
+
         with self.assertRaises(ValueError) as error:
             self.check()
+
         self.assertIn("fixed exponent", str(error.exception))
 
         (self.dump / "f32_accuracy_edges.categories.txt").write_bytes(b"odd\none\nodd\n")
+
         with self.assertRaises(ValueError) as error:
             self.check()
+
         self.assertIn("category checksum", str(error.exception))
 
 

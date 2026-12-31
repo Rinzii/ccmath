@@ -16,13 +16,12 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/support/cmath_result.hpp"
 #include "../../__internal/support/fp/fma.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup basic
 	 * \{
@@ -36,7 +35,7 @@ namespace ccm
 	 * \param z Addend.
 	 * \return The value of x times y plus z rounded once to T.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	constexpr T fma(T x, T y, T z) noexcept // NOLINT(bugprone-exception-escape)
 	{
 		return _internal::support::fp::dispatch_fma(x, y, z);
@@ -52,8 +51,8 @@ namespace ccm
 	 * \param z Addend.
 	 * \return The fused result in the common floating-point type.
 	 */
-	template <typename T, typename U, typename V>
-	constexpr auto fma(T x, U y, V z) noexcept -> _internal::support::cmath_result_t<T, U, V>
+	template <typename T, typename U, typename V, typename = _internal::support::enable_if_mixed_arithmetic_t<T, U, V>>
+	constexpr auto fma(T x, U y, V z) noexcept
 	{
 		using shared_type = _internal::support::cmath_result_t<T, U, V>;
 		return ccm::fma<shared_type>(_internal::support::cmath_promote<shared_type>(x),
@@ -101,4 +100,12 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+#ifndef CCM_DOXYGEN
+	template <typename T, typename U, typename V, _internal::support::enable_if_same_floating_t<T, U, V> = true>
+	constexpr T fma(T x, T y, V z) noexcept
+	{
+		return ccm::fma<T>(x, y, z);
+	}
+#endif
+
+CCM_END_NAMESPACE

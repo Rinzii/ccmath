@@ -16,30 +16,34 @@
 
 #pragma once
 
-#include <type_traits>
+#include "../__internal/config/abi.hpp"
+#include "../__internal/cpp/type_traits.hpp"
 
-namespace ccm::ext
-{
-	/**
-	 * \addtogroup ext
-	 * \{
-	 */
+CCM_BEGIN_NAMESPACE
 
-	/**
-	 * \brief Evaluates a step at a threshold.
-	 * \tparam T Arithmetic type other than bool.
-	 * \param edge Threshold.
-	 * \param value Value to compare with the threshold.
-	 * \return Zero if value is less than edge or one otherwise.
-	 */
-	template <typename T, std::enable_if_t<std::is_arithmetic_v<T> && !std::is_same_v<T, bool>, bool> = true>
-	constexpr T step(T edge, T value) noexcept
+	namespace ext
 	{
-		return value < edge ? T(0) : T(1);
-	}
+		/**
+		 * \addtogroup ext
+		 * \{
+		 */
 
-	/**
-	 * \}
-	 */
+		/**
+		 * \brief Evaluates a step at a threshold.
+		 * \tparam T Arithmetic type other than bool.
+		 * \param edge Threshold.
+		 * \param value Value to compare with the threshold.
+		 * \return Zero if value is less than edge or one otherwise.
+		 */
+		template <typename T, _internal::cpp::enable_if_arithmetic_except_bool_t<T> = true>
+		constexpr T step(T edge, T value) noexcept
+		{
+			return value < edge ? T(0) : T(1);
+		}
 
-} // namespace ccm::ext
+		/**
+		 * \}
+		 */
+	} // namespace ext
+
+CCM_END_NAMESPACE

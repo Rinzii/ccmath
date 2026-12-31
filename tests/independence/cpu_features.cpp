@@ -44,6 +44,7 @@ int main(int argc, char ** argv)
 
 	std::thread workers[count];
 	const CpuFeatures * seen[count]{};
+
 	for (unsigned i = 0; i < count; i++)
 	{
 		workers[i] = std::thread(
@@ -57,6 +58,7 @@ int main(int argc, char ** argv)
 				}
 
 				const auto * p = (i & 1) ? &from_second_unit() : &cpu_features();
+
 				for (unsigned j = 0; j < 2048; j++)
 				{
 					if (p != &cpu_features() || p != &from_second_unit())
@@ -82,6 +84,7 @@ int main(int argc, char ** argv)
 	}
 
 	const auto & features = cpu_features();
+
 	for (auto p : seen)
 	{
 		if (p != &features)
@@ -120,6 +123,7 @@ int main(int argc, char ** argv)
 	if (argc == 2)
 	{
 		unsigned i = 0;
+
 		for (bool capability : actual)
 		{
 			if (argv[1][i++] != (capability ? '1' : '0'))

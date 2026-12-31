@@ -2,16 +2,15 @@ cmake_minimum_required(VERSION 3.18)
 project(ccmath-ext LANGUAGES CXX)
 
 include(FetchContent)
-
-set(CCMATH_BENCHMARK_VERSION c58e6d0710581e3a08d65c349664128a8d9a2461)
+include("${CMAKE_CURRENT_LIST_DIR}/../tests/cmake/ArchiveOptions.cmake")
 
 # Disable benchmark’s own tests
 set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
 
+ccmath_archive_options(benchmark archive_options)
 FetchContent_Declare(
         benchmark
-        GIT_REPOSITORY https://github.com/google/benchmark.git
-        GIT_TAG ${CCMATH_BENCHMARK_VERSION}
+        ${archive_options}
 )
 FetchContent_MakeAvailable(benchmark)
 

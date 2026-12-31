@@ -29,6 +29,19 @@ TEST(CcmathExtDeltaAngleTest, Smoke)
 	EXPECT_DOUBLE_EQ(ccm::ext::delta_angle(0.0, 1.5 * pi), -0.5 * pi);
 }
 
+TEST(CcmathExtDeltaAngleTest, HalfTurnAfterReduction)
+{
+	constexpr double pi	   = ccm::numbers::pi_v<double>;
+	constexpr double angle = 3 * pi; // Nearest-even reduction gives -pi.
+	static_assert(ccm::ext::delta_angle(0.0, angle) == pi);
+
+	const double below = ccm::nextafter(angle, 0.0);
+	const double above = ccm::nextafter(angle, 4 * pi);
+	EXPECT_EQ(ccm::ext::delta_angle(0.0, below), below - 2 * pi);
+	EXPECT_EQ(ccm::ext::delta_angle(0.0, angle), pi);
+	EXPECT_EQ(ccm::ext::delta_angle(0.0, above), above - 4 * pi);
+}
+
 TEST(CcmathExtDeltaAngleTest, SmallNegativeRotation)
 {
 	constexpr double tiny = std::numeric_limits<double>::denorm_min();

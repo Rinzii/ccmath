@@ -12,7 +12,8 @@ case "$mode" in
     prepare)
         mkdir -p "$library"
         cp "$root"/.github/ci/quality-consumer/* "$consumer/"
-        cp "$root/tests/src/math/basic/abs_nonstandard_extensions_config_test.cpp" "$consumer/"
+        config=$(python3 "$root/tools/ccmath_sources.py" test abs_nonstandard_extensions_config_test.cpp)
+        cp "$config" "$consumer/"
         cp -R "$root/include" "$root/LICENSE" "$library/"
         "${ccmath[@]}" generate --all --output-dir "$library"
         ;;

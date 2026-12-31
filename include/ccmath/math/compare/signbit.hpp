@@ -16,12 +16,11 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "__signbit/kernel.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup compare
 	 * \{
@@ -29,11 +28,8 @@ namespace ccm
 
 	/**
 	 * \brief Reads the sign bit of a floating-point value.
-	 * \tparam T Floating-point type of the argument.
-	 * \param num Value whose sign is tested.
-	 * \return true if the sign bit is set, including for negative zero.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	constexpr bool signbit(T num) noexcept
 	{
 		return _internal::gen::signbit_gen(num);
@@ -41,11 +37,8 @@ namespace ccm
 
 	/**
 	 * \brief Tests whether a signed integer is negative.
-	 * \tparam Integer Signed integer type.
-	 * \param num Integer to test.
-	 * \return true if num is less than zero, false otherwise.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer> && std::is_signed_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_signed_integer_t<Integer> = true>
 	constexpr bool signbit(Integer num) noexcept
 	{
 		// There is no concept of -0 for integers. So we can just check if the number is less than 0.
@@ -54,11 +47,8 @@ namespace ccm
 
 	/**
 	 * \brief Tests the sign of an unsigned integer.
-	 * \tparam Unsigned Unsigned integer type.
-	 * \param num Integer to test.
-	 * \return false for every unsigned integer.
 	 */
-	template <typename Unsigned, std::enable_if_t<std::is_integral_v<Unsigned> && !std::is_signed_v<Unsigned>, bool> = true>
+	template <typename Unsigned, _internal::cpp::enable_if_unsigned_integer_t<Unsigned> = true>
 	constexpr bool signbit([[maybe_unused]] Unsigned num) noexcept
 	{
 		// If the number is unsigned, then it can't be negative.
@@ -69,4 +59,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

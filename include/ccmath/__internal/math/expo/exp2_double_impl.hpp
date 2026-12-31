@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include "../../config/abi.hpp"
+#include "../../cpp/cstdint.hpp"
 #include "../../predef/unlikely.hpp"
 #include "../../support/bit_cast.hpp"
 #include "../../support/fenv/fenv_support.hpp"
@@ -21,16 +23,14 @@
 #include "exp2_data.hpp"
 
 #include <cerrno>
-#include <cstdint> // IWYU pragma: keep
 
 /// \cond CCMATH_INTERNAL
-namespace ccm::_internal
-{
+CCM_BEGIN_INTERNAL_NAMESPACE
 
 	namespace impl
 	{
 
-		constexpr double handle_special_cases(ccm::double_t tmp, std::uint64_t sign_bits, std::uint64_t expo_uint64)
+		constexpr double handle_special_cases(ccm::double_t tmp, cpp::uint64_t sign_bits, cpp::uint64_t expo_uint64)
 		{
 			namespace sp = support;
 
@@ -69,7 +69,7 @@ namespace ccm::_internal
 				}
 			}
 
-			result = 0x1p-1022 * result;
+			result = 0x1p-1022 * result; // Smallest normal binary64.
 			return result;
 		}
 
@@ -155,17 +155,17 @@ namespace ccm::_internal
 
 			// Split x = k/N + r to evaluate 2^(k/N) * 2^r.
 			const double shifted		   = x + shift_for_index_calculation;
-			const std::uint64_t expo_int64 = sp::bit_cast<std::uint64_t>(shifted);	// This is k.
+			const cpp::uint64_t expo_int64 = sp::bit_cast<cpp::uint64_t>(shifted);	// This is k.
 			const ccm::double_t expo	   = shifted - shift_for_index_calculation; // This is k/N for int k
 			const auto rem				   = x - expo;
 
 			// 2^(k/N) ~= scale * (1 + tail).
-			const std::uint64_t index = 2 * (expo_int64 % table_size);
-			const std::uint64_t top	  = expo_int64 << (52 - table_bits);
+			const cpp::uint64_t index = 2 * (expo_int64 % table_size);
+			const cpp::uint64_t top	  = expo_int64 << (52 - table_bits);
 			const ccm::double_t tail  = sp::bit_cast<double>(lookup_table[index]);
 
 			// This is only a valid scale when -1023*N < k < 1024*N.
-			const std::uint64_t sign_bits = lookup_table[index + 1] + top;
+			const cpp::uint64_t sign_bits = lookup_table[index + 1] + top;
 
 			const ccm::double_t remSqr = rem * rem;
 
@@ -184,6 +184,6 @@ namespace ccm::_internal
 		}
 	} // namespace impl
 
-} // namespace ccm::_internal
+CCM_END_INTERNAL_NAMESPACE
 
 /// \endcond

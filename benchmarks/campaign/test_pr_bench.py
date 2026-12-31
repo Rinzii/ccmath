@@ -15,6 +15,7 @@ class PrPlanTest(unittest.TestCase):
         self.family = Path("benchmarks/src/standard/families/power.json")
         self.row = {"name": "sqrt", "symbol": "ccm::sqrt", "ccm": "r0 = ccm::sqrt(x);",
                     "inputs": ["f64"], "outputs": ["f64"], "domains": ["positive"]}
+
         for root in (self.main, self.pr):
             (root / self.family).parent.mkdir(parents=True)
             (root / self.family).write_text(json.dumps([self.row]))
@@ -27,6 +28,7 @@ class PrPlanTest(unittest.TestCase):
     def test_skip_build_for_empty_selection(self):
         planned = self.select(set(), set())
         self.assertEqual(planned, {})
+
         with patch("pr_bench.build") as build:
             self.assertIn("No public function", compare(planned, self.pr))
             build.assert_not_called()
@@ -41,10 +43,12 @@ class PrPlanTest(unittest.TestCase):
             order.append(side["revision"])
             path.mkdir(parents=True)
             (path / "compile_commands.json").write_text("[]")
+
             return self.pr / self.family
 
         def settle(cpu):
             order.append("pin")
+
             return {"selected_cpu": 2, "stability": {"before_percent": 1.0}}
 
         with patch("pr_bench.revision", side_effect=["main-sha", "pr-sha"]), patch("pr_bench.build", build), \
@@ -58,16 +62,20 @@ class PrPlanTest(unittest.TestCase):
         planned = self.select(set(), {"ccm::sqrt"})
         self.assertEqual(planned["main"]["cases"], [])
         self.assertEqual(planned["pr"]["cases"], ["sqrt"])
+
         with self.assertRaisesRegex(ValueError, "ccm::cbrt"):
             self.select(set(), {"ccm::cbrt"})
 
     def test_pre_catalog_revisions_report_unmeasured_functions(self):
         self.main, self.pr = self.main.parent / "old-main", self.pr.parent / "old-pr"
+
         for root in (self.main, self.pr):
             root.mkdir()
+
         symbol = "ccm::former_math_function"
         planned = self.select({symbol}, {symbol})
         self.assertTrue(all(side["cases"] == [] and side["unmeasured"] == [symbol] for side in planned.values()))
+
         with patch("pr_bench.revision", side_effect=["main-sha", "pr-sha"]), patch("pr_bench.measure") as measure:
             report = compare(planned, self.pr)
             self.assertIn(f"`{symbol}` (main, PR)", report)
@@ -77,22 +85,28 @@ class PrPlanTest(unittest.TestCase):
         for root in (self.main, self.pr):
             row = dict(self.row, name="helper", symbol="ccm::ext::helper", ccm="r0 = ccm::ext::helper(x);")
             (root / self.family.with_name("ext.json")).write_text(json.dumps([row]))
+
         ext = {"ccm::ext::helper", "ccm::ext::safe::former_helper"}
         self.assertEqual(self.select(ext, ext), {})
         side = {"symbols": ["ccm::ext::helper"], "unmeasured": ["ccm::ext::safe::former_helper"], "cases": ["helper"]}
+
         with patch("pr_bench.build") as build, patch("pr_bench.measure") as measure:
             self.assertIn("No public function", compare({"main": side, "pr": side}, self.pr))
             build.assert_not_called()
             measure.assert_not_called()
+
         planned = self.select(ext | {"ccm::sqrt"}, ext | {"ccm::sqrt"})
         self.assertTrue(all(s["cases"] == ["sqrt"] and s["symbols"] == ["ccm::sqrt"] for s in planned.values()))
+
         for s in planned.values():
             s["symbols"].append("ccm::ext::helper")
             s["cases"].append("helper")
             s["unmeasured"].append("ccm::ext::safe::former_helper")
+
         with patch("pr_bench.revision", side_effect=["main-sha", "pr-sha"]), patch("pr_bench.build") as build, \
                 patch("pr_bench.measure", return_value="Measured sqrt.") as measure:
             report = compare(planned, self.pr)
+
         self.assertTrue(all(call.args[0]["cases"] == ["sqrt"] for call in build.call_args_list))
         self.assertEqual(measure.call_args.args[2:], ({"ccm::sqrt"}, {"ccm::sqrt"}))
         self.assertNotIn("ccm::ext", report)
@@ -100,6 +114,7 @@ class PrPlanTest(unittest.TestCase):
     def test_modified_workload_requires_a_distinct_id(self):
         row = dict(self.row, domains=["unit"])
         (self.pr / self.family).write_text(json.dumps([row]))
+
         with self.assertRaisesRegex(ValueError, "sqrt changed its domains"):
             self.select({"ccm::sqrt"}, {"ccm::sqrt"})
 
@@ -110,9 +125,11 @@ class PrPlanTest(unittest.TestCase):
         self.assertEqual(planned["main"]["cases"], [])
         self.assertEqual(planned["main"]["symbols"], [])
         self.assertEqual(planned["pr"]["cases"], ["sqrt"])
+
         with patch("pr_bench.revision", side_effect=["main-sha", "pr-sha"]), \
                 patch("pr_bench.build", side_effect=[None, self.pr]), patch("pr_bench.measure", return_value="") as measured:
             report = compare(planned, self.pr)
+
         self.assertIn("sqrt_old", report)
         self.assertEqual(measured.call_args.args[2:], (set(), {"ccm::sqrt"}))
 
@@ -123,7 +140,9 @@ class PrPlanTest(unittest.TestCase):
 
     def test_revision_drift_stops_before_build(self):
         planned = self.select({"ccm::sqrt"}, {"ccm::sqrt"})
+
         with patch("pr_bench.revision", side_effect=["main-sha", "other-sha"]), patch("pr_bench.build") as build:
             with self.assertRaisesRegex(ValueError, "revision changed"):
                 compare(planned, self.pr)
+
             build.assert_not_called()

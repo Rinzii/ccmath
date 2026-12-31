@@ -157,6 +157,7 @@ TEST(CcmathMiscTests, LgammaDoubleMpfrValues)
 			};
 
 			const auto index = static_cast<std::size_t>(ccm::test::ToRoundingModeKind(mode));
+
 			for (const auto & probe : probes)
 			{
 				SCOPED_TRACE(probe.input);
@@ -237,6 +238,7 @@ TEST(CcmathMiscTests, LgammaFloatMpfrValues)
 		[](int mode)
 		{
 			const auto index = static_cast<std::size_t>(ccm::test::ToRoundingModeKind(mode));
+
 			for (const auto & probe : kLgammaFloatProbes)
 			{
 				SCOPED_TRACE(probe.input);
@@ -263,6 +265,7 @@ TEST(CcmathMiscTests, LgammaSignAgreement)
 {
 	// std::lgamma stores sign in signgam on some platforms. Compare magnitude only for negative non-integers.
 	const double samples[] = {-0.25, -1.5, -2.5, -3.25, -10.5};
+
 	for (double x : samples)
 	{
 		SCOPED_TRACE(x);

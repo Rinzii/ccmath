@@ -123,6 +123,7 @@ namespace ccm::test::oracle::unary_oracle
 		{
 			return 96;
 		}
+
 		return 256;
 	}
 
@@ -164,10 +165,12 @@ namespace ccm::test::oracle::unary_oracle
 		into.above_target_count += from.above_target_count;
 		into.finite_count += from.finite_count;
 		into.ulp_sum += from.ulp_sum;
+
 		for (std::size_t i = 0; i < ulp_bucket_count; ++i)
 		{
 			into.ulp_histogram[i] += from.ulp_histogram[i];
 		}
+
 		if (from.max_observed_ulp >= into.max_observed_ulp)
 		{
 			into.max_observed_ulp = from.max_observed_ulp;
@@ -199,16 +202,20 @@ namespace ccm::test::oracle::unary_oracle
 			{
 				return;
 			}
+
 			std::ostringstream line;
 			line << std::setprecision(std::numeric_limits<T>::max_digits10);
+
 			for (std::size_t i = 0; i < N; ++i)
 			{
 				if (i != 0)
 				{
 					line << ' ';
 				}
+
 				line << inputs[i];
 			}
+
 			const std::string text = line.str();
 			const std::lock_guard<std::mutex> lock(mutex_);
 			out_ << text << '\n';
@@ -261,6 +268,7 @@ namespace ccm::test::oracle::unary_oracle
 		{
 			recorder->maybe_record(distance, inputs);
 		}
+
 		summary.ulp_sum += static_cast<long double>(distance);
 		++summary.ulp_histogram[ulp_bucket(distance)];
 		++summary.finite_count;
@@ -271,6 +279,7 @@ namespace ccm::test::oracle::unary_oracle
 			summary.worst_actual	 = actual;
 			summary.worst_expected	 = expected;
 		}
+
 		if (!pass)
 		{
 			record_hard_failure(inputs, rounding, actual, expected);
@@ -314,14 +323,17 @@ namespace ccm::test::oracle::unary_oracle
 	inline std::string join_input_bits(const std::array<T, N> & inputs)
 	{
 		std::string joined;
+
 		for (std::size_t i = 0; i < N; ++i)
 		{
 			if (i != 0)
 			{
 				joined += ",";
 			}
+
 			joined += bits_hex(inputs[i]);
 		}
+
 		return joined;
 	}
 
@@ -344,14 +356,17 @@ namespace ccm::test::oracle::unary_oracle
 		out << "  \"max_observed_ulp\": " << report.max_observed_ulp << ",\n";
 		out << "  \"average_ulp\": " << report.average_ulp << ",\n";
 		out << "  \"ulp_histogram\": [";
+
 		for (std::size_t i = 0; i < ulp_bucket_count; ++i)
 		{
 			if (i != 0)
 			{
 				out << ", ";
 			}
+
 			out << report.ulp_histogram[i];
 		}
+
 		out << "],\n";
 		out << "  \"worst_input_bits\": \"" << report.worst_inputs_bits << "\",\n";
 		out << "  \"worst_actual_bits\": \"" << report.worst_actual_bits << "\",\n";
@@ -381,14 +396,17 @@ namespace ccm::test::oracle::unary_oracle
 	inline std::string rounding_modes_label(const std::vector<int> & modes)
 	{
 		std::string label;
+
 		for (std::size_t i = 0; i < modes.size(); ++i)
 		{
 			if (i != 0)
 			{
 				label += ",";
 			}
+
 			label += current_mode_token(modes[i]);
 		}
+
 		return label;
 	}
 
@@ -542,6 +560,7 @@ namespace ccm::test::oracle::unary_oracle
 			// The dyadic neighbourhood of 1, where log and log1p cancel hardest.
 			T up   = one;
 			T down = one;
+
 			for (int i = 0; i < 8; ++i)
 			{
 				up	 = std::nextafter(up, static_cast<T>(2));
@@ -684,6 +703,7 @@ namespace ccm::test::oracle::unary_oracle
 
 		std::vector<std::array<T, 2>> cases;
 		cases.reserve(bases.size() * exponents.size());
+
 		for (const T base : bases)
 		{
 			for (const T exponent : exponents)
@@ -709,6 +729,7 @@ namespace ccm::test::oracle::unary_oracle
 		const auto bisect = [&](T special_pt, auto is_past)
 		{
 			T finite_pt = anchor;
+
 			for (int i = 0; i < 5000; ++i)
 			{
 				const T mid = finite_pt + (special_pt - finite_pt) / static_cast<T>(2);
@@ -762,6 +783,7 @@ namespace ccm::test::oracle::unary_oracle
 	inline std::vector<std::array<T, 1>> unary_structured_seed(StdScalar std_fn, function_family family)
 	{
 		std::vector<std::array<T, 1>> out;
+
 		for (const T value : unary_extra_inputs<T>(family))
 		{
 			out.push_back({value});
@@ -788,6 +810,7 @@ namespace ccm::test::oracle::unary_oracle
 	inline std::vector<std::array<T, 1>> build_unary_corpus(const domain & dom, std::uint64_t seed, std::size_t count)
 	{
 		std::vector<std::array<T, 1>> cases;
+
 		for (const T value : structured_inputs<T>())
 		{
 			cases.push_back({value});
@@ -799,6 +822,7 @@ namespace ccm::test::oracle::unary_oracle
 			std::uniform_int_distribution<int> exp_dist(dom.min_exp, dom.max_exp);
 			std::uniform_real_distribution<double> mant(1.0, 2.0);
 			const bool both_signs = dom.lo < 0.0;
+
 			for (std::size_t i = 0; i < count; ++i)
 			{
 				double value = std::ldexp(mant(rng), exp_dist(rng));
@@ -818,6 +842,7 @@ namespace ccm::test::oracle::unary_oracle
 			const double lo = std::isfinite(dom.lo) ? dom.lo : -1.0e6;
 			const double hi = std::isfinite(dom.hi) ? dom.hi : 1.0e6;
 			std::uniform_real_distribution<double> uniform(lo, hi);
+
 			for (std::size_t i = 0; i < count; ++i)
 			{
 				cases.push_back({static_cast<T>(uniform(rng))});
@@ -826,6 +851,7 @@ namespace ccm::test::oracle::unary_oracle
 
 		std::mt19937_64 bits(seed ^ 0x9E3779B97F4A7C15ULL);
 		const std::size_t bit_pattern_count = count / 4 + 1;
+
 		for (std::size_t i = 0; i < bit_pattern_count; ++i)
 		{
 			if constexpr (std::is_same_v<T, float>)
@@ -861,6 +887,7 @@ namespace ccm::test::oracle::unary_oracle
 			const std::size_t n = std::min(chunk_size, count - done);
 			chunk.clear();
 			add_targeted_random_cases(chunk, seed + done, n, "pow targeted finite band");
+
 			for (const auto & test_case : chunk)
 			{
 				cases.push_back({test_case.base, test_case.exponent});
@@ -872,6 +899,7 @@ namespace ccm::test::oracle::unary_oracle
 			const std::size_t n = std::min(chunk_size, random_count - done);
 			chunk.clear();
 			add_random_cases(chunk, (seed ^ 0x9E3779B97F4A7C15ULL) + done, n, "pow whole-range bit pattern");
+
 			for (const auto & test_case : chunk)
 			{
 				cases.push_back({test_case.base, test_case.exponent});
@@ -907,6 +935,7 @@ namespace ccm::test::oracle::unary_oracle
 			std::uniform_int_distribution<int> exp_dist(dom.min_exp, dom.max_exp);
 			std::uniform_real_distribution<double> mant(1.0, 2.0);
 			const bool both_signs = dom.lo < 0.0;
+
 			for (int attempt = 0; attempt < 8; ++attempt)
 			{
 				double value = std::ldexp(mant(rng), exp_dist(rng));
@@ -923,6 +952,7 @@ namespace ccm::test::oracle::unary_oracle
 
 			return static_cast<T>(std::min(std::max(0.0, dom.lo), dom.hi));
 		}
+
 		const double lo = std::isfinite(dom.lo) ? dom.lo : -1.0e6;
 		const double hi = std::isfinite(dom.hi) ? dom.hi : 1.0e6;
 		std::uniform_real_distribution<double> uniform(lo, hi);
@@ -953,17 +983,21 @@ namespace ccm::test::oracle::unary_oracle
 		}
 
 		std::array<std::mt19937_64, N> rng;
+
 		for (std::size_t axis = 0; axis < N; ++axis)
 		{
 			rng[axis] = std::mt19937_64(seed + 0x9E3779B97F4A7C15ULL * (axis + 1));
 		}
+
 		for (std::size_t i = 0; i < count; ++i)
 		{
 			std::array<T, N> input{};
+
 			for (std::size_t axis = 0; axis < N; ++axis)
 			{
 				input[axis] = draw_in_domain<T>(domains[axis], rng[axis]);
 			}
+
 			cases.push_back(input);
 		}
 
@@ -1006,6 +1040,7 @@ namespace ccm::test::oracle::unary_oracle
 
 			return false;
 		};
+
 		const auto equal = [](const std::array<T, N> & a, const std::array<T, N> & b)
 		{
 			for (std::size_t i = 0; i < N; ++i)
@@ -1018,6 +1053,7 @@ namespace ccm::test::oracle::unary_oracle
 
 			return true;
 		};
+
 		const std::size_t before = cases.size();
 		std::sort(cases.begin(), cases.end(), less);
 		cases.erase(std::unique(cases.begin(), cases.end(), equal), cases.end());
@@ -1041,12 +1077,14 @@ namespace ccm::test::oracle::unary_oracle
 
 		std::string line;
 		std::size_t skipped = 0;
+
 		while (std::getline(in, line))
 		{
 			std::istringstream stream(line);
 			std::array<T, N> values{};
 			std::size_t parsed = 0;
 			double token	   = 0.0;
+
 			while (parsed < N && (stream >> token))
 			{
 				values[parsed++] = static_cast<T>(token);
@@ -1081,9 +1119,11 @@ namespace ccm::test::oracle::unary_oracle
 		cases.reserve(original * (2 * N + 1));
 		const T up	 = std::numeric_limits<T>::infinity();
 		const T down = -std::numeric_limits<T>::infinity();
+
 		for (std::size_t i = 0; i < original; ++i)
 		{
 			const std::array<T, N> base = cases[i];
+
 			for (std::size_t axis = 0; axis < N; ++axis)
 			{
 				std::array<T, N> above = base;
@@ -1146,6 +1186,7 @@ namespace ccm::test::oracle::unary_oracle
 	inline bool domain_flags_present(int argc, char ** argv, std::size_t arity)
 	{
 		static const char * const bases[] = {"--lo", "--hi", "--min-exp", "--max-exp", "--scale"};
+
 		for (const char * base : bases)
 		{
 			if (option_value(argc, argv, std::string(base) + "="))
@@ -1223,6 +1264,7 @@ namespace ccm::test::oracle::unary_oracle
 		static const char * const suffix[] = {"", "K", "M", "B", "T"};
 		double scaled					   = static_cast<double>(value);
 		std::size_t step				   = 0;
+
 		while (scaled >= 1000.0 && step + 1 < std::size(suffix))
 		{
 			scaled /= 1000.0;
@@ -1295,6 +1337,7 @@ namespace ccm::test::oracle::unary_oracle
 		{
 			const auto start = std::chrono::steady_clock::now();
 			bool printed	 = false;
+
 			while (!stop_.load(std::memory_order_relaxed))
 			{
 				for (int i = 0; i < 20 && !stop_.load(std::memory_order_relaxed); ++i)
@@ -1378,6 +1421,7 @@ namespace ccm::test::oracle::unary_oracle
 						}
 
 						campaign_summary<T, N> & summary = partials[t];
+
 						for (;;)
 						{
 							const std::size_t begin = next_chunk.fetch_add(1, std::memory_order_relaxed) * chunk_size;
@@ -1387,6 +1431,7 @@ namespace ccm::test::oracle::unary_oracle
 							}
 
 							const std::size_t end = std::min(begin + chunk_size, total_cases);
+
 							for (std::size_t i = begin; i < end; ++i)
 							{
 								evaluate_case<T, N>(cases[i], kernel, reference, operation, precision, rounding, max_ulp, summary, recorder);
@@ -1401,6 +1446,7 @@ namespace ccm::test::oracle::unary_oracle
 			}
 
 			ticker.reset();
+
 			for (const auto & partial : partials)
 			{
 				merge_summary(total, partial);
@@ -1423,9 +1469,11 @@ namespace ccm::test::oracle::unary_oracle
 		{
 			thread_count = 1U;
 		}
+
 		constexpr std::uint64_t chunk_size = std::uint64_t{1} << 20;
 
 		std::uint64_t total_patterns = 0;
+
 		for (const bit_interval & interval : intervals)
 		{
 			total_patterns += interval.end - interval.begin;
@@ -1442,8 +1490,10 @@ namespace ccm::test::oracle::unary_oracle
 				{
 					return static_cast<std::uint32_t>(interval.begin + index);
 				}
+
 				index -= span;
 			}
+
 			return 0;
 		};
 
@@ -1474,7 +1524,9 @@ namespace ccm::test::oracle::unary_oracle
 						{
 							return;
 						}
+
 						campaign_summary<float, 1> & summary = partials[t];
+
 						for (;;)
 						{
 							const std::uint64_t begin = next_chunk.fetch_add(1, std::memory_order_relaxed) * chunk_size;
@@ -1482,7 +1534,9 @@ namespace ccm::test::oracle::unary_oracle
 							{
 								break;
 							}
+
 							const std::uint64_t end = std::min(begin + chunk_size, total_patterns);
+
 							for (std::uint64_t index = begin; index < end; ++index)
 							{
 								const float input = ccm::_internal::support::bit_cast<float>(pattern_at(index));
@@ -1490,17 +1544,21 @@ namespace ccm::test::oracle::unary_oracle
 								{
 									continue;
 								}
+
 								evaluate_case<float, 1>(
 									std::array<float, 1>{input}, kernel, reference, operation, precision, rounding, max_ulp, summary, recorder);
 							}
 						}
 					});
 			}
+
 			for (auto & worker : workers)
 			{
 				worker.join();
 			}
+
 			ticker.reset();
+
 			for (const auto & partial : partials)
 			{
 				merge_summary(total, partial);
@@ -1569,7 +1627,9 @@ namespace ccm::test::oracle::unary_oracle
 		// Without TLS, MPFR threads share flags, exponent limits, and caches.
 		const unsigned int thread_count = mpfr_buildopt_tls_p() != 0 ? requested_threads : 1U;
 		if (thread_count < requested_threads)
+		{
 			std::fprintf(stderr, "MPFR has no thread-local storage. Using one worker for the full corpus.\n");
+		}
 
 		const std::uint64_t record_threshold = parse_option_or<std::uint64_t>(
 			option_value(argc, argv, "--threshold="),
@@ -1584,10 +1644,12 @@ namespace ccm::test::oracle::unary_oracle
 		// (--lo/--hi/--scale/--min-exp/--max-exp, optionally suffixed with the argument index). Any such
 		// flag, or --confine, switches the corpus to the confined region builder for every arity.
 		std::array<domain, N> domains;
+
 		for (std::size_t axis = 0; axis < N; ++axis)
 		{
 			domains[axis] = parse_axis_domain(argc, argv, axis, default_domains[axis]);
 		}
+
 		const bool region_mode = confine || domain_flags_present(argc, argv, N);
 
 		// Optional sink for the inputs whose ULP distance reaches --threshold (default 1), written to
@@ -1598,6 +1660,7 @@ namespace ccm::test::oracle::unary_oracle
 		{
 			recorder = std::make_unique<threshold_recorder>(*record_output, record_threshold);
 		}
+
 		threshold_recorder * recorder_ptr = recorder.get();
 
 		const bool run_exhaustive = exhaustive_flag && N == 1 && std::is_same_v<T, float>;
@@ -1611,11 +1674,13 @@ namespace ccm::test::oracle::unary_oracle
 		{
 			seeded = std::move(structured_seed);
 		}
+
 		if (input_file.has_value())
 		{
 			auto file_cases = read_input_file<T, N>(*input_file);
 			seeded.insert(seeded.end(), file_cases.begin(), file_cases.end());
 		}
+
 		if (probe_neighbors && !seeded.empty())
 		{
 			add_neighbor_probes<T, N>(seeded);
@@ -1650,13 +1715,16 @@ namespace ccm::test::oracle::unary_oracle
 				{
 					std::cout << " exp=[" << domains[axis].min_exp << ", " << domains[axis].max_exp << "]";
 				}
+
 				std::cout << '\n';
 			}
 		}
+
 		if (recorder_ptr != nullptr)
 		{
 			std::cout << "recording inputs with ulp >= " << record_threshold << " to " << *record_output << '\n';
 		}
+
 		if (!seeded.empty() && !run_exhaustive)
 		{
 			std::cout << "seeded cases: " << seeded.size() << (probe_neighbors ? " (with neighbour probes)" : "") << '\n';
@@ -1672,6 +1740,7 @@ namespace ccm::test::oracle::unary_oracle
 			{
 				cases.insert(cases.end(), seeded.begin(), seeded.end());
 			}
+
 			// A random sweep can draw the same input more than once and across the structured edges, so
 			// drop exact-bit repeats unless --allow-duplicates is given. The exhaustive sweep is unique
 			// already and never reaches here.
@@ -1683,6 +1752,7 @@ namespace ccm::test::oracle::unary_oracle
 					std::cout << "deduplicated: removed " << removed << " repeat input" << (removed == 1 ? "" : "s") << '\n';
 				}
 			}
+
 			return run_sampled<T, N>(cases, rounding_modes, precision, max_ulp, thread_count, kernel, reference, operation, recorder_ptr, show_progress);
 		};
 
@@ -1714,10 +1784,12 @@ namespace ccm::test::oracle::unary_oracle
 		// Distribution of finite scored cases by ULP distance, the last bucket being everything past the
 		// 4 ULP contract. It shows how close to correctly rounded the function is, not just its worst case.
 		std::cout << "ulp_histogram finite=" << summary.finite_count;
+
 		for (std::size_t i = 0; i < ulp_bucket_count; ++i)
 		{
 			std::cout << ' ' << (i + 1 == ulp_bucket_count ? std::to_string(i) + "+" : std::to_string(i)) << '=' << summary.ulp_histogram[i];
 		}
+
 		std::cout << '\n';
 
 		if (output_path.has_value())
@@ -1754,6 +1826,7 @@ namespace ccm::test::oracle::unary_oracle
 		{
 			std::cout << "reference disagreements (inf/zero/overflow/ulp ceiling): " << summary.failure_count << '\n';
 		}
+
 		return summary.failure_count == 0 ? 0 : 1;
 	}
 } // namespace ccm::test::oracle::unary_oracle

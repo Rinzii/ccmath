@@ -25,12 +25,12 @@ namespace CCMath.FP
 def maskTrailingOnes (w count : Nat) : BitVec w :=
   if count = 0 then 0#w else BitVec.allOnes w >>> (w - count)
 
-theorem getLsbD_maskTrailingOnes {w count : Nat} (h : count ≤ w) (i : Nat) :
+theorem getLsbD_maskTrailingOnes {w count : Nat} (h : count <= w) (i : Nat) :
     (maskTrailingOnes w count).getLsbD i = decide (i < count) := by
   unfold maskTrailingOnes
   split
-  · next h0 => simp [h0]
-  · simp only [BitVec.getLsbD_ushiftRight, BitVec.getLsbD_allOnes]
+  . next h0 => simp [h0]
+  . simp only [BitVec.getLsbD_ushiftRight, BitVec.getLsbD_allOnes]
     apply decide_eq_decide.mpr
     omega
 
@@ -110,11 +110,11 @@ The layout has a one-bit sign and fits its storage. The second conjunct is the f
 -/
 structure WellFormed : Prop where
   signLength_eq : L.signLength = 1
-  totalLength_le : L.totalLength ≤ L.storageLength
+  totalLength_le : L.totalLength <= L.storageLength
 
 instance : Decidable L.WellFormed :=
-  decidable_of_iff (L.signLength = 1 ∧ L.totalLength ≤ L.storageLength)
-    ⟨fun h ↦ ⟨h.1, h.2⟩, fun h ↦ ⟨h.1, h.2⟩⟩
+  decidable_of_iff (L.signLength = 1 /\ L.totalLength <= L.storageLength)
+    (Iff.intro (fun h => .mk h.1 h.2) (fun h => .intro h.1 h.2))
 
 /-- The storage has no bit above the sign bit. -/
 def Unpadded : Prop := L.totalLength = L.storageLength
@@ -130,8 +130,8 @@ theorem binary128_wellFormed : binary128.WellFormed := by decide
 theorem binary32_unpadded : binary32.Unpadded := by decide
 theorem binary64_unpadded : binary64.Unpadded := by decide
 theorem binary128_unpadded : binary128.Unpadded := by decide
-theorem binary80_padded : ¬binary80.Unpadded := by decide
-theorem binary80x96_padded : ¬binary80x96.Unpadded := by decide
+theorem binary80_padded : Not binary80.Unpadded := by decide
+theorem binary80x96_padded : Not binary80x96.Unpadded := by decide
 
 variable {L}
 
@@ -170,12 +170,12 @@ theorem getLsbD_fpBitsMask (h : L.WellFormed) (i : Nat) :
 
 theorem getLsbD_exponentMask (h : L.WellFormed) (i : Nat) :
     L.exponentMask.getLsbD i =
-      decide (L.significandLength ≤ i ∧ i < L.signIndex) := by
+      decide (L.significandLength <= i /\ i < L.signIndex) := by
   have h1 := h.signLength_eq
   have h2 := h.totalLength_le
   simp only [totalLength] at h2
   simp only [exponentMask, BitVec.getLsbD_shiftLeft,
-    getLsbD_maskTrailingOnes (show L.exponentLength ≤ L.storageLength by omega)]
+    getLsbD_maskTrailingOnes (show L.exponentLength <= L.storageLength by omega)]
   bool_omega
 
 theorem getLsbD_signMask (h : L.WellFormed) (i : Nat) :
@@ -184,7 +184,7 @@ theorem getLsbD_signMask (h : L.WellFormed) (i : Nat) :
   have h2 := h.totalLength_le
   simp only [totalLength] at h2
   simp only [signMask, BitVec.getLsbD_shiftLeft,
-    getLsbD_maskTrailingOnes (show L.signLength ≤ L.storageLength by omega)]
+    getLsbD_maskTrailingOnes (show L.signLength <= L.storageLength by omega)]
   bool_omega
 
 /-- The three field masks cover exactly the bits of the format. -/

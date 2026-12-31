@@ -16,12 +16,11 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/math/nearest/integral_round.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup nearest
 	 * \{
@@ -29,11 +28,8 @@ namespace ccm
 
 	/**
 	 * \brief Rounds to the nearest integer regardless of the current rounding mode.
-	 * \tparam T Floating-point type of the argument and result.
-	 * \param num Value to round.
-	 * \return The nearest integer in floating-point format, with halfway cases rounded away from zero.
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
 	constexpr T round(T num) noexcept
 	{
 		return _internal::rt::fixed_round<_internal::support::fp::rounding_mode::eToNearestFromZero>(num);
@@ -41,11 +37,8 @@ namespace ccm
 
 	/**
 	 * \brief Converts an integer to double.
-	 * \tparam Integer Integral type of the argument.
-	 * \param num Integer value.
-	 * \return The value of num as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr double round(Integer num) noexcept
 	{
 		return static_cast<double>(num);
@@ -53,8 +46,6 @@ namespace ccm
 
 	/**
 	 * \brief Single-precision form of ccm::round.
-	 * \param num Value to round.
-	 * \return The nearest integer as a float.
 	 */
 	constexpr float roundf(float num) noexcept
 	{
@@ -63,8 +54,6 @@ namespace ccm
 
 	/**
 	 * \brief Long double form of ccm::round.
-	 * \param num Value to round.
-	 * \return The nearest integer as a long double.
 	 */
 	constexpr long double roundl(long double num) noexcept
 	{
@@ -75,4 +64,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

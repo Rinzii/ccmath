@@ -1,11 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 cmake_minimum_required(VERSION 3.18)
 get_filename_component(root "${CMAKE_CURRENT_LIST_DIR}/../../../../.." ABSOLUTE)
-set(include_dir "${root}/include/ccmath")
-include("${CMAKE_CURRENT_LIST_DIR}/../polynomial/source.cmake")
-read_header(tables math/power/__pow/powl_ld80_tables.hpp)
-source_array(tables "long double" POW_LOG2_COEFFS 8)
-source_array(tables "long double" POW_EXP2_COEFFS 7)
+include("${CMAKE_CURRENT_LIST_DIR}/../source.cmake")
+bind_power(ld80)
 if(SMOKE)
     return()
 endif()

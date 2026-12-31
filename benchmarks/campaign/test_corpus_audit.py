@@ -31,6 +31,7 @@ class CorpusTests(unittest.TestCase):
         row = {"precision": inputs[0], "input_types": inputs, "profile": name, "binary_file": path.name,
                "binary_sha256": hashlib.sha256(raw).hexdigest(), "n": count, "seed": seed}
         self.corpus["datasets"].append(row)
+
         return row
 
     def audit(self):
@@ -94,6 +95,7 @@ class CorpusTests(unittest.TestCase):
         replaced = bytes(squared["n"] * 8 * 6)
         (self.directory / squared["binary_file"]).write_bytes(replaced)
         squared["binary_sha256"] = hashlib.sha256(replaced).hexdigest()
+
         with self.assertRaisesRegex(ValueError, "control inputs"):
             self.audit()
 
@@ -103,17 +105,21 @@ class CorpusTests(unittest.TestCase):
         self.add("pow_grouped", ["f64"] * 2, x.tobytes() + y.tobytes(), 4)
         self.add("pow_shuffled", ["f64"] * 2, x[::-1].tobytes() + y[::-1].tobytes(), 4)
         self.assertEqual(self.audit()["pow_shuffled"]["distinct"], 3)
+
         for raw in (x.tobytes() + y.tobytes(), x.tobytes() + y[::-1].tobytes(), abs(x).tobytes() + y.tobytes()):
             self.corpus["datasets"].pop()
             self.add("pow_shuffled", ["f64"] * 2, raw, 4)
+
             with self.assertRaisesRegex(ValueError, "different order"):
                 self.audit()
 
     def test_second_draw_excludes_reordered_or_collapsed_inputs(self):
         first = np.arange(100, dtype="<f8")
         self.add("sin_ordinary", ["f64"], first.tobytes(), 100)
+
         for values, seed in ((first[::-1], 1), (first + 1, 0), (first * 0, 1)):
             self.add("sin_holdout", ["f64"], values.tobytes(), 100, seed)
+
             with self.assertRaisesRegex(ValueError, "independent"):
                 self.audit()
 
@@ -128,6 +134,7 @@ class CorpusTests(unittest.TestCase):
                 ("sin_holdout", [1], "operand widths"),
                 ("sin_holdout", [1, 2, 3], "operand widths")):
             self.add(name, ["f64"], np.array(values, dtype="<f8").tobytes(), 2 if name == "sin_holdout" else len(values))
+
             with self.assertRaisesRegex(ValueError, message):
                 self.audit()
 
@@ -135,10 +142,12 @@ class CorpusTests(unittest.TestCase):
 
         sample = self.add("cos_ordinary", ["f64"], bytes(32), 4)
         self.corpus["datasets"].append(sample)
+
         with self.assertRaisesRegex(ValueError, "Duplicate"):
             self.audit()
 
         sample["binary_sha256"] = "0" * 64
+
         with self.assertRaisesRegex(ValueError, "digest"):
             self.audit()
 
@@ -147,6 +156,7 @@ class CorpusTests(unittest.TestCase):
         row = {"workload": "sin_repeated", "input_sha256": entry["binary_sha256"], "batch_size": 4,
                "profile": "repeated", "case_id": "sin", "precision": "f64"}
         self.assertEqual(checked_inputs(self.audit(), [row])["sin_repeated"]["distinct"], 1)
+
         with self.assertRaisesRegex(ValueError, "cover"):
             checked_inputs(self.audit(), [])
 
@@ -155,6 +165,7 @@ class CorpusTests(unittest.TestCase):
 
     def test_second_draw_directions(self):
         run = {"groups": {}}
+
         for index, pair in enumerate(((1.5, 2), (0.9, 0.8), (0.8, 1.2), (1, 1.3), (1.1, 1))):
             for profile, ratio in zip(("ordinary", "holdout"), pair):
                 case = {"platform": {"throughput": {"speedup": [ratio] * 3}}}

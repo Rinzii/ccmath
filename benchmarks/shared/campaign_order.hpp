@@ -39,6 +39,7 @@ namespace ccm::bench
 		std::vector<typename Rows::const_iterator> scheduled;
 		std::set<std::string> names;
 		std::string name;
+
 		while (std::getline(order, name))
 		{
 			const auto row = std::find_if(rows.begin(),

@@ -32,11 +32,13 @@ run_suite() {
   "$emulator" -L "/usr/$target" "$binary" --gtest_color=no | tee "$binary.log"
 }
 
-run_suite "$prefix-support" tests/src/math/internal/support/math_support_test.cpp
+support=$(python3 tools/ccmath_sources.py test math_support_test.cpp)
+run_suite "$prefix-support" "$support"
 grep -F '[       OK ] CcmathInternalSupportTests.MaskHelpersMatchReferenceForAllCounts (' "$prefix-support.log"
 
-run_suite "$prefix-public" .github/ci/builtin_bit_cast_floor.cpp \
-  tests/src/math/compare/fpclassify_test.cpp tests/src/math/compare/signbit_test.cpp
+classify=$(python3 tools/ccmath_sources.py test fpclassify_test.cpp)
+signbit=$(python3 tools/ccmath_sources.py test signbit_test.cpp)
+run_suite "$prefix-public" .github/ci/builtin_bit_cast_floor.cpp "$classify" "$signbit"
 for test_name in CcmathCompareTests.Fpclassify CcmathCompareTests.Signbit CcmathCompareTests.SignbitLongDouble; do
   grep -F "[       OK ] $test_name (" "$prefix-public.log"
 done

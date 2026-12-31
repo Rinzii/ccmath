@@ -4,10 +4,9 @@ gcc_version=13
 host_cc="/usr/bin/gcc-$gcc_version"
 host_cxx="/usr/bin/g++-$gcc_version"
 if [[ ! -x "$host_cxx" ]]; then
-    sudo apt-get update -qq
-    sudo apt-get install -y --no-install-recommends "g++-$gcc_version"
+    bash .github/ci/install-apt.sh "g++-$gcc_version"
 fi
-ce_archive edg-7.0 c215d0405e1e867079256525defc88dec494a79e2ec38db3824c7ab6eab5a8a5
+ce_archive edg 7.0
 
 edg_tools="$stage/edg-7.0/tools"
 if [[ $family == edg-gnu ]]; then
@@ -21,11 +20,9 @@ export EDG_BASE="$edg_install/base"
 export CPFE="$edg_install/bin/cpfe"
 if [[ $version != 7.0 ]]; then
     [[ $version == 6.5 ]] || exit 1
-    revision=3ec2bc568142a0c5eb2119b8cef62cc7544db575
-    digest=4a98144813f6b61d9f4dcab2ef5e9cb7ca91c33ba789a1e87f53cb7eb15b52a1
 
     if [[ ! -x "$cache/cpfe" ]]; then
-        download "https://codeload.github.com/edgcpp/compiler/tar.gz/$revision" "$digest" "$stage/edg.tar.gz"
+        download edg "$stage/edg.tar.gz" "$version"
         mkdir "$stage/edg-src"
         tar -xzf "$stage/edg.tar.gz" --strip-components=1 -C "$stage/edg-src"
         (

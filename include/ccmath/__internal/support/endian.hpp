@@ -10,27 +10,30 @@
 
 #pragma once
 
-#include <cstdint> // IWYU pragma: keep
+#include "../config/abi.hpp"
+#include "../cpp/cstdint.hpp"
 
 /// \cond CCMATH_INTERNAL
-namespace ccm::_internal::helpers
-{
+CCM_BEGIN_INTERNAL_NAMESPACE
 
-	enum class endian : std::uint16_t
+	namespace helpers
 	{
-	// TODO: Add support for other compilers besides just MSVC, GCC, and Clang.
+		enum class endian : cpp::uint16_t
+		{
+		// TODO: Add support for other compilers besides just MSVC, GCC, and Clang.
 
 #if defined(_MSC_VER) && !defined(__clang__)
-		little = 0,
-		big	   = 1,
-		native = little
+			little = 0,
+			big	   = 1,
+			native = little
 #else
-		little = __ORDER_LITTLE_ENDIAN__,
-		big	   = __ORDER_BIG_ENDIAN__,
-		native = __BYTE_ORDER__
+			little = __ORDER_LITTLE_ENDIAN__,
+			big	   = __ORDER_BIG_ENDIAN__,
+			native = __BYTE_ORDER__
 #endif
-	};
+		};
+	} // namespace helpers
 
-} // namespace ccm::_internal::helpers
+CCM_END_INTERNAL_NAMESPACE
 
 /// \endcond

@@ -16,12 +16,17 @@ _OPTIONS = {
 
 def _cxxopts_impl(ctx):
     options = list(ctx.attr.flags)
-    if ctx.attr.cpu and ctx.attr.avx2:
+    cpu = ctx.attr.cpu if ctx.attr.select_arch else ""
+    if cpu and ctx.attr.avx2:
         options.append("/arch:AVX2" if ctx.attr.msvc else "-mavx2")
-    elif ctx.attr.cpu == "x86_32":
+    elif cpu == "x86_32":
         options.append("/arch:SSE2" if ctx.attr.msvc else "-msse2")
-    if ctx.attr.cpu == "x86_32" and not ctx.attr.msvc:
+    elif cpu == "x86_64" and not ctx.attr.msvc:
+        options.append("-march=x86-64")
+
+    if cpu == "x86_32" and not ctx.attr.msvc:
         options.append("-mfpmath=sse")
+
     flags = " ".join(options)
     if flags:
         print("Warning: CCMath adds %s to C++ targets using the ccmath wrapper." % flags)
@@ -31,6 +36,7 @@ _cxxopts = rule(
     implementation = _cxxopts_impl,
     attrs = {
         "flags": attr.string_list(),
+        "select_arch": attr.bool(),
         "avx2": attr.bool(),
         "cpu": attr.string(),
         "msvc": attr.bool(),
@@ -82,10 +88,13 @@ def declare_ccmath_options():
     _cxxopts(
         name = "ccmath_cxxopts",
         flags = flags,
-        avx2 = select({
-            ":prefer_sse2": False,
+        select_arch = select({
             ":deterministic": False,
             ":freestanding": False,
+            "//conditions:default": True,
+        }),
+        avx2 = select({
+            ":prefer_sse2": False,
             ":enable_runtime_cpu_detection": False,
             "//conditions:default": True,
         }),

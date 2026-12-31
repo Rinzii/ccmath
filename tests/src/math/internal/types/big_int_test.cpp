@@ -64,10 +64,12 @@ namespace
 			{
 				out.limbs[0] = static_cast<std::uint32_t>(value);
 			}
+
 			if constexpr (limb_count > 1)
 			{
 				out.limbs[1] = static_cast<std::uint32_t>(value >> 32U);
 			}
+
 			return out;
 		}
 
@@ -75,6 +77,7 @@ namespace
 		[[nodiscard]] static RefUint from_words64(const std::array<std::uint64_t, WordCount> & words)
 		{
 			RefUint out;
+
 			for (std::size_t i = 0; i < WordCount; ++i)
 			{
 				const std::size_t lo_index = i * 2;
@@ -82,11 +85,13 @@ namespace
 				{
 					out.limbs[lo_index] = static_cast<std::uint32_t>(words[i]);
 				}
+
 				if (lo_index + 1 < limb_count)
 				{
 					out.limbs[lo_index + 1] = static_cast<std::uint32_t>(words[i] >> 32U);
 				}
 			}
+
 			return out;
 		}
 
@@ -99,6 +104,7 @@ namespace
 					return false;
 				}
 			}
+
 			return true;
 		}
 
@@ -108,6 +114,7 @@ namespace
 			{
 				return false;
 			}
+
 			const std::size_t limb_index = bit / limb_bits;
 			const std::size_t bit_index	 = bit % limb_bits;
 			return ((limbs[limb_index] >> bit_index) & 1U) != 0U;
@@ -135,11 +142,13 @@ namespace
 				{
 					return -1;
 				}
+
 				if (limbs[i] > other.limbs[i])
 				{
 					return 1;
 				}
 			}
+
 			return 0;
 		}
 
@@ -156,10 +165,12 @@ namespace
 		[[nodiscard]] RefUint bitwise_not() const
 		{
 			RefUint out;
+
 			for (std::size_t i = 0; i < limb_count; ++i)
 			{
 				out.limbs[i] = ~limbs[i];
 			}
+
 			return out;
 		}
 
@@ -167,12 +178,14 @@ namespace
 		{
 			RefUint out;
 			std::uint64_t carry = 0;
+
 			for (std::size_t i = 0; i < limb_count; ++i)
 			{
 				const std::uint64_t sum = static_cast<std::uint64_t>(limbs[i]) + static_cast<std::uint64_t>(other.limbs[i]) + carry;
 				out.limbs[i]			= static_cast<std::uint32_t>(sum);
 				carry					= sum >> limb_bits;
 			}
+
 			return {out, carry != 0};
 		}
 
@@ -180,6 +193,7 @@ namespace
 		{
 			RefUint out;
 			std::uint64_t borrow = 0;
+
 			for (std::size_t i = 0; i < limb_count; ++i)
 			{
 				const std::uint64_t lhs = limbs[i];
@@ -187,6 +201,7 @@ namespace
 				out.limbs[i]			= static_cast<std::uint32_t>(lhs - rhs);
 				borrow					= lhs < rhs ? 1U : 0U;
 			}
+
 			return {out, borrow != 0};
 		}
 
@@ -194,9 +209,11 @@ namespace
 		[[nodiscard]] RefUint<Bits + OtherBits> full_mul(const RefUint<OtherBits> & other) const
 		{
 			RefUint<Bits + OtherBits> out;
+
 			for (std::size_t i = 0; i < limb_count; ++i)
 			{
 				std::uint64_t carry = 0;
+
 				for (std::size_t j = 0; j < RefUint<OtherBits>::limb_count; ++j)
 				{
 					const std::size_t out_index = i + j;
@@ -205,6 +222,7 @@ namespace
 					out.limbs[out_index]		= static_cast<std::uint32_t>(accum);
 					carry						= accum >> limb_bits;
 				}
+
 				for (std::size_t out_index = i + RefUint<OtherBits>::limb_count; carry != 0 && out_index < RefUint<Bits + OtherBits>::limb_count; ++out_index)
 				{
 					const std::uint64_t accum = static_cast<std::uint64_t>(out.limbs[out_index]) + carry;
@@ -212,6 +230,7 @@ namespace
 					carry					  = accum >> limb_bits;
 				}
 			}
+
 			return out;
 		}
 
@@ -232,6 +251,7 @@ namespace
 				{
 					continue;
 				}
+
 				const std::size_t out_index = i + limb_shift;
 				if (out_index >= limb_count)
 				{
@@ -245,6 +265,7 @@ namespace
 					out.limbs[out_index + 1] |= static_cast<std::uint32_t>(wide >> limb_bits);
 				}
 			}
+
 			return out;
 		}
 
@@ -268,12 +289,14 @@ namespace
 					out.limbs[out_index] |= static_cast<std::uint32_t>(static_cast<std::uint64_t>(limbs[i + 1]) << (limb_bits - bit_shift));
 				}
 			}
+
 			return out;
 		}
 
 		void shift_left_one_in_place()
 		{
 			std::uint64_t carry = 0;
+
 			for (std::size_t i = 0; i < limb_count; ++i)
 			{
 				const std::uint64_t shifted = (static_cast<std::uint64_t>(limbs[i]) << 1U) | carry;
@@ -298,12 +321,14 @@ namespace
 				{
 					remainder.limbs[0] |= 1U;
 				}
+
 				if (remainder.compare(divider) >= 0)
 				{
 					remainder = remainder.sub(divider).first;
 					quotient.set_bit(bit);
 				}
 			}
+
 			return {quotient, remainder};
 		}
 
@@ -312,10 +337,12 @@ namespace
 		{
 			RefUint<NewBits> out;
 			const std::size_t max_limbs = std::min<std::size_t>(limb_count, RefUint<NewBits>::limb_count);
+
 			for (std::size_t i = 0; i < max_limbs; ++i)
 			{
 				out.limbs[i] = limbs[i];
 			}
+
 			return out;
 		}
 
@@ -323,6 +350,7 @@ namespace
 		[[nodiscard]] RefUint<NewBits> slice(std::size_t bit_offset) const
 		{
 			RefUint<NewBits> out;
+
 			for (std::size_t bit = 0; bit < NewBits; ++bit)
 			{
 				if (get_bit(bit_offset + bit))
@@ -330,6 +358,7 @@ namespace
 					out.set_bit(bit);
 				}
 			}
+
 			return out;
 		}
 
@@ -342,6 +371,7 @@ namespace
 					return false;
 				}
 			}
+
 			return true;
 		}
 
@@ -352,10 +382,12 @@ namespace
 			{
 				out |= limbs[0];
 			}
+
 			if constexpr (limb_count > 1)
 			{
 				out |= static_cast<std::uint64_t>(limbs[1]) << 32U;
 			}
+
 			return out;
 		}
 
@@ -364,6 +396,7 @@ namespace
 			std::ostringstream out;
 			out << "0x";
 			bool started = false;
+
 			for (std::size_t i = limb_count; i-- > 0;)
 			{
 				if (!started)
@@ -372,6 +405,7 @@ namespace
 					{
 						continue;
 					}
+
 					out << std::hex << std::uppercase << limbs[i];
 					started = true;
 				}
@@ -380,10 +414,12 @@ namespace
 					out << std::hex << std::uppercase << std::setfill('0') << std::setw(8) << limbs[i];
 				}
 			}
+
 			if (!started)
 			{
 				out << '0';
 			}
+
 			return out.str();
 		}
 	};
@@ -431,6 +467,7 @@ namespace
 		{
 			RefInt out;
 			const std::uint64_t raw_bits = static_cast<std::uint64_t>(value);
+
 			for (std::size_t bit = 0; bit < std::min<std::size_t>(Bits, 64); ++bit)
 			{
 				if (((raw_bits >> bit) & 1ULL) != 0ULL)
@@ -438,6 +475,7 @@ namespace
 					out.raw.set_bit(bit);
 				}
 			}
+
 			if (value < 0)
 			{
 				for (std::size_t bit = 64; bit < Bits; ++bit)
@@ -445,6 +483,7 @@ namespace
 					out.raw.set_bit(bit);
 				}
 			}
+
 			return out;
 		}
 
@@ -459,6 +498,7 @@ namespace
 			{
 				return is_negative() ? -1 : 1;
 			}
+
 			return raw.compare(other.raw);
 		}
 
@@ -510,6 +550,7 @@ namespace
 					out.raw.set_bit(bit);
 				}
 			}
+
 			return out;
 		}
 
@@ -533,10 +574,12 @@ namespace
 			{
 				quotient = quotient.negated();
 			}
+
 			if (is_negative())
 			{
 				remainder = remainder.negated();
 			}
+
 			return {quotient, remainder};
 		}
 
@@ -550,6 +593,7 @@ namespace
 	[[nodiscard]] Big to_bigint(const RefUint<Bits> & ref)
 	{
 		Big out{};
+
 		for (std::size_t bit = 0; bit < Bits; ++bit)
 		{
 			if (ref.get_bit(bit))
@@ -557,6 +601,7 @@ namespace
 				out.set_bit(bit);
 			}
 		}
+
 		return out;
 	}
 
@@ -570,6 +615,7 @@ namespace
 	[[nodiscard]] RefUint<Bits> to_ref_unsigned(const ccm::_internal::types::BigInt<Bits, Signed, WordType> & value)
 	{
 		RefUint<Bits> out;
+
 		for (std::size_t bit = 0; bit < Bits; ++bit)
 		{
 			if (value.get_bit(bit))
@@ -577,6 +623,7 @@ namespace
 				out.set_bit(bit);
 			}
 		}
+
 		return out;
 	}
 
@@ -607,6 +654,7 @@ namespace
 	{
 		RefUint<Bits> out;
 		std::uint64_t state = seed;
+
 		for (std::size_t i = 0; i < RefUint<Bits>::limb_count; ++i)
 		{
 			state ^= state >> 12U;
@@ -615,6 +663,7 @@ namespace
 			const std::uint64_t mixed = state * 0x2545F4914F6CDD1DULL;
 			out.limbs[i]			  = static_cast<std::uint32_t>(mixed ^ (mixed >> 32U) ^ (seed >> (i % 17U)));
 		}
+
 		return out;
 	}
 
@@ -639,6 +688,7 @@ namespace
 		out.push_back(carry_chain);
 
 		RefUint<Bits> sparse = RefUint<Bits>::zero();
+
 		for (std::size_t bit : {static_cast<std::size_t>(0),
 								static_cast<std::size_t>(1),
 								static_cast<std::size_t>(31),
@@ -650,13 +700,16 @@ namespace
 		{
 			sparse.set_bit(bit);
 		}
+
 		out.push_back(sparse);
 
 		RefUint<Bits> descending = RefUint<Bits>::zero();
+
 		for (std::size_t i = 0; i < RefUint<Bits>::limb_count; ++i)
 		{
 			descending.limbs[i] = static_cast<std::uint32_t>(0xF0E1D2C3U - static_cast<std::uint32_t>(0x11111111U * i));
 		}
+
 		out.push_back(descending);
 
 		for (std::uint64_t seed :
@@ -684,12 +737,14 @@ namespace
 		};
 
 		const auto unsigned_cases = build_unsigned_cases<Bits>();
+
 		for (std::size_t i = 0; i < unsigned_cases.size() && i < 8; ++i)
 		{
 			RefInt<Bits> value{unsigned_cases[i]};
 			value.raw.set_bit(Bits - 1);
 			out.push_back(value);
 		}
+
 		return out;
 	}
 
@@ -697,14 +752,17 @@ namespace
 	[[nodiscard]] int countl_zero_ref(const RefUint<Bits> & value)
 	{
 		int count = 0;
+
 		for (std::size_t bit = Bits; bit-- > 0;)
 		{
 			if (value.get_bit(bit))
 			{
 				break;
 			}
+
 			++count;
 		}
+
 		return count;
 	}
 
@@ -712,14 +770,17 @@ namespace
 	[[nodiscard]] int countr_zero_ref(const RefUint<Bits> & value)
 	{
 		int count = 0;
+
 		for (std::size_t bit = 0; bit < Bits; ++bit)
 		{
 			if (value.get_bit(bit))
 			{
 				break;
 			}
+
 			++count;
 		}
+
 		return count;
 	}
 
@@ -727,14 +788,17 @@ namespace
 	[[nodiscard]] int countl_one_ref(const RefUint<Bits> & value)
 	{
 		int count = 0;
+
 		for (std::size_t bit = Bits; bit-- > 0;)
 		{
 			if (!value.get_bit(bit))
 			{
 				break;
 			}
+
 			++count;
 		}
+
 		return count;
 	}
 
@@ -742,14 +806,17 @@ namespace
 	[[nodiscard]] int countr_one_ref(const RefUint<Bits> & value)
 	{
 		int count = 0;
+
 		for (std::size_t bit = 0; bit < Bits; ++bit)
 		{
 			if (!value.get_bit(bit))
 			{
 				break;
 			}
+
 			++count;
 		}
+
 		return count;
 	}
 
@@ -833,6 +900,14 @@ TEST(CcmathInternalTypesTests, BigIntConversionsAndBitOperations)
 
 	constexpr U one{1};
 	constexpr U high = one << 127;
+	U bits			 = high;
+	EXPECT_EQ(&(bits |= one), &bits);
+	EXPECT_EQ(bits, high | one);
+	EXPECT_EQ(&(bits &= one), &bits);
+	EXPECT_EQ(bits, one);
+	EXPECT_EQ(&(bits ^= high), &bits);
+	EXPECT_EQ(bits, high | one);
+
 	static_assert(support::rotl(high, 1) == one);
 	static_assert(support::rotr(one, 129) == high);
 	static_assert(support::rotl(one, -1) == high);
@@ -967,6 +1042,7 @@ TEST(CcmathInternalTypesTests, BigIntUnsignedArithmeticMatchesReference)
 	using Big = ccm::_internal::types::BigInt<256, false, std::uint64_t>;
 
 	const auto cases = build_unsigned_cases<256>();
+
 	for (const auto & lhs_ref : cases)
 	{
 		for (const auto & rhs_ref : cases)
@@ -1005,6 +1081,7 @@ TEST(CcmathInternalTypesTests, BigIntQuickMulHiRespectsReferenceErrorBound)
 	using Big = ccm::_internal::types::BigInt<256, false, std::uint64_t>;
 
 	const auto cases = build_unsigned_cases<256>();
+
 	for (const auto & lhs_ref : cases)
 	{
 		for (const auto & rhs_ref : cases)
@@ -1033,6 +1110,7 @@ TEST(CcmathInternalTypesTests, BigIntPowNMatchesReference)
 	using Big = ccm::_internal::types::BigInt<128, false, std::uint64_t>;
 
 	const auto cases = build_unsigned_cases<128>();
+
 	for (std::size_t i = 0; i < std::min<std::size_t>(cases.size(), 10); ++i)
 	{
 		for (std::uint64_t exponent : {0ULL, 1ULL, 2ULL, 3ULL, 5ULL, 8ULL, 13ULL})
@@ -1041,12 +1119,14 @@ TEST(CcmathInternalTypesTests, BigIntPowNMatchesReference)
 			RefUint<128> power	  = cases[i];
 
 			std::uint64_t exp = exponent;
+
 			while (exp > 0)
 			{
 				if ((exp & 1ULL) != 0ULL)
 				{
 					expected = expected.full_mul(power).template truncate_low<128>();
 				}
+
 				exp >>= 1U;
 				power = power.full_mul(power).template truncate_low<128>();
 			}
@@ -1216,20 +1296,24 @@ TEST(CcmathInternalSupportTests, BigIntMaskHelpersMatchReference)
 	const auto expect_trailing = [](const auto & actual, std::size_t count)
 	{
 		RefUint<256> expected;
+
 		for (std::size_t bit = 0; bit < count; ++bit)
 		{
 			expected.set_bit(bit);
 		}
+
 		expect_bigint_equals_ref(actual, expected);
 	};
 
 	const auto expect_leading = [](const auto & actual, std::size_t count)
 	{
 		RefUint<256> expected;
+
 		for (std::size_t bit = 256 - count; bit < 256; ++bit)
 		{
 			expected.set_bit(bit);
 		}
+
 		expect_bigint_equals_ref(actual, expected);
 	};
 

@@ -28,6 +28,7 @@ def benchmark_filter(prefix):
 
 def list_cases(binary, prefix=""):
     command = [binary, "--benchmark_list_tests=true", "--benchmark_filter=" + benchmark_filter(prefix)]
+
     return subprocess.check_output(command, text=True).splitlines()
 
 
@@ -41,6 +42,7 @@ def paired_cases(names, providers):
 def workload_profile(name):
     workload = name.rsplit("/", 2)[0]
     suite, _, profile = workload.split("/", 2)
+
     if profile.endswith("_hard") or (suite == "pow" and profile in HARD_POW_PROFILES):
         return "hard"
 
@@ -50,11 +52,14 @@ def workload_profile(name):
 def batches(names, profiles, provider_scope):
     limit = GCEM_CASES_PER_JOB if provider_scope == "gcem" else CASES_PER_JOB
     workloads = {"common": [], "hard": []}
+
     for workload, cases in groupby(names, key=lambda name: name.rsplit("/", 2)[0]):
         registered = list(cases)
         selected = [name for name in registered if name in profiles]
+
         if selected:
             prefixes = [workload + "/"]
+
             if provider_scope == "gcem" or selected != registered:
                 prefixes = [name.rsplit("/", 1)[0] + "/" for name in selected]
 
@@ -63,6 +68,7 @@ def batches(names, profiles, provider_scope):
     for groups in workloads.values():
         prefixes = []
         selected = []
+
         for workload_prefixes, cases in groups:
             if selected and len(selected) + len(cases) > limit:
                 yield tuple(prefixes), selected
@@ -85,6 +91,7 @@ def selected_cases(names, provider_scope, require_peer=False):
     else:
         excluded = GCEM_PROVIDERS | {"ccmath_builtin"}
         eligible = [name for name in names if name.rsplit("/", 2)[1] not in excluded]
+
         if require_peer:
             eligible = paired_cases(eligible, PEER_PROVIDERS)
 
@@ -98,13 +105,16 @@ def plan(directory, suite, require_peer=False, input_profile="all", provider_sco
         binaries = [directory / target for target in SUITE_TARGETS.values()]
     else:
         binaries = sorted(directory.glob("ccm_benchmark_*"))
+
     owners = {}
     jobs = []
+
     for binary in binaries:
         if not binary.is_file() or not os.access(binary, os.X_OK):
             continue
 
         names = sorted(list_cases(binary))
+
         if not names:
             raise ValueError(f"{binary} registered no benchmarks")
 
@@ -122,6 +132,7 @@ def plan(directory, suite, require_peer=False, input_profile="all", provider_sco
 
         eligible = selected_cases(names, provider_scope, require_peer)
         profiles = {name: workload_profile(name) for name in eligible}
+
         if input_profile != "all":
             profiles = {name: profile for name, profile in profiles.items() if profile == input_profile}
 
@@ -153,6 +164,7 @@ def runtime_arguments():
 def jobs(directory, suite, require_peer=False, input_profile="all", provider_scope="all"):
     scopes = ("peers", "gcem") if provider_scope == "all" else (provider_scope,)
     scheduled = []
+
     for scope in scopes:
         for binary, prefix in plan(directory, suite, require_peer, input_profile, scope):
             scheduled.append({"binary": binary, "filter": benchmark_filter(prefix), "scope": scope,

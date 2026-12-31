@@ -31,7 +31,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .ci-cache/llvm
-          key: quality-llvm-x64-${{ matrix.tool }}-${{ hashFiles('.github/ci/quality-llvm.sh', 'tools/clang_format_version', 'tools/clang_tidy_version') }}
+          key: quality-llvm-x64-${{ matrix.tool }}-${{ hashFiles('tests/cmake/dependencies.txt', '.github/ci/quality-llvm.sh', 'tools/clang_format_version', 'tools/clang_tidy_version') }}
 
       - name: Install pinned LLVM tool
         env:

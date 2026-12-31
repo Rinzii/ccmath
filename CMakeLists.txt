@@ -36,6 +36,9 @@ if (CCMATH_INSTALL)
             modules/ccmath.ext.cppm
             modules/ccmath.numbers.cppm
             modules/ccmath-x86.cpp
+            modules/ccmath.ext.inc
+            modules/ccmath.inc
+            modules/ccmath.numbers.inc
             modules/ccmath-module.cmake
             DESTINATION "${ccmath_package_dir}/modules")
 

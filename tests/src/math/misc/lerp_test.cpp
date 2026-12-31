@@ -22,14 +22,14 @@ TEST(CcmathBasicTests, LerpStaticAssert)
 {
 	static_assert(ccm::lerp(1, 2, 0.5) == 1.5, "lerp has failed testing that it is static_assert-able!");
 	static_assert(std::is_same_v<decltype(ccm::lerp(1.0F, 2, 0.5F)), double>);
-	static_assert(ccm::lerp(16777216.0F, 16777218, 0.5F) == 16777217.0);
+	static_assert(ccm::lerp(16777216.0F, 16777218, 0.5F) == 16777217.0); // Midpoint needs double precision.
 	static_assert(ccm::lerp(0, 3, 2) == 6);
-	static_assert(ccm::lerp(1, -2, 1.0 / 3) == 0x1p-54);
+	static_assert(ccm::lerp(1, -2, 1.0 / 3) == 0x1p-54); // Double rounds 1/3 down.
 	static_assert(ccm::lerp(2.0, 2.0, std::numeric_limits<double>::infinity()) == 2);
-	static_assert(ccm::lerp(-0x1p127F, -0x1p24F, -0x1.fffffep-1F) == -std::numeric_limits<float>::max());
-	static_assert(ccm::lerp(-0x1p1023, -0x1p53, -0x1.fffffffffffffp-1) == -std::numeric_limits<double>::max());
-	static_assert(ccm::lerp(0x1p127F, 0.0F, -0x1.fffffep-1F) == std::numeric_limits<float>::infinity());
-	static_assert(ccm::lerp(0x1p1023, 0.0, -0x1.fffffffffffffp-1) == std::numeric_limits<double>::infinity());
+	static_assert(ccm::lerp(-0x1p127F, -0x1p24F, -0x1.fffffep-1F) == -std::numeric_limits<float>::max());		// Just inside the overflow midpoint.
+	static_assert(ccm::lerp(-0x1p1023, -0x1p53, -0x1.fffffffffffffp-1) == -std::numeric_limits<double>::max()); // Just inside the overflow midpoint.
+	static_assert(ccm::lerp(0x1p127F, 0.0F, -0x1.fffffep-1F) == std::numeric_limits<float>::infinity());		// Tie at the overflow midpoint.
+	static_assert(ccm::lerp(0x1p1023, 0.0, -0x1.fffffffffffffp-1) == std::numeric_limits<double>::infinity());	// Tie at the overflow midpoint.
 }
 
 TEST(CcmathBasicTests, LerpCancellation)
@@ -54,10 +54,10 @@ TEST(CcmathBasicTests, LerpCancellation)
 	check(1.0);
 	check(1.0L);
 
-	EXPECT_EQ(ccm::lerp(-0x1.c4f0dap+85F, -0x1.0e7b04p+103F, 0x1.becfc8p-2F), -0x1.d816dap+101F);
-	EXPECT_EQ(ccm::lerp(0x1.f9e5f4p+82F, -0x1.81c876p+122F, 0x1.4fb4eap-40F), 0x1.c98c96p+50F);
-	EXPECT_EQ(ccm::lerp(0x1.4b5148p+41F, 0x1.558302p+64F, 0.5F), 0x1.558304p+63F);
-	EXPECT_EQ(ccm::lerp(0x1.d8ed7ep+79F, 0x1.d8ed7cp+79F, -0x1.93a068p+30F), 0x1.975242p+86F);
+	EXPECT_EQ(ccm::lerp(-0x1.c4f0dap+85F, -0x1.0e7b04p+103F, 0x1.becfc8p-2F), -0x1.d816dap+101F); // a + t * (b - a) misses by 2 ULPs.
+	EXPECT_EQ(ccm::lerp(0x1.f9e5f4p+82F, -0x1.81c876p+122F, 0x1.4fb4eap-40F), 0x1.c98c96p+50F);	  // Opposite signs cancel 32 bits.
+	EXPECT_EQ(ccm::lerp(0x1.4b5148p+41F, 0x1.558302p+64F, 0.5F), 0x1.558304p+63F);				  // Midpoint rounds down.
+	EXPECT_EQ(ccm::lerp(0x1.d8ed7ep+79F, 0x1.d8ed7cp+79F, -0x1.93a068p+30F), 0x1.975242p+86F);	  // Extrapolation from adjacent floats.
 }
 
 TEST(CcmathBasicTests, LerpOverflowBoundary)
@@ -68,6 +68,7 @@ TEST(CcmathBasicTests, LerpOverflowBoundary)
 		using Limits   = std::numeric_limits<T>;
 		const T high   = ccm::scalbn(one, Limits::max_exponent - 1);
 		const T weight = -(one - Limits::epsilon() / 2);
+
 		for (const T sign : {-one, one})
 		{
 			for (const T low : {Limits::denorm_min(), 2 * one / Limits::epsilon()})
@@ -87,7 +88,7 @@ TEST(CcmathBasicTests, LerpOverflowBoundary)
 
 	const double midpoint_first = 0x1.5555555555555p+0;
 	const double midpoint_last	= 2001599834386887.0 * std::numeric_limits<double>::denorm_min();
-	EXPECT_EQ(ccm::lerp(midpoint_first, midpoint_last, -0x1.8p+1023), std::numeric_limits<double>::infinity());
+	EXPECT_EQ(ccm::lerp(midpoint_first, midpoint_last, -0x1.8p+1023), std::numeric_limits<double>::infinity()); // Exact overflow midpoint.
 }
 
 TEST(CcmathBasicTests, LerpIntegralEndpoints)
@@ -99,7 +100,7 @@ TEST(CcmathBasicTests, LerpIntegralEndpoints)
 	EXPECT_EQ(ccm::lerp(4, 4, Limits::infinity()), 4);
 	EXPECT_EQ(ccm::lerp(4, -4, Limits::infinity()), -Limits::infinity());
 	EXPECT_TRUE(std::isnan(ccm::lerp(1, 1, Limits::quiet_NaN())));
-	EXPECT_EQ(ccm::lerp(1LL << 60, 1LL, 0x1.fffffffffffffp-1), 129);
+	EXPECT_EQ(ccm::lerp(1LL << 60, 1LL, 0x1.fffffffffffffp-1), 129); // Weight one step below 1.
 }
 
 TEST(CcmathBasicTests, LerpSignedZero)

@@ -123,6 +123,7 @@ namespace
 		using Limits = std::numeric_limits<T>;
 		using namespace ccm::_internal::support::fp;
 		constexpr int mask = FE_UNDERFLOW | FE_INEXACT;
+
 		for (const T x : {Limits::min(), Limits::min() + Limits::denorm_min()})
 		{
 			const T y = x == Limits::min() ? T{1} - Limits::epsilon() / 2 : T{1} - Limits::epsilon();
@@ -130,6 +131,7 @@ namespace
 			volatile T product = runtime_value(x) * runtime_value(y);
 			const int expected = ccm::test::CurrentFenvExceptions() & mask;
 			ASSERT_NE(expected & FE_INEXACT, 0);
+
 			for (auto fuse : {public_fma<T>, fma_internal::wide_fma<T, true>})
 			{
 				ASSERT_TRUE(ccm::test::ClearFenvExceptions());
@@ -146,6 +148,7 @@ TEST(CcmathBasicTests, FmaRuntimeErrors)
 {
 	const ccm::test::ScopedFenvEnvironment environment;
 	ASSERT_TRUE(environment.active());
+
 	for (const int mode : ccm::test::kCcmathRoundingModes)
 	{
 		SCOPED_TRACE(ccm::test::RoundingModeName(mode));
@@ -181,6 +184,7 @@ TEST(CcmathBasicTests, FmaHardwareRangeBoundaries)
 		for (T x : {below, low, high, above})
 		{
 			const T y = T{1} + std::numeric_limits<T>::epsilon();
+
 			for (T z : {-x, T{0}, T{1}})
 			{
 				ASSERT_TRUE(ccm::test::ClearFenvExceptions());
@@ -199,8 +203,8 @@ TEST(CcmathBasicTests, FmaHardwareRangeBoundaries)
 		SCOPED_TRACE(ccm::test::RoundingModeName(mode));
 		const ccm::test::ScopedRoundingMode rounding(mode);
 		ASSERT_TRUE(rounding.active());
-		check(0x1p-40F, 0x1.fffffep40F);
-		check(0x1p-459, 0x1.fffffffffffffp459);
+		check(0x1p-40F, 0x1.fffffep40F);		// Float range [2^-40, 2^41).
+		check(0x1p-459, 0x1.fffffffffffffp459); // Double range [2^-459, 2^460).
 	}
 }
 #endif
@@ -212,6 +216,7 @@ TEST(CcmathBasicTests, FmaSoftwareTininessMatchesMultiplication)
 	{
 		const ccm::test::ScopedFenvEnvironment environment;
 		ASSERT_TRUE(environment.active());
+
 		for (int mode : ccm::test::kCcmathRoundingModes)
 		{
 			SCOPED_TRACE(ccm::test::RoundingModeName(mode));
@@ -291,6 +296,7 @@ TEST(CcmathBasicTests, FmaInternalSoftwarePathsAvoidDoubleRoundingAllModes)
 		SCOPED_TRACE(input.x);
 		SCOPED_TRACE(input.y);
 		SCOPED_TRACE(input.z);
+
 		for (const int mode : ccm::test::kCcmathRoundingModes)
 		{
 			SCOPED_TRACE(ccm::test::RoundingModeName(mode));
@@ -312,6 +318,7 @@ TEST(CcmathBasicTests, FmaInternalSoftwarePathsAvoidDoubleRoundingAllModes)
 		SCOPED_TRACE(input.x);
 		SCOPED_TRACE(input.y);
 		SCOPED_TRACE(input.z);
+
 		for (const int mode : ccm::test::kCcmathRoundingModes)
 		{
 			SCOPED_TRACE(ccm::test::RoundingModeName(mode));

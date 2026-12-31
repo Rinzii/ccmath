@@ -32,60 +32,79 @@ def fp_word(value, p, exp_bits, explicit):
     sign_shift = p - 1 + explicit + exp_bits
     infinity = ((1 << exp_bits) - 1) << (p - 1 + explicit)
     normal_bit = (1 << (p-1)) if explicit else 0
+
     if isinstance(value, str):
         sign = value.startswith("-")
         word = value.lstrip("-")
         patterns = {"0": 0, "inf": infinity | normal_bit, "nan": infinity | normal_bit | (1 << (p-2)) | 1,
                     "denorm_min": 1, "min": (1 << (p-1 + explicit)) | normal_bit,
                     "max": infinity - 1}
+
         if word in patterns:
             return (int(sign) << sign_shift) | patterns[word]
+
         value = Fraction(value)
 
     value = Fraction(value)
+
     if not value:
         return 0
 
     sign = value < 0
     value = abs(value)
     e = value.numerator.bit_length() - value.denominator.bit_length()
+
     if value < Fraction(2) ** e:
         e -= 1
+
     bias = (1 << (exp_bits - 1)) - 1
     emin = 1 - bias
     exponent = max(e, emin)
     significand = round(value * Fraction(2) ** (p - 1 - exponent))
+
     if significand == 1 << p:
         significand >>= 1
         exponent += 1
+
     if exponent > bias:
         return (int(sign) << sign_shift) | infinity | normal_bit
+
     field = (exponent + bias) if significand >= (1 << (p - 1)) else 0
+
     if field and not explicit:
         significand -= 1 << (p - 1)
+
     return (int(sign) << sign_shift) | (field << (p - 1 + explicit)) | significand
 
 
 def encode(value, typ, specs):
     width = specs["wire_bytes"][typ]
+
     if typ in FLOATS:
         if not isinstance(value, str) and typ != "ld":
             return struct.pack("<f" if typ == "f32" else "<d", value)
+
         if typ == "ld" and width == 8 and not isinstance(value, str):
             return struct.pack("<d", value)
+
         p = {"f32": 24, "f64": 53, "ld": specs["long_double"]["mant_dig"]}[typ]
         word = fp_word(value, p, 8 if p == 24 else 11 if p == 53 else 15, p == 64)
+
         return word.to_bytes(width, "little")
+
     signed = typ.startswith("i") or typ in {"long", "llong"}
     minimum = -(1 << (width*8-1)) if signed else 0
     maximum = (1 << (width*8-int(signed))) - 1
+
     if isinstance(value, str):
         if value in {"min", "max"}:
             value = {"min": minimum, "max": maximum}[value]
         else:
             value = int(value, 0)
+
     if typ == "bool" and int(value) not in (0, 1):
         raise ValueError(f"Invalid boolean corpus value {value}")
+
     return int(value).to_bytes(width, "little", signed=signed)
 
 
@@ -95,6 +114,7 @@ def interval(domain):
 
 def ordinary_seed(row):
     name = row.get("input_source", row["name"])
+
     if name in LEGACY:
         return 2026120500 + LEGACY.index(name)
 
@@ -103,11 +123,14 @@ def ordinary_seed(row):
 
 def ordinary(row, specs, rng):
     planes = []
+
     for typ, domain in zip(row["inputs"], row["domains"]):
         lo, hi = interval(domain)
+
         if typ not in FLOATS:
             if typ != "bool" and (lo < 0 and (typ.startswith("u") or typ == "ulong")):
                 raise ValueError(f"Unsigned domain in {row['name']} contains negative values")
+
             values = (rng.randint(int(lo), int(hi)) for _ in range(COUNT))
         elif typ == "ld" and specs["long_double"]["mant_dig"] > 53:
             p = specs["long_double"]["mant_dig"]
@@ -115,55 +138,68 @@ def ordinary(row, specs, rng):
             values = (lo + (hi-lo) * Fraction(rng.getrandbits(p), 1 << p) for _ in range(COUNT))
         else:
             values = (lo + (hi-lo) * (rng.getrandbits(53) * 2.0**-53) for _ in range(COUNT))
+
         planes.append(b"".join(encode(x, typ, specs) for x in values))
+
     return b"".join(planes), COUNT
 
 
 def hard(row, specs, rng):
     samples = [hard_values(row, specs, rng) for _ in range(COUNT)]
+
     return encode_samples(row, specs, samples)
 
 
 def encode_samples(row, specs, samples):
     planes = (b"".join(encode(value, typ, specs) for value in plane)
               for typ, plane in zip(row["inputs"], zip(*samples), strict=True))
+
     return b"".join(planes), len(samples)
 
 
 def legacy_edges(function, arity):
     rows = list(itertools.product(EDGE_BITS, repeat=arity))
+
     if function == "fma":
         cancellation = (1.0 + 2.0**-27, 1.0 - 2.0**-27, -1.0)
         rows.append(tuple(struct.unpack("<Q", struct.pack("<d", x))[0] for x in cancellation))
+
     return b"".join(struct.pack("<Q", bits) for plane in zip(*rows) for bits in plane), len(rows)
 
 
 def edges(row, specs):
     if row["name"] in LEGACY and all(t == "f64" for t in row["inputs"]):
         return legacy_edges(row["name"], len(row["inputs"]))
+
     if "edge_rows" in row:
         rows = row["edge_rows"]
     else:
         axes = []
+
         for domain, typ in zip(row["domains"], row["inputs"]):
             lo, hi = interval(domain)
+
             if typ in FLOATS:
                 candidates = [lo, (lo + hi) / 2, hi - (hi-lo) / 64]
             else:
                 candidates = [int(lo), (int(lo)+int(hi))//2, int(hi)]
+
             axes.append(list(dict.fromkeys(candidates)))
+
         centers = [axis[len(axis)//2] for axis in axes]
         rows = [centers] + [[v if i == k else x for i, x in enumerate(centers)]
                             for k, axis in enumerate(axes) for v in axis if v != centers[k]]
 
     if not rows or any(len(values) != len(row["inputs"]) for values in rows):
         raise ValueError(f"Invalid edge profile for {row['name']}")
+
     return b"".join(encode(x, typ, specs) for plane, typ in zip(zip(*rows), row["inputs"]) for x in plane), len(rows)
 
 
 def prepare(directory, output, platform, comparisons=True, function="", *, families_dir=FAMILIES_DIR, cases=None,
             gcem=False, suite=False):
     families = load_families(function, families_dir=families_dir, cases=cases)
+
     if not families:
         raise ValueError("No public benchmark descriptors")
 
@@ -178,6 +214,7 @@ def prepare(directory, output, platform, comparisons=True, function="", *, famil
     directory.mkdir(parents=True, exist_ok=True)
     output.mkdir(parents=True, exist_ok=True)
     unavailable = {}
+
     if suite:
         from suite_inputs import draw_seed, primary, stress_samples
         from suite_kernels import applications, constant_result, controls, extra_profiles, generate_suite
@@ -199,6 +236,7 @@ def prepare(directory, output, platform, comparisons=True, function="", *, famil
             for entry in row.get("unavailable_overloads", []):
                 item = {"symbol": row["symbol"], **entry}
                 unavailable[json.dumps(item, sort_keys=True)] = item
+
     specs["unavailable"] = list(unavailable.values())
 
     datasets = []
@@ -207,6 +245,7 @@ def prepare(directory, output, platform, comparisons=True, function="", *, famil
     def save(row, profile, contents, n, seed, selection):
         workload = f"{row['name']}_{profile}"
         filename = f"{row['precision']}_{workload}.bin"
+
         if filename in filenames:
             raise ValueError(f"Duplicate benchmark corpus: {filename}")
 
@@ -215,6 +254,7 @@ def prepare(directory, output, platform, comparisons=True, function="", *, famil
         datasets.append({"precision": row["precision"], "profile": workload, "arity": len(row["inputs"]),
                          "n": n, "binary_file": filename, "binary_sha256": hashlib.sha256(contents).hexdigest(),
                          **selection, "seed": seed, **metadata(row)})
+
         if profile != "edges":
             row.setdefault("profiles", []).append((profile, n))
 
@@ -223,10 +263,12 @@ def prepare(directory, output, platform, comparisons=True, function="", *, famil
             name = row["name"]
             seed = ordinary_seed(row)
             profiles = ("ordinary", "edges", "hard") if row["hard_profile"] else ("ordinary", "edges")
+
             for profile in profiles:
                 workload = f"{name}_{profile}"
                 profile_seed = seed
                 selection = {"domains": row["domains"]}
+
                 try:
                     if profile == "ordinary":
                         contents, n = ordinary(row, specs, random.Random(profile_seed))
@@ -250,6 +292,7 @@ def prepare(directory, output, platform, comparisons=True, function="", *, famil
 
                 for profile, profile_seed, focus, samples in stress_samples(row, specs, COUNT):
                     values = list(samples)
+
                     if profile != "structured":
                         random.Random(profile_seed).shuffle(values)
 
@@ -268,20 +311,25 @@ def prepare(directory, output, platform, comparisons=True, function="", *, famil
         generate_kernels(families, output, wire, comparisons, gcem=gcem)
 
     legacy = {r["profile"]: r for r in json.loads(Path(__file__).with_name("corpus.json").read_text())["datasets"]}
+
     for entry in datasets:
         expected = legacy.get(entry["profile"])
+
         if expected and expected["binary_sha256"] != entry["binary_sha256"]:
             raise ValueError(f"Changed predeclared binary64 corpus: {entry['profile']}")
 
     manifest = directory / "corpus.json"
+
     if manifest.exists():
         previous = json.loads(manifest.read_text())["datasets"]
         stale_files = {row["binary_file"] for row in previous} - {row["binary_file"] for row in datasets}
+
         for path in directory.glob("*.bin"):
             if path.name in stale_files:
                 path.unlink()
 
         stale_families = {row.get("family") for row in previous} - families.keys()
+
         for path in output.glob("*.cpp"):
             if path.stem in stale_families:
                 path.unlink()
@@ -289,6 +337,7 @@ def prepare(directory, output, platform, comparisons=True, function="", *, famil
     manifest.write_text(json.dumps({"datasets": datasets, **specs}, indent=2) + "\n")
     platform_fields = {key: value for key, value in specs.items() if key != "fp_constants"}
     (directory / "platform.json").write_text(json.dumps(platform_fields, separators=(",", ":")))
+
     return families.keys()
 
 

@@ -48,11 +48,18 @@ jobs:
           persist-credentials: false
           fetch-depth: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && 2 || 1 }}
 
+      - name: Cache the GoogleTest archive
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        continue-on-error: true
+        env:
+          SEGMENT_DOWNLOAD_TIMEOUT_MINS: 1
+        with:
+          path: ${{ runner.temp }}/ccmath-downloads
+          key: googletest-${{ runner.os }}-${{ hashFiles('tests/cmake/dependencies.txt', 'tests/cmake/GoogleTestDependency.cmake') }}
+
       - name: Install upstream libc++
         if: inputs.libcxx
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libc++-18-dev libc++abi-18-dev
+        run: bash .github/ci/install-apt.sh libc++-18-dev libc++abi-18-dev
 
       - name: Select Xcode
         if: runner.os == 'macOS'
@@ -70,7 +77,9 @@ jobs:
 
       - name: Configure, build and run unit tests
         id: validation
+        timeout-minutes: 30
         env:
+          CCMATH_DOWNLOAD_CACHE: ${{ runner.temp }}/ccmath-downloads
           CI_COMPARISON_BUILD_DIR: build-native
           CI_MAIN_BASE: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.base.sha || '' }}
           DRIVER: ${{ inputs.compiler }}
@@ -81,7 +90,11 @@ jobs:
           MODE: ${{ inputs.mode }}
           NATIVE_LIBCXX: ${{ inputs.libcxx }}
         shell: bash
-        run: python .github/ci/compare-main.py native-unit.py "$DRIVER" "$FAMILY" "$TARGET_ARCH" "$STANDARD" "$PROFILE" "$MODE"
+        run: |
+          set -o pipefail
+          mkdir -p "$CI_COMPARISON_BUILD_DIR"
+          python .github/ci/compare-main.py native-unit.py "$DRIVER" "$FAMILY" "$TARGET_ARCH" "$STANDARD" "$PROFILE" "$MODE" \
+            2>&1 | tee "$CI_COMPARISON_BUILD_DIR/validation.log"
 
       - name: Report deterministic failure
         if: failure() && inputs.mode == 'deterministic'
@@ -94,6 +107,7 @@ jobs:
         with:
           name: unit-${{ inputs.runner }}-${{ inputs.family }}-${{ inputs.standard }}-${{ inputs.profile }}-${{ inputs.mode }}-libcxx-${{ inputs.libcxx }}
           path: |
+            build-native/validation.log
             build-native/test-reports-*
             ${{ steps.validation.outputs.comparison_dir }}
             build-native/Testing/Temporary/LastTest.log

@@ -14,13 +14,16 @@ from bs4 import BeautifulSoup
 def public_functions(root):
     index = ElementTree.parse(root.parent / "doxygen-xml" / "index.xml")
     overloads = {}
+
     for namespace in index.findall("compound[@kind='namespace']"):
         parts = namespace.findtext("name").split("::")
+
         if parts[0] != "ccm":
             continue
 
         directory = root.joinpath("functions", *parts[1:])
         names = Counter(member.text for member in namespace.findall("member[@kind='function']/name"))
+
         for name, count in names.items():
             base = name[:-1] if name.endswith(("f", "l")) and name[:-1] in names else name
             overloads.setdefault(directory / (base + ".html"), Counter())[name] = count
@@ -34,14 +37,17 @@ def link_target(root, page, url):
 
     base = root if url.path.startswith("/") else page.parent
     target = (base / unquote(url.path).lstrip("/")).resolve() if url.path else page
+
     return target / "index.html" if target.is_dir() else target
 
 
 def check_links(root, anchors, links):
     failures = 0
+
     for page, href in links:
         url = urlsplit(href)
         target = link_target(root, page, url)
+
         if target is None:
             continue
 
@@ -75,6 +81,7 @@ def main():
     examples = 0
     function_examples = 0
     failures = 0
+
     for directory in ("_downloads", "_sources"):
         if any(path.is_file() for path in (root / directory).rglob("*")):
             print(f"Unexpected source files in {directory}", file=sys.stderr)
@@ -86,6 +93,7 @@ def main():
 
         doc = BeautifulSoup(page.read_text(encoding="utf-8"), "html.parser")
         anchors[page] = set()
+
         for tag in doc.select("[id]"):
             if tag["id"] in anchors[page]:
                 print(f"{page.relative_to(root)}: duplicate anchor #{tag['id']}", file=sys.stderr)
@@ -96,6 +104,7 @@ def main():
         for tag in doc.select("a[href], link[href], [src], object[data]"):
             href = tag.get("src", tag.get("href", tag.get("data")))
             url = urlsplit(href)
+
             if tag.has_attr("download") or "_downloads" in Path(unquote(url.path)).parts:
                 print(f"{page.relative_to(root)}: download link {href}", file=sys.stderr)
                 failures += 1
@@ -108,12 +117,14 @@ def main():
         for link in doc.select(".function-index a[href]"):
             url = urlsplit(link["href"])
             target = link_target(root, page, url)
+
             if url.fragment:
                 variants.add((target, unquote(url.fragment)))
             else:
                 indexed.add(target)
 
         families = doc.select("section.function-family")
+
         if page not in functions and (families or page.is_relative_to(root / "functions")):
             print(f"{page.relative_to(root)}: unexpected function page", file=sys.stderr)
             failures += 1
@@ -125,6 +136,7 @@ def main():
             signatures = family.select("dl.cpp.function > dt.sig")
             names = [signature.select(".sig-name") for signature in signatures]
             actual = Counter(name[-1].text if name else "" for name in names)
+
             if actual != functions[page]:
                 print(f"{page.relative_to(root)}: expected {dict(functions[page])} signatures, found {dict(actual)}", file=sys.stderr)
                 failures += 1
@@ -147,14 +159,17 @@ def main():
         for block in doc.select(".highlight-cpp pre"):
             source = block.get_text()
             function = block.find_parent("section", class_="function-family") is not None
+
             if not function and "#include" not in source and "int main(" not in source:
                 continue
 
             if re.search(r"\b(?:_internal|ccm\s*::\s*detail)\b|ccmath/[^>\s]*/__|ccmath/__", source):
                 print(f"{page.relative_to(root)}:{block.sourceline}: example uses a private CCMath API", file=sys.stderr)
                 failures += 1
+
             examples += 1
             function_examples += function
+
             if subprocess.run(compiler, input=source, text=True).returncode:
                 print(f"{page.relative_to(root)}:{block.sourceline}: C++ example failed", file=sys.stderr)
                 failures += 1
@@ -179,11 +194,13 @@ def main():
             failures += 1
 
     failures += check_links(root, anchors, links)
+
     if not function_examples:
         print("No public API function examples found", file=sys.stderr)
         failures += 1
 
     print(f"Checked {len(anchors)} pages, {len(functions)} function pages and {examples} C++17 examples ({function_examples} from function docs)")
+
     return int(failures != 0)
 
 

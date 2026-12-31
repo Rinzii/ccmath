@@ -75,6 +75,7 @@ namespace ccm::test::oracle::pow_cases
 			3.0,
 			std::numeric_limits<double>::infinity(),
 		};
+
 		for (double base : special_bases)
 		{
 			for (double exponent : special_exponents)
@@ -99,6 +100,7 @@ namespace ccm::test::oracle::pow_cases
 		}
 
 		const int bucket_step = (mode == campaign_mode::quick) ? 16 : 1;
+
 		for (int bucket = 0; bucket < 128; bucket += bucket_step)
 		{
 			const double boundary = 1.0 + static_cast<double>(bucket) / 128.0;
@@ -110,6 +112,7 @@ namespace ccm::test::oracle::pow_cases
 		for (const int exp2_exponent : {-1022, -10, -1, 0, 1, 10, 1023})
 		{
 			const double base = std::ldexp(1.0, exp2_exponent);
+
 			for (double exponent : {-1.0, -0.5, 2.0, 3.0})
 			{
 				maybe_add(base, exponent, "power-of-two campaign");
@@ -122,6 +125,7 @@ namespace ccm::test::oracle::pow_cases
 		{
 			maybe_add(-2.0, exponent, "negative base with integer exponent campaign");
 		}
+
 		for (double exponent : {0.5, 1.5, 3.5, std::nextafter(1.0, 2.0), std::nextafter(2.0, 1.0)})
 		{
 			maybe_add(-2.0, exponent, "negative base near non-integer exponent boundary");
@@ -131,6 +135,7 @@ namespace ccm::test::oracle::pow_cases
 		{
 			maybe_add(2.0, exponent, "overflow-threshold campaign");
 		}
+
 		for (const auto exponent : {-1074.0, -1075.0, -1076.0})
 		{
 			maybe_add(2.0, exponent, "underflow-threshold campaign");
@@ -139,11 +144,13 @@ namespace ccm::test::oracle::pow_cases
 		const std::size_t random_count = mode == campaign_mode::quick ? 512 : (mode == campaign_mode::extended ? 4096 : 16384);
 		std::vector<pow_case<double>> random_cases;
 		add_random_cases(random_cases, seed, random_count, "deterministic random bit-pattern campaign");
+
 		// Targeted random cases concentrate in the finite normal/subnormal result bands that the
 		// full bit-pattern stream above almost never reaches: near-one bases with huge exponents,
 		// over/underflow-adjacent scaled results, and integer/half-integer and negative-base
 		// exponents. The seed is offset so the two streams do not correlate.
 		add_targeted_random_cases(random_cases, seed ^ 0x9E3779B97F4A7C15ULL, random_count * 2, "targeted finite-band random campaign");
+
 		for (auto & test_case : random_cases)
 		{
 			if (eligible(selection, test_case.base, test_case.exponent))
@@ -208,6 +215,7 @@ namespace ccm::test::oracle::pow_cases
 			}
 
 			const int bucket_step = (mode == campaign_mode::quick) ? 16 : 1;
+
 			for (int bucket = 0; bucket < 128; bucket += bucket_step)
 			{
 				const float boundary = 1.0F + static_cast<float>(bucket) / 128.0F;
@@ -219,6 +227,7 @@ namespace ccm::test::oracle::pow_cases
 			const std::size_t random_count = mode == campaign_mode::quick ? 1024 : (mode == campaign_mode::extended ? 8192 : 32768);
 			std::vector<pow_case<float>> random_cases;
 			add_random_cases(random_cases, seed, random_count, "deterministic random bit-pattern campaign");
+
 			for (auto & test_case : random_cases)
 			{
 				maybe_add(test_case.base, test_case.exponent, test_case.provenance.c_str());

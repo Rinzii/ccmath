@@ -48,6 +48,7 @@ TEST(CcmathPowCorrectRounding, ScaledFractionalSeedAndNeighboringBases)
 		}
 
 		SCOPED_TRACE(ccm::test::RoundingModeName(mode));
+
 		for (const auto & c : cases)
 		{
 			SCOPED_TRACE(c.x);

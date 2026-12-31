@@ -61,15 +61,18 @@ def read_planes(directory, name, formats, count):
         raise ValueError(f"not a dump basename: {name}")
 
     path = directory / name
+
     if path.resolve().parent != directory:
         raise ValueError(f"dump file points outside the dump: {name}")
 
     contents = path.read_bytes()
+
     if len(contents) != count * sum(fmt.size for fmt in formats):
         raise ValueError(f"wrong byte count in {name}")
 
     planes = []
     start = 0
+
     for fmt in formats:
         end = start + count * fmt.size
         planes.append(fmt.words(contents[start:end]))
@@ -80,6 +83,7 @@ def read_planes(directory, name, formats, count):
 
 def prepare_output(fmt, words):
     encoded = []
+
     for word in words:
         category = fmt.category(word)
         encoded.append((word, category, fmt.rank(word) if category in FINITE else None))
@@ -89,8 +93,10 @@ def prepare_output(fmt, words):
 
 def percentile_99(distances, size):
     remaining = (99 * size + 99) // 100
+
     for distance in sorted(distances):
         remaining -= distances[distance]
+
         if remaining <= 0:
             return distance
 
@@ -103,9 +109,11 @@ def measure_pair(left, right, input_planes, input_formats, fmt):
     signed_zero = noncanonical = 0
     maximum = -1
     worst = None
+
     for index, (one, two) in enumerate(zip(left, right, strict=True)):
         one_bits, one_class, one_rank = one
         two_bits, two_class, two_rank = two
+
         if one_class == "noncanonical" or two_class == "noncanonical":
             noncanonical += 1
 
@@ -120,8 +128,10 @@ def measure_pair(left, right, input_planes, input_formats, fmt):
 
         separation = abs(one_rank - two_rank)
         distances[separation] += 1
+
         if separation > maximum:
             maximum = separation
+
             if separation:
                 worst = {
                     "index": index,
@@ -134,6 +144,7 @@ def measure_pair(left, right, input_planes, input_formats, fmt):
     finite = sum(distances.values())
     one_ulp = distances[1]
     two_to_fifteen_ulps = sum(distances[distance] for distance in range(2, 16))
+
     return {
         "finite_pairs": finite,
         "p99_ulp": percentile_99(distances, finite),
@@ -162,6 +173,7 @@ def eligible(row, profile, *, suite=False, all_profiles=False):
     floats = {"f32", "f64", "ld"}
     operations = MPFR_OPERATIONS | TARGET_OPERATIONS | {"gamma", "lgamma"} if suite else MPFR_OPERATIONS
     measured = sample in SAMPLES or (suite and (all_profiles or sample in ("holdout", "transition", "stratified")))
+
     return (measured and (profile is None or sample == profile)
             and row["operation"] in operations
             and set(row["input_types"]) <= floats | ({"i32", "long"} if suite else {"i32"})
@@ -170,35 +182,44 @@ def eligible(row, profile, *, suite=False, all_profiles=False):
 
 def mpfr_reference(operation, inputs, planes, output):
     bounds = []
+
     for precision in (160, 320, 640, 1280, 2560):
         pair = []
+
         for direction in (gmpy2.RoundDown, gmpy2.RoundUp):
             context = gmpy2.context(precision=precision, round=direction,
                                     emin=gmpy2.get_emin_min(), emax=gmpy2.get_emax_max())
             pair.append(evaluate_with(operation, context, output, {}))
+
         bounds.append((precision, *pair))
 
     operand_precision = max(fmt.precision if isinstance(fmt, BinaryFormat) else fmt.size * 8 for fmt in inputs)
+
     with gmpy2.context(precision=operand_precision):
         operands = [tuple(gmpy2.mpfr(fmt.value(bits)) for fmt, bits in zip(inputs, row, strict=True))
                     for row in zip(*planes, strict=True)]
 
     words = []
     precision_counts = Counter()
+
     with output.context():
         for index, row in enumerate(operands):
             for precision, lower, upper in bounds:
                 lo, hi = lower(*row), upper(*row)
+
                 if lo.is_nan() and hi.is_nan():
                     lo = hi = gmpy2.nan()
+
                 first = output.bits(gmpy2.mpfr(lo))
                 last = output.bits(gmpy2.mpfr(hi))
+
                 if first == last:
                     words.append(first)
                     precision_counts[precision] += 1
                     break
             else:
                 raise ValueError(f"MPFR did not certify {operation} rounding at input {index}")
+
     return words, dict(precision_counts)
 
 
@@ -206,20 +227,24 @@ def analyze(dump, profile=None, *, suite=False, all_profiles=False):
     directory = dump.resolve()
     manifest_bytes = (directory / "manifest.json").read_bytes()
     manifest = json.loads(manifest_bytes)
+
     if manifest["rounding"] != "nearest" or manifest["ftz"] is True or manifest["daz"] is True:
         raise ValueError("the dump did not use round-to-nearest with gradual underflow")
 
     cases = []
     skipped_channels = []
     seen = set()
+
     for dataset in manifest["datasets"]:
         workload = dataset["workload"]
         sample = workload.rsplit("_", 1)[-1]
         symbol = dataset["symbol"]
+
         if not eligible(dataset, profile, suite=suite, all_profiles=all_profiles):
             continue
 
         precision = dataset["precision"]
+
         if (precision, workload) in seen:
             raise ValueError(f"duplicate dataset: {precision}/{workload}")
 
@@ -228,10 +253,12 @@ def analyze(dump, profile=None, *, suite=False, all_profiles=False):
         input_types = dataset["input_types"]
         output_types = dataset["output_types"]
         output_planes = dataset["output_planes"]
+
         if not suite and GENERIC not in output_planes:
             continue
 
         names = sorted(output_planes if suite else output_planes.keys() - EXCLUDED, key=provider_order)
+
         if count < 1 or not names or len(input_types) != dataset["arity"]:
             raise ValueError(f"invalid dataset: {precision}/{workload}")
 
@@ -243,6 +270,7 @@ def analyze(dump, profile=None, *, suite=False, all_profiles=False):
         outputs = [wire_format(name, manifest) for name in output_types]
         operation = dataset["operation"]
         channels = None
+
         if operation in TARGET_OPERATIONS:
             channels, _ = typed_reference(operation, input_planes, inputs, outputs, {})
 
@@ -255,18 +283,21 @@ def analyze(dump, profile=None, *, suite=False, all_profiles=False):
             }
 
             fmt = outputs[index]
+
             if not isinstance(fmt, BinaryFormat):
                 skipped_channels.append(context)
                 continue
 
             output = {}
             providers = []
+
             for name in names:
                 filename = output_planes[name][index]
                 (words,), digest = read_planes(directory, filename, [fmt], count)
                 output[name] = prepare_output(fmt, words)
                 provider = {"id": name, "label": LABELS.get(name, name), "output_sha256": digest}
                 details = dataset.get("references", {}).get(name, {})
+
                 for field in ("function", "library"):
                     if field in details:
                         provider[field] = details[field]
@@ -293,6 +324,7 @@ def analyze(dump, profile=None, *, suite=False, all_profiles=False):
         raise ValueError("the selection contains no measured floating-point channels")
 
     cases.sort(key=lambda case: (workload_key(case), case["sample_class"] == "hard"))
+
     return {
         "dump_manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
         "environment": {name: manifest[name] for name in ("rounding", "ftz", "daz")},
@@ -312,7 +344,9 @@ def analyze(dump, profile=None, *, suite=False, all_profiles=False):
 def distance_label(ulp):
     if ulp < 10000:
         return str(ulp)
+
     mantissa, exponent = f"{ulp:.2e}".split("e")
+
     return f"{mantissa}e{int(exponent)}"
 
 
@@ -344,40 +378,51 @@ def benchmark_matrix(cases, family_label, part, parts):
 
     values = np.full((len(cases), len(peers)), np.nan)
     rows = []
+
     for y, case in enumerate(cases):
         args = ", ".join(TYPES.get(name, name) for name in case["input_types"])
         row = f'{case["function"]}({args})'
+
         if case["channel"] != "value":
             row += f' | {case["channel"]}'
 
         row = fill(row, width=29, break_long_words=False)
         row += f'\n{SAMPLES[case["sample_class"]]} inputs'
+
         if len(counts) != 1:
             row += f' | {case["count"]:,}'
 
         rows.append(row)
         comparisons = {pair["right"]: pair for pair in case["pairs"]}
         threshold = 1 if case["operation"] == "sqrt" else 2
+
         for x, peer in enumerate(peers):
             if peer not in comparisons:
                 continue
+
             pair = comparisons[peer]
             p99, maximum = pair["p99_ulp"], pair["max_ulp"]
             bins = pair["ulp_distance_counts"]
             large = bins["2-15"] + bins["16+"]
+
             if threshold == 1:
                 large += bins["1"]
+
             mismatches = pair["nonfinite_class_mismatches"]
             rate = 100 * (large + mismatches) / case["count"]
             values[y, x] = rate
             distance = "n/a" if p99 is None else f"{distance_label(p99)} / {distance_label(maximum)}"
             details = [distance]
+
             if large:
                 details.append(f"{large:,} at {threshold}+ ULP")
+
             if mismatches:
                 details.append(f"{mismatches:,} nonfinite")
+
             if pair["signed_zero_mismatches"]:
                 details.append(f'{pair["signed_zero_mismatches"]:,} zero signs')
+
             rgb = np.array(palette(scale(rate))[:3])
             linear = np.where(rgb <= .04045, rgb / 12.92, ((rgb + .055) / 1.055) ** 2.4)
             luminance = linear @ [.2126, .7152, .0722]
@@ -388,6 +433,7 @@ def benchmark_matrix(cases, family_label, part, parts):
     labels = ["Intel DPC++\nCompiler LibM" if peer == "intel_libm"
               else fill(LABELS.get(peer, peer), width=15) for peer in peers]
     axis.set_xticks(range(len(peers)), labels, fontsize=9)
+
     for tick, peer in zip(axis.get_xticklabels(), peers, strict=True):
         if peer == GENERIC:
             tick.set_fontweight("bold")
@@ -403,9 +449,11 @@ def benchmark_matrix(cases, family_label, part, parts):
     legend.outline.set_visible(False)
     legend.ax.tick_params(length=0, labelsize=8)
     legend.set_label("Inputs outside target", fontsize=8)
+
     if np.isnan(values).any():
         figure.legend(handles=[Patch(facecolor=missing, label="Unmeasured")], loc="lower left",
                       bbox_to_anchor=(6.25 / width, .46 / height), frameon=False, fontsize=8)
+
     return figure
 
 
@@ -416,6 +464,7 @@ def render(report, output):
     import matplotlib.pyplot as plt
 
     families = {}
+
     for case in report["cases"]:
         if any(provider["id"] == GENERIC for provider in case["providers"]):
             families.setdefault(case["family"], []).append(case)
@@ -427,9 +476,11 @@ def render(report, output):
     directory.mkdir()
     index = {}
     charts = []
+
     for family, cases in families.items():
         family_label = FAMILIES.get(family, family.capitalize())
         slug = "".join(char if char.isalnum() else "-" for char in family_label.lower())
+
         for case in cases:
             index[case["function"].removeprefix("ccm::")] = f"[{family_label}](#{slug})"
 
@@ -438,6 +489,7 @@ def render(report, output):
         ordered = sorted(cases, key=lambda case: (workload_key(case), case["sample_class"] == "hard"))
         workloads = [list(rows) for _, rows in groupby(ordered, key=workload_key)]
         parts = (len(workloads) + 3) // 4
+
         for start in range(0, len(workloads), 4):
             rows = [case for workload in workloads[start:start + 4] for case in workload]
             part = start // 4 + 1
@@ -461,12 +513,17 @@ def main():
     parser.add_argument("--output", type=Path)
     parser.add_argument("--eligible", type=Path)
     args = parser.parse_args()
+
     if args.eligible:
         cases = json.loads(args.eligible.read_text())["cases"]
+
         if not isinstance(cases, list):
             raise ValueError("The benchmark registration cases must be a list")
+
         print("true" if any(row["variant"] == GENERIC and eligible(row, args.profile) for row in cases) else "false")
+
         return 0
+
     if args.dump is None or args.output is None:
         parser.error("Specify a benchmark dump and --output")
 

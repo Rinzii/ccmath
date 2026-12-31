@@ -15,6 +15,9 @@
 
 #pragma once
 
+#include "../../config/abi.hpp"
+#include "../../cpp/cstdint.hpp"
+#include "../../cpp/type_traits.hpp"
 #include "../../types/dyadic_float.hpp"
 #include "../bits.hpp"
 #include "../fenv/fenv_support.hpp"
@@ -22,61 +25,60 @@
 #include "../type_traits.hpp"
 #include "fp_bits.hpp"
 
-#include <cstddef>
-#include <type_traits>
-
 /// \cond CCMATH_INTERNAL
-namespace ccm::_internal::support::fp
-{
+CCM_BEGIN_INTERNAL_NAMESPACE
 
-	template <typename OutType, typename InType>
-	[[nodiscard]] constexpr std::enable_if_t<traits::ccm_is_floating_point_v<OutType> && traits::ccm_is_floating_point_v<InType>, OutType> cast(InType x)
+	namespace support::fp
 	{
-		if constexpr (std::is_same_v<InType, OutType>)
+		template <typename OutType, typename InType>
+		[[nodiscard]] constexpr cpp::enable_if_t<traits::ccm_is_floating_point_v<OutType> && traits::ccm_is_floating_point_v<InType>, OutType> cast(InType x)
 		{
-			return x;
-		}
-		else if constexpr (sizeof(OutType) >= sizeof(InType))
-		{
-			return static_cast<OutType>(x);
-		}
-		else
-		{
-			using InFPBits	 = FPBits<InType>;
-			using InStorage	 = typename InFPBits::storage_type;
-			using OutFPBits	 = FPBits<OutType>;
-			using OutStorage = typename OutFPBits::storage_type;
-			const InFPBits x_bits(x);
-
-			if (x_bits.is_nan())
+			if constexpr (cpp::is_same_v<InType, OutType>)
 			{
-				if (x_bits.is_signaling_nan())
+				return x;
+			}
+			else if constexpr (sizeof(OutType) >= sizeof(InType))
+			{
+				return static_cast<OutType>(x);
+			}
+			else
+			{
+				using InFPBits	 = FPBits<InType>;
+				using InStorage	 = typename InFPBits::storage_type;
+				using OutFPBits	 = FPBits<OutType>;
+				using OutStorage = typename OutFPBits::storage_type;
+				const InFPBits x_bits(x);
+
+				if (x_bits.is_nan())
 				{
-					fenv::raise_except_if_required(CCM_FE_INVALID);
-					return OutFPBits::quiet_nan().get_val();
+					if (x_bits.is_signaling_nan())
+					{
+						fenv::raise_except_if_required(CCM_FE_INVALID);
+						return OutFPBits::quiet_nan().get_val();
+					}
+
+					InStorage x_mant = x_bits.get_mantissa();
+					if constexpr (InFPBits::fraction_length > OutFPBits::fraction_length)
+					{
+						x_mant >>= InFPBits::fraction_length - OutFPBits::fraction_length;
+					}
+
+					return OutFPBits::quiet_nan(x_bits.sign(), static_cast<OutStorage>(x_mant)).get_val();
 				}
 
-				InStorage x_mant = x_bits.get_mantissa();
-				if constexpr (InFPBits::fraction_length > OutFPBits::fraction_length)
+				if (x_bits.is_inf())
 				{
-					x_mant >>= InFPBits::fraction_length - OutFPBits::fraction_length;
+					return OutFPBits::inf(x_bits.sign()).get_val();
 				}
 
-				return OutFPBits::quiet_nan(x_bits.sign(), static_cast<OutStorage>(x_mant)).get_val();
+				constexpr cpp::size_t max_fraction_len =
+					InFPBits::fraction_length > OutFPBits::fraction_length ? InFPBits::fraction_length : OutFPBits::fraction_length;
+				types::DyadicFloat<bit_ceil(max_fraction_len + 1)> xd(x);
+				return xd.template as<OutType, /*ShouldSignalExceptions=*/true>();
 			}
-
-			if (x_bits.is_inf())
-			{
-				return OutFPBits::inf(x_bits.sign()).get_val();
-			}
-
-			constexpr std::size_t max_fraction_len =
-				InFPBits::fraction_length > OutFPBits::fraction_length ? InFPBits::fraction_length : OutFPBits::fraction_length;
-			types::DyadicFloat<bit_ceil(max_fraction_len + 1)> xd(x);
-			return xd.template as<OutType, /*ShouldSignalExceptions=*/true>();
 		}
-	}
+	} // namespace support::fp
 
-} // namespace ccm::_internal::support::fp
+CCM_END_INTERNAL_NAMESPACE
 
 /// \endcond

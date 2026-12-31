@@ -16,18 +16,11 @@
 
 #pragma once
 
-#include "../../__internal/config/errno_constants.hpp"
-#include "../../__internal/support/fenv/fenv_support.hpp"
-#include "../../__internal/support/fenv/rounding_mode.hpp"
-#include "../../__internal/support/fp/directional_rounding_utils.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
-#include "__sqrt/kernel.hpp"
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "__sqrt/policy.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup power
 	 * \{
@@ -35,40 +28,17 @@ namespace ccm
 
 	/**
 	 * \brief Computes the principal square root of a floating-point value.
-	 * \tparam T Floating-point type of the argument and result.
-	 * \param num Value whose square root is requested.
-	 * \return The square root of num or NaN if num is negative.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	constexpr T sqrt(T num)
 	{
-		CCM_IF_CONSTEVAL
-		{
-#ifndef CCMATH_HAS_PERMISSIVE_ERRNO_CONSTANTS
-			if (num < T{0})
-			{
-				_internal::support::fenv::set_errno_if_required(EDOM);
-			}
-#endif
-
-			return _internal::gen::sqrt_gen<T>(num);
-		}
-
-#if !defined(CCMATH_COMPILER_MSVC) && defined(CCM_CONFIG_HAS_FENV)
-		// GCC and Clang can hoist sqrt out of a loop that changes rounding modes.
-		return _internal::support::fp::round_in_current_mode<_internal::rt::sqrt_rt<T>>(num);
-#else
-		return _internal::rt::sqrt_rt<T>(num);
-#endif
+		return _internal::sqrt_impl(num);
 	}
 
 	/**
 	 * \brief Computes a square root after conversion to double.
-	 * \tparam Integer Non-floating-point type explicitly convertible to double.
-	 * \param num Value to convert to double.
-	 * \return The result of the double overload.
 	 */
-	template <typename Integer, std::enable_if_t<!std::is_floating_point_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_non_floating_point_t<Integer> = true>
 	constexpr double sqrt(Integer num)
 	{
 		return ccm::sqrt<double>(static_cast<double>(num));
@@ -76,8 +46,6 @@ namespace ccm
 
 	/**
 	 * \brief Single-precision form of ccm::sqrt.
-	 * \param num Value whose square root is requested.
-	 * \return The principal square root of num as a float.
 	 */
 	constexpr float sqrtf(float num)
 	{
@@ -86,8 +54,6 @@ namespace ccm
 
 	/**
 	 * \brief Long double form of ccm::sqrt.
-	 * \param num Value whose square root is requested.
-	 * \return The principal square root of num as a long double.
 	 */
 	constexpr long double sqrtl(long double num)
 	{
@@ -98,4 +64,4 @@ namespace ccm
 	 * \}
 	 */
 
-} // namespace ccm
+CCM_END_NAMESPACE

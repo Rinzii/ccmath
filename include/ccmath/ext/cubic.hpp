@@ -16,42 +16,38 @@
 
 #pragma once
 
+#include "../__internal/config/abi.hpp"
+#include "../__internal/cpp/type_traits.hpp"
 #include "../__internal/support/fp/range_result.hpp"
 
-#include <type_traits>
+CCM_BEGIN_NAMESPACE
 
-namespace ccm::ext
-{
-	/**
-	 * \addtogroup ext
-	 * \{
-	 */
-
-	/**
-	 * \brief Interpolates between the middle two of four samples.
-	 * \tparam T Floating-point type of the arguments and result.
-	 * \param y0 Sample before the interval.
-	 * \param y1 Value at the start of the interval.
-	 * \param y2 Value at the end of the interval.
-	 * \param y3 Sample after the interval.
-	 * \param t Interpolation parameter.
-	 * \return The cubic polynomial evaluated at t.
-	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-	constexpr T cubic(T y0, T y1, T y2, T y3, T t)
+	namespace ext
 	{
-		const T a0 = y3 - y2 - y0 + y1;
-		const T a1 = y0 - y1 - a0;
-		const T a2 = y2 - y0;
-		const T a3 = y1;
+		/**
+		 * \addtogroup ext
+		 * \{
+		 */
 
-		const T t2 = t * t;
+		/**
+		 * \brief Interpolates between the middle two of four samples.
+		 */
+		template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
+		constexpr T cubic(T y0, T y1, T y2, T y3, T t)
+		{
+			const T a0 = y3 - y2 - y0 + y1;
+			const T a1 = y0 - y1 - a0;
+			const T a2 = y2 - y0;
+			const T a3 = y1;
 
-		return _internal::support::fp::deterministic_result((a0 * t * t2) + (a1 * t2) + (a2 * t) + a3, y0, y1, y2, y3, t);
-	}
+			const T t2 = t * t;
 
-	/**
-	 * \}
-	 */
+			return _internal::support::fp::deterministic_result((a0 * t * t2) + (a1 * t2) + (a2 * t) + a3, y0, y1, y2, y3, t);
+		}
 
-} // namespace ccm::ext
+		/**
+		 * \}
+		 */
+	} // namespace ext
+
+CCM_END_NAMESPACE

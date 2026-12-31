@@ -16,17 +16,16 @@
 
 #pragma once
 
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/limits.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/support/fp/range_result.hpp"
 #include "../expo/log.hpp"
 #include "../expo/log1p.hpp"
 #include "../numbers.hpp"
 #include "../power/sqrt.hpp"
 
-#include <limits>
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
 	 * \addtogroup hyper
 	 * \{
@@ -38,34 +37,37 @@ namespace ccm
 	 * \param x Any real number.
 	 * \return The unique real value whose hyperbolic sine is x.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	constexpr T asinh(T x) noexcept
 	{
-		using Wide = std::common_type_t<T, double>;
+		using Wide = _internal::cpp::common_type_t<T, double>;
 		using Sign = _internal::types::Sign;
 		const _internal::support::fp::FPBits<T> bits(x);
 		if (bits.is_nan())
 		{
 			return _internal::support::fp::nan_from_inputs(x);
 		}
+
 		if (bits.is_zero())
 		{
 			return x;
 		}
+
 		const Wide a = bits.abs().get_val();
 		if (bits.is_inf())
 		{
 			return x;
 		}
+
 		const auto toward_zero = bits.is_neg() ? Sign::POS : Sign::NEG;
-		if (bits.get_exponent() < -(std::numeric_limits<T>::digits + 2) / 2)
+		if (bits.get_exponent() < -(_internal::cpp::numeric_limits<T>::digits + 2) / 2)
 		{
 			return _internal::support::fp::round_with_small_correction(x, toward_zero);
 		}
 
 		// Rationalize near zero to avoid cancellation. For large a, use log(2a) since a*a can overflow.
-		const Wide result =
-			bits.get_exponent() > std::numeric_limits<T>::digits / 2 ? ccm::log(a) + numbers::ln2_v<Wide> : ccm::log1p(a + a * a / (1 + ccm::sqrt(1 + a * a)));
+		const Wide result = bits.get_exponent() > _internal::cpp::numeric_limits<T>::digits / 2 ? ccm::log(a) + numbers::ln2_v<Wide>
+																								: ccm::log1p(a + a * a / (1 + ccm::sqrt(1 + a * a)));
 		return static_cast<T>(bits.is_neg() ? -result : result);
 	}
 
@@ -75,7 +77,7 @@ namespace ccm
 	 * \param x Any real number.
 	 * \return The unique real value whose hyperbolic sine is x.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true>
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
 	constexpr double asinh(Integer x) noexcept
 	{
 		return ccm::asinh(static_cast<double>(x));
@@ -104,4 +106,4 @@ namespace ccm
 	/**
 	 * \}
 	 */
-} // namespace ccm
+CCM_END_NAMESPACE

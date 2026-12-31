@@ -40,6 +40,7 @@ namespace
 
 		// Seeds below and above the true cell exercise both directions of the bracket search.
 		const Bits base(w.x);
+
 		for (const auto seed : {0.0, Bits(w.lo).get_val(), std::numeric_limits<double>::max()})
 		{
 			const double got = round_small_dyadic<63, 32>(base.get_explicit_mantissa(), base.get_explicit_exponent(), w.numerator, w.degree, seed);
@@ -49,6 +50,7 @@ namespace
 				return false;
 			}
 		}
+
 		return true;
 	}
 } // namespace
@@ -62,19 +64,23 @@ int main()
 	static_assert(Bits(tiny.x).uintval() == 0x09efffffffffff80ULL && Bits(tiny.y).uintval() == 0x3ff0800000000000ULL);
 	const int saved = std::fegetround();
 	bool ok			= true;
+
 	for (const auto mode : {FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO})
 	{
 		if (std::fesetround(mode) != 0 || std::fegetround() != mode)
 		{
 			return 2;
 		}
+
 		ok = replay(tie, mode) && ok;
 		ok = replay(tiny, mode) && ok;
 	}
+
 	if (std::fesetround(saved) != 0 || !ok)
 	{
 		return 1;
 	}
+
 	std::puts("Two encoded powers: all four modes match in public pow, generic pow, and the fallback from three seeds");
 	return 0;
 }

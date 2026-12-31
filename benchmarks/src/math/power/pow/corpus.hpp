@@ -54,10 +54,12 @@ namespace ccm::bench::power
 			{
 				return cube;
 			}
+
 			if (profile.starts_with("fixed_7"))
 			{
 				return seventh;
 			}
+
 			return runtime;
 		}
 	};
@@ -97,6 +99,7 @@ namespace ccm::bench::power
 		Corpus<T> corpus{profile, static_cast<std::size_t>(count)};
 		std::ifstream input{file, std::ios::binary};
 		input.exceptions(std::ios::badbit | std::ios::failbit);
+
 		for (auto * axis : {corpus.x.get(), corpus.y.get()})
 		{
 			input.read(reinterpret_cast<char *>(axis), static_cast<std::streamsize>(count * sizeof(T)));
@@ -114,6 +117,7 @@ namespace ccm::bench::power
 	{
 		std::set<Word<T>> seen;
 		std::vector<T> bases;
+
 		for (std::size_t i = 0; i < edges.count; ++i)
 		{
 			if (seen.insert(std::bit_cast<Word<T>>(edges.x[i])).second)
@@ -132,12 +136,14 @@ namespace ccm::bench::power
 	std::vector<Corpus<T>> load_corpora()
 	{
 		std::vector<Corpus<T>> corpora;
+
 		for (const auto * profile : {"ordinary", "large_exponents", "wide_range", "integer_exponents", "fixed_3", "fixed_7", "accuracy_edges"})
 		{
 			corpora.push_back(read_corpus<T>(profile));
 		}
 
 		const auto edge_index = corpora.size() - 1;
+
 		for (const int exponent : {3, 7})
 		{
 			corpora.push_back(fixed_edges(corpora[edge_index], exponent));

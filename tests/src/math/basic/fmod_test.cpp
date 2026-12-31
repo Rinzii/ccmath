@@ -76,6 +76,7 @@ TEST(CcmathBasicTests, FmodBitExactVsStd)
 			expect_kernel_exact(x, y);
 		}
 	}
+
 	for (float y : {3.0F, -3.0F, 2.5F, 0.5F})
 	{
 		for (float x : {10.0F, -10.0F, 7.5F, 0.0F, -0.0F, 1e30F})
@@ -92,6 +93,7 @@ TEST(CcmathBasicTests, FmodKernelRandomBitExactVsStd)
 	std::mt19937_64 rng(0xF110D);
 	std::uniform_int_distribution<std::uint64_t> bd(0, std::numeric_limits<std::uint64_t>::max());
 	int checked = 0;
+
 	while (checked < 6000)
 	{
 		double x;
@@ -104,6 +106,7 @@ TEST(CcmathBasicTests, FmodKernelRandomBitExactVsStd)
 		{
 			continue;
 		}
+
 		ccm::test::ExpectFpEq(ccm::_internal::impl::remainder_kernel<false>(x, y), std::fmod(x, y));
 		++checked;
 	}
@@ -111,6 +114,7 @@ TEST(CcmathBasicTests, FmodKernelRandomBitExactVsStd)
 	std::mt19937 rngf(0xF110F);
 	std::uniform_int_distribution<std::uint32_t> bf(0, std::numeric_limits<std::uint32_t>::max());
 	checked = 0;
+
 	while (checked < 6000)
 	{
 		float x;
@@ -123,6 +127,7 @@ TEST(CcmathBasicTests, FmodKernelRandomBitExactVsStd)
 		{
 			continue;
 		}
+
 		ccm::test::ExpectFpEq(ccm::_internal::impl::remainder_kernel<false>(x, y), std::fmod(x, y));
 		++checked;
 	}

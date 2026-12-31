@@ -61,10 +61,12 @@ namespace ccm::test::oracle
 		std::vector<mpq_class> stirling_coefficients(unsigned long count)
 		{
 			std::vector<mpq_class> bernoulli(count + 1);
+
 			for (unsigned long n = 1; n <= count; ++n)
 			{
 				const unsigned long m = 2 * n;
 				mpq_class sum		  = ratio(m - 1, 2);
+
 				for (unsigned long k = 1; k < n; ++k)
 				{
 					mpz_class binomial;
@@ -103,6 +105,7 @@ namespace ccm::test::oracle
 				Bounds power		= scale(one, x);
 				const Bounds square = multiply_positive(power, power);
 				Bounds sum			= power;
+
 				for (unsigned long n = 1;; ++n)
 				{
 					power			  = multiply_positive(power, square);
@@ -143,6 +146,7 @@ namespace ccm::test::oracle
 				const Bounds square = multiply_positive(angle, angle);
 				Bounds sum			= one;
 				Bounds term			= one;
+
 				for (unsigned long n = 1;; ++n)
 				{
 					term = divide_positive(multiply_positive(term, square), (2 * n) * (2 * n + 1));
@@ -162,6 +166,7 @@ namespace ccm::test::oracle
 				Bounds tail				= scale(one, coefficients.back());
 				tail.lower				= std::min(tail.lower, mpz_class{0});
 				tail.upper				= std::max(tail.upper, mpz_class{0});
+
 				for (std::size_t n = coefficients.size() - 2; n != 0; --n)
 				{
 					tail = scale(one, coefficients[n]) + scale(tail, square);
@@ -186,6 +191,7 @@ namespace ccm::test::oracle
 				const auto shift = magnitude < bits / 4 ? bits / 4 : 1UL;
 				const Bounds x	 = scale(one, magnitude);
 				Bounds rising	 = one;
+
 				for (unsigned long k = 1; k < shift; ++k)
 				{
 					rising = multiply_positive(rising, {x.lower + k * unit, x.upper + k * unit});
@@ -216,6 +222,7 @@ namespace ccm::test::oracle
 				}
 
 				unsigned long halvings = 0;
+
 				while ((magnitude << 1) > (unit << halvings))
 				{
 					++halvings;
@@ -224,6 +231,7 @@ namespace ccm::test::oracle
 				const Bounds reduced{magnitude >> halvings, (magnitude + (mpz_class{1} << halvings) - 1) >> halvings};
 				Bounds exponential = one;
 				Bounds term		   = one;
+
 				for (unsigned long n = 1;; ++n)
 				{
 					term = divide_positive(multiply_positive(term, reduced), n);
@@ -324,6 +332,7 @@ namespace ccm::test::oracle
 
 		const bool negative = x < 0 && mpz_even_p(integral.get_mpz_t());
 		thread_local std::map<unsigned long, GammaSeries> series;
+
 		for (unsigned long bits = 160; bits <= 10240; bits *= 2)
 		{
 			const GammaSeries & expansion = series.try_emplace(bits, bits).first->second;

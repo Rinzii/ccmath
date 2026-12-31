@@ -11,6 +11,7 @@ Files = dict[str, bytes]
 
 def project_root() -> Path:
     cwd = Path.cwd()
+
     for root in (Path(__file__).resolve().parents[2], cwd, *cwd.parents):
         if (root / "packaging/library.json").is_file():
             return root
@@ -22,6 +23,7 @@ def project_root() -> Path:
 class Option:
     name: str
     help: str
+    abi: str
     macro: str = ""
     cmake: str = ""
     inverse: str = ""
@@ -61,6 +63,7 @@ def library_files(*, tracked: bool = False) -> Files:
 
 def checked_version(version: str) -> str:
     parts = version.split(".")
+
     if len(parts) != 3 or not all(
         part.isascii() and part.isdecimal() and len(part) <= 3 and str(int(part)) == part for part in parts
     ):
@@ -71,10 +74,13 @@ def checked_version(version: str) -> str:
 
 def version_line_numbers(lines: list[str]) -> dict[str, int]:
     indices = {}
+
     for index, line in enumerate(lines):
         fields = line.split(maxsplit=2)
+
         if len(fields) == 3 and fields[0] == "#define" and fields[1] in VERSION_MACROS:
             name = fields[1]
+
             if name in indices:
                 raise ValueError(f"{VERSION_HEADER} defines {name} twice")
 
@@ -90,6 +96,7 @@ def header_version(header: bytes) -> str:
     lines = header.decode().splitlines()
     indices = version_line_numbers(lines)
     numbers = [lines[indices[name]].split(maxsplit=2)[2].strip() for name in VERSION_MACROS]
+
     return checked_version(".".join(numbers))
 
 
@@ -104,6 +111,7 @@ def release_version(value: str | None) -> str:
 def versioned_header(header: bytes, version: str) -> bytes:
     lines = header.decode().splitlines(keepends=True)
     indices = version_line_numbers(lines)
+
     for name, value in zip(VERSION_MACROS, version.split(".")):
         lines[indices[name]] = f"#define {name} {value}\n"
 

@@ -10,6 +10,7 @@ def gappa_certificate(goal: str) -> str:
         ["gappa", "-Bcoq"], input=goal.encode("utf-8"), capture_output=True, encoding=None
     )
     diagnostic = proof.stderr.decode("utf-8")
+
     if diagnostic.startswith("Results:"):
         raise ValueError(
             f"use explicit bounds instead of interval queries:\n{diagnostic.strip()}"
@@ -25,6 +26,7 @@ def gappa_certificate(goal: str) -> str:
 
     # Gappa also closes the section when it fails to prove the goal.
     header = "Require Import Gappa.Gappa_library.\nSection Generated_by_Gappa.\n"
+
     if not (
         lines.startswith(header)
         and "\nProof.\n" in lines

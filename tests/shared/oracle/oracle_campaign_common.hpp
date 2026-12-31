@@ -67,6 +67,7 @@ namespace ccm::test::oracle
 		std::uint64_t seed = 0;
 		std::string timestamp;
 		std::string notes;
+
 		// mpfr_hard_failure, mpfr_above_target, coremath_bit_mismatch, coremath_oracle_corrected
 		std::string event_kind;
 	};
@@ -79,10 +80,12 @@ namespace ccm::test::oracle
 		std::size_t skipped_count			   = 0;
 		std::size_t failure_count			   = 0;
 		std::size_t mpfr_policy_mismatch_count = 0;
+
 		// Cases where the primary oracle (cr_pow/cr_powf) disagrees with the function
 		// but a higher-precision cross-check confirms the function is correctly rounded,
 		// i.e. the oracle itself is wrong. These are not counted as failures.
 		std::size_t oracle_corrected_count = 0;
+
 		// Cases that pass the hard ULP ceiling but miss the correctly-rounded target
 		// (more than 0.5 ULP from the real value). Tracked, not failed.
 		std::size_t above_target_count = 0;
@@ -165,14 +168,17 @@ namespace ccm::test::oracle
 		{
 			return false;
 		}
+
 		if (base == T{} || exponent == T{})
 		{
 			return false;
 		}
+
 		if (base < T{} && static_cast<T>(std::trunc(static_cast<double>(exponent))) != exponent)
 		{
 			return false;
 		}
+
 		return true;
 	}
 
@@ -239,8 +245,8 @@ namespace ccm::test::oracle
 		return event.event_kind == "mpfr_hard_failure" || event.event_kind == "coremath_bit_mismatch" || event.event_kind == "no_majority";
 	}
 
-	template <typename T>
-	inline bool has_hard_oracle_failure(const std::vector<failure_record<T>> & events)
+	template <typename Record>
+	inline bool has_hard_oracle_failure(const std::vector<Record> & events)
 	{
 		for (const auto & event : events)
 		{
@@ -249,6 +255,7 @@ namespace ccm::test::oracle
 				return true;
 			}
 		}
+
 		return false;
 	}
 
@@ -257,6 +264,7 @@ namespace ccm::test::oracle
 	{
 		std::ofstream out(output_path, std::ios::trunc);
 		out << "[\n";
+
 		for (std::size_t i = 0; i < failures.size(); ++i)
 		{
 			const auto & failure = failures[i];
@@ -286,25 +294,37 @@ namespace ccm::test::oracle
 			out << "    \"notes\": \"" << json_escape(failure.notes) << "\"\n";
 			out << "  }" << (i + 1 == failures.size() ? "\n" : ",\n");
 		}
+
 		out << "]\n";
 	}
 
 	// Echo hard-failure records to stdout so CI logs surface the offending input without an
 	// uploaded artifact. The JSON event log keeps the full record. This is the at-a-glance view.
 	template <typename T>
-	inline void print_hard_failures(const std::vector<failure_record<T>> & events)
+	inline int report_pow_failures(const std::vector<failure_record<T>> & events, const std::optional<std::string> & output_path)
 	{
+		bool failed = false;
 		for (const auto & event : events)
 		{
 			if (!is_hard_oracle_failure(event))
 			{
 				continue;
 			}
+
+			failed = true;
 			std::cout << "HARD FAILURE " << event.event_kind << " fn=" << event.function_name << " path=" << event.path << " rounding=" << event.rounding_mode
 					  << " fma=" << event.fma_enabled << " base=" << event.base_bits << " exponent=" << event.exponent_bits << " actual=" << event.actual_bits
 					  << " expected=" << event.expected_bits << " ulp=" << event.ulp_distance << " provenance=\"" << event.provenance << "\" notes=\""
 					  << event.notes << "\"\n";
 		}
+
+		if (output_path)
+		{
+			write_failure_json(*output_path, events);
+			std::cout << "oracle event log: " << *output_path << " events=" << events.size() << " hard_failures=" << (failed ? "yes" : "no") << '\n';
+		}
+
+		return failed ? 1 : 0;
 	}
 
 	inline std::optional<std::string> option_value(int argc, char ** argv, std::string_view prefix)
@@ -317,6 +337,7 @@ namespace ccm::test::oracle
 				return std::string(arg.substr(prefix.size()));
 			}
 		}
+
 		return std::nullopt;
 	}
 
@@ -326,10 +347,12 @@ namespace ccm::test::oracle
 		{
 			return *log_output;
 		}
+
 		if (const auto json_output = option_value(argc, argv, "--json-output="))
 		{
 			return *json_output;
 		}
+
 		return std::nullopt;
 	}
 
@@ -342,6 +365,7 @@ namespace ccm::test::oracle
 				return true;
 			}
 		}
+
 		return false;
 	}
 
@@ -386,6 +410,7 @@ namespace ccm::test::oracle
 	inline std::vector<std::string_view> split_option_list(std::string_view remaining)
 	{
 		std::vector<std::string_view> tokens;
+
 		for (;;)
 		{
 			const auto comma = remaining.find(',');
@@ -409,6 +434,7 @@ namespace ccm::test::oracle
 		}
 
 		std::vector<Path> paths;
+
 		for (const auto token : split_option_list(*raw))
 		{
 			const auto path = parse(token);
@@ -433,6 +459,7 @@ namespace ccm::test::oracle
 		}
 
 		std::vector<int> modes;
+
 		for (const auto token : split_option_list(*raw))
 		{
 			if (token == "nearest" || token == "FE_TONEAREST")
@@ -476,6 +503,7 @@ namespace ccm::test::oracle
 		out << "  \"simd_available\": \"" << report.simd_available << "\",\n";
 		out << "  \"mode_name\": \"" << json_escape(report.mode_name) << "\",\n";
 		out << "  \"domains_covered\": [";
+
 		for (std::size_t i = 0; i < report.domains_covered.size(); ++i)
 		{
 			out << "\"" << json_escape(report.domains_covered[i]) << "\"";
@@ -484,8 +512,10 @@ namespace ccm::test::oracle
 				out << ", ";
 			}
 		}
+
 		out << "],\n";
 		out << "  \"domains_skipped\": [";
+
 		for (std::size_t i = 0; i < report.domains_skipped.size(); ++i)
 		{
 			out << "\"" << json_escape(report.domains_skipped[i]) << "\"";
@@ -494,6 +524,7 @@ namespace ccm::test::oracle
 				out << ", ";
 			}
 		}
+
 		out << "],\n";
 		out << "  \"case_count\": " << report.case_count << ",\n";
 		out << "  \"skipped_count\": " << report.skipped_count << ",\n";
@@ -579,6 +610,7 @@ namespace ccm::test::oracle
 	inline void add_random_cases(std::vector<pow_case<T>> & cases, std::uint64_t seed, std::size_t count, const char * provenance)
 	{
 		std::mt19937_64 rng(seed);
+
 		for (std::size_t i = 0; i < count; ++i)
 		{
 			if constexpr (std::is_same_v<T, float>)
@@ -637,6 +669,7 @@ namespace ccm::test::oracle
 			{
 				base = -base;
 			}
+
 			const double l2 = std::log2(std::abs(static_cast<double>(base))) + 1e-300;
 			std::uniform_real_distribution<double> yd(-static_cast<double>(max_exp) / std::abs(l2), static_cast<double>(max_exp) / std::abs(l2));
 			T exponent = static_cast<T>(yd(rng));
@@ -644,6 +677,7 @@ namespace ccm::test::oracle
 			{
 				exponent = std::trunc(exponent);
 			} // negative base needs integer exponent
+
 			add(base, exponent);
 		}
 
@@ -666,12 +700,14 @@ namespace ccm::test::oracle
 			{
 				base = -base;
 			}
+
 			std::uniform_int_distribution<int> nd(-700, 700);
 			T exponent = static_cast<T>(nd(rng));
 			if ((rng() & 1U) && base > static_cast<T>(0))
 			{
 				exponent += static_cast<T>(0.5);
 			} // half-integer only for base > 0
+
 			add(base, exponent);
 		}
 
