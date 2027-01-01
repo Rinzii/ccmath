@@ -76,7 +76,8 @@ def main(driver, *arguments):
 
         print(f"Replaying {driver} against main at {base}.", flush=True)
         checkout = directory / "main"
-        subprocess.run(["git", "worktree", "add", "--quiet", "--detach", checkout, base], check=True)
+        subprocess.run(["git", "worktree", "add", "--quiet", "--detach", checkout, base], check=True,
+                       env={**os.environ, "GIT_LFS_SKIP_SMUDGE": "1"})
 
         try:
             baseline_report = report.with_name(f"main-{parent}.json")

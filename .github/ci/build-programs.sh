@@ -6,6 +6,7 @@ if [[ $EXAMPLES == true ]]; then
 fi
 
 if [[ $BENCHMARKS == true ]]; then
+  bash .github/ci/pull-benchmarks.sh src
   targets+=(ccm_benchmark_all)
 fi
 

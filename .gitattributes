@@ -5,12 +5,15 @@
 *.cppm	text eol=lf
 *.hpp	text eol=lf
 *.json	text eol=lf
+
 *.png	-text
 *.jpg	-text
 *.ttf	-text
 *.bmp	-text
 *.pdf	binary
+
 benchmarks/reports/* linguist-generated
+
 benchmarks/reports/observations.zip filter=lfs diff=lfs merge=lfs -text
 benchmarks/src/math/power/pow/corpus.zip filter=lfs diff=lfs merge=lfs -text
 benchmarks/src/math/power/pow/hard/corpus.zip filter=lfs diff=lfs merge=lfs -text

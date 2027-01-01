@@ -53,7 +53,7 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          git worktree add --quiet --detach "$RUNNER_TEMP/ccmath-main" "$BASE"
+          GIT_LFS_SKIP_SMUDGE=1 git worktree add --quiet --detach "$RUNNER_TEMP/ccmath-main" "$BASE"
           python3 benchmarks/campaign/pr_bench.py select "$RUNNER_TEMP/ccmath-main" . > "$RUNNER_TEMP/workloads.json"
           echo "selected=$(jq 'length > 0' "$RUNNER_TEMP/workloads.json")" >> "$GITHUB_OUTPUT"
           echo "measure=$(jq 'any(.[]; .cases | length > 0)' "$RUNNER_TEMP/workloads.json")" >> "$GITHUB_OUTPUT"

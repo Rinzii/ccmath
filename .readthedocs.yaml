@@ -6,8 +6,10 @@ build:
     python: "3.12"
   apt_packages:
     - doxygen
+    - git-lfs
   jobs:
     pre_build:
+      - bash .github/ci/pull-benchmarks.sh reports
       - doxygen Doxyfile
       - doxygen tools/sphinx/Doxyfile.internal
 
