@@ -1,11 +1,8 @@
 name: Prepare release
 
 on:
-  workflow_run:
-    workflows: [CI, CodeQL, Documentation]
-    types: [completed]
-    branches: ['release/**']
   push:
+    branches: ['release/**']
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
   workflow_dispatch:
@@ -28,12 +25,9 @@ permissions:
 
 jobs:
   dispatch:
-    if: >-
-      github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
+    if: github.event_name == 'push' && github.ref_type == 'branch' && !github.event.created && !github.event.deleted
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 120
     permissions:
       actions: write
       contents: read
@@ -56,11 +50,20 @@ jobs:
         with:
           script: |
             const { dispatchRelease } = require('./.github/ci/release.cjs')
-            const { head_branch, head_sha } = context.payload.workflow_run
-            await dispatchRelease({ github, repo: context.repo, branch: head_branch, commit: head_sha })
+            const { setTimeout: sleep } = require('node:timers/promises')
+            const branch = process.env.GITHUB_REF_NAME
+            while (true) {
+              const pending = await dispatchRelease({ github, repo: context.repo, branch, commit: context.sha })
+              if (!pending) break
+
+              if (pending.conclusion) throw new Error(`${pending.workflow} ended with ${pending.conclusion}`)
+
+              core.info(`Waiting for ${pending.workflow} on ${context.sha}`)
+              await sleep(30000)
+            }
 
   prepare:
-    if: github.event_name != 'workflow_run' && !github.event.deleted
+    if: github.event_name == 'workflow_dispatch' || (github.ref_type == 'tag' && !github.event.deleted)
     uses: ./.github/workflows/release-assets.yml
     with:
       version: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}

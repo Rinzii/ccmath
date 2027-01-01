@@ -56,6 +56,17 @@ async function comparison(github, repo, base, head) {
 	return data
 }
 
+async function needsMainMerge(github, repo, main, candidate) {
+	const { status, files } = await comparison(github, repo, main, candidate)
+	if (status === 'identical' || status === 'behind') return false
+
+	const comparisonFileLimit = 300
+	if (!files?.length || files.length >= comparisonFileLimit) return true
+
+	const isCI = path => path.startsWith('.github/workflows/') || path.startsWith('.github/ci/')
+	return files.some(file => !isCI(file.filename) || (file.previous_filename && !isCI(file.previous_filename)))
+}
+
 function advancesRelease({ status, base_commit: base, merge_base_commit: ancestor }) {
 	if (status === 'ahead') return true
 
@@ -116,7 +127,8 @@ async function prepareCandidate({ github, repo, version, number, branch, commit,
 		return [...summary, 'Run again with Create branches enabled to start review.'].join('\n\n')
 	}
 
-	const { status } = await comparison(github, repo, commit, main.sha)
+	const mergeIntoMain = await needsMainMerge(github, repo, main.sha, commit)
+
 	if (!release) {
 		try {
 			await git.createRef({ ...repo, ref: `refs/heads/${series}`, sha: previous.commit.sha })
@@ -141,7 +153,7 @@ async function prepareCandidate({ github, repo, version, number, branch, commit,
 		return `[Prepare PR for ${title}](${project}/compare/${destination}...${source}?${query})`
 	}
 
-	if (status === 'behind' || status === 'diverged') {
+	if (mergeIntoMain) {
 		summary.push(pullRequest('main', `Merge ${source} into main`), 'Merge the fixes into main with a merge commit first.')
 	}
 
@@ -174,13 +186,16 @@ async function pendingCheck(github, repo, branch, commit) {
 			...repo, per_page: 100, workflow_id: workflow, branch, head_sha: commit
 		})
 		const latest = runs.find(run => run.event === 'push')
-		if (latest?.conclusion !== 'success') return workflow
+		if (latest?.conclusion !== 'success') return { workflow, conclusion: latest?.conclusion }
 	}
 }
 
 async function dispatchRelease({ github, repo, branch, commit }) {
 	const release = await reference(github, repo, `heads/${branch}`)
-	if (release?.sha !== commit || await pendingCheck(github, repo, branch, commit)) return
+	if (release?.sha !== commit) return
+
+	const pending = await pendingCheck(github, repo, branch, commit)
+	if (pending) return pending
 
 	const candidate = await mergedCandidate(github, repo, branch, commit)
 	if (!candidate || await reference(github, repo, `tags/v${candidate.version}`)) return
@@ -238,12 +253,12 @@ async function checkPromotion(github, repo, version, commit, previous) {
 	if (merge.tree.sha !== reviewed.tree.sha) throw new Error('The merge tree differs from the reviewed candidate')
 
 	const main = await reference(github, repo, 'heads/main')
-	if (!main || !['ahead', 'identical'].includes((await comparison(github, repo, head, main.sha)).status)) {
+	if (!main || await needsMainMerge(github, repo, main.sha, head)) {
 		throw new Error(`Merge ${source} into main before releasing`)
 	}
 
 	const pending = await pendingCheck(github, repo, series, commit)
-	if (pending) throw new Error(`Run ${pending} successfully on ${series} at ${commit} before promotion`)
+	if (pending) throw new Error(`Run ${pending.workflow} successfully on ${series} at ${commit} before promotion`)
 
 	await checkApproval(github, repo, candidate)
 	return candidate
