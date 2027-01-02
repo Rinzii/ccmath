@@ -85,7 +85,6 @@ newoption {
     trigger = "ccmath-simd-prefer",
     description = "x86 target when building without runtime CPU detection",
     allowed = { { "avx2", "AVX2" }, { "sse2", "SSE2" } },
-    default = "avx2",
 }
 
 function ccmath.include_dirs()
@@ -124,15 +123,23 @@ function ccmath.use()
     includedirs(ccmath.include_dirs())
     defines(ccmath.defines())
     buildoptions(ccmath.buildoptions())
-    if _OPTIONS["ccmath-deterministic"] ~= "true" and _OPTIONS["ccmath-freestanding"] ~= "true" then
-        local portable = _OPTIONS["ccmath-enable-runtime-cpu-detection"] == "true" or _OPTIONS["ccmath-simd-prefer"] == "sse2"
+
+    local preference = _OPTIONS["ccmath-simd-prefer"]
+    if _OPTIONS["ccmath-enable-runtime-cpu-detection"] == "true" then
+        preference = "sse2"
+    end
+
+    if preference and _OPTIONS["ccmath-deterministic"] ~= "true" and _OPTIONS["ccmath-freestanding"] ~= "true" then
+        local isa = string.upper(preference)
         filter "architecture:x86 or x86_64"
-            defines { portable and "CCMATH_TARGET_SSE2" or "CCMATH_TARGET_AVX2" }
-            vectorextensions(portable and "SSE2" or "AVX2")
-        if portable then
+            defines { "CCMATH_TARGET_" .. isa }
+            vectorextensions(isa)
+
+        if preference == "sse2" then
             filter { "architecture:x86_64", "toolset:gcc or clang" }
                 buildoptions { "-march=x86-64" }
         end
+
         filter { "architecture:x86", "toolset:gcc" }
             buildoptions { "-mfpmath=sse" }
         filter {}

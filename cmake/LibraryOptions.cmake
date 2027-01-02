@@ -44,7 +44,7 @@ ccmath_option(ENABLE_DETERMINISTIC DETERMINISTIC
         "Use deterministic math kernels" "-ffp-contract=off")
 
 if (NOT DEFINED CCMATH_SIMD_PREFER)
-    set(CCMATH_SIMD_PREFER DEFAULT CACHE STRING "x86 target (default AVX2 with SSE2 compatibility)")
+    set(CCMATH_SIMD_PREFER DEFAULT CACHE STRING "x86 target (DEFAULT inherits the consumer's architecture)")
     set_property(CACHE CCMATH_SIMD_PREFER PROPERTY STRINGS DEFAULT AVX2 SSE2 LOWEST HIGHEST)
 endif ()
 

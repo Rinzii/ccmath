@@ -10,6 +10,10 @@
 
 #include <ccmath/ccmath.hpp>
 
+#if defined(CCMATH_EXPECT_DEFAULT) && (defined(CCMATH_TARGET_AVX2) || defined(CCMATH_TARGET_SSE2))
+	#error "The default CCMath dependency must inherit the consumer CPU target"
+#endif
+
 #ifdef CCMATH_TEST_CXX17
 static_assert(__cplusplus == 201703L);
 #endif

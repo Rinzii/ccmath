@@ -9,7 +9,7 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="('$(Platform)' == 'x64' Or '$(Platform)' == 'Win32' Or '$(Platform)' == 'x86') And '$(CCMATH_DETERMINISTIC)' != 'true' And '$(CCMATH_FREESTANDING)' != 'true'">
     <ClCompile>
-      <EnableEnhancedInstructionSet Condition="'$(CCMATH_ENABLE_RUNTIME_CPU_DETECTION)' != 'true' And '$(CCMATH_SIMD_PREFER)' != 'SSE2' And '$(CCMATH_SIMD_PREFER)' != 'LOWEST' And ('%(EnableEnhancedInstructionSet)' == '' Or '%(EnableEnhancedInstructionSet)' == 'NotSet')">AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
+      <EnableEnhancedInstructionSet Condition="'$(CCMATH_ENABLE_RUNTIME_CPU_DETECTION)' != 'true' And ('$(CCMATH_SIMD_PREFER)' == 'AVX2' Or '$(CCMATH_SIMD_PREFER)' == 'HIGHEST') And ('%(EnableEnhancedInstructionSet)' == '' Or '%(EnableEnhancedInstructionSet)' == 'NotSet')">AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(CCMATH_DISABLE_RUNTIME_SIMD)' == 'true'">

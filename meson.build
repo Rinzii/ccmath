@@ -53,11 +53,13 @@ if get_option('deterministic')
     endif
 endif
 
-if host_machine.cpu_family() in ['x86', 'x86_64'] and not get_option('deterministic') and not get_option('freestanding')
+preference = get_option('enable_runtime_cpu_detection') ? 'sse2' : get_option('simd_prefer')
+if (preference != 'default' and host_machine.cpu_family() in ['x86', 'x86_64'] and
+    not get_option('deterministic') and not get_option('freestanding'))
     compiler = meson.get_compiler('cpp')
     ms = compiler.get_argument_syntax() == 'msvc'
     avx2 = ms ? '/arch:AVX2' : '-mavx2'
-    if not get_option('enable_runtime_cpu_detection') and get_option('simd_prefer') == 'avx2' and compiler.has_argument(avx2)
+    if preference == 'avx2' and compiler.has_argument(avx2)
         ccmath_args += [avx2, '-DCCMATH_TARGET_AVX2']
     else
         ccmath_args += '-DCCMATH_TARGET_SSE2'
@@ -67,6 +69,7 @@ if host_machine.cpu_family() in ['x86', 'x86_64'] and not get_option('determinis
             ccmath_args += '-march=x86-64'
         endif
     endif
+
     if host_machine.cpu_family() == 'x86' and compiler.get_id() == 'gcc'
         ccmath_args += '-mfpmath=sse'
     endif

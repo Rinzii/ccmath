@@ -26,7 +26,7 @@ def run_consumer(mode: str, workspace: Path, *args: Path) -> None:
 
 
 def verify_msbuild(consumer: Path) -> None:
-    project = ["dotnet", "msbuild", "msbuild.proj", "-nologo", "-t:ClCompile"]
+    project = ["dotnet", "msbuild", "msbuild.proj", "-nologo", "-t:ClCompile", "-p:Platform=x64"]
     include = consumer / "subprojects/ccmath" / INCLUDE
     cases = (
         ("v143", "", "Precise", False),
@@ -59,12 +59,18 @@ def verify_msbuild(consumer: Path) -> None:
             "LanguageStandard": f"stdcpp{CPP_STANDARD}" if standard in ("", "Default") else standard,
             "PreprocessorDefinitions": definitions,
             "AdditionalOptions": f"/W3 /clang:{FP_FLAG}" if deterministic and toolset == "ClangCL" else "/W3",
+            "EnableEnhancedInstructionSet": None,
             "FloatingPointModel": "Strict" if deterministic and toolset != "ClangCL" else model or None,
         }
 
         for key, value in expected.items():
             if item.get(key) != value:
                 raise ValueError(f"{toolset} {key}: expected {value}, got {item.get(key)}")
+
+    output = subprocess.check_output([*project, "-getItem:ClCompile", "-p:CCMATH_SIMD_PREFER=AVX2"], cwd=consumer)
+    (item,) = json.loads(output)["Items"]["ClCompile"]
+    if item.get("EnableEnhancedInstructionSet") != "AdvancedVectorExtensions2":
+        raise ValueError("CCMATH_SIMD_PREFER=AVX2 did not enable AVX2")
 
     for setting, diagnostic in (
         ("ConsumerStandard=stdcpp14", f"CCMath requires C++{CPP_STANDARD}"),
@@ -80,6 +86,19 @@ def verify_msbuild(consumer: Path) -> None:
 def verify_bazel(consumer: Path, version: str) -> None:
     template = PACKAGING / "examples/bazel/MODULE.bazel.in"
     (consumer / "MODULE.bazel").write_bytes(render_template(template, {"version": version}))
+
+    flags = "providers(target)['TemplateVariableInfo'].variables['CCMATH_CXXOPTS']"
+    query = [
+        *BAZEL,
+        "cquery",
+        *BAZEL_OPTIONS,
+        "@ccmath//:ccmath_cxxopts",
+        "--output=starlark",
+        f"--starlark:expr={flags}",
+    ]
+    defaults = subprocess.check_output(query, cwd=consumer, text=True).strip()
+    if defaults:
+        raise ValueError(f"Unexpected default CCMath compiler options: {defaults}")
 
     for enabled in (False, True):
         options = [*BAZEL_OPTIONS, "--define", f"ccmath_deterministic={str(enabled).lower()}"]

@@ -75,14 +75,14 @@ case "$mode" in
         "${ccmath[@]}" verify "--$mode-consumer" "$consumer"
         ;;
     meson)
-        meson setup --wrap-mode=forcefallback "$workspace/meson" "$consumer"
+        CXXFLAGS="${CXXFLAGS:-} -DCCMATH_EXPECT_DEFAULT" meson setup --wrap-mode=forcefallback "$workspace/meson" "$consumer"
         meson compile -C "$workspace/meson"
         "$workspace/meson/consumer"
         ;;
     premake)
         cd "$consumer"
         premake5 gmake
-        make config=release
+        CXXFLAGS="${CXXFLAGS:-} -DCCMATH_EXPECT_DEFAULT" make config=release
         ./bin/consumer
         ;;
     *)

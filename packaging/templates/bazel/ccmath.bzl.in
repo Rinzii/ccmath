@@ -6,15 +6,16 @@ _OPTIONS = {
 
 def _cxxopts_impl(ctx):
     options = list(ctx.attr.flags)
-    cpu = ctx.attr.cpu if ctx.attr.select_arch else ""
-    if cpu and ctx.attr.avx2:
-        options.append("/arch:AVX2" if ctx.attr.msvc else "-mavx2")
+    cpu = ctx.attr.cpu if ctx.attr.select_arch and (ctx.attr.avx2 or ctx.attr.sse2) else ""
+    msvc = ctx.attr.compiler == "msvc"
+    if cpu and not ctx.attr.sse2:
+        options.append("/arch:AVX2" if msvc else "-mavx2")
     elif cpu == "x86_32":
-        options.append("/arch:SSE2" if ctx.attr.msvc else "-msse2")
-    elif cpu == "x86_64" and not ctx.attr.msvc:
+        options.append("/arch:SSE2" if msvc else "-msse2")
+    elif cpu == "x86_64" and not msvc:
         options.append("-march=x86-64")
 
-    if cpu == "x86_32" and not ctx.attr.msvc:
+    if cpu == "x86_32" and ctx.attr.compiler == "gcc":
         options.append("-mfpmath=sse")
 
     flags = " ".join(options)
@@ -28,8 +29,9 @@ _cxxopts = rule(
         "flags": attr.string_list(),
         "select_arch": attr.bool(),
         "avx2": attr.bool(),
+        "sse2": attr.bool(),
         "cpu": attr.string(),
-        "msvc": attr.bool(),
+        "compiler": attr.string(),
     },
 )
 
@@ -69,12 +71,8 @@ def declare_ccmath_options():
             "//conditions:default": [],
         })
 
+    native.config_setting(name = "prefer_avx2", define_values = {"ccmath_simd_prefer": "avx2"})
     native.config_setting(name = "prefer_sse2", define_values = {"ccmath_simd_prefer": "sse2"})
-    for compiler in ("msvc-cl", "clang-cl"):
-        native.config_setting(
-            name = "arch_" + compiler,
-            flag_values = {"@rules_cc//cc/compiler:compiler": compiler},
-        )
     _cxxopts(
         name = "ccmath_cxxopts",
         flags = flags,
@@ -84,19 +82,25 @@ def declare_ccmath_options():
             "//conditions:default": True,
         }),
         avx2 = select({
-            ":prefer_sse2": False,
-            ":enable_runtime_cpu_detection": False,
-            "//conditions:default": True,
+            ":prefer_avx2": True,
+            "//conditions:default": False,
+        }),
+        sse2 = select({
+            ":prefer_sse2": True,
+            ":enable_runtime_cpu_detection": True,
+            "//conditions:default": False,
         }),
         cpu = select({
             "@platforms//cpu:x86_64": "x86_64",
             "@platforms//cpu:x86_32": "x86_32",
             "//conditions:default": "",
         }),
-        msvc = select({
-            ":arch_msvc-cl": True,
-            ":arch_clang-cl": True,
-            "//conditions:default": False,
+        compiler = select({
+            "@rules_cc//cc/compiler:msvc-cl": "msvc",
+            "@rules_cc//cc/compiler:clang-cl": "msvc",
+            "@rules_cc//cc/compiler:gcc": "gcc",
+            "@rules_cc//cc/compiler:mingw-gcc": "gcc",
+            "//conditions:default": "",
         }),
         visibility = ["//visibility:public"],
     )

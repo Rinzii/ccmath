@@ -5,6 +5,7 @@ workspace "ccmath-consumer"
 
 project "consumer"
     kind "ConsoleApp"
+    architecture(os.hostarch())
     language "C++"
     cppdialect "C++17"
     targetdir "bin"

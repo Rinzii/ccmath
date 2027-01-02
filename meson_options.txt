@@ -64,5 +64,5 @@ option('deterministic',
        description : 'Use deterministic math kernels',
 )
 
-option('simd_prefer', type : 'combo', choices : ['avx2', 'sse2'], value : 'avx2',
+option('simd_prefer', type : 'combo', choices : ['default', 'avx2', 'sse2'], value : 'default',
        description : 'x86 target when building without runtime CPU detection')
