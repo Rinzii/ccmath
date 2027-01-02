@@ -61,7 +61,8 @@ namespace
 				std::memcpy(&r, &expected, sizeof(T));
 				const Word dist = l < r ? r - l : l - r;
 				++counts[binary][dist > 4 ? 4 : dist];
-				if ((dist > 1 || std::signbit(expected) != std::signbit(result) || (bad & ~FE_UNDERFLOW) ||
+				const Word tolerance = binary && std::abs(expected) <= Limits::min() ? 0 : 1;
+				if ((dist > tolerance || std::signbit(expected) != std::signbit(result) || (bad & ~FE_UNDERFLOW) ||
 					 ((bad & FE_UNDERFLOW) && std::abs(expected) > Limits::min())) &&
 					++failures <= 12)
 				{
@@ -123,6 +124,9 @@ namespace
 					pair(v, w);
 				}
 			}
+
+			pair(Limits::min(), T{0.75} / Limits::epsilon());
+			pair(Limits::min() * T{1.5}, T{1} / Limits::epsilon());
 
 			if constexpr (Limits::digits == 53)
 			{

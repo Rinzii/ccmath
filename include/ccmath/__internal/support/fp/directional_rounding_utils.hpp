@@ -11,6 +11,8 @@
 #pragma once
 
 #include "../../config/abi.hpp"
+#include "../../config/arch/targets/arm.hpp"
+#include "../../cpp/limits.hpp"
 #include "../../cpp/type_traits.hpp"
 #include "../../predef/inline_asm.hpp"
 #include "../../predef/likely.hpp"		 // IWYU pragma: keep
@@ -72,6 +74,13 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 			return rounding_barrier(Round(rounding_barrier(operands)...));
 #endif
 		}
+
+		template <typename T>
+		inline constexpr bool tininess_before =
+#ifdef CCM_TARGET_ARCH_ARM
+			sizeof(T) <= sizeof(double) ||
+#endif
+			cpp::numeric_limits<T>::tinyness_before;
 
 		template <bool ShouldSignalExceptions, bool TininessBefore, typename T>
 		[[nodiscard]] constexpr T round_significand(FPBits<T> truncated, bool round_bit, bool sticky_bit, bool unbounded_round_bit) noexcept

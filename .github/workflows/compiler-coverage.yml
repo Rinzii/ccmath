@@ -117,3 +117,5 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 .github/ci/compiler-releases.py
+        env:
+          GH_TOKEN: ${{ github.token }}

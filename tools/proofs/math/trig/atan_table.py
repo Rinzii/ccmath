@@ -198,6 +198,13 @@ def reduction(rows):
     # Scaling the smaller inputs by 2^512 keeps the product residual above underflow.
     require(-1074+512 >= -900 and 901+105 < 1022, "ratio product range")
 
+    for precision, storage in ((24, 64), (53, 128)):
+        max_den_times_ratio = (2**precision - 1) * Q(1, 2**(precision + 1))
+        max_ratio = max_den_times_ratio / 2**(precision - 1)
+        scaled_correction = 4 * max_den_times_ratio * 2**precision * max_ratio / 3
+        require(scaled_correction < 1, "tiny atan2 cubic correction below one scaled numerator unit")
+        require(2 * precision + 2 <= storage, "tiny atan2 scaled numerator fits")
+
     # Since |atan''| < 1, the change in slope is bounded by the change in the argument.
     diff = Q(0)
 
@@ -270,11 +277,31 @@ def bind(src):
         "atan_detail::evaluate<single>(1/a,atan_detail::ROTATE[key+1])",
     ], ordered=True)
     circuit.require("atan2_impl", [
+        "gap=y_bits.get_exponent()-x_bits.get_exponent();",
         "limit=cpp::numeric_limits<T>::digits+2;",
         "if(gap>limit)",
         "if(gap< -limit&&x_bits.is_neg())",
-        "if(CCM_UNLIKELY(gap< -(cpp::numeric_limits<T>::digits+1)/2&&!x_bits.is_neg()))",
+        "if(CCM_UNLIKELY(gap< -cpp::numeric_limits<T>::digits&&!x_bits.is_neg()))",
+        "return atan_detail::tiny_angle(y_bits,x_bits);",
         "return atan_detail::finite_angle(y,x);",
+    ], ordered=True)
+    circuit.require("tiny_angle", [
+        "using Wide=cpp::conditional_t<sizeof(T)==4,cpp::uint64_t,types::uint128_t>;",
+        "minimum=1-Bits::exponent_bias;",
+        "num=types::NormalizedFloat<T>::from_finite_nonzero(y);",
+        "den=x.get_explicit_mantissa();",
+        "gap=num.exponent-x.get_exponent();",
+        "exponent=gap-static_cast<int>(num.mantissa<den);",
+        "binade=exponent<minimum?minimum:exponent;",
+        "shift=gap-binade+Bits::fraction_length;",
+        "if(shift< -1)",
+        "return support::fp::underflow_result<T>(y.sign());",
+        "scaled=static_cast<Wide>(num.mantissa)<<static_cast<unsigned>(shift+2);",
+        "quarters=static_cast<U>((scaled-Wide{1})/Wide{den});",
+        "offset=static_cast<U>(binade-minimum)<<Bits::fraction_length;",
+        "offset+(quarters>>2)",
+        "truncated.set_sign(y.sign());",
+        "return support::fp::round_significand<true,support::fp::tininess_before<T>>(truncated,(quarters&2U)!=0,true,(quarters&1U)!=0);",
     ], ordered=True)
 
     for before, after in (
@@ -285,6 +312,7 @@ def bind(src):
         ("p[5]", "p[4]"),
         ("z4", "z2"),
         ("cell.linear", "cell.hi"),
+        ("scaled-Wide{1}", "scaled"),
     ):
         circuit.reject(before, after)
 

@@ -193,6 +193,11 @@ TEST(CcmathBasicTests, FmodLongDoublePrecision)
 
 TEST(CcmathBasicTests, FmodTypesAndOverloads)
 {
+	constexpr auto integral = &ccm::fmod<int>;
+	static_assert(std::is_same_v<decltype(integral), double (*const)(int, int)>);
+	static_assert(integral(7, 3) == 1.0);
+	static_assert(ccm::fmod<int>(7, 2.5) == 2.0);
+
 	// Integer overload promotes to double.
 	ccm::test::ExpectFpEq(ccm::fmod(10, 3), std::fmod(10, 3));
 	static_assert(std::is_same_v<decltype(ccm::fmod(10, 3)), double>, "integer fmod must return double");

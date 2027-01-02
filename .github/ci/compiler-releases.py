@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 import gzip
 from html.parser import HTMLParser
 import json
+import os
 import runpy
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -9,7 +10,12 @@ from xml.etree import ElementTree
 
 
 def fetch(url):
-    with urlopen(Request(url, headers={"User-Agent": "ccmath-ci"}), timeout=45) as response:
+    request = Request(url, headers={"User-Agent": "ccmath-ci"})
+    token = os.environ.get("GH_TOKEN")
+    if token and request.type == "https" and request.host == "api.github.com":
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
+
+    with urlopen(request, timeout=45) as response:
         return response.read()
 
 

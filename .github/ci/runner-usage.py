@@ -1,6 +1,23 @@
 import json
-import sys
+import os
+import subprocess
 from datetime import datetime, timezone
+
+
+def job_pages():
+    run = f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+    jobs = f"{run}/attempts/{os.environ['GITHUB_RUN_ATTEMPT']}/jobs"
+    for size, timeout in ((100, 15), (30, 30)):
+        command = ["gh", "api", "--paginate", "--slurp", f"{jobs}?per_page={size}"]
+        try:
+            pages = json.loads(subprocess.check_output(command, timeout=timeout))
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, json.JSONDecodeError):
+            continue
+
+        if isinstance(pages, list) and all(isinstance(page, dict) and isinstance(page.get("jobs"), list) for page in pages):
+            return pages
+
+    return []
 
 
 def peak_runners(pages, observed_at):
@@ -42,8 +59,9 @@ def peak_runners(pages, observed_at):
 
 
 if __name__ == "__main__":
+    pages = job_pages()
     observed_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    peak = peak_runners(json.load(sys.stdin), observed_at)
+    peak = peak_runners(pages, observed_at)
 
     if peak:
         print(f"Peak concurrent runners observed for this run attempt: **{peak}**.")

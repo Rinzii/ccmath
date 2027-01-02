@@ -342,6 +342,45 @@ TEST(CcmathTrigKernelRegression, TangentSpecialValues)
 	}
 }
 
+TEST(CcmathTrigKernelRegression, Atan2TinyRatios)
+{
+	ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+	const auto check_type = [](auto scale, int mode)
+	{
+		using T				= decltype(scale);
+		using Bits			= ccm::_internal::support::fp::FPBits<T>;
+		constexpr T minimum = std::numeric_limits<T>::min();
+		for (const auto sign : {ccm::_internal::types::Sign::POS, ccm::_internal::types::Sign::NEG})
+		{
+			const bool away	 = mode == (sign.is_neg() ? FE_DOWNWARD : FE_UPWARD);
+			const auto check = [sign](T numerator, T denominator, typename Bits::storage_type magnitude)
+			{
+				volatile T y = sign.is_neg() ? -numerator : numerator;
+				volatile T x = denominator;
+				EXPECT_EQ(Bits(ccm::atan2(y, x)).uintval(), Bits::zero(sign).uintval() | magnitude);
+			};
+
+			check(minimum, scale * T{1.5}, away ? 2U : 1U);
+			check(minimum, scale * 2, away || mode == FE_TONEAREST ? 1U : 0U);
+			check(minimum * T{1.5}, scale * 2, away ? 2U : 1U);
+			check(minimum, scale * 8, away ? 1U : 0U);
+
+			const Bits exact(T{0x1.4p-4} / scale);
+			check(T{0x1.18p-3} / scale, T{1.75}, away || mode == FE_TONEAREST ? exact.uintval() : exact.uintval() - 1);
+		}
+	};
+
+	for (int mode : ccm::test::kCcmathRoundingModes)
+	{
+		SCOPED_TRACE(ccm::test::RoundingModeName(mode));
+		const ccm::test::ScopedRoundingMode rounding(mode);
+		ASSERT_TRUE(rounding.active());
+		check_type(0x1p22F, mode);
+		check_type(0x1p51, mode);
+	}
+}
+
 TEST(CcmathTrigKernelRegression, DoubleWithinContract)
 {
 	volatile std::uint64_t input[]{0x3ff8000000000000ULL, 0x4170000000000000ULL, 0x430c6bf526340000ULL, 0x7feffffc57ca82aeULL, 0x419d6f3454000000ULL};

@@ -39,7 +39,7 @@ CCM_BEGIN_NAMESPACE
 	/**
 	 * \brief Computes the truncating remainder after conversion to a common floating-point type.
 	 */
-	template <typename T, typename U, typename = _internal::support::enable_if_mixed_arithmetic_t<T, U>>
+	template <typename T, typename U = T, typename = _internal::support::enable_if_mixed_arithmetic_t<T, U>>
 	constexpr auto fmod(T x, U y)
 	{
 		using shared_type = _internal::support::cmath_result_t<T, U>;

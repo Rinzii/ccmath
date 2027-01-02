@@ -12,7 +12,9 @@
 
 #include "../../../math/numbers.hpp"
 #include "../../config/abi.hpp"
+#include "../../cpp/cstdint.hpp"
 #include "../../cpp/limits.hpp"
+#include "../../cpp/type_traits.hpp"
 #include "../../math/accel/scalar.hpp"
 #include "../../predef/attributes/always_inline.hpp"
 #include "../../predef/likely.hpp"
@@ -24,6 +26,8 @@
 #include "../../support/fp/range_result.hpp"
 #include "../../support/is_constant_evaluated.hpp"
 #include "../../support/multiply_add.hpp"
+#include "../../types/int128_types.hpp"
+#include "../../types/normalized_float.hpp"
 #include "atan_table.hpp"
 #include "inv_trig_data.hpp"
 
@@ -154,6 +158,32 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 			}
 
 			template <typename T>
+			[[nodiscard]] constexpr T tiny_angle(support::fp::FPBits<T> y, support::fp::FPBits<T> x) noexcept
+			{
+				using Bits			  = support::fp::FPBits<T>;
+				using U				  = typename Bits::storage_type;
+				using Wide			  = cpp::conditional_t<sizeof(T) == 4, cpp::uint64_t, types::uint128_t>;
+				constexpr int minimum = 1 - Bits::exponent_bias;
+				const auto num		  = types::NormalizedFloat<T>::from_finite_nonzero(y);
+				const U den			  = x.get_explicit_mantissa();
+				const int gap		  = num.exponent - x.get_exponent();
+				const int exponent	  = gap - static_cast<int>(num.mantissa < den);
+				const int binade	  = exponent < minimum ? minimum : exponent;
+				const int shift		  = gap - binade + Bits::fraction_length;
+				if (shift < -1)
+				{
+					return support::fp::underflow_result<T>(y.sign());
+				}
+
+				const Wide scaled = static_cast<Wide>(num.mantissa) << static_cast<unsigned>(shift + 2);
+				const U quarters  = static_cast<U>((scaled - Wide{1}) / Wide{den});
+				const U offset	  = static_cast<U>(binade - minimum) << Bits::fraction_length;
+				Bits truncated(offset + (quarters >> 2));
+				truncated.set_sign(y.sign());
+				return support::fp::round_significand<true, support::fp::tininess_before<T>>(truncated, (quarters & 2U) != 0, true, (quarters & 1U) != 0);
+			}
+
+			template <typename T>
 			[[nodiscard]] constexpr T extended_atan(T x) noexcept
 			{
 				const support::fp::FPBits<T> bits(x);
@@ -271,17 +301,10 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 
 			if constexpr (cpp::numeric_limits<T>::digits <= 53)
 			{
-				if (CCM_UNLIKELY(gap < -(cpp::numeric_limits<T>::digits + 1) / 2 && !x_bits.is_neg()))
+				if (CCM_UNLIKELY(gap < -cpp::numeric_limits<T>::digits && !x_bits.is_neg()))
 				{
-					const T ratio = y / x;
-					if (CCM_UNLIKELY(fp_bits_t(ratio).is_zero()))
-					{
-						support::fenv::set_errno_if_required(ERANGE);
-						return ratio;
-					}
-
 					// At this exponent gap the cubic correction is less than half a spacing.
-					return support::fp::round_with_small_correction(ratio, y_bits.is_neg() ? types::Sign::POS : types::Sign::NEG);
+					return atan_detail::tiny_angle(y_bits, x_bits);
 				}
 
 				return atan_detail::finite_angle(y, x);

@@ -11,7 +11,6 @@
 #pragma once
 
 #include "../../config/abi.hpp"
-#include "../../config/arch/targets/arm.hpp"
 #include "../../cpp/cstdint.hpp"
 #include "../../cpp/limits.hpp"
 #include "../../cpp/type_traits.hpp"
@@ -69,13 +68,6 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 				return cpu_features().fma && in_hardware_range(x) && in_hardware_range(y) && in_hardware_range(z);
 			}
 #endif
-
-			template <typename T>
-			inline constexpr bool tininess_before =
-#ifdef CCM_TARGET_ARCH_ARM
-				sizeof(T) <= sizeof(double) ||
-#endif
-				cpp::numeric_limits<T>::tinyness_before;
 
 			template <typename Int>
 			[[nodiscard]] constexpr bool int_is_zero(const Int & value)
