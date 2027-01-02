@@ -153,6 +153,11 @@ TEST(CcmathMiscTests, LgammaDoubleMpfrValues)
 				{0x1.bp+1, {0x1.10d17244ceb8p+0, 0x1.10d17244ceb81p+0, 0x1.10d17244ceb8p+0, 0x1.10d17244ceb8p+0}},
 				{0x1.b000000000001p+1, {0x1.10d17244ceb83p+0, 0x1.10d17244ceb83p+0, 0x1.10d17244ceb82p+0, 0x1.10d17244ceb82p+0}},
 				{0x1.ed116480100bfp+3, {0x1.a49ff06f50b8dp+4, 0x1.a49ff06f50b8ep+4, 0x1.a49ff06f50b8dp+4, 0x1.a49ff06f50b8dp+4}},
+				{0x1p505, {0x1.5d0a1147dce24p+513, 0x1.5d0a1147dce25p+513, 0x1.5d0a1147dce24p+513, 0x1.5d0a1147dce24p+513}},	  // Scaled Stirling cutoff.
+				{0x1p506, {0x1.5dbb835fd4b41p+514, 0x1.5dbb835fd4b42p+514, 0x1.5dbb835fd4b41p+514, 0x1.5dbb835fd4b41p+514}},	  // 1/(1680*x^2) < DBL_MIN.
+				{0x1p510, {0x1.60814bbfb3fb5p+518, 0x1.60814bbfb3fb6p+518, 0x1.60814bbfb3fb5p+518, 0x1.60814bbfb3fb5p+518}},	  // 1/(156*x^2) < DBL_MIN.
+				{0x1p600, {0x1.9ee3682cd3be4p+608, 0x1.9ee3682cd3be5p+608, 0x1.9ee3682cd3be4p+608, 0x1.9ee3682cd3be4p+608}},	  // 1/x^2 < DBL_TRUE_MIN.
+				{0x1p1000, {0x1.5a12d6d005c94p+1009, 0x1.5a12d6d005c94p+1009, 0x1.5a12d6d005c93p+1009, 0x1.5a12d6d005c93p+1009}}, // Former scaling cutoff.
 				{0x1.73d8e39b3a268p+1014, {0x1.fe001fb1fd3b1p+1023, 0x1.fe001fb1fd3b1p+1023, 0x1.fe001fb1fd3bp+1023, 0x1.fe001fb1fd3bp+1023}},
 			};
 
@@ -166,7 +171,13 @@ TEST(CcmathMiscTests, LgammaDoubleMpfrValues)
 				ASSERT_TRUE(ccm::test::ClearFenvExceptions());
 				ccm::test::ExpectSameFloatingAsStd(ccm::_internal::impl::lgamma_double_impl(x), expected);
 				ccm::test::ExpectSameFloatingAsStd(ccm::lgamma(x), expected);
-				EXPECT_EQ(ccm::test::CurrentFenvExceptions() & FE_OVERFLOW, 0);
+
+				if constexpr (std::numeric_limits<long double>::digits == std::numeric_limits<double>::digits)
+				{
+					ccm::test::ExpectSameFloatingAsStd(ccm::lgammal(x), static_cast<long double>(expected));
+				}
+
+				EXPECT_EQ(ccm::test::CurrentFenvExceptions() & (FE_OVERFLOW | FE_UNDERFLOW), 0);
 				EXPECT_EQ(std::fegetround(), mode);
 			}
 		});

@@ -45,7 +45,7 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 		{
 			using fp_bits = support::fp::FPBits<double>;
 
-			inline constexpr double k_scaled_stirling_threshold = 0x1p1000;
+			inline constexpr double k_scaled_stirling_threshold = 0x1p505; // Switch before 1/(1680*x^2) becomes subnormal.
 			inline constexpr double k_reflection_threshold		= -32.0;
 			inline constexpr double k_log_gamma_center			= 0x1.4ep+1;
 			inline constexpr double k_log_gamma_coeffs[]		= {0x1.753887fb60e69p-2,
