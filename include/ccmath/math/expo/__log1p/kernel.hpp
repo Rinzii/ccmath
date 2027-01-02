@@ -17,7 +17,6 @@
 #include "../../../__internal/predef/unlikely.hpp"
 #include "../../../__internal/support/fenv/fenv_support.hpp"
 #include "../../../__internal/support/fp/range_result.hpp"
-#include "../../../__internal/support/is_constant_evaluated.hpp"
 #include "log1p_impl.hpp"
 
 #include <cerrno>
@@ -58,11 +57,6 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 				}
 
 				return support::fp::domain_error(-cpp::numeric_limits<T>::quiet_NaN());
-			}
-
-			if (support::is_constant_evaluated() && support::fp::constant_inexact_subnormal(num))
-			{
-				return num;
 			}
 
 			if constexpr (cpp::is_same_v<T, float>)

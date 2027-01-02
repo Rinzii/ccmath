@@ -143,6 +143,7 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 			return bits.get_val();
 		}
 
+		// For functions whose exact value is close to x but differs from it for every nonzero subnormal.
 		template <typename T>
 		[[nodiscard]] CCM_ALWAYS_INLINE constexpr T round_with_small_correction(T x, types::Sign correction) noexcept
 		{
@@ -235,20 +236,6 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 			}
 
 			return FPBits<T>::inf().get_val();
-		}
-
-		// For functions whose exact value is close to x but differs from it for every nonzero subnormal.
-		template <typename T>
-		[[nodiscard]] constexpr bool constant_inexact_subnormal(T x) noexcept
-		{
-			const FPBits<T> bits(x);
-			if (bits.is_subnormal() && !bits.is_zero())
-			{
-				fenv::set_errno_if_required(ERANGE);
-				return true;
-			}
-
-			return false;
 		}
 
 		template <typename T>

@@ -32,6 +32,9 @@ TEST(CcmathBasicTests, LerpStaticAssert)
 	static_assert(ccm::lerp(-0x1p1023, -0x1p53, -0x1.fffffffffffffp-1) == -std::numeric_limits<double>::max()); // Just inside the overflow midpoint.
 	static_assert(ccm::lerp(0x1p127F, 0.0F, -0x1.fffffep-1F) == std::numeric_limits<float>::infinity());		// Tie at the overflow midpoint.
 	static_assert(ccm::lerp(0x1p1023, 0.0, -0x1.fffffffffffffp-1) == std::numeric_limits<double>::infinity());	// Tie at the overflow midpoint.
+
+	constexpr double start = 2.0;
+	static_assert(ccm::lerp<decltype(start)>(start, 4.0, 0.5) == 3.0);
 }
 
 TEST(CcmathBasicTests, LerpCancellation)

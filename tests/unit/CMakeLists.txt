@@ -43,6 +43,13 @@ ccmath_add_suite(simple constexpr-fmaf-upward OWN_MAIN
         SOURCES ../src/math/basic/fma_constexpr_upward_config_test.cpp
         DEFINITIONS CCM_CONSTEXPR_ROUNDING_MODE=FE_UPWARD)
 
+foreach (mode TONEAREST UPWARD DOWNWARD TOWARDZERO)
+    string(TOLOWER "${mode}" mode_name)
+    ccmath_add_suite(simple constexpr-subnormal-${mode_name} OWN_MAIN
+            SOURCES ../src/math/subnormal_constexpr_rounding_config_test.cpp
+            DEFINITIONS CCM_CONSTEXPR_ROUNDING_MODE=FE_${mode})
+endforeach ()
+
 foreach (mode UPWARD DOWNWARD TOWARDZERO)
     string(TOLOWER "${mode}" mode_name)
     ccmath_add_suite(simple constexpr-logaddexp-${mode_name} OWN_MAIN

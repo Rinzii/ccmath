@@ -244,4 +244,7 @@ TEST(CcmathPowerTests, HypotCbrtCompileTime)
 	static_assert(ccm::cbrt(8.0) == 2.0);
 	static_assert(std::is_same_v<decltype(ccm::cbrt(8U)), double>);
 	static_assert(ccm::cbrt(-8) == -2.0);
+
+	constexpr double volume = 8.0;
+	static_assert(ccm::cbrt<decltype(volume)>(volume) == 2.0);
 }

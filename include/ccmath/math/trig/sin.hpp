@@ -19,8 +19,6 @@
 #include "../../__internal/config/abi.hpp"
 #include "../../__internal/cpp/type_traits.hpp"
 #include "../../__internal/predef/attributes/always_inline.hpp"
-#include "../../__internal/support/fp/range_result.hpp"
-#include "../../__internal/support/is_constant_evaluated.hpp"
 #include "__sin/kernel.hpp"
 
 CCM_BEGIN_NAMESPACE
@@ -38,11 +36,6 @@ CCM_BEGIN_NAMESPACE
 	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
 	CCM_ALWAYS_INLINE constexpr T sin(T num)
 	{
-		if (_internal::support::is_constant_evaluated() && _internal::support::fp::constant_inexact_subnormal(num))
-		{
-			return num;
-		}
-
 		return _internal::gen::sin_gen(num);
 	}
 

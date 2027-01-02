@@ -41,7 +41,7 @@ CCM_BEGIN_NAMESPACE
 			return _internal::support::fp::nan_from_inputs(num);
 		}
 
-		return _internal::gen::cbrt_gen<T>(num);
+		return _internal::gen::cbrt_gen(num);
 	}
 
 	/**

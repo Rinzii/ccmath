@@ -64,6 +64,9 @@ namespace
 	constexpr double overflow		= constant_rounding == CCM_FE_DOWNWARD || constant_rounding == CCM_FE_TOWARDZERO ? max_double : infinity;
 	constexpr double exp_underflow	= constant_rounding == CCM_FE_UPWARD ? std::numeric_limits<double>::denorm_min() : 0.0;
 
+	constexpr float inward	= constant_rounding == CCM_FE_DOWNWARD || constant_rounding == CCM_FE_TOWARDZERO ? 0.0F : denorm_min_f;
+	constexpr float outward = constant_rounding == CCM_FE_UPWARD ? 2 * denorm_min_f : denorm_min_f;
+
 	constexpr double large = 1024.0, underflow_input = -2048.0, neg_zero = -0.0, minus_two = -2.0, large_neg_int = -0x1p40;
 	constexpr float tiny_exponent = -148.5F, minus_one = -1.0F, zero = 0.0F;
 	constexpr int negative_integer	   = -2;
@@ -96,8 +99,10 @@ TEST(CcmathConstexprErrno, TranscendentalDomainPolesAndRange)
 	static_assert(constant_result<ccm::tgammaf, zero, infinity>(0) == permissive);
 	static_assert(constant_result<ccm::lgamma<double>, minus_two, infinity>(0) == permissive);
 	static_assert(constant_result<ccm::lgamma<double>, max_double, overflow>(0) == permissive);
-	static_assert(constant_result<ccm::expm1f, denorm_min_f, denorm_min_f>(0) == permissive);
-	static_assert(constant_result<ccm::sinf, denorm_min_f, denorm_min_f>(0) == permissive);
+	static_assert(constant_result<ccm::expm1f, denorm_min_f, outward>(0) == permissive);
+	static_assert(constant_result<ccm::log1pf, denorm_min_f, inward>(0) == permissive);
+	static_assert(constant_result<ccm::sinf, denorm_min_f, inward>(0) == permissive);
+	static_assert(constant_result<ccm::asinf, denorm_min_f, outward>(0) == permissive);
 	static_assert(constant_result<ccm::tgammaf, gamma_tiny, negative_underflow>(0) == permissive);
 	static_assert(ccm::exp2f(-149.0F) == denorm_min_f);
 	constexpr int min_power = std::numeric_limits<long double>::min_exponent - std::numeric_limits<long double>::digits;

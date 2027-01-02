@@ -39,7 +39,8 @@ CCM_BEGIN_NAMESPACE
 	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
 	CCM_ALWAYS_INLINE constexpr T lerp(T a, T b, T t) noexcept
 	{
-		return _internal::gen::lerp_gen<T, _internal::support::fp::dispatch_fma<T>>(a, b, t);
+		using result_type = _internal::cpp::remove_cv_t<T>;
+		return _internal::gen::lerp_gen<result_type, _internal::support::fp::dispatch_fma<result_type>>(a, b, t);
 	}
 
 	/**

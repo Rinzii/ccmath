@@ -63,12 +63,6 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 																				: -static_cast<T>(1);
 					return true;
 				}
-
-				if (support::fp::constant_inexact_subnormal(x))
-				{
-					result = x;
-					return true;
-				}
 			}
 			else
 			{
