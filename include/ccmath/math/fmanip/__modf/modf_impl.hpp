@@ -11,8 +11,13 @@
 #pragma once
 
 #include "../../../__internal/config/abi.hpp"
+#include "../../../__internal/cpp/limits.hpp"
+#include "../../../__internal/cpp/type_traits.hpp"
 #include "../../../__internal/math/nearest/integral_round.hpp"
 #include "../../../__internal/predef/attributes/never_inline.hpp"
+#include "../../../__internal/support/cmath_result.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/fp/range_result.hpp"
 
 /// \cond CCMATH_INTERNAL
 CCM_BEGIN_INTERNAL_NAMESPACE
@@ -49,6 +54,25 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 			Bits frac(x - whole);
 			frac.set_sign(bits.sign());
 			return frac.get_val();
+		}
+
+		template <typename Input, typename T>
+		constexpr T modf_impl(Input x, T * iptr) noexcept
+		{
+			if constexpr (cpp::is_floating_point_v<Input> && cpp::numeric_limits<Input>::digits > cpp::numeric_limits<T>::digits)
+			{
+				if (support::fp::FPBits<Input>{x}.is_nan())
+				{
+					*iptr = support::fp::nan_from_inputs(T{0}, x);
+					return *iptr;
+				}
+
+				return modf_impl(static_cast<T>(x), iptr);
+			}
+			else
+			{
+				return modf_impl(support::cmath_promote<T>(x), iptr);
+			}
 		}
 	} // namespace impl
 

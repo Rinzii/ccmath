@@ -65,9 +65,9 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 			}
 #endif
 
-			for (const auto word : words)
+			for (cpp::size_t i = 0; i < WordCount; ++i)
 			{
-				if (word != 0)
+				if (words[i] != 0)
 				{
 					return false;
 				}

@@ -35,7 +35,7 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 		}
 
 		template <typename T>
-		[[nodiscard]] constexpr T lerp_overflow(T a, T b, T t) noexcept
+		[[nodiscard]] constexpr T lerp_wide(T a, T b, T t) noexcept
 		{
 			using types::quick_add;
 			using types::quick_mul;
@@ -46,9 +46,22 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 			const auto start		 = Wide{a};
 			const auto first_product = quick_mul(Wide{t}, Wide{-a});
 			const auto last_product	 = quick_mul(Wide{t}, Wide{b});
-			const auto interpolated =
-				t < 0 && t > -1 ? quick_add(quick_add(start, last_product), first_product) : quick_add(quick_add(first_product, last_product), start);
-			int mode = support::fenv::get_rounding_mode();
+			const Wide * terms[5]{&start};
+			const auto insert = [](const Wide ** ordered, cpp::size_t index, const Wide & term)
+			{
+				while (index > 0 && term.get_unbiased_exponent() > ordered[index - 1]->get_unbiased_exponent())
+				{
+					ordered[index] = ordered[index - 1];
+					--index;
+				}
+
+				ordered[index] = &term;
+			};
+
+			insert(terms, 1, first_product);
+			insert(terms, 2, last_product);
+			const auto interpolated = quick_add(quick_add(*terms[0], *terms[1]), *terms[2]);
+			int mode				= support::fenv::get_rounding_mode();
 			if (interpolated.mantissa.is_zero())
 			{
 				return Bits::zero(mode == CCM_FE_DOWNWARD ? types::Sign::NEG : types::Sign::POS).get_val();
@@ -68,17 +81,8 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 
 			const Wide neg_boundary{-boundary};
 			const Wide neg_half_rounded{nearest ? -rounded / 2 : T{}};
-			const Wide * terms[]{&start, &first_product, &last_product, &neg_boundary, &neg_half_rounded};
-
-			for (cpp::size_t i = 1; i < cpp::extent_v<decltype(terms)>; ++i)
-			{
-				for (cpp::size_t j = i; j > 0 && terms[j]->get_unbiased_exponent() > terms[j - 1]->get_unbiased_exponent(); --j)
-				{
-					const auto smaller = terms[j - 1];
-					terms[j - 1]	   = terms[j];
-					terms[j]		   = smaller;
-				}
-			}
+			insert(terms, 3, neg_boundary);
+			insert(terms, 4, neg_half_rounded);
 
 			Wide distance{};
 
@@ -176,7 +180,7 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 
 					if (DoubleBits{interpolated}.abs().get_val() >= cpp::numeric_limits<T>::max())
 					{
-						return lerp_overflow(a, b, t);
+						return lerp_wide(a, b, t);
 					}
 
 					x = static_cast<T>(interpolated);
@@ -184,25 +188,33 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 				else
 				{
 					const T anchor = scale ? lerp_half(from) : from;
+					const T target = scale ? lerp_half(to) : to;
+					if (!crosses_zero && Bits{to}.abs().uintval() == Bits::max_normal().uintval() && Bits{weight}.abs().get_val() <= 1 &&
+						!support::fenv::rounding_mode_is_round_to_nearest())
+					{
+						return lerp_wide(a, b, t);
+					}
+
 					T delta{};
 					T residual{};
-					if (!crosses_zero && Bits{to}.abs().uintval() == Bits::max_normal().uintval())
+					if (Bits{target}.abs().uintval() >= Bits{anchor}.abs().uintval())
 					{
-						if (Bits{weight}.abs().get_val() <= 1 && !support::fenv::rounding_mode_is_round_to_nearest())
-						{
-							return lerp_overflow(a, b, t);
-						}
-
-						support::fast_two_sum(delta, residual, to, -anchor);
+						support::fast_two_sum(delta, residual, target, -anchor);
 					}
 					else
 					{
-						support::two_sum(delta, residual, scale ? lerp_half(to) : to, -anchor);
+						support::fast_two_sum(delta, residual, -anchor, target);
 					}
 
 					x = Fused(weight, delta, anchor);
-					if (residual != 0 && Bits{x}.is_finite())
+					if (residual != 0 && Bits{x}.abs().uintval() < Bits::max_normal().uintval())
 					{
+						if (!support::fenv::rounding_mode_is_round_to_nearest())
+						{
+							return lerp_wide(a, b, t);
+						}
+
+						const T leading_term = x;
 						if (Bits{x}.is_subnormal() && Bits{anchor}.abs().get_val() <= 1 && Bits{weight}.abs().get_val() <= 2)
 						{
 							constexpr T lift	  = 1 / cpp::numeric_limits<T>::min();
@@ -213,6 +225,11 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 						else
 						{
 							x = Fused(weight, residual, x);
+						}
+
+						if (x != leading_term && Bits{residual}.sign() != Bits{delta}.sign())
+						{
+							return lerp_wide(a, b, t);
 						}
 					}
 
@@ -229,7 +246,7 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 
 			if (finite && Bits{x}.abs().uintval() > half_max)
 			{
-				x = lerp_overflow(a, b, t);
+				x = lerp_wide(a, b, t);
 			}
 
 			// MSVC can lower the clamp to min/max instructions that select b on a zero tie.
@@ -238,7 +255,13 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 				return x;
 			}
 
-			if ((t > 1) == (b > a))
+			const bool increasing = b > a;
+			if (finite && ((t > 0) == increasing ? x < a : x > a))
+			{
+				return a;
+			}
+
+			if ((t > 1) == increasing)
 			{
 				return b <= x ? x : b;
 			}

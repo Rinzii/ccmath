@@ -52,6 +52,15 @@ CCM_BEGIN_NAMESPACE
 		return ccm::modf(static_cast<double>(x), iptr);
 	}
 
+	template <typename Input,
+			  typename T,
+			  typename = _internal::cpp::enable_if_t<_internal::cpp::is_arithmetic_v<Input> && _internal::cpp::is_floating_point_v<T> &&
+													 _internal::cpp::is_same_v<T, _internal::cpp::remove_cv_t<T>>>>
+	constexpr T modf(Input x, T * iptr) noexcept
+	{
+		return _internal::impl::modf_impl(x, iptr);
+	}
+
 	/**
 	 * \brief Single-precision form of ccm::modf.
 	 * \param x Value to split.

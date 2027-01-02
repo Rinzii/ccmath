@@ -117,6 +117,49 @@ TEST(CcmathFmanipTests, ModfIntegerArgument)
 	EXPECT_TRUE(ccm::signbit(fraction));
 }
 
+template <typename T, typename Input>
+constexpr bool CheckModfConversion(Input x, T integer, T fraction)
+{
+	T whole{};
+	static_assert(std::is_same_v<decltype(ccm::modf(x, &whole)), T>);
+	const T part = ccm::modf(x, &whole);
+	return whole == integer && part == fraction && ccm::signbit(part) == ccm::signbit(fraction);
+}
+
+TEST(CcmathFmanipTests, ModfConvertsToOutputTypeBeforeSplitting)
+{
+	static_assert(CheckModfConversion(2.5F, 2.0, 0.5));
+	static_assert(CheckModfConversion(-2.5F, -2.0L, -0.5L));
+	static_assert(CheckModfConversion(0x1.ffffff8p+0, 2.0F, 0.0F));
+	static_assert(CheckModfConversion(-2.5, -2.0L, -0.5L));
+	static_assert(CheckModfConversion(2.5L, 2.0F, 0.5F));
+	static_assert(CheckModfConversion(-2.5L, -2.0, -0.5));
+	static_assert(CheckModfConversion(-3, -3.0F, -0.0F));
+	static_assert(CheckModfConversion(-3, -3.0L, -0.0L));
+
+	const volatile float input = 2.5F;
+	EXPECT_TRUE(CheckModfConversion(input, 2.0, 0.5));
+
+	double whole{};
+	constexpr double (*split)(double, double *) noexcept = &ccm::modf;
+	EXPECT_EQ(split(input, &whole), 0.5);
+	EXPECT_EQ(ccm::modf<double>(input, &whole), 0.5);
+}
+
+TEST(CcmathFmanipTests, ModfNarrowsNaNPayloadForBothParts)
+{
+	using FloatBits	 = ccm::_internal::support::fp::FPBits<float>;
+	using DoubleBits = ccm::_internal::support::fp::FPBits<double>;
+	using ccm::_internal::types::Sign;
+	constexpr auto expected = FloatBits::quiet_nan(Sign::NEG, 0x12345U);
+	constexpr auto input	= DoubleBits::quiet_nan(Sign::NEG, (0x12345ULL << (DoubleBits::fraction_length - FloatBits::fraction_length)) | 1U);
+
+	float whole{};
+	const auto fraction = ccm::modf(ccm::test::runtime_value(input.get_val()), &whole);
+	EXPECT_EQ(FloatBits{whole}.uintval(), expected.uintval());
+	EXPECT_EQ(FloatBits{fraction}.uintval(), expected.uintval());
+}
+
 TEST(CcmathFmanipTests, ModfSpecialValues)
 {
 	ccm::test::ExpectModfMatchesStd(std::numeric_limits<double>::quiet_NaN());

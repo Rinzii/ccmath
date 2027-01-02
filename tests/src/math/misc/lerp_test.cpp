@@ -67,6 +67,10 @@ TEST(CcmathBasicTests, LerpCancellation)
 
 TEST(CcmathBasicTests, LerpMonotoneNearZero)
 {
+	// Extrapolating by a quarter epsilon must not move either value toward zero.
+	static_assert(ccm::lerp(1.0, 0x1p-54, -0x1p-54) >= 1.0);
+	static_assert(ccm::lerp(-1.0, -0x1p-54, -0x1p-54) <= -1.0);
+
 	const ccm::test::ScopedFenvEnvironment environment;
 	ASSERT_TRUE(environment.active());
 
@@ -85,6 +89,54 @@ TEST(CcmathBasicTests, LerpMonotoneNearZero)
 			EXPECT_LE(ccm::lerp(low, high, -weight), low);
 			EXPECT_GE(ccm::lerp(high, low, -weight), high);
 		}
+
+		const auto check = [](auto one)
+		{
+			using T				   = decltype(one);
+			const volatile T small = std::numeric_limits<T>::epsilon() / 4;
+			EXPECT_GE(ccm::lerp(one, small, -small), one);
+			EXPECT_LE(ccm::lerp(-one, -small, -small), -one);
+			EXPECT_GE(ccm::_internal::gen::lerp_gen(one, small, -small), one);
+			EXPECT_LE(ccm::_internal::gen::lerp_gen(-one, -small, -small), -one);
+		};
+
+		check(1.0F);
+		check(1.0);
+		check(1.0L);
+	}
+}
+
+TEST(CcmathBasicTests, LerpAdjacentWeights)
+{
+	constexpr double min_normal = std::numeric_limits<double>::min();
+	constexpr double start		= 1 + std::numeric_limits<double>::epsilon();
+	static_assert(ccm::lerp(start, start / min_normal, -min_normal) == start * min_normal);
+
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+
+	const auto check = [](double a, double b, double t)
+	{
+		const volatile double before = std::nextafter(t, -std::numeric_limits<double>::infinity());
+		const volatile double weight = t;
+		EXPECT_GE(ccm::lerp(a, b, before), ccm::lerp(a, b, weight));
+		EXPECT_GE(ccm::_internal::gen::lerp_gen(a, b, before), ccm::_internal::gen::lerp_gen(a, b, weight));
+	};
+
+	constexpr double below_one = 1 - std::numeric_limits<double>::epsilon();
+	for (const int mode : ccm::test::kCcmathRoundingModes)
+	{
+		SCOPED_TRACE(ccm::test::RoundingModeName(mode));
+		const ccm::test::ScopedRoundingMode rounding(mode);
+		ASSERT_TRUE(rounding.active());
+
+		check(below_one, -2.0, -1.0);
+		check(below_one, -0x1p200, -0x1p-200);
+		check(below_one * min_normal, -1.0, -min_normal);
+		check(below_one * min_normal, -2 * min_normal, -1.0);
+
+		const volatile double target = start / min_normal;
+		EXPECT_EQ(ccm::lerp(start, target, -min_normal), start * min_normal);
 	}
 }
 
@@ -98,6 +150,25 @@ TEST(CcmathBasicTests, LerpAtFiniteLimit)
 		SCOPED_TRACE(ccm::test::RoundingModeName(mode));
 		const ccm::test::ScopedRoundingMode rounding(mode);
 		ASSERT_TRUE(rounding.active());
+
+		const auto check_saturation = [mode](auto one)
+		{
+			using T					= decltype(one);
+			using Limits			= std::numeric_limits<T>;
+			const volatile T target = ccm::scalbn(one, 2 * Limits::digits);
+			const volatile T weight = -ccm::scalbn(one, Limits::max_exponent - Limits::digits - 2);
+			for (const T sign : {-one, one})
+			{
+				const bool finite = mode == FE_TOWARDZERO || mode == (sign < 0 ? FE_UPWARD : FE_DOWNWARD);
+				const T expected  = sign * (finite ? Limits::max() : Limits::infinity());
+				EXPECT_EQ(ccm::lerp(sign, -sign * target, weight), expected);
+				EXPECT_EQ(ccm::_internal::gen::lerp_gen(sign, -sign * target, weight), expected);
+			}
+		};
+
+		check_saturation(1.0F);
+		check_saturation(1.0);
+		check_saturation(1.0L);
 
 		for (const double sign : {-1.0, 1.0})
 		{

@@ -13,7 +13,27 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <cstddef>
 #include <limits>
+
+TEST(CcmathFmanipTests, ScalbnIntegralExponents)
+{
+	static_assert(ccm::scalbn(1.5, std::size_t{3}) == 12.0);
+	static_assert(ccm::scalbn(3, 1U) == 6.0);
+	static_assert(ccm::scalbn(3, -1LL) == 1.5);
+	static_assert(ccm::scalbnf(1.5F, 3U) == 12.0F);
+	static_assert(ccm::scalbnl(1.5L, -2LL) == 0.375L);
+
+	constexpr double (*by_int)(double, int) noexcept   = ccm::scalbn;
+	constexpr double (*by_long)(double, long) noexcept = ccm::scalbn;
+	static_assert(by_int(1.5, 3) == by_long(1.5, 3L));
+
+	const volatile auto high = std::numeric_limits<unsigned long long>::max();
+	const volatile auto low	 = std::numeric_limits<long long>::min();
+	EXPECT_EQ(ccm::scalbn(1.0, high), std::numeric_limits<double>::infinity());
+	EXPECT_EQ(ccm::scalbnf(1.0F, high), std::numeric_limits<float>::infinity());
+	EXPECT_EQ(ccm::scalbnl(1.0L, low), 0.0L);
+}
 
 TEST(CcmathFmanipTests, ScalbnDouble)
 {

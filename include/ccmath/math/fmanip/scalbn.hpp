@@ -18,6 +18,8 @@
 
 #include "../../__internal/config/abi.hpp"
 #include "../../__internal/cpp/type_traits.hpp"
+#include "../../__internal/math/fmanip/ldexp_impl.hpp"
+#include "../../__internal/support/cmath_result.hpp"
 #include "ldexp.hpp"
 
 #include <climits>
@@ -83,6 +85,15 @@ CCM_BEGIN_NAMESPACE
 		return ccm::scalbn<double>(static_cast<double>(num), exp);
 	}
 
+	template <typename T,
+			  typename Integer,
+			  typename = _internal::cpp::enable_if_t<_internal::cpp::is_arithmetic_v<T> && _internal::cpp::is_integral_v<Integer>>>
+	constexpr _internal::support::cmath_promote_t<T> scalbn(T num, Integer exp) noexcept
+	{
+		using result_type = _internal::support::cmath_promote_t<T>;
+		return _internal::impl::ldexp_impl(static_cast<result_type>(num), +exp);
+	}
+
 	/**
 	 * \brief Scales a floating-point value by a power of the radix using a long exponent.
 	 * \tparam T Floating-point type of the argument and result.
@@ -131,6 +142,12 @@ CCM_BEGIN_NAMESPACE
 		return ccm::scalbn<float>(num, exp);
 	}
 
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
+	constexpr float scalbnf(float num, Integer exp) noexcept
+	{
+		return ccm::scalbn(num, exp);
+	}
+
 	/**
 	 * \brief Long double form of ccm::scalbn with an int exponent.
 	 * \param num Value to scale.
@@ -151,6 +168,12 @@ CCM_BEGIN_NAMESPACE
 	constexpr long double scalbnl(long double num, long exp) noexcept
 	{
 		return ccm::scalbn<long double>(num, exp);
+	}
+
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
+	constexpr long double scalbnl(long double num, Integer exp) noexcept
+	{
+		return ccm::scalbn(num, exp);
 	}
 
 	/**

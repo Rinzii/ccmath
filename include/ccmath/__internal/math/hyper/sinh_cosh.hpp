@@ -16,6 +16,8 @@
 #include "../../cpp/limits.hpp"
 #include "../../cpp/type_traits.hpp"
 #include "../../support/fp/range_result.hpp"
+#include "../expo/extended.hpp"
+#include "../fmanip/ldexp_impl.hpp"
 
 /// \cond CCMATH_INTERNAL
 CCM_BEGIN_INTERNAL_NAMESPACE
@@ -94,13 +96,23 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 					return support::fp::overflow_result<T>(sign);
 				}
 
-				const Wide e = gen::exp_gen(a / 2);
-				if (e / 2 > cpp::numeric_limits<T>::max() / e)
+				if constexpr (cpp::numeric_limits<T>::digits > cpp::numeric_limits<float>::digits)
 				{
-					return support::fp::overflow_result<T>(sign);
+					const int k			 = static_cast<int>(a * static_cast<Wide>(extended::LOG2_E) + Wide{0.5});
+					const Wide r		 = (a - k * static_cast<Wide>(extended::LN2_HI)) - k * static_cast<Wide>(extended::LN2_LO);
+					const Wide magnitude = gen::exp_gen(r);
+					return ldexp_impl(negative ? -magnitude : magnitude, k - 1);
 				}
+				else
+				{
+					const Wide e = gen::exp_gen(a / 2);
+					if (e / 2 > cpp::numeric_limits<T>::max() / e)
+					{
+						return support::fp::overflow_result<T>(sign);
+					}
 
-				result = (e / 2) * e;
+					result = (e / 2) * e;
+				}
 			}
 
 			return static_cast<T>(negative ? -result : result);

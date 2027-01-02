@@ -388,34 +388,20 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 					return;
 				}
 
-				const bool is_neg = is_signed && is_negative(array);
-				constexpr auto at = [](cpp::size_t index) -> int
+				constexpr auto at = [](cpp::size_t index)
 				{
 					// Reverse iteration when the direction is LEFT.
 					if constexpr (direction == Direction::eLeft)
 					{
-						return static_cast<int>(N) - static_cast<int>(index) - 1;
+						return N - index - 1;
 					}
 
-					return static_cast<int>(index);
+					return index;
 				};
 
-				const auto safe_get_at = [&](cpp::size_t index) -> word
-				{
-					// Return appropriate value for out-of-bound elements.
-					const int i = at(index);
-					if (i < 0)
-					{
-						return 0;
-					}
-
-					if (i >= static_cast<int>(N))
-					{
-						return is_neg ? static_cast<word>(-1) : 0;
-					}
-
-					return array[static_cast<cpp::size_t>(i)];
-				};
+				// Return appropriate value for out-of-bound elements.
+				const bool sign_extend = direction == Direction::eRight && is_signed && is_negative(array);
+				const word fill		   = sign_extend ? static_cast<word>(-1) : word{0};
 
 				const cpp::size_t index_offset = offset / WORD_BITS;
 				const cpp::size_t bit_offset   = offset % WORD_BITS;
@@ -426,20 +412,22 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 
 				for (cpp::size_t index = 0; index < N; ++index)
 				{
-					const word part1 = safe_get_at(index + index_offset);
-					const word part2 = safe_get_at(index + index_offset + 1);
-					word & dst		 = array[static_cast<cpp::size_t>(at(index))];
+					const cpp::size_t source = index + index_offset;
+					const word part1		 = source < N ? array[at(source)] : fill;
+					const word part2		 = source + 1 < N ? array[at(source + 1)] : fill;
+
+					const cpp::size_t destination = at(index);
 					if (bit_offset == 0)
 					{
-						dst = part1;
+						array[destination] = part1;
 					} // No crosstalk between parts.
 					else if constexpr (direction == Direction::eLeft)
 					{
-						dst = (part1 << bit_offset) | (part2 >> (WORD_BITS - bit_offset));
+						array[destination] = (part1 << bit_offset) | (part2 >> (WORD_BITS - bit_offset));
 					}
 					else
 					{
-						dst = (part1 >> bit_offset) | (part2 << (WORD_BITS - bit_offset));
+						array[destination] = (part1 >> bit_offset) | (part2 << (WORD_BITS - bit_offset));
 					}
 				}
 			}

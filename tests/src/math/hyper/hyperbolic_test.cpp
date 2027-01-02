@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#include "utils/fenv_fixture.hpp"
 #include "utils/test_runtime.hpp"
+#include "utils/ulp_distance.hpp"
 
 #include <gtest/gtest.h>
 
 #include <ccmath/math/hyper.hpp>
 
+#include <cfenv>
+#include <cfloat>
 #include <cmath>
 #include <limits>
 #include <type_traits>
@@ -78,6 +82,37 @@ TEST(CcmathHyperbolic, SpecialValues)
 	CheckHyperbolic<float>();
 	CheckHyperbolic<double>();
 	CheckHyperbolic<long double>();
+}
+
+TEST(CcmathHyperbolic, SinhNearOverflow)
+{
+	const auto check = [](auto x, auto expected)
+	{
+		const auto actual = ccm::sinh(ccm::test::runtime_value(x));
+		EXPECT_LE(ccm::test::ulp::distance_or_max(actual, expected), 4U);
+	};
+
+	for (const int mode : ccm::test::kCcmathRoundingModes)
+	{
+		SCOPED_TRACE(ccm::test::RoundingModeName(mode));
+		const ccm::test::ScopedRoundingMode rounding(mode);
+		ASSERT_TRUE(rounding.active());
+
+		// Squaring exp(|x|/2) missed these MPFR values by five ULP.
+		const bool downward = mode == FE_DOWNWARD;
+		check(-0x1.633a1c39d7986p+9, downward ? -0x1.f4ec19dcc72c1p+1023 : -0x1.f4ec19dcc72c0p+1023);
+
+#if LDBL_MANT_DIG == 64
+		// Binary80 failed on distinct inputs for downward and upward rounding.
+		check(-0xb.16f4825cd70a81ap+10L, downward ? -0xf.d80ba4940a9898ap+16378L : -0xf.d80ba4940a98989p+16378L);
+
+		const bool inward = mode == FE_UPWARD || mode == FE_TOWARDZERO;
+		check(-0xb.169587b2a99fb54p+10L, inward ? -0xe.5e4f6d1a1ac85c9p+16376L : -0xe.5e4f6d1a1ac85cap+16376L);
+#elif LDBL_MANT_DIG == 113
+		// Binary128 failed just below overflow under upward rounding.
+		check(-0x1.62e9bb80635d81d36125b64da4a2p+13L, downward ? -0xf.fffffffffffffffffffffff7e618p+16380L : -0xf.fffffffffffffffffffffff7e61p+16380L);
+#endif
+	}
 }
 
 TEST(CcmathHyperbolic, FiniteValues)
