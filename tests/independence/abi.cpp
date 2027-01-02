@@ -1,6 +1,9 @@
 #include <ccmath/__internal/config/abi.hpp>
 
-#ifndef _MSC_VER
+#ifdef _MSC_VER
+CCM_BEGIN_NAMESPACE
+CCM_END_NAMESPACE
+#else
 	#include <ccmath/ccmath.hpp>
 	#include <ccmath/ext/abs_diff.hpp>
 	#include <ccmath/ext/clamp.hpp>

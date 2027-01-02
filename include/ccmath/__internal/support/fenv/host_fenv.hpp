@@ -11,60 +11,8 @@
 #pragma once
 
 #include "../../config/abi.hpp"
+#include "../../config/fenv.hpp"
 #include "../../cpp/limits.hpp"
-
-#if defined(CCM_CONFIG_DISABLE_FENV) // Report round-to-nearest and skip exception signaling.
-#elif !defined(__has_include)
-
-	// Assume <cfenv> when the compiler cannot probe for headers.
-	#define CCM_CONFIG_FENV_USE_CFENV 1
-#elif defined(CCM_CONFIG_FORCE_FENV_H)
-	#if __has_include(<fenv.h>)
-		#define CCM_CONFIG_FENV_USE_FENV_H 1
-	#endif
-#elif __has_include(<cfenv>)
-	#define CCM_CONFIG_FENV_USE_CFENV 1
-#elif __has_include(<fenv.h>)
-	#define CCM_CONFIG_FENV_USE_FENV_H 1
-#endif
-
-#if defined(CCM_CONFIG_FENV_USE_CFENV)
-	#include <cfenv>
-#elif defined(CCM_CONFIG_FENV_USE_FENV_H)
-	#include <fenv.h>
-#endif
-
-#if defined(CCM_CONFIG_FENV_USE_CFENV) || defined(CCM_CONFIG_FENV_USE_FENV_H)
-	#if defined(FE_TONEAREST) && defined(FE_DOWNWARD) && defined(FE_UPWARD) && defined(FE_TOWARDZERO)
-		#if defined(FE_INVALID) && defined(FE_DIVBYZERO) && defined(FE_OVERFLOW) && defined(FE_UNDERFLOW) && defined(FE_INEXACT)
-			#define CCM_CONFIG_HAS_FENV 1
-		#endif
-	#endif
-#endif
-
-#ifdef CCM_CONFIG_HAS_FENV
-	#define CCM_FE_TONEAREST  FE_TONEAREST
-	#define CCM_FE_DOWNWARD	  FE_DOWNWARD
-	#define CCM_FE_UPWARD	  FE_UPWARD
-	#define CCM_FE_TOWARDZERO FE_TOWARDZERO
-	#define CCM_FE_INVALID	  FE_INVALID
-	#define CCM_FE_DIVBYZERO  FE_DIVBYZERO
-	#define CCM_FE_OVERFLOW	  FE_OVERFLOW
-	#define CCM_FE_UNDERFLOW  FE_UNDERFLOW
-	#define CCM_FE_INEXACT	  FE_INEXACT
-#else
-
-	// Keep fallback rounding modes distinct for switch statements.
-	#define CCM_FE_TONEAREST  0x0000
-	#define CCM_FE_DOWNWARD	  0x0400
-	#define CCM_FE_UPWARD	  0x0800
-	#define CCM_FE_TOWARDZERO 0x0C00
-	#define CCM_FE_INVALID	  0x01
-	#define CCM_FE_DIVBYZERO  0x04
-	#define CCM_FE_OVERFLOW	  0x08
-	#define CCM_FE_UNDERFLOW  0x10
-	#define CCM_FE_INEXACT	  0x20
-#endif
 
 /// \cond CCMATH_INTERNAL
 CCM_BEGIN_INTERNAL_NAMESPACE

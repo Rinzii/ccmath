@@ -23,7 +23,7 @@ def project_root() -> Path:
 class Option:
     name: str
     help: str
-    abi: str
+    abi: str | None
     macro: str = ""
     cmake: str = ""
     inverse: str = ""

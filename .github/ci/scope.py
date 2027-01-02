@@ -35,7 +35,7 @@ BUILD_PATH_PREFIXES = (
     ".github/ci/quality-consumer",
 )
 LINT_INPUTS = {
-    ".clang-format", ".clang-tidy", ".github/workflows/lint.yml",
+    ".clang-format", ".clang-format-ignore", ".clang-tidy", ".github/workflows/lint.yml",
     ".github/ci/quality-llvm.sh", "tools/run_clang_tidy.sh",
     "tools/clang_format_version", "tools/clang_tidy_version", "tools/ensure_format.sh",
 }

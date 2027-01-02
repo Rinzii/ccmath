@@ -17,6 +17,7 @@ class ScopeTest(unittest.TestCase):
             ([".github/workflows/labeler-review.yml", ".github/labels.yml"], {"code"}),
             (["tools/report.py", ".github/ci/required.py"], {"code", "codeql"}),
             ([".github/workflows/codeql.yml"], {"code", "codeql"}),
+            ([".clang-format-ignore"], {"code", "lint"}),
             ([".clang-tidy"], {"code", "lint"}),
             (["tools/run_clang_tidy.sh"], {"code", "lint"}),
             (["docs/proofs/pow.md"], {"code", "proofs"}),

@@ -80,41 +80,11 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 			return mode;
 		}
 
-#if defined(CCM_CONSTEXPR_ROUNDING_MODE) && !defined(CCM_CONFIG_HAS_FENV)
-		inline constexpr int configured_rounding_mode = []() -> int
-		{
-			enum fallback_rounding_mode
-			{
-	#ifndef FE_TONEAREST
-				FE_TONEAREST = -1,
-	#endif
-	#ifndef FE_DOWNWARD
-				FE_DOWNWARD = -2,
-	#endif
-	#ifndef FE_UPWARD
-				FE_UPWARD = -3,
-	#endif
-	#ifndef FE_TOWARDZERO
-				FE_TOWARDZERO = -4,
-	#endif
-			};
-
-			switch (static_cast<int>(CCM_CONSTEXPR_ROUNDING_MODE))
-			{
-			case FE_TONEAREST : return CCM_FE_TONEAREST;
-			case FE_DOWNWARD  : return CCM_FE_DOWNWARD;
-			case FE_UPWARD	  : return CCM_FE_UPWARD;
-			case FE_TOWARDZERO: return CCM_FE_TOWARDZERO;
-			default			  : return checked_rounding_mode(CCM_CONSTEXPR_ROUNDING_MODE);
-			}
-		}();
-#else
-	#ifndef CCM_CONSTEXPR_ROUNDING_MODE
-		#define CCM_CONSTEXPR_ROUNDING_MODE CCM_FE_TONEAREST
-	#endif
-
-		inline constexpr int configured_rounding_mode = checked_rounding_mode(CCM_CONSTEXPR_ROUNDING_MODE);
+#ifndef CCM_CONSTEXPR_ROUNDING_MODE
+	#define CCM_CONSTEXPR_ROUNDING_MODE CCM_FE_TONEAREST
 #endif
+
+		inline constexpr int configured_rounding_mode = checked_rounding_mode(CCM_DETAIL_ROUNDING_MODE);
 
 		constexpr int constant_eval_rounding_mode() noexcept
 		{

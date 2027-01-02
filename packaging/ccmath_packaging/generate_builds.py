@@ -35,22 +35,51 @@ ENGINE = Environment(
 
 
 def abi_features(targets: list[tuple[str, str]]) -> list[tuple[str, str]]:
-    features = targets + [
-        (f"defined(CCM_CONFIG_{option.definition})", option.abi)
-        for option in sorted(OPTIONS.values(), key=lambda option: option.abi)
-    ]
-    used = set()
+    features = list(targets)
+    definitions = set()
 
-    for _, tag in features:
-        if not (tag.isascii() and tag.isalnum() and tag.islower()) or tag in used:
+    for option in sorted(OPTIONS.values(), key=lambda option: option.abi or ""):
+        macro = option.definition
+
+        if not (macro.isascii() and macro.isidentifier() and macro.isupper()) or macro in definitions:
+            raise ValueError(f"Invalid or duplicate configuration macro: {macro!r}")
+
+        definitions.add(macro)
+
+        if option.abi is not None:
+            features.append((f"defined(CCM_CONFIG_{macro})", option.abi))
+
+    used = set()
+    for condition, tag in features:
+        valid = tag.isascii() and tag.isalnum() and tag.islower() and tag[0].isalpha()
+        if not valid or (tag.startswith("p") and tag[1:].isdigit()) or tag in used:
             raise ValueError(f"Invalid or duplicate ABI tag: {tag!r}")
+
+        if not condition.strip():
+            raise ValueError(f"Missing condition for ABI tag: {tag}")
 
         used.add(tag)
 
     return features
 
 
+def macro_arguments(arguments: list[str], prefix: str) -> str:
+    tabs, spaces = divmod(len(prefix.expandtabs(4)), 4)
+    indent = "\t" * tabs + " " * spaces
+
+    return prefix + (",\n" + indent).join(arguments)
+
+
+def continued_macro(body: str) -> str:
+    lines = body.strip().splitlines()
+    continued = [line + " " * max(1, 159 - len(line.expandtabs(4))) + "\\" for line in lines[:-1]]
+
+    return "\n".join([*continued, lines[-1]]) + "\n"
+
+
 ENGINE.filters["abi_features"] = abi_features
+ENGINE.filters["macro_arguments"] = macro_arguments
+ENGINE.filters["continued_macro"] = continued_macro
 ENGINE.filters["quote"] = json.dumps
 ENGINE.filters["guid"] = lambda name: uuid5(NAMESPACE_URL, f"urn:ccmath:example:{name}")
 

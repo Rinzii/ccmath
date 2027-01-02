@@ -51,9 +51,13 @@ def verify_msbuild(consumer: Path) -> None:
         if not include.samefile(directory) or inherited != "common":
             raise ValueError(f"{toolset} did not preserve the include directories")
 
+        definitions = "CCMATH_CONFIGURED;CONSUMER"
+        if deterministic:
+            definitions = f"CCM_CONFIG_DETERMINISTIC;CCMATH_TARGET_DETERMINISTIC;{definitions}"
+
         expected = {
             "LanguageStandard": f"stdcpp{CPP_STANDARD}" if standard in ("", "Default") else standard,
-            "PreprocessorDefinitions": "CCM_CONFIG_DETERMINISTIC;CONSUMER" if deterministic else "CONSUMER",
+            "PreprocessorDefinitions": definitions,
             "AdditionalOptions": f"/W3 /clang:{FP_FLAG}" if deterministic and toolset == "ClangCL" else "/W3",
             "FloatingPointModel": "Strict" if deterministic and toolset != "ClangCL" else model or None,
         }

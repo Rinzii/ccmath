@@ -57,7 +57,7 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 
 				const bool one = Direction == Dir::eToNearestFromZero						? exponent == -1
 								 : (Direction == Dir::eCurrent && mode == CCM_FE_TONEAREST) ? exponent == -1 && bits.get_mantissa() != 0
-																							: away && !bits.is_zero();
+																							: away && bits != Bits::zero(bits.sign());
 				return Bits((bits.uintval() & Bits::sign_mask) | (one ? Bits::one().uintval() : UInt(0))).get_val();
 			}
 

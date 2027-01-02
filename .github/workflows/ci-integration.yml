@@ -113,7 +113,9 @@ jobs:
           echo "NM=llvm-nm-$version" >> "$GITHUB_ENV"
 
       - name: Check the public header ABI across builds
-        run: python3 tests/independence/abi.py
+        run: |
+          python3 tests/independence/configuration.py
+          python3 tests/independence/abi.py
 
       - name: Check module exports against the public headers
         if: startsWith(matrix.compiler, 'clang')

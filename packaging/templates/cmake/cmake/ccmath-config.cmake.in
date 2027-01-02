@@ -13,13 +13,16 @@ if (CMAKE_CXX_STANDARD MATCHES "^(98|11|14)$")
 endif ()
 
 get_target_property(_ccmath_definitions ccmath::ccmath INTERFACE_COMPILE_DEFINITIONS)
-if ("CCM_CONFIG_DETERMINISTIC" IN_LIST _ccmath_definitions OR "CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA" IN_LIST _ccmath_definitions)
+{% for flag, switches in options | selectattr("non_msvc_flag") | groupby("non_msvc_flag", case_sensitive=true) %}
+if ({% for option in switches %}"CCM_CONFIG_[[ option.definition ]]" IN_LIST _ccmath_definitions[[ " OR " if not loop.last ]]{% endfor %})
     if (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC" AND NOT CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
-        target_compile_options(ccmath::ccmath INTERFACE "$<$<COMPILE_LANGUAGE:CXX>:/clang:-ffp-contract=off>")
+        target_compile_options(ccmath::ccmath INTERFACE "$<$<COMPILE_LANGUAGE:CXX>:/clang:[[ flag ]]>")
     elseif (NOT CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
-        target_compile_options(ccmath::ccmath INTERFACE "$<$<COMPILE_LANGUAGE:CXX>:-ffp-contract=off>")
+        target_compile_options(ccmath::ccmath INTERFACE "$<$<COMPILE_LANGUAGE:CXX>:[[ flag ]]>")
     endif ()
 endif ()
+{% endfor %}
+
 if ("CCM_CONFIG_DETERMINISTIC" IN_LIST _ccmath_definitions)
     message(WARNING "CCMath deterministic mode disables runtime SIMD and adds -ffp-contract=off to non-MSVC C++ compilations.")
 endif ()

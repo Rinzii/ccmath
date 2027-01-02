@@ -38,10 +38,31 @@ and CCM_BEGIN_INTERNAL_NAMESPACE for private code. Declare nested namespaces nor
 Keep implementation types out of public signatures.
 Constrain mixed overloads with a defaulted type parameter. A constraint in the return type can change the symbol name.
 
-Give each new option a unique, permanent ABI tag in [library.json](packaging/library.json).
+[library.json](packaging/library.json) lists the build options and target features.
+Give each option that changes a declaration or an inline definition a permanent ABI tag.
+Use lowercase letters and digits starting with a letter. Names like p53 are reserved for long double precision.
+Set the abi field to null only when an option leaves the interface, definition tokens and name lookup unchanged.
+Keep the feature order and existing tags. Don't reuse a retired tag.
 Leave the default symbol names unchanged when adding a disabled option.
 
-Run <code>python3 tests/independence/abi.py</code> with GCC or Clang. Review new symbols before adding them to
+The [template](packaging/configuration.hpp.in) emits conditional directives because
+[macro expansion can't introduce them](https://wg21.link/cpp.rescan).
+Each feature contributes a suffix or an empty argument. One [token paste](https://wg21.link/cpp.concat)
+combines all the arguments so the preprocessor can't expand a partial name as a macro.
+Keep the spaces around <code>##</code> and the extra macro expansion. Without them, the
+traditional MSVC preprocessor can corrupt the namespace or drop the mismatch record.
+The generator owns the formatting of configuration.hpp because clang-format removes those spaces.
+The checked-in header works without the generator.
+
+Run these checks with GCC or Clang after [regenerating the build files](CONTRIBUTING.md#library-build-files).
+
+```sh
+uv run --locked ccmath generate --all --check
+python3 tests/independence/configuration.py
+python3 tests/independence/abi.py
+```
+
+Review new symbols before adding them to
 [the ABI 1 list](tests/independence/abi_v1.symbols). Keep existing entries. Cover type and layout changes in
 [the C++ tests](tests/src/abi).
 

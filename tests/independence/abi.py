@@ -115,32 +115,65 @@ def check_coff(directory):
 
     def compile_object(name, *flags):
         obj = name + ".obj"
-        run([CXX, "/nologo", "/std:c++17", "/I" + str(HEADERS), "/FI" + str(VARIANT), *flags,
-             "/c", ABI, "/Fo" + obj], directory)
+        run([CXX, "/nologo", "/std:c++17", "/WX", "/I" + str(HEADERS), "/FI" + str(VARIANT), *flags,
+             "/c", "/Tp" + str(ABI), "/Fo" + obj], directory)
 
         return obj
 
     current = compile_object("current")
-    link = [linker, "/nologo", "/dll", "/noentry", "/nodefaultlib", "/out:abi.dll", current]
-    run([*link, compile_object("patch", "/DCCM_TEST_OTHER_RELEASE")], directory)
+    link = [linker, "/nologo", "/dll", "/noentry", "/nodefaultlib", "/out:abi.dll"]
 
-    for name, option, key in (("revision", "/DCCM_TEST_ABI_VERSION=2", "ABI"),
-                              ("noerrno", "/DCCM_CONFIG_DISABLE_ERRNO", "configuration"),
-                              ("fast", "/fp:fast", "configuration")):
-        obj = compile_object(name, option)
-
+    def expect_mismatch(obj, key):
         try:
-            run([*link, obj], directory)
+            run([*link, current, obj], directory)
         except RuntimeError as error:
             if f"CCMath.{key}" not in str(error):
                 raise
         else:
-            raise ValueError(f"Linker accepted mismatched CCMath {key}")
+            raise ValueError(f"Linker accepted mismatched CCMath {key} for {obj}")
+
+    run([*link, current, compile_object("patch", "/DCCM_TEST_OTHER_RELEASE")], directory)
+
+    if Path(CXX).stem.lower() == "cl":
+        flags = ["/DCCM_CONFIG_FREESTANDING", "/DCCM_CONFIG_ASSUME_ROUND_NEAREST_ONLY"]
+        traditional = compile_object("traditional", "/Zc:preprocessor-", *flags)
+        conforming = compile_object("conforming", "/Zc:preprocessor", *flags)
+        run([*link, traditional, conforming], directory)
+        expect_mismatch(traditional, "configuration")
+        expect_mismatch(conforming, "configuration")
+
+    for name, option, key in (("revision", "/DCCM_TEST_ABI_VERSION=2", "ABI"),
+                              ("noerrno", "/DCCM_CONFIG_DISABLE_ERRNO", "configuration"),
+                              ("upward", "/DCCM_CONSTEXPR_ROUNDING_MODE=FE_UPWARD", "configuration"),
+                              ("fast", "/fp:fast", "configuration")):
+        expect_mismatch(compile_object(name, option), key)
 
     print("Linked a patch release and rejected incompatible ABI and configuration")
 
 
+def check_translation_units(directory):
+    header = test_source("header.cpp", "abi")
+    compile_cpp = [CXX, "-std=c++17", "-I", HEADERS, "-c"]
+    run([*compile_cpp, test_source("v1_test.cpp", "abi"), "-o", "consumer.o"], directory)
+    run([*compile_cpp, header, "-o", "header.o"], directory)
+    run([CXX, "consumer.o", "header.o", "-o", "matching"], directory)
+    run([directory / "matching"], directory)
+
+    for option in ("CCM_CONFIG_DISABLE_ERRNO", "CCM_CONSTEXPR_ROUNDING_MODE=FE_UPWARD"):
+        run([*compile_cpp, "-D" + option, header, "-o", "variant.o"], directory)
+
+        try:
+            run([CXX, "consumer.o", "variant.o", "-o", "mismatched"], directory)
+        except RuntimeError as error:
+            if "rounds_up" not in str(error):
+                raise
+        else:
+            raise ValueError(f"Linker accepted rounds_up with inconsistent {option}")
+
+
 def check(directory):
+    check_translation_units(directory)
+
     target = run([CXX, "-dumpmachine"], directory).strip().lower()
     machine = target.partition("-")[0]
     build = partial(probe, directory, machine, "darwin" in target)

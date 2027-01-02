@@ -9,7 +9,7 @@
 
 #include "../../version.hpp"
 #include "../predef/has_attribute.hpp"
-#include "freestanding.hpp"
+#include "configuration.hpp"
 
 #define CCMATH_ABI_NAMESPACE CCM_DETAIL_ABI_JOIN(abi_v, CCMATH_ABI_VERSION)
 
@@ -46,11 +46,32 @@
 	}                                                                                                                                                          \
 	CCM_END_NAMESPACE
 
-#if defined(_MSC_VER) && defined(_WIN32)
+#if defined(CCMATH_EXPECTED_CONFIG_NAMESPACE) || (defined(_MSC_VER) && defined(_WIN32))
 	#define CCM_DETAIL_ABI_STRING_IMPL(name) #name
 	#define CCM_DETAIL_ABI_STRING(name)		 CCM_DETAIL_ABI_STRING_IMPL(name)
-	#pragma detect_mismatch("CCMath.ABI", CCM_DETAIL_ABI_STRING(CCMATH_ABI_NAMESPACE))
-	#pragma detect_mismatch("CCMath.configuration", CCM_DETAIL_ABI_STRING(CCMATH_CONFIG_NAMESPACE))
+
+	#ifdef CCMATH_EXPECTED_CONFIG_NAMESPACE
+static_assert(
+	[]()
+	{
+		const char * actual	  = CCM_DETAIL_ABI_STRING(CCMATH_CONFIG_NAMESPACE);
+		const char * expected = CCM_DETAIL_ABI_STRING(CCMATH_EXPECTED_CONFIG_NAMESPACE);
+		while (*actual && *actual == *expected)
+		{
+			++actual;
+			++expected;
+		}
+
+		return *actual == *expected;
+	}(),
+	"CCMath configuration mismatch: expected " CCM_DETAIL_ABI_STRING(CCMATH_EXPECTED_CONFIG_NAMESPACE) ", got " CCM_DETAIL_ABI_STRING(CCMATH_CONFIG_NAMESPACE));
+	#endif
+
+	#if defined(_MSC_VER) && defined(_WIN32)
+		#pragma detect_mismatch("CCMath.ABI", CCM_DETAIL_ABI_STRING(CCMATH_ABI_NAMESPACE))
+		#pragma detect_mismatch("CCMath.configuration", CCM_DETAIL_ABI_STRING(CCMATH_CONFIG_NAMESPACE))
+	#endif
+
 	#undef CCM_DETAIL_ABI_STRING
 	#undef CCM_DETAIL_ABI_STRING_IMPL
 #endif

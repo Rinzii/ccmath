@@ -2,6 +2,7 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)[[ include_dir ]];%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>CCMATH_CONFIGURED;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <CCMathDefaultStandard Condition="'%(LanguageStandard)' == '' Or '%(LanguageStandard)' == 'Default'">true</CCMathDefaultStandard>
       <LanguageStandard Condition="'%(CCMathDefaultStandard)' == 'true'">stdcpp[[ cpp_standard ]]</LanguageStandard>
     </ClCompile>
@@ -14,7 +15,7 @@
 {% for option in options %}
   <ItemDefinitionGroup Condition="'$(CCMATH_[[ option.name | upper ]])' == 'true'">
     <ClCompile>
-      <PreprocessorDefinitions>CCM_CONFIG_[[ option.definition ]];%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>CCM_CONFIG_[[ option.definition ]];CCMATH_TARGET_[[ option.definition ]];%(PreprocessorDefinitions)</PreprocessorDefinitions>
 {% if option.non_msvc_flag %}
       <AdditionalOptions Condition="'$(PlatformToolset)' == 'ClangCL'">%(AdditionalOptions) /clang:[[ option.non_msvc_flag ]]</AdditionalOptions>
       <FloatingPointModel Condition="'$(PlatformToolset)' != 'ClangCL' And ('%(FloatingPointModel)' == '' Or '%(FloatingPointModel)' == 'Precise')">Strict</FloatingPointModel>
