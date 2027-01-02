@@ -65,7 +65,7 @@ jobs:
           bash .github/ci/download.sh freebsd-ppc64 "$vm_dir/freebsd/$builder/${profile##*/}"
           echo "dir=$vm_dir" >> "$GITHUB_OUTPUT"
 
-      - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915
+      - uses: vmactions/freebsd-vm@6039daf7922cbb2e6f15e364505b13e777a06c45
         if: matrix.guest == 'FreeBSD'
         with:
           release: '14.4'
@@ -75,7 +75,7 @@ jobs:
           copyback: false
           run: sh .github/ci/vm-consumer.sh FreeBSD ${{ matrix.arch }}
 
-      - uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3
+      - uses: vmactions/openbsd-vm@e134fcc94e49365caeaf8934e490b79381d4b1b4
         if: matrix.guest == 'OpenBSD'
         with:
           release: '8.0'
@@ -83,7 +83,7 @@ jobs:
           copyback: false
           run: sh .github/ci/vm-consumer.sh OpenBSD ${{ matrix.arch }}
 
-      - uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d
+      - uses: vmactions/netbsd-vm@21339cf88be0feed8dbf0021713e38f0af80efb0
         if: matrix.guest == 'NetBSD'
         with:
           release: '11.1'
@@ -91,7 +91,7 @@ jobs:
           copyback: false
           run: sh .github/ci/vm-consumer.sh NetBSD ${{ matrix.arch }}
 
-      - uses: vmactions/debian-vm@626b64f9a6be64bbeaf3850f8bac2532d4e77db4
+      - uses: vmactions/debian-vm@982240003702d2797c26eb345abaf7fb5e8b42df
         if: matrix.guest == 'Debian'
         with:
           release: '13'
