@@ -44,33 +44,34 @@ CCM_BEGIN_NAMESPACE
 			return _internal::support::fp::nan_from_inputs(num);
 		}
 
-		if constexpr (_internal::cpp::numeric_limits<T>::digits <= 53)
+		using value_type = _internal::cpp::remove_cv_t<T>;
+		if constexpr (_internal::cpp::numeric_limits<value_type>::digits <= 53)
 		{
 			// Check the original encoding before widening a signaling float NaN.
-			using Bits		  = _internal::support::fp::FPBits<T>;
-			constexpr auto lo = Bits(T(0.5)).uintval();
-			constexpr auto hi = Bits(T(8)).uintval();
+			using Bits		  = _internal::support::fp::FPBits<value_type>;
+			constexpr auto lo = Bits{value_type{0.5}}.uintval();
+			constexpr auto hi = Bits{value_type{8}}.uintval();
 			if (Bits(num).uintval() - lo < hi - lo)
 			{
 				const double x = static_cast<double>(num);
 				const auto raw = _internal::support::fp::FPBits<double>(x).uintval();
-				return _internal::impl::gamma_central<true, T>(x, raw);
+				return _internal::impl::gamma_central<true, value_type>(x, raw);
 			}
 		}
 
-		if constexpr (_internal::cpp::is_same_v<T, float>)
+		if constexpr (_internal::cpp::is_same_v<value_type, float>)
 		{
 			return _internal::impl::lgamma_float_impl(num);
 		}
 #if defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80) || defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
-		else if constexpr (_internal::cpp::is_same_v<T, long double>)
+		else if constexpr (_internal::cpp::is_same_v<value_type, long double>)
 		{
-			return _internal::impl::ExtendedGamma<T>::template evaluate<true>(num);
+			return _internal::impl::ExtendedGamma<value_type>::template evaluate<true>(num);
 		}
 #endif
 		else
 		{
-			return static_cast<T>(_internal::impl::lgamma_double_impl(static_cast<double>(num)));
+			return static_cast<value_type>(_internal::impl::lgamma_double_impl(static_cast<double>(num)));
 		}
 	}
 

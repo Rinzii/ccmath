@@ -8,6 +8,7 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "utils/fenv_fixture.hpp"
 #include "utils/math_samples.hpp"
 #include "utils/ulp_suite.hpp"
 
@@ -15,6 +16,8 @@
 
 #include <ccmath/ccmath.hpp>
 
+#include <cerrno>
+#include <cfenv>
 #include <cmath>
 #include <limits>
 
@@ -39,6 +42,69 @@ TEST(CcmathMiscTests, GammaStaticAssert)
 {
 	static_assert(ccm::tgamma(5.0) == 24.0, "tgamma has failed testing that it is static_assert-able!");
 	static_assert(ccm::tgamma(1.0) == 1.0, "tgamma(1) should be 1");
+}
+
+TEST(CcmathMiscTests, GammaConstLongDouble)
+{
+	constexpr long double near_pole = -1.0L + std::numeric_limits<long double>::epsilon();
+	static_assert(ccm::tgamma<decltype(near_pole)>(near_pole) == ccm::tgamma(near_pole));
+	static_assert(ccm::lgamma<decltype(near_pole)>(near_pole) == ccm::lgamma(near_pole));
+
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+
+	for (const int mode : ccm::test::kCcmathRoundingModes)
+	{
+		SCOPED_TRACE(ccm::test::RoundingModeName(mode));
+		const ccm::test::ScopedRoundingMode rounding(mode);
+		ASSERT_TRUE(rounding.active());
+
+		const volatile long double x = near_pole;
+		ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+		const auto gamma	 = ccm::tgamma<decltype(near_pole)>(x);
+		const auto logarithm = ccm::lgamma<decltype(near_pole)>(x);
+		EXPECT_EQ(ccm::test::CurrentFenvExceptions() & (FE_INVALID | FE_DIVBYZERO), 0);
+		EXPECT_TRUE(std::isfinite(gamma));
+		EXPECT_TRUE(std::isfinite(logarithm));
+		EXPECT_EQ(gamma, ccm::tgamma(x));
+		EXPECT_EQ(logarithm, ccm::lgamma(x));
+	}
+}
+
+TEST(CcmathMiscTests, GammaConstFloatOverflow)
+{
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+
+	const auto check = [](float input, auto fn)
+	{
+		using namespace ccm::_internal::support::fenv;
+		constexpr bool reports_errno = (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrno)) != 0;
+		SCOPED_TRACE(input);
+		for (const int mode : ccm::test::kCcmathRoundingModes)
+		{
+			SCOPED_TRACE(ccm::test::RoundingModeName(mode));
+			const ccm::test::ScopedRoundingMode rounding(mode);
+			ASSERT_TRUE(rounding.active());
+
+			const volatile float x = input;
+			ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+			const int saved_errno{errno};
+			errno = 0;
+			const float value{fn(x)};
+			const int observed_errno{errno};
+			errno = saved_errno;
+			const int flags{ccm::test::CurrentFenvExceptions()};
+
+			const bool inward = mode == FE_DOWNWARD || mode == FE_TOWARDZERO;
+			EXPECT_EQ(value, inward ? std::numeric_limits<float>::max() : std::numeric_limits<float>::infinity());
+			EXPECT_EQ(observed_errno, reports_errno ? ERANGE : 0);
+			EXPECT_EQ(flags & FE_OVERFLOW, ccm::test::ReportsFenvExceptions() ? FE_OVERFLOW : 0);
+		}
+	};
+
+	check(36.0F, ccm::tgamma<const float>);
+	check(std::numeric_limits<float>::max(), ccm::lgamma<const float>);
 }
 
 TEST(CcmathMiscTests, GammaEdgeCases)
@@ -96,6 +162,9 @@ TEST(CcmathMiscTests, GammaFloatNearNegativePoles)
 		EXPECT_FLOAT_EQ(ccm::gamma(x), expected);
 		EXPECT_FLOAT_EQ(ccm::tgammaf(x), expected);
 	};
+
+	const volatile float near_pole = -1.0F + std::numeric_limits<float>::epsilon();
+	EXPECT_EQ(ccm::tgamma<const float>(near_pole), ccm::tgamma(near_pole));
 
 	check(-0x1.dep4F, 0x1.ec91fcp-105F);	  // Fuzz regression at -29.875.
 	check(-0x1.effffep4F, -0x1.434dbap-94F);  // Next float above -31.
