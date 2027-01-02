@@ -141,6 +141,18 @@ def main():
                 print(f"{page.relative_to(root)}: expected {dict(functions[page])} signatures, found {dict(actual)}", file=sys.stderr)
                 failures += 1
 
+            for number, signature in enumerate(signatures, 1):
+                tokens = set(signature.stripped_strings)
+                if "_internal" in tokens or ("T" in tokens and "template" not in tokens):
+                    print(f"{page.relative_to(root)}: invalid signature {signature.text}", file=sys.stderr)
+                    failures += 1
+
+                if len(signatures) > 1:
+                    label = signature.select_one("a.overload-number")
+                    if label is None or label.get("href") != f"#overload-{number}" or label.text != f"({number})":
+                        print(f"{page.relative_to(root)}: incorrect link for overload {number}", file=sys.stderr)
+                        failures += 1
+
             if not doc.select_one('.bd-docs-nav a.current[href="#"]'):
                 print(f"{page.relative_to(root)}: missing current sidebar link", file=sys.stderr)
                 failures += 1

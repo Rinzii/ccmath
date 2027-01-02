@@ -215,10 +215,13 @@ def simplify_signature(signature, content):
     floating = (
         "enable_if_floating_point_t" in original or "enable_if_non_integral_t" in original
         or ("is_floating_point_v" in original and "!_internal::cpp::is_floating_point_v" not in original)
-    ) and "=" not in params.astext()
+    ) and "=" not in params.astext() and len(list(signature[0].findall(addnodes.desc_name))) == 1
 
     if result_type:
         declaration[end - 1:end] = result_type
+    elif "cmath_promote_t" in declaration.astext():
+        start = next(i for i, token in enumerate(declaration) if token.astext() == "_internal")
+        declaration[start:end] = [addnodes.desc_sig_keyword_type("", "auto")]
     elif common:
         link = addnodes.pending_xref(refdomain="std", reftype="ref", reftarget="ccm-common-type", refexplicit=True)
         link += nodes.inline("", "common-floating-point-type")
@@ -272,8 +275,10 @@ def number_overload(signature, content, number):
     signature["ids"].insert(0, anchor)
     label = nodes.reference("", text, refid=anchor, classes=["overload-number"])
     signature[0].insert(0, label)
-    content[0].insert(0, nodes.Text(" "))
-    content[0].insert(0, nodes.reference("", text, refid=anchor, classes=["overload-link"]))
+
+    if content.children:
+        content[0].insert(0, nodes.Text(" "))
+        content[0].insert(0, nodes.reference("", text, refid=anchor, classes=["overload-link"]))
 
 
 def restore_example_indentation(section, xml):

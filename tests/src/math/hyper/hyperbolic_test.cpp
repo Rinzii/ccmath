@@ -115,6 +115,33 @@ TEST(CcmathHyperbolic, SinhNearOverflow)
 	}
 }
 
+TEST(CcmathHyperbolic, TanhSmallArguments)
+{
+	const auto check = [](double x, double expected)
+	{
+		const auto actual = ccm::tanh(ccm::test::runtime_value(x));
+		EXPECT_LE(ccm::test::ulp::distance_or_max(actual, expected), 4U);
+
+#if LDBL_MANT_DIG == 53
+		const auto extended = ccm::tanhl(ccm::test::runtime_value(static_cast<long double>(x)));
+		EXPECT_LE(ccm::test::ulp::distance_or_max(extended, static_cast<long double>(expected)), 4U);
+#endif
+	};
+
+	for (const int mode : ccm::test::kCcmathRoundingModes)
+	{
+		SCOPED_TRACE(ccm::test::RoundingModeName(mode));
+		const ccm::test::ScopedRoundingMode rounding(mode);
+		ASSERT_TRUE(rounding.active());
+
+		// Under directed rounding the expm1 quotient missed MPFR by up to 6, 6 and 5 ULP, respectively.
+		const bool inward = mode == FE_UPWARD || mode == FE_TOWARDZERO;
+		check(-0x1.f52c8ea59c21p-5, inward ? -0x1.f48cba7da9e53p-5 : -0x1.f48cba7da9e54p-5);
+		check(-0x1.f82d5937f5e2p-4, mode == FE_DOWNWARD ? -0x1.f5a56c8e8cea5p-4 : -0x1.f5a56c8e8cea4p-4);
+		check(0x1.f82d5937f5e2p-4, mode == FE_UPWARD ? 0x1.f5a56c8e8cea5p-4 : 0x1.f5a56c8e8cea4p-4);
+	}
+}
+
 TEST(CcmathHyperbolic, FiniteValues)
 {
 	static_assert(std::is_same_v<decltype(ccm::sinh(1)), double>);

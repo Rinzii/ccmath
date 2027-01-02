@@ -67,6 +67,19 @@ CCM_BEGIN_NAMESPACE
 			return _internal::support::fp::round_with_small_correction(bits.is_neg() ? T(-1) : T(1), toward_zero);
 		}
 
+		if constexpr (_internal::cpp::numeric_limits<T>::digits == 53)
+		{
+			if (a < 0x1p-3)
+			{
+				// NIST DLMF 4.39.1, truncated at denominator 11 and rearranged as a correction to x.
+				// https://dlmf.nist.gov/4.39.E1
+				const T z			= x * x;
+				const T numerator	= 3465 + z * (189 + z);
+				const T denominator = 10395 + z * (4725 + z * (210 + z));
+				return x - x * z * numerator / denominator;
+			}
+		}
+
 		const Wide u	  = _internal::gen::expm1_gen<Wide>(2 * a);
 		const Wide result = a < 1 ? u / (u + 2) : 1 - 2 / (u + 2);
 		return static_cast<T>(bits.is_neg() ? -result : result);
