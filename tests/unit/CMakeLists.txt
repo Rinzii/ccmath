@@ -1,6 +1,6 @@
 ccmath_add_suite(simple abi OWN_MAIN SOURCES ../src/abi/v1_test.cpp ../src/abi/header.cpp)
 ccmath_add_suite(simple basic DIRECTORY ../src/math/basic
-        EXCLUDE abs_nonstandard_extensions_config_test.cpp fma_constexpr_upward_config_test.cpp)
+        EXCLUDE abs_nonstandard_extensions_config_test.cpp fdim_constexpr_rounding_config_test.cpp fma_constexpr_upward_config_test.cpp)
 ccmath_add_suite(simple compare DIRECTORY ../src/math/compare)
 ccmath_add_suite(simple exponential DIRECTORY ../src/math/expo
         EXCLUDE expm1_constexpr_rounding_config_test.cpp logaddexp_constexpr_rounding_config_test.cpp)
@@ -45,6 +45,9 @@ ccmath_add_suite(simple constexpr-fmaf-upward OWN_MAIN
 
 foreach (mode TONEAREST UPWARD DOWNWARD TOWARDZERO)
     string(TOLOWER "${mode}" mode_name)
+    ccmath_add_suite(simple constexpr-fdim-${mode_name} OWN_MAIN
+            SOURCES ../src/math/basic/fdim_constexpr_rounding_config_test.cpp
+            DEFINITIONS CCM_CONSTEXPR_ROUNDING_MODE=FE_${mode})
     ccmath_add_suite(simple constexpr-subnormal-${mode_name} OWN_MAIN
             SOURCES ../src/math/subnormal_constexpr_rounding_config_test.cpp
             DEFINITIONS CCM_CONSTEXPR_ROUNDING_MODE=FE_${mode})

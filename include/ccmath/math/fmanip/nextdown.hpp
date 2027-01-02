@@ -37,10 +37,10 @@ CCM_BEGIN_NAMESPACE
 	{
 		if (_internal::support::is_constant_evaluated())
 		{
-			return _internal::gen::nextafter_gen(x, -_internal::cpp::numeric_limits<T>::infinity());
+			return _internal::gen::nextafter_gen<false>(x, -_internal::cpp::numeric_limits<T>::infinity());
 		}
 
-		return _internal::rt::nextafter_rt(x, -_internal::cpp::numeric_limits<T>::infinity());
+		return _internal::rt::nextafter_rt<false>(x, -_internal::cpp::numeric_limits<T>::infinity());
 	}
 
 	/**

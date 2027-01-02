@@ -497,7 +497,8 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 
 			const unsigned xe = xb.get_biased_exponent(), ye = yb.get_biased_exponent();
 			const int gap = static_cast<int>(xe) - static_cast<int>(ye);
-			if (CCM_LIKELY(xe < 0x7fffU && ye - 65U < 0x7fffU - 65 && gap < 64 && (static_cast<cpp::uint64_t>(xb.uintval() & yb.uintval()) >> 63) != 0))
+			if (CCM_LIKELY(xe < 0x7fffU && ye - 65U < 0x7fffU - 65 && gap < (Nearest ? 63 : 64) &&
+						   (static_cast<cpp::uint64_t>(xb.uintval() & yb.uintval()) >> 63) != 0))
 			{
 				if (gap < (Nearest ? -1 : 0))
 				{

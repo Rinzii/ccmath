@@ -172,6 +172,23 @@ TEST(CcmathBasicTests, RemainderQuotientParity)
 		});
 }
 
+TEST(CcmathBasicTests, RemainderLongDoubleAtExponentGap63)
+{
+	static_assert(ccm::remainderl(0x1.8p63L, 0x1.2p0L) == -0.375L);
+
+	ccm::test::ForEachRoundingModeOrSkip(
+		[](int)
+		{
+			const volatile long double x = 0x1.8p63L;
+			const volatile long double y = 0x1.2p0L;
+			EXPECT_EQ(ccm::remainderl(x / 2, y), 0.375L);
+			EXPECT_EQ(ccm::remainderl(x, y), -0.375L);
+			EXPECT_EQ(ccm::remainder(-x, -y), 0.375L);
+			EXPECT_EQ(ccm::remainderl(x * 2, y), 0.375L);
+			EXPECT_EQ(ccm::fmodl(x, y), 0.75L);
+		});
+}
+
 TEST(CcmathBasicTests, RemainderSpecialPropagation)
 {
 	const double inf = std::numeric_limits<double>::infinity();

@@ -138,9 +138,10 @@ namespace
 			static_assert(ccm::logb(tiny) == Limits::min_exponent - Limits::digits);
 			static_assert(ccm::ilogb(tiny) == Limits::min_exponent - Limits::digits);
 			static_assert(ccm::hypot(tiny, 2 * tiny, 2 * tiny) == 3 * tiny);
-			static_assert(ccm::hypot(tiny, tiny, T(1)) == T(1));
+
+			constexpr int mode = ccm::_internal::support::fenv::constant_eval_rounding_mode();
+			static_assert(ccm::hypot(tiny, tiny, T{1}) == (mode == CCM_FE_UPWARD ? T{1} + Limits::epsilon() : T{1}));
 #if !defined(CCM_CONFIG_DISABLE_PERMISSIVE_ERRNO_CONSTANTS) && defined(CCMATH_HAS_BUILTIN_IS_CONSTANT_EVALUATED)
-			constexpr int mode	 = ccm::_internal::support::fenv::constant_eval_rounding_mode();
 			constexpr T overflow = mode == CCM_FE_DOWNWARD || mode == CCM_FE_TOWARDZERO ? Limits::max() : Limits::infinity();
 			static_assert(ccm::isnan(sqrt_domain()));
 			static_assert(ccm::isnan(fmod_domain()));

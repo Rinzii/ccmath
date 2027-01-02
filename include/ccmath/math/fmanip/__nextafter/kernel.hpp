@@ -17,12 +17,14 @@
 #include "../../../__internal/support/fp/range_result.hpp"
 #include "../../../__internal/support/type_traits.hpp"
 
+#include <cerrno>
+
 /// \cond CCMATH_INTERNAL
 CCM_BEGIN_INTERNAL_NAMESPACE
 
 	namespace gen
 	{
-		template <class TFrom, class TTo, cpp::enable_if_t<support::traits::is_fp_no_wider_v<TFrom, TTo>, bool> = true>
+		template <bool ReportRange = true, class TFrom, class TTo, cpp::enable_if_t<support::traits::is_fp_no_wider_v<TFrom, TTo>, bool> = true>
 		[[nodiscard]] constexpr TFrom nextafter_gen(TFrom from, TTo to) noexcept
 		{
 
@@ -48,13 +50,16 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 				from_bits = support::fp::FPBits<TFrom>::min_subnormal(to_bits.sign());
 			}
 
-			if (from_bits.is_subnormal())
+			if constexpr (ReportRange)
 			{
-				support::fenv::raise_except_if_required(CCM_FE_UNDERFLOW | CCM_FE_INEXACT);
-			}
-			else if (from_bits.is_inf())
-			{
-				support::fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
+				if (from_bits.is_subnormal())
+				{
+					support::fenv::report_error(ERANGE, CCM_FE_UNDERFLOW | CCM_FE_INEXACT);
+				}
+				else if (from_bits.is_inf())
+				{
+					support::fenv::report_error(ERANGE, CCM_FE_OVERFLOW | CCM_FE_INEXACT);
+				}
 			}
 
 			return from_bits.get_val();
@@ -108,7 +113,7 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 						from_bits.set_biased_exponent(from_bits.get_biased_exponent() + 1);
 						if (from_bits.is_inf())
 						{
-							support::fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
+							support::fenv::report_error(ERANGE, CCM_FE_OVERFLOW | CCM_FE_INEXACT);
 						}
 
 						return from_bits.get_val();
@@ -174,7 +179,7 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 						from_bits.set_biased_exponent(from_bits.get_biased_exponent() + 1);
 						if (from_bits.is_inf())
 						{
-							support::fenv::raise_except_if_required(CCM_FE_OVERFLOW | CCM_FE_INEXACT);
+							support::fenv::report_error(ERANGE, CCM_FE_OVERFLOW | CCM_FE_INEXACT);
 						}
 
 						return from_bits.get_val();
@@ -188,7 +193,7 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 
 			if (!from_bits.get_implicit_bit())
 			{
-				support::fenv::raise_except_if_required(CCM_FE_UNDERFLOW | CCM_FE_INEXACT);
+				support::fenv::report_error(ERANGE, CCM_FE_UNDERFLOW | CCM_FE_INEXACT);
 			}
 
 			return from_bits.get_val();
@@ -198,23 +203,17 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 		template <typename T, typename U>
 		constexpr T nextafter_with_errno(T from, U to)
 		{
-			if (!support::is_constant_evaluated())
-			{
-				return nextafter_gen(from, to);
-			}
-
 #ifdef CCM_TYPES_LONG_DOUBLE_IS_FLOAT80
-			const T result = cpp::is_same_v<T, long double> ? static_cast<T>(nextafter(static_cast<long double>(from), to)) : nextafter_gen(from, to);
-#else
-			const T result = nextafter_gen(from, to);
-#endif
-			const support::fp::FPBits<T> bits(result);
-			if ((bits.is_inf() || bits.is_subnormal()) && static_cast<U>(from) != to)
+			if constexpr (cpp::is_same_v<T, long double>)
 			{
-				support::fenv::set_errno_if_required(ERANGE);
+				if (support::is_constant_evaluated())
+				{
+					return nextafter(from, to);
+				}
 			}
+#endif
 
-			return result;
+			return nextafter_gen(from, to);
 		}
 	} // namespace gen
 

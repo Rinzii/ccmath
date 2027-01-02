@@ -560,7 +560,7 @@ def extended_remainder(source):
         "if (quotient != nullptr) return reduce_classified<Nearest>(xb, yb, quotient);"
         "const unsigned xe = xb.get_biased_exponent(), ye = yb.get_biased_exponent();"
         "const int gap = static_cast<int>(xe) - static_cast<int>(ye);",
-        "if (CCM_LIKELY(xe < 0x7fffU && ye-65U < 0x7fffU-65 && gap < 64 &&"
+        "if (CCM_LIKELY(xe < 0x7fffU && ye-65U < 0x7fffU-65 && gap < (Nearest ? 63 : 64) &&"
         "(static_cast<cpp::uint64_t>(xb.uintval() & yb.uintval()) >> 63) != 0)) {"
         "if (gap < (Nearest ? -1 : 0)) return x; long double r;"
         'if constexpr (Nearest) __asm__ __volatile__("fprem1" : "=t"(r) : "0"(x), "u"(y));'
@@ -1032,6 +1032,7 @@ def check_remainder():
     for before, after in (
         ("ye - 65U", "ye - 64U"),
         ("gap < 64", "gap <= 64"),
+        ("gap < (Nearest ? 63 : 64)", "gap < 64"),
         ("return reduce_classified<Nearest>(xb, yb, quotient);", "return reduce_classified<Nearest>(xb, yb, nullptr);"),
         ("value >> 64", "value >> 63"),
         ("nx.sign == ny.sign ? q : -q", "nx.sign != ny.sign ? q : -q"),

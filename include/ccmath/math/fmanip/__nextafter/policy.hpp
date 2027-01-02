@@ -21,7 +21,7 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 
 	namespace rt
 	{
-		template <typename T, cpp::enable_if_floating_point_t<T> = true>
+		template <bool ReportRange = true, typename T, cpp::enable_if_floating_point_t<T> = true>
 		[[nodiscard]] T nextafter_rt(T x, T y) noexcept
 		{
 			if constexpr (ScalarMath<T>::available)
@@ -36,7 +36,7 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 				}
 			}
 
-			return gen::nextafter_gen(x, y);
+			return gen::nextafter_gen<ReportRange>(x, y);
 		}
 	} // namespace rt
 
