@@ -181,6 +181,8 @@ namespace
 			add("cosh", ccm::cosh(x));
 			add("sinh", ccm::sinh(x));
 			add("tanh", ccm::tanh(x));
+			add("erf", ccm::erf(x));
+			add("erfc", ccm::erfc(x));
 			add("gamma", ccm::gamma(x));
 			add("tgamma", ccm::tgamma(x));
 			add("lgamma", ccm::lgamma(x));
@@ -249,6 +251,18 @@ int main(int argc, char ** argv)
 		{
 			return 1;
 		}
+
+#ifdef CCMATH_HAS_FENV_EXCEPTIONS
+		volatile double negative = -0x1p-60;
+		volatile double positive = 0x1.bp-60;
+		volatile float single	 = 0x1.23p-60F;
+		if ((modes[j] == FE_DOWNWARD && ccm::erf(negative) != -0x1.20dd750429b6ep-60) ||
+			(modes[j] == FE_TOWARDZERO && ccm::erf(positive) != 0x1.e775b57706648p-60) || (modes[j] == FE_UPWARD && ccm::erf(single) != 0x1.485bbep-60F))
+		{
+			std::fprintf(stderr, "Unexpected tiny erf result in rounding mode %d\n", modes[j]);
+			return 1;
+		}
+#endif
 
 		run<float>(j, trace);
 		run<double>(j, trace);

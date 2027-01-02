@@ -237,7 +237,7 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 							fenv::set_errno_if_required(EDOM);
 						}
 
-						if (invalid_product || (!deterministic_math && (x_bits.is_signaling_nan() || y_bits.is_signaling_nan() || z_bits.is_signaling_nan())))
+						if (invalid_product || x_bits.is_signaling_nan() || y_bits.is_signaling_nan() || z_bits.is_signaling_nan())
 						{
 							fenv::raise_except_if_required(CCM_FE_INVALID);
 						}
@@ -245,7 +245,8 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 
 					if constexpr (deterministic_math)
 					{
-						result = nan_from_inputs(x_bits.get_val(), y_bits.get_val(), z_bits.get_val());
+						const auto & first_nan = x_bits.is_nan() ? x_bits : (y_bits.is_nan() ? y_bits : z_bits);
+						result				   = propagate_quiet_nan(first_nan);
 					}
 					else if (x_bits.is_quiet_nan())
 					{
