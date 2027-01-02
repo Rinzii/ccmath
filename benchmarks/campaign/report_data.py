@@ -3,7 +3,6 @@ from hashlib import sha256
 import json
 import math
 import os
-from xml.etree import ElementTree
 
 import environment
 import report_accuracy
@@ -18,7 +17,7 @@ PROVIDERS = {
     DEFAULT: "CCMath default", "ccmath_generic": "CCMath generic", "ccmath_deterministic": "CCMath deterministic",
     "ccmath_simd": "CCMath SIMD packs", "ccmath_no_simd": "CCMath runtime SIMD off",
     "platform": "C++ standard library", "boost_math": "Boost.Math", "gcem": "GCEM",
-    POINTER: "CCMath via pointer", "glibc_libm": "GNU libm", "llvm_libc": "LLVM libm", "arm_libm": "Arm Optimized Routines",
+    POINTER: "CCMath (indirect call)", "glibc_libm": "GNU libm", "llvm_libc": "LLVM libm", "arm_libm": "Arm Optimized Routines",
     "musl": "musl", "core_math": "CORE-MATH", "amd_libm": "AMD LibM", "intel_libm": "Intel LibM", "openlibm": "OpenLibm",
 }
 PALETTE = {
@@ -741,126 +740,150 @@ def scale_ticks(maximum):
     return [i * step for i in range(5)]
 
 
-def preview(path, view):
+def preview_figure(view):
+    from matplotlib.figure import Figure
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import FancyBboxPatch, Rectangle
+    from matplotlib.transforms import Affine2D
+
+    from svg_tooltip import SVGTooltip
+
+    ink, muted = "#16273f", "#435974"
+    hatches = {"solid": "", "up": "///", "down": "\\" * 3, "dot": ".", "horizontal": "--", "vertical": "||", "cross": "xxx"}
+
     names, columns, cases = preview_rows(view)
     standard = standard_label(view["runs"][0].get("standardLibrary"))
+    libraries = {key: standard if key == "platform" else PROVIDERS[key] for key in columns}
     stride = 188 + 26 * len(columns)
-    height = 2 * stride + 64
-    svg = ElementTree.Element("svg", xmlns="http://www.w3.org/2000/svg", viewBox=f"0 0 1080 {height}", width="1080", height=str(height),
-                              fill="#16273f", attrib={"font-family": "system-ui, sans-serif", "font-size": "17"})
-    add = ElementTree.SubElement
-    add(svg, "title").text = "CCMath double-precision timings on common inputs"
-    add(svg, "desc").text = "Median ns/call for independent and dependent calls, with 95% bootstrap intervals."
-    add(svg, "rect", width="1080", height=str(height), rx="10", fill="white")
-    defs = add(svg, "defs")
-    hatches = {"up": "M0 7L7 0", "down": "M0 0L7 7", "horizontal": "M0 3.5H7", "vertical": "M3.5 0V7",
-               "cross": "M0 0L7 7M0 7L7 0"}
+    width, height = 1080, 2 * stride + 112
+    pitch = 854 // len(names)
+    cell = pitch - 9
+    span = cell - 39
+    step = min(23, (span - 4) / len(columns))
 
-    for key in columns:
+    fig = Figure(figsize=(width / 72, height / 72), dpi=72, frameon=False)
+    coords = Affine2D().scale(1 / width, -1 / height).translate(0, 1) + fig.transFigure
+    fig.add_artist(FancyBboxPatch((0, 0), width, height, boxstyle="round,pad=0,rounding_size=10",
+                                  facecolor="white", linewidth=0, zorder=-1, transform=coords))
+
+    def text(x, y, label, size, color=ink, align="left", bold=False):
+        fig.text(x, y, label, transform=coords, fontsize=size, color=color, ha=align,
+                 va="baseline", weight="bold" if bold else "normal")
+
+    def box(x, y, w, h, **style):
+        fig.add_artist(Rectangle((x, y), w, h, transform=coords, linewidth=0, **style))
+
+    def paint(key):
         color, _, pattern = PALETTE[key]
-        paint = add(defs, "pattern", id=key, width="7", height="7", patternUnits="userSpaceOnUse")
-        add(paint, "rect", width="7", height="7", fill=color)
+        return dict(facecolor=color, edgecolor="white", hatch=hatches[pattern])
 
-        if pattern == "dot":
-            add(paint, "circle", cx="3.5", cy="3.5", r="1.4", fill="white")
-        elif pattern != "solid":
-            add(paint, "path", d=hatches[pattern], stroke="white", attrib={"stroke-width": "1.4"})
+    text(16, 29, "Median ns/call", 17, bold=True)
+    text(170, 29, "Lower is faster", 16, muted)
+    text(366, 29, "Speed change", 17, bold=True)
 
-    step_x = 854 // len(names)
+    for x, direction in ((520, "faster"), (615, "slower")):
+        text(x, 29, MARKS[direction] + " " + direction, 16, INKS[direction], bold=True)
+
+    text(1060, 29, "Whiskers show 95% intervals.", 16, muted, "right")
+    box(16, 44, 1044, 1, facecolor="#c8d5e4")
+
     warnings = False
-
-    for panel, (mode, label) in enumerate(zip(MODES, ("Batch time", "Scalar latency"))):
-        top = 18 + panel * stride
-        add(svg, "text", x="16", y=str(top + 28), attrib={"font-weight": "bold", "font-size": "21"}).text = label
-
-        for j, note in enumerate(("Lower is faster", "Median ns/call", "with speed change")):
-            add(svg, "text", x="16", y=str(top + 61 + 22 * j), fill="#435974", attrib={"font-size": "15"}).text = note
+    for panel, (mode, heading) in enumerate(zip(MODES, ("Batch time", "Scalar latency"), strict=True)):
+        top = 54 + panel * stride
+        text(16, top + 83, heading, 21, bold=True)
 
         for j, key in enumerate(columns):
-            baseline = top + 173 + j * 26
-            library = standard if key == "platform" else PROVIDERS[key]
-            add(svg, "rect", x="16", y=str(baseline - 13), width="17", height="14", fill=f"url(#{key})")
-            add(svg, "text", x="40", y=str(baseline), attrib={"font-size": "14", "font-weight": "bold"}).text = library
-            add(svg, "path", d=f"M16 {baseline + 8}H1060", stroke="#d8e2ee")
+            y = top + 173 + 26 * j
+            box(16, y - 13, 17, 14, **paint(key))
+            text(40, y, libraries[key], 14, bold=True)
+            fig.add_artist(Line2D([16, 1060], [y + 8, y + 8], transform=coords,
+                                  linewidth=1, color="#d8e2ee", solid_capstyle="butt"))
 
         for i, name in enumerate(names):
-            left = 214 + i * step_x
-            width = step_x - 9
+            left = 214 + pitch * i
             values = cases[name]
-            highest = max(max(values[k][mode][:3]) for k in columns if k in values)
-            ticks = scale_ticks(highest)
-            ceiling = ticks[-1]
-            axis = left + 39
-            right = left + width
-            add(svg, "text", x=str(left), y=str(top + 21), attrib={"font-weight": "bold"}).text = name
-            add(svg, "text", x=str(right), y=str(top + 21), fill="#435974",
-                attrib={"text-anchor": "end", "font-size": "12"}).text = "ns/call"
+            ticks = scale_ticks(max(max(values[k][mode][:3]) for k in columns if k in values))
+            text(left + cell / 2, top + 21, name, 17, align="center", bold=True)
 
-            for mark, tick in enumerate(ticks):
-                y = top + 143 - mark * 26
-                add(svg, "text", x=str(axis - 5), y=str(y + 4), fill="#435974",
-                    attrib={"text-anchor": "end", "font-size": "13"}).text = f"{tick:g}"
-                add(svg, "path", d=f"M{axis-2} {y}H{right}", stroke="#c8d5e4" if mark else "#667991")
+            ax = fig.add_axes([(left + 39) / width, 1 - (top + 143) / height, span / width, 104 / height])
+            ax.set(xlim=(0, span), ylim=(0, ticks[-1]), xticks=[])
+            ax.set_yticks(ticks, [f"{tick:g}" for tick in ticks], va="baseline")
+            ax.tick_params(axis="y", length=0, pad=5, labelsize=13, colors=muted)
 
-            add(svg, "path", d=f"M{axis} {top+39}v104", stroke="#acbfd3")
-            step = min(23, (right - axis - 4) / len(columns))
+            for label in ax.get_yticklabels():
+                label.set_transform(label.get_transform() + Affine2D().translate(0, -4))
+
+            ax.spines[["right", "top"]].set_visible(False)
+            ax.spines["left"].set_color("#acbfd3")
+            ax.spines["bottom"].set_color("#667991")
+            ax.set_axisbelow(True)
+            ax.grid(axis="y", color="#c8d5e4", linewidth=1)
 
             for j, key in enumerate(columns):
                 if key not in values:
                     continue
 
-                x = (axis + right) / 2 + step * (j + 0.5 - len(columns) / 2)
-                value, low, high = values[key][mode][:3]
-                bar_height = value * 104 / ceiling
-                rect = add(svg, "rect", x=f"{x-step/2+1:.2f}", y=f"{top+143-bar_height:.2f}",
-                           width=f"{step-2:.2f}", height=f"{bar_height:.2f}", fill=f"url(#{key})")
-                library = standard if key == "platform" else PROVIDERS[key]
-                delta = speed_change(values[key][mode][3]) if key != baseline_for(key) else ""
-                add(rect, "title").text = f"{name} / {library} / {value:g} ns" + (f" / {delta}" if delta else "")
-                a, b = (top + 143 - v * 104 / ceiling for v in (low, high))
-                add(svg, "path", d=f"M{x-3:.2f} {a:.2f}h6m-3 0V{b:.2f}m-3 0h6", stroke="#16273f", fill="none",
-                    attrib={"stroke-width": "1.5"})
+                row = values[key]
+                value, low, high, ratio = row[mode][:4]
+                x = span / 2 + step * (j + 0.5 - len(columns) / 2)
+                bars = ax.bar(x, value, width=step - 2, linewidth=0, **paint(key),
+                              yerr=[[value - low], [high - value]], ecolor=ink, capsize=3,
+                              error_kw={"elinewidth": 1.5, "capthick": 1.5})
 
-                direction = values[key].get("direction", {}).get(mode)
-                y = top + 173 + j * 26
-                tone = INKS.get(direction, "#435974")
-                numeric = f"{value:.3g}"
+                delta = speed_change(ratio) if key != baseline_for(key) else ""
+                title = f"{name} / {libraries[key]} / {value:g} ns" + (f" / {delta}" if delta else "")
+                bars[0].set_path_effects([SVGTooltip(title)])
+                mark = f"{mode}-{name}-{key}"
+                bars[0].set_gid("bar-" + mark)
+                bars.errorbar.lines[2][0].set_gid("interval-" + mark)
 
+                y = top + 173 + 26 * j
+                direction = row.get("direction", {}).get(mode)
                 if direction:
-                    add(svg, "rect", x=str(left), y=str(y - 16), width=str(width), height="23", fill=TINTS[direction])
+                    box(left, y - 16, cell, 23, facecolor=TINTS[direction])
 
-                quality = values[key].get("latencyAccuracy") if mode == "latency" else None
-                quality = quality or values[key].get("accuracy")
-
+                quality = row.get("latencyAccuracy") if mode == "latency" else None
+                quality = quality or row.get("accuracy")
                 if quality and quality[4] in WARNINGS:
                     warnings = True
-                    add(svg, "text", x=str(left + 3), y=str(y), fill=INKS["warning"],
-                        attrib={"font-weight": "bold", "font-size": "15"}).text = "!"
+                    text(left + 3, y, "!", 15, INKS["warning"], bold=True)
 
-                middle = left + width // 2
-                add(svg, "text", x=str(middle - 3 if delta else middle), y=str(y),
-                    attrib={"text-anchor": "end" if delta else "middle", "font-size": "14"}).text = numeric
+                middle = left + cell // 2
+                if not delta:
+                    text(middle, y, f"{value:.3g}", 14, align="center")
+                else:
+                    text(middle - 3, y, f"{value:.3g}", 14, align="right")
+                    text(middle + 3, y, delta, 13, INKS.get(direction, muted), bold=bool(direction))
 
-                if delta:
-                    add(svg, "text", x=str(middle + 3), y=str(y), fill=tone,
-                        attrib={"font-weight": "bold" if direction else "normal", "font-size": "13"}).text = delta
+    native = next((libraries[key] for key in columns if key in MATH_LIBRARIES), None)
+    if native:
+        reference = (f"We compare {native} and CCMath using indirect calls in the same loop. "
+                     "Other speed changes are relative to CCMath default.")
+    else:
+        reference = "Speed changes are relative to CCMath default."
+
+    text(16, height - 64, reference, 15, muted)
+    text(16, height - 41, "Shading marks speed changes whose 95% interval excludes 0%.", 15, muted)
 
     if warnings:
-        add(svg, "text", x="16", y=str(height - 43), fill=INKS["warning"], attrib={"font-size": "15"}).text = (
-            "!  Sampled error above 1 ULP or a disagreement. See the function page for accuracy details.")
+        text(16, height - 18, "!  Sampled error above 1 ULP or a disagreement. See the function page for accuracy details.",
+             15, INKS["warning"])
 
-    footer = str(height - 18)
-    add(svg, "text", x="16", y=footer, fill="#435974", attrib={"font-size": "15"}).text = "Whiskers show 95% intervals."
+    return fig
 
-    for x, direction in (("278", "faster"), ("370", "slower")):
-        add(svg, "text", x=x, y=footer, fill=INKS[direction], attrib={"font-weight": "bold"}).text = MARKS[direction] + " " + direction
 
-    reference = "vs CCMath with the same call path" if POINTER in columns else "vs CCMath default"
-    add(svg, "text", x="465", y=footer, fill="#435974", attrib={"font-size": "15"}).text = (
-        reference + ". Shading requires a 95% interval excluding 0%.")
+def preview(path, view):
+    from matplotlib import rc_context
+
     path.parent.mkdir(parents=True, exist_ok=True)
-    ElementTree.indent(svg)
-    ElementTree.ElementTree(svg).write(path, encoding="utf-8")
+    with rc_context({"font.family": "sans-serif", "font.sans-serif": ["Arial", "Liberation Sans", "DejaVu Sans"],
+                     "svg.fonttype": "none", "svg.hashsalt": "ccmath", "axes.linewidth": 1, "hatch.linewidth": 1.25}):
+        fig = preview_figure(view)
+        fig.savefig(path, format="svg", metadata={
+            "Title": "CCMath double-precision timings on common inputs",
+            "Description": "Median ns/call for independent and dependent calls, with 95% bootstrap intervals.",
+            "Date": None,
+        })
 
 
 def history_point(run):

@@ -1,6 +1,7 @@
 from collections import Counter
 from copy import deepcopy
 from hashlib import sha256
+from io import BytesIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -979,6 +980,25 @@ class NavigationTests(unittest.TestCase):
         self.assertIn(("frexp", "double, int*"), args)
         self.assertIn(("nan", "const char*"), args)
 
+    def test_svg_tooltip_leaves_bar_rendering_unchanged(self):
+        from matplotlib.figure import Figure
+        from svg_tooltip import SVGTooltip
+
+        fig = Figure()
+        bar = fig.subplots().bar(0, 1)[0]
+        original = BytesIO()
+        fig.savefig(original, format="png")
+
+        title = "sin / A & B <C> / 1 ns"
+        bar.set_path_effects([SVGTooltip(title)])
+        svg = BytesIO()
+        fig.savefig(svg, format="svg")
+        self.assertEqual(ElementTree.fromstring(svg.getvalue()).findtext(".//{*}g/{*}title"), title)
+
+        raster = BytesIO()
+        fig.savefig(raster, format="png")
+        self.assertEqual(raster.getvalue(), original.getvalue())
+
     def test_front_page_chart_shows_both_measurements(self):
         timings = {"throughput": [1.25, 1.2, 1.3, 1, 1, 1], "latency": [3.5, 3.4, 3.6, 1, 1, 1]}
         series = {"f64": {"ordinary": {"sin": {key: timings for key in (*report_data.COMPARISONS, suite.POINTER, "glibc_libm")}}}}
@@ -989,13 +1009,23 @@ class NavigationTests(unittest.TestCase):
             chart = Path(scratch) / "comparison.svg"
             report_data.preview(chart, view)
             elements = ElementTree.parse(chart).getroot()
-            self.assertEqual(len(elements.findall(".//{*}rect/{*}title")), 12)
-            self.assertEqual(len(elements.findall(".//{*}pattern")), 6)
+            bars = {group.get("id"): group for group in elements.iterfind(".//{*}g") if group.get("id", "").startswith("bar-")}
+            self.assertEqual(len(bars), 12)
+            self.assertEqual(len(elements.findall(".//{*}pattern")), 5)
+            self.assertEqual(bars["bar-throughput-sin-ccmath_public"].findtext("{*}title"), "sin / CCMath default / 1.25 ns")
+            self.assertEqual(bars["bar-latency-sin-ccmath_pointer"].findtext("{*}title"), "sin / CCMath (indirect call) / 3.5 ns")
+
+            for bar in bars.values():
+                self.assertEqual(len(bar.findall("{*}title")), 1)
+                self.assertIsNotNone(bar.find("{*}path"))
+
             labels = [node.text for node in elements.findall(".//{*}text")]
             self.assertIn("libstdc++ 13", labels)
-            self.assertIn("CCMath via pointer", labels)
+            self.assertIn("CCMath (indirect call)", labels)
+            self.assertEqual(sum("GNU libm" in label and "CCMath" in label for label in labels), 1)
             self.assertEqual(labels.count("0"), 2)
-            self.assertEqual(labels.count("ns/call"), 2)
+            self.assertEqual(sum("ns/call" in label for label in labels), 1)
+            self.assertEqual(labels.count("Lower is faster"), 1)
 
             platform = dict(timings, call="std::sin(x)", direction={"throughput": "faster", "latency": "slower"},
                             throughput=[1.0, 0.9, 1.1, 1.25, 1.1, 1.3], latency=[7, 6.7, 7.3, 0.5, 0.4, 0.6],
@@ -1003,10 +1033,16 @@ class NavigationTests(unittest.TestCase):
             series["f64"]["ordinary"]["sin"]["platform"] = platform
             report_data.preview(chart, view)
             self.assertNotIn("std::sin", chart.read_text())
-            self.assertIn("sin / libstdc++ 13 / 1 ns / +25%", chart.read_text())
-            self.assertIn("−50%", chart.read_text())
+            elements = ElementTree.parse(chart).getroot()
+            self.assertEqual(elements.findtext(".//{*}g[@id='bar-throughput-sin-platform']/{*}title"), "sin / libstdc++ 13 / 1 ns / +25%")
+            self.assertEqual(elements.findtext(".//{*}g[@id='bar-latency-sin-platform']/{*}title"), "sin / libstdc++ 13 / 7 ns / −50%")
             self.assertIn("Sampled error above 1 ULP", chart.read_text())
             self.assertEqual(pdf_report.library_label({"manifest": {"standard_library": "libc++ 220106"}}, "platform"), "libc++ 220106")
+
+            series["f64"]["ordinary"]["sin"] = {suite.DEFAULT: timings, "platform": platform}
+            report_data.preview(chart, view)
+            self.assertNotIn("indirect call", chart.read_text())
+            self.assertIn("relative to CCMath default", chart.read_text())
 
     def test_pages_preserve_comparison_groups(self):
         rows = ["a"] * 7 + ["b"] * 5 + ["c"] * 4

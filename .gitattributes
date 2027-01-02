@@ -13,6 +13,7 @@
 *.pdf	binary
 
 benchmarks/reports/* linguist-generated
+benchmarks/reports/comparison.svg whitespace=-blank-at-eol
 
 benchmarks/reports/observations.zip filter=lfs diff=lfs merge=lfs -text
 benchmarks/src/math/power/pow/corpus.zip filter=lfs diff=lfs merge=lfs -text
