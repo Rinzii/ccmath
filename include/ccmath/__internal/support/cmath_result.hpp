@@ -55,7 +55,7 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 				// Widen subnormals using their bits as DAZ can turn them into zero during conversion.
 				if constexpr (Out::exponent_bias - In::exponent_bias >= In::fraction_length)
 				{
-					if (CCM_UNLIKELY(bits.is_subnormal()))
+					if (CCM_UNLIKELY(bits.is_subnormal() && !bits.is_zero()))
 					{
 						using U				= typename Out::storage_type;
 						const int shift		= static_cast<int>(In::fraction_length) + 1 - bit_width(bits.get_mantissa());

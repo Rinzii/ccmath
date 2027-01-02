@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "utils/fenv_fixture.hpp"
+#include "utils/fp_matcher.hpp"
+#include "utils/test_runtime.hpp"
 
 #include <gtest/gtest.h>
 
@@ -208,6 +210,17 @@ namespace
 #endif
 			});
 		errno = saved;
+	}
+
+	TEST(CcmathCompareTests, MixedSignedZeros)
+	{
+		static_assert(!ccm::isgreater(0.0F, 0.0));
+		static_assert(!ccm::isless(-0.0F, 0));
+
+		using ccm::test::runtime_value;
+		ccm::test::ExpectFpEq(ccm::fmin(runtime_value(0.0F), 1.0), 0.0);
+		ccm::test::ExpectFpEq(ccm::fmin(runtime_value(-0.0F), 1), -0.0);
+		ccm::test::ExpectFpEq(ccm::fmin(runtime_value(-0.0), 1.0L), -0.0L);
 	}
 
 	TEST(CcmathCompareTests, MixedSubnormals)

@@ -325,6 +325,8 @@ TEST(CcmathPowerTests, PowOneBaseAnyExponent)
 // F.10.4.4(8): pow(x, +/-0) = 1 for any x, even NaN
 TEST(CcmathPowerTests, PowAnyBaseZeroExponent)
 {
+	EXPECT_EQ(ccm::pow(-2.0, runtime_value(0.0F)), 1.0);
+
 	EXPECT_EQ(ccm::pow(0.0, 0.0), 1.0);
 	EXPECT_EQ(ccm::pow(-0.0, 0.0), 1.0);
 	EXPECT_EQ(ccm::pow(2.0, 0.0), 1.0);
