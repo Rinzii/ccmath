@@ -28,10 +28,16 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 			const auto start		 = Wide{a};
 			const auto first_product = quick_mul(Wide{t}, Wide{-a});
 			const auto last_product	 = quick_mul(Wide{t}, Wide{b});
-			const auto interpolated	 = quick_add(quick_add(first_product, last_product), start);
-			const T candidate		 = interpolated.template generic_as<T, false>();
-			int mode				 = support::fenv::get_rounding_mode();
-			const bool nearest		 = mode == CCM_FE_TONEAREST;
+			const auto interpolated =
+				t < 0 && t > -1 ? quick_add(quick_add(start, last_product), first_product) : quick_add(quick_add(first_product, last_product), start);
+			int mode = support::fenv::get_rounding_mode();
+			if (interpolated.mantissa.is_zero())
+			{
+				return Bits::zero(mode == CCM_FE_DOWNWARD ? types::Sign::NEG : types::Sign::POS).get_val();
+			}
+
+			const T candidate  = interpolated.template generic_as<T, false>();
+			const bool nearest = mode == CCM_FE_TONEAREST;
 			if (nearest && Bits{candidate}.abs().uintval() < Bits{cpp::numeric_limits<T>::max()}.uintval())
 			{
 				return candidate;
@@ -138,14 +144,19 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 				const T from{reverse ? b : a};
 				const T to{reverse ? a : b};
 				const T weight{reverse ? 1 - t : t};
+
 				if constexpr (cpp::is_same_v<T, float>)
 				{
-					const double base	= from;
-					const double target = to;
-					const double factor = weight;
+					using DoubleBits			 = support::fp::FPBits<double>;
+					const double base			 = from;
+					const double weighted_target = static_cast<double>(weight) * to;
+					const double weighted_base	 = weight * base;
 
-					const double interpolated = factor < -0.5 || factor > 0.5 ? base + factor * (target - base) : (base + factor * target) - factor * base;
-					if (support::fp::FPBits<double>{interpolated}.abs().get_val() >= cpp::numeric_limits<T>::max())
+					const bool combine_products =
+						Bits{weight}.abs().get_val() > 0.5F || DoubleBits{weighted_target}.abs().get_val() < DoubleBits{base}.abs().get_val() / 2;
+					const double interpolated = combine_products ? base + (weighted_target - weighted_base) : (base + weighted_target) - weighted_base;
+
+					if (DoubleBits{interpolated}.abs().get_val() >= cpp::numeric_limits<T>::max())
 					{
 						return lerp_overflow(a, b, t);
 					}
@@ -157,7 +168,19 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 					const T anchor = scale ? from / 2 : from;
 					T delta{};
 					T residual{};
-					support::two_sum(delta, residual, scale ? to / 2 : to, -anchor);
+					if (!crosses_zero && Bits{to}.abs().uintval() == Bits::max_normal().uintval())
+					{
+						if (Bits{weight}.abs().get_val() <= 1 && !support::fenv::rounding_mode_is_round_to_nearest())
+						{
+							return lerp_overflow(a, b, t);
+						}
+
+						support::fast_two_sum(delta, residual, to, -anchor);
+					}
+					else
+					{
+						support::two_sum(delta, residual, scale ? to / 2 : to, -anchor);
+					}
 
 					x = Fused(weight, delta, anchor);
 					if (residual != 0 && Bits{x}.is_finite())

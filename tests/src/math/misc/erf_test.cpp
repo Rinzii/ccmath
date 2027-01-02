@@ -77,6 +77,15 @@ TEST(CcmathMiscTests, ErrorFunctionLimits)
 	limits_and_signs<long double>();
 }
 
+TEST(CcmathMiscTests, ErrorFunctionTinyInputs)
+{
+	const volatile float single = 0x1.8p-27F;
+	EXPECT_EQ(ccm::erf(single), 0x1.b14c3p-27F);
+
+	const volatile double wide = 0x1p-56;
+	EXPECT_EQ(ccm::erf(wide), 0x1.20dd750429b6dp-56);
+}
+
 TEST(CcmathMiscTests, ErrorFunctionSymmetry)
 {
 	monotone_grid<float>();

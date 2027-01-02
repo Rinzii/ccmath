@@ -8,12 +8,14 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "utils/fenv_fixture.hpp"
 #include "utils/std_compare.hpp"
 
 #include <gtest/gtest.h>
 
 #include <ccmath/ccmath.hpp>
 
+#include <cfenv>
 #include <cmath>
 #include <limits>
 #include <type_traits>
@@ -58,6 +60,95 @@ TEST(CcmathBasicTests, LerpCancellation)
 	EXPECT_EQ(ccm::lerp(0x1.f9e5f4p+82F, -0x1.81c876p+122F, 0x1.4fb4eap-40F), 0x1.c98c96p+50F);	  // Opposite signs cancel 32 bits.
 	EXPECT_EQ(ccm::lerp(0x1.4b5148p+41F, 0x1.558302p+64F, 0.5F), 0x1.558304p+63F);				  // Midpoint rounds down.
 	EXPECT_EQ(ccm::lerp(0x1.d8ed7ep+79F, 0x1.d8ed7cp+79F, -0x1.93a068p+30F), 0x1.975242p+86F);	  // Extrapolation from adjacent floats.
+}
+
+TEST(CcmathBasicTests, LerpMonotoneNearZero)
+{
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+
+	for (const int mode : ccm::test::kCcmathRoundingModes)
+	{
+		SCOPED_TRACE(ccm::test::RoundingModeName(mode));
+		const ccm::test::ScopedRoundingMode rounding(mode);
+		ASSERT_TRUE(rounding.active());
+
+		const volatile float weight = 0x1p-60F;
+		for (const float low : {-2.0F, 1.0F})
+		{
+			const float high = low + 1.0F;
+			EXPECT_GE(ccm::lerp(low, high, weight), low);
+			EXPECT_LE(ccm::lerp(high, low, weight), high);
+			EXPECT_LE(ccm::lerp(low, high, -weight), low);
+			EXPECT_GE(ccm::lerp(high, low, -weight), high);
+		}
+	}
+}
+
+TEST(CcmathBasicTests, LerpAtFiniteLimit)
+{
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+
+	for (const int mode : ccm::test::kCcmathRoundingModes)
+	{
+		SCOPED_TRACE(ccm::test::RoundingModeName(mode));
+		const ccm::test::ScopedRoundingMode rounding(mode);
+		ASSERT_TRUE(rounding.active());
+
+		for (const double sign : {-1.0, 1.0})
+		{
+			const volatile double endpoint = sign * std::numeric_limits<double>::max();
+			const bool away				   = mode == (sign < 0 ? FE_DOWNWARD : FE_UPWARD);
+			const double expected		   = away ? sign * 0x1p+1022 : endpoint / 4;
+
+			ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+			const double forward = ccm::lerp(sign, endpoint, 0.25);
+			const double reverse = ccm::lerp(endpoint, sign, 0.75);
+			const int exceptions = ccm::test::CurrentFenvExceptions();
+			EXPECT_EQ(forward, expected);
+			EXPECT_EQ(reverse, expected);
+			EXPECT_EQ(exceptions & (FE_INVALID | FE_OVERFLOW), 0);
+		}
+
+		const volatile double high = std::numeric_limits<double>::max();
+		const double start		   = high * 0x1p-160;
+
+		ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+		const double recovered = ccm::lerp(start, high, -0x1p-160);
+		const double zero	   = ccm::lerp(high / 2, high, -1.0);
+		const int exceptions   = ccm::test::CurrentFenvExceptions();
+		EXPECT_EQ(recovered, start * 0x1p-160);
+		EXPECT_EQ(zero, 0.0);
+		EXPECT_EQ(std::signbit(zero), mode == FE_DOWNWARD);
+		EXPECT_EQ(exceptions & (FE_INVALID | FE_OVERFLOW), 0);
+
+		ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+		const double extrapolated = ccm::lerp(high / 2, high, 3.0);
+		const int flags			  = ccm::test::CurrentFenvExceptions();
+		EXPECT_EQ(extrapolated, mode == FE_DOWNWARD || mode == FE_TOWARDZERO ? high : std::numeric_limits<double>::infinity());
+		EXPECT_EQ(flags & FE_INVALID, 0);
+		if (ccm::test::ReportsFenvExceptions())
+		{
+			EXPECT_NE(flags & FE_OVERFLOW, 0);
+		}
+	}
+}
+
+TEST(CcmathBasicTests, LerpWidelySeparatedEndpoints)
+{
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+
+	const volatile double weight = 0x1.0000000000003p-2;
+	EXPECT_EQ(ccm::lerp(1.0, 0x1.8p+1023, weight), 0x1.8000000000005p+1021);
+
+	const volatile double low = 0x1.0000000000001p-1022;
+	ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+	const double value	 = ccm::lerp(0x1p+1023, low, 1.5);
+	const int exceptions = ccm::test::CurrentFenvExceptions();
+	EXPECT_EQ(value, -0x1p+1022);
+	EXPECT_EQ(exceptions & FE_UNDERFLOW, 0);
 }
 
 TEST(CcmathBasicTests, LerpOverflowBoundary)

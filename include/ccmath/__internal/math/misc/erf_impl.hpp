@@ -358,8 +358,10 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 					constexpr double correction = static_cast<double>(TWO_OVER_ROOT_PI_MINUS_ONE);
 					return scaled(y + y * correction, scale);
 				}
-
-				return scaled(y + y * T(TWO_OVER_ROOT_PI_MINUS_ONE), scale);
+				else
+				{
+					return scaled(y + y * static_cast<T>(TWO_OVER_ROOT_PI_MINUS_ONE), scale);
+				}
 #endif
 			}
 		}
