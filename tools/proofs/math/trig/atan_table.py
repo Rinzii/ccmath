@@ -198,7 +198,7 @@ def reduction(rows):
     # Scaling the smaller inputs by 2^512 keeps the product residual above underflow.
     require(-1074+512 >= -900 and 901+105 < 1022, "ratio product range")
 
-    for precision, storage in ((24, 64), (53, 128)):
+    for precision, storage in ((24, 64), (53, 128), (64, 256), (113, 256)):
         max_den_times_ratio = (2**precision - 1) * Q(1, 2**(precision + 1))
         max_ratio = max_den_times_ratio / 2**(precision - 1)
         scaled_correction = 4 * max_den_times_ratio * 2**precision * max_ratio / 3
@@ -283,10 +283,14 @@ def bind(src):
         "if(gap< -limit&&x_bits.is_neg())",
         "if(CCM_UNLIKELY(gap< -cpp::numeric_limits<T>::digits&&!x_bits.is_neg()))",
         "return atan_detail::tiny_angle(y_bits,x_bits);",
+        "if constexpr(cpp::numeric_limits<T>::digits<=53)",
         "return atan_detail::finite_angle(y,x);",
+        "angle=atan_impl(y/x);",
     ], ordered=True)
     circuit.require("tiny_angle", [
-        "using Wide=cpp::conditional_t<sizeof(T)==4,cpp::uint64_t,types::uint128_t>;",
+        "using U=typename Bits::storage_type;",
+        "using Wide=cpp::conditional_t<sizeof(U)==4,cpp::uint64_t,"
+        "cpp::conditional_t<sizeof(U)==8,types::uint128_t,types::UInt<256>>>;",
         "minimum=1-Bits::exponent_bias;",
         "num=types::NormalizedFloat<T>::from_finite_nonzero(y);",
         "den=x.get_explicit_mantissa();",
@@ -299,8 +303,7 @@ def bind(src):
         "scaled=static_cast<Wide>(num.mantissa)<<static_cast<unsigned>(shift+2);",
         "quarters=static_cast<U>((scaled-Wide{1})/Wide{den});",
         "offset=static_cast<U>(binade-minimum)<<Bits::fraction_length;",
-        "offset+(quarters>>2)",
-        "truncated.set_sign(y.sign());",
+        "truncated=Bits::from_magnitude_rank(y.sign(),offset+(quarters>>2));",
         "return support::fp::round_significand<true,support::fp::tininess_before<T>>(truncated,(quarters&2U)!=0,true,(quarters&1U)!=0);",
     ], ordered=True)
 
@@ -312,6 +315,7 @@ def bind(src):
         ("p[5]", "p[4]"),
         ("z4", "z2"),
         ("cell.linear", "cell.hi"),
+        ("CCM_UNLIKELY(gap< -cpp::numeric_limits<T>::digits&&!x_bits.is_neg())", "CCM_UNLIKELY(gap< -53&&!x_bits.is_neg())"),
         ("scaled-Wide{1}", "scaled"),
     ):
         circuit.reject(before, after)

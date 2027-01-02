@@ -365,6 +365,12 @@ TEST(CcmathTrigKernelRegression, Atan2TinyRatios)
 			check(minimum, scale * 2, away || mode == FE_TONEAREST ? 1U : 0U);
 			check(minimum * T{1.5}, scale * 2, away ? 2U : 1U);
 			check(minimum, scale * 8, away ? 1U : 0U);
+			check(std::numeric_limits<T>::denorm_min(), T{1}, away || mode == FE_TONEAREST ? 1U : 0U);
+			check(minimum, T{1}, away || mode == FE_TONEAREST ? Bits::min_normal().uintval() : Bits::max_subnormal().uintval());
+
+			const T power	 = T{0x1p-4} / scale;
+			const T previous = power - power * std::numeric_limits<T>::epsilon() / 2;
+			check(power, T{1}, Bits(away || mode == FE_TONEAREST ? power : previous).uintval());
 
 			const Bits exact(T{0x1.4p-4} / scale);
 			check(T{0x1.18p-3} / scale, T{1.75}, away || mode == FE_TONEAREST ? exact.uintval() : exact.uintval() - 1);
@@ -378,6 +384,7 @@ TEST(CcmathTrigKernelRegression, Atan2TinyRatios)
 		ASSERT_TRUE(rounding.active());
 		check_type(0x1p22F, mode);
 		check_type(0x1p51, mode);
+		check_type(0.5L / std::numeric_limits<long double>::epsilon(), mode);
 	}
 }
 

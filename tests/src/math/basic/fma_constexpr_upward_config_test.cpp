@@ -38,6 +38,9 @@ namespace
 	static_assert(ccm::atanl(std::numeric_limits<long double>::min()) == std::numeric_limits<long double>::min());
 
 #ifdef CCMATH_HAS_PERMISSIVE_ERRNO_CONSTANTS
+	using Limits = std::numeric_limits<long double>;
+	static_assert(ccm::atan2l(-Limits::min(), 0.75L / Limits::epsilon()) == -Limits::denorm_min());
+	static_assert(ccm::atan2l(Limits::min(), 0.75L / Limits::epsilon()) == 2 * Limits::denorm_min());
 	static_assert(ccm::_internal::support::bit_cast<std::uint32_t>(ccm::atanf(-std::numeric_limits<float>::denorm_min())) == 0x80000000U);
 	static_assert(ccm::_internal::support::bit_cast<std::uint64_t>(ccm::atan(-std::numeric_limits<double>::denorm_min())) == 0x8000000000000000ULL);
 	static_assert(ccm::atanl(-std::numeric_limits<long double>::min()) ==

@@ -19,19 +19,17 @@
 #include "../../predef/attributes/always_inline.hpp"
 #include "../../predef/likely.hpp"
 #include "../../predef/unlikely.hpp"
-#include "../../support/fenv/fenv_support.hpp"
 #include "../../support/fenv/rounding_mode.hpp"
 #include "../../support/fp/directional_rounding_utils.hpp"
 #include "../../support/fp/fp_bits.hpp"
 #include "../../support/fp/range_result.hpp"
 #include "../../support/is_constant_evaluated.hpp"
 #include "../../support/multiply_add.hpp"
+#include "../../types/big_int.hpp"
 #include "../../types/int128_types.hpp"
 #include "../../types/normalized_float.hpp"
 #include "atan_table.hpp"
 #include "inv_trig_data.hpp"
-
-#include <cerrno>
 
 /// \cond CCMATH_INTERNAL
 CCM_BEGIN_INTERNAL_NAMESPACE
@@ -160,9 +158,10 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 			template <typename T>
 			[[nodiscard]] constexpr T tiny_angle(support::fp::FPBits<T> y, support::fp::FPBits<T> x) noexcept
 			{
-				using Bits			  = support::fp::FPBits<T>;
-				using U				  = typename Bits::storage_type;
-				using Wide			  = cpp::conditional_t<sizeof(T) == 4, cpp::uint64_t, types::uint128_t>;
+				using Bits = support::fp::FPBits<T>;
+				using U	   = typename Bits::storage_type;
+				using Wide = cpp::conditional_t<sizeof(U) == 4, cpp::uint64_t, cpp::conditional_t<sizeof(U) == 8, types::uint128_t, types::UInt<256>>>;
+
 				constexpr int minimum = 1 - Bits::exponent_bias;
 				const auto num		  = types::NormalizedFloat<T>::from_finite_nonzero(y);
 				const U den			  = x.get_explicit_mantissa();
@@ -178,8 +177,8 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 				const Wide scaled = static_cast<Wide>(num.mantissa) << static_cast<unsigned>(shift + 2);
 				const U quarters  = static_cast<U>((scaled - Wide{1}) / Wide{den});
 				const U offset	  = static_cast<U>(binade - minimum) << Bits::fraction_length;
-				Bits truncated(offset + (quarters >> 2));
-				truncated.set_sign(y.sign());
+
+				const Bits truncated = Bits::from_magnitude_rank(y.sign(), offset + (quarters >> 2));
 				return support::fp::round_significand<true, support::fp::tininess_before<T>>(truncated, (quarters & 2U) != 0, true, (quarters & 1U) != 0);
 			}
 
@@ -299,30 +298,20 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 				return signed_pi;
 			}
 
+			if (CCM_UNLIKELY(gap < -cpp::numeric_limits<T>::digits && !x_bits.is_neg()))
+			{
+				// At this exponent gap the cubic correction is less than half a spacing.
+				return atan_detail::tiny_angle(y_bits, x_bits);
+			}
+
 			if constexpr (cpp::numeric_limits<T>::digits <= 53)
 			{
-				if (CCM_UNLIKELY(gap < -cpp::numeric_limits<T>::digits && !x_bits.is_neg()))
-				{
-					// At this exponent gap the cubic correction is less than half a spacing.
-					return atan_detail::tiny_angle(y_bits, x_bits);
-				}
-
 				return atan_detail::finite_angle(y, x);
 			}
 			else
 			{
 				const T angle = atan_impl(y / x);
-				if (x_bits.is_neg())
-				{
-					return angle + signed_pi;
-				}
-
-				if (CCM_UNLIKELY(fp_bits_t(angle).is_subnormal()))
-				{
-					support::fenv::set_errno_if_required(ERANGE);
-				}
-
-				return angle;
+				return x_bits.is_neg() ? angle + signed_pi : angle;
 			}
 		}
 	} // namespace impl

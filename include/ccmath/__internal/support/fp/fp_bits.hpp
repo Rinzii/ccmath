@@ -594,15 +594,26 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 					}
 				}
 
+				[[nodiscard]] static constexpr RetT from_magnitude_rank(types::Sign sign, storage_type rank)
+				{
+					if constexpr (fp_type == FPType::eBinary80)
+					{
+						const storage_type exponent	   = rank >> BASE::fraction_length;
+						const storage_type integer_bit = exponent == 0 ? 0 : BASE::EXPLICIT_BIT_MASK;
+						return create_value(sign, exponent, integer_bit | (rank & fraction_mask));
+					}
+					else
+					{
+						return RetT{encode(sign, rank)};
+					}
+				}
+
 				constexpr RetT step_magnitude(bool away_from_zero) const
 				{
 					if constexpr (fp_type == FPType::eBinary80)
 					{
-						const storage_type magnitude	 = magnitude_rank();
-						const storage_type next			 = away_from_zero ? magnitude + 1U : magnitude - 1U;
-						const storage_type next_exponent = next >> BASE::fraction_length;
-						const storage_type integer_bit	 = next_exponent == 0 ? 0 : BASE::EXPLICIT_BIT_MASK;
-						return create_value(sign(), next_exponent, integer_bit | (next & fraction_mask));
+						const storage_type magnitude = magnitude_rank();
+						return from_magnitude_rank(sign(), away_from_zero ? magnitude + 1U : magnitude - 1U);
 					}
 					else
 					{
