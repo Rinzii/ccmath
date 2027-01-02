@@ -8,72 +8,52 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/nearest/ceil.hpp
+ * \ingroup nearest
+ * \brief Rounding toward positive infinity.
+ */
+
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/nearest/ceil.hpp"
-#include "ccmath/internal/math/runtime/func/nearest/ceil_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/compare/isinf.hpp"
-#include "ccmath/math/compare/isnan.hpp"
-#include "ccmath/math/nearest/trunc.hpp"
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
+#include "../../__internal/math/nearest/integral_round.hpp"
 
-#include <limits>
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
-	 * @brief Computes the smallest integer value not less than num.
-	 * @tparam T The type of the number.
-	 * @param num A floating-point or integer value.
-	 * @return The smallest integer value not less than num.
+	 * \addtogroup nearest
+	 * \{
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T ceil(T num) noexcept
+
+	/**
+	 * \brief Rounds toward positive infinity.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Value to round.
+	 * \return The least integer greater than or equal to num, in floating-point format.
+	 */
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
+	constexpr T ceil(T num) noexcept
 	{
-		if constexpr (ccm::builtin::has_constexpr_ceil<T>)
-		{
-			if (ccm::support::is_constant_evaluated())
-			{
-				return ccm::builtin::ceil_ct(num);
-			}
-		}
-		{
-			// If num is NaN, NaN is returned.
-			// If num is ±∞ or ±0, num is returned, unmodified.
-			if (ccm::isinf(num) || num == static_cast<T>(0) || ccm::isnan(num))
-			{
-				return num;
-			}
-
-			if (!ccm::support::is_constant_evaluated())
-			{
-				return ccm::rt::ceil_rt(num);
-			}
-
-			const T truncated = ccm::trunc(num);
-			if (truncated == num || num < static_cast<T>(0))
-			{
-				return truncated;
-			}
-			return truncated + static_cast<T>(1);
-		}
+		return _internal::rt::fixed_round<_internal::support::fp::rounding_mode::eUpward>(num);
 	}
 
 	/**
-	 * @brief Returns the ceiling of an integer input after conversion to double.
-	 * @tparam Integer Integral type.
-	 * @param num Integer value.
-	 * @return num converted to double.
+	 * \brief Converts an integer to double.
+	 * \tparam Integer Integral type of the argument.
+	 * \param num Integer value.
+	 * \return The value of num as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double ceil(Integer num) noexcept
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
+	constexpr double ceil(Integer num) noexcept
 	{
 		return static_cast<double>(num);
 	}
 
 	/**
-	 * @brief Computes the ceiling of a float value.
-	 * @param num Floating-point value.
-	 * @return Smallest integer value not less than num, as float.
+	 * \brief Single-precision form of ccm::ceil.
+	 * \param num Value to round.
+	 * \return The ceiling as a float.
 	 */
 	constexpr float ceilf(float num) noexcept
 	{
@@ -81,14 +61,17 @@ namespace ccm
 	}
 
 	/**
-	 * @brief Computes the ceiling of a double value.
-	 * @param num Floating-point value.
-	 * @return Smallest integer value not less than num, as double.
+	 * \brief Long double form of ccm::ceil.
+	 * \param num Value to round.
+	 * \return The ceiling as a long double.
 	 */
 	constexpr long double ceill(long double num) noexcept
 	{
 		return ccm::ceil<long double>(num);
 	}
-} // namespace ccm
 
-/// @ingroup nearest
+	/**
+	 * \}
+	 */
+
+CCM_END_NAMESPACE

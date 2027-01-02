@@ -1,0 +1,19 @@
+/**
+ * \addtogroup numbers
+ * Include \c ccmath/math/numbers.hpp to use the constants in ccm::numbers. Names ending in \c _v take a floating-point type. The shorter names select double.
+ *
+ * \par Precision
+ * Each variable template converts a long double literal to the requested type. For example, use ccm::numbers::pi_v<long double> to keep the precision available in the literal. Converting ccm::numbers::pi to long double would first round the value to double.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/numbers.hpp>
+ * #include <type_traits>
+ *
+ * constexpr float quarter_turn = ccm::numbers::pi_v<float> / 2.0f;
+ * static_assert(quarter_turn > 1.57f && quarter_turn < 1.58f);
+ * static_assert(ccm::numbers::pi == ccm::numbers::pi_v<double>);
+ * static_assert(std::is_same_v<decltype(ccm::numbers::pi_v<float>), const float>);
+ * \endcode
+ * \see [Mathematical constants on cppreference](https://cppreference.com/cpp/numeric/constants).
+ */

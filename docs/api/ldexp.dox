@@ -1,0 +1,54 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::ldexp(T num, int exp)
+ * \par Binary scaling
+ * For a finite argument \f$x\f$ and an integer exponent \f$n\f$, the mathematical result is
+ * \f[ x\,2^n. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::ldexp(T num, int exp)
+ * \anchor ccm_ldexp_special_values
+ * \par Special values
+ * A zero exponent leaves the input unchanged. Either signed zero or infinity retains its sign for any exponent. NaN gives NaN.
+ * For example, scaling -0 by a large positive exponent still gives -0.
+ *
+ * \par Error handling
+ * Scaling is exact when the product is representable. On overflow, rounding can give a signed infinity or the largest finite value of the same sign.
+ * Underflow can give a subnormal or a signed zero. An exact subnormal needs no rounding.
+ * Range errors may set errno to ERANGE and raise FE_OVERFLOW or FE_UNDERFLOW at runtime, depending on the platform and build settings.
+ * Constant evaluation does not set runtime errno or floating-point exception flags.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/fmanip/ldexp.hpp>
+ * #include <limits>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::ldexp(3, -2) == 0.75);
+ *     static_assert(ccm::ldexp(-0.75, 4) == -12.0);
+ *
+ *     constexpr int exponent = std::numeric_limits<double>::min_exponent;
+ *     return ccm::ldexp(0.5, exponent) == std::numeric_limits<double>::min() ? 0 : 1;
+ * }
+ * \endcode
+ * \see ccm::frexp, ccm::scalbn, [std::ldexp on cppreference](https://cppreference.com/cpp/numeric/math/ldexp).
+ */
+
+/**
+ * \fn double ccm::ldexp(Integer num, int exp)
+ * The conversion to double may round a large integer before scaling.
+ * \see \ref ccm_ldexp_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::ldexpf(float num, int exp)
+ * \see \ref ccm_ldexp_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::ldexpl(long double num, int exp)
+ * \see \ref ccm_ldexp_special_values "Special values and errors".
+ */

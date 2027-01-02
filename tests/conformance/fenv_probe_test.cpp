@@ -8,7 +8,7 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
-#include "ccmath/internal/support/fenv/rounding_mode.hpp"
+#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
 #include "utils/fenv_fixture.hpp"
 
 #include <gtest/gtest.h>
@@ -41,6 +41,6 @@ TEST(CcmathFenvProbeTests, CcmGetRoundingModeTracksStdFenv)
 		SCOPED_TRACE(ccm::test::RoundingModeName(mode));
 		ccm::test::ScopedRoundingMode scope(mode);
 		ASSERT_TRUE(scope.active());
-		EXPECT_EQ(ccm::support::fenv::get_rounding_mode(), mode);
+		EXPECT_EQ(ccm::_internal::support::fenv::get_rounding_mode(), mode);
 	}
 }

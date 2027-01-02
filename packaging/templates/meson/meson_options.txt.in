@@ -1,0 +1,10 @@
+{% for option in options %}
+option('[[ option.inverse or option.name ]]',
+       type : 'boolean',
+       value : [[ "true" if option.inverse else "false" ]],
+       description : '[[ (option.inverse_help or option.help) | replace("'", "\\'") ]]',
+)
+{% endfor %}
+
+option('simd_prefer', type : 'combo', choices : ['default', 'avx2', 'sse2'], value : 'default',
+       description : 'x86 target when building without runtime CPU detection')

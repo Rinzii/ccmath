@@ -1,0 +1,39 @@
+/**
+ * \fn T ccm::asinh(T x)
+ * \anchor ccm_asinh_special_values
+ * \par Special values
+ * Both signed zeros and infinities keep their signs. A quiet NaN gives NaN.
+ *
+ * \par Error handling
+ * The full real line is in the domain. Very small inputs may give subnormal results.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/hyper/asinh.hpp>
+ * #include <iostream>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::asinh(0) == 0.0);
+ *
+ *     std::cout << ccm::asinh(-1.0) << '\n';
+ *     std::cout << ccm::asinh(1.0) << '\n';
+ * }
+ * \endcode
+ * \see ccm::sinh, ccm::acosh
+ */
+
+/**
+ * \fn double ccm::asinh(Integer x)
+ * \see \ref ccm_asinh_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::asinhf(float x)
+ * \see \ref ccm_asinh_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::asinhl(long double x)
+ * \see \ref ccm_asinh_special_values "Special values and errors".
+ */

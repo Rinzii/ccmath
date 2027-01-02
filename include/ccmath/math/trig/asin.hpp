@@ -8,61 +8,53 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/trig/asin.hpp
+ * \ingroup trig
+ * \brief Inverse sine in radians.
+ */
+
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/trig/asin.hpp"
-#include "ccmath/internal/math/runtime/func/trig/asin_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/trig/impl/inv_trig_impl.hpp"
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
+#include "../../__internal/math/trig/inv_trig_impl.hpp"
+#include "../../__internal/predef/attributes/always_inline.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
-	 * @brief Computes the principal value of the inverse sine in radians.
-	 * @tparam T Floating-point type.
-	 * @param num Floating-point value, typically in [-1, 1].
-	 * @return Inverse sine of num in radians.
+	 * \addtogroup trig
+	 * \{
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T asin(T num)
+
+	/**
+	 * \brief Computes the principal inverse sine.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Sine in the interval [-1, 1].
+	 * \return An angle in [-π/2, π/2] radians, or NaN for a value outside the domain.
+	 */
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
+	CCM_ALWAYS_INLINE constexpr T asin(T num)
 	{
-		if constexpr (ccm::builtin::has_constexpr_asin<T>)
-		{
-			return ccm::builtin::asin_ct(num);
-		} else if (ccm::support::is_constant_evaluated())
-		{
-			if constexpr (std::is_same_v<T, float>)
-			{
-				return internal::impl::asin_float(num);
-			} else if constexpr (std::is_same_v<T, double>)
-			{
-				return internal::impl::asin_double(num);
-			} else
-			{
-				return static_cast<long double>(internal::impl::asin_double(static_cast<double>(num)));
-			}
-		} else
-		{
-			return ccm::rt::asin_rt(num);
-		}
+		return _internal::impl::asin_impl(num);
 	}
 
 	/**
-	 * @brief Computes inverse sine of an integer input after promotion to double.
-	 * @tparam Integer Integral type.
-	 * @param num Input value.
-	 * @return Inverse sine in radians as double.
+	 * \brief Computes the inverse sine after converting the argument to double.
+	 * \tparam Integer Integral type of the argument.
+	 * \param num Integer in the interval [-1, 1].
+	 * \return The principal angle in radians as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double asin(Integer num)
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
+	constexpr double asin(Integer num)
 	{
 		return ccm::asin<double>(static_cast<double>(num));
 	}
 
 	/**
-	 * @brief Computes inverse sine for float.
-	 * @param num Input value.
-	 * @return Inverse sine in radians as float.
+	 * \brief Single-precision form of ccm::asin.
+	 * \param num Sine in the interval [-1, 1].
+	 * \return The principal angle in radians as a float.
 	 */
 	constexpr float asinf(float num)
 	{
@@ -70,14 +62,17 @@ namespace ccm
 	}
 
 	/**
-	 * @brief Computes inverse sine for long double.
-	 * @param num Input value.
-	 * @return Inverse sine in radians as long double.
+	 * \brief Long double form of ccm::asin.
+	 * \param num Sine in the interval [-1, 1].
+	 * \return The principal angle in radians as a long double.
 	 */
 	constexpr long double asinl(long double num)
 	{
 		return ccm::asin<long double>(num);
 	}
-} // namespace ccm
 
-/// @ingroup trig
+	/**
+	 * \}
+	 */
+
+CCM_END_NAMESPACE

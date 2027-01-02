@@ -1,0 +1,212 @@
+[
+  {
+    "name": "sinh",
+    "symbol": "ccm::sinh",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::sinh(x);",
+    "oracle": "sinh"
+  },
+  {
+    "name": "sinhf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::sinhf(x);",
+    "oracle": "sinh"
+  },
+  {
+    "name": "sinhl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::sinhl(x);",
+    "oracle": "sinh"
+  },
+  {
+    "name": "sinh_i32",
+    "symbol": "ccm::sinh",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::sinh(x);",
+    "oracle": "sinh"
+  },
+  {
+    "name": "cosh",
+    "symbol": "ccm::cosh",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::cosh(x);",
+    "oracle": "cosh"
+  },
+  {
+    "name": "coshf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::coshf(x);",
+    "oracle": "cosh"
+  },
+  {
+    "name": "coshl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::coshl(x);",
+    "oracle": "cosh"
+  },
+  {
+    "name": "cosh_i32",
+    "symbol": "ccm::cosh",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::cosh(x);",
+    "oracle": "cosh"
+  },
+  {
+    "name": "tanh",
+    "symbol": "ccm::tanh",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::tanh(x);",
+    "oracle": "tanh"
+  },
+  {
+    "name": "tanhf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::tanhf(x);",
+    "oracle": "tanh"
+  },
+  {
+    "name": "tanhl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::tanhl(x);",
+    "oracle": "tanh"
+  },
+  {
+    "name": "tanh_i32",
+    "symbol": "ccm::tanh",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::tanh(x);",
+    "oracle": "tanh"
+  },
+  {
+    "name": "asinh",
+    "symbol": "ccm::asinh",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::asinh(x);",
+    "oracle": "asinh"
+  },
+  {
+    "name": "asinhf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::asinhf(x);",
+    "oracle": "asinh"
+  },
+  {
+    "name": "asinhl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::asinhl(x);",
+    "oracle": "asinh"
+  },
+  {
+    "name": "asinh_i32",
+    "symbol": "ccm::asinh",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::asinh(x);",
+    "oracle": "asinh"
+  },
+  {
+    "name": "acosh",
+    "symbol": "ccm::acosh",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["above_one"],
+    "ccm": "r0 = ccm::acosh(x);",
+    "oracle": "acosh"
+  },
+  {
+    "name": "acoshf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["above_one"],
+    "ccm": "r0 = ccm::acoshf(x);",
+    "oracle": "acosh"
+  },
+  {
+    "name": "acoshl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["above_one"],
+    "ccm": "r0 = ccm::acoshl(x);",
+    "oracle": "acosh"
+  },
+  {
+    "name": "acosh_i32",
+    "symbol": "ccm::acosh",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": [[1,16]],
+    "ccm": "r0 = ccm::acosh(x);",
+    "oracle": "acosh"
+  },
+  {
+    "name": "atanh",
+    "symbol": "ccm::atanh",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": [[-0.875,0.875]],
+    "ccm": "r0 = ccm::atanh(x);",
+    "oracle": "atanh"
+  },
+  {
+    "name": "atanhf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": [[-0.875,0.875]],
+    "ccm": "r0 = ccm::atanhf(x);",
+    "oracle": "atanh"
+  },
+  {
+    "name": "atanhl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": [[-0.875,0.875]],
+    "ccm": "r0 = ccm::atanhl(x);",
+    "oracle": "atanh"
+  },
+  {
+    "name": "atanh_i32",
+    "symbol": "ccm::atanh",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": [[-1,1]],
+    "ccm": "r0 = ccm::atanh(x);",
+    "oracle": "atanh"
+  }
+]

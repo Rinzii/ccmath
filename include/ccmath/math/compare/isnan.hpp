@@ -8,44 +8,50 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/compare/isnan.hpp
+ * \ingroup compare
+ * \brief Detection of NaNs.
+ */
+
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/compare/isnan.hpp"
-#include "ccmath/internal/support/fp/fp_bits.hpp"
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
+#include "__isnan/kernel.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
-	 * @brief Check if the given number is NaN.
-	 * @tparam T The type of the number to check.
-	 * @param num The number to check.
-	 * @return True if the number is NaN, false otherwise.
+	 * \addtogroup compare
+	 * \{
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr bool isnan(T num) noexcept
+
+	/**
+	 * \brief Tests whether a value is a NaN.
+	 * \tparam T Floating-point type of the argument.
+	 * \param num Value to classify.
+	 * \return true for a NaN of either sign, false otherwise.
+	 */
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
+	constexpr bool isnan(T num) noexcept
 	{
-		if constexpr (ccm::builtin::has_constexpr_isnan<T>)
-		{
-			return ccm::builtin::isnan_ct(num);
-		} else
-		{
-			// If we can't use the builtin, fallback to this comparison and hope for the best.
-			using FPBits_t = typename ccm::support::fp::FPBits<T>;
-			const FPBits_t num_bits(num);
-			return num_bits.is_nan();
-		}
+		return _internal::gen::isnan_gen(num);
 	}
 
 	/**
-	 * @brief Check if the given number is NaN.
-	 * @tparam Integer The type of the number to check.
-	 * @return False, as integers can never be NaN.
+	 * \brief Tests an integer for NaN.
+	 * \tparam Integer Integer type of the argument.
+	 * \param num Integer to test.
+	 * \return false for every integer.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr bool isnan(Integer /* num */)
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
+	constexpr bool isnan([[maybe_unused]] Integer num)
 	{
 		return false; // Integers can never be NaN.
 	}
-} // namespace ccm
 
-/// @ingroup compare
+	/**
+	 * \}
+	 */
+
+CCM_END_NAMESPACE

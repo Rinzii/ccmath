@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Both operands are binary64. Compare the exact power to the subnormal midpoint
+// by interval arithmetic on the logarithm instead of rounding an approximation.
+dieonerrormode = on!;
+prec = 320!;
+display = hexadecimal!;
+base = 0x1.c8e4882d12353p-978; y = 0x1.19a199999999ap+0;
+delta = y*log2([base;base]) + 1075;
+if !(inf(delta)>0 && sup(delta)<1) then { print("FAIL midpoint comparison"); quit; };
+print("Log2 distance above 2^-1075:", delta);
+print("PASS least subnormal rounds up in nearest");
+quit;

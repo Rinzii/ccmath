@@ -8,40 +8,52 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/compare/isfinite.hpp
+ * \ingroup compare
+ * \brief Finiteness of floating-point and integer values.
+ */
+
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/compare/isfinite.hpp"
-#include "ccmath/internal/support/fp/fp_bits.hpp"
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
+#include "../../__internal/support/fp/fp_bits.hpp"
 
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
-	 * @brief Checks if the given number has a finite value.
-	 * @tparam T The type of the number.
-	 * @param num A floating-point or integer value
-	 * @return true if the number has a finite value, false otherwise.
+	 * \addtogroup compare
+	 * \{
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr bool isfinite(T num)
+
+	/**
+	 * \brief Tests whether a value is finite.
+	 * \tparam T Floating-point type of the argument.
+	 * \param num Value to classify.
+	 * \return true for zero, subnormal, and normal values, false for infinities and NaNs.
+	 */
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
+	constexpr bool isfinite(T num)
 	{
-		if constexpr (ccm::builtin::has_constexpr_isfinite<T>)
-		{
-			return ccm::builtin::isfinite_ct(num);
-		} else
-		{
-			using FPBits_t = typename ccm::support::fp::FPBits<T>;
-			const FPBits_t num_bits(num);
-			return num_bits.is_finite();
-		}
+		using FPBits_t = _internal::support::fp::FPBits<T>;
+		const FPBits_t num_bits(num);
+		return num_bits.is_finite();
 	}
 
 	/**
-	 * @brief Checks if the given number has a finite value.
-	 * @tparam Integer The type of the integer.
-	 * @return true if the number has a finite value, false otherwise.
+	 * \brief Tests an integer for finiteness.
+	 * \tparam Integer Integer type of the argument.
+	 * \param num Integer to test.
+	 * \return true for every integer.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr bool isfinite(Integer /* x */)
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
+	constexpr bool isfinite([[maybe_unused]] Integer num)
 	{
 		return true; // All integers are finite
 	}
 
-} // namespace ccm
+	/**
+	 * \}
+	 */
+
+CCM_END_NAMESPACE

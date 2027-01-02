@@ -8,52 +8,58 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/trig/atan2.hpp
+ * \ingroup trig
+ * \brief Angles from Cartesian coordinates.
+ */
+
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/trig/atan2.hpp"
-#include "ccmath/internal/math/runtime/func/trig/atan2_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/trig/impl/inv_trig_impl.hpp"
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
+#include "../../__internal/math/trig/atan_impl.hpp"
+#include "../../__internal/support/cmath_result.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
-	 * @brief Computes the principal value of the arc tangent of y/x, using signs to determine quadrant.
-	 * @tparam T Floating-point type.
-	 * @param y Numerator component.
-	 * @param x Denominator component.
-	 * @return Angle in radians in the correct quadrant.
+	 * \addtogroup trig
+	 * \{
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T atan2(T y, T x)
+
+	/**
+	 * \brief Computes the angle from the positive x-axis to the point (x, y).
+	 * \tparam T Floating-point type of the arguments and result.
+	 * \param y Vertical coordinate.
+	 * \param x Horizontal coordinate.
+	 * \return An angle in [-π, π] radians, with the quadrant determined by both signs.
+	 */
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
+	constexpr T atan2(T y, T x)
 	{
-		if constexpr (ccm::builtin::has_constexpr_atan2<T>)
-		{
-			return ccm::builtin::atan2_ct(y, x);
-		} else if (ccm::support::is_constant_evaluated())
-		{
-			if constexpr (std::is_same_v<T, float>)
-			{
-				return internal::impl::atan2_float(y, x);
-			} else if constexpr (std::is_same_v<T, double>)
-			{
-				return internal::impl::atan2_double(y, x);
-			} else
-			{
-				return static_cast<long double>(internal::impl::atan2_double(static_cast<double>(y), static_cast<double>(x)));
-			}
-		} else
-		{
-			return ccm::rt::atan2_rt(y, x);
-		}
+		return _internal::impl::atan2_impl(y, x);
 	}
 
 	/**
-	 * @brief Computes two-argument arc tangent for float inputs.
-	 * @param y Numerator component.
-	 * @param x Denominator component.
-	 * @return Angle in radians as float.
+	 * \brief Computes the angle after converting both coordinates to a common floating-point type.
+	 * \tparam Arithmetic1 Arithmetic type of the vertical coordinate.
+	 * \tparam Arithmetic2 Arithmetic type of the horizontal coordinate.
+	 * \param y Vertical coordinate.
+	 * \param x Horizontal coordinate.
+	 * \return The angle in radians in the common floating-point type.
+	 */
+	template <typename Arithmetic1, typename Arithmetic2, typename = _internal::support::enable_if_mixed_arithmetic_t<Arithmetic1, Arithmetic2>>
+	constexpr auto atan2(Arithmetic1 y, Arithmetic2 x)
+	{
+		using result_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
+		return ccm::atan2<result_type>(_internal::support::cmath_promote<result_type>(y), _internal::support::cmath_promote<result_type>(x));
+	}
+
+	/**
+	 * \brief Single-precision form of ccm::atan2.
+	 * \param y Vertical coordinate.
+	 * \param x Horizontal coordinate.
+	 * \return The angle in radians as a float.
 	 */
 	constexpr float atan2f(float y, float x)
 	{
@@ -61,15 +67,26 @@ namespace ccm
 	}
 
 	/**
-	 * @brief Computes two-argument arc tangent for long double inputs.
-	 * @param y Numerator component.
-	 * @param x Denominator component.
-	 * @return Angle in radians as long double.
+	 * \brief Long double form of ccm::atan2.
+	 * \param y Vertical coordinate.
+	 * \param x Horizontal coordinate.
+	 * \return The angle in radians as a long double.
 	 */
 	constexpr long double atan2l(long double y, long double x)
 	{
 		return ccm::atan2<long double>(y, x);
 	}
-} // namespace ccm
 
-/// @ingroup trig
+	/**
+	 * \}
+	 */
+
+#ifndef CCM_DOXYGEN
+	template <typename T, typename U, _internal::support::enable_if_same_floating_t<T, U> = true>
+	constexpr T atan2(T y, T x)
+	{
+		return ccm::atan2<T>(y, x);
+	}
+#endif
+
+CCM_END_NAMESPACE

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 144">
+  <rect width="240" height="144" fill="white"/>
+  <path d="M46 26v83h154M46 71h145M46 33h145" stroke="#bbb" fill="none"/>
+  <path d="M53 109 122 71 191 33" stroke="#1f77b4" stroke-width="3" fill="none"/>
+  <g fill="#1f77b4"><circle cx="53" cy="109" r="4"/><circle cx="122" cy="71" r="4"/><circle cx="191" cy="33" r="4"/></g>
+  <g fill="#333" font-family="sans-serif" font-size="12" text-anchor="middle">
+    <text x="31" y="113">0</text><text x="31" y="75">10</text><text x="31" y="37">20</text><text x="32" y="18">dB</text>
+    <text x="53" y="125">1</text><text x="122" y="125">10</text><text x="191" y="125">100</text><text x="122" y="139">power ratio (log scale)</text>
+  </g>
+</svg>

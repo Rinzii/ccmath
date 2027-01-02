@@ -14,14 +14,13 @@ AllowShortBlocksOnASingleLine: Empty
 AllowShortCaseLabelsOnASingleLine: true
 AllowShortEnumsOnASingleLine: false
 AllowShortFunctionsOnASingleLine: Empty
-AllowShortIfStatementsOnASingleLine: WithoutElse
-AllowShortLambdasOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLambdasOnASingleLine: Empty
 AllowShortLoopsOnASingleLine: false
 AlwaysBreakBeforeMultilineStrings: true
-AlwaysBreakTemplateDeclarations: MultiLine
+BreakTemplateDeclarations: Yes
 BasedOnStyle: LLVM
 BinPackArguments: false
-BinPackParameters: false
 BraceWrapping:
   AfterCaseLabel: true
   AfterClass: true
@@ -32,9 +31,9 @@ BraceWrapping:
   AfterNamespace: true
   AfterStruct: true
   AfterUnion: true
-  BeforeCatch: false
-  BeforeElse: false
-  BeforeLambdaBody: false
+  BeforeCatch: true
+  BeforeElse: true
+  BeforeLambdaBody: true
   BeforeWhile: false
   IndentBraces: false
   SplitEmptyFunction: false
@@ -45,7 +44,6 @@ BreakAfterAttributes: Never
 BreakBeforeBraces: Custom
 ColumnLimit: 160
 CompactNamespaces: false
-Cpp11BracedListStyle: false
 DerivePointerAlignment: false
 FixNamespaceComments: true
 IncludeBlocks: Regroup
@@ -54,7 +52,7 @@ IncludeCategories:
   - Regex: '"[-A-Za-z0-9_/]+\.h"'
     Priority: 10
   # Headers in "" with .hpp extension.
-  - Regex: '"[-A-Za-z0-9_/]+\.hpp"'
+  - Regex: '"[-.A-Za-z0-9_/]+\.hpp"'
     Priority: 20
   # Headers in <> with .h extension.
   - Regex: '<[-A-Za-z0-9_/]+\.h>'
@@ -67,12 +65,16 @@ IncludeCategories:
     Priority: 50
 IndentPPDirectives: BeforeHash
 IndentWidth: 4
+InsertBraces: true
 InsertNewlineAtEOF: true
 Language: Cpp
+MacroBlockBegin: '^CCM_BEGIN_(INTERNAL_)?NAMESPACE$'
+MacroBlockEnd: '^CCM_END_(INTERNAL_)?NAMESPACE$'
 NamespaceIndentation: All
 PackConstructorInitializers: CurrentLine
 PointerAlignment: Middle
 ReferenceAlignment: Middle
+SeparateDefinitionBlocks: Always
 SortIncludes: CaseInsensitive
 SpaceAfterTemplateKeyword: true
 SpaceBeforeParens: ControlStatements

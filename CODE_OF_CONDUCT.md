@@ -58,13 +58,11 @@ representative at an online or offline event.
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement at
-Ianpike98(at)gmail(dot)com.
-All complaints will be reviewed and investigated promptly and fairly.
+If you experience or witness abuse, harassment, or other unacceptable behavior,
+please email us at Ianpike98(at)gmail(dot)com.
 
-All community leaders are obligated to respect the privacy and security of the
-reporter of any incident.
+We'll review and investigate your report promptly and fairly. All community
+leaders must respect your privacy and security.
 
 ## Enforcement Guidelines
 

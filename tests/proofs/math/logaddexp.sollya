@@ -1,0 +1,50 @@
+dieonerrormode = on!;
+prec = 448!;
+display = hexadecimal!;
+
+ln2 = evaluate(log(x), [2;2]);
+ln2Split = 0x1.62e42fefa39efp-1 + 0x1.abc9e3b39803fp-56;
+ln2Wide = 0xb17217f7d1cf79abc9e3b39803f2f6af40f343267298b62d8a0d175b8baafa2be7b876206debac98559552fb4afa1b11p-384;
+negLn2Over128 = -0x1.62e42fefa0000p-8 - 0x1.cf79abc9e3b3ap-47;
+
+splitError = sup(abs(ln2 - ln2Split));
+wideError = sup(abs(ln2 - ln2Wide));
+reductionError = sup(abs(ln2/128 + negLn2Over128));
+
+tableError = 0;
+maxTail = 0;
+for i from 0 to 127 do {
+    exactValue = 2^(i/128);
+    scale = round(exactValue, D, RN);
+    low = round(exactValue/scale - 1, D, RN);
+    maxTail = max(maxTail, abs(low));
+
+    exact = evaluate(2^x, [i/128;i/128]);
+    tableError = max(tableError, sup(abs(scale*(1+low)/exact - 1)));
+};
+
+domain = [-0.002708;0.002708];
+p = 1 + x + 0x1.ffffffffffdbdp-2*x^2 + 0x1.555555555543cp-3*x^3
+          + 0x1.55555cf172b91p-5*x^4 + 0x1.1111167a4d017p-7*x^5;
+t = taylorform(exp(x), 10, 0, domain, absolute);
+err = t[2];
+for k from 0 to 10 do err = err + t[1][k]*domain^k;
+
+expError = sup(infnorm(canonical(p-t[0]), domain)) + sup(abs(err));
+
+z = [0;201]/1000;
+logRemainder = sup(2*z^31/(31*(1-z^2)));
+
+print("Split ln(2) absolute error", round(splitError, 24, RU));
+print("384-bit ln(2) absolute error", round(wideError, 24, RU));
+print("Split -ln(2)/128 absolute error", round(reductionError, 24, RU));
+print("Maximum table tail magnitude", round(maxTail, 24, RU));
+print("Maximum table relative error", round(tableError, 24, RU));
+print("Degree-5 exponential absolute error", round(expError, 24, RU));
+print("Degree-29 logarithm series remainder", round(logRemainder, 24, RU));
+
+if splitError < 2^-108 && wideError < 2^-385 && reductionError < 2^-98 &&
+   maxTail <= 2^-53 && tableError < 2^-104 && expError < 2^-65 && logRemainder < 2^-75
+then print("PASS logaddexp reference bounds")
+else print("FAIL logaddexp reference bounds");
+quit;

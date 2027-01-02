@@ -8,59 +8,69 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/ext/normalize.hpp
+ * \ingroup ext
+ * \brief Normalization to the unit interval.
+ */
+
 #pragma once
 
-#include "ccmath/ext/clamp.hpp"
+#include "../__internal/config/abi.hpp"
+#include "../__internal/cpp/type_traits.hpp"
+#include "clamp.hpp"
 
-#include <type_traits>
+CCM_BEGIN_NAMESPACE
 
-namespace ccm::ext
-{
-	namespace unsafe
+	namespace ext
 	{
 		/**
-		 * @brief Normalize a value to a range without guarding the range length.
-		 *
-		 * Maps value from the range [min, max] to [0, 1]. This is the raw form
-		 * with no zero check. If min == max the result follows normal
-		 * floating-point division semantics and may be NaN.
-		 *
-		 * @tparam T Type of the input and output.
-		 * @param value The value to normalize.
-		 * @param min The minimum value of the range.
-		 * @param max The maximum value of the range.
-		 * @return The normalized value.
+		 * \addtogroup ext
+		 * \{
 		 */
-		template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T normalize(T value, T min = T(0), T max = T(1)) noexcept
+
+		namespace unsafe
 		{
-			return ext::clamp((value - min) / (max - min), T(0), T(1));
-		}
-	} // namespace unsafe
+			/**
+			 * \ingroup ext_unsafe
+			 * \brief Normalizes a value without checking for a zero interval length.
+			 * \tparam T Floating-point type of the arguments and result.
+			 * \param value Value to normalize.
+			 * \param min Endpoint mapped to zero.
+			 * \param max Endpoint mapped to one.
+			 * \return The relative position clamped to [0, 1].
+			 */
+			template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
+			constexpr T normalize(T value, T min = T(0), T max = T(1)) noexcept
+			{
+				return ext::clamp((value - min) / (max - min), T(0), T(1));
+			}
+		} // namespace unsafe
 
-	/**
-	 * @brief Normalize a value to a range.
-	 *
-	 * Maps value from the range [min, max] to [0, 1].
-	 *
-	 * If min == max, the source range has zero length. In that case this
-	 * function returns 0 to avoid division by zero and NaN propagation. For the
-	 * unguarded form see ccm::ext::unsafe::normalize.
-	 *
-	 * @tparam T Type of the input and output.
-	 * @param value The value to normalize.
-	 * @param min The minimum value of the range.
-	 * @param max The maximum value of the range.
-	 * @return The normalized value.
-	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T normalize(T value, T min = T(0), T max = T(1)) noexcept
-	{
-		const T length = max - min;
-
-		if (length == T(0))
+		/**
+		 * \brief Maps a value into the unit interval.
+		 * \tparam T Floating-point type of the arguments and result.
+		 * \param value Value to normalize.
+		 * \param min Endpoint mapped to zero.
+		 * \param max Endpoint mapped to one.
+		 * \return The relative position clamped to [0, 1] or zero for an interval of zero length.
+		 */
+		template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
+		constexpr T normalize(T value, T min = T(0), T max = T(1)) noexcept
 		{
-			return T(0);
+			const T length = max - min;
+
+			if (length == T(0))
+			{
+				return T(0);
+			}
+
+			return ext::unsafe::normalize(value, min, max);
 		}
 
-		return ext::unsafe::normalize(value, min, max);
-	}
-} // namespace ccm::ext
+		/**
+		 * \}
+		 */
+	} // namespace ext
+
+CCM_END_NAMESPACE

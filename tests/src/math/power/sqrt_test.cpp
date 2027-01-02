@@ -12,43 +12,164 @@
 // https://github.com/actions/runner-images/issues/10004#
 // NOLINTNEXTLINE
 
+#include "ccmath/__internal/types/int128_types.hpp"
 #include "ccmath/ccmath.hpp"
+#include "utils/fenv_fixture.hpp"
+#include "utils/fp_matcher.hpp"
 
 #include <gtest/gtest.h>
 
+#include <cerrno>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 
-TEST(CcmathPowerTests, Sqrt_StaticAssert)
+TEST(CcmathPowerTests, SqrtEvaluatesInConstantExpressions)
 {
-	static_assert(ccm::sqrt(2.0) == ccm::sqrt(2.0), "ccm::sqrt is not a compile time constant!");
+	static_assert(ccm::sqrt(0.0) == 0.0);
+	static_assert(ccm::sqrt(2.25) == 1.5);
+
+	static_assert(ccm::sqrtf(0x1.000002p0F) == 1.0F);
+	static_assert(ccm::sqrtf(0x1.000004p0F) == 0x1.000002p0F);
+	static_assert(ccm::sqrt(0x1.0000000000001p0) == 1.0);
+	static_assert(ccm::sqrt(0x1.0000000000002p0) == 0x1.0000000000001p0);
+	static_assert(ccm::sqrt(0x1.0000008000001p0) == 0x1.0000004p0);
+
+	static_assert(ccm::sqrtf(0x1.600462p0F) == 0x1.2c31a4p0F);
+	static_assert(ccm::sqrt(0x1.600002p0) == 0x1.2c2fc66f96b4p0);
+
+	static_assert(ccm::sqrtf(0x1p-149F) == 0x1.6a09e6p-75F);
+	static_assert(ccm::sqrt(0x1p-1073) == 0x1.6a09e667f3bcdp-537);
+
+	constexpr double sqrt_two = ccm::sqrt(2.0);
+	EXPECT_DOUBLE_EQ(sqrt_two, std::sqrt(2.0));
 }
 
-TEST(CcmathPowerTests, Sqrt_Double_CheckCCM)
+TEST(CcmathPowerTests, SqrtPreservesSignedZero)
 {
-	EXPECT_EQ(ccm::sqrt(0.0), ccm::sqrt(0.0));
+	ccm::test::ExpectFpEq(ccm::sqrt(0.0), 0.0);
+	ccm::test::ExpectFpEq(ccm::sqrt(-0.0), -0.0);
 }
 
-TEST(CcmathPowerTests, Sqrt_Double_CheckCCM_static)
+TEST(CcmathPowerTests, SqrtRuntimeRounding)
 {
-	constexpr double sqrt_0 = ccm::sqrt(0.0);
-	EXPECT_EQ(sqrt_0, sqrt_0);
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+
+	for (const int mode : ccm::test::kCcmathRoundingModes)
+	{
+		const ccm::test::ScopedRoundingMode rounding(mode);
+		ASSERT_TRUE(rounding.active());
+		volatile float x  = 2.0F;
+		volatile double y = 2.0;
+		EXPECT_EQ(ccm::sqrtf(x), mode == FE_UPWARD ? 0x1.6a09e8p0F : 0x1.6a09e6p0F);
+		EXPECT_EQ(ccm::sqrt(y), mode == FE_UPWARD || mode == FE_TONEAREST ? 0x1.6a09e667f3bcdp0 : 0x1.6a09e667f3bccp0);
+	}
 }
 
-TEST(CcmathPowerTests, Sqrt_Double_CheckSTD)
+template <int FractionBits>
+void CheckSqrtSeedBoundaries()
 {
-	EXPECT_EQ(std::sqrt(0.0), std::sqrt(0.0));
+	using ccm::_internal::gen::internal::impl::normalized_sqrt;
+	using ccm::_internal::types::uint128_t;
+
+	constexpr std::uint64_t one = std::uint64_t{1} << FractionBits;
+	constexpr auto step			= one >> 16;
+
+	for (auto start = one; start < 4 * one; start += step)
+	{
+		for (const auto mantissa : {start, start + step - 1})
+		{
+			const auto radicand = static_cast<uint128_t>(mantissa) << FractionBits;
+			const auto root		= static_cast<uint128_t>(normalized_sqrt<FractionBits>(mantissa));
+			ASSERT_LE(root * root, radicand);
+			ASSERT_GT((root + 1) * (root + 1), radicand);
+		}
+	}
 }
 
-TEST(CcmathPowerTests, Sqrt_Double)
+TEST(CcmathPowerTests, SqrtGenericSeedBoundaries)
 {
-	// Test values that are 2^x
+	CheckSqrtSeedBoundaries<23>();
+	CheckSqrtSeedBoundaries<52>();
+}
 
-	// simd::sqrt<T, simd::abi::native>(num);
-	// rt::internal_sqrt_rt
+TEST(CcmathPowerTests, SqrtGenericRoundingAtSquareBoundaries)
+{
+	using ccm::_internal::gen::sqrt_gen;
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
 
-	EXPECT_EQ(ccm::sqrt(0.0), ccm::sqrt(0.0));
+	for (const int mode : ccm::test::kCcmathRoundingModes)
+	{
+		const ccm::test::ScopedRoundingMode rounding(mode);
+		ASSERT_TRUE(rounding.active());
+		const bool round_up = mode == FE_UPWARD || mode == FE_TONEAREST;
 
+		volatile float below_square			= 0x1.000004p0F;
+		volatile double below_square_double = 0x1.0000008p0;
+		EXPECT_EQ(sqrt_gen(below_square), round_up ? 0x1.000002p0F : 1.0F);
+		EXPECT_EQ(sqrt_gen(below_square_double), round_up ? 0x1.0000004p0 : 0x1.0000003ffffffp0);
+
+		volatile double square		 = 0x1.0000008000001p0;
+		volatile double above_square = 0x1.0000008000002p0;
+		EXPECT_EQ(sqrt_gen(square), 0x1.0000004p0);
+		EXPECT_EQ(sqrt_gen(above_square), mode == FE_UPWARD ? 0x1.0000004000001p0 : 0x1.0000004p0);
+
+		volatile float below_four		  = 0x1.fffffep1F;
+		volatile double below_four_double = 0x1.fffffffffffffp1;
+		EXPECT_EQ(sqrt_gen(below_four), mode == FE_UPWARD ? 2.0F : 0x1.fffffep0F);
+		EXPECT_EQ(sqrt_gen(below_four_double), mode == FE_UPWARD ? 2.0 : 0x1.fffffffffffffp0);
+	}
+}
+
+TEST(CcmathPowerTests, SqrtRuntimeSubnormals)
+{
+	volatile float x  = 0x1p-148F;
+	volatile double y = 0x1p-1074;
+	EXPECT_EQ(ccm::sqrtf(x), 0x1p-74F);
+	EXPECT_EQ(ccm::sqrt(y), 0x1p-537);
+	EXPECT_EQ(ccm::_internal::gen::sqrt_gen(x), 0x1p-74F);
+	EXPECT_EQ(ccm::_internal::gen::sqrt_gen(y), 0x1p-537);
+}
+
+template <typename T>
+void CheckSqrtDomain()
+{
+	using Limits = std::numeric_limits<T>;
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+	const int saved_errno = errno;
+
+	for (volatile T x : {-T{0}, Limits::infinity(), -Limits::quiet_NaN(), -T{1}, -Limits::infinity()})
+	{
+		const bool invalid = x == -T{1} || x == -Limits::infinity();
+		ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+		errno			= 0;
+		volatile T root = ccm::sqrt(x);
+		const int error = errno;
+		const int flags = ccm::test::CurrentFenvExceptions();
+		ccm::test::ExpectFpEq<T>(root, invalid ? Limits::quiet_NaN() : x);
+		if constexpr (ccm::_internal::rt::has_native_sqrt<T>)
+		{
+			using namespace ccm::_internal::support::fenv;
+			constexpr bool reports_errno = (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrno)) != 0;
+			EXPECT_EQ(error, invalid && reports_errno ? EDOM : 0);
+			EXPECT_EQ(flags & FE_INVALID, invalid && ccm::test::ReportsFenvExceptions() ? FE_INVALID : 0);
+		}
+	}
+
+	errno = saved_errno;
+}
+
+TEST(CcmathPowerTests, SqrtRuntimeDomain)
+{
+	CheckSqrtDomain<float>();
+	CheckSqrtDomain<double>();
+}
+
+TEST(CcmathPowerTests, SqrtMatchesStdForPositiveDoubles)
+{
 	EXPECT_EQ(ccm::sqrt(1.0), std::sqrt(1.0));
 	EXPECT_EQ(ccm::sqrt(2.0), std::sqrt(2.0));
 	EXPECT_EQ(ccm::sqrt(4.0), std::sqrt(4.0));

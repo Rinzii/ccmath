@@ -1,0 +1,4 @@
+bazel_dep(name = "ccmath", version = "[[ version ]]")
+bazel_dep(name = "rules_cc", version = "[[ bazel_rules_cc ]]")
+
+local_path_override(module_name = "ccmath", path = "subprojects/ccmath")

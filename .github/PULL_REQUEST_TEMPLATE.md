@@ -1,30 +1,23 @@
-<!-- Please target the "main" branch when creating a pull request. Active development happens on main, and release/N.x branches receive only backported fixes. -->
-
 ## Summary
 
-<!-- What changed and why. -->
+<!-- Tell us what you changed and why. Also link any related issues. If you used AI in a significant way, please describe how you used it here. -->
 
-## How tested
+## How did you test your changes?
 
-<!-- Which presets and platforms you ran. For numeric changes, the oracle used and the ULP or edge-case results. -->
+<!-- Please include the commands you ran, the compilers you used, and the platforms you tested on. -->
 
-## Checklist
+## Numerical changes?
 
-- [ ] Targets `main` (or a `release/N.x` branch for a backport)
-- [ ] Tests added or updated in this change
-- [ ] No `<cmath>` include added under `include/`
-- [ ] Formatting and lint pass locally
+<!-- If your changes don't affect numerical results, delete this section. Otherwise, please follow the testing guidelines in https://github.com/Rinzii/ccmath/blob/main/CONTRIBUTING.md#testing-math-changes -->
 
-### For numeric or kernel changes
+- Which reference did you use? How can we reproduce your results?
+- Which rounding modes did you test? For each mode, what was the largest error you measured in ULP?
+- Are there any known issues with accuracy or rounding? If so, please link them here.
 
-<!-- Delete this block if the PR does not change numeric behavior. -->
+## Lean, Gappa, and Sollya proofs?
 
-- [ ] Standard edge cases handled (NaN, signed zero, infinities, domain and range)
-- [ ] Accuracy within the 4 ULP policy, validated against an oracle (MPFR, Sollya, or Gappa) with the source of truth noted
-- [ ] Any accuracy or rounding-mode compromise is documented at the function with a `TODO` and a tracking issue
-- [ ] Boundary inputs tested, not a single point (overflow, underflow, subnormals)
-- [ ] The test reaches the changed kernel via `constexpr`/`static_assert` or a direct `ccm::gen::*_gen` call, not only a runtime call that may resolve to a builtin
-- [ ] Every instantiated type covered (`float` and `double` at a minimum)
-- [ ] Approach agreed on the issue first, for work labeled `D0`/`D1` or a numeric-rigor `A:` area
+<!-- Please link each proof or script, tell us what it establishes, and include the command to rerun it. If this section doesn't apply, delete it. -->
 
-<!-- Area, size, and review-state labels are applied automatically. See CONTRIBUTING.md. -->
+## Citations?
+
+<!-- Please cite the papers, derivations, or reference implementations you used. If you adapted any code, also link to the source. If this section doesn't apply, delete it. -->

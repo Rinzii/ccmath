@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+dieonerrormode = on!;
+prec = 300!;
+display = hexadecimal!;
+procedure column(i) { return parse("[|" @ __argv[i] @ "|]"); };
+rfloat = column(0); rdouble = column(1); comp = column(2);
+logtable = column(3); second = column(4);
+
+flo = infty; fhi = -infty; dlo = infty; dhi = -infty; logerr = 0;
+for i from 0 to 127 do {
+    left = 1 + i/128; right = 1 + (i+1)/128;
+    rf = round(round(rfloat[i], D, RN), SG, RN); rdbl = round(rdouble[i], D, RN);
+    c = round(comp[i], D, RN); l = round(logtable[i], D, RN);
+    if !(rf == rdbl) then { print("FAIL R != RD at", i); quit; };
+    // R[0] = 1 by convention. The other entries round the scaled reciprocal up.
+    if !((i == 0 && rf == 1) || rf == ceil(255/left)/256) then {
+        print("FAIL R construction at", i); quit;
+    };
+    if !(rdbl*left - 1 == c) then { print("FAIL RD/CD compensation at", i); quit; };
+    // The greatest mantissa in a bucket is one spacing below its right edge.
+    flo = min(flo, rf*left - 1); fhi = max(fhi, rf*(right - 2^-23) - 1);
+    dlo = min(dlo, c); dhi = max(dhi, rdbl*(right - 2^-52) - 1);
+    if (rf == 1) && (l != 0) then { print("FAIL LOG2_R at unity:", i); quit; };
+    // The reference table entry is -log2(rf) rounded to binary64.
+    logerr = max(logerr, abs(l - round(-log2(rf), D, RN)));
+};
+print("float dx range:", flo, fhi);
+print("double stage1 dx range:", dlo, dhi);
+print("max LOG2_R error against rounded log2:", logerr);
+if !(-2^-8 <= flo && fhi < 2^-7 && -2^-8 <= dlo && dhi < 2^-7 && logerr <= 2^-50) then {
+    print("FAIL first-stage range or LOG2_R budget"); quit;
+};
+
+slo = infty; shi = -infty;
+for j from 0 to 192 do {
+    // Bucket j intersects the first-stage range around (j-64)*2^-14.
+    k = j-64; a = max(dlo, (2*k-1)*2^-15); b = min(dhi, (2*k+1)*2^-15);
+    if a <= b then {
+        r = round(second[j], D, RN);
+        if !(r > 0) then { print("FAIL nonpositive second-stage factor at", j); quit; };
+        slo = min(slo, (1+a)*r-1); shi = max(shi, (1+b)*r-1);
+    };
+};
+print("double stage2 dx2 range:", slo, shi);
+if -0x1.3ffcp-15 <= slo && slo <= shi && shi <= 0x1.3e3dp-15 then
+    print("PASS reduction") else print("FAIL second-stage range");
+quit;

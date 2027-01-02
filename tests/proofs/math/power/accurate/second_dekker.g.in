@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+@rnd = float<ieee_64,@mode@>;
+x = rnd(xx); y = rnd(yy); h = rnd(x*y);
+xa = rnd(134217729*x); xb = rnd(x-xa); xh = rnd(xa+xb); xl = rnd(x-xh);
+ya = rnd(134217729*y); yb = rnd(y-ya); yh = rnd(ya+yb); yl = rnd(y-yh);
+# After xh=x and xl=0, the only nonzero terms left in dekker_mult are these two.
+m = rnd(x*yh); t1 = rnd(m-h); m2 = rnd(x*yl); t2 = rnd(m2+t1);
+{ @FIX(x,-16) /\ x in [0.99,1.01] /\ y in [0.99,1.01] -> xh-x in [0,0] /\ xl in [0,0] /\ t2-(x*y-h) in [0,0] }
+xh-x -> (xh-(xa+xb))+(xb-(x-xa));
+x-xa -> -134217728*x-(xa-134217729*x);
+xa+xb -> x+(xb-(x-xa));
+ya+yb -> y+(yb-(y-ya));
+y-yh -> -((yh-(ya+yb))+(yb-(y-ya)));
+m-h -> x*(yh-y) + (x*y-h) + (m-x*yh);
+m2+t1 -> (x*y-h) + (m2-x*yl)+(t1-(m-h))+(m-x*yh) + x*(yl-(y-yh));
+t2-(x*y-h) -> (t2-(m2+t1))+(m2-x*yl)+(t1-(m-h))+(m-x*yh) + x*(yl-(y-yh));

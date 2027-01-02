@@ -8,14 +8,19 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "ccmath/__internal/math/trig/atan_impl.hpp"
+#include "ccmath/__internal/math/trig/inv_trig_impl.hpp"
 #include "ccmath/ccmath.hpp"
+#include "ccmath/math/numbers.hpp"
 #include "utils/math_samples.hpp"
+#include "utils/test_runtime.hpp"
 #include "utils/ulp_suite.hpp"
 
 #include <gtest/gtest.h>
 
 #include <cmath>
 #include <limits>
+#include <type_traits>
 
 TEST(CcmathTrigonometricTests, InverseTrigConstexprSmoke)
 {
@@ -42,7 +47,22 @@ TEST(CcmathTrigonometricTests, InverseTrigIntegralPromotion)
 	EXPECT_DOUBLE_EQ(ccm::acos(0), std::acos(0.0));
 	EXPECT_DOUBLE_EQ(ccm::asin(0), std::asin(0.0));
 	EXPECT_DOUBLE_EQ(ccm::atan(1), std::atan(1.0));
-	EXPECT_DOUBLE_EQ(ccm::atan2(1.0, 1.0), std::atan2(1.0, 1.0));
+	EXPECT_DOUBLE_EQ(ccm::atan2(1, 1), std::atan2(1.0, 1.0));
+}
+
+TEST(CcmathTrigonometricTests, Atan2ArithmeticPromotion)
+{
+	static_assert(std::is_same_v<decltype(ccm::atan2(1, 0)), double>);
+	static_assert(std::is_same_v<decltype(ccm::atan2(1.0F, 0)), double>);
+	static_assert(std::is_same_v<decltype(ccm::atan2(1, 0.0F)), double>);
+	static_assert(std::is_same_v<decltype(ccm::atan2(1.0F, 0.0F)), float>);
+	static_assert(std::is_same_v<decltype(ccm::atan2(1.0F, 0.0)), double>);
+	static_assert(std::is_same_v<decltype(ccm::atan2(1.0, 0.0L)), long double>);
+	static_assert(std::is_same_v<decltype(ccm::atan2(1.0L, 0)), long double>);
+	static_assert(ccm::atan2(-0.0F, -1) == -ccm::numbers::pi_v<double>);
+
+	EXPECT_DOUBLE_EQ(ccm::atan2(1.0F, -2), std::atan2(1.0, -2.0));
+	EXPECT_DOUBLE_EQ(ccm::atan2(-2, 1.0F), std::atan2(-2.0, 1.0));
 }
 
 TEST(CcmathTrigonometricTests, AsinAcosUnitDomainGridDouble)
@@ -65,6 +85,22 @@ TEST(CcmathTrigonometricTests, AsinAcosUnitDomainGridFloat)
 	}
 }
 
+TEST(CcmathTrigonometricTests, AsinAcosLongDoubleDomain)
+{
+	const long double outside = ccm::test::runtime_value(1.0L + std::numeric_limits<long double>::epsilon());
+	EXPECT_TRUE(std::isnan(ccm::asinl(outside)));
+	EXPECT_TRUE(std::isnan(ccm::asinl(-outside)));
+	EXPECT_TRUE(std::isnan(ccm::acosl(outside)));
+	EXPECT_TRUE(std::isnan(ccm::acosl(-outside)));
+
+	const long double nan = ccm::test::runtime_value(std::numeric_limits<long double>::quiet_NaN());
+	EXPECT_TRUE(std::isnan(ccm::asinl(nan)));
+	EXPECT_TRUE(std::isnan(ccm::acosl(nan)));
+
+	EXPECT_EQ(ccm::acosl(1.0L), 0.0L);
+	EXPECT_EQ(ccm::asinl(0.0L), 0.0L);
+}
+
 TEST(CcmathTrigonometricTests, AtanGridDouble)
 {
 	for (double input : ccm::test::samples::kAtanDouble)
@@ -72,6 +108,13 @@ TEST(CcmathTrigonometricTests, AtanGridDouble)
 		SCOPED_TRACE(input);
 		ccm::test::ExpectUlpUnaryVsStd(input, ccm::atan<double>, static_cast<double (*)(double)>(std::atan));
 	}
+}
+
+TEST(CcmathTrigonometricTests, AtanLongDoubleMinimumNormal)
+{
+	const long double minimum = ccm::test::runtime_value(std::numeric_limits<long double>::min());
+	EXPECT_EQ(ccm::atanl(minimum), minimum);
+	EXPECT_EQ(ccm::atanl(-minimum), -minimum);
 }
 
 TEST(CcmathTrigonometricTests, Atan2QuadrantsDouble)
@@ -127,6 +170,26 @@ TEST(CcmathTrigonometricTests, Atan2SignedZeroCases)
 	ccm::test::ExpectSameFloatingAsStd(ccm::atan2(neg_zero, inf), std::atan2(neg_zero, inf));
 	ccm::test::ExpectSameFloatingAsStd(ccm::atan2(pos_zero, -inf), std::atan2(pos_zero, -inf));
 	ccm::test::ExpectSameFloatingAsStd(ccm::atan2(neg_zero, -inf), std::atan2(neg_zero, -inf));
+}
+
+TEST(CcmathTrigonometricTests, Atan2SignedZeroWithFiniteNegativeX)
+{
+	static_assert(ccm::_internal::impl::atan2_impl(0.0F, -1.0F) == ccm::numbers::pi_v<float>);
+	static_assert(ccm::_internal::impl::atan2_impl(-0.0F, -1.0F) == -ccm::numbers::pi_v<float>);
+	static_assert(ccm::_internal::impl::atan2_impl(0.0, -1.0) == ccm::numbers::pi_v<double>);
+	static_assert(ccm::_internal::impl::atan2_impl(-0.0, -1.0) == -ccm::numbers::pi_v<double>);
+	static_assert(ccm::atan2f(-0.0F, -1.0F) == -ccm::numbers::pi_v<float>);
+	static_assert(ccm::atan2(-0.0, -1.0) == -ccm::numbers::pi_v<double>);
+
+	volatile float zero_f  = -0.0F;
+	volatile float x_f	   = -1.0F;
+	volatile double zero_d = -0.0;
+	volatile double x_d	   = -1.0;
+
+	EXPECT_EQ(ccm::_internal::impl::atan2_impl(zero_f, x_f), -ccm::numbers::pi_v<float>);
+	EXPECT_EQ(ccm::_internal::impl::atan2_impl(zero_d, x_d), -ccm::numbers::pi_v<double>);
+	EXPECT_FLOAT_EQ(ccm::atan2f(zero_f, x_f), -ccm::numbers::pi_v<float>);
+	EXPECT_DOUBLE_EQ(ccm::atan2(zero_d, x_d), -ccm::numbers::pi_v<double>);
 }
 
 TEST(CcmathTrigonometricTests, Atan2InfinityCases)

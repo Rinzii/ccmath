@@ -1,0 +1,24 @@
+/**
+ * \fn bool ccm::isfinite(T num)
+ * \anchor ccm_isfinite_special_values
+ * \par Special values
+ * Both signs of zero and all subnormal numbers are finite. A value can be finite even when ccm::isnormal returns false.
+ * Positive infinity, negative infinity, and NaNs are the only floating-point values excluded on IEEE formats.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/compare/isfinite.hpp>
+ * #include <limits>
+ *
+ * static_assert(ccm::isfinite(-0.0));
+ * static_assert(ccm::isfinite(std::numeric_limits<double>::max()));
+ * static_assert(!ccm::isfinite(std::numeric_limits<double>::infinity()));
+ * \endcode
+ * \see ccm::isnormal, ccm::isinf, ccm::isnan, [std::isfinite on cppreference](https://cppreference.com/cpp/numeric/math/isfinite).
+ */
+
+/**
+ * \fn bool ccm::isfinite(Integer num)
+ * True for every integer.
+ * \see \ref ccm_isfinite_special_values "Special values".
+ */

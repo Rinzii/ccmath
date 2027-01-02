@@ -1,0 +1,6 @@
+-r requirements-timing.txt
+gmpy2==2.3.0
+psutil==7.2.2
+reportlab==5.1.3
+tree-sitter==0.27.0
+tree-sitter-cpp==0.23.4

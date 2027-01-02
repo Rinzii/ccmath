@@ -1,0 +1,25 @@
+$preamble
+
+#include "$config/abi.hpp"
+
+// Expand tan(x) - x and 1/x - cot(x) at j/64 using the tangent recurrence.
+// $command
+CCM_BEGIN_INTERNAL_NAMESPACE
+
+	namespace gen::tan_detail
+	{
+		struct Expansion
+		{
+			double center;
+			double hi[3];
+			double lo[12];
+		};
+
+		// clang-format off
+		alignas(128) inline constexpr Expansion TANGENT[] = {
+			$expansions
+		};
+		// clang-format on
+	} // namespace gen::tan_detail
+
+CCM_END_INTERNAL_NAMESPACE

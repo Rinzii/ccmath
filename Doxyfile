@@ -1,0 +1,26 @@
+PROJECT_NAME           = CCMath
+OUTPUT_DIRECTORY       = out
+GENERATE_HTML          = NO
+GENERATE_XML           = YES
+XML_OUTPUT             = doxygen-xml
+XML_PROGRAMLISTING     = NO
+INPUT                  = include/ccmath docs/api
+FILE_PATTERNS          = *.hpp *.dox
+RECURSIVE              = YES
+EXCLUDE_PATTERNS       = */__*/*
+EXCLUDE_SYMBOLS        = ccm::_internal*
+STRIP_FROM_PATH        = include/
+EXTRACT_ALL            = YES
+MACRO_EXPANSION        = YES
+EXPAND_ONLY_PREDEF     = YES
+PREDEFINED            += CCM_ALWAYS_INLINE=inline CCM_NEVER_INLINE= CCM_ATTR_PURE=
+PREDEFINED            += CCM_DOXYGEN CCM_DOXYGEN_LATEX
+PREDEFINED            += CCM_CONFIG_NONSTANDARD_EXTENSIONS CCM_TYPES_HAS_INT128
+PREDEFINED            += "CCM_BEGIN_NAMESPACE=namespace ccm {" "CCM_END_NAMESPACE=}"
+PREDEFINED            += "CCM_BEGIN_INTERNAL_NAMESPACE=namespace ccm::_internal {" "CCM_END_INTERNAL_NAMESPACE=}"
+
+GENERATE_LATEX         = YES
+LATEX_CMD_NAME         = lualatex
+EXTRA_PACKAGES         = amsmath
+HAVE_DOT               = NO
+QUIET                  = YES

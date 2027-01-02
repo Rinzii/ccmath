@@ -8,53 +8,53 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/trig/sin.hpp
+ * \ingroup trig
+ * \brief Sine of an angle in radians.
+ */
+
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/trig/sin.hpp"
-#include "ccmath/internal/math/generic/func/trig/sin_gen.hpp"
-#include "ccmath/internal/math/runtime/func/trig/sin_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
+#include "../../__internal/predef/attributes/always_inline.hpp"
+#include "__sin/kernel.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
-	 * @brief Computes the sine of an angle in radians.
-	 * @tparam T Floating-point type.
-	 * @param num Angle in radians.
-	 * @return Sine of num.
+	 * \addtogroup trig
+	 * \{
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T sin(T num)
+
+	/**
+	 * \brief Computes the sine of an angle.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Angle in radians.
+	 * \return The sine in [-1, 1], or NaN for an infinite angle.
+	 */
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
+	CCM_ALWAYS_INLINE constexpr T sin(T num)
 	{
-		if constexpr (ccm::builtin::has_constexpr_sin<T>)
-		{
-			return ccm::builtin::sin_ct(num);
-		} else
-		{
-			if (ccm::support::is_constant_evaluated())
-			{
-				return ccm::gen::sin_gen(num);
-			}
-			return ccm::rt::sin_rt(num);
-		}
+		return _internal::gen::sin_gen(num);
 	}
 
 	/**
-	 * @brief Computes the sine of an integral angle value after promotion to double.
-	 * @tparam Integer Integral type.
-	 * @param num Angle in radians.
-	 * @return Sine of num as double.
+	 * \brief Computes the sine after converting the argument to double.
+	 * \tparam Integer Integral type of the argument.
+	 * \param num Angle in radians.
+	 * \return The sine as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double sin(Integer num)
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
+	constexpr double sin(Integer num)
 	{
 		return ccm::sin<double>(static_cast<double>(num));
 	}
 
 	/**
-	 * @brief Computes the sine of a float angle in radians.
-	 * @param num Angle in radians.
-	 * @return Sine as float.
+	 * \brief Single-precision form of ccm::sin.
+	 * \param num Angle in radians.
+	 * \return The sine as a float.
 	 */
 	constexpr float sinf(float num)
 	{
@@ -62,14 +62,17 @@ namespace ccm
 	}
 
 	/**
-	 * @brief Computes the sine of a long double angle in radians.
-	 * @param num Angle in radians.
-	 * @return Sine as long double.
+	 * \brief Long double form of ccm::sin.
+	 * \param num Angle in radians.
+	 * \return The sine as a long double.
 	 */
 	constexpr long double sinl(long double num)
 	{
 		return ccm::sin<long double>(num);
 	}
-} // namespace ccm
 
-/// @ingroup trig
+	/**
+	 * \}
+	 */
+
+CCM_END_NAMESPACE

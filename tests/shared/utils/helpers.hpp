@@ -2,23 +2,27 @@
 
 #include <gtest/gtest.h>
 
-#include <cmath>
+#include <cstdint> // IWYU pragma: keep
 #include <limits>
 #include <ostream>
+#include <stdexcept>
 #include <type_traits>
 
-template <typename T> int64_t ulp_difference(T a, T b)
+template <typename T>
+std::int64_t ulp_difference(T a, T b)
 {
 	static_assert(std::is_floating_point_v<T>, "T must be a floating-point type.");
 
 	const std::uint64_t distance = ccm::test::ulp::distance_or_max(a, b);
-	return (distance > static_cast<std::uint64_t>(std::numeric_limits<int64_t>::max())) ? std::numeric_limits<int64_t>::max() : static_cast<int64_t>(distance);
+	return distance > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()) ? std::numeric_limits<std::int64_t>::max()
+																						   : static_cast<std::int64_t>(distance);
 }
 
-template <typename T> class ULPEqualsMatcher : public ::testing::MatcherInterface<T>
+template <typename T>
+class ULPEqualsMatcher : public ::testing::MatcherInterface<T>
 {
 public:
-	ULPEqualsMatcher(T expected, int64_t max_ulp) : expected_(expected), max_ulp_(max_ulp)
+	ULPEqualsMatcher(T expected, std::int64_t max_ulp) : expected_(expected), max_ulp_(max_ulp)
 	{
 		static_assert(std::is_floating_point_v<T>, "Expected must be a floating-point type.");
 		if (max_ulp_ < 0)
@@ -29,11 +33,12 @@ public:
 
 	bool MatchAndExplain(T actual, ::testing::MatchResultListener * listener) const override
 	{
-		const int64_t ulp_diff = ulp_difference(actual, expected_);
+		const std::int64_t ulp_diff = ulp_difference(actual, expected_);
 		if (ulp_diff <= max_ulp_)
 		{
 			return true;
 		}
+
 		if (listener)
 		{
 			*listener << "ULP Difference Exceeded:\n"
@@ -42,6 +47,7 @@ public:
 					  << "  ULP Difference: " << ulp_diff << "\n"
 					  << "  Maximum Allowed ULPs: " << max_ulp_;
 		}
+
 		return false;
 	}
 
@@ -57,16 +63,18 @@ public:
 
 private:
 	T expected_;
-	int64_t max_ulp_;
+	std::int64_t max_ulp_;
 };
 
-template <typename T>::testing::Matcher<T> IsWithinULP(T expected, int64_t max_ulp)
+template <typename T>
+::testing::Matcher<T> IsWithinULP(T expected, std::int64_t max_ulp)
 {
 	return ::testing::MakeMatcher(new ULPEqualsMatcher<T>(expected, max_ulp));
 }
 
 // Convenience Matcher for IsWithinULP with a maximum ULP difference of 1.
-template <typename T>::testing::Matcher<T> IsWithinOneULP(T expected)
+template <typename T>
+::testing::Matcher<T> IsWithinOneULP(T expected)
 {
 	return IsWithinULP(expected, 1);
 }

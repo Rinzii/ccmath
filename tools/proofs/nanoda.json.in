@@ -1,0 +1,11 @@
+{
+  "use_stdin": true,
+  "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"],
+  "unpermitted_axiom_hard_error": true,
+  "nat_extension": true,
+  "string_extension": true,
+  "pp_declars": [@json_roots@],
+  "pp_options": {"proofs": false},
+  "pp_to_stdout": true,
+  "print_success_message": true
+}

@@ -8,67 +8,46 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/fmanip/copysign.hpp
+ * \ingroup fmanip
+ * \brief Sign transfer for floating-point values and integers.
+ */
+
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/fmanip/copysign.hpp"
-#include "ccmath/internal/math/runtime/func/fmanip/copysign_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/basic/fabs.hpp"
-#include "ccmath/math/compare/isnan.hpp"
-#include "ccmath/math/compare/signbit.hpp"
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
+#include "../../__internal/support/cmath_result.hpp"
+#include "__copysign/kernel.hpp"
 
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
-	 * @brief Copies the sign of a floating point or integer value.
-	 * @tparam T Type of the floating-point or integer value.
-	 * @param mag A floating-point or integer value
-	 * @param sgn A floating-point or integer value
-	 * @return If no errors occur, the floating point value with the magnitude of mag and the sign of sgn is returned.
+	 * \addtogroup fmanip
+	 * \{
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T copysign(T mag, T sgn)
+
+	/**
+	 * \brief Copies the sign of one floating-point value to another.
+	 */
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
+	constexpr T copysign(T mag, T sgn)
 	{
-		if constexpr (ccm::builtin::has_constexpr_copysign<T>)
-		{
-			return ccm::builtin::copysign_ct(mag, sgn);
-		} else
-		{
-			if (ccm::isnan(mag) || ccm::isnan(sgn))
-			{
-				if (ccm::signbit(sgn))
-				{
-					return -std::numeric_limits<T>::quiet_NaN();
-				}
-				return std::numeric_limits<T>::quiet_NaN();
-			}
-
-			if (!ccm::support::is_constant_evaluated())
-			{
-				return ccm::rt::copysign_rt(mag, sgn);
-			}
-
-			T sign_bit = ccm::signbit(sgn) ? T(-1) : T(1);
-			return ccm::abs(mag) * sign_bit;
-		}
+		return _internal::gen::copysign_gen(mag, sgn);
 	}
 
 	/**
-	 * @brief Copies the sign of an integer value.
-	 * @tparam Integer Type of the integer value.
-	 * @param mag A integer value
-	 * @param sgn A integer value
-	 * @return If no errors occur, the floating point value with the magnitude of mag and the sign of sgn is returned.
+	 * \brief Copies the sign after converting both arguments to a common floating-point type.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double copysign(Integer mag, Integer sgn)
+	template <typename Arithmetic1, typename Arithmetic2, typename = _internal::support::enable_if_mixed_arithmetic_t<Arithmetic1, Arithmetic2>>
+	constexpr auto copysign(Arithmetic1 mag, Arithmetic2 sgn)
 	{
-		return ccm::copysign<double>(static_cast<double>(mag), static_cast<double>(sgn));
+		using result_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
+		return ccm::copysign(_internal::support::cmath_promote<result_type>(mag), _internal::support::cmath_promote<result_type>(sgn));
 	}
 
 	/**
-	 * @brief Copies the sign of a floating point value.
-	 * @param mag A floating-point.
-	 * @param sgn A floating-point.
-	 * @return If no errors occur, the floating point value with the magnitude of mag and the sign of sgn is returned.
+	 * \brief Single-precision form of ccm::copysign.
 	 */
 	constexpr float copysignf(float mag, float sgn)
 	{
@@ -76,13 +55,23 @@ namespace ccm
 	}
 
 	/**
-	 * @brief Copies the sign of a floating point value.
-	 * @param mag A floating-point.
-	 * @param sgn A floating-point.
-	 * @return If no errors occur, the floating point value with the magnitude of mag and the sign of sgn is returned.
+	 * \brief Long double form of ccm::copysign.
 	 */
 	constexpr long double copysignl(long double mag, long double sgn)
 	{
 		return ccm::copysign<long double>(mag, sgn);
 	}
-} // namespace ccm
+
+	/**
+	 * \}
+	 */
+
+#ifndef CCM_DOXYGEN
+	template <typename T, typename U, _internal::support::enable_if_same_floating_t<T, U> = true>
+	constexpr T copysign(T mag, T sgn)
+	{
+		return ccm::copysign<T>(mag, sgn);
+	}
+#endif
+
+CCM_END_NAMESPACE

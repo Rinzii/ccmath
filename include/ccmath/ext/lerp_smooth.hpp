@@ -8,24 +8,40 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/ext/lerp_smooth.hpp
+ * \ingroup ext
+ * \brief Exponential smoothing with a specified half-life.
+ */
+
 #pragma once
 
-#include "ccmath/math/expo/exp2.hpp"
+#include "../__internal/config/abi.hpp"
+#include "../__internal/support/fp/range_result.hpp"
+#include "../math/expo/exp2.hpp"
 
-namespace ccm::ext
-{
-	/**
-	 * @brief Frame rate independent linear interpolation smoothing.
-	 * @tparam T Type of the input and output.
-	 * @param a Current value.
-	 * @param b Target value.
-	 * @param t Delta time, in seconds.
-	 * @param h Half-life, time until halfway, in seconds.
-	 * @return The smoothed value.
-	 */
-	template <typename T> constexpr T lerp_smooth(T a, T b, T t, T h)
+CCM_BEGIN_NAMESPACE
+
+	namespace ext
 	{
-		// ReSharper disable once CppRedundantParentheses
-		return b + ((a - b) * ccm::exp2<T>(-t / h));
-	}
-} // namespace ccm::ext
+		/**
+		 * \addtogroup ext
+		 * \{
+		 */
+
+		/**
+		 * \brief Moves a value toward a target by exponential decay.
+		 */
+		template <typename T>
+		constexpr T lerp_smooth(T a, T b, T t, T h)
+		{
+			// ReSharper disable once CppRedundantParentheses
+			return _internal::support::fp::deterministic_result<T>(b + ((a - b) * ccm::exp2<T>(-t / h)), a, b, t, h);
+		}
+
+		/**
+		 * \}
+		 */
+	} // namespace ext
+
+CCM_END_NAMESPACE

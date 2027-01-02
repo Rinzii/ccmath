@@ -1,0 +1,54 @@
+$preamble
+
+#include "$config/abi.hpp"
+
+// Fit erf near zero, expand erfc around each center and interpolate its scaled tail in 1/x^2.
+// $command
+CCM_BEGIN_INTERNAL_NAMESPACE
+
+	namespace impl::gaussian
+	{
+		// clang-format off
+		inline constexpr long double TWO_OVER_ROOT_PI = $base;
+		inline constexpr long double TWO_OVER_ROOT_PI_MINUS_ONE = $base_minus_one;
+		inline constexpr unsigned OFFSETS[] = {0, 4, 20};
+		inline constexpr double CENTRAL_F[8] = {
+			$central_float
+		};
+		inline constexpr double CENTRAL_D[12] = {
+			$central_double
+		};
+		inline constexpr double TAIL[16] = {
+			$tail
+		};
+
+		struct Cell { double center, hi, lo, coeff[12]; };
+		alignas(64) inline constexpr Cell CELLS[] = {
+			$cells
+		};
+
+		struct Anchor { long double center, hi, lo, derivative; };
+		inline constexpr Anchor WIDE[] = {
+			$anchors
+		};
+
+		struct Scale { double hi, lo; };
+		inline constexpr Scale SCALES[] = {
+			$scales
+		};
+
+		// Extended formats use the same centers and 32 high words.
+		inline constexpr long double TAIL_64[] = {
+			$tail64
+		};
+		inline constexpr long double TAIL_113[] = {
+			$tail113
+		};
+		inline constexpr long double LN2_OVER_32_LO = $ln2_over_32_lo;
+		inline constexpr long double SCALE_LO[] = {
+			$scale_lo
+		};
+		// clang-format on
+	} // namespace impl::gaussian
+
+CCM_END_INTERNAL_NAMESPACE

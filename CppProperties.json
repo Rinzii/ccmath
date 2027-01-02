@@ -1,0 +1,43 @@
+{
+  "configurations": [
+    {
+      "name": "CCMath C++17 x64",
+      "inheritEnvironments": [
+        "msvc_x64"
+      ],
+      "includePath": [
+        "${workspaceRoot}\\include",
+        "${workspaceRoot}\\examples\\common",
+        "${env.INCLUDE}"
+      ],
+      "compilerSwitches": "/std:c++17 /permissive-",
+      "intelliSenseMode": "windows-msvc-x64"
+    },
+    {
+      "name": "CCMath C++17 x86",
+      "inheritEnvironments": [
+        "msvc_x86"
+      ],
+      "includePath": [
+        "${workspaceRoot}\\include",
+        "${workspaceRoot}\\examples\\common",
+        "${env.INCLUDE}"
+      ],
+      "compilerSwitches": "/std:c++17 /permissive-",
+      "intelliSenseMode": "windows-msvc-x86"
+    },
+    {
+      "name": "CCMath C++17 arm64",
+      "inheritEnvironments": [
+        "msvc_arm64"
+      ],
+      "includePath": [
+        "${workspaceRoot}\\include",
+        "${workspaceRoot}\\examples\\common",
+        "${env.INCLUDE}"
+      ],
+      "compilerSwitches": "/std:c++17 /permissive-",
+      "intelliSenseMode": "windows-msvc-arm64"
+    }
+  ]
+}

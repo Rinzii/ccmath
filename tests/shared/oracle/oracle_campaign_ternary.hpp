@@ -9,15 +9,18 @@
 
 namespace ccm::test::oracle
 {
-	template <typename T> inline bool has_ternary_hard_failure(const std::vector<ternary_failure_record<T>> & events)
+	template <typename T>
+	inline bool has_ternary_hard_failure(const std::vector<ternary_failure_record<T>> & events)
 	{
 		return !events.empty();
 	}
 
-	template <typename T> inline void write_ternary_failure_json(const std::string & output_path, const std::vector<ternary_failure_record<T>> & events)
+	template <typename T>
+	inline void write_ternary_failure_json(const std::string & output_path, const std::vector<ternary_failure_record<T>> & events)
 	{
 		std::ofstream out(output_path, std::ios::trunc);
 		out << "[\n";
+
 		for (std::size_t i = 0; i < events.size(); ++i)
 		{
 			const auto & event = events[i];
@@ -37,7 +40,7 @@ namespace ccm::test::oracle
 			out << "    \"compiler\": \"" << json_escape(event.compiler) << "\",\n";
 			out << "    \"platform\": \"" << json_escape(event.platform) << "\",\n";
 			out << "    \"fma_enabled\": \"" << json_escape(event.fma_enabled) << "\",\n";
-			out << "    \"builtin_available\": \"" << json_escape(event.builtin_available) << "\",\n";
+			out << "    \"implementation\": \"" << json_escape(event.implementation) << "\",\n";
 			out << "    \"configuration_name\": \"" << json_escape(event.configuration_name) << "\",\n";
 			out << "    \"optimization_mode\": \"" << json_escape(event.optimization_mode) << "\",\n";
 			out << "    \"seed\": " << event.seed << ",\n";
@@ -46,10 +49,12 @@ namespace ccm::test::oracle
 			out << "    \"notes\": \"" << json_escape(event.notes) << "\"\n";
 			out << "  }" << (i + 1 == events.size() ? "\n" : ",\n");
 		}
+
 		out << "]\n";
 	}
 
-	template <typename T> inline void print_ternary_hard_failures(const std::vector<ternary_failure_record<T>> & events)
+	template <typename T>
+	inline void print_ternary_hard_failures(const std::vector<ternary_failure_record<T>> & events)
 	{
 		for (const auto & event : events)
 		{

@@ -26,6 +26,7 @@ TEST(CcmathCompareTests, IsNormal)
 	EXPECT_EQ(ccm::isnormal(std::numeric_limits<double>::infinity()), std::isnormal(std::numeric_limits<double>::infinity()));
 	EXPECT_EQ(ccm::isnormal(-std::numeric_limits<double>::infinity()), std::isnormal(-std::numeric_limits<double>::infinity()));
 	EXPECT_EQ(ccm::isnormal(std::numeric_limits<double>::quiet_NaN()), std::isnormal(std::numeric_limits<double>::quiet_NaN()));
+
 	// EXPECT_EQ(ccm::isnormal(std::numeric_limits<double>::signaling_NaN()), std::isnormal(std::numeric_limits<double>::signaling_NaN)); // Won't work with
 	// std::isnormal
 }

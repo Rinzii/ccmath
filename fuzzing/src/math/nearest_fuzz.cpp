@@ -14,10 +14,12 @@
 #include <ccmath/ccmath.hpp>
 
 #include <cmath>
+#include <cstdint>
 
 namespace
 {
-	template <typename T> void nearest(uint8_t const * data, size_t size)
+	template <typename T>
+	void nearest(std::uint8_t const * data, size_t size)
 	{
 		ccm::fuzz::Inputs<T> in;
 		if (!in.load_x(data, size))
@@ -25,12 +27,12 @@ namespace
 			return;
 		}
 
-		ccm::fuzz::fuzz_unary_vs_std(in.x, ccm::floor<T>, [](T v) { return std::floor(v); });
-		ccm::fuzz::fuzz_unary_vs_std(in.x, ccm::trunc<T>, [](T v) { return std::trunc(v); });
-		ccm::fuzz::fuzz_unary_vs_std(in.x, ccm::nearbyint<T>, [](T v) { return std::nearbyint(v); });
-		ccm::fuzz::fuzz_unary_vs_std(in.x, ccm::ceil<T>, [](T v) { return std::ceil(v); });
-		ccm::fuzz::fuzz_unary_vs_std(in.x, ccm::round<T>, [](T v) { return std::round(v); });
-		ccm::fuzz::fuzz_unary_vs_std(in.x, ccm::rint<T>, [](T v) { return std::rint(v); });
+		ccm::fuzz::check_numeric("floor", ccm::floor(in.x), in.x);
+		ccm::fuzz::check_numeric("trunc", ccm::trunc(in.x), in.x);
+		ccm::fuzz::check_numeric("nearbyint", ccm::nearbyint(in.x), in.x);
+		ccm::fuzz::check_numeric("ceil", ccm::ceil(in.x), in.x);
+		ccm::fuzz::check_numeric("round", ccm::round(in.x), in.x);
+		ccm::fuzz::check_numeric("rint", ccm::rint(in.x), in.x);
 	}
 } // namespace
 

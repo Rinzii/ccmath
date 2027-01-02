@@ -1,0 +1,27 @@
+/*
+ * Copyright (c) Ian Pike
+ * Copyright (c) CCMath contributors
+ *
+ * CCMath is provided under the Apache-2.0 License WITH LLVM-exception.
+ * See LICENSE for more information.
+ *
+ * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ */
+
+prec = 256!;
+display = hexadecimal!;
+m = 0x1.fffffffffffffp1023;
+lastsafe = 0x1.fffffffffffffp1022;
+firstoverflow = 0x1p1023;
+print("max and its exact double:", m, 2*m);
+print("RN results:", round(2*m,D,RN), round(-2*m,D,RN));
+print("last safe magnitude and first overflowing magnitude:", lastsafe, firstoverflow);
+
+/* The gap below firstoverflow is one binary64 ulp at lastsafe. */
+if (m == (2^53 - 1)*2^971) && (floor(m/2) == m/2) &&
+   (round(2*m,D,RN) == infty) && (round(-2*m,D,RN) == -infty) &&
+   (round(2*lastsafe,D,RN) == m) && (round(-2*lastsafe,D,RN) == -m) &&
+   (firstoverflow - lastsafe == 2^970) &&
+   (round(2*firstoverflow,D,RN) == infty) && (round(-2*firstoverflow,D,RN) == -infty)
+then print("PASS binary64 witnesses") else print("FAIL binary64 witnesses");
+quit;

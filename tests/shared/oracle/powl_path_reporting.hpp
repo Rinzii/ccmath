@@ -10,11 +10,11 @@
 
 #pragma once
 
-#include "ccmath/internal/config/long_double_format.hpp"
-#include "ccmath/internal/config/powl_policy.hpp"
-#include "ccmath/internal/math/generic/func/power/powl_gen.hpp"
-#include "ccmath/internal/support/fp/fp_bits.hpp"
+#include "ccmath/__internal/config/long_double_format.hpp"
+#include "ccmath/__internal/config/powl_policy.hpp"
+#include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/math/compare/isnan.hpp"
+#include "ccmath/math/power/__pow/powl.hpp"
 
 #include <cmath>
 #include <cstdint>
@@ -25,44 +25,27 @@ namespace ccm::test::oracle
 	{
 		Ld64DoubleAlias,
 		Ld80SpecialCase,
+		Ld80ExactSubnormal,
 		Ld80BoundedInteger,
 		Ld80GeneralFinite,
 		Ld80ReducedPrecisionFallback,
 		Ld80Unsupported,
-		Ld128ReducedPrecisionFallback,
-		Ld128Unsupported,
+		Ld128Native,
 		UnknownReducedPrecisionFallback,
 		UnknownUnsupported,
 	};
 
 	constexpr bool powl_path_is_reduced_precision(PowlImplementationPath path) noexcept
 	{
-		switch (path)
-		{
-		case PowlImplementationPath::Ld64DoubleAlias:
-		case PowlImplementationPath::Ld80SpecialCase:
-		case PowlImplementationPath::Ld80BoundedInteger:
-		case PowlImplementationPath::Ld80GeneralFinite				: return false;
-		case PowlImplementationPath::Ld80ReducedPrecisionFallback	:
-		case PowlImplementationPath::Ld128ReducedPrecisionFallback	:
-		case PowlImplementationPath::UnknownReducedPrecisionFallback: return true;
-		case PowlImplementationPath::Ld80Unsupported				:
-		case PowlImplementationPath::Ld128Unsupported				:
-		case PowlImplementationPath::UnknownUnsupported				: return false;
-		}
-		return false;
+		using Path = PowlImplementationPath;
+		return path == Path::Ld80ReducedPrecisionFallback || path == Path::UnknownReducedPrecisionFallback;
 	}
 
 	constexpr bool powl_path_is_native_phase1(PowlImplementationPath path) noexcept
 	{
-		switch (path)
-		{
-		case PowlImplementationPath::Ld64DoubleAlias:
-		case PowlImplementationPath::Ld80SpecialCase:
-		case PowlImplementationPath::Ld80BoundedInteger:
-		case PowlImplementationPath::Ld80GeneralFinite : return true;
-		default										   : return false;
-		}
+		using Path = PowlImplementationPath;
+		return path == Path::Ld64DoubleAlias || path == Path::Ld80SpecialCase || path == Path::Ld80ExactSubnormal || path == Path::Ld80BoundedInteger ||
+			   path == Path::Ld80GeneralFinite || path == Path::Ld128Native;
 	}
 
 	constexpr const char * powl_path_name(PowlImplementationPath path) noexcept
@@ -71,12 +54,12 @@ namespace ccm::test::oracle
 		{
 		case PowlImplementationPath::Ld64DoubleAlias				: return "ld64_double_alias";
 		case PowlImplementationPath::Ld80SpecialCase				: return "ld80_special_case";
+		case PowlImplementationPath::Ld80ExactSubnormal				: return "ld80_exact_subnormal";
 		case PowlImplementationPath::Ld80BoundedInteger				: return "ld80_bounded_integer";
 		case PowlImplementationPath::Ld80GeneralFinite				: return "ld80_general_finite";
 		case PowlImplementationPath::Ld80ReducedPrecisionFallback	: return "ld80_reduced_precision_fallback";
 		case PowlImplementationPath::Ld80Unsupported				: return "ld80_unsupported";
-		case PowlImplementationPath::Ld128ReducedPrecisionFallback	: return "ld128_reduced_precision_fallback";
-		case PowlImplementationPath::Ld128Unsupported				: return "ld128_unsupported";
+		case PowlImplementationPath::Ld128Native					: return "ld128_native";
 		case PowlImplementationPath::UnknownReducedPrecisionFallback: return "unknown_reduced_precision_fallback";
 		case PowlImplementationPath::UnknownUnsupported				: return "unknown_unsupported";
 		}
@@ -91,16 +74,18 @@ namespace ccm::test::oracle
 			{
 				return true;
 			}
+
 			if (base == 1.0L)
 			{
 				return true;
 			}
+
 			if (ccm::isnan(base) || ccm::isnan(exp))
 			{
 				return true;
 			}
 
-			using FPBits_t = support::fp::FPBits<long double>;
+			using FPBits_t = _internal::support::fp::FPBits<long double>;
 			const FPBits_t base_bits(base);
 			const FPBits_t exp_bits(exp);
 
@@ -108,30 +93,23 @@ namespace ccm::test::oracle
 			{
 				return true;
 			}
+
 			if (base_bits.is_inf())
 			{
 				return true;
 			}
+
 			if (exp_bits.is_inf())
 			{
 				return true;
 			}
-			if (base_bits.is_neg() && !gen::internal::powl_bits::is_integer(exp))
+
+			if (base_bits.is_neg() && !_internal::gen::internal::powl_bits::is_integer(exp))
 			{
 				return true;
 			}
+
 			return false;
-		}
-
-		constexpr bool is_ld80_bounded_integer_route([[maybe_unused]] long double base, long double exp) noexcept
-		{
-			if (is_ld80_special_case_route(base, exp))
-			{
-				return false;
-			}
-
-			std::int64_t ignored = 0;
-			return gen::internal::powl_bits::try_extract_int64(exp, ignored);
 		}
 
 		constexpr PowlImplementationPath classify_ld80_path(long double base, long double exp) noexcept
@@ -140,10 +118,19 @@ namespace ccm::test::oracle
 			{
 				return PowlImplementationPath::Ld80SpecialCase;
 			}
-			if (is_ld80_bounded_integer_route(base, exp))
+
+			using Bits = _internal::support::fp::FPBits<long double>;
+			if (_internal::gen::impl::internal::impl::pow_int_detail::exact_tiny_power(Bits(base), exp))
+			{
+				return PowlImplementationPath::Ld80ExactSubnormal;
+			}
+
+			std::int64_t ignored = 0;
+			if (_internal::gen::internal::powl_bits::try_bounded_integer(Bits(base), Bits(exp), ignored))
 			{
 				return PowlImplementationPath::Ld80BoundedInteger;
 			}
+
 			return PowlImplementationPath::Ld80GeneralFinite;
 		}
 
@@ -151,16 +138,15 @@ namespace ccm::test::oracle
 
 	constexpr PowlImplementationPath classify_powl_gen_path(long double base, long double exp) noexcept
 	{
-		switch (config::detect_long_double_format())
+		using Format = _internal::config::LongDoubleFormat;
+		switch (_internal::config::detect_long_double_format())
 		{
-		case config::LongDoubleFormat::Double	  : return PowlImplementationPath::Ld64DoubleAlias;
-		case config::LongDoubleFormat::X87Extended: return powl_path_detail::classify_ld80_path(base, exp);
-		case config::LongDoubleFormat::IEEEBinary128:
-			return config::reduced_precision_powl_fallback_enabled() ? PowlImplementationPath::Ld128ReducedPrecisionFallback
-																	 : PowlImplementationPath::Ld128Unsupported;
-		case config::LongDoubleFormat::Unknown:
-			return config::reduced_precision_powl_fallback_enabled() ? PowlImplementationPath::UnknownReducedPrecisionFallback
-																	 : PowlImplementationPath::UnknownUnsupported;
+		case Format::eDouble	   : return PowlImplementationPath::Ld64DoubleAlias;
+		case Format::eX87Extended  : return powl_path_detail::classify_ld80_path(base, exp);
+		case Format::eIEEEBinary128: return PowlImplementationPath::Ld128Native;
+		case Format::eUnknown:
+			return _internal::config::reduced_precision_powl_fallback_enabled() ? PowlImplementationPath::UnknownReducedPrecisionFallback
+																				: PowlImplementationPath::UnknownUnsupported;
 		}
 		return PowlImplementationPath::UnknownUnsupported;
 	}

@@ -17,13 +17,19 @@ namespace ccm::examples
 		std::cout << '\n' << name << '\n';
 	}
 
-	template <typename T> void print_row(std::string_view label, T value)
+	template <typename T>
+	void print_row(std::string_view label, T value)
 	{
 		std::cout << std::left << std::setw(28) << label << std::right << std::setw(16);
 		if constexpr (std::is_floating_point_v<T>)
+		{
 			std::cout << std::setprecision(12) << std::showpos << value << std::noshowpos;
+		}
 		else
+		{
 			std::cout << value;
+		}
+
 		std::cout << '\n';
 	}
 
@@ -34,6 +40,7 @@ namespace ccm::examples
 		{
 			std::cout << std::setw(18) << col_c;
 		}
+
 		std::cout << '\n';
 	}
 

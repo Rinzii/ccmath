@@ -1,0 +1,27 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::ext::fract(T x)
+ * \par Fractional part
+ * For finite \f$x\f$, the exact difference satisfies
+ * \f[ 0 \leq x-\lfloor x\rfloor < 1. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::ext::fract(T x)
+ * \anchor ccm_ext_fract_details
+ * \par Negative arguments and special values
+ * For example, the floor of -2.25 is -3 so the fractional part is 0.75. Use ccm::modf to obtain a fractional part with the sign of the input.
+ *
+ * Finite integers give zero. A tiny negative input can round the difference to one. On IEEE systems an infinite input gives NaN because the subtraction is indeterminate. A quiet NaN gives NaN.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/fract.hpp>
+ *
+ * static_assert(ccm::ext::fract(2.25) == 0.25);
+ * static_assert(ccm::ext::fract(-2.25) == 0.75);
+ * static_assert(ccm::ext::fract(-2.0) == 0.0);
+ * \endcode
+ * \see ccm::floor, ccm::modf, [std::floor on cppreference](https://cppreference.com/cpp/numeric/math/floor).
+ */

@@ -1,0 +1,14 @@
+@rnd = float<ieee_64,@mode@>;
+a=rnd(aa); b=rnd(bb); u=rnd(uu); v=rnd(vv);
+p=rnd(a*b); e=rnd(a*b-p); q=rnd(a*v+e); t=rnd(u*b+q);
+h=rnd(p+t); d=rnd(h-p); l=rnd(t-d);
+z=a*b;
+{ a in [0.5,1b257] /\ b in [0.5,1b257] /\ u/a in [-1b-48,1b-48] /\ v/b in [-1b-48,1b-48] /\
+  @FIX(u,@grid@) /\ @FIX(v,@grid@) ->
+  @FIX(l,@next_grid@) /\ h -/ z in [-1b-45,1b-45] /\ l/h in [-1b-48,1b-48] }
+(a*v+e)/z -> v/b+e/z {z <> 0, b <> 0};
+(u*b+q)/z -> u/a+q/z {z <> 0, a <> 0};
+(p+t)/z -> p/z+t/z {z <> 0};
+(h-p)/z -> t/z+(h-(p+t))/z {z <> 0};
+(t-d)/z -> -((h-(p+t))/z+(d-(h-p))/z) {z <> 0};
+l/h -> (l/z)/(h/z) {h <> 0, z <> 0};

@@ -8,60 +8,57 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/expo/exp2.hpp
+ * \ingroup expo
+ * \brief Powers of two.
+ */
+
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/expo/exp2.hpp"
-#include "ccmath/internal/math/generic/func/expo/exp2_gen.hpp"
-#include "ccmath/internal/math/runtime/func/expo/exp2_rt.hpp"
-#include "ccmath/internal/predef/has_const_builtin.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
-
-#include <type_traits>
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
+#include "__exp2/kernel.hpp"
 
 #if defined(_MSC_VER) && !defined(__clang__)
-	#include "ccmath/internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
+	#include "../../__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
 CCM_DISABLE_MSVC_WARNING(4702) // 4702: unreachable code
 #endif
 
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
-	 * @brief Returns 2 raised to the given power (2^x)
-	 * @tparam T Floating-point or integer type
-	 * @param num Floating-point or integer value
-	 * @return If no errors occur, the base-2 exponential of num (2^num) is returned.
+	 * \addtogroup expo
+	 * \{
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T exp2(T num)
-	{
-		if constexpr (ccm::builtin::has_constexpr_exp2<T>)
-		{
-			return ccm::builtin::exp2_ct(num);
-		} else
-		{
-			if (!ccm::support::is_constant_evaluated())
-			{
-				return ccm::rt::exp2_rt(num);
-			}
 
-			return gen::exp2_gen(num);
-		}
+	/**
+	 * \brief Raises two to a real exponent.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Exponent.
+	 * \return Two raised to num.
+	 */
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
+	constexpr T exp2(T num)
+	{
+		return _internal::gen::exp2_gen(num);
 	}
 
 	/**
-	 * @brief Returns 2 raised to the given power (2^x)
-	 * @tparam Integer Integer type
-	 * @param num Integer value
-	 * @return If no errors occur, the base-2 exponential of num (2^num) is returned as a double.
+	 * \brief Raises two to an integer exponent converted to double.
+	 * \tparam Integer Integer type of the argument.
+	 * \param num Integer exponent.
+	 * \return Two raised to num as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double exp2(Integer num)
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
+	constexpr double exp2(Integer num)
 	{
 		return ccm::exp2<double>(static_cast<double>(num));
 	}
 
 	/**
-	 * @brief Returns 2 raised to the given power (2^x)
-	 * @param num Floating-point value
-	 * @return If no errors occur, the base-2 exponential of num (2^num) is returned as a float.
+	 * \brief Single-precision form of ccm::exp2.
+	 * \param num Exponent.
+	 * \return Two raised to num as a float.
 	 */
 	constexpr float exp2f(float num)
 	{
@@ -69,15 +66,20 @@ namespace ccm
 	}
 
 	/**
-	 * @brief Returns 2 raised to the given power (2^x)
-	 * @param num Floating-point value
-	 * @return If no errors occur, the base-2 exponential of num (2^num) is returned as a double.
+	 * \brief Long double form of ccm::exp2.
+	 * \param num Exponent.
+	 * \return Two raised to num as a long double.
 	 */
 	constexpr long double exp2l(long double num)
 	{
 		return ccm::exp2<long double>(num);
 	}
-} // namespace ccm
+
+	/**
+	 * \}
+	 */
+
+CCM_END_NAMESPACE
 
 #if defined(_MSC_VER) && !defined(__clang__)
 CCM_RESTORE_MSVC_WARNING()

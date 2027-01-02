@@ -1,0 +1,115 @@
+name: Native unit suite
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        required: true
+        type: string
+      compiler:
+        required: true
+        type: string
+      family:
+        required: true
+        type: string
+      arch:
+        required: true
+        type: string
+      standard:
+        required: true
+        type: string
+      profile:
+        required: true
+        type: string
+      mode:
+        required: false
+        type: string
+        default: default
+      libcxx:
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: ${{ inputs.compiler }} C++${{ inputs.standard }} ${{ inputs.profile }} ${{ inputs.arch }} (${{ inputs.mode }})
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 35
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && 2 || 1 }}
+
+      - name: Cache the GoogleTest archive
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        continue-on-error: true
+        env:
+          SEGMENT_DOWNLOAD_TIMEOUT_MINS: 1
+        with:
+          path: ${{ runner.temp }}/ccmath-downloads
+          key: googletest-${{ runner.os }}-${{ hashFiles('tests/cmake/dependencies.txt', 'tests/cmake/GoogleTestDependency.cmake') }}
+
+      - name: Install upstream libc++
+        if: inputs.libcxx
+        run: bash .github/ci/install-apt.sh libc++-18-dev libc++abi-18-dev
+
+      - name: Select Xcode
+        if: runner.os == 'macOS'
+        run: |
+          echo "DEVELOPER_DIR=/Applications/Xcode_26.4.1.app/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR=/Applications/Xcode_26.4.1.app/Contents/Developer xcodebuild -version
+
+      - name: Install MinGW-w64
+        if: inputs.compiler == 'x86_64-w64-mingw32-g++'
+        shell: pwsh
+        run: |
+          & C:/msys64/usr/bin/bash.exe -lc "pacman --sync --needed --noconfirm mingw-w64-ucrt-x86_64-gcc"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "C:/msys64/ucrt64/bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Configure, build and run unit tests
+        id: validation
+        timeout-minutes: 30
+        env:
+          CCMATH_DOWNLOAD_CACHE: ${{ runner.temp }}/ccmath-downloads
+          CI_COMPARISON_BUILD_DIR: build-native
+          CI_MAIN_BASE: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.base.sha || '' }}
+          DRIVER: ${{ inputs.compiler }}
+          FAMILY: ${{ inputs.family }}
+          TARGET_ARCH: ${{ inputs.arch }}
+          STANDARD: ${{ inputs.standard }}
+          PROFILE: ${{ inputs.profile }}
+          MODE: ${{ inputs.mode }}
+          NATIVE_LIBCXX: ${{ inputs.libcxx }}
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p "$CI_COMPARISON_BUILD_DIR"
+          python .github/ci/compare-main.py native-unit.py "$DRIVER" "$FAMILY" "$TARGET_ARCH" "$STANDARD" "$PROFILE" "$MODE" \
+            2>&1 | tee "$CI_COMPARISON_BUILD_DIR/validation.log"
+
+      - name: Report deterministic failure
+        if: failure() && inputs.mode == 'deterministic'
+        shell: bash
+        run: echo 'The deterministic build or its tests failed. See the first failure above.' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save failed unit results
+        if: ${{ !cancelled() && (failure() || steps.validation.outputs.inherited == 'true') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: unit-${{ inputs.runner }}-${{ inputs.family }}-${{ inputs.standard }}-${{ inputs.profile }}-${{ inputs.mode }}-libcxx-${{ inputs.libcxx }}
+          path: |
+            build-native/validation.log
+            build-native/test-reports-*
+            ${{ steps.validation.outputs.comparison_dir }}
+            build-native/Testing/Temporary/LastTest.log
+          if-no-files-found: ignore
+          retention-days: 7

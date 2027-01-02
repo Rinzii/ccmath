@@ -8,96 +8,89 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/misc/lerp.hpp
+ * \ingroup misc
+ * \brief Linear interpolation and extrapolation.
+ */
+
 #pragma once
 
-#include "ccmath/math/basic/fma.hpp"
-#include "ccmath/math/compare/isnan.hpp"
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/limits.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
+#include "../../__internal/support/cmath_result.hpp"
+#include "__lerp/kernel.hpp"
 
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
-	 * @brief Performs linear interpolation between a and b using t.
-	 * @tparam T Arithmetic type.
-	 * @param a Start value.
-	 * @param b End value.
-	 * @param t Interpolation factor.
-	 * @return Interpolated value equivalent to a + t * (b - a) with stability handling for edge cases.
+	 * \addtogroup misc
+	 * \{
 	 */
-	template <typename T> constexpr T lerp(T a, T b, T t) noexcept
+
+	/**
+	 * \brief Interpolates linearly between two floating-point values.
+	 * \tparam T Floating-point type of the arguments and result.
+	 * \param a Value at t = 0.
+	 * \param b Value at t = 1.
+	 * \param t Interpolation factor. Values outside [0, 1] extrapolate.
+	 * \return The interpolated or extrapolated value at t.
+	 */
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
+	CCM_ALWAYS_INLINE constexpr T lerp(T a, T b, T t) noexcept
 	{
-		if (ccm::isnan(a) || ccm::isnan(b) || ccm::isnan(t))
-		{
-			return a + b + t;
-		}
-
-		if ((a <= 0 && b >= 0) || (a >= 0 && b <= 0))
-		{
-			return t * b + (1 - t) * a;
-		}
-
-		if (t == 1)
-		{
-			return b;
-		}
-
-		const T x = a + t * (b - a);
-		if ((t > 1) == (b > a))
-		{
-			return b < x ? x : b;
-		}
-
-		return x < b ? x : b;
+		using result_type = _internal::cpp::remove_cv_t<T>;
+		return _internal::gen::lerp_gen<result_type, _internal::support::fp::dispatch_fma<result_type>>(a, b, t);
 	}
 
 	/**
-	 * @brief Performs linear interpolation after promoting arguments to a common arithmetic type.
-	 * @tparam T Arithmetic type of a.
-	 * @tparam U Arithmetic type of b.
-	 * @tparam V Arithmetic type of t.
-	 * @param a Start value.
-	 * @param b End value.
-	 * @param t Interpolation factor.
-	 * @return Interpolated value in the common type of T, U, and V.
+	 * \brief Interpolates after converting all arguments to a common floating-point type.
+	 * \tparam T Arithmetic type of a.
+	 * \tparam U Arithmetic type of b.
+	 * \tparam V Arithmetic type of t.
+	 * \param a Value at t = 0.
+	 * \param b Value at t = 1.
+	 * \param t Interpolation factor. Values outside [0, 1] extrapolate.
+	 * \return The value at t in the common floating-point type.
 	 */
-	template <typename T, typename U, typename V>
-	constexpr std::enable_if_t<std::is_arithmetic_v<T> && std::is_arithmetic_v<U> && std::is_arithmetic_v<V>, std::common_type_t<T, U, V>>
-	lerp(T a, U b, V t) noexcept
+	template <typename T, typename U, typename V, typename = _internal::support::enable_if_mixed_arithmetic_t<T, U, V>>
+	CCM_ALWAYS_INLINE constexpr auto lerp(T a, U b, V t) noexcept
 	{
-		using result_type = std::common_type_t<T, U, V>;
-		static_assert(!(std::is_same_v<T, result_type> && std::is_same_v<U, result_type> && std::is_same_v<V, result_type>));
-		return lerp(static_cast<result_type>(a), static_cast<result_type>(b), static_cast<result_type>(t));
+		using result_type = _internal::support::cmath_result_t<T, U, V>;
+		const auto first  = _internal::support::cmath_promote<result_type>(a);
+		const auto last	  = _internal::support::cmath_promote<result_type>(b);
+		const auto weight = _internal::support::cmath_promote<result_type>(t);
+
+		constexpr int digits = _internal::cpp::numeric_limits<result_type>::digits;
+		if constexpr (_internal::cpp::is_integral_v<T> && _internal::cpp::is_integral_v<U> && _internal::cpp::numeric_limits<T>::digits < digits &&
+					  _internal::cpp::numeric_limits<U>::digits < digits)
+		{
+			if (weight == 0)
+			{
+				return first;
+			}
+
+			if (weight == 1 || (first == last && !_internal::gen::isnan_gen(weight)))
+			{
+				return last;
+			}
+
+			return _internal::support::fp::dispatch_fma(weight, last - first, first);
+		}
+
+		return lerp(first, last, weight);
 	}
 
 	/**
-	 * @brief Deprecated fallback implementation of linear interpolation.
-	 * @tparam T Arithmetic type.
-	 * @param a Start value.
-	 * @param b End value.
-	 * @param t Interpolation factor.
-	 * @return Interpolated value from the previous implementation.
-	 * @deprecated Use ccm::lerp instead.
+	 * \}
 	 */
-	template <typename T>
-	[[maybe_unused]] [[deprecated(
-		"Do not use ccm::lerp_old it is only being kept as a fallback until ccm::lerp has been validated as conforming to std::lerp")]] constexpr T
-	old_lerp(T a, T b, T t) noexcept
+
+#ifndef CCM_DOXYGEN
+	template <typename T, typename U, typename V, _internal::support::enable_if_same_floating_t<T, U, V> = true>
+	constexpr T lerp(T a, T b, V t) noexcept
 	{
-		if ((a <= 0 && b >= 0) || (a >= 0 && b <= 0))
-		{
-			return t * b + (1 - t) * a;
-		}
-
-		if (t == 1)
-		{
-			return b;
-		}
-
-		const T x = a + t * (b - a);
-		if ((t > 1) == (b > a))
-		{
-			return b < x ? x : b;
-		}
-
-		return x < b ? x : b;
+		return ccm::lerp<T>(a, b, t);
 	}
-} // namespace ccm
+#endif
+
+CCM_END_NAMESPACE

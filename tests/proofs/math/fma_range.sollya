@@ -1,0 +1,22 @@
+/* Copyright (c) CCMath contributors
+   SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+
+/* The addend lies on the finer product grid, so cancellation preserves that grid. */
+dieonerrormode = on!;
+prec = 256!;
+procedure checkRange(p, bias, expected) {
+    var limit, grid, largest, maxNormal;
+    limit = (bias - 1) / 2 - (p - 1);
+    grid = 2^(-limit - (p - 1));
+    largest = (2 - 2^(1 - p)) * 2^limit;
+    maxNormal = (2 - 2^(1 - p)) * 2^bias;
+    if !(limit == expected && grid^2 == 2^(1-bias) &&
+         1/grid == floor(1/grid) && largest^2 + largest < maxNormal) then {
+        print("FAIL FMA range", p);
+        quit;
+    };
+    print("PASS FMA range", p, limit);
+};
+checkRange(24, 127, 40);
+checkRange(53, 1023, 459);
+quit;

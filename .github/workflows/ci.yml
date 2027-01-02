@@ -1,0 +1,339 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'release/**']
+  pull_request:
+    branches: [main, 'release/**']
+  merge_group:
+  workflow_dispatch:
+  schedule:
+    - cron: '29 4 * * 2'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      release: ${{ steps.scope.outputs.release }}
+      code: ${{ steps.scope.outputs.code }}
+      lint: ${{ steps.scope.outputs.lint }}
+      native: ${{ steps.scope.outputs.native }}
+      examples: ${{ steps.scope.outputs.examples }}
+      benchmarks: ${{ steps.scope.outputs.benchmarks }}
+      showcase: ${{ steps.scope.outputs.showcase }}
+      full: ${{ steps.scope.outputs.full }}
+      math: ${{ steps.scope.outputs.math }}
+      proofs: ${{ steps.scope.outputs.proofs }}
+      compilers: ${{ steps.scope.outputs.compilers }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: ${{ (github.event_name == 'push' || github.event_name == 'merge_group') && '0' || '2' }}
+          persist-credentials: false
+      - id: scope
+        env:
+          CCMATH_RELEASE: ${{ startsWith(github.base_ref, 'release/') || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.event.merge_group.base_ref, 'refs/heads/release/') }}
+        run: python3 .github/ci/scope.py "$GITHUB_EVENT_NAME" >> "$GITHUB_OUTPUT"
+
+  lint:
+    needs: scope
+    if: needs.scope.outputs.lint == 'true'
+    uses: ./.github/workflows/lint.yml
+
+  actionlint:
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
+    uses: ./.github/workflows/lint-actions.yml
+
+  baseline:
+    needs: scope
+    if: needs.scope.outputs.native == 'true'
+    name: C++17 compile (${{ matrix.compiler }}, ${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, compiler: g++-14, arch: x64}
+          - {runner: ubuntu-24.04, compiler: clang++-18, arch: x64}
+          - {runner: ubuntu-24.04-arm, compiler: g++-14, arch: arm64}
+          - {runner: windows-2022, compiler: cl, arch: x64}
+          - {runner: windows-2022, compiler: cl, arch: x86}
+          - {runner: windows-2022, compiler: clang-cl, arch: x64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - if: runner.os == 'Linux'
+        env:
+          CXX: ${{ matrix.compiler }}
+        run: |
+          "$CXX" -std=c++17 -Iinclude -c .github/ci/builtin_bit_cast_floor.cpp
+          python3 tests/independence/check.py --minimal-link --all-headers --profile default enable_runtime_cpu_detection freestanding deterministic debug disable_errno disable_fenv disable_inline_asm disable_runtime_simd disable_runtime_builtin_fma
+          if [[ $(uname -m) == x86_64 ]]; then
+            python3 tests/independence/target/run.py
+            python3 tests/independence/check.py --profile default deterministic disable_runtime_builtin_fma --flag=-mavx2 --flag=-mfma --object-only
+          fi
+
+      - if: runner.os == 'Windows'
+        env:
+          CXX: ${{ matrix.compiler }}
+          VCVARS_TARGET: ${{ matrix.arch == 'x86' && 'amd64_x86' || 'amd64' }}
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvarsall.bat" %VCVARS_TARGET% || exit /b 1
+          %CXX% /nologo /std:c++17 /Zc:__cplusplus /permissive- /EHsc /Iinclude /c .github\ci\builtin_bit_cast_floor.cpp || exit /b 1
+          python tests/independence/check.py --minimal-link --headers --profile default enable_runtime_cpu_detection freestanding deterministic debug disable_errno disable_fenv disable_inline_asm disable_runtime_simd disable_runtime_builtin_fma || exit /b 1
+          python tests/independence/abi.py || exit /b 1
+          python tests/independence/target/run.py || exit /b 1
+          python tests/independence/check.py --profile default deterministic disable_runtime_builtin_fma --flag=/arch:AVX2 --object-only
+
+      - name: Check deterministic package consumption with clang-cl
+        if: matrix.compiler == 'clang-cl'
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvarsall.bat" amd64 || exit /b 1
+          cmake -S . -B build/pkg -G Ninja -DCMAKE_CXX_COMPILER=cl -DCMAKE_BUILD_TYPE=Release -DCCMATH_ENABLE_DETERMINISTIC=ON || exit /b 1
+          cmake --install build/pkg --prefix "%CD%/build/prefix" || exit /b 1
+          cmake -S .github/ci/quality-consumer -B build/consumer -G Ninja -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=/WX -DCMAKE_EXPORT_COMPILE_COMMANDS=ON "-DCCMATH_PACKAGE_PREFIX=%CD%/build/prefix" || exit /b 1
+          findstr /L /C:"/clang:-ffp-contract=off" build\consumer\compile_commands.json || exit /b 1
+          cmake --build build/consumer || exit /b 1
+          build\consumer\consumer.exe
+
+  ready:
+    needs: [scope, lint, actionlint, baseline]
+    if: >-
+      !cancelled() && needs.scope.outputs.code == 'true' &&
+      ((github.event_name != 'pull_request' && github.event_name != 'merge_group') ||
+       (needs.lint.result == (needs.scope.outputs.lint == 'true' && 'success' || 'skipped') &&
+        needs.actionlint.result == 'success' &&
+        needs.baseline.result == (needs.scope.outputs.native == 'true' && 'success' || 'skipped')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: 'true'
+
+  # The matrix limits leave room for all six early checks in the first
+  # 38 jobs on full PRs. Scheduled runs add RISC-V and iPhone.
+  linux:
+    needs: scope
+    if: needs.scope.outputs.native == 'true'
+    uses: ./.github/workflows/ci-linux.yml
+    with:
+      full: ${{ needs.scope.outputs.full == 'true' }}
+
+  macos:
+    needs: scope
+    if: needs.scope.outputs.native == 'true'
+    uses: ./.github/workflows/ci-macos.yml
+
+  windows:
+    needs: scope
+    if: needs.scope.outputs.native == 'true'
+    uses: ./.github/workflows/ci-windows.yml
+    with:
+      full: ${{ needs.scope.outputs.full == 'true' }}
+
+  native:
+    name: Native checks ready
+    needs: [scope, ready, linux, macos, windows]
+    if: >-
+      !cancelled() && needs.ready.result == 'success' &&
+      (needs.scope.outputs.native == 'false' ||
+       (needs.linux.result == 'success' && needs.macos.result == 'success' && needs.windows.result == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: 'true'
+
+  # Fill freed slots once the workflow checks and C++17 probes pass.
+  deterministic:
+    needs: [scope, actionlint, baseline]
+    if: needs.scope.outputs.native == 'true'
+    uses: ./.github/workflows/deterministic.yml
+    with:
+      full: ${{ needs.scope.outputs.full == 'true' }}
+
+  integration:
+    needs: [scope, actionlint, baseline]
+    if: needs.scope.outputs.native == 'true'
+    uses: ./.github/workflows/ci-integration.yml
+    with:
+      full: ${{ needs.scope.outputs.full == 'true' }}
+
+  programs:
+    name: Build programs (${{ matrix.runner }})
+    needs: [scope, actionlint]
+    if: needs.scope.outputs.examples == 'true' || needs.scope.outputs.benchmarks == 'true' || needs.scope.outputs.showcase == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(needs.scope.outputs.showcase == 'true' && '["ubuntu-24.04","ubuntu-24.04-arm"]' || '["ubuntu-24.04"]') }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - if: needs.scope.outputs.showcase == 'true'
+        run: bash .github/ci/install-apt.sh libmpfr-dev libgmp-dev pkg-config
+      - env:
+          EXAMPLES: ${{ matrix.runner == 'ubuntu-24.04' && needs.scope.outputs.examples == 'true' }}
+          BENCHMARKS: ${{ matrix.runner == 'ubuntu-24.04' && needs.scope.outputs.benchmarks == 'true' }}
+          SHOWCASE: ${{ needs.scope.outputs.showcase }}
+        run: bash .github/ci/build-programs.sh
+      - name: Check the accuracy showcase
+        if: needs.scope.outputs.showcase == 'true'
+        run: |
+          build-programs/showcase/accuracy/showcase_accuracy --function=sqrt --backend=ccmath
+          build-programs/showcase/accuracy/showcase_accuracy --function=sin --backend=ccmath
+
+  fuzz:
+    needs: [scope, actionlint, baseline]
+    if: needs.scope.outputs.math == 'true'
+    uses: ./.github/workflows/fuzz.yml
+    with:
+      full: ${{ needs.scope.outputs.full == 'true' }}
+      campaign: ${{ needs.scope.outputs.release == 'true' }}
+
+  proofs:
+    needs: [scope, actionlint]
+    if: needs.scope.outputs.proofs == 'true'
+    continue-on-error: ${{ needs.scope.outputs.release == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: |
+            .github/ci/requirements-accuracy.txt
+            .github/ci/requirements-cpp.txt
+            .github/ci/requirements-proofs.txt
+      - name: Read Gappa version and checksum
+        run: |
+          echo "GAPPA_VERSION=$(bash .github/ci/download.sh gappa --version)" >> "$GITHUB_ENV"
+          echo "GAPPA_SHA256=$(bash .github/ci/download.sh gappa --sha256)" >> "$GITHUB_ENV"
+      - name: Restore Gappa
+        id: gappa
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/gappa/bin/gappa
+          key: gappa-ubuntu-24.04-x64-${{ env.GAPPA_SHA256 }}
+      - name: Install proof dependencies
+        env:
+          CACHED_GAPPA: ${{ steps.gappa.outputs.cache-hit }}
+        run: |
+          python3 -m pip install --retries 5 --require-hashes --only-binary=:all: -r .github/ci/requirements-proofs.txt
+          packages=(sollya)
+          if [[ "$CACHED_GAPPA" != true ]]; then
+            packages+=(bison flex libboost-dev libgmp-dev libmpfr-dev)
+          fi
+          bash .github/ci/install-apt.sh "${packages[@]}"
+      - name: Audit headers and examples
+        run: python3 tests/independence/check.py --source-only
+      - name: Check polynomial bounds and stored coefficients
+        run: |
+          python3 tools/generate.py --check
+          python3 tools/proofs/math/check_coefficients.py --sollya
+          python3 tools/proofs/math/check_reduction.py
+          python3 tools/proofs/math/check_references.py
+          python3 tools/proofs/math/misc/gamma.py --check
+      - name: Build Gappa
+        if: steps.gappa.outputs.cache-hit != 'true'
+        working-directory: ${{ runner.temp }}
+        run: |
+          bash "$GITHUB_WORKSPACE/.github/ci/download.sh" gappa gappa.tar.gz
+          tar -xzf gappa.tar.gz
+          cd "gappa-$GAPPA_VERSION"
+          ./configure
+          ./remake -j"$(nproc)" src/gappa
+          install -Dm755 src/gappa "$RUNNER_TEMP/gappa/bin/gappa"
+      - name: Verify pow and powf certificates
+        timeout-minutes: 2
+        run: |
+          export PATH="$RUNNER_TEMP/gappa/bin:$PATH"
+          gappa --version | grep -Fx "Gappa $GAPPA_VERSION"
+          time cmake -DQUICK=ON -P tests/proofs/math/power/check.cmake
+
+  # Keep the short compiler matrix behind the lint and native gates.
+  compilers:
+    needs: [scope, native]
+    if: ${{ !cancelled() && needs.native.result == 'success' && needs.scope.outputs.compilers == 'true' }}
+    uses: ./.github/workflows/compiler-coverage.yml
+    with:
+      full: ${{ needs.scope.outputs.full == 'true' }}
+
+  architectures:
+    needs: scope
+    if: needs.scope.outputs.full == 'true'
+    uses: ./.github/workflows/architectures.yml
+    with:
+      release: ${{ needs.scope.outputs.release == 'true' }}
+
+  # Only a release build requires the extended and rigorous results.
+  extended:
+    needs: scope
+    if: needs.scope.outputs.native == 'true'
+    uses: ./.github/workflows/ci-extended.yml
+
+  rigorous:
+    needs: scope
+    if: needs.scope.outputs.math == 'true'
+    uses: ./.github/workflows/ci-rigorous.yml
+    with:
+      full: ${{ needs.scope.outputs.full == 'true' }}
+
+  required:
+    name: CCMath CI
+    permissions:
+      contents: read
+      actions: read
+    if: always()
+    needs: [scope, lint, actionlint, baseline, ready, linux, macos, windows, deterministic, integration, programs, fuzz, proofs, compilers, architectures]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/ci
+      - env:
+          JOBS: ${{ toJSON(needs) }}
+        run: python3 .github/ci/required.py
+
+      - name: Report observed runner concurrency
+        if: ${{ !cancelled() && needs.scope.outputs.code == 'true' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/ci/runner-usage.py >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: CCMath release CI
+    if: always() && needs.scope.outputs.release != 'false'
+    needs: [scope, required, extended, rigorous]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/ci
+      - env:
+          JOBS: ${{ toJSON(needs) }}
+        run: python3 .github/ci/required.py release

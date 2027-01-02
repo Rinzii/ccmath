@@ -8,34 +8,52 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "ccmath/__internal/support/bit_cast.hpp"
+#include "ccmath/__internal/support/fenv/host_fenv.hpp"
+#include "ccmath/__internal/support/fenv/rounding_mode.hpp"
 #include "ccmath/ccmath.hpp"
-#include "ccmath/internal/math/generic/func/power/pow_gen.hpp"
-#include "ccmath/internal/support/bits.hpp"
+#include "ccmath/math/power/__pow/kernel.hpp"
+#include "ccmath/math/power/__pow/pow_impl.hpp"
+#include "pow_rounding.hpp"
 #include "utils/conformance_suite.hpp"
+#include "utils/fenv_fixture.hpp"
 #include "utils/test_runtime.hpp"
 #include "utils/ulp_suite.hpp"
 #include "utils/worst_case_samples.hpp"
 
 #include <gtest/gtest.h>
 
+#include <cerrno>
 #include <cmath>
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <limits>
 #include <type_traits>
-
-#if defined(_MSC_VER) && !defined(__clang__)
-	#define CCMATH_SKIP_MSVC_FENV() GTEST_SKIP() << "fenv exception flags are not reliable under MSVC"
-#else
-	#define CCMATH_SKIP_MSVC_FENV() static_cast<void>(0)
-#endif
 
 namespace
 {
 	using ccm::test::runtime_value;
 
-	template <typename T> void consume(T value)
+	void check_pow_exception(double base, double exponent, int flag)
 	{
-		[[maybe_unused]] volatile T sink = value;
+		SCOPED_TRACE(::testing::Message() << "base=" << base << " exponent=" << exponent);
+		using namespace ccm::_internal::support::fenv;
+		constexpr bool reports = (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0;
+		const auto power	   = [=]
+		{
+			[[maybe_unused]] volatile double result = ccm::pow(runtime_value(base), runtime_value(exponent));
+		};
+
+		ccm::test::ExpectFenvFlags(power, reports ? flag : 0);
+		if constexpr (reports)
+		{
+			ccm::test::ExpectFenvFlagsMatchStd(
+				power,
+				[=]
+				{
+					[[maybe_unused]] volatile double result = std::pow(runtime_value(base), runtime_value(exponent));
+				},
+				flag);
+		}
 	}
 } // namespace
 
@@ -43,15 +61,134 @@ namespace
 
 TEST(CcmathPowerTests, PowFloatingOverloadsAreConstexpr)
 {
-#if CCMATH_SUPPORTS_DEEP_CONSTEXPR
+#if CCMATH_TEST_CONSTEXPR_MULTIWORD_MUL
 	static_assert(ccm::pow(2.0, 3.0) == 8.0, "ccm::pow must be usable in constant evaluation");
+
+	#if defined(CCM_CONFIG_DISABLE_REDUCED_PRECISION_POWL) && defined(CCM_TYPES_LONG_DOUBLE_IS_OTHER)
+	static_assert(ccm::isnan(ccm::powl(2.0L, 3.0L)));
+	static_assert(ccm::isnan(ccm::powl(2.0L, 0.0L)));
+	static_assert(ccm::isnan(ccm::powl(2.0L, 10.0L)));
+	#else
 	static_assert(ccm::powl(2.0L, 3.0L) == 8.0L, "ccm::powl must be usable in constant evaluation");
+	static_assert(ccm::powl(2.0L, 0.0L) == 1.0L);
+	static_assert(ccm::powl(2.0L, 10.0L) == 1024.0L);
+	#endif
 #endif
 	static_assert(ccm::powf(2.0F, 3.0F) == 8.0F, "ccm::powf must be usable in constant evaluation");
-#if !CCMATH_SUPPORTS_DEEP_CONSTEXPR
+
+#if !CCMATH_TEST_CONSTEXPR_MULTIWORD_MUL
 	EXPECT_EQ(ccm::pow(2.0, 3.0), 8.0);
 	EXPECT_EQ(ccm::powl(2.0L, 3.0L), 8.0L);
 #endif
+}
+
+#if defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80) || defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
+TEST(CcmathPowerTests, PowLongDoubleInfiniteAndZeroBases)
+{
+	constexpr long double inf{std::numeric_limits<long double>::infinity()};
+	constexpr long double boundary{0x1p63L};
+	constexpr long double folded{ccm::pow(-inf, -boundary)};
+	static_assert(folded == 0.0L && !ccm::signbit(folded));
+
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+	ASSERT_EQ(std::fesetround(FE_TONEAREST), 0);
+
+	const long double zero = ccm::pow(runtime_value(-inf), runtime_value(-boundary));
+	EXPECT_TRUE(zero == 0.0L && !std::signbit(zero));
+
+	const auto expect = [](long double base, long double exponent, long double expected)
+	{
+		SCOPED_TRACE(::testing::Message() << std::hexfloat << "base=" << base << " exponent=" << exponent);
+		ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+		const int saved_errno{errno};
+		errno = 0;
+		const long double actual{ccm::pow(runtime_value(base), runtime_value(exponent))};
+		const int observed_errno{errno};
+		errno = saved_errno;
+		const int flags{ccm::test::CurrentFenvExceptions()};
+
+		EXPECT_EQ(actual, expected);
+		EXPECT_EQ(std::signbit(actual), std::signbit(expected));
+
+		using namespace ccm::_internal::support::fenv;
+		constexpr int errors{ccm_math_err_handling()};
+		const bool pole{base == 0.0L && exponent < 0.0L};
+		EXPECT_EQ(observed_errno, (pole && (errors & get_mode(ccm_math_err_mode::eErrno)) != 0) ? ERANGE : 0);
+		EXPECT_EQ(flags, (pole && (errors & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0) ? FE_DIVBYZERO : 0);
+	};
+
+	for (const long double magnitude : {2.0L, boundary - 0.5L, boundary})
+	{
+		expect(-inf, -magnitude, 0.0L);
+		expect(-inf, magnitude, inf);
+		expect(-0.0L, -magnitude, inf);
+		expect(-0.0L, magnitude, 0.0L);
+	}
+
+	for (const long double magnitude : {3.0L, boundary - 1.0L, boundary + 1.0L})
+	{
+		expect(-inf, -magnitude, -0.0L);
+		expect(-inf, magnitude, -inf);
+		expect(-0.0L, -magnitude, -inf);
+		expect(-0.0L, magnitude, -0.0L);
+	}
+
+	for (const long double magnitude : {boundary, boundary + 1.0L})
+	{
+		expect(inf, -magnitude, 0.0L);
+		expect(inf, magnitude, inf);
+		expect(0.0L, -magnitude, inf);
+		expect(0.0L, magnitude, 0.0L);
+	}
+}
+#endif
+
+TEST(CcmathPowerTests, PowQuinticCoefficientOrder)
+{
+	using ccm::_internal::gen::impl::internal::impl::pow_quintic;
+	static_assert(pow_quintic(2.0, 4.0, {1, 2, 3, 4, 5, 6}) == 321.0);
+	static_assert(pow_quintic<1>(-2.0, 4.0, {91, 1, 2, 3, 4, 5, 6}) == -135.0);
+
+	const double x = runtime_value(-2.0);
+	EXPECT_EQ(pow_quintic(x, x * x, {1, 2, 3, 4, 5, 6}), -135.0);
+	EXPECT_EQ(pow_quintic<1>(x, x * x, {91, 1, 2, 3, 4, 5, 6}), -135.0);
+}
+
+#ifdef CCM_CONFIG_DISABLE_ERRNO
+TEST(CcmathPowerTests, PowPolePreservesErrnoWhenDisabled)
+{
+	const ccm::test::ScopedFenvEnvironment environment;
+	ASSERT_TRUE(environment.active());
+	ASSERT_EQ(std::fesetround(FE_TONEAREST), 0);
+	const int saved_errno	 = errno;
+	errno					 = EDOM;
+	const double result		 = ccm::pow(runtime_value(0.0), runtime_value(-3.0));
+	const int observed_errno = errno;
+	errno					 = saved_errno;
+
+	EXPECT_EQ(result, std::numeric_limits<double>::infinity());
+	EXPECT_EQ(observed_errno, EDOM);
+}
+#endif
+
+TEST(CcmathPowerTests, PowFourthRootBelowBinadeBoundary)
+{
+	const ccm::test::ScopedRoundingMode nearest(FE_TONEAREST);
+	if (!nearest.active())
+	{
+		GTEST_SKIP() << "nearest-even rounding is unavailable";
+	}
+
+	constexpr double base  = 0x1.ffffffffffffep-1005;
+	constexpr double lower = 0x1.fffffffffffffp-252;
+	constexpr double upper = 0x1p-251;
+
+	// The fourth root is below the midpoint. On arm64 macOS, libm has returned upper instead of lower in round-to-nearest.
+#if CCMATH_TEST_CONSTEXPR_MULTIWORD_MUL
+	static_assert(ccm::pow(base, 0.25) == (ccm::_internal::support::fenv::constant_eval_rounding_mode() == CCM_FE_UPWARD ? upper : lower));
+#endif
+	ccm::test::ExpectPowRounding(base, 0.25, FE_TONEAREST, lower, lower, upper);
 }
 
 // [cmath.syn]: Named C compatibility entry points have standard signatures.
@@ -188,6 +325,8 @@ TEST(CcmathPowerTests, PowOneBaseAnyExponent)
 // F.10.4.4(8): pow(x, +/-0) = 1 for any x, even NaN
 TEST(CcmathPowerTests, PowAnyBaseZeroExponent)
 {
+	EXPECT_EQ(ccm::pow(-2.0, runtime_value(0.0F)), 1.0);
+
 	EXPECT_EQ(ccm::pow(0.0, 0.0), 1.0);
 	EXPECT_EQ(ccm::pow(-0.0, 0.0), 1.0);
 	EXPECT_EQ(ccm::pow(2.0, 0.0), 1.0);
@@ -342,44 +481,27 @@ TEST(CcmathPowerTests, PowNaNPropagation)
 	// pow(NaN, 0) = 1 (already covered above, but verify NaN doesn't propagate)
 	EXPECT_EQ(ccm::pow(nan, 0.0), 1.0);
 	EXPECT_EQ(ccm::pow(nan, -0.0), 1.0);
+
 	// pow(1, NaN) = 1 (already covered above)
 	EXPECT_EQ(ccm::pow(1.0, nan), 1.0);
 }
 
-// FE_DIVBYZERO: pow(+/-0, y) for y < 0.
+// FE_DIVBYZERO: pow(+/-0, y) for finite y < 0.
 
 TEST(CcmathPowerTests, PowZeroPoleRaisesDivByZero)
 {
-	CCMATH_SKIP_MSVC_FENV();
-
-	// pow(0, -1) should raise FE_DIVBYZERO
-	ccm::test::ExpectFenvFlagsMatchStd(
-		[] { consume(ccm::pow(runtime_value(0.0), runtime_value(-1.0))); }, [] { consume(std::pow(runtime_value(0.0), runtime_value(-1.0))); }, FE_DIVBYZERO);
-
-	// pow(0, -2) should raise FE_DIVBYZERO
-	ccm::test::ExpectFenvFlagsMatchStd(
-		[] { consume(ccm::pow(runtime_value(0.0), runtime_value(-2.0))); }, [] { consume(std::pow(runtime_value(0.0), runtime_value(-2.0))); }, FE_DIVBYZERO);
-
-	// pow(-0, -3) should raise FE_DIVBYZERO
-	ccm::test::ExpectFenvFlagsMatchStd(
-		[] { consume(ccm::pow(runtime_value(-0.0), runtime_value(-3.0))); }, [] { consume(std::pow(runtime_value(-0.0), runtime_value(-3.0))); }, FE_DIVBYZERO);
-
-	// pow(0, -0.5) should raise FE_DIVBYZERO
-	ccm::test::ExpectFenvFlagsMatchStd(
-		[] { consume(ccm::pow(runtime_value(0.0), runtime_value(-0.5))); }, [] { consume(std::pow(runtime_value(0.0), runtime_value(-0.5))); }, FE_DIVBYZERO);
+	check_pow_exception(0.0, -1.0, FE_DIVBYZERO);
+	check_pow_exception(0.0, -2.0, FE_DIVBYZERO);
+	check_pow_exception(-0.0, -3.0, FE_DIVBYZERO);
+	check_pow_exception(0.0, -0.5, FE_DIVBYZERO);
 }
 
 // FE_INVALID: pow(x, y) for finite x < 0 and finite non-integer y.
 
 TEST(CcmathPowerTests, PowNegBaseNonIntExpRaisesInvalid)
 {
-	CCMATH_SKIP_MSVC_FENV();
-
-	ccm::test::ExpectFenvFlagsMatchStd(
-		[] { consume(ccm::pow(runtime_value(-1.0), runtime_value(0.5))); }, [] { consume(std::pow(runtime_value(-1.0), runtime_value(0.5))); }, FE_INVALID);
-
-	ccm::test::ExpectFenvFlagsMatchStd(
-		[] { consume(ccm::pow(runtime_value(-2.0), runtime_value(1.5))); }, [] { consume(std::pow(runtime_value(-2.0), runtime_value(1.5))); }, FE_INVALID);
+	check_pow_exception(-1.0, 0.5, FE_INVALID);
+	check_pow_exception(-2.0, 1.5, FE_INVALID);
 }
 
 // Overflow: pow with large positive results should match std overflow behavior.
@@ -468,20 +590,22 @@ TEST(CcmathPowerTests, PowNegInfBaseNegativeNonIntegerExponent)
 	ccm::test::ExpectFpEq(ccm::powf(-std::numeric_limits<float>::infinity(), -0.5F), 0.0F);
 }
 
-// x^-1 must be the correctly rounded reciprocal in every rounding mode. The integer-exponent
-// kernel reciprocates an exact single-double divisor with IEEE division, which is correctly
-// rounded, rather than a Newton step that could re-round the last bit to the wrong neighbor.
-//
-// This asserts the property of ccmath's own generic kernel, so it calls pow_gen directly. The
-// public ccm::pow delegates to the platform libm under round-to-nearest, and some libm builds
-// (e.g. glibc) return a pow(x, -1) that is one ULP off the IEEE reciprocal.
+// A Newton refinement can undo the correct rounding of a single binary64 division.
 TEST(CcmathPowerTests, PowNegativeOneExponentMatchesDivision)
 {
-	for (const std::uint64_t base_bits : { 0x3f4fffffffffffffULL, 0x3fdfffffffffffffULL, 0x3fefffffffffffffULL, 0x3fffffffffffffffULL, 0x408fffffffffffffULL })
-	{
-		const double base = ccm::support::bit_cast<double>(base_bits);
-		EXPECT_EQ(ccm::support::bit_cast<std::uint64_t>(ccm::gen::pow_gen(base, -1.0)), ccm::support::bit_cast<std::uint64_t>(1.0 / base));
-	}
+	ccm::test::ForEachRoundingMode(
+		[](int)
+		{
+			for (const std::uint64_t base_bits :
+				 {0x3f4fffffffffffffULL, 0x3fdfffffffffffffULL, 0x3fefffffffffffffULL, 0x3fffffffffffffffULL, 0x408fffffffffffffULL})
+			{
+				SCOPED_TRACE(base_bits);
+				const double base	= runtime_value(ccm::_internal::support::bit_cast<double>(base_bits));
+				const auto expected = ccm::_internal::support::bit_cast<std::uint64_t>(runtime_value(1.0) / base);
+				EXPECT_EQ(ccm::_internal::support::bit_cast<std::uint64_t>(ccm::_internal::gen::pow_gen(base, -1.0)), expected);
+				EXPECT_EQ(ccm::_internal::support::bit_cast<std::uint64_t>(ccm::pow(base, runtime_value(-1.0))), expected);
+			}
+		});
 }
 
 // Constexpr evaluation: All special cases should work at compile time.
@@ -489,7 +613,7 @@ TEST(CcmathPowerTests, PowNegativeOneExponentMatchesDivision)
 TEST(CcmathPowerTests, PowSpecialCasesConstexpr)
 {
 	// pow(x, 0) = 1
-#if CCMATH_SUPPORTS_DEEP_CONSTEXPR
+#if CCMATH_TEST_CONSTEXPR_MULTIWORD_MUL
 	static_assert(ccm::pow(2.0, 0.0) == 1.0);
 	static_assert(ccm::pow(-2.0, 0.0) == 1.0);
 	static_assert(ccm::pow(0.0, 0.0) == 1.0);
@@ -511,11 +635,7 @@ TEST(CcmathPowerTests, PowSpecialCasesConstexpr)
 	static_assert(ccm::powf(2.0F, 1.0F) == 2.0F);
 	static_assert(ccm::powf(2.0F, 10.0F) == 1024.0F);
 
-#if CCMATH_SUPPORTS_DEEP_CONSTEXPR
-	static_assert(ccm::powl(2.0L, 0.0L) == 1.0L);
-	static_assert(ccm::powl(2.0L, 10.0L) == 1024.0L);
-#endif
-#if !CCMATH_SUPPORTS_DEEP_CONSTEXPR
+#if !CCMATH_TEST_CONSTEXPR_MULTIWORD_MUL
 	EXPECT_EQ(ccm::pow(2.0, 0.0), 1.0);
 	EXPECT_EQ(ccm::pow(2.0, 10.0), 1024.0);
 	EXPECT_EQ(ccm::powl(2.0L, 0.0L), 1.0L);
@@ -555,8 +675,7 @@ TEST(CcmathPowerTests, PowLargeExponents)
 TEST(CcmathPowerTests, PowIdentityExponent)
 {
 	const double values[] = {
-		-100.0, -1.0, -0.0, 0.0, 1.0, 100.0, std::numeric_limits<double>::min(), std::numeric_limits<double>::max(), std::numeric_limits<double>::denorm_min()
-	};
+		-100.0, -1.0, -0.0, 0.0, 1.0, 100.0, std::numeric_limits<double>::min(), std::numeric_limits<double>::max(), std::numeric_limits<double>::denorm_min()};
 
 	for (double x : values)
 	{
@@ -569,7 +688,7 @@ TEST(CcmathPowerTests, PowIdentityExponent)
 
 TEST(CcmathPowerTests, PowReciprocalExponent)
 {
-	const double values[] = { 0.5, 1.0, 2.0, 3.0, 10.0, 100.0, std::numeric_limits<double>::min() };
+	const double values[] = {0.5, 1.0, 2.0, 3.0, 10.0, 100.0, std::numeric_limits<double>::min()};
 
 	for (double x : values)
 	{
@@ -584,11 +703,11 @@ TEST(CcmathPowerTests, PowDoubleUnderflowResidualPathMatrixRegression)
 {
 	for (const auto & test_case : ccm::test::worst_case::kPowDoubleUnderflowResidual)
 	{
-		const double base = ccm::support::bit_cast<double>(test_case.base_bits);
-		const double expv = ccm::support::bit_cast<double>(test_case.exponent_bits);
+		const double base = ccm::_internal::support::bit_cast<double>(test_case.base_bits);
+		const double expv = ccm::_internal::support::bit_cast<double>(test_case.exponent_bits);
 		SCOPED_TRACE(test_case.provenance);
-		ccm::test::ExpectFpEq(ccm::gen::pow_gen(runtime_value(base), runtime_value(expv)), 0.0);
-		ccm::test::ExpectSameFloatingAsStd(ccm::pow(runtime_value(base), runtime_value(expv)), std::pow(base, expv));
+		ccm::test::ExpectFpEq(ccm::_internal::gen::pow_gen(runtime_value(base), runtime_value(expv)), 0.0);
+		ccm::test::ExpectFpEq(ccm::pow(runtime_value(base), runtime_value(expv)), 0.0);
 	}
 }
 
@@ -597,44 +716,46 @@ TEST(CcmathPowerTests, PowDoubleUnderflowScalePathBoundary)
 	const double min_sub = std::numeric_limits<double>::denorm_min();
 
 	// Scale-underflow path with hi unclamped: smallest positive subnormal must survive.
-	ccm::test::ExpectFpEq(ccm::gen::pow_gen(runtime_value(2.0), runtime_value(-1074.0)), min_sub);
+	ccm::test::ExpectFpEq(ccm::_internal::gen::pow_gen(runtime_value(2.0), runtime_value(-1074.0)), min_sub);
 	ccm::test::ExpectSameFloatingAsStd(ccm::pow(2.0, -1074.0), std::pow(2.0, -1074.0));
 
 	// Adjacent subnormals above min subnormal (scale path, lo not cleared).
-	ccm::test::ExpectSameFloatingAsStd(ccm::gen::pow_gen(2.0, -1073.0), std::pow(2.0, -1073.0));
-	ccm::test::ExpectSameFloatingAsStd(ccm::gen::pow_gen(2.0, -1072.0), std::pow(2.0, -1072.0));
+	ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(2.0, -1073.0), std::pow(2.0, -1073.0));
+	ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(2.0, -1072.0), std::pow(2.0, -1072.0));
 
 	// Below min subnormal after scaling: flush to +0.
-	ccm::test::ExpectFpEq(ccm::gen::pow_gen(runtime_value(2.0), runtime_value(-1075.0)), 0.0);
-	ccm::test::ExpectFpEq(ccm::gen::pow_gen(runtime_value(2.0), runtime_value(-1076.0)), 0.0);
-	ccm::test::ExpectFpEq(ccm::gen::pow_gen(runtime_value(2.0), runtime_value(-1077.0)), 0.0);
+	ccm::test::ExpectFpEq(ccm::_internal::gen::pow_gen(runtime_value(2.0), runtime_value(-1075.0)), 0.0);
+	ccm::test::ExpectFpEq(ccm::_internal::gen::pow_gen(runtime_value(2.0), runtime_value(-1076.0)), 0.0);
+	ccm::test::ExpectFpEq(ccm::_internal::gen::pow_gen(runtime_value(2.0), runtime_value(-1077.0)), 0.0);
 	ccm::test::ExpectSameFloatingAsStd(ccm::pow(2.0, -1075.0), std::pow(2.0, -1075.0));
 
 	// Exponent neighbors around the min-subnormal threshold.
-	ccm::test::ExpectSameFloatingAsStd(ccm::gen::pow_gen(2.0, std::nextafter(-1074.0, 0.0)), std::pow(2.0, std::nextafter(-1074.0, 0.0)));
-	ccm::test::ExpectSameFloatingAsStd(ccm::gen::pow_gen(2.0, std::nextafter(-1074.0, -2000.0)), std::pow(2.0, std::nextafter(-1074.0, -2000.0)));
+	ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(2.0, std::nextafter(-1074.0, 0.0)), std::pow(2.0, std::nextafter(-1074.0, 0.0)));
+	ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(2.0, std::nextafter(-1074.0, -2000.0)), std::pow(2.0, std::nextafter(-1074.0, -2000.0)));
 
 	// Base perturbation at the threshold (log2 table path still active).
-	ccm::test::ExpectSameFloatingAsStd(ccm::gen::pow_gen(std::nextafter(2.0, 1.0), -1074.0), std::pow(std::nextafter(2.0, 1.0), -1074.0));
-	ccm::test::ExpectSameFloatingAsStd(ccm::gen::pow_gen(std::nextafter(2.0, 3.0), -1074.0), std::pow(std::nextafter(2.0, 3.0), -1074.0));
+	ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(std::nextafter(2.0, 1.0), -1074.0), std::pow(std::nextafter(2.0, 1.0), -1074.0));
+	ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(std::nextafter(2.0, 3.0), -1074.0), std::pow(std::nextafter(2.0, 3.0), -1074.0));
 
 	// Normal to subnormal transition (no scale split on these exponents).
-	ccm::test::ExpectSameFloatingAsStd(ccm::gen::pow_gen(2.0, -1023.0), std::pow(2.0, -1023.0));
-	ccm::test::ExpectSameFloatingAsStd(ccm::gen::pow_gen(2.0, -1022.0), std::pow(2.0, -1022.0));
+	ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(2.0, -1023.0), std::pow(2.0, -1023.0));
+	ccm::test::ExpectSameFloatingAsStd(ccm::_internal::gen::pow_gen(2.0, -1022.0), std::pow(2.0, -1022.0));
 }
 
 TEST(CcmathPowerTests, PowRoundingModeConformance)
 {
-	ccm::test::ForEachRoundingModeOrSkip([](int mode) {
-		SCOPED_TRACE(ccm::test::RoundingModeName(mode));
+	ccm::test::ForEachRoundingModeOrSkip(
+		[](int mode)
+		{
+			SCOPED_TRACE(ccm::test::RoundingModeName(mode));
 
-		// Special cases must hold regardless of rounding mode
-		ccm::test::ExpectSameFloatingAsStd(ccm::pow(runtime_value(1.0), runtime_value(42.0)), std::pow(1.0, 42.0));
-		ccm::test::ExpectSameFloatingAsStd(ccm::pow(runtime_value(2.0), runtime_value(0.0)), std::pow(2.0, 0.0));
-		ccm::test::ExpectSameFloatingAsStd(ccm::pow(runtime_value(0.0), runtime_value(3.0)), std::pow(0.0, 3.0));
+			// Special cases must hold regardless of rounding mode
+			ccm::test::ExpectSameFloatingAsStd(ccm::pow(runtime_value(1.0), runtime_value(42.0)), std::pow(1.0, 42.0));
+			ccm::test::ExpectSameFloatingAsStd(ccm::pow(runtime_value(2.0), runtime_value(0.0)), std::pow(2.0, 0.0));
+			ccm::test::ExpectSameFloatingAsStd(ccm::pow(runtime_value(0.0), runtime_value(3.0)), std::pow(0.0, 3.0));
 
-		// Representative numeric cases
-		ccm::test::ExpectSameFloatingAsStd(ccm::pow(runtime_value(2.0), runtime_value(10.0)), std::pow(2.0, 10.0));
-		ccm::test::ExpectSameFloatingAsStd(ccm::pow(runtime_value(3.0), runtime_value(7.0)), std::pow(3.0, 7.0));
-	});
+			// Representative numeric cases
+			ccm::test::ExpectSameFloatingAsStd(ccm::pow(runtime_value(2.0), runtime_value(10.0)), std::pow(2.0, 10.0));
+			ccm::test::ExpectSameFloatingAsStd(ccm::pow(runtime_value(3.0), runtime_value(7.0)), std::pow(3.0, 7.0));
+		});
 }

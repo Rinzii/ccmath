@@ -1,0 +1,34 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::ext::repeat(T value, T length)
+ * \par Periodic remainder
+ * For a positive period \f$L\f$, the exact remainder satisfies
+ * \f[ 0\leq x-L\lfloor x/L\rfloor < L. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::ext::repeat(T value, T length)
+ * \anchor ccm_ext_repeat_details
+ * \par Negative inputs and zero period
+ * With a positive period, negative values wrap around the lower boundary. For example, wrapping -1 with a period of four gives three. In comparison, ccm::fmod truncates the quotient toward zero and gives -1.
+ *
+ * A zero period gives zero before division. For a nonzero period, rounding can put a value very close to the upper boundary at the boundary itself.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/repeat.hpp>
+ *
+ * static_assert(ccm::ext::repeat(-1.0, 4.0) == 3.0);
+ * static_assert(ccm::ext::repeat(8.0, 4.0) == 0.0);
+ * static_assert(ccm::ext::repeat(3.0, 0.0) == 0.0);
+ * static_assert(ccm::ext::unsafe::repeat(5.5, 4.0) == 1.5);
+ * \endcode
+ * \see ccm::ext::ping_pong, ccm::ext::unsafe::repeat, [std::fmod on cppreference](https://cppreference.com/cpp/numeric/math/fmod).
+ */
+
+/**
+ * \fn T ccm::ext::unsafe::repeat(T value, T length)
+ * Use a nonzero period. A zero period leads to a division by zero and can give NaN on IEEE systems.
+ * \see \ref ccm_ext_repeat_details "Negative inputs and zero period".
+ */

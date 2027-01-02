@@ -8,14 +8,14 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+#include "ccmath/__internal/support/fp/fp_bits.hpp"
 #include "ccmath/ccmath.hpp"
-#include "ccmath/internal/math/generic/func/power/pow_gen.hpp"
-#include "ccmath/internal/support/bits.hpp"
+#include "ccmath/math/power/__pow/kernel.hpp"
 
 #include <gtest/gtest.h>
 
 #include <array>
-#include <cstdint>
+#include <limits>
 
 // These checks only carry meaning in a deterministic build (CCMATH_ENABLE_DETERMINISTIC=ON).
 // In a default build the body compiles to a trivial pass so the file stays in the normal suite.
@@ -23,18 +23,17 @@
 
 namespace
 {
-	template <typename T> bool same_bits(T a, T b) noexcept
+	template <typename T>
+	bool same_bits(T a, T b) noexcept
 	{
-		using U = std::conditional_t<sizeof(T) == 4, std::uint32_t, std::uint64_t>;
-		return ccm::support::bit_cast<U>(a) == ccm::support::bit_cast<U>(b);
+		using FPBits = ccm::_internal::support::fp::FPBits<T>;
+		return FPBits{a} == FPBits{b};
 	}
 
-	constexpr std::array<double, 6> kBases	   = { 2.0, 0.5, 1.25, 3.0, 10.0, 0.1 };
-	constexpr std::array<double, 6> kExponents = { 3.0, -2.0, 0.5, 7.25, -0.75, 100.0 };
+	constexpr std::array<double, 6> kBases	   = {2.0, 0.5, 1.25, 3.0, 10.0, 0.1};
+	constexpr std::array<double, 6> kExponents = {3.0, -2.0, 0.5, 7.25, -0.75, 100.0};
 } // namespace
 
-// Deterministic mode must route the public runtime entry point through the generic kernel rather
-// than system libm. That makes ccm::pow bit-identical to gen::pow_gen on every host.
 TEST(PowDeterministic, DoubleRuntimeMatchesGenericKernel)
 {
 	for (double base : kBases)
@@ -42,7 +41,7 @@ TEST(PowDeterministic, DoubleRuntimeMatchesGenericKernel)
 		for (double exp : kExponents)
 		{
 			const double via_public	 = ccm::pow(base, exp);
-			const double via_generic = ccm::gen::pow_gen(base, exp);
+			const double via_generic = ccm::_internal::gen::pow_gen(base, exp);
 			EXPECT_TRUE(same_bits(via_public, via_generic)) << "base=" << base << " exp=" << exp;
 		}
 	}
@@ -57,16 +56,19 @@ TEST(PowDeterministic, FloatRuntimeMatchesGenericKernel)
 			const auto b			= static_cast<float>(base);
 			const auto e			= static_cast<float>(exp);
 			const float via_public	= ccm::pow(b, e);
-			const float via_generic = ccm::gen::pow_gen(b, e);
+			const float via_generic = ccm::_internal::gen::pow_gen(b, e);
 			EXPECT_TRUE(same_bits(via_public, via_generic)) << "base=" << b << " exp=" << e;
 		}
 	}
 }
 
-// Long double has no cross-hardware-portable format, so deterministic mode evaluates it in double
-// precision: powl(x, y) must equal (long double)pow((double)x, (double)y).
-TEST(PowDeterministic, LongDoubleDelegatesToDouble)
+TEST(PowDeterministic, LongDoubleMatchesNativeKernel)
 {
+	constexpr long double adjacent = 1.0L + std::numeric_limits<long double>::epsilon();
+	static_assert(ccm::powl(adjacent, 1.0L) == adjacent);
+	volatile long double base_value = adjacent;
+	EXPECT_EQ(ccm::powl(base_value, 1.0L), adjacent);
+
 	for (double base : kBases)
 	{
 		for (double exp : kExponents)
@@ -74,14 +76,12 @@ TEST(PowDeterministic, LongDoubleDelegatesToDouble)
 			const auto b		   = static_cast<long double>(base);
 			const auto e		   = static_cast<long double>(exp);
 			const long double got  = ccm::pow(b, e);
-			const long double want = static_cast<long double>(ccm::pow(static_cast<double>(b), static_cast<double>(e)));
+			const long double want = ccm::_internal::gen::pow_gen(b, e);
 			EXPECT_TRUE(same_bits(got, want)) << "base=" << base << " exp=" << exp;
 		}
 	}
 }
 
-// Compile-time evaluation also routes through the generic kernel, so a constexpr result is
-// available (the point of a deterministic, libm-free build).
 TEST(PowDeterministic, CompileTimeUsesGenericKernel)
 {
 	constexpr double ct = ccm::pow(2.0, 10.0);

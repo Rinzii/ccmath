@@ -1,0 +1,33 @@
+[project]
+name = "ccmath-packaging"
+version = "0.1.0"
+requires-python = ">=3.9"
+dependencies = [
+    "jinja2>=3.1.6",
+    "backports-tarfile>=1.2.0; python_version < '3.12'",
+]
+
+[project.scripts]
+ccmath = "ccmath_packaging.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+extend-select = ["B", "I", "UP"]
+
+[tool.ty.src]
+include = ["*.py", "ccmath_packaging"]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.7",
+    "ty>=1.4.0",
+]

@@ -1,0 +1,64 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::rint(T num)
+ * \par Halfway cases
+ * In round-to-nearest mode, the even neighbor wins a tie. For integer \f$k\f$,
+ * \f[ \operatorname{rint}(2k + \tfrac{1}{2}) = 2k,\qquad \operatorname{rint}(2k + \tfrac{3}{2}) = 2k + 2. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::rint(T num)
+ * \anchor ccm_rint_rounding_modes
+ * \par Rounding modes
+ * Rounding toward negative infinity gives the same value as ccm::floor. Rounding toward positive infinity gives the same value as ccm::ceil. Rounding toward zero gives the same value as ccm::trunc.
+ *
+ * | Mode | -2.5 | +2.5 |
+ * |------|------|------|
+ * | FE_TONEAREST | -2 | 2 |
+ * | FE_DOWNWARD | -3 | 2 |
+ * | FE_UPWARD | -2 | 3 |
+ * | FE_TOWARDZERO | -2 | 2 |
+ *
+ * \par Special values
+ * Signed zeros and infinities retain their signs and values. A quiet NaN gives NaN.
+ *
+ * \par Error handling
+ * At runtime, rounding a nonintegral value can raise FE_INEXACT. The generic implementation does not explicitly raise this flag. Use ccm::nearbyint to avoid raising it. Constant evaluation uses \c CCM_CONSTEXPR_ROUNDING_MODE, which defaults to nearest with ties to even. Without host rounding mode support, the generic runtime implementation also uses nearest with ties to even.
+ *
+ * \par Example
+ * This example uses the default constant evaluation mode and a host with floating-point exception support.
+ * \code{.cpp}
+ * #include <ccmath/math/nearest/rint.hpp>
+ * #include <cfenv>
+ * #include <iostream>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::rint(-2.5) == -2.0);
+ *
+ *     volatile double value = -2.5;
+ *     std::feclearexcept(FE_INEXACT);
+ *     const double rounded = ccm::rint(value);
+ *     const bool inexact = std::fetestexcept(FE_INEXACT) != 0;
+ *     std::cout << rounded << ' ' << std::boolalpha << inexact << '\n';
+ * }
+ * \endcode
+ * \see ccm::nearbyint, ccm::round, [std::rint on cppreference](https://cppreference.com/cpp/numeric/math/rint).
+ */
+
+/**
+ * \fn double ccm::rint(Integer num)
+ * An integer input needs no rounding. The conversion to double can still lose precision for a large integer.
+ * \see \ref ccm_rint_rounding_modes "Rounding modes and exceptions".
+ */
+
+/**
+ * \fn float ccm::rintf(float num)
+ * \see \ref ccm_rint_rounding_modes "Rounding modes and exceptions".
+ */
+
+/**
+ * \fn long double ccm::rintl(long double num)
+ * \see \ref ccm_rint_rounding_modes "Rounding modes and exceptions".
+ */

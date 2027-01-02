@@ -1,0 +1,23 @@
+/**
+ * \fn T ccm::ext::rcp(T x)
+ * \anchor ccm_ext_rcp_details
+ * \par Special values and errors
+ * The division uses the argument type. On IEEE systems the sign of the reciprocal follows the sign of the divisor.
+ *
+ * | Divisor | Reciprocal |
+ * |---------|------------|
+ * | Signed zero | Signed infinity |
+ * | Signed infinity | Signed zero |
+ * | Quiet NaN | NaN |
+ *
+ * At runtime, division by zero can raise FE_DIVBYZERO. A very small finite divisor can cause overflow and a very large one can give a subnormal result. Division by zero is not a C++17 constant expression.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/rcp.hpp>
+ *
+ * static_assert(ccm::ext::rcp(4.0) == 0.25);
+ * static_assert(ccm::ext::rcp(-0.125f) == -8.0f);
+ * \endcode
+ * \see ccm::ext::sign, [Floating-point division on cppreference](https://cppreference.com/cpp/language/operator_arithmetic#Multiplicative_operators).
+ */

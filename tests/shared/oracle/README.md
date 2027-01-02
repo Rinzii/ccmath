@@ -1,53 +1,87 @@
-# Oracle campaign registry
+# Oracle campaigns
 
-OracleCampaignRegistry.cmake lists MPFR and CORE-MATH executables and ctests. tests/rigorous/CMakeLists.txt calls ccmath_apply_oracle_registries from cmake/helpers/CcmOracleHelpers.cmake.
+Our [rigorous tests](../../rigorous/README.md) compare CCMath with independent implementations of the same function.
+The [test configuration](../../cmake/OracleCampaignRegistry.cmake) lists the comparisons we run.
+By default, CTest writes the logs to rigorous/oracle_logs under the test build directory.
 
-## New executable
+## Measuring ULP error
 
-Add a thin main (or a runner under tests/shared/oracle/runners/), then in the registry:
+If you'd like to check a single function, you can also run the [MPFR tests](mpfr_unary.cpp) directly.
+For example, let's check the double overload of exp in round-to-nearest mode.
 
-1. Append the ID to CCMATH_ORACLE_MPFR_EXECUTABLE_IDS or CCMATH_ORACLE_COREMATH_EXECUTABLE_IDS.
-2. Set CCMATH_ORACLE_<BACKEND>_<id>_TARGET, _SOURCE, _CTESTS.
-3. For each ctest ID set NAME, TARGET, TIMEOUT, LABELS, ARGS. Optional REQUIRES, LOG_OUTPUT, JSON_OUTPUT.
+You'll need Ninja and the [dependencies for the MPFR tests](../../rigorous/README.md).
+Run these commands from the repository root.
 
-Pow uses runners/mpfr_pow_runner.hpp and runners/coremath_pow_runner.hpp.
+```sh
+cmake -S tests -B out/oracle -G Ninja -DCMAKE_BUILD_TYPE=Release -DCCMATH_BUILD_RIGOROUS_TESTS=ON -DCCMATH_ENABLE_MPFR_TESTS=ON
+cmake --build out/oracle --target ccmath-rigorous-mpfr-unary
+out/oracle/rigorous/ccmath-rigorous-mpfr-unary --function=exp --type=double --rounding-modes=nearest --count=20000
+```
 
-## Unary elementary functions
+By default, this tests the generic kernel (`--impl=gen`).
+To check the public function at runtime, use `--impl=public`. You can also test your system's math library with `--impl=libm`.
 
-mpfr_unary.cpp is one executable that measures every unary elementary function against a
-correctly-rounded MPFR reference, selected with --function and --type. mpfr_unary_common.hpp holds
-the shared run_campaign, which samples binary64 over a per-function domain and can sweep binary32
-exhaustively with --exhaustive. Adding a function is one case in the dispatch in mpfr_unary.cpp.
-tools/measure_ulp.sh drives the full sweep and tools/ulp_status.py folds the summaries into
-docs/ULP_STATUS.md.
+## Checking complete public functions
 
-Every run prints a ulp_histogram line bucketing the finite scored cases by ULP distance (0, 1, 2, 3,
-4, then 5 and beyond), so the summary shows how close to correctly rounded a function is, not only its
-worst case. The same buckets are written to the summary JSON.
+Build the [public MPFR comparison](mpfr_public.cpp), the [tangent boundary tests](mpfr_tangent.cpp), and the
+[exact remainder tests](mpfr_reductions.cpp) in the same directory.
 
---impl picks which implementation is measured: gen for the generic kernel (the default and the thing
-ccmath owns), public for the ccm:: public path, or libm for the system math library. The public path
-lowers to libm under FE_TONEAREST on clang and gcc, so it matches libm in round-to-nearest and shows
-its own behaviour in the directed modes. The choice is recorded in the output line and the summary
-JSON, so gen and libm numbers are never confused.
+```sh
+cmake --build out/oracle --target ccmath-rigorous-mpfr-public ccmath-rigorous-mpfr-reductions ccmath-rigorous-mpfr-tangent
+out/oracle/rigorous/ccmath-rigorous-mpfr-public 2048
+out/oracle/rigorous/ccmath-rigorous-mpfr-public 65536 pow
+out/oracle/rigorous/ccmath-rigorous-mpfr-public 4096 gamma-bins
+out/oracle/rigorous/ccmath-rigorous-mpfr-reductions
+out/oracle/rigorous/ccmath-rigorous-mpfr-tangent
+```
 
-To aim a deep check at one region, clip any argument and the corpus switches to a confined region
-sample. The bounds are --lo and --hi for a value range, or --scale=log with --min-exp and --max-exp
-to sample evenly across binades. An unsuffixed flag applies to every argument and a suffix picks one
-argument, so for pow --lo0 and --hi0 clip the base while --min-exp1 and --max-exp1 clip the exponent.
-Add --confine to drop the structured edges and sample the region only, and --progress for a live
-percent, throughput, and ETA line on stderr during long runs. A sampled sweep drops exact-bit repeat
-inputs by default, so no value is measured twice and the average is not double counted. Pass
---allow-duplicates to keep them, which skips the dedup sort on a very large sample over a vast space
-such as pow, where repeats are statistically absent anyway.
+The first argument is the number of random inputs. You can also specify a function.
+For example, use scale for ldexp, scalbn, and scalbln or hypot3 for the three-argument overload of hypot.
+The gamma-bins test takes a sample count per interval for tgamma and lgamma on [0.5, 8).
 
-Exhaustive binary32 can cover a sub-range instead of all 2^32 patterns. A finite --lo and --hi with
---exhaustive sweeps every float in that range, and --exhaustive-range=START:END sweeps an explicit
-inclusive interval of bit patterns (decimal or 0x hex). This makes a full sweep of a single binade,
-such as every float in [1, 2], a sub-second check.
+The public tests also check boundary cases in all four rounding modes.
+For the [polynomial bounds](../../proofs/README.md#other-polynomial-approximations), see the separate coefficient checks.
 
-## Configure
+## Choosing the inputs
 
-MPFR: CCMATH_ENABLE_MPFR_TESTS=ON. CORE-MATH: CCMATH_ENABLE_COREMATH_TESTS=ON.
+Each function has a default range for float and double. Use `--lo` and `--hi` to set your own range.
+If you'd like to sample across powers of two, use `--scale=log` with `--min-exp` and `--max-exp`.
 
-Logs usually go under tests/rigorous/oracle_logs/.
+By default, these options apply to every argument. To set a range for one argument, append its index, starting at 0.
+For example, with pow, `--lo0` sets the lower bound for the base and `--lo1` sets it for the exponent.
+
+Use `--confine` to skip the usual edge cases or `--allow-duplicates` to keep repeated inputs.
+For longer runs, `--progress` shows the estimated time remaining.
+
+For unary functions, use `--type=float` with `--exhaustive` to check every binary32 input in the selected range.
+You can also specify a range of bit patterns with --exhaustive-range. For example, `--exhaustive-range=0x00000000:0xffffffff` checks every binary32 bit pattern.
+
+## Directed rounding and vector tests
+
+These tests compare against MPFR in all four rounding modes.
+
+| Target suffix after <code>ccmath-rigorous-mpfr-</code> | Coverage |
+| --- | --- |
+| [asin](mpfr_asin.cpp) | Inverse sine and cosine at dyadic centers, both sides of rounded index boundaries, endpoints, random inputs and the normal to subnormal transition |
+| [atan](mpfr_atan.cpp) | Every table center and boundary, inversions, quadrants, signed zeros, underflow and extreme ratios |
+| [small-correction](mpfr_small_correction.cpp) | Both correction directions, all normal exponent bins, subnormal transitions, overflow, flags and errno |
+| [small-powers](mpfr_small_powers.cpp) | Integer and fractional powers and the boundaries of the logarithm and exponential tables |
+| [user-loops](mpfr_user_loops.cpp) | Ordinary square root and truncating remainder loops, including discarded results, NaN payloads and domain reporting |
+| [packed-sqrt](mpfr_packed_sqrt.cpp) | Separate and in-place outputs, alignment offsets, special values in every lane, tails, preserved sticky flags and errno |
+| [packed-remainders](mpfr_packed_remainders.cpp) | Exact fmod, remainder and remquo values, quotient parity and signs, input aliasing, exceptional lanes, transitions between kernels and all exponent gaps |
+
+## Reading the results
+
+For each input, we compare your result with MPFR and an [independent reference](references.cpp).
+If the references agree, we [use that value](majority.hpp) as the expected result.
+If they disagree, we use the value that matches your result. If neither matches, we count a failure.
+
+The histogram shows how far each finite, nonzero result is from the expected value in ULP.
+We check zeros, infinities, and NaNs separately. Be sure to check hard_failures as well as max_ulp.
+
+You can save the summary with `--log-output=summary.json`.
+If you'd like to update the [ULP tables](../../../docs/ULP_STATUS.md#updating-the-tables), use the measurement script to generate the summaries for each function.
+
+## Thread safety
+
+If MPFR uses process-wide state, the driver limits each process to one worker. You can still run separate tests in parallel.

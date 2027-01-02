@@ -1,0 +1,18 @@
+prec = 280!;
+display = hexadecimal!;
+lc = log(2)/log(10);
+for q in [|log(2), lc, pi/2, pi/4, sqrt(2), 1/log(2), 1/log(10), log(2*pi)/2|] do {
+    h = round(q,40,RZ);
+    print("CONST",round(q,113,RN), h,round(q-h,113,RN));
+};
+for p in [|64,113|] do {
+    if p==64 then { n=17; } else { n=30; };
+    s = asin(sqrt(x))/sqrt(x);
+    a = atan(sqrt(x))/sqrt(x);
+    ps = remez((s-1)/x,n-1,[2^(-34);1/4]);
+    pa = remez((a-1)/x,n-1,[2^(-34);0.171573]);
+    for j from 0 to n-1 do print("INV",round(coeff(ps,j),p,RN),round(coeff(pa,j),p,RN));
+    print("asin approx",dirtyinfnorm(s-1-x*ps,[2^(-40);1/4]));
+    print("atan approx",dirtyinfnorm(a-1-x*pa,[2^(-40);0.171573]));
+};
+quit;

@@ -1,0 +1,150 @@
+add_library(ccm_bench_libms INTERFACE)
+add_library(ccmath::bench_libms ALIAS ccm_bench_libms)
+set(references "{\"BOOST\":{\"mode\":\"unavailable\"}}")
+if (NOT CCM_BENCHMARK_COMPARISONS)
+    return()
+endif ()
+target_compile_definitions(ccm_bench_libms INTERFACE CCM_BENCHMARK_COMPARISONS=1)
+target_link_libraries(ccm_bench_libms INTERFACE ${CMAKE_DL_LIBS})
+
+include("${CMAKE_CURRENT_LIST_DIR}/../../tests/cmake/ArchiveOptions.cmake")
+include(${CMAKE_CURRENT_LIST_DIR}/BenchmarkReferences.cmake)
+
+if (CMAKE_CROSSCOMPILING OR NOT CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin)$"
+    OR NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|aarch64|arm64)$")
+    message(STATUS "External math library builds are unavailable on this target")
+    return()
+endif ()
+
+include(ExternalProject)
+include(${CMAKE_CURRENT_LIST_DIR}/BenchmarkStageLibm.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/BenchmarkLLVMLibc.cmake)
+if (TARGET ccm_bench_llvm_libm)
+    target_link_libraries(ccm_bench_libms INTERFACE ccm_bench_llvm_libm)
+endif ()
+
+function(ccm_bench_archive provider)
+    ccmath_archive_options("${provider}" options)
+    string(TOUPPER "${provider}" upper)
+    set(CCMATH_BENCH_${upper}_REVISION "${options_VERSION}" CACHE INTERNAL "Benchmark library source revision")
+    set(CCMATH_BENCH_${upper}_ARCHIVE_SHA256 "${options_SHA256}" CACHE INTERNAL "Benchmark library source archive digest")
+    set(archive_options "${options}" PARENT_SCOPE)
+endfunction()
+
+function(ccm_bench_add_libm provider source_epoch upstream_target library notices)
+    ccm_bench_archive("${provider}")
+    string(TOUPPER "${provider}" upper)
+    set(prefix "${CMAKE_CURRENT_BINARY_DIR}/libms/${provider}")
+    set(directory "${prefix}/lib")
+    set(path "${directory}/${CMAKE_SHARED_LIBRARY_PREFIX}${library}${CMAKE_SHARED_LIBRARY_SUFFIX}")
+    list(TRANSFORM notices PREPEND "<SOURCE_DIR>/")
+    set(options -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON
+        "-DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}" "-DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}"
+        "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${directory}" "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY_RELEASE=${directory}"
+        -DCMAKE_EXPORT_COMPILE_COMMANDS=ON)
+    if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        list(APPEND options "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-Bsymbolic-functions")
+    elseif (APPLE)
+        list(APPEND options "-DCMAKE_OSX_SYSROOT=${CMAKE_OSX_SYSROOT}"
+            "-DCMAKE_OSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}")
+    endif ()
+    ExternalProject_Add(ccm_bench_${provider}
+        PREFIX "${prefix}"
+        ${archive_options}
+        CONFIGURE_COMMAND "${CMAKE_COMMAND}" -E env "SOURCE_DATE_EPOCH=${source_epoch}"
+            "${CMAKE_COMMAND}" -S <SOURCE_DIR> -B <BINARY_DIR> -G "${CMAKE_GENERATOR}"
+            "-DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}" ${options} ${ARGN}
+        BUILD_COMMAND "${CMAKE_COMMAND}" -E env "SOURCE_DATE_EPOCH=${source_epoch}"
+            "${CMAKE_COMMAND}" --build <BINARY_DIR> --config Release --parallel --target "${upstream_target}"
+        BUILD_BYPRODUCTS "${path}"
+        INSTALL_COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${notices} "${directory}/"
+        EXCLUDE_FROM_ALL TRUE)
+    add_dependencies(ccm_bench_libms ccm_bench_${provider})
+    target_compile_definitions(ccm_bench_libms INTERFACE "CCM_BENCH_${upper}_PATH=\"${path}\"")
+endfunction()
+
+enable_language(C)
+set(CCMATH_BENCH_LIBM_C_COMPILER "${CMAKE_C_COMPILER}" CACHE INTERNAL "Benchmark library C compiler")
+set(CCMATH_BENCH_LIBM_C_COMPILER_VERSION "${CMAKE_C_COMPILER_ID} ${CMAKE_C_COMPILER_VERSION}" CACHE INTERNAL "Benchmark library C compiler version")
+ccm_bench_add_libm(openlibm 1788337120 openlibm openlibm "LICENSE.md")
+
+if (CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$" AND NOT CMAKE_OSX_ARCHITECTURES MATCHES "x86_64")
+    ccm_bench_archive(arm_libm)
+    set(arm_prefix "${CMAKE_CURRENT_BINARY_DIR}/libms/arm_libm")
+    set(arm_library "${arm_prefix}/lib/libccm_bench_arm_libm${CMAKE_SHARED_LIBRARY_SUFFIX}")
+    ExternalProject_Add(ccm_bench_arm_libm
+        PREFIX "${arm_prefix}"
+        ${archive_options}
+        BUILD_IN_SOURCE TRUE
+        CONFIGURE_COMMAND ""
+        BUILD_COMMAND "${CMAKE_COMMAND}" "-Dcompiler=${CMAKE_C_COMPILER}" "-Dlibrary=${arm_library}"
+            -P "${CMAKE_CURRENT_LIST_DIR}/BuildArmMath.cmake"
+        BUILD_BYPRODUCTS "${arm_library}" "${arm_prefix}/lib/LICENSE"
+        INSTALL_COMMAND ""
+        EXCLUDE_FROM_ALL TRUE)
+    ExternalProject_Add_StepDependencies(ccm_bench_arm_libm build "${CMAKE_CURRENT_LIST_DIR}/BuildArmMath.cmake")
+    add_dependencies(ccm_bench_libms ccm_bench_arm_libm)
+    target_compile_definitions(ccm_bench_libms INTERFACE "CCM_BENCH_ARM_LIBM_PATH=\"${arm_library}\"")
+endif ()
+
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(CCM_BENCH_CORE_MATH "" CACHE FILEPATH "CORE-MATH benchmark shared library override")
+endif ()
+
+if (CCM_BENCH_CORE_MATH AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    ccm_bench_stage_libm(ccm_bench_libms core_math libccm_bench_core_math.so "${CCM_BENCH_CORE_MATH}")
+else ()
+    include(${CMAKE_CURRENT_LIST_DIR}/BenchmarkCoreMath.cmake)
+    add_dependencies(ccm_bench_libms ccm_bench_core_math)
+    target_compile_definitions(ccm_bench_libms INTERFACE "CCM_BENCH_CORE_MATH_PATH=\"${CCM_BENCH_CORE_MATH_BUILT_PATH}\"")
+endif ()
+
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    if (CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+        set(musl_arch aarch64)
+    else ()
+        set(musl_arch x86_64)
+    endif ()
+
+    find_program(CCM_BENCH_MAKE NAMES gmake make REQUIRED)
+    ccm_bench_archive(musl)
+    set(musl_prefix "${CMAKE_CURRENT_BINARY_DIR}/libms/musl")
+    set(musl_library "${musl_prefix}/lib/libccm_bench_musl.so")
+    ExternalProject_Add(ccm_bench_musl
+        PREFIX "${musl_prefix}"
+        ${archive_options}
+        BUILD_IN_SOURCE TRUE
+        CONFIGURE_COMMAND ""
+        BUILD_COMMAND "${CMAKE_COMMAND}" "-Dmake=${CCM_BENCH_MAKE}" "-Dcompiler=${CMAKE_C_COMPILER}"
+            "-Darch=${musl_arch}" "-Dlibrary=${musl_library}" -P "${CMAKE_CURRENT_LIST_DIR}/BuildMuslMath.cmake"
+        BUILD_BYPRODUCTS "${musl_library}" "${musl_prefix}/lib/COPYRIGHT"
+        INSTALL_COMMAND ""
+        EXCLUDE_FROM_ALL TRUE)
+    ExternalProject_Add_StepDependencies(ccm_bench_musl build "${CMAKE_CURRENT_LIST_DIR}/BuildMuslMath.cmake")
+    add_dependencies(ccm_bench_libms ccm_bench_musl)
+    target_compile_definitions(ccm_bench_libms INTERFACE "CCM_BENCH_MUSL_PATH=\"${musl_library}\"")
+endif ()
+
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
+    set(CCM_BENCH_INTEL_LIBM "" CACHE FILEPATH "Intel compiler runtime libimf.so, with libintlc.so.5 alongside it")
+    if (CCM_BENCH_INTEL_LIBM)
+        get_filename_component(intel_directory "${CCM_BENCH_INTEL_LIBM}" DIRECTORY)
+        ccm_bench_stage_libm(ccm_bench_libms intel_libm libimf.so "${CCM_BENCH_INTEL_LIBM}" "${intel_directory}/libintlc.so.5")
+        target_compile_definitions(ccm_bench_libms INTERFACE
+            "CCM_BENCH_INTEL_RUNTIME_PATH=\"${CMAKE_CURRENT_BINARY_DIR}/libms/intel_libm/lib/libintlc.so.5\"")
+    endif ()
+
+    include(CheckCXXSourceCompiles)
+    check_cxx_source_compiles("#include <features.h>
+        #ifndef __GLIBC__
+        #error AOCL-LibM requires glibc
+        #endif
+        int main() { return !(__builtin_cpu_supports(\"avx2\") && __builtin_cpu_supports(\"fma\")); }"
+        CCM_BENCH_CAN_BUILD_AOCL)
+    if (CCM_BENCH_CAN_BUILD_AOCL)
+        ccm_bench_add_libm(aocl 1794372075 libm_shared alm "LICENSE;NOTICES" -DALM_STATIC_DISPATCH=AVX2 -DLIBM_ENABLE_AVX512=OFF -DCMAKE_C_STANDARD_LIBRARIES=-lm)
+        return()
+    endif ()
+endif ()
+
+message(STATUS "AOCL-LibM benchmarks require a native glibc x86-64 target with AVX2 and FMA")

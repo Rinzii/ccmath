@@ -1,0 +1,33 @@
+/**
+ * \fn bool ccm::isinf(T num)
+ * \tparam T Floating-point type of the argument.
+ * \param num Value to classify.
+ * \return true for either infinity, false for every finite value and NaN.
+ *
+ * \anchor ccm_isinf_special_values
+ * \par Special values
+ * Positive and negative infinity both give true. To distinguish the two, check ccm::signbit on the same value.
+ * A NaN gives false even though ccm::isfinite also returns false.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/compare/isinf.hpp>
+ * #include <limits>
+ *
+ * constexpr double inf = std::numeric_limits<double>::infinity();
+ * static_assert(ccm::isinf(-inf));
+ * static_assert(!ccm::isinf(std::numeric_limits<double>::max()));
+ * static_assert(!ccm::isinf(std::numeric_limits<double>::quiet_NaN()));
+ * \endcode
+ * \see ccm::signbit, ccm::isfinite, ccm::isnan, [std::isinf on cppreference](https://cppreference.com/cpp/numeric/math/isinf).
+ */
+
+/**
+ * \fn bool ccm::isinf(Integer num)
+ * \tparam Integer Integer type of the argument.
+ * \param num Integer to test.
+ * \return false for every integer.
+ *
+ * False for every integer.
+ * \see \ref ccm_isinf_special_values "Special values".
+ */

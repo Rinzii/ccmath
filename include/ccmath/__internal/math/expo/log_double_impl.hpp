@@ -1,0 +1,137 @@
+/*
+ * Copyright (c) Ian Pike
+ * Copyright (c) CCMath contributors
+ *
+ * CCMath is provided under the Apache-2.0 License WITH LLVM-exception.
+ * See LICENSE for more information.
+ *
+ * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ */
+
+#pragma once
+
+#include "../../config/abi.hpp"
+#include "../../cpp/cstdint.hpp"
+#include "../../predef/unlikely.hpp" // IWYU pragma: keep
+#include "../../support/bits.hpp"
+#include "../../support/fp/fp_bits.hpp"
+#include "../../support/fp/range_result.hpp"
+#include "../../types/fp_types.hpp"
+#include "log_data.hpp"
+
+/// \cond CCMATH_INTERNAL
+CCM_BEGIN_INTERNAL_NAMESPACE
+
+	namespace impl
+	{
+		inline constexpr auto internalLogDataDbl	 = _internal::log_data<double>();
+		inline constexpr auto & log_tab_values_dbl	 = log_data<double>::tab;
+		inline constexpr auto & log_tab2_values_dbl	 = log_data<double>::tab2;
+		inline constexpr auto & log_poly_values_dbl	 = internalLogDataDbl.poly;
+		inline constexpr auto & log_poly1_values_dbl = internalLogDataDbl.poly1;
+		inline constexpr auto log_ln2hi_value_dbl	 = internalLogDataDbl.ln2hi;
+		inline constexpr auto log_ln2lo_value_dbl	 = internalLogDataDbl.ln2lo;
+		inline constexpr auto k_logTableN_dbl		 = (1 << _internal::k_logTableBitsDbl);
+		inline constexpr auto k_logTableOff_dbl		 = 0x3fe6000000000000;
+
+		constexpr double log_double_impl(double x)
+		{
+			ccm::double_t workspace{};
+			ccm::double_t result{};
+			ccm::double_t lowPart{};
+
+			using Bits				  = support::fp::FPBits<double>;
+			constexpr auto min_normal = Bits::min_normal().uintval();
+			auto intX				  = support::bit_cast<cpp::uint64_t>(x);
+
+			constexpr cpp::uint64_t low	 = support::bit_cast<cpp::uint64_t>(1.0 - 0x1p-4);
+			constexpr cpp::uint64_t high = support::bit_cast<cpp::uint64_t>(1.0 + 0x1p-4);
+
+			// Handle special cases where input is close to 1.0
+			if (CCM_UNLIKELY(intX - low < high - low))
+			{
+				// Handle the case where x is exactly 1.0
+				if (CCM_UNLIKELY(intX == support::bit_cast<cpp::uint64_t>(1.0)))
+				{
+					return 0;
+				}
+
+				const ccm::double_t rem		 = x - 1.0;
+				const ccm::double_t remSqr	 = rem * rem;
+				const ccm::double_t remCubed = rem * remSqr;
+				result = remCubed * (log_poly1_values_dbl[1] + rem * log_poly1_values_dbl[2] + remSqr * log_poly1_values_dbl[3] +
+									 remCubed * (log_poly1_values_dbl[4] + rem * log_poly1_values_dbl[5] + remSqr * log_poly1_values_dbl[6] +
+												 remCubed * (log_poly1_values_dbl[7] + rem * log_poly1_values_dbl[8] + remSqr * log_poly1_values_dbl[9] +
+															 remCubed * log_poly1_values_dbl[10])));
+
+				// Additional error correction
+				// Worst-case error is around 0.507 ULP.
+				workspace					 = rem * 0x1p27;
+				const ccm::double_t rhi		 = rem + workspace - workspace;
+				const ccm::double_t rlo		 = rem - rhi;
+				workspace					 = rhi * rhi * log_poly1_values_dbl[0]; // poly1_values[0] == -0.5.
+				const ccm::double_t highPart = rem + workspace;
+				lowPart						 = rem - highPart + workspace;
+				lowPart += log_poly1_values_dbl[0] * rlo * (rhi + rem);
+				result += lowPart;
+				result += highPart;
+				return result;
+			}
+
+			// Handle special cases for very small or very large inputs
+			if (CCM_UNLIKELY(intX - min_normal >= Bits::exponent_mask - min_normal))
+			{
+				if (intX == 0 || intX >= Bits::exponent_mask)
+				{
+					return support::fp::log_exceptional_result(x);
+				}
+
+				// x is subnormal, normalize it.
+				intX = support::bit_cast<cpp::uint64_t>(x * 0x1p52);
+				intX -= 52ULL << 52;
+			}
+
+			/*
+			 * x = 2^expo normVal. normVal is in range [0x3fe6000000000000, 2 * 0x3fe6000000000000) and exact.
+			 * The range is split into k_logTableN sub-intervals.
+			 * The i-th sub-interval contains normVal and c is near its center.
+			 */
+
+			const cpp::uint64_t tmp = intX - k_logTableOff_dbl;
+			// NOLINTBEGIN
+			const cpp::int64_t i	= (tmp >> (52 - _internal::k_logTableBitsDbl)) % k_logTableN_dbl;
+			const cpp::int64_t expo = static_cast<cpp::int64_t>(tmp) >> 52;
+			// NOLINTEND
+
+			const cpp::uint64_t intNorm		   = intX - (tmp & 0xfffULL << 52u); // Arithmetic shift
+			const ccm::double_t inverseCoeff   = log_tab_values_dbl[static_cast<unsigned long>(i)].invc;
+			const ccm::double_t logarithmCoeff = log_tab_values_dbl[static_cast<unsigned long>(i)].logc;
+			const ccm::double_t normVal		   = support::bit_cast<double>(intNorm);
+
+			// log(x) = log1p(normVal/c-1) + log(c) + expo*Ln2.
+			// r ~= z/c - 1, |r| < 1/(2*N)
+			const ccm::double_t rem =
+				(normVal - log_tab2_values_dbl[static_cast<unsigned long>(i)].chi - log_tab2_values_dbl[static_cast<unsigned long>(i)].clo) * inverseCoeff;
+			const auto scaleFactor = static_cast<ccm::double_t>(expo);
+
+			// hi + lo = r + log(c) + expo*Ln2.
+			workspace					 = scaleFactor * log_ln2hi_value_dbl + logarithmCoeff;
+			const ccm::double_t highPart = workspace + rem;
+			lowPart						 = workspace - highPart + rem + scaleFactor * log_ln2lo_value_dbl;
+
+			// log(x) = lo + (log1p(rem) - rem) + hi.
+			const ccm::double_t remSqr = rem * rem; // rounding error: 0x1p-54/k_logTableN^2.
+
+			// Worst case error if |result| > 0x1p-4: 0.520 ULP
+			// 0.5 + 2.06/k_logTableN + abs-poly-error*2^56+0.001 ULP
+			result = lowPart + remSqr * log_poly_values_dbl[0] +
+					 rem * remSqr * (log_poly_values_dbl[1] + rem * log_poly_values_dbl[2] + remSqr * (log_poly_values_dbl[3] + rem * log_poly_values_dbl[4])) +
+					 highPart;
+
+			return result;
+		}
+	} // namespace impl
+
+CCM_END_INTERNAL_NAMESPACE
+
+/// \endcond

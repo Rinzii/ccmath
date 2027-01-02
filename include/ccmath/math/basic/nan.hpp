@@ -8,46 +8,61 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/basic/nan.hpp
+ * \ingroup basic
+ * \brief Quiet NaNs with optional numeric payloads.
+ */
+
 #pragma once
 
-#include "ccmath/math/basic/impl/nan_double_impl.hpp"
-#include "ccmath/math/basic/impl/nan_float_impl.hpp"
-#include "ccmath/math/basic/impl/nan_ldouble_impl.hpp"
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/config/type_support.hpp" // IWYU pragma: keep
+#include "__nan/kernel.hpp"
 
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
-	 * @brief not-a-number (NaN) function
-	 * @param arg Narrow character string identifying the contents of a NaN
-	 * @return The quiet NaN value that corresponds to the identifying string arg or zero if the implementation does not support quiet NaNs.
+	 * \addtogroup basic
+	 * \{
+	 */
+
+	/**
+	 * \brief Constructs a quiet NaN of type double.
+	 * \param arg Null-terminated string specifying a NaN payload.
+	 * \return A quiet NaN or zero if double does not conform to IEC 60559.
 	 */
 	constexpr double nan(const char * arg) noexcept
 	{
-		return internal::impl::nan_double_impl(arg);
+		return _internal::gen::nan_gen<double>(arg);
 	}
 
 	/**
-	 * @brief not-a-number (NaN) function
-	 * @param arg Narrow character string identifying the contents of a NaN
-	 * @return The quiet NaN value that corresponds to the identifying string arg or zero if the implementation does not support quiet NaNs.
+	 * \brief Single-precision form of ccm::nan.
+	 * \param arg Null-terminated string specifying a NaN payload.
+	 * \return A quiet NaN or zero if float does not conform to IEC 60559.
 	 */
 	constexpr float nanf(const char * arg) noexcept
 	{
-		return internal::impl::nan_float_impl(arg);
+		return _internal::gen::nan_gen<float>(arg);
 	}
 
 	/**
-	 * @brief not-a-number (NaN) function
-	 * @param arg Narrow character string identifying the contents of a NaN
-	 * @return The quiet NaN value that corresponds to the identifying string arg or zero if the implementation does not support quiet NaNs.
-	 * @note This function is not yet supported for long double and can only return either 0.0 or a quiet NaN based on if quiet NaNs are supported.
+	 * \brief Long double form of ccm::nan.
+	 * \param arg Null-terminated string specifying a NaN payload.
+	 * \return A quiet NaN or zero if long double does not conform to IEC 60559.
 	 */
 	constexpr long double nanl(const char * arg) noexcept
 	{
 #if defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT64)
-		return static_cast<long double>(ccm::nan(arg));
+		// ReSharper disable once CppRedundantCastExpression
+		return static_cast<long double>(nan(arg));
 #else
-		return internal::impl::nan_ldouble_impl(arg);
+		return _internal::gen::nan_gen<long double>(arg);
 #endif
 	}
-} // namespace ccm
+
+	/**
+	 * \}
+	 */
+
+CCM_END_NAMESPACE

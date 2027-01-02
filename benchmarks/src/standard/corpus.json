@@ -1,0 +1,94 @@
+{
+  "layout": "Little-endian IEEE binary64, one contiguous plane per operand, no header or padding.",
+  "timed_n": 4096,
+  "profiles": {
+    "abs_ordinary": "Signed uniform inputs in [-8, 8).",
+    "fdim_ordinary": "Two independent signed uniform operands in [-8, 8).",
+    "fma_ordinary": "Three independent signed uniform operands in [-8, 8).",
+    "sqrt_ordinary": "Positive uniform inputs in [0.25, 8).",
+    "trunc_ordinary": "Signed uniform inputs in [-8, 8).",
+    "edges": "Cartesian products of eighteen fixed bit patterns per operand, plus a fused cancellation for fma."
+  },
+  "datasets": [
+    {
+      "precision": "f64",
+      "profile": "abs_ordinary",
+      "arity": 1,
+      "n": 4096,
+      "binary_file": "f64_abs_ordinary.bin",
+      "binary_sha256": "a2a38f6656a1175907f370488adbfc6a2f38068f351b34a32dd030627c6a6efd"
+    },
+    {
+      "precision": "f64",
+      "profile": "abs_edges",
+      "arity": 1,
+      "n": 18,
+      "binary_file": "f64_abs_edges.bin",
+      "binary_sha256": "4c272777ef25046646dadf1ae598e776e6986a0cf428337196fe806fd64d198a"
+    },
+    {
+      "precision": "f64",
+      "profile": "fdim_ordinary",
+      "arity": 2,
+      "n": 4096,
+      "binary_file": "f64_fdim_ordinary.bin",
+      "binary_sha256": "14ea033220b088752f76f959881a19740d1439d488937f8ef42e0b6b154c9e07"
+    },
+    {
+      "precision": "f64",
+      "profile": "fdim_edges",
+      "arity": 2,
+      "n": 324,
+      "binary_file": "f64_fdim_edges.bin",
+      "binary_sha256": "37ad4ac59929ab45e1f18f0a2500627f14ea937764d40936c924a56f684c35a7"
+    },
+    {
+      "precision": "f64",
+      "profile": "fma_ordinary",
+      "arity": 3,
+      "n": 4096,
+      "binary_file": "f64_fma_ordinary.bin",
+      "binary_sha256": "6490acc8739336e9fc9e1a2173ab76251d03680089ca9ddfb6fb5c936a93efc1"
+    },
+    {
+      "precision": "f64",
+      "profile": "fma_edges",
+      "arity": 3,
+      "n": 5833,
+      "binary_file": "f64_fma_edges.bin",
+      "binary_sha256": "7a62b85613f9055bb47af71cea156b0c3c4ce24723b7e963fafe7027b2255f0b"
+    },
+    {
+      "precision": "f64",
+      "profile": "sqrt_ordinary",
+      "arity": 1,
+      "n": 4096,
+      "binary_file": "f64_sqrt_ordinary.bin",
+      "binary_sha256": "5f5e58f519bc7a29fec24ec1628bd5feb18dc19d9487a17dd66a94faf98f8c98"
+    },
+    {
+      "precision": "f64",
+      "profile": "sqrt_edges",
+      "arity": 1,
+      "n": 18,
+      "binary_file": "f64_sqrt_edges.bin",
+      "binary_sha256": "4c272777ef25046646dadf1ae598e776e6986a0cf428337196fe806fd64d198a"
+    },
+    {
+      "precision": "f64",
+      "profile": "trunc_ordinary",
+      "arity": 1,
+      "n": 4096,
+      "binary_file": "f64_trunc_ordinary.bin",
+      "binary_sha256": "636101380ae8edfc7325e2060284ef2f51b7a9d5341c5b4964ba368d73bd496a"
+    },
+    {
+      "precision": "f64",
+      "profile": "trunc_edges",
+      "arity": 1,
+      "n": 18,
+      "binary_file": "f64_trunc_edges.bin",
+      "binary_sha256": "4c272777ef25046646dadf1ae598e776e6986a0cf428337196fe806fd64d198a"
+    }
+  ]
+}

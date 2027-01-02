@@ -1,0 +1,85 @@
+/*
+ * Copyright (c) Ian Pike
+ * Copyright (c) CCMath contributors
+ *
+ * CCMath is provided under the Apache-2.0 License WITH LLVM-exception.
+ * See LICENSE for more information.
+ *
+ * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ */
+
+#pragma once
+
+#include "../../../__internal/config/abi.hpp"
+#include "../../../__internal/cpp/cstdint.hpp"
+#include "../../../__internal/predef/unlikely.hpp" // IWYU pragma: keep
+#include "../../../__internal/support/bits.hpp"
+#include "../../../__internal/support/fp/fp_bits.hpp"
+#include "../../../__internal/support/fp/range_result.hpp"
+#include "../../../__internal/types/fp_types.hpp"
+#include "log2_data.hpp"
+
+/// \cond CCMATH_INTERNAL
+CCM_BEGIN_INTERNAL_NAMESPACE
+
+	namespace impl
+	{
+		inline constexpr auto internalLog2DataFlt	 = _internal::log2_data<float>();
+		inline constexpr auto & log2_tab_values_flt	 = _internal::log2_data<float>::tab;
+		inline constexpr auto & log2_poly_values_flt = internalLog2DataFlt.poly;
+		inline constexpr auto k_log2TableN_flt		 = (1 << _internal::k_log2TableBitsFlt);
+		inline constexpr auto k_log2TableOff_flt	 = 0x3f330000;
+
+		constexpr float log2_float_impl(float x)
+		{
+			using Bits				  = support::fp::FPBits<float>;
+			constexpr auto min_normal = Bits::min_normal().uintval();
+			auto intX				  = support::bit_cast<cpp::uint32_t>(x);
+
+			// Return positive zero even in downward rounding mode.
+			if (CCM_UNLIKELY(intX == 0x3f800000))
+			{
+				return 0.0F;
+			}
+
+			if (CCM_UNLIKELY(intX - min_normal >= Bits::exponent_mask - min_normal))
+			{
+				if (intX == 0 || intX >= Bits::exponent_mask)
+				{
+					return support::fp::log_exceptional_result<true>(x);
+				}
+
+				// If x is subnormal, normalize it
+				intX = support::bit_cast<cpp::uint32_t>(x * 0x1p23F);
+				intX -= 23 << 23;
+			}
+
+			// Split x exactly as 2^expo * normVal and use the table entry near the center of the interval containing normVal.
+			const cpp::uint32_t tmp		= intX - k_log2TableOff_flt;
+			const int i					= (tmp >> (23 - _internal::k_log2TableBitsFlt)) % k_log2TableN_flt; // NOLINT
+			const cpp::uint32_t top		= tmp & 0xff800000;
+			const cpp::uint32_t intNorm = intX - top;
+			// NOLINTNEXTLINE
+			const int expo					   = static_cast<cpp::int32_t>(tmp) >> 23;
+			const ccm::double_t inverseCoeff   = log2_tab_values_flt[static_cast<unsigned long>(i)].invc;
+			const ccm::double_t logarithmCoeff = log2_tab_values_flt[static_cast<unsigned long>(i)].logc;
+			const auto normVal				   = static_cast<ccm::double_t>(support::bit_cast<float>(intNorm));
+
+			// log2(x) = log1p(normVal/c-1)/ln2 + log2(c) + expo
+			const ccm::double_t rem		= normVal * inverseCoeff - 1.0;
+			const ccm::double_t result0 = logarithmCoeff + static_cast<ccm::double_t>(expo);
+
+			// Pipelined polynomial evaluation to approximate log1p(r)/ln2.
+			const ccm::double_t remSqr		   = rem * rem;
+			ccm::double_t result			   = log2_poly_values_flt[1] * rem + log2_poly_values_flt[2];
+			result							   = log2_poly_values_flt[0] * remSqr + result;
+			const ccm::double_t polynomialTerm = log2_poly_values_flt[3] * rem + result0;
+			result							   = result * remSqr + polynomialTerm;
+
+			return static_cast<float>(result);
+		}
+	} // namespace impl
+
+CCM_END_INTERNAL_NAMESPACE
+
+/// \endcond

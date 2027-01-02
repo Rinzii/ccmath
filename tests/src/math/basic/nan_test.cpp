@@ -8,312 +8,319 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
-#include "ccmath/internal/types/float128.hpp"
+#include "ccmath/__internal/support/fp/fp_bits.hpp"
+#include "ccmath/math/basic/nan.hpp"
+#include "ccmath/math/compare/isnan.hpp"
+
+#ifdef CCM_CONFIG_DETERMINISTIC
+	#include "ccmath/ccmath.hpp"
+	#include "utils/fenv_fixture.hpp"
+	#include "utils/test_runtime.hpp"
+#endif
 
 #include <gtest/gtest.h>
 
-#include <ccmath/ccmath.hpp>
-
-#include <cfloat>
 #include <cmath>
-#include <cstdint>
-#include <cstring>
-#include <limits>
+#include <initializer_list>
 
-// TODO(IanP): Tighten nan payload and overflow cases. Current tests are forgiving.
+namespace
+{
+	using ccm::_internal::support::fp::FPBits;
+}
 
 TEST(CcmathBasicTests, NanStaticAssert)
 {
 	// Assume we have access to ccm::isnan
 	static_assert(ccm::isnan(ccm::nanf("")), "ccm::nanf() is NOT static assertable!");
 	static_assert(ccm::isnan(ccm::nan("")), "ccm::nan() is NOT static assertable!");
-	// Currently nanl is not possible to static assert on clang due to issues with bit_cast.
-	// TODO(IanP): nanl static_assert needs a bit_cast approach that works on Clang.
-	// static_assert(ccm::isnan(ccm::nanl("")), "ccm::nanl() is NOT static assertable!");
+	static_assert(ccm::isnan(ccm::nanl("")), "ccm::nanl() is NOT static assertable!");
+	static_assert(ccm::isnan(ccm::nanl("0x42")));
 }
 
-TEST(CcmathBasicTests, Nan_Double)
+TEST(CcmathBasicTests, NanPayloads)
 {
+	struct NanCase
+	{
+		const char * tag;
+		unsigned payload;
+	};
 
-	// Check the outcome if we are handling an empty string
-	std::uint64_t ccmNanBits = ccm::support::bit_cast<std::uint64_t>(ccm::nan(""));
-	std::uint64_t stdNanBits = ccm::support::bit_cast<std::uint64_t>(std::nan(""));
-	EXPECT_EQ(ccmNanBits, stdNanBits);
+	constexpr NanCase cases[] = {{"", 0},
+								 {"1", 1},
+								 {"2", 2},
+								 {"a", 0},
+								 {"foobar", 0},
+								 {"foo123bar", 0},
+								 {"0x1", 1},
+								 {"0x2", 2},
+								 {"000000000000000000000000000000000000000000000000000000001", 1},
+								 {"000000000000000000000000000000000000000000000000000000002", 2}};
 
-	// Check the outcome if we are handling a string with a single character that represents a number
-	ccmNanBits = ccm::support::bit_cast<std::uint64_t>(ccm::nan("1"));
-	stdNanBits = ccm::support::bit_cast<std::uint64_t>(std::nan("1"));
-	EXPECT_EQ(ccmNanBits, stdNanBits);
-
-	// Check the outcome if we are handling a string with a single character that represents a number
-	ccmNanBits = ccm::support::bit_cast<std::uint64_t>(ccm::nan("2"));
-	stdNanBits = ccm::support::bit_cast<std::uint64_t>(std::nan("2"));
-	EXPECT_EQ(ccmNanBits, stdNanBits);
-
-	// Check the outcome if we are handling a string with a single character that represents a letter
-	ccmNanBits = ccm::support::bit_cast<std::uint64_t>(ccm::nan("a"));
-	stdNanBits = ccm::support::bit_cast<std::uint64_t>(std::nan("a"));
-	EXPECT_EQ(ccmNanBits, stdNanBits);
-
-	// Check the outcome if we are handling a string with multiple characters and no numbers or hex prefix
-	ccmNanBits = ccm::support::bit_cast<std::uint64_t>(ccm::nan("foobar"));
-	stdNanBits = ccm::support::bit_cast<std::uint64_t>(std::nan("foobar"));
-	EXPECT_EQ(ccmNanBits, stdNanBits);
-
-	// Check the outcome if we are handling a string with multiple characters with both numbers and characters with no hex prefix
-	ccmNanBits = ccm::support::bit_cast<std::uint64_t>(ccm::nan("foo123bar"));
-	stdNanBits = ccm::support::bit_cast<std::uint64_t>(std::nan("foo123bar"));
-	EXPECT_EQ(ccmNanBits, stdNanBits);
-
-	// Check the outcome if we are handling a string with a hex prefix and a single character
-	ccmNanBits = ccm::support::bit_cast<std::uint64_t>(ccm::nan("0x1"));
-	stdNanBits = ccm::support::bit_cast<std::uint64_t>(std::nan("0x1"));
-	EXPECT_EQ(ccmNanBits, stdNanBits);
-
-	// Check for multi-digit wrapping
-	ccmNanBits = ccm::support::bit_cast<std::uint64_t>(ccm::nan("000000000000000000000000000000000000000000000000000000001"));
-	stdNanBits = ccm::support::bit_cast<std::uint64_t>(std::nan("000000000000000000000000000000000000000000000000000000001"));
-	EXPECT_EQ(ccmNanBits, stdNanBits);
-
-	// Check the outcome if we are handling a string with a hex prefix and a single character
-	ccmNanBits = ccm::support::bit_cast<std::uint64_t>(ccm::nan("0x2"));
-	stdNanBits = ccm::support::bit_cast<std::uint64_t>(std::nan("0x2"));
-	EXPECT_EQ(ccmNanBits, stdNanBits);
-
-	// Check for multi-digit wrapping
-	ccmNanBits = ccm::support::bit_cast<std::uint64_t>(ccm::nan("000000000000000000000000000000000000000000000000000000002"));
-	stdNanBits = ccm::support::bit_cast<std::uint64_t>(std::nan("000000000000000000000000000000000000000000000000000000002"));
-	EXPECT_EQ(ccmNanBits, stdNanBits);
-
-	/* Disabled until nan handles long hex strings and overflow like std::nan.
-	// Check the outcome if we are handling a string with a hex prefix and multiple characters
-	ccmNanBits = ccm::support::bit_cast<std::uint64_t>(ccm::nan("0x7FF8000000000000"));
-	stdNanBits = ccm::support::bit_cast<std::uint64_t>(std::nan("0x7FF8000000000000"));
-	EXPECT_EQ(ccmNanBits, stdNanBits);
-
-
-	// Check the outcome if we are handling a string with a hex prefix and multiple characters
-	ccmNanBits = ccm::support::bit_cast<std::uint64_t>(ccm::nan("0x7FF8000000000001"));
-	stdNanBits = ccm::support::bit_cast<std::uint64_t>(std::nan("0x7FF8000000000001"));
-	EXPECT_EQ(ccmNanBits, stdNanBits);
-
-	// Check the outcome if we are handling a string with a VERY large number
-	ccmNanBits = ccm::support::bit_cast<std::uint64_t>(ccm::nan("123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890"));
-	stdNanBits = ccm::support::bit_cast<std::uint64_t>(std::nan("123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890"));
-	EXPECT_EQ(ccmNanBits, stdNanBits);
-	*/
-}
+	for (const auto & sample : cases)
+	{
+		SCOPED_TRACE(sample.tag);
+#if defined(_MSC_VER) && !defined(CCM_CONFIG_DETERMINISTIC)
+		constexpr unsigned payload = 0;
+#else
+		const unsigned payload = sample.payload;
+#endif
+		constexpr auto sign = ccm::_internal::types::Sign::POS;
+		EXPECT_EQ(FPBits<double>(ccm::nan(sample.tag)), FPBits<double>::quiet_nan(sign, payload));
 
 // 64-bit long double nanl tests trigger an SEH fault on Intel DPC++. Disabled until investigated.
 #if !(defined(SYCL_LANGUAGE_VERSION) || defined(__INTEL_LLVM_COMPILER))
-	#if (LDBL_MANT_DIG == 53)
-
-TEST(CcmathBasicTests, Nan_LDouble64bit)
-{
-	// Check the outcome if we are handling an empty string
-	std::uint64_t ccmNanBits = ccm::support::bit_cast<std::uint64_t>(ccm::nanl(""));
-	std::uint64_t stdNanBits = ccm::support::bit_cast<std::uint64_t>(std::nanl(""));
-	EXPECT_EQ(ccmNanBits, stdNanBits);
-
-	// Check the outcome if we are handling a string with a single character that represents a number
-	ccmNanBits = ccm::support::bit_cast<std::uint64_t>(ccm::nanl("1"));
-	stdNanBits = ccm::support::bit_cast<std::uint64_t>(std::nanl("1"));
-	EXPECT_EQ(ccmNanBits, stdNanBits);
-
-	// Check the outcome if we are handling a string with a single character that represents a number
-	ccmNanBits = ccm::support::bit_cast<std::uint64_t>(ccm::nanl("2"));
-	stdNanBits = ccm::support::bit_cast<std::uint64_t>(std::nanl("2"));
-	EXPECT_EQ(ccmNanBits, stdNanBits);
-
-	// Check the outcome if we are handling a string with a single character that represents a letter
-	ccmNanBits = ccm::support::bit_cast<std::uint64_t>(ccm::nanl("a"));
-	stdNanBits = ccm::support::bit_cast<std::uint64_t>(std::nanl("a"));
-	EXPECT_EQ(ccmNanBits, stdNanBits);
-
-	// Check the outcome if we are handling a string with multiple characters and no numbers or hex prefix
-	ccmNanBits = ccm::support::bit_cast<std::uint64_t>(ccm::nanl("foobar"));
-	stdNanBits = ccm::support::bit_cast<std::uint64_t>(std::nanl("foobar"));
-	EXPECT_EQ(ccmNanBits, stdNanBits);
-
-	// Check the outcome if we are handling a string with multiple characters with both numbers and characters with no hex prefix
-	ccmNanBits = ccm::support::bit_cast<std::uint64_t>(ccm::nanl("foo123bar"));
-	stdNanBits = ccm::support::bit_cast<std::uint64_t>(std::nanl("foo123bar"));
-	EXPECT_EQ(ccmNanBits, stdNanBits);
-
-	// Check the outcome if we are handling a string with a hex prefix and a single character
-	ccmNanBits = ccm::support::bit_cast<std::uint64_t>(ccm::nanl("0x1"));
-	stdNanBits = ccm::support::bit_cast<std::uint64_t>(std::nanl("0x1"));
-	EXPECT_EQ(ccmNanBits, stdNanBits);
-
-	// Check for multi-digit wrapping
-	ccmNanBits = ccm::support::bit_cast<std::uint64_t>(ccm::nanl("000000000000000000000000000000000000000000000000000000001"));
-	stdNanBits = ccm::support::bit_cast<std::uint64_t>(std::nanl("000000000000000000000000000000000000000000000000000000001"));
-	EXPECT_EQ(ccmNanBits, stdNanBits);
-
-	// Check the outcome if we are handling a string with a hex prefix and a single character
-	ccmNanBits = ccm::support::bit_cast<std::uint64_t>(ccm::nanl("0x2"));
-	stdNanBits = ccm::support::bit_cast<std::uint64_t>(std::nanl("0x2"));
-	EXPECT_EQ(ccmNanBits, stdNanBits);
-
-	// Check for multi-digit wrapping
-	ccmNanBits = ccm::support::bit_cast<std::uint64_t>(ccm::nanl("000000000000000000000000000000000000000000000000000000002"));
-	stdNanBits = ccm::support::bit_cast<std::uint64_t>(std::nanl("000000000000000000000000000000000000000000000000000000002"));
-	EXPECT_EQ(ccmNanBits, stdNanBits);
-}
-
-	// If our long double is 128 bits, then don't run this test as it would not be correct due to padding removal.
-	#elif LDBL_MANT_DIG == 64
-
-/*
- * 80 bit long doubles have padding bits that are not determinable.
- * The bytes for this padding are random, and we can't predict it as such we remove all bytes after the 10th byte.
- * Why the 10th byte?
- * Because this is where the information to determine NaN stops and
- * the remainder afterward is padding that can't be determined or tested.
- */
-template <std::size_t N> void removePaddingBits(std::array<std::byte, N> & byteArray)
-{
-	// If the array has 10 or fewer elements, there's nothing to zero out
-	if (N <= 10)
-	{
-		return;
-	}
-
-	// Zero out everything after the 10th element
-	for (std::size_t i = 10; i < N; ++i)
-	{
-		byteArray.at(i) = std::byte{ 0 };
+		EXPECT_EQ(FPBits<long double>(ccm::nanl(sample.tag)), FPBits<long double>::quiet_nan(sign, payload));
+#endif
 	}
 }
 
-template <std::size_t N> std::array<std::byte, N> ldoubleToByteArray(long double value)
+TEST(CcmathBasicTests, NanPayloadSyntax)
 {
-	std::array<std::byte, N> byteArray{};
-	std::memcpy(byteArray.data(), &value, sizeof(long double));
-	removePaddingBits(byteArray);
-	return byteArray;
+	for (const char * tag : {"", "0x", "0X", "0x2G", "0xQ1", "1a", "42!"})
+	{
+		SCOPED_TRACE(tag);
+		EXPECT_EQ(FPBits<float>(ccm::nanf(tag)), FPBits<float>(ccm::nanf("")));
+		EXPECT_EQ(FPBits<double>(ccm::nan(tag)), FPBits<double>(ccm::nan("")));
+#if !(defined(SYCL_LANGUAGE_VERSION) || defined(__INTEL_LLVM_COMPILER))
+		EXPECT_EQ(FPBits<long double>(ccm::nanl(tag)), FPBits<long double>(ccm::nanl("")));
+#endif
+	}
+
+	static_assert(FPBits<float>(ccm::nanf("42")) == FPBits<float>(ccm::nanf("0X2A")));
+	static_assert(FPBits<double>(ccm::nan("42")) == FPBits<double>(ccm::nan("0x2a")));
+	static_assert(FPBits<long double>(ccm::nanl("42")) == FPBits<long double>(ccm::nanl("0x2a")));
 }
 
-TEST(CcmathBasicTests, Nan_LDouble80bit)
+TEST(CcmathBasicTests, NanPayloadKeepsLowBits)
 {
-	std::array<std::byte, sizeof(long double)> ccm_nan_bits = ldoubleToByteArray<sizeof(long double)>(ccm::nanl(""));
-	std::array<std::byte, sizeof(long double)> std_nan_bits = ldoubleToByteArray<sizeof(long double)>(std::nanl(""));
+#if defined(_MSC_VER) && !defined(CCM_CONFIG_DETERMINISTIC)
+	EXPECT_EQ(FPBits<double>(ccm::nan("42")), FPBits<double>(ccm::nan("")));
+#else
+	static_assert(FPBits<float>(ccm::nanf("0x12345678")).uintval() == 0x7ff45678U);
+	static_assert(FPBits<double>(ccm::nan("0x7FF8000000000000")).uintval() == 0x7ff8000000000000ULL);
+	static_assert(FPBits<double>(ccm::nan("0x7FF8000000000001")).uintval() == 0x7ff8000000000001ULL);
 
-	EXPECT_EQ(ccm_nan_bits, std_nan_bits);
-
-	// Check the outcome if we are handling a string with a single character that represents a number
-	ccm_nan_bits = ldoubleToByteArray<sizeof(long double)>(ccm::nanl("1"));
-	std_nan_bits = ldoubleToByteArray<sizeof(long double)>(std::nanl("1"));
-	EXPECT_EQ(ccm_nan_bits, std_nan_bits);
-
-	// Check the outcome if we are handling a string with a single character that represents a number
-	ccm_nan_bits = ldoubleToByteArray<sizeof(long double)>(ccm::nanl("2"));
-	std_nan_bits = ldoubleToByteArray<sizeof(long double)>(std::nanl("2"));
-	EXPECT_EQ(ccm_nan_bits, std_nan_bits);
-
-	// Check the outcome if we are handling a string with a single character that represents a letter
-	ccm_nan_bits = ldoubleToByteArray<sizeof(long double)>(ccm::nanl("a"));
-	std_nan_bits = ldoubleToByteArray<sizeof(long double)>(std::nanl("a"));
-	EXPECT_EQ(ccm_nan_bits, std_nan_bits);
-
-	// Check the outcome if we are handling a string with multiple characters and no numbers or hex prefix
-	ccm_nan_bits = ldoubleToByteArray<sizeof(long double)>(ccm::nanl("foobar"));
-	std_nan_bits = ldoubleToByteArray<sizeof(long double)>(std::nanl("foobar"));
-	EXPECT_EQ(ccm_nan_bits, std_nan_bits);
-
-	// Check the outcome if we are handling a string with multiple characters with both numbers and characters with no hex prefix
-	ccm_nan_bits = ldoubleToByteArray<sizeof(long double)>(ccm::nanl("foo123bar"));
-	std_nan_bits = ldoubleToByteArray<sizeof(long double)>(std::nanl("foo123bar"));
-	EXPECT_EQ(ccm_nan_bits, std_nan_bits);
-
-	// Check the outcome if we are handling a string with a hex prefix and a single character
-	ccm_nan_bits = ldoubleToByteArray<sizeof(long double)>(ccm::nanl("0x1"));
-	std_nan_bits = ldoubleToByteArray<sizeof(long double)>(std::nanl("0x1"));
-	EXPECT_EQ(ccm_nan_bits, std_nan_bits);
-
-	// Check for multi-digit wrapping
-	ccm_nan_bits = ldoubleToByteArray<sizeof(long double)>(ccm::nanl("000000000000000000000000000000000000000000000000000000001"));
-	std_nan_bits = ldoubleToByteArray<sizeof(long double)>(std::nanl("000000000000000000000000000000000000000000000000000000001"));
-	EXPECT_EQ(ccm_nan_bits, std_nan_bits);
-
-	// Check the outcome if we are handling a string with a hex prefix and a single character
-	ccm_nan_bits = ldoubleToByteArray<sizeof(long double)>(ccm::nanl("0x2"));
-	std_nan_bits = ldoubleToByteArray<sizeof(long double)>(std::nanl("0x2"));
-	EXPECT_EQ(ccm_nan_bits, std_nan_bits);
-
-	// Check for multi-digit wrapping
-	ccm_nan_bits = ldoubleToByteArray<sizeof(long double)>(ccm::nanl("000000000000000000000000000000000000000000000000000000002"));
-	std_nan_bits = ldoubleToByteArray<sizeof(long double)>(std::nanl("000000000000000000000000000000000000000000000000000000002"));
-	EXPECT_EQ(ccm_nan_bits, std_nan_bits);
+	for (const char * tag : {"9223372036854775809", "0x100000000000000000000000000000001"})
+	{
+		SCOPED_TRACE(tag);
+		EXPECT_EQ(FPBits<float>(ccm::nanf(tag)), FPBits<float>(ccm::nanf("1")));
+		EXPECT_EQ(FPBits<double>(ccm::nan(tag)), FPBits<double>(ccm::nan("1")));
+	}
+#endif
 }
 
-	#elif LDBL_MANT_DIG == 113
-
-// Does not strip padding as there shouldn't be any if ldouble is 128 bits
-template <std::size_t N> std::array<std::byte, N> ldoubleToByteArray(ccm::types::float128 value)
+#ifdef CCM_CONFIG_DETERMINISTIC
+TEST(CcmathBasicTests, DeterministicInvalidResults)
 {
-	std::array<std::byte, N> byteArray{};
-	std::memcpy(byteArray.data(), &value, sizeof(ccm::types::float128));
-	return byteArray;
+	const ccm::test::ScopedFenvEnvironment environment;
+	const auto check = [](auto one)
+	{
+		using Bits			= FPBits<decltype(one)>;
+		const auto zero		= ccm::test::runtime_value(one - one);
+		const auto inf		= ccm::test::runtime_value(Bits::inf().get_val());
+		const auto negative = ccm::test::runtime_value(-one);
+
+		constexpr auto expected	 = Bits::quiet_nan().uintval();
+		constexpr auto log_error = Bits::quiet_nan(ccm::_internal::types::Sign::NEG).uintval();
+
+		EXPECT_EQ(Bits{ccm::log(negative)}.uintval(), log_error);
+		EXPECT_EQ(Bits{ccm::log10(negative)}.uintval(), log_error);
+		EXPECT_EQ(Bits{ccm::log1p(negative - one)}.uintval(), log_error);
+		EXPECT_EQ(Bits{ccm::log2(negative)}.uintval(), log_error);
+		EXPECT_EQ(Bits{ccm::sqrt(negative)}.uintval(), expected);
+		EXPECT_EQ(Bits{ccm::fma(inf, zero, one)}.uintval(), expected);
+		EXPECT_EQ(Bits{ccm::fma(inf, one, -inf)}.uintval(), expected);
+		EXPECT_EQ(Bits{ccm::lerp(zero, inf, zero)}.uintval(), expected);
+		EXPECT_EQ(Bits{ccm::fmod(inf, one)}.uintval(), expected);
+		EXPECT_EQ(Bits{ccm::remainder(one, zero)}.uintval(), expected);
+
+		int quotient = 17;
+		EXPECT_EQ(Bits{ccm::remquo(inf, one, &quotient)}.uintval(), expected);
+		EXPECT_EQ(quotient, 0);
+	};
+
+	check(1.0F);
+	check(1.0);
 }
 
-TEST(CcmathBasicTests, Nan_LDouble128bit)
+TEST(CcmathBasicTests, DeterministicNanPropagation)
 {
-	std::array<std::byte, sizeof(long double)> ccm_nan_bits = ldoubleToByteArray<sizeof(long double)>(ccm::nanl(""));
-	std::array<std::byte, sizeof(long double)> std_nan_bits = ldoubleToByteArray<sizeof(long double)>(std::nanl(""));
+	const ccm::test::ScopedFenvEnvironment environment;
+	const auto check = [](auto one)
+	{
+		using Bits = FPBits<decltype(one)>;
+		using ccm::_internal::types::Sign;
+		const auto first	 = Bits::quiet_nan(Sign::NEG, 0x12345);
+		const auto second	 = Bits::quiet_nan(Sign::POS, 0x54321);
+		const auto x		 = ccm::test::runtime_value(first.get_val());
+		const auto y		 = ccm::test::runtime_value(second.get_val());
+		const auto signaling = ccm::test::runtime_value(Bits::signaling_nan(Sign::NEG, 0x12345).get_val());
+		const auto inf		 = ccm::test::runtime_value(Bits::inf().get_val());
 
-	EXPECT_EQ(ccm_nan_bits, std_nan_bits);
+		EXPECT_EQ(Bits{ccm::sqrt(ccm::test::runtime_value(-one))}.uintval(), Bits::quiet_nan().uintval());
+		EXPECT_EQ(Bits{ccm::log(ccm::test::runtime_value(-one))}.uintval(), Bits::quiet_nan(Sign::NEG).uintval());
+		EXPECT_EQ(Bits{ccm::log2(ccm::test::runtime_value(-one))}.uintval(), Bits::quiet_nan(Sign::NEG).uintval());
+		EXPECT_EQ(Bits{ccm::log10(ccm::test::runtime_value(-one))}.uintval(), Bits::quiet_nan(Sign::NEG).uintval());
+		EXPECT_EQ(Bits{ccm::sqrt(signaling)}.uintval(), first.uintval());
+		EXPECT_EQ(Bits{ccm::log2(signaling)}.uintval(), first.uintval());
+		EXPECT_EQ(Bits{ccm::logb(signaling)}.uintval(), first.uintval());
+		EXPECT_EQ(Bits{ccm::acos(signaling)}.uintval(), first.uintval());
+		EXPECT_EQ(Bits{ccm::asin(signaling)}.uintval(), first.uintval());
+		EXPECT_EQ(Bits{ccm::fma(x, y, signaling)}.uintval(), first.uintval());
+		EXPECT_EQ(Bits{ccm::fma(one, y, x)}.uintval(), second.uintval());
+		EXPECT_EQ(Bits{ccm::fma(inf, one - one, x)}.uintval(), first.uintval());
+		EXPECT_EQ(Bits{ccm::lerp(x, y, signaling)}.uintval(), first.uintval());
+		EXPECT_EQ(Bits{ccm::fdim(x, signaling)}.uintval(), first.uintval());
+		EXPECT_EQ(Bits{ccm::fmax(x, y)}.uintval(), first.uintval());
+		EXPECT_EQ(Bits{ccm::fmin(y, x)}.uintval(), second.uintval());
+		EXPECT_EQ(ccm::fmin(one, x), one);
+		EXPECT_EQ(ccm::fmax(y, one), one);
+		EXPECT_EQ(Bits{ccm::fmod(y, signaling)}.uintval(), second.uintval());
+		EXPECT_EQ(Bits{ccm::remainder(y, signaling)}.uintval(), second.uintval());
+		EXPECT_EQ(Bits{ccm::nextafter(y, signaling)}.uintval(), second.uintval());
+		EXPECT_EQ(Bits{ccm::hypot(y, signaling)}.uintval(), second.uintval());
+		EXPECT_EQ(Bits{ccm::hypot(one, y, signaling)}.uintval(), second.uintval());
+		EXPECT_EQ(ccm::hypot(inf, x), inf);
+		EXPECT_EQ(Bits{ccm::atan2(y, signaling)}.uintval(), second.uintval());
+		EXPECT_EQ(Bits{ccm::atan2(signaling, y)}.uintval(), first.uintval());
 
-	// Check the outcome if we are handling a string with a single character that represents a number
-	ccm_nan_bits = ldoubleToByteArray<sizeof(long double)>(ccm::nanl("1"));
-	std_nan_bits = ldoubleToByteArray<sizeof(long double)>(std::nanl("1"));
-	EXPECT_EQ(ccm_nan_bits, std_nan_bits);
+		int quotient = 17;
+		EXPECT_EQ(Bits{ccm::remquo(y, signaling, &quotient)}.uintval(), second.uintval());
+		EXPECT_EQ(quotient, 0);
+		EXPECT_EQ(ccm::remquo(-13 * one, one, &quotient), one - one);
+		EXPECT_EQ(quotient, -5);
 
-	// Check the outcome if we are handling a string with a single character that represents a number
-	ccm_nan_bits = ldoubleToByteArray<sizeof(long double)>(ccm::nanl("2"));
-	std_nan_bits = ldoubleToByteArray<sizeof(long double)>(std::nanl("2"));
-	EXPECT_EQ(ccm_nan_bits, std_nan_bits);
+		int exponent = 17;
+		EXPECT_EQ(Bits{ccm::frexp(x, &exponent)}.uintval(), first.uintval());
+		EXPECT_EQ(exponent, 0);
 
-	// Check the outcome if we are handling a string with a single character that represents a letter
-	ccm_nan_bits = ldoubleToByteArray<sizeof(long double)>(ccm::nanl("a"));
-	std_nan_bits = ldoubleToByteArray<sizeof(long double)>(std::nanl("a"));
-	EXPECT_EQ(ccm_nan_bits, std_nan_bits);
+		exponent = 17;
+		EXPECT_EQ(Bits{ccm::frexp(signaling, exponent)}.uintval(), first.uintval());
+		EXPECT_EQ(exponent, 0);
 
-	// Check the outcome if we are handling a string with multiple characters and no numbers or hex prefix
-	ccm_nan_bits = ldoubleToByteArray<sizeof(long double)>(ccm::nanl("foobar"));
-	std_nan_bits = ldoubleToByteArray<sizeof(long double)>(std::nanl("foobar"));
-	EXPECT_EQ(ccm_nan_bits, std_nan_bits);
+		exponent = 17;
+		EXPECT_EQ(ccm::frexp(inf, exponent), inf);
+		EXPECT_EQ(exponent, 0);
 
-	// Check the outcome if we are handling a string with multiple characters with both numbers and characters with no hex prefix
-	ccm_nan_bits = ldoubleToByteArray<sizeof(long double)>(ccm::nanl("foo123bar"));
-	std_nan_bits = ldoubleToByteArray<sizeof(long double)>(std::nanl("foo123bar"));
-	EXPECT_EQ(ccm_nan_bits, std_nan_bits);
+		using Wide			   = FPBits<long double>;
+		constexpr auto payload = static_cast<typename Wide::storage_type>(0x12345) << (Wide::fraction_length - Bits::fraction_length);
+		const auto target	   = ccm::test::runtime_value(Wide::quiet_nan(Sign::NEG, payload).get_val());
+		EXPECT_EQ(Bits{ccm::nexttoward(one, target)}.uintval(), first.uintval());
+		EXPECT_EQ(Bits{ccm::nexttoward(y, target)}.uintval(), second.uintval());
+	};
 
-	// Check the outcome if we are handling a string with a hex prefix and a single character
-	ccm_nan_bits = ldoubleToByteArray<sizeof(long double)>(ccm::nanl("0x1"));
-	std_nan_bits = ldoubleToByteArray<sizeof(long double)>(std::nanl("0x1"));
-	EXPECT_EQ(ccm_nan_bits, std_nan_bits);
-
-	// Check for multi-digit wrapping
-	ccm_nan_bits = ldoubleToByteArray<sizeof(long double)>(ccm::nanl("000000000000000000000000000000000000000000000000000000001"));
-	std_nan_bits = ldoubleToByteArray<sizeof(long double)>(std::nanl("000000000000000000000000000000000000000000000000000000001"));
-	EXPECT_EQ(ccm_nan_bits, std_nan_bits);
-
-	// Check the outcome if we are handling a string with a hex prefix and a single character
-	ccm_nan_bits = ldoubleToByteArray<sizeof(long double)>(ccm::nanl("0x2"));
-	std_nan_bits = ldoubleToByteArray<sizeof(long double)>(std::nanl("0x2"));
-	EXPECT_EQ(ccm_nan_bits, std_nan_bits);
-
-	// Check for multi-digit wrapping
-	ccm_nan_bits = ldoubleToByteArray<sizeof(long double)>(ccm::nanl("000000000000000000000000000000000000000000000000000000002"));
-	std_nan_bits = ldoubleToByteArray<sizeof(long double)>(std::nanl("000000000000000000000000000000000000000000000000000000002"));
-	EXPECT_EQ(ccm_nan_bits, std_nan_bits);
+	check(1.0F);
+	check(1.0);
 }
-	#else
 
-TEST(CcmathBasicTests, Nan_LDoubleUnknownBits)
+TEST(CcmathBasicTests, DeterministicNanPayloadBeforeConversion)
 {
-	FAIL() << "We do not know how to handle long doubles with an unknown number of bits. Please report this if you see this failure.";
+	const ccm::test::ScopedFenvEnvironment environment;
+	const auto check = [](auto one)
+	{
+		using Bits		= FPBits<decltype(one)>;
+		const auto nan	= Bits::quiet_nan(ccm::_internal::types::Sign::NEG, 0x12345);
+		const auto x	= ccm::test::runtime_value(nan.get_val());
+		const auto half = one / 2;
+
+		EXPECT_EQ(Bits{ccm::exp(x)}.uintval(), nan.uintval());
+		EXPECT_EQ(Bits{ccm::exp2(x)}.uintval(), nan.uintval());
+		EXPECT_EQ(Bits{ccm::expm1(x)}.uintval(), nan.uintval());
+		EXPECT_EQ(Bits{ccm::log(x)}.uintval(), nan.uintval());
+		EXPECT_EQ(Bits{ccm::log10(x)}.uintval(), nan.uintval());
+		EXPECT_EQ(Bits{ccm::log1p(x)}.uintval(), nan.uintval());
+		EXPECT_EQ(Bits{ccm::tgamma(x)}.uintval(), nan.uintval());
+		EXPECT_EQ(Bits{ccm::lgamma(x)}.uintval(), nan.uintval());
+		EXPECT_EQ(Bits{ccm::cbrt(x)}.uintval(), nan.uintval());
+		EXPECT_EQ(Bits{ccm::pow(x, half)}.uintval(), nan.uintval());
+		EXPECT_EQ(Bits{ccm::pow(half, x)}.uintval(), nan.uintval());
+		EXPECT_EQ(ccm::pow(x, one - one), one);
+		EXPECT_EQ(ccm::pow(one, x), one);
+		EXPECT_EQ(Bits{ccm::atan(x)}.uintval(), nan.uintval());
+		EXPECT_EQ(Bits{ccm::atan2(one, x)}.uintval(), nan.uintval());
+		EXPECT_EQ(Bits{ccm::atan2(x, one)}.uintval(), nan.uintval());
+		EXPECT_EQ(Bits{ccm::hypot(x, one)}.uintval(), nan.uintval());
+		EXPECT_EQ(Bits{ccm::hypot(one, one, x)}.uintval(), nan.uintval());
+		EXPECT_EQ(Bits{ccm::sin(x)}.uintval(), nan.uintval());
+		EXPECT_EQ(Bits{ccm::cos(x)}.uintval(), nan.uintval());
+		EXPECT_EQ(Bits{ccm::tan(x)}.uintval(), nan.uintval());
+	};
+
+	check(1.0F);
+	check(1.0);
+	check(1.0L);
 }
+
+TEST(CcmathBasicTests, DeterministicNanPromotion)
+{
+	const ccm::test::ScopedFenvEnvironment environment;
+	using ccm::_internal::types::Sign;
+	using Single			= FPBits<float>;
+	using Double			= FPBits<double>;
+	constexpr auto payload	= static_cast<Double::storage_type>(0x12345) << (Double::fraction_length - Single::fraction_length);
+	constexpr auto expected = Double::quiet_nan(Sign::NEG, payload).uintval();
+	constexpr auto first	= Single::quiet_nan(Sign::NEG, 0x12345).get_val();
+	constexpr auto second	= Double::quiet_nan(Sign::POS, 0x54321).get_val();
+
+	static_assert(Double{ccm::fma(first, 1.0, second)}.uintval() == expected);
+	static_assert(Double{ccm::atan2(first, second)}.uintval() == expected);
+	const auto x		 = ccm::test::runtime_value(first);
+	const auto y		 = ccm::test::runtime_value(second);
+	const auto signaling = ccm::test::runtime_value(Single::signaling_nan(Sign::NEG, 0x12345).get_val());
+	EXPECT_EQ(Double{ccm::fma(signaling, 1.0, y)}.uintval(), expected);
+	EXPECT_EQ(Double{ccm::fmin(x, y)}.uintval(), expected);
+	EXPECT_EQ(Double{ccm::fmax(x, y)}.uintval(), expected);
+	EXPECT_EQ(Double{ccm::copysign(x, -1.0)}.uintval(), expected);
+	EXPECT_EQ(Double{ccm::nextafter(x, y)}.uintval(), expected);
+	EXPECT_EQ(Double{ccm::pow(x, 0.5)}.uintval(), expected);
+	EXPECT_EQ(Double{ccm::hypot(1.0, x, y)}.uintval(), expected);
+	EXPECT_EQ(Double{ccm::lerp(x, y, 0.5)}.uintval(), expected);
+	int quotient = 17;
+	EXPECT_EQ(Double{ccm::remquo(x, y, &quotient)}.uintval(), expected);
+	EXPECT_EQ(quotient, 0);
+}
+
+TEST(CcmathBasicTests, DeterministicSignalingNan)
+{
+	const ccm::test::ScopedFenvEnvironment environment;
+	using ccm::_internal::types::Sign;
+	const auto check = [](auto x)
+	{
+		using T					= decltype(x);
+		using Bits				= FPBits<T>;
+		constexpr auto expected = Bits::quiet_nan(Sign::NEG, 0x12345).uintval();
+		T whole{};
+		return Bits{ccm::ceil(x)}.uintval() == expected && Bits{ccm::floor(x)}.uintval() == expected && Bits{ccm::nearbyint(x)}.uintval() == expected &&
+			   Bits{ccm::rint(x)}.uintval() == expected && Bits{ccm::round(x)}.uintval() == expected && Bits{ccm::trunc(x)}.uintval() == expected &&
+			   Bits{ccm::tan(x)}.uintval() == expected && Bits{ccm::ldexp(x, 1)}.uintval() == expected && Bits{ccm::scalbn(x, 1)}.uintval() == expected &&
+			   Bits{ccm::scalbln(x, 1L)}.uintval() == expected && Bits{ccm::modf(x, &whole)}.uintval() == expected && Bits{whole}.uintval() == expected;
+	};
+
+	constexpr auto f = FPBits<float>::signaling_nan(Sign::NEG, 0x12345).get_val();
+	constexpr auto d = FPBits<double>::signaling_nan(Sign::NEG, 0x12345).get_val();
+	static_assert(check(f));
+	static_assert(check(d));
+	EXPECT_TRUE(check(ccm::test::runtime_value(f)));
+	EXPECT_TRUE(check(ccm::test::runtime_value(d)));
+}
+
+TEST(CcmathBasicTests, DeterministicNanConstants)
+{
+	using Bits = FPBits<double>;
+	using ccm::_internal::types::Sign;
+	constexpr auto first = Bits::quiet_nan(Sign::NEG, 0x12345);
+	constexpr double x	 = first.get_val();
+	constexpr double y	 = Bits::quiet_nan(Sign::POS, 0x54321).get_val();
+
+	static_assert(Bits{ccm::fma(1.0, x, y)}.uintval() == first.uintval());
+	static_assert(Bits{ccm::atan2(x, y)}.uintval() == first.uintval());
+	static_assert(Bits{ccm::hypot(x, y)}.uintval() == first.uintval());
+	static_assert(Bits{ccm::nextafter(x, y)}.uintval() == first.uintval());
+	static_assert(Bits{ccm::lerp(x, y, 0.5)}.uintval() == first.uintval());
+	static_assert(Bits{ccm::remainder(x, y)}.uintval() == first.uintval());
+	#ifdef CCMATH_HAS_PERMISSIVE_ERRNO_CONSTANTS
+	static_assert(Bits{ccm::sqrt(-1.0)}.uintval() == Bits::quiet_nan().uintval());
+	static_assert(Bits{ccm::log2(-1.0)}.uintval() == Bits::quiet_nan(Sign::NEG).uintval());
 	#endif
-#endif // !(defined(SYCL_LANGUAGE_VERSION) || defined(__INTEL_LLVM_COMPILER))
+}
+#endif

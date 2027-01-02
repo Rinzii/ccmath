@@ -26,29 +26,30 @@
 // clang-format off
 #include <cmath>
 
+#if defined(_WIN32)
+	#ifndef NOMINMAX
+		#define NOMINMAX
+	#endif
+	#include <windows.h>
+#endif
+
 #include <ccmath/ccmath.hpp>
+#include <ccmath/ext/batch.hpp>
 // clang-format on
 
-// Pull in the runtime headers that carried the forward declarations directly, so the guard holds even
-// if the umbrella header stops including one of them.
-#include "ccmath/internal/math/runtime/func/basic/fmod_rt.hpp"
-#include "ccmath/internal/math/runtime/func/basic/remainder_rt.hpp"
-#include "ccmath/internal/math/runtime/func/expo/exp2_rt.hpp"
-#include "ccmath/internal/math/runtime/func/expo/log10_rt.hpp"
-#include "ccmath/internal/math/runtime/func/expo/log2_rt.hpp"
-#include "ccmath/internal/math/runtime/func/expo/log_rt.hpp"
-#include "ccmath/internal/math/runtime/func/misc/gamma_rt.hpp"
-#include "ccmath/internal/math/runtime/func/misc/lgamma_rt.hpp"
-#include "ccmath/internal/math/runtime/func/trig/cos_rt.hpp"
-#include "ccmath/internal/math/runtime/func/trig/sin_rt.hpp"
-#include "ccmath/internal/math/runtime/func/trig/tan_rt.hpp"
-
 #include <gtest/gtest.h>
+
+#ifndef CCM_CONFIG_DETERMINISTIC
+// ilogb_test.cpp includes the same headers in the opposite order.
+static_assert(ccm::ilogb_zero == FP_ILOGB0);
+static_assert(ccm::ilogb_nan == FP_ILOGBNAN);
+#endif
 
 namespace
 {
 	// Force a genuine runtime call so the runtime dispatch is exercised rather than constant folded.
-	template <typename T> T runtime(T value)
+	template <typename T>
+	T runtime(T value)
 	{
 		volatile T sink = value;
 		return sink;
@@ -73,11 +74,10 @@ TEST(CcmathSystemMathHeaderCoexistence, RuntimeKernelsResolveAlongsideSystemMath
 	EXPECT_FLOAT_EQ(ccm::tgammaf(runtime(5.0F)), 24.0F);
 }
 
-TEST(CcmathSystemMathHeaderCoexistence, RuntimeEntryPointsResolveAlongsideSystemMath)
+TEST(CcmathSystemMathHeaderCoexistence, LongDoubleOverloads)
 {
-	// The runtime entry points are what included the previously conflicting headers, so call them too.
-	EXPECT_DOUBLE_EQ(ccm::rt::exp2_rt(runtime(3.0)), 8.0);
-	EXPECT_DOUBLE_EQ(ccm::rt::sin_rt(runtime(0.0)), 0.0);
-	EXPECT_DOUBLE_EQ(ccm::rt::gamma_rt(runtime(5.0)), 24.0);
-	EXPECT_DOUBLE_EQ(ccm::rt::remainder_rt(runtime(7.0), runtime(3.0)), 1.0);
+	EXPECT_EQ(ccm::exp2l(runtime(3.0L)), 8.0L);
+	EXPECT_EQ(ccm::sinl(runtime(0.0L)), 0.0L);
+	EXPECT_EQ(ccm::tgammal(runtime(5.0L)), 24.0L);
+	EXPECT_EQ(ccm::remainderl(runtime(7.0L), runtime(3.0L)), 1.0L);
 }

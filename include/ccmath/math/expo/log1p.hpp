@@ -8,97 +8,52 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/expo/log1p.hpp
+ * \ingroup expo
+ * \brief Natural logarithms of one plus the argument.
+ */
+
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/expo/log1p.hpp"
-#include "ccmath/internal/math/generic/func/expo/log1p_gen.hpp"
-#include "ccmath/internal/math/runtime/func/expo/log1p_rt.hpp"
-#include "ccmath/internal/predef/unlikely.hpp"
-#include "ccmath/internal/support/fenv/fenv_support.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/compare/isnan.hpp"
-#include "ccmath/math/expo/impl/log1p_impl.hpp"
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
+#include "__log1p/kernel.hpp"
 
-#include <limits>
-#include <type_traits>
-
-#if defined(_MSC_VER) && !defined(__clang__)
-	#include "ccmath/internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
-CCM_DISABLE_MSVC_WARNING(4702)
-#endif
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
-	 * @brief Computes log(1 + num) with improved accuracy near zero.
-	 * @tparam T Floating-point type.
-	 * @param num Floating-point value.
-	 * @return Natural logarithm of 1 + num. Returns -inf for num == -1 and NaN for num < -1.
+	 * \addtogroup expo
+	 * \{
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T log1p(T num)
+
+	/**
+	 * \brief Computes the natural logarithm of one plus the argument accurately near zero.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Increment to one.
+	 * \return The natural logarithm of 1 + num. An argument of -1 gives negative infinity and smaller values give NaN.
+	 */
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
+	constexpr T log1p(T num)
 	{
-		if constexpr (ccm::builtin::has_constexpr_log1p<T>)
-		{
-			return ccm::builtin::log1p_ct(num);
-		} else
-		{
-			if (num == static_cast<T>(0))
-			{
-				if (!ccm::support::is_constant_evaluated())
-				{
-					return ccm::rt::log1p_rt(num);
-				}
-				return internal::log1p_zero_result(num);
-			}
-
-			if (CCM_UNLIKELY(ccm::isnan(num)))
-			{
-				return std::numeric_limits<T>::quiet_NaN();
-			}
-
-			if (num == std::numeric_limits<T>::infinity())
-			{
-				return std::numeric_limits<T>::infinity();
-			}
-
-			if (num == static_cast<T>(-1))
-			{
-				ccm::support::fenv::set_errno_if_required(ERANGE);
-				ccm::support::fenv::raise_except_if_required(FE_DIVBYZERO);
-				return -std::numeric_limits<T>::infinity();
-			}
-
-			if (num < static_cast<T>(-1))
-			{
-				ccm::support::fenv::set_errno_if_required(EDOM);
-				ccm::support::fenv::raise_except_if_required(FE_INVALID);
-				return -std::numeric_limits<T>::quiet_NaN();
-			}
-
-			if (ccm::support::is_constant_evaluated())
-			{
-				return gen::log1p_gen(num);
-			}
-
-			return ccm::rt::log1p_rt(num);
-		}
+		return _internal::gen::log1p_gen(num);
 	}
 
 	/**
-	 * @brief Computes log(1 + num) after promoting an integer input to double.
-	 * @tparam Integer Integral type.
-	 * @param num Integer value.
-	 * @return Natural logarithm of 1 + num as double.
+	 * \brief Computes the logarithm of one plus an integer converted to double.
+	 * \tparam Integer Integer type of the argument.
+	 * \param num Integer increment to one.
+	 * \return The natural logarithm of 1 + num as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double log1p(Integer num)
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
+	constexpr double log1p(Integer num)
 	{
 		return ccm::log1p<double>(static_cast<double>(num));
 	}
 
 	/**
-	 * @brief Computes log(1 + num) for float.
-	 * @param num Floating-point value.
-	 * @return Natural logarithm of 1 + num as float.
+	 * \brief Single-precision form of ccm::log1p.
+	 * \param num Increment to one.
+	 * \return The natural logarithm of 1 + num as a float.
 	 */
 	constexpr float log1pf(float num)
 	{
@@ -106,12 +61,17 @@ namespace ccm
 	}
 
 	/**
-	 * @brief Computes log(1 + num) for long double.
-	 * @param num Floating-point value.
-	 * @return Natural logarithm of 1 + num as long double.
+	 * \brief Long double form of ccm::log1p.
+	 * \param num Increment to one.
+	 * \return The natural logarithm of 1 + num as a long double.
 	 */
 	constexpr long double log1pl(long double num)
 	{
 		return ccm::log1p<long double>(num);
 	}
-} // namespace ccm
+
+	/**
+	 * \}
+	 */
+
+CCM_END_NAMESPACE

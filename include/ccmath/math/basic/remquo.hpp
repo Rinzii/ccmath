@@ -8,116 +8,62 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/basic/remquo.hpp
+ * \ingroup basic
+ * \brief Floating-point remainders and signed low bits of the quotient.
+ */
+
 #pragma once
 
-#include "ccmath/math/basic/impl/remquo_double_impl.hpp"
-#include "ccmath/math/basic/impl/remquo_float_impl.hpp"
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
+#include "../../__internal/predef/attributes/always_inline.hpp"
+#include "../../__internal/support/cmath_result.hpp"
+#include "__fmod/fmod_impl.hpp"
 
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
-	 * @brief Signed remainder as well as the three last bits of the division operation
-	 * @tparam T The type of the arguments
-	 * @param x Floating-point or integer value
-	 * @param y Floating-point or integer value
-	 * @param quo Pointer to int to store the sign and some bits of x / y
-	 * @return If successful, returns the floating-point remainder of the division x / y as defined in ccm::remainder, and stores, in *quo, the sign and at
-	 * least three of the least significant bits of x / y
-	 *
-	 * @attention If you want the quotient pointer to work within a constant context you must perform something like as follows: (The below code will work with
-	 * constexpr and static_assert)
-	 *
-	 * @code
-	 * constexpr double get_remainder(double x, double y)
-	 * {
-	 *      int quotient {0};
-	 *      double remainder = ccm::remquo(x, y, &quotient);
-	 *      return remainder;
-	 *  }
-	 *
-	 *  constexpr int get_quotient(double x, double y)
-	 *  {
-	 *      int quotient {0};
-	 *      ccm::remquo(x, y, &quotient);
-	 *      return quotient;
-	 *  }
-	 *  @endcode
+	 * \addtogroup basic
+	 * \{
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T remquo(T x, T y, int * quo)
+
+	/**
+	 * \brief Computes the remainder and records low bits of the nearest integer quotient.
+	 * \tparam T Floating-point type of the dividend, divisor, and remainder.
+	 * \param x Dividend.
+	 * \param y Divisor.
+	 * \param quo Pointer to an int that receives signed low bits of the rounded quotient.
+	 * \return The remainder with quotient ties rounded to even or NaN for an infinite dividend or zero divisor.
+	 */
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
+	CCM_ALWAYS_INLINE constexpr T remquo(T x, T y, int * quo)
 	{
-		if constexpr (std::is_same_v<T, float>)
-		{
-			return internal::remquo_float(x, y, quo);
-		} else
-		{
-			// double runs natively. long double delegates to the double kernel, so the narrowing
-			// is made explicit to stay clean under -Wconversion.
-			return static_cast<T>(internal::remquo_double(static_cast<double>(x), static_cast<double>(y), quo));
-		}
+		return _internal::impl::remainder_kernel<true>(x, y, quo);
 	}
 
 	/**
-	 * @brief Signed remainder as well as the three last bits of the division operation
-	 * @tparam Arithmetic1 The type of the first argument
-	 * @tparam Arithmetic2 The type of the second argument
-	 * @param x Floating-point or integer values
-	 * @param y Floating-point or integer values
-	 * @param quo Pointer to int to store the sign and some bits of x / y
-	 * @return If successful, returns the floating-point remainder of the division x / y as defined in ccm::remainder, and stores, in *quo, the sign and at
-	 * least three of the least significant bits of x / y
-	 *
-	 * @attention If you want the quotient pointer to work within a constant context you must perform something like as follows: (The below code will work with
-	 * constexpr and static_assert)
-	 *
-	 * @code
-	 * constexpr double get_remainder(double x, double y)
-	 * {
-	 *      int quotient {0};
-	 *      double remainder = ccm::remquo(x, y, &quotient);
-	 *      return remainder;
-	 *  }
-	 *
-	 *  constexpr int get_quotient(double x, double y)
-	 *  {
-	 *      int quotient {0};
-	 *      ccm::remquo(x, y, &quotient);
-	 *      return quotient;
-	 *  }
-	 *  @endcode
+	 * \brief Computes the remainder and quotient bits after conversion to a common floating-point type.
+	 * \tparam Arithmetic1 Arithmetic type of the dividend.
+	 * \tparam Arithmetic2 Arithmetic type of the divisor.
+	 * \param x Dividend.
+	 * \param y Divisor.
+	 * \param quo Pointer to an int that receives signed low bits of the rounded quotient.
+	 * \return The remainder in the common floating-point type.
 	 */
-	template <class Arithmetic1, class Arithmetic2, std::enable_if_t<std::is_arithmetic_v<Arithmetic1> && std::is_arithmetic_v<Arithmetic2>, bool> = true>
-	constexpr std::common_type_t<Arithmetic1, Arithmetic2> remquo(Arithmetic1 x, Arithmetic2 y, int * quo)
+	template <typename Arithmetic1, typename Arithmetic2, typename = _internal::support::enable_if_mixed_arithmetic_t<Arithmetic1, Arithmetic2>>
+	constexpr auto remquo(Arithmetic1 x, Arithmetic2 y, int * quo)
 	{
-		using shared_type = std::common_type_t<Arithmetic1, Arithmetic2>;
-		return ccm::remquo<shared_type>(static_cast<shared_type>(x), static_cast<shared_type>(y), quo);
+		using shared_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
+		return ccm::remquo<shared_type>(_internal::support::cmath_promote<shared_type>(x), _internal::support::cmath_promote<shared_type>(y), quo);
 	}
 
 	/**
-	 * @brief Signed remainder as well as the three last bits of the division operation
-	 * @param x Floating-point value
-	 * @param y Floating-point value
-	 * @param quo Pointer to int to store the sign and some bits of x / y
-	 * @return If successful, returns the floating-point remainder of the division x / y as defined in ccm::remainder, and stores, in *quo, the sign and at
-	 * least three of the least significant bits of x / y
-	 *
-	 * @attention If you want the quotient pointer to work within a constant context you must perform something like as follows: (The below code will work with
-	 * constexpr and static_assert)
-	 *
-	 * @code
-	 * constexpr double get_remainder(double x, double y)
-	 * {
-	 *      int quotient {0};
-	 *      double remainder = ccm::remquo(x, y, &quotient);
-	 *      return remainder;
-	 *  }
-	 *
-	 *  constexpr int get_quotient(double x, double y)
-	 *  {
-	 *      int quotient {0};
-	 *      ccm::remquo(x, y, &quotient);
-	 *      return quotient;
-	 *  }
-	 *  @endcode
+	 * \brief Single-precision form of ccm::remquo.
+	 * \param x Dividend.
+	 * \param y Divisor.
+	 * \param quo Pointer to an int that receives signed low bits of the rounded quotient.
+	 * \return The remainder as a float.
 	 */
 	constexpr float remquof(float x, float y, int * quo)
 	{
@@ -125,38 +71,27 @@ namespace ccm
 	}
 
 	/**
-	 * @brief Signed remainder as well as the three last bits of the division operation
-	 * @param x Floating-point value
-	 * @param y Floating-point value
-	 * @param quo Pointer to int to store the sign and some bits of x / y
-	 * @return If successful, returns the floating-point remainder of the division x / y as defined in ccm::remainder, and stores, in *quo, the sign and at
-	 * least three of the least significant bits of x / y
-	 *
-	 * @attention If you want the quotient pointer to work within a constant context you must perform something like as follows: (The below code will work with
-	 * constexpr and static_assert)
-	 *
-	 * @code
-	 * constexpr double get_remainder(double x, double y)
-	 * {
-	 *      int quotient {0};
-	 *      double remainder = ccm::remquo(x, y, &quotient);
-	 *      return remainder;
-	 *  }
-	 *
-	 *  constexpr int get_quotient(double x, double y)
-	 *  {
-	 *      int quotient {0};
-	 *      ccm::remquo(x, y, &quotient);
-	 *      return quotient;
-	 *  }
-	 *  @endcode
+	 * \brief Long double form of ccm::remquo.
+	 * \param x Dividend.
+	 * \param y Divisor.
+	 * \param quo Pointer to an int that receives signed low bits of the rounded quotient.
+	 * \return The remainder as a long double.
 	 */
 	constexpr long double remquol(long double x, long double y, int * quo)
 	{
-		// Currently, due to technical issues, the long double version of remquo is not implemented.
-		// For now, we will cast the long double variables to a double and call the double version of remquo.
-		return static_cast<long double>(ccm::remquo<double>(static_cast<double>(x), static_cast<double>(y), quo));
+		return ccm::remquo<long double>(x, y, quo);
 	}
-} // namespace ccm
 
-/// @ingroup basic
+	/**
+	 * \}
+	 */
+
+#ifndef CCM_DOXYGEN
+	template <typename T, typename U, _internal::support::enable_if_same_floating_t<T, U> = true>
+	constexpr T remquo(T x, T y, int * quo)
+	{
+		return ccm::remquo<T>(x, y, quo);
+	}
+#endif
+
+CCM_END_NAMESPACE

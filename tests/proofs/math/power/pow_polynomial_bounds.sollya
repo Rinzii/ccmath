@@ -1,0 +1,64 @@
+/* Copyright (c) Ian Pike
+ * Copyright (c) CCMath contributors
+ *
+ * CCMath is provided under the Apache-2.0 License WITH LLVM-exception.
+ * See LICENSE for more information.
+ *
+ * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ */
+dieonerrormode = on!;
+prec = 300!;
+display = hexadecimal!;
+
+// Each double-double row contributes two consecutive binary64 limbs.
+procedure polynomial(column, count, stride) {
+    var coeffs, p, i, c;
+    coeffs = parse("[|" @ __argv[column] @ "|]");
+    if !(length(coeffs) == count*stride) then { print("FAIL coefficient count"); quit; };
+    p = 0;
+    for i from count-1 to 0 by -1 do {
+        c = round(coeffs[i*stride], D, RN);
+        if stride == 2 then c = c + round(coeffs[i*stride+1], D, RN);
+        p = c + x*p;
+    };
+    return p;
+};
+// Advance one binary64 step past the nearest Sollya endpoint to retain an upper bound.
+procedure upper(a) {
+    var v, u;
+    v = round(a, D, RN);
+    if v == 0 then u = 2^-1074 else
+        u = round(v + 2^max(-1074, exponent(v) + precision(v) - 53), D, RN);
+    return u;
+};
+procedure expbound(p) { return sup(supnorm(p, 2^(x/64), [-2^-1; 2^-1], absolute, 1b-20)); };
+procedure logbound(p, domain) { return sup(1.5 * supnorm(x*p, log2(1+x), domain, relative, 1b-20)); };
+
+fmt = __argv[0]; gappa = parse(__argv[1]);
+expsup = expbound(polynomial(2, 6, 1));
+print(fmt, "exp supnorm:", expsup);
+if fmt == "double" then {
+    logsup = logbound(polynomial(3, 7, 1), [-2^-8; 2^-7]);
+    logdd = logbound(polynomial(4, 6, 2), [-0x1.3ffcp-15; 0x1.3e3dp-15]);
+    expdd = expbound(polynomial(5, 10, 2));
+    print("double log supnorm:", logsup);
+    print("double DD log and exp supnorms:", logdd, expdd);
+    if !(0 <= logsup && logsup < infty && upper(logdd) < 2^-90 && upper(expdd) < 2^-95) then {
+        print("FAIL double-double approximation budget or invalid log bound"); quit;
+    };
+};
+if fmt == "double" then { bits = 53; policy = 4; }
+else { bits = 24; policy = 1/1000; };
+ulp = (upper(expsup) + gappa)*2^bits;
+print(fmt, "exp polynomial ULP bound before reconstruction:", ulp);
+for tier in [|1/2, 3/2|] do {
+    display = decimal!;
+    if ulp < tier then print("aspirational", tier, "ULP: PASS")
+                  else print("aspirational", tier, "ULP: MISS");
+};
+if !(0 <= expsup && expsup < infty && 0 <= ulp && ulp < infty) then {
+    print("FAIL invalid exp bound"); quit;
+};
+if ulp >= policy then { print("FAIL", fmt, "exp polynomial policy:", policy); quit; };
+print("PASS", fmt, "exp");
+quit;

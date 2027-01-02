@@ -8,47 +8,62 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/compare/islessgreater.hpp
+ * \ingroup compare
+ * \brief Ordered inequality for arithmetic arguments.
+ */
+
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/compare/islessgreater.hpp"
-#include "ccmath/math/compare/isunordered.hpp"
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
+#include "../../__internal/support/cmath_result.hpp"
+#include "__isunordered/kernel.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
-	 * @brief Checks if the first argument is less than the second or greater than the second.
-	 * @tparam T Type of the values to compare.
-	 * @param x A floating-point or integer value.
-	 * @param y A floating-point or integer value.
-	 * @return true if the first argument is less than the second or greater than the second, false otherwise.
+	 * \addtogroup compare
+	 * \{
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr bool islessgreater(T x, T y) noexcept
+
+	/**
+	 * \brief Tests whether x and y are ordered and unequal.
+	 * \tparam T Floating-point type of both operands.
+	 * \param x Left operand.
+	 * \param y Right operand.
+	 * \return true if x and y are ordered and unequal, false otherwise.
+	 */
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
+	CCM_ALWAYS_INLINE constexpr bool islessgreater(T x, T y) noexcept
 	{
-		if constexpr (ccm::builtin::has_constexpr_islessgreater<T>)
+		using Bits = _internal::support::fp::FPBits<T>;
+		const Bits a(x), b(y);
+		if (_internal::gen::isunordered_gen(x, y))
 		{
-			return ccm::builtin::islessgreater_ct(x, y);
-		} else
-		{
-			return !ccm::isunordered(x, y) && (x < y || x > y);
+			return false;
 		}
+
+		return _internal::gen::order_key<false>(a) != _internal::gen::order_key<false>(b);
 	}
 
 	/**
-	 * @brief Checks if the first argument is less than the second or greater than the second.
-	 * @tparam Arithmetic1 Arithmetic type of the left-hand side.
-	 * @tparam Arithmetic2 Arithmetic type of the right-hand side.
-	 * @param x Value of the left-hand side of the comparison.
-	 * @param y Value of the right-hand side of the comparison.
-	 * @return true if the first argument is less than the second or greater than the second, false otherwise.
+	 * \brief Compares the operands after conversion to a common floating-point type.
+	 * \tparam Arithmetic1 Arithmetic type of x.
+	 * \tparam Arithmetic2 Arithmetic type of y.
+	 * \param x Left operand.
+	 * \param y Right operand.
+	 * \return true if x and y are ordered and unequal after conversion, false otherwise.
 	 */
-	template <typename Arithmetic1, typename Arithmetic2, std::enable_if_t<std::is_arithmetic_v<Arithmetic1> && std::is_arithmetic_v<Arithmetic2>, bool> = true>
+	template <typename Arithmetic1, typename Arithmetic2, typename = _internal::support::enable_if_arithmetic_t<Arithmetic1, Arithmetic2>>
 	constexpr bool islessgreater(Arithmetic1 x, Arithmetic2 y) noexcept
 	{
-		using shared_type = std::common_type_t<Arithmetic1, Arithmetic2>;
-		return static_cast<shared_type>(islessgreater<shared_type>(static_cast<shared_type>(x), static_cast<shared_type>(y)));
+		using shared_type = _internal::support::cmath_result_t<Arithmetic1, Arithmetic2>;
+		return ccm::islessgreater(_internal::support::cmath_promote<shared_type>(x), _internal::support::cmath_promote<shared_type>(y));
 	}
-} // namespace ccm
 
-/// @ingroup compare
+	/**
+	 * \}
+	 */
+
+CCM_END_NAMESPACE

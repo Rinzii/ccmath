@@ -1,0 +1,27 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::ext::ceil_div(T value, T divisor)
+ * \par Ceiling of a quotient
+ * For a nonzero divisor \f$d\f$, the mathematical result is \f$\lceil x/d\rceil\f$.
+ */
+#endif
+
+/**
+ * \fn T ccm::ext::ceil_div(T value, T divisor)
+ * \anchor ccm_ext_ceil_div_details
+ * \par Signs and exceptional cases
+ * Integer division truncates toward zero. If the operands have the same sign and the remainder is nonzero, the truncated quotient increases by one. For example, dividing 1 by 8 gives 1 while dividing -1 by 8 gives 0.
+ *
+ * A zero divisor gives zero. For other divisors the quotient must fit in the result type. In particular, dividing the most negative int by -1 is undefined if the result exceeds the maximum int.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/ceil_div.hpp>
+ *
+ * static_assert(ccm::ext::ceil_div(17, 8) == 3);
+ * static_assert(ccm::ext::ceil_div(-17, 8) == -2);
+ * static_assert(ccm::ext::ceil_div(-17, -8) == 3);
+ * static_assert(ccm::ext::ceil_div(17, 0) == 0);
+ * \endcode
+ * \see ccm::ceil, [Integer division on cppreference](https://cppreference.com/cpp/language/operator_arithmetic#Multiplicative_operators).
+ */

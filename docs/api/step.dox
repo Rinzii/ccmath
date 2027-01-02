@@ -1,0 +1,18 @@
+/**
+ * \fn T ccm::ext::step(T edge, T value)
+ * \anchor ccm_ext_step_details
+ * \par Equality and unordered comparisons
+ * A value exactly on the threshold gives one. This includes either signed zero when the threshold is zero.
+ *
+ * A quiet NaN in either argument makes the less-than comparison false so the result is one. The result has the same numeric type as the arguments.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/step.hpp>
+ *
+ * static_assert(ccm::ext::step(3, 2) == 0);
+ * static_assert(ccm::ext::step(3, 3) == 1);
+ * static_assert(ccm::ext::step(3.0, 3.5) == 1.0);
+ * \endcode
+ * \see ccm::ext::smoothstep, ccm::ext::sign, ccm::isless.
+ */

@@ -8,101 +8,103 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/basic/min.hpp
+ * \ingroup basic
+ * \brief Selection of the smaller of two values.
+ */
+
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/basic/fmin.hpp"
-#include "ccmath/internal/math/generic/func/basic/min_gen.hpp"
-#include "ccmath/internal/math/runtime/func/basic/fmin_rt.hpp"
-#include "ccmath/internal/predef/unlikely.hpp"
-#include "ccmath/internal/support/fp/fp_bits.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
+#include "../../__internal/support/cmath_result.hpp"
+#include "__min/kernel.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
-	 * @brief Computes the smaller of the two values.
-	 * @tparam T Type of the values to compare.
-	 * @param x Left-hand side of the comparison.
-	 * @param y Right-hand side of the comparison.
-	 * @return If successful, returns the smaller of two floating point values. The value returned is exact and does not depend on any rounding modes.
+	 * \addtogroup basic
+	 * \{
 	 */
-	template <typename T> constexpr T min(const T x, const T y) noexcept
+
+	/**
+	 * \brief Selects the smaller of two values of the same type.
+	 * \tparam T Type of both arguments and the result.
+	 * \param x First value.
+	 * \param y Second value.
+	 * \return The smaller value or the numeric value if exactly one argument is NaN.
+	 */
+	template <typename T>
+	constexpr T min(const T x, const T y) noexcept
 	{
-		if constexpr (ccm::builtin::has_constexpr_fmin<T>)
-		{
-			return ccm::builtin::fmin_ct(x, y);
-		} else if constexpr (std::is_floating_point_v<T>)
-		{
-			if (ccm::support::is_constant_evaluated())
-			{
-				return ccm::gen::min(x, y);
-			}
-			return ccm::rt::fmin_rt(x, y);
-		} else
-		{
-			return ccm::gen::min(x, y);
-		}
+		return _internal::gen::min(x, y);
 	}
 
 	/**
-	 * @brief Computes the smaller of the two values.
-	 * @tparam T Left-hand type of the left-hand value to compare.
-	 * @tparam U Right-hand type of the right-hand value to compare.
-	 * @param x Left-hand side of the comparison.
-	 * @param y Right-hand side of the comparison.
-	 * @return If successful, returns the smaller of two floating point values. The value returned is exact and does not depend on any rounding modes.
+	 * \brief Compares two values after converting them to their common type.
+	 * \tparam T Type of x.
+	 * \tparam U Type of y.
+	 * \param x First value.
+	 * \param y Second value.
+	 * \return The smaller value in the common type.
 	 */
-	template <typename T, typename U> constexpr T min(const T x, const U y) noexcept
+	template <typename T, typename U, typename = _internal::support::enable_if_mixed_t<_internal::cpp::common_type_t<T, U>, T, U>>
+	constexpr auto min(const T x, const U y) noexcept
 	{
 		// Find the common type of the two arguments
-		using shared_type = std::common_type_t<T, U>;
+		using shared_type = _internal::cpp::common_type_t<T, U>;
 
 		// Then cast the arguments to the common type and call the single argument version
-		return static_cast<shared_type>(min<shared_type>(static_cast<shared_type>(x), static_cast<shared_type>(y)));
+		return static_cast<shared_type>(min<shared_type>(_internal::support::cmath_promote<shared_type>(x), _internal::support::cmath_promote<shared_type>(y)));
 	}
 
 	/**
-	 * @brief Computes the smaller of the two values.
-	 * @tparam Real Type of of the values to compare.
-	 * @param x Left-hand side of the comparison.
-	 * @param y Right-hand side of the comparison.
-	 * @return If successful, returns the smaller of two floating point values. The value returned is exact and does not depend on any rounding modes.
+	 * \brief Selects the smaller of two floating-point values.
+	 * \tparam Real Floating-point type of the arguments and result.
+	 * \param x First value.
+	 * \param y Second value.
+	 * \return The smaller value or the numeric value if exactly one argument is NaN.
 	 */
-	template <typename Real, std::enable_if_t<!std::is_integral_v<Real>, bool> = true> constexpr Real fmin(const Real x, const Real y) noexcept
+	template <typename Real, _internal::cpp::enable_if_floating_point_t<Real> = true>
+	constexpr Real fmin(const Real x, const Real y) noexcept
 	{
 		return min<Real>(x, y);
 	}
 
 	/**
-	 * @brief Computes the smaller of the two values.
-	 * @tparam T Left-hand type of the left-hand value to compare.
-	 * @tparam U Right-hand type of the right-hand value to compare.
-	 * @param x Left-hand side of the comparison.
-	 * @param y Right-hand side of the comparison.
-	 * @return If successful, returns the smaller of two floating point values. The value returned is exact and does not depend on any rounding modes.
+	 * \brief Selects the smaller value after conversion to a common floating-point type.
+	 * \tparam T Arithmetic type of x.
+	 * \tparam U Arithmetic type of y.
+	 * \param x First value.
+	 * \param y Second value.
+	 * \return The minimum in the common floating-point type.
 	 */
-	template <typename T, typename U> constexpr auto fmin(const T x, const U y) noexcept
+	template <typename T, typename U, typename = _internal::support::enable_if_mixed_arithmetic_t<T, U>>
+	constexpr auto fmin(const T x, const U y) noexcept
 	{
 		// Find the common type of the two arguments
-		using shared_type = std::common_type_t<T, U>;
+		using shared_type = _internal::support::cmath_result_t<T, U>;
 
 		// Then cast the arguments to the common type and call the single argument version
-		return static_cast<shared_type>(min<shared_type>(static_cast<shared_type>(x), static_cast<shared_type>(y)));
+		return min<shared_type>(_internal::support::cmath_promote<shared_type>(x), _internal::support::cmath_promote<shared_type>(y));
 	}
 
 	/**
-	 * @brief Computes the smaller of the two values.
-	 * @tparam Integer An integral type.
-	 * @param x Right-hand side of the comparison.
-	 * @param y Left-hand side of the comparison.
-	 * @return If successful, returns the smaller of two floating point values. The value returned is exact and does not depend on any rounding modes.
+	 * \}
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr Integer fmin(const Integer x, const Integer y) noexcept
-	{
-		return min<Integer>(x, y);
-	}
-} // namespace ccm
 
-/// @ingroup basic
+#ifndef CCM_DOXYGEN
+	template <typename T, typename U, _internal::support::enable_if_same_t<T, U> = true>
+	constexpr T min(T x, T y) noexcept
+	{
+		return ccm::min<T>(x, y);
+	}
+
+	template <typename T, typename U, _internal::support::enable_if_same_floating_t<T, U> = true>
+	constexpr T fmin(T x, T y) noexcept
+	{
+		return ccm::fmin<T>(x, y);
+	}
+#endif
+
+CCM_END_NAMESPACE

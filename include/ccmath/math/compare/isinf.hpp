@@ -8,43 +8,44 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/compare/isinf.hpp
+ * \ingroup compare
+ * \brief Detection of positive and negative infinity.
+ */
+
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/compare/isinf.hpp"
-#include "ccmath/internal/support/fp/fp_bits.hpp"
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
+#include "__isinf/kernel.hpp"
 
-#include <limits>
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
-	 * @brief Checks if the given number is infinite.
-	 * @tparam T The type of the number to check.
-	 * @param num The number to check.
-	 * @return True if the number is infinite, false otherwise.
+	 * \addtogroup compare
+	 * \{
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr bool isinf(T num) noexcept
+
+	/**
+	 * \brief Tests whether a value is infinite.
+	 */
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
+	constexpr bool isinf(T num) noexcept
 	{
-		if constexpr (ccm::builtin::has_constexpr_isinf<T>)
-		{
-			return ccm::builtin::isinf_ct(num);
-		} else
-		{
-			// If we can't use the builtin, fallback to this comparison and hope for the best.
-			using FPBits_t = typename ccm::support::fp::FPBits<T>;
-			const FPBits_t num_bits(num);
-			return num_bits.is_inf();
-		}
+		return _internal::gen::isinf_gen(num);
 	}
 
 	/**
-	 * @brief Checks if the given number is infinite.
-	 * @tparam Integer The type of the integer to check.
-	 * @return True if the number is infinite, false otherwise.
+	 * \brief Tests an integer for infinity.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr bool isinf(Integer /* num */) noexcept
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
+	constexpr bool isinf([[maybe_unused]] Integer num) noexcept
 	{
 		return false; // Integers cannot be infinite
 	}
-} // namespace ccm
+
+	/**
+	 * \}
+	 */
+
+CCM_END_NAMESPACE

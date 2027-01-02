@@ -8,36 +8,32 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/ccmath.hpp
+ * \brief Includes the public math functions in namespace ccm.
+ *
+ * Include \c ccmath/math/numbers.hpp separately for mathematical constants.
+ * The extension headers are under \c ccmath/ext.
+ */
+
 #pragma once
 
-/// Basic math func
+#include "__internal/config/abi.hpp"
 #include "math/basic.hpp"
-
-/// Comparison func
 #include "math/compare.hpp"
-
-/// Exponential func
 #include "math/expo.hpp"
-
-/// Float manipulation func
 #include "math/fmanip.hpp"
-
-/// Hyperbolic func
 #include "math/hyper.hpp"
-
-/// Nearest func
+#include "math/misc/erf.hpp"
+#include "math/misc/erfc.hpp"
+#include "math/misc/gamma.hpp"
+#include "math/misc/lerp.hpp"
+#include "math/misc/lgamma.hpp"
 #include "math/nearest.hpp"
-
-/// Power func
 #include "math/power.hpp"
-
-/// Special func
 #include "math/special.hpp"
-
-/// Trigonometric func
 #include "math/trig.hpp"
 
-/// Uncategorized func
-#include "ccmath/math/misc/gamma.hpp"
-#include "ccmath/math/misc/lerp.hpp"
-#include "ccmath/math/misc/lgamma.hpp"
+CCM_BEGIN_NAMESPACE
+	inline constexpr unsigned abi_version = CCMATH_ABI_VERSION;
+CCM_END_NAMESPACE

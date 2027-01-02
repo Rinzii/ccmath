@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Removing the pole before rounding gives g' + 2g/x = 1 + g^2 for g(x) = 1/x - cot(x).
+prec = 256!;
+display = hexadecimal!;
+for pole from 0 to 1 do {
+    for j from 0 to 50 do {
+        c = j/64;
+        atZero = (pole == 1) && (j == 0);
+        if atZero then u = 0
+        else if pole == 0 then u = round(tan(c),240,RN)
+        else u = round(-1/tan(c),240,RN);
+        print("CENTER", c);
+        for k from 0 to 11 do {
+            a = coeff(u,k);
+            if pole == 0 then {
+                if k == 0 then a = a-c;
+                if k == 1 then a = a-1;
+            } else if (atZero == false) then a = a + (-1)^k/c^(k+1);
+            if k < 3 then {
+                scale = 2^(54-24*k);
+                h = nearestint(a*scale)/scale;
+                print("HIGH", h);
+                a = a-h;
+            };
+            print("LOW", round(a,D,RN));
+            if atZero then divisorCount = k+3 else divisorCount = k+1;
+            b = round(coeff(1+u*u,k)/divisorCount,240,RN);
+            u = u+b*x^(k+1);
+        };
+    };
+};
+quit;

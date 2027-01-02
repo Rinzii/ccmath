@@ -8,101 +8,52 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/expo/log10.hpp
+ * \ingroup expo
+ * \brief Decimal logarithms.
+ */
+
 #pragma once
 
-#include "ccmath/internal/config/compiler.hpp"
-#include "ccmath/internal/math/generic/builtins/expo/log10.hpp"
-#include "ccmath/internal/math/generic/func/expo/log10_gen.hpp"
-#include "ccmath/internal/math/runtime/func/expo/log10_rt.hpp"
-#include "ccmath/internal/predef/unlikely.hpp"
-#include "ccmath/internal/support/fenv/fenv_support.hpp"
-#include "ccmath/internal/support/fp/directional_rounding_utils.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/compare/isnan.hpp"
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
+#include "__log10/kernel.hpp"
 
-#include <limits>
-#include <type_traits>
-
-#if defined(_MSC_VER) && !defined(__clang__)
-	#include "ccmath/internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
-CCM_DISABLE_MSVC_WARNING(4702)
-#endif
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
-	 * @brief Computes the base-10 logarithm of a floating-point value.
-	 * @tparam T Floating-point type.
-	 * @param num Floating-point value.
-	 * @return Base-10 logarithm of num. Returns -inf for zero and NaN for negative inputs.
+	 * \addtogroup expo
+	 * \{
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T log10(T num)
+
+	/**
+	 * \brief Computes the base-10 logarithm.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Argument of the logarithm.
+	 * \return The base-10 logarithm of num. Negative arguments give NaN and either signed zero gives negative infinity.
+	 */
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
+	constexpr T log10(T num)
 	{
-		if constexpr (ccm::builtin::has_constexpr_log10<T>)
-		{
-			if (ccm::support::is_constant_evaluated())
-			{
-				return ccm::builtin::log10_ct(num);
-			}
-		}
-		{
-			if (num == static_cast<T>(1))
-			{
-				if (ccm::support::is_constant_evaluated())
-				{
-					return static_cast<T>(0);
-				}
-#if defined(CCMATH_COMPILER_APPLE_CLANG) || (defined(_MSC_VER) && !defined(__clang__))
-				return ccm::support::fp::signed_zero_for_current_mode<T>();
-#else
-				return static_cast<T>(0);
-#endif
-			}
-			if (num == static_cast<T>(0))
-			{
-				ccm::support::fenv::set_errno_if_required(ERANGE);
-				ccm::support::fenv::raise_except_if_required(FE_DIVBYZERO);
-				return -std::numeric_limits<T>::infinity();
-			}
-			if (num < static_cast<T>(0))
-			{
-				ccm::support::fenv::set_errno_if_required(EDOM);
-				ccm::support::fenv::raise_except_if_required(FE_INVALID);
-				return -std::numeric_limits<T>::quiet_NaN();
-			}
-			if (CCM_UNLIKELY(num == std::numeric_limits<T>::infinity()))
-			{
-				return std::numeric_limits<T>::infinity();
-			}
-			if (CCM_UNLIKELY(ccm::isnan(num)))
-			{
-				return std::numeric_limits<T>::quiet_NaN();
-			}
-
-			if (!ccm::support::is_constant_evaluated())
-			{
-				return ccm::rt::log10_rt(num);
-			}
-
-			return gen::log10_gen(num);
-		}
+		return _internal::gen::log10_gen(num);
 	}
 
 	/**
-	 * @brief Computes base-10 logarithm after promoting an integer input to double.
-	 * @tparam Integer Integral type.
-	 * @param num Integer value.
-	 * @return Base-10 logarithm of num as double.
+	 * \brief Computes the base-10 logarithm after converting an integer to double.
+	 * \tparam Integer Integer type of the argument.
+	 * \param num Integer argument of the logarithm.
+	 * \return The base-10 logarithm of num as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double log10(Integer num)
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
+	constexpr double log10(Integer num)
 	{
 		return ccm::log10<double>(static_cast<double>(num));
 	}
 
 	/**
-	 * @brief Computes the base-10 logarithm of a float.
-	 * @param num Floating-point value.
-	 * @return Base-10 logarithm as float.
+	 * \brief Single-precision form of ccm::log10.
+	 * \param num Argument of the logarithm.
+	 * \return The base-10 logarithm of num as a float.
 	 */
 	constexpr float log10f(float num)
 	{
@@ -110,12 +61,17 @@ namespace ccm
 	}
 
 	/**
-	 * @brief Computes the base-10 logarithm of a long double.
-	 * @param num Floating-point value.
-	 * @return Base-10 logarithm as long double.
+	 * \brief Long double form of ccm::log10.
+	 * \param num Argument of the logarithm.
+	 * \return The base-10 logarithm of num as a long double.
 	 */
 	constexpr long double log10l(long double num)
 	{
 		return ccm::log10<long double>(num);
 	}
-} // namespace ccm
+
+	/**
+	 * \}
+	 */
+
+CCM_END_NAMESPACE

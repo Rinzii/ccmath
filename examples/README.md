@@ -1,54 +1,49 @@
-# CCMath examples
+# Examples
 
-Small programs that show constexpr use, numeric behavior, and practical call patterns. The examples stay registry-driven in CMake, but the source files and CLion run configs are kept flat so moving between demos is fast.
+If you're new to CCMath, try the [unit circle example](src/unit_circle.cpp).
+It prints the sine and cosine of a few common angles.
 
-## Quick start
+With a [supported C++17 compiler](../README.md#compiler-support), you can build and run it from the repository root.
+
+```sh
+c++ -std=c++17 -Iinclude -Iexamples/common examples/src/unit_circle.cpp -o unit_circle
+./unit_circle
+```
+
+## Standalone projects
+
+To try an example outside the repository, [generate a standalone project](../CONTRIBUTING.md#library-build-files) with its own copy of CCMath.
+Here's how to build the unit circle example with CMake and Ninja.
+
+```sh
+uv run --locked --no-dev ccmath generate --examples unit_circle
+cmake -S out/examples/unit_circle -B out/build-unit-circle -G Ninja
+cmake --build out/build-unit-circle
+out/build-unit-circle/unit_circle
+```
+
+We generate CMake files by default. You can also combine options such as `--cmake` and `--msbuild`.
+To generate each example for every supported build system, use `--all` with `--examples`.
+
+```sh
+uv run --locked --no-dev ccmath generate --all --examples
+```
+
+Once you've generated the MSBuild files, open the .vcxproj file in Visual Studio or build it from a Developer Command Prompt.
+
+```bat
+msbuild out\examples\unit_circle\unit_circle.vcxproj /p:Configuration=Release /p:Platform=x64
+```
+
+## Repository targets
+
+If you're updating an example, please edit the original in [src](src/). You can then build it from the repository root.
 
 ```bash
-cmake --preset clion-clang-debug-examples
-cmake --build --preset build-clion-clang-debug-examples
-out/clang-examples/examples/ccmath-example-unit_circle
+cmake -S . -B out/build-examples -G Ninja -DCCMATH_BUILD_EXAMPLES=ON -DCCMATH_BUILD_TESTS=OFF
+cmake --build out/build-examples --target ccmath-example-unit_circle
+out/build-examples/examples/ccmath-example-unit_circle
 ```
 
-CLion run configurations live under examples/item/.
-
-## Layout
-
-```text
-examples/
-  common/          # shared printing helpers
-  src/             # one .cpp per example id
-  item/            # flat CLion *.run.xml entries
-```
-
-CMake helpers: cmake/helpers/CcmExampleHelpers.cmake. Topic groupings remain in cmake/config/ExampleModuleRegistry.cmake.
-
-## Modules
-
-| Module | Examples | Topic |
-| --- | --- | --- |
-| smoke | constexpr_smoke | minimal compile and runtime check |
-| basic | constexpr_abs, signed_magnitude | constexpr vs runtime, fdim and copysign |
-| trig | unit_circle | sin and cos table, identity spot check |
-| power | hypot_distance | planar and spatial distance |
-| expo | decibel_gain | log10 in dB conversions |
-| nearest | rounding_edge_cases | nearbyint, round, floor, ceil, trunc |
-| compare | fp_classes | fpclassify and signbit tour |
-
-Targets: ccmath-example-<id>. Aggregate: ccmath-example-all.
-
-## Add an example
-
-1. Add examples/src/my_demo.cpp with a short main and optional common/io.hpp helpers.
-2. Append my_demo to CCMATH_EXAMPLE_MODULE_<module>_EXAMPLES in cmake/config/ExampleModuleRegistry.cmake.
-3. Reconfigure with CCMATH_BUILD_EXAMPLES=ON and build ccmath-example-my_demo.
-4. Optional: add examples/item/my_demo.run.xml for CLion.
-
-## Build one target
-
-```bash
-cmake --preset clion-clang-debug-examples
-cmake --build out/clang-examples --target ccmath-example-unit_circle
-```
-
-Compiler notes: examples/docs/compiler_support.md
+To add an example, put a .cpp file in [src](src/). CMake uses the file name without its extension and adds the `ccmath-example-*` prefix.
+You can also build all the examples with the ccmath-example-all target.

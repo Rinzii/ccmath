@@ -8,53 +8,55 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/ext/is_power_of_two.hpp
+ * \ingroup ext
+ * \brief Power-of-two tests for signed and unsigned integers.
+ */
+
 #pragma once
 
-#include "ccmath/internal/support/bits.hpp"
+#include "../__internal/config/abi.hpp"
+#include "../__internal/cpp/type_traits.hpp"
+#include "../__internal/support/bits.hpp"
 
-#include <type_traits>
+CCM_BEGIN_NAMESPACE
 
-namespace ccm::ext
-{
-	/**
-	 * @brief Determines if an unsigned integer value is a power of two.
-	 *
-	 * @tparam T Type of the input.
-	 * @param n Value to check.
-	 * @return True if the input is a power of two, false otherwise.
-	 */
-	template <typename T, std::enable_if_t<std::is_unsigned_v<T> && !std::is_same_v<T, bool>, bool> = true> constexpr bool is_power_of_two(T n) noexcept
+	namespace ext
 	{
-		return support::has_single_bit(n);
-	}
+		/**
+		 * \addtogroup ext
+		 * \{
+		 */
 
-	/**
-	 * @brief Determines if a signed integer value is a power of two.
-	 *
-	 * Negative values and zero are never a power of two. The positive check is
-	 * done on the unsigned value, so the minimum representable value does not
-	 * trigger signed overflow.
-	 *
-	 * @tparam T Type of the input.
-	 * @param n Value to check.
-	 * @return True if the input is a power of two, false otherwise.
-	 */
-	template <typename T, std::enable_if_t<std::is_signed_v<T> && !std::is_same_v<T, bool>, bool> = true> constexpr bool is_power_of_two(T n) noexcept
-	{
-		using unsigned_type = std::make_unsigned_t<T>;
+		/**
+		 * \brief Tests whether an integer is a positive power of two.
+		 * \tparam T Integer type other than bool.
+		 * \param n Integer to test.
+		 * \return True if n is positive and has exactly one bit set.
+		 */
+		template <typename T, _internal::cpp::enable_if_integer_except_bool_t<T> = true>
+		constexpr bool is_power_of_two(T n) noexcept
+		{
+			using unsigned_type = _internal::cpp::make_unsigned_t<decltype(+n)>;
+			return n > 0 && _internal::support::has_single_bit(static_cast<unsigned_type>(n));
+		}
 
-		return n > T(0) && support::has_single_bit(static_cast<unsigned_type>(n));
-	}
+		/**
+		 * \brief Short form of ccm::ext::is_power_of_two.
+		 * \tparam T Integer type other than bool.
+		 * \param n Integer to test.
+		 * \return True if n is a positive power of two.
+		 */
+		template <typename T, _internal::cpp::enable_if_integer_except_bool_t<T> = true>
+		constexpr bool ispow2(T n) noexcept
+		{
+			return is_power_of_two(n);
+		}
 
-	/**
-	 * @brief Alias for is_power_of_two.
-	 *
-	 * @tparam T Type of the input.
-	 * @param n Value to check.
-	 * @return True if the input is a power of two, false otherwise.
-	 */
-	template <typename T, std::enable_if_t<std::is_integral_v<T> && !std::is_same_v<T, bool>, bool> = true> constexpr bool ispow2(T n) noexcept
-	{
-		return is_power_of_two(n);
-	}
-} // namespace ccm::ext
+		/**
+		 * \}
+		 */
+	} // namespace ext
+
+CCM_END_NAMESPACE

@@ -1,0 +1,9 @@
+/- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -/
+
+namespace DyadicPower
+
+-- Integer witness for base^(numerator / 2^shift) before floating-point rounding.
+theorem witness : (@result@ : Nat) ^ (2 ^ @shift@ : Nat) = @base@ ^ @numerator@ := by decide +kernel
+
+#print axioms witness
+end DyadicPower

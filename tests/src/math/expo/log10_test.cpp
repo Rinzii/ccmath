@@ -9,14 +9,13 @@
  */
 
 #include "ccmath/ccmath.hpp"
-#include "ccmath/internal/math/generic/func/expo/log10_gen.hpp"
+#include "ccmath/math/expo/__log10/kernel.hpp"
 #include "utils/test_runtime.hpp"
 #include "utils/ulp_suite.hpp"
 
 #include <gtest/gtest.h>
 
 #include <cmath>
-#include <limits>
 
 TEST(CcmathExponentialTests, Log10)
 {
@@ -37,11 +36,18 @@ TEST(CcmathExponentialTests, Log10DoubleLastTableBucket)
 	static_assert(ccm::log10(0x1.5fdffffffff32p+0) == 0x1.1aed92aadd55p-3, "log10 must use the final log table entry in the last bucket");
 
 	constexpr double inputs[] = {
-		0x1.5fdffffffff32p-1011, 0x1.5fdffffffff32p-1, 0x1.5fdffffffff32p+0,   0x1.5fdffffffff32p+1, 0x1.5ep+0,
-		0x1.5ffffffffffffp+0,	 0x1.5ep-512,		   0x1.5ffffffffffffp+512,
+		0x1.5fdffffffff32p-1011,
+		0x1.5fdffffffff32p-1,
+		0x1.5fdffffffff32p+0,
+		0x1.5fdffffffff32p+1,
+		0x1.5ep+0,
+		0x1.5ffffffffffffp+0,
+		0x1.5ep-512,
+		0x1.5ffffffffffffp+512,
 	};
+
 	for (double input : inputs)
 	{
-		ccm::test::ExpectUlpUnaryVsStd(ccm::test::runtime_value(input), ccm::gen::log10_gen<double>, static_cast<double (*)(double)>(std::log10));
+		ccm::test::ExpectUlpUnaryVsStd(ccm::test::runtime_value(input), ccm::_internal::gen::log10_gen<double>, static_cast<double (*)(double)>(std::log10));
 	}
 }

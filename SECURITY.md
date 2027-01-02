@@ -2,29 +2,25 @@
 
 ## Supported versions
 
-Only the latest release tagged under [Semantic Versioning](https://semver.org/) gets
-security fixes. Older tags are unsupported.
+We provide security fixes for the latest tagged release of CCMath.
 
 ## Reporting
 
-Email ianpike98(at)gmail(dot)com with:
+Please email me at ianpike98cs(at)gmail(dot)com with any security questions or reports.
+If you've found a vulnerability, let us know who it affects and how we can reproduce it.
+Please keep the report private until a fix is available.
 
-- What you found
-- Steps to reproduce
-- Impact you expect
+We aim to acknowledge your report within 14 days.
+Once we've confirmed the issue, we'll assess its severity and let you know when to expect a fix.
+We'll include any necessary fixes in the next release.
 
-Do not open a public issue for an unfixed vulnerability.
+Unless you'd prefer to remain anonymous, we'll also credit you in the security advisory.
 
-We aim to acknowledge within 7 days and send a rough fix timeline when the report
-checks out.
+## Using CCMath with untrusted input
 
-## Our response
+Use the same [ABI, CCMath options and CPU target](docs/ABI.md) in every translation unit.
+The library makes no constant-time guarantee.
 
-1. Reproduce and confirm
-2. Decide severity
-3. Patch on `dev`, ship in the next release if needed
-4. Credit the reporter in the advisory unless they want anonymity
-
-## Contact
-
-Security questions: ianpike98(at)gmail(dot)com
+- Pass valid, writable output pointers to frexp, modf and remquo.
+- Before taking an integer absolute value, check that the magnitude fits in the result type.
+- Check [alignment and division results](include/ccmath/ext/README.md) before using them as sizes.

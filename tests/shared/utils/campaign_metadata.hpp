@@ -1,10 +1,10 @@
 #pragma once
 
+#include "ccmath/__internal/support/bits.hpp"
 #include "ccmath/ccmath.hpp"
-#include "ccmath/internal/support/bits.hpp"
 
 #include <chrono>
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 #include <iomanip>
 #include <sstream>
 #include <string>
@@ -52,7 +52,7 @@ namespace ccm::test
 
 	inline constexpr const char * fma_status()
 	{
-#if defined(CCMATH_TARGET_CPU_HAS_FMA)
+#if defined(CCMATH_USE_FUSED_MULTIPLY_ADD)
 		return "on";
 #else
 		return "off";
@@ -71,7 +71,7 @@ namespace ccm::test
 	inline std::string fma_configuration_name()
 	{
 #ifdef CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA
-		return "runtime_builtin_disabled";
+		return "software_fma";
 #else
 		return "default";
 #endif
@@ -92,39 +92,37 @@ namespace ccm::test
 		return oss.str();
 	}
 
-	template <typename T> inline constexpr const char * scalar_type_name()
+	template <typename T>
+	inline constexpr const char * scalar_type_name()
 	{
 		if constexpr (std::is_same_v<T, float>)
 		{
 			return "float";
-		} else if constexpr (std::is_same_v<T, double>)
+		}
+		else if constexpr (std::is_same_v<T, double>)
 		{
 			return "double";
-		} else if constexpr (std::is_same_v<T, long double>)
+		}
+		else if constexpr (std::is_same_v<T, long double>)
 		{
 			return "long double";
-		} else
+		}
+		else
 		{
 			return "unknown";
 		}
 	}
 
-	template <typename T> inline constexpr const char * pow_builtin_status()
+	template <typename T>
+	inline constexpr const char * pow_implementation_name()
 	{
-		return ccm::builtin::has_runtime_pow<T> ? "available" : "unavailable";
+		return "ccmath";
 	}
 
-	template <typename T> inline constexpr const char * fma_builtin_status()
+	template <typename T>
+	inline constexpr const char * fma_implementation_name()
 	{
-		if constexpr (ccm::builtin::runtime_builtin_fma_trusted<T>)
-		{
-			return "trusted";
-		}
-		if constexpr (ccm::builtin::has_fma<T>)
-		{
-			return "available";
-		}
-		return "unavailable";
+		return ccm::_internal::rt::has_native_fma<T> ? "native_fma" : "software";
 	}
 
 	inline constexpr const char * simd_status()
@@ -136,9 +134,10 @@ namespace ccm::test
 #endif
 	}
 
-	template <typename T> inline std::string bits_hex(T value)
+	template <typename T>
+	inline std::string bits_hex(T value)
 	{
-		using fp_bits	   = ccm::support::fp::FPBits<T>;
+		using fp_bits	   = ccm::_internal::support::fp::FPBits<T>;
 		using storage_type = typename fp_bits::storage_type;
 
 		const storage_type bits = fp_bits(value).uintval();
@@ -147,18 +146,21 @@ namespace ccm::test
 		if constexpr (sizeof(storage_type) <= sizeof(std::uint64_t))
 		{
 			oss << std::setw(static_cast<int>(sizeof(storage_type) * 2)) << static_cast<std::uint64_t>(bits);
-		} else
+		}
+		else
 		{
 			const auto hi = static_cast<std::uint64_t>(bits >> 64);
 			const auto lo = static_cast<std::uint64_t>(bits);
 			oss << std::setw(16) << hi << std::setw(16) << lo;
 		}
+
 		return oss.str();
 	}
 
 	inline std::string json_escape(std::string_view input)
 	{
 		std::ostringstream oss;
+
 		for (const char ch : input)
 		{
 			switch (ch)
@@ -169,6 +171,7 @@ namespace ccm::test
 			default	 : oss << ch; break;
 			}
 		}
+
 		return oss.str();
 	}
 } // namespace ccm::test

@@ -8,22 +8,48 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/ext/radians.hpp
+ * \ingroup ext
+ * \brief Conversion from degrees to radians.
+ */
+
 #pragma once
 
-#include "ccmath/math/numbers.hpp"
+#include "../__internal/config/abi.hpp"
+#include "../__internal/cpp/type_traits.hpp"
+#include "../__internal/support/fp/range_result.hpp"
+#include "../math/numbers.hpp"
 
-#include <type_traits>
+CCM_BEGIN_NAMESPACE
 
-namespace ccm::ext
-{
-	/**
-	 * @brief Converts an angle in degrees to radians.
-	 * @tparam T Floating-point type.
-	 * @param degrees Angle in degrees.
-	 * @return The angle in radians.
-	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T radians(T degrees) noexcept
+	namespace ext
 	{
-		return (ccm::numbers::pi_v<T> * degrees) / static_cast<T>(180);
-	}
-} // namespace ccm::ext
+		/**
+		 * \addtogroup ext
+		 * \{
+		 */
+
+		/**
+		 * \brief Converts an angle from degrees to radians.
+		 * \tparam T Floating-point type of the angle.
+		 * \param degrees Angle in degrees.
+		 * \return The equivalent angle in radians.
+		 */
+		template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
+		constexpr T radians(T degrees) noexcept
+		{
+			if (_internal::support::fp::needs_explicit_nan(degrees))
+			{
+				return _internal::support::fp::nan_from_inputs(degrees);
+			}
+
+			return (numbers::pi_v<T> * degrees) / static_cast<T>(180);
+		}
+
+		/**
+		 * \}
+		 */
+	} // namespace ext
+
+CCM_END_NAMESPACE

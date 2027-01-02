@@ -8,60 +8,89 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/misc/lgamma.hpp
+ * \ingroup misc
+ * \brief Logarithms of absolute values of the gamma function.
+ */
+
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/misc/lgamma.hpp"
-#include "ccmath/internal/math/runtime/func/misc/lgamma_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/misc/impl/lgamma_impl.hpp"
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/limits.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
+#include "../../__internal/math/misc/gamma_central.hpp"
+#include "../../__internal/math/misc/gamma_extended.hpp"
+#include "../../__internal/support/fp/range_result.hpp"
+#include "__lgamma/lgamma_double_impl.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
-	 * @brief Computes the natural logarithm of the absolute value of the gamma function.
-	 * @tparam T floating-point or integer type
-	 * @param num floating-point or integer value
-	 * @return If no errors occur, the natural logarithm of the absolute value of the gamma function at num is returned.
+	 * \addtogroup misc
+	 * \{
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T lgamma(T num)
+
+	/**
+	 * \brief Computes the natural logarithm of the absolute value of the gamma function.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Argument of the gamma function.
+	 * \return The natural logarithm of the absolute value of ccm::tgamma(num). Nonpositive integers give positive infinity.
+	 */
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
+	constexpr T lgamma(T num)
 	{
-		if (!ccm::support::is_constant_evaluated())
+		if (_internal::support::fp::needs_explicit_nan(num))
 		{
-			return ccm::rt::lgamma_rt(num);
+			return _internal::support::fp::nan_from_inputs(num);
 		}
 
-		if constexpr (std::is_same_v<T, float>)
+		using value_type = _internal::cpp::remove_cv_t<T>;
+		if constexpr (_internal::cpp::numeric_limits<value_type>::digits <= 53)
 		{
-			return internal::lgamma_float(num);
+			// Check the original encoding before widening a signaling float NaN.
+			using Bits		  = _internal::support::fp::FPBits<value_type>;
+			constexpr auto lo = Bits{value_type{0.5}}.uintval();
+			constexpr auto hi = Bits{value_type{8}}.uintval();
+			if (Bits(num).uintval() - lo < hi - lo)
+			{
+				const double x = static_cast<double>(num);
+				const auto raw = _internal::support::fp::FPBits<double>(x).uintval();
+				return _internal::impl::gamma_central<true, value_type>(x, raw);
+			}
 		}
-		if constexpr (std::is_same_v<T, double>)
+
+		if constexpr (_internal::cpp::is_same_v<value_type, float>)
 		{
-			return internal::lgamma_double(num);
+			return _internal::impl::lgamma_float_impl(num);
 		}
-		if constexpr (std::is_same_v<T, long double>)
+#if defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT80) || defined(CCM_TYPES_LONG_DOUBLE_IS_FLOAT128)
+		else if constexpr (_internal::cpp::is_same_v<value_type, long double>)
 		{
-			return static_cast<long double>(internal::lgamma_double(static_cast<double>(num)));
+			return _internal::impl::ExtendedGamma<value_type>::template evaluate<true>(num);
 		}
-		return static_cast<T>(internal::lgamma_double(static_cast<double>(num)));
+#endif
+		else
+		{
+			return static_cast<value_type>(_internal::impl::lgamma_double_impl(static_cast<double>(num)));
+		}
 	}
 
 	/**
-	 * @brief Computes log-gamma after promoting an integer input to double.
-	 * @tparam Integer Integral type.
-	 * @param num Integer value.
-	 * @return Natural logarithm of |gamma(num)| as double.
+	 * \brief Computes the log of the absolute value of gamma after converting an integer to double.
+	 * \tparam Integer Integer type of the argument.
+	 * \param num Integer argument of the gamma function.
+	 * \return The natural logarithm of the absolute value of ccm::tgamma(num) as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double lgamma(Integer num)
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
+	constexpr double lgamma(Integer num)
 	{
 		return ccm::lgamma<double>(static_cast<double>(num));
 	}
 
 	/**
-	 * @brief Computes log-gamma for float.
-	 * @param num Floating-point value.
-	 * @return Natural logarithm of |gamma(num)| as float.
+	 * \brief Single-precision form of ccm::lgamma.
+	 * \param num Argument of the gamma function.
+	 * \return The natural logarithm of the absolute value of ccm::tgamma(num) as a float.
 	 */
 	constexpr float lgammaf(float num)
 	{
@@ -69,12 +98,17 @@ namespace ccm
 	}
 
 	/**
-	 * @brief Computes log-gamma for long double.
-	 * @param num Floating-point value.
-	 * @return Natural logarithm of |gamma(num)| as long double.
+	 * \brief Long double form of ccm::lgamma.
+	 * \param num Argument of the gamma function.
+	 * \return The natural logarithm of the absolute value of ccm::tgamma(num) as a long double.
 	 */
 	constexpr long double lgammal(long double num)
 	{
 		return ccm::lgamma<long double>(num);
 	}
-} // namespace ccm
+
+	/**
+	 * \}
+	 */
+
+CCM_END_NAMESPACE

@@ -8,57 +8,58 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/expo/exp.hpp
+ * \ingroup expo
+ * \brief Natural exponentials.
+ */
+
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/expo/exp.hpp"
-#include "ccmath/internal/math/generic/func/expo/exp_gen.hpp"
-#include "ccmath/internal/math/runtime/func/expo/exp_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
+#include "__exp/kernel.hpp"
 
 #if defined(_MSC_VER) && !defined(__clang__)
-	#include "ccmath/internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
+	#include "../../__internal/predef/compiler_suppression/msvc_compiler_suppression.hpp"
+
 CCM_DISABLE_MSVC_WARNING(4702) // 4702: unreachable code
 #endif
 
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
-	 * @brief Computes e raised to the given power
-	 * @tparam T floating-point or integer type
-	 * @param num floating-point or integer value
-	 * @return If no errors occur, the base-e exponential of num (e^num) is returned.
+	 * \addtogroup expo
+	 * \{
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T exp(T num)
-	{
-		if constexpr (ccm::builtin::has_constexpr_exp<T>)
-		{
-			return ccm::builtin::exp_ct(num);
-		} else
-		{
-			if (!ccm::support::is_constant_evaluated())
-			{
-				return ccm::rt::exp_rt(num);
-			}
 
-			return gen::exp_gen(num);
-		}
+	/**
+	 * \brief Raises e to a real exponent.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Exponent.
+	 * \return e raised to num.
+	 */
+	template <typename T, _internal::cpp::enable_if_non_integral_t<T> = true>
+	constexpr T exp(T num)
+	{
+		return _internal::gen::exp_gen(num);
 	}
 
 	/**
-	 * @brief Computes e raised to the given power
-	 * @tparam Integer integer type
-	 * @param num integer value
-	 * @return If no errors occur, the base-e exponential of num (e^num) is returned as double.
+	 * \brief Computes the natural exponential after converting an integer to double.
+	 * \tparam Integer Integer type of the argument.
+	 * \param num Integer exponent.
+	 * \return e raised to num as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double exp(Integer num)
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
+	constexpr double exp(Integer num)
 	{
 		return ccm::exp<double>(static_cast<double>(num));
 	}
 
 	/**
-	 * @brief Computes e raised to the given power
-	 * @param num floating-point value
-	 * @return If no errors occur, the base-e exponential of num (e^num) is returned as float.
+	 * \brief Single-precision form of ccm::exp.
+	 * \param num Exponent.
+	 * \return e raised to num as a float.
 	 */
 	constexpr float expf(float num)
 	{
@@ -66,16 +67,20 @@ namespace ccm
 	}
 
 	/**
-	 * @brief Computes e raised to the given power
-	 * @param num floating-point value
-	 * @return If no errors occur, the base-e exponential of num (e^num) is returned as double.
+	 * \brief Long double form of ccm::exp.
+	 * \param num Exponent.
+	 * \return e raised to num as a long double.
 	 */
 	constexpr long double expl(long double num)
 	{
 		return ccm::exp<long double>(num);
 	}
 
-} // namespace ccm
+	/**
+	 * \}
+	 */
+
+CCM_END_NAMESPACE
 
 #if defined(_MSC_VER) && !defined(__clang__)
 CCM_RESTORE_MSVC_WARNING()

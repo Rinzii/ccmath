@@ -8,31 +8,44 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/ext/inverse_lerp.hpp
+ * \ingroup ext
+ * \brief Inverse linear interpolation.
+ */
+
 #pragma once
 
-#include "ccmath/ext/unlerp.hpp"
+#include "../__internal/config/abi.hpp"
+#include "../__internal/cpp/type_traits.hpp"
+#include "unlerp.hpp"
 
-#include <type_traits>
+CCM_BEGIN_NAMESPACE
 
-namespace ccm::ext
-{
-	/**
-	 * @brief Compute the inverse linear interpolation parameter of a value.
-	 *
-	 * This is an alias-style wrapper around ext::unlerp.
-	 *
-	 * If start == end, the source range has zero length. In that case this
-	 * function returns 0 to avoid division by zero and NaN propagation. For the
-	 * unguarded form see ccm::ext::unsafe::unlerp.
-	 *
-	 * @tparam T Type of the input and output.
-	 * @param start The start of the source range.
-	 * @param end The end of the source range.
-	 * @param value The value to evaluate.
-	 * @return The interpolation parameter of value in the range [start, end].
-	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T inverse_lerp(T start, T end, T value) noexcept
+	namespace ext
 	{
-		return ext::unlerp(start, end, value);
-	}
-} // namespace ccm::ext
+		/**
+		 * \addtogroup ext
+		 * \{
+		 */
+
+		/**
+		 * \brief Computes the interpolation parameter with ccm::ext::unlerp.
+		 * \tparam T Floating-point type of the arguments and result.
+		 * \param start First endpoint.
+		 * \param end Second endpoint.
+		 * \param value Value to locate.
+		 * \return The unclamped parameter or zero for an interval of zero length.
+		 */
+		template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
+		constexpr T inverse_lerp(T start, T end, T value) noexcept
+		{
+			return ext::unlerp(start, end, value);
+		}
+
+		/**
+		 * \}
+		 */
+	} // namespace ext
+
+CCM_END_NAMESPACE

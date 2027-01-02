@@ -1,0 +1,25 @@
+/**
+ * \fn bool ccm::islessgreater(T x, T y)
+ * \anchor ccm_islessgreater_special_values
+ * \par Special values
+ * The result is false for opposite signs of zero or two infinities of the same sign. Infinities of opposite signs compare unequal. For a NaN operand, the built-in inequality operator gives true while ccm::islessgreater gives false.
+ *
+ * \par Error handling
+ * A quiet NaN makes the operands unordered. The comparison returns false without raising FE_INVALID for that quiet NaN.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/compare/islessgreater.hpp>
+ * #include <limits>
+ *
+ * static_assert(ccm::islessgreater(-2.0f, 2));
+ * static_assert(!ccm::islessgreater(std::numeric_limits<double>::quiet_NaN(), 0.0));
+ * \endcode
+ * \see ccm::isless, ccm::isunordered, [std::islessgreater on cppreference](https://cppreference.com/cpp/numeric/math/islessgreater).
+ */
+
+/**
+ * \fn bool ccm::islessgreater(Arithmetic1 x, Arithmetic2 y)
+ * Two floats are compared as floats. Otherwise the common type is long double if either operand is long double or double if neither is. An integer outside the exact range of that type can round to the same value as a neighboring integer.
+ * \see \ref ccm_islessgreater_special_values "Special values and errors".
+ */

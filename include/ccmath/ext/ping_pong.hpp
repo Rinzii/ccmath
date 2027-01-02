@@ -8,29 +8,50 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/ext/ping_pong.hpp
+ * \ingroup ext
+ * \brief Triangular waves with a specified amplitude.
+ */
+
 #pragma once
 
-#include "ccmath/ext/fract.hpp"
-#include "ccmath/math/basic/fabs.hpp"
+#include "../__internal/config/abi.hpp"
+#include "../__internal/cpp/type_traits.hpp"
+#include "../__internal/support/fp/range_result.hpp"
+#include "../math/basic/fabs.hpp"
+#include "fract.hpp"
 
-#include <type_traits>
+CCM_BEGIN_NAMESPACE
 
-namespace ccm::ext
-{
-	/**
-	 * @brief Ping-pong a value between 0 and a specified range.
-	 * @tparam T Type of the input.
-	 * @param a Value to ping-pong.
-	 * @param b Range to ping-pong within.
-	 * @return The ping-ponged value.
-	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T ping_pong(T a, T b) noexcept
+	namespace ext
 	{
-		if (b == 0)
+		/**
+		 * \addtogroup ext
+		 * \{
+		 */
+
+		/**
+		 * \brief Reflects a value back and forth between zero and a peak.
+		 * \tparam T Floating-point type of the arguments and result.
+		 * \param a Position along the wave.
+		 * \param b Peak height.
+		 * \return The height at a or zero if b is zero.
+		 */
+		template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
+		constexpr T ping_pong(T a, T b) noexcept
 		{
-			return T(0);
+			if (b == 0)
+			{
+				return T(0);
+			}
+
+			return _internal::support::fp::deterministic_result(static_cast<T>(ccm::abs((ext::fract((a - b) / (b * 2.0)) * b * 2.0) - b)), a, b);
 		}
 
-		return ccm::abs((ccm::ext::fract((a - b) / (b * 2.0)) * b * 2.0) - b);
-	}
-} // namespace ccm::ext
+		/**
+		 * \}
+		 */
+	} // namespace ext
+
+CCM_END_NAMESPACE

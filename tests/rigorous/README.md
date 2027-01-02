@@ -1,40 +1,34 @@
-# Rigorous test tooling
+# Rigorous tests
 
-tests/rigorous/CMakeLists.txt wires expensive GTest targets and oracle campaigns. CTest label: rigorous.
+The rigorous suite runs conformance tests by default.
+If you're [testing a change to a math function](../../CONTRIBUTING.md#testing-math-changes), also compare your results with an independent reference.
 
-## What this file registers
+- For exceptional inputs and long double behavior, use MPFR (-DCCMATH_ENABLE_MPFR_TESTS=ON).
+- For regular finite inputs in all four IEEE rounding modes, use CORE-MATH (-DCCMATH_ENABLE_COREMATH_TESTS=ON).
 
-| Target | Mechanism |
-| --- | --- |
-| ccmath-rigorous-conformance | ccmath_add_conformance_suite on tests/conformance/ |
-| ccmath-rigorous-fma-software | Dedicated suite, CCM_CONFIG_DISABLE_RUNTIME_BUILTIN_FMA |
-| ccmath-rigorous-power-boundaries | ccmath_add_rigorous_module_suite on power, filename patterns |
-| ccmath-rigorous-powl-platform | Dedicated conformance source |
-| ccmath-rigorous-mpfr-*, ccmath-rigorous-coremath-* | ccmath_apply_oracle_registries |
-| ccmath-rigorous-pow-proof-smoke | Custom target when Python3, gappa, and sollya are found (see ../proofs/README.md) |
+For either option, make sure pkg-config can find GMP and MPFR. Both suites use CORE-MATH as an independent reference for binary32 and binary64 transcendental functions, including in directed rounding modes. CMake fetches the pinned revision if you don't have it installed.
 
-Conformance glob excludes fma_software_fenv_test.cpp and powl_platform_test.cpp because those need separate compile flags or APPLY_POW_VALIDATION wiring.
+On Windows with MSVC, install the Visual Studio C++ Clang tools or point `CCMATH_COREMATH_ROOT` at a prebuilt installation with `include/crmath.h` and `lib/coremath_oracle.lib`. Only the fetched CORE-MATH C sources use clang-cl. The test executables still use MSVC.
 
-Oracle logs go to tests/rigorous/oracle_logs/ (CCMATH_ORACLE_LOG_DIR).
+## Running the tests
 
-## Add coverage
-
-New conformance GTest: drop a file in tests/conformance/. It joins ccmath-rigorous-conformance unless you add it to EXCLUDE and register a dedicated ccmath_add_rigorous_gtest_suite call here.
-
-Module subset from tests/src/math/: add a ccmath_add_rigorous_module_suite block with PATTERNS (see power-boundaries).
-
-Oracle campaign: register in cmake/config/OracleCampaignRegistry.cmake only. See tests/shared/oracle/README.md.
-
-## Configure
-
-MPFR: CCMATH_ENABLE_MPFR_TESTS=ON. CORE-MATH: CCMATH_ENABLE_COREMATH_TESTS=ON.
-
-## Run
+Run these commands from the repository root. To include MPFR or CORE-MATH, add the corresponding option above to the first command.
 
 ```bash
-ctest -L rigorous --output-on-failure
+cmake -S tests -B out/tests -DCMAKE_BUILD_TYPE=Release -DCCMATH_BUILD_RIGOROUS_TESTS=ON
+cmake --build out/tests --config Release --parallel --target ccmath-ctest-rigorous
 ```
 
-Roll-up target: ccmath-ctest-rigorous in cmake/config/TestCtestTargets.cmake.
+Once you've built the tests, you can rerun them with CTest.
 
-Parent overview: ../README.md
+```sh
+ctest --test-dir out/tests -C Release -L rigorous --output-on-failure
+```
+
+## Adding a test
+
+Put conformance tests in [tests/conformance](../conformance/).
+If you're testing a subset of a module or need special compiler settings, register the tests in [CMakeLists.txt](CMakeLists.txt).
+
+If you're adding a comparison, [register it with the other reference tests](../cmake/OracleCampaignRegistry.cmake).
+You can also [measure the error of a function](../shared/oracle/README.md#measuring-ulp-error) or [run the proof checks](../proofs/README.md).

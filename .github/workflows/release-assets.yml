@@ -1,0 +1,77 @@
+name: Build release archives
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+    outputs:
+      version:
+        value: ${{ jobs.build.outputs.version }}
+      commit:
+        value: ${{ jobs.build.outputs.commit }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.prepare.outputs.version }}
+      commit: ${{ steps.checkout.outputs.commit }}
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        id: checkout
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: "0.11.30"
+
+      - name: Install build and consumer tools
+        run: bash .github/ci/quality-consumer-tools.sh
+
+      - name: Build source archives and registry entries
+        id: prepare
+        env:
+          CCMATH_RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          version=$(uv run --locked --no-dev python -c 'from ccmath_packaging.library import library_version; print(library_version())')
+          if [[ "$version" != "${CCMATH_RELEASE_VERSION#v}" ]]; then
+            echo "::error::Requested $CCMATH_RELEASE_VERSION but the project version is $version"
+            exit 1
+          fi
+
+          uv run --locked --no-dev ccmath release -- "$version" out/release
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check archive digests
+        working-directory: out/release/assets
+        run: sha256sum --check SHA256SUMS
+
+      - name: Build and run C++17 consumers
+        run: uv run --locked --no-dev ccmath verify out/release
+
+      - name: Save release assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ccmath-${{ steps.prepare.outputs.version }}-assets
+          path: out/release/assets
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Save registry entries
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ccmath-${{ steps.prepare.outputs.version }}-registries
+          path: out/release/registries
+          if-no-files-found: error

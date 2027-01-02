@@ -8,54 +8,52 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/nearest/rint.hpp
+ * \ingroup nearest
+ * \brief Rounding in the current mode with optional inexact signaling.
+ */
+
 #pragma once
 
-#include "ccmath/internal/math/runtime/func/nearest/rint_rt.hpp"
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
+#include "../../__internal/math/nearest/integral_round.hpp"
 
-#include <ccmath/internal/support/fenv/fenv_support.hpp>
-#include <ccmath/internal/support/fenv/host_fenv.hpp>
-#include <ccmath/internal/support/fenv/rounding_mode.hpp>
-#include <ccmath/internal/support/fp/directional_rounding_utils.hpp>
-#include <ccmath/internal/support/is_constant_evaluated.hpp>
-#include <ccmath/math/compare/isinf.hpp>
-#include <ccmath/math/compare/isnan.hpp>
-
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
-	 * @brief Rounds num to an integer using the current rounding mode.
-	 * @tparam T The type of the number.
-	 * @param num A floating-point or integer value.
-	 * @return The rounded value.
+	 * \addtogroup nearest
+	 * \{
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T rint(T num) noexcept
-	{
-		if (!ccm::support::is_constant_evaluated())
-		{
-			return ccm::rt::rint_rt(num);
-		}
 
-		constexpr auto rounding_mode{ ccm::support::fenv::get_rounding_mode() };
-		return ccm::support::fp::directional_round(num, rounding_mode);
+	/**
+	 * \brief Rounds to an integer in the current rounding mode and may raise FE_INEXACT.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Value to round.
+	 * \return The rounded value in floating-point format.
+	 */
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
+	constexpr T rint(T num) noexcept
+	{
+		return _internal::rt::current_round<true>(num);
 	}
 
 	/**
-	 * @brief Returns the rounded value of an integer input after conversion to double.
-	 * @tparam Integer Integral type.
-	 * @param num Integer value.
-	 * @return num converted to double.
+	 * \brief Converts an integer to double.
+	 * \tparam Integer Integral type of the argument.
+	 * \param num Integer value.
+	 * \return The value of num as a double.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double rint(Integer num) noexcept
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
+	constexpr double rint(Integer num) noexcept
 	{
 		return static_cast<double>(num);
 	}
 
 	/**
-	 * @brief Rounds a float to an integer value using the current rounding mode.
-	 * @param num Floating-point value.
-	 * @return Rounded value as float.
+	 * \brief Single-precision form of ccm::rint.
+	 * \param num Value to round.
+	 * \return The rounded value as a float.
 	 */
 	constexpr float rintf(float num) noexcept
 	{
@@ -63,14 +61,17 @@ namespace ccm
 	}
 
 	/**
-	 * @brief Rounds a long double to an integer value using the current rounding mode.
-	 * @param num Floating-point value.
-	 * @return Rounded value as long double.
+	 * \brief Long double form of ccm::rint.
+	 * \param num Value to round.
+	 * \return The rounded value as a long double.
 	 */
 	constexpr long double rintl(long double num) noexcept
 	{
 		return ccm::rint(num);
 	}
-} // namespace ccm
 
-/// @ingroup nearest
+	/**
+	 * \}
+	 */
+
+CCM_END_NAMESPACE

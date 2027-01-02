@@ -8,22 +8,43 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/ext/fract.hpp
+ * \ingroup ext
+ * \brief Fractional parts relative to the floor.
+ */
+
 #pragma once
 
-#include "ccmath/math/nearest/floor.hpp"
+#include "../__internal/config/abi.hpp"
+#include "../__internal/cpp/type_traits.hpp"
+#include "../__internal/support/fp/range_result.hpp"
+#include "../math/nearest/floor.hpp"
 
-#include <type_traits>
+CCM_BEGIN_NAMESPACE
 
-namespace ccm::ext
-{
-	/**
-	 * @brief Returns the fractional part of a floating-point number.
-	 * @tparam T Type of the input and output.
-	 * @param x Value to get the fractional part of.
-	 * @return The fractional part of the input.
-	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T fract(T x) noexcept
+	namespace ext
 	{
-		return x - ccm::floor(x);
-	}
-} // namespace ccm::ext
+		/**
+		 * \addtogroup ext
+		 * \{
+		 */
+
+		/**
+		 * \brief Subtracts the floor of a number from the number itself.
+		 * \tparam T Floating-point type of the value and result.
+		 * \param x Value to split.
+		 * \return The difference between x and its floor.
+		 */
+		template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
+		constexpr T fract(T x) noexcept
+		{
+			return _internal::support::fp::deterministic_result(x - ccm::floor(x), x);
+		}
+
+		/**
+		 * \}
+		 */
+	} // namespace ext
+
+CCM_END_NAMESPACE

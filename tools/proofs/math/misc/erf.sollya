@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+prec=300!;
+verbosity=0!;
+display=hexadecimal!;
+dieonerrormode=on!;
+
+// Including zero in the fit preserves the linear term of erf.
+g=2/sqrt(pi);
+print("BASE",round(g,113,RN),round(g-1,113,RN));
+u=1;
+p=g-1;
+for j from 1 to 32 do {
+  u=-u/j;
+  p=p+g*u*x^j/(2*j+1);
+};
+for n in [|6,11|] do {
+  f=fpminimax(p,n,[|D...|],[0;1/4],absolute,floating);
+  for j from 0 to n do print("CENTRAL",n,coeff(f,j));
+};
+
+// Halving the step at each power of two limits |2*c*z|.
+procedure cell(c,n) {
+  var a,b,h,j,v;
+  v=round(erfc(c),D,RN);
+  print("CELL",c,v,round(erfc(c)-v,D,RN));
+  h=g*exp(-c*c);
+  a=0;
+  for j from 1 to n do {
+    print("TERM",round(h,D,RN));
+    b=2*(c*j*h-(j-1)*a)/(j*(j+1));
+    a=h;
+    h=b;
+  };
+};
+for k from 0 to 2 do {
+  for j from 4*4^k to 8*4^k-1 do cell((2*j+1)/2^(k+4),12);
+};
+
+// Moving the center past the midpoint reduces cancellation when z is negative.
+for j from 8 to 63 do {
+  c=(8*j+5)/128;
+  v=round(erfc(c),48,RN);
+  print("WIDE",c,v,round(erfc(c)-v,113,RN),round(g*exp(-c*c),113,RN));
+};
+
+// Use t = 1/y^2 to fit the scaled tail on [0, 1/16].
+prec=480!;
+procedure fit(n) {
+  var f,u,i,j,s,th,t,y,z,w;
+  f=0;
+  for i from 0 to n-1 do {
+    s=0;
+    for j from 0 to n-1 do {
+      th=pi*(j+1/2)/n;
+      t=(1+cos(th))/32;
+      y=1/sqrt(t);
+      z=round((sqrt(pi)*y*exp(y*y)*erfc(y)-1)/t,440,RN);
+      s=s+z*cos(i*th);
+    };
+    if (i==0) then s=s/2;
+    // The differential equation for T_i(32*t - 1) gives the ratio of consecutive coefficients.
+    w=(-1)^i;
+    u=0;
+    for j from 0 to i do {
+      u=u+w*x^j;
+      w=round(-w*32*(i-j)*(i+j)/((j+1)*(2*j+1)),440,RN);
+    };
+    f=f+round(2*s/n,410,RN)*u;
+  };
+  f=expand(f);
+  if (n==16) then {
+    for j from 0 to n-1 do print("TAIL",n,round(coeff(f,j),D,RN));
+  } else {
+    for j from 0 to n-1 do print("TAIL",n,round(coeff(f,j),113,RN));
+  };
+};
+fit(16);
+fit(20);
+fit(44);
+print("LN",round(log(2)/32-0x1.62e42fefap-6,113,RN));
+
+// Keeping the low word avoids losing a bit in the final division.
+for j from 0 to 31 do {
+  z=2^(j/32)/sqrt(pi);
+  h=round(z,D,RN);
+  print("EXP",h,round(z-h,D,RN));
+  print("EXP_WIDE",round(z-h,113,RN));
+};
+quit;

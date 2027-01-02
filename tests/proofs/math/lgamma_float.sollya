@@ -1,0 +1,21 @@
+dieonerrormode = on!;
+prec = 192!;
+arg = -0x1.9c0102p+1;
+shifted = arg + 36;
+stirling = (x - 1/2)*log(x) - x + log(2*pi)/2 + 1/(12*x) - 1/(360*x^3);
+bounds = evaluate(stirling, [shifted;shifted]) + [0;1]*evaluate(1/(1260*x^5), [shifted;shifted]);
+
+for k from 0 to 35 do {
+    factor = arg + k;
+    bounds = bounds - evaluate(log(abs(x)), [factor;factor]);
+};
+
+for endpoint in [|inf(bounds),sup(bounds)|] do {
+    if round(endpoint, SG, RN) != -0x1.e4e5b6p-2 then quit;
+    if round(endpoint, SG, RD) != -0x1.e4e5b6p-2 then quit;
+    if round(endpoint, SG, RU) != -0x1.e4e5b4p-2 then quit;
+    if round(endpoint, SG, RZ) != -0x1.e4e5b4p-2 then quit;
+};
+
+print("PASS lgamma binary32", bounds);
+quit;

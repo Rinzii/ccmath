@@ -30,21 +30,36 @@ if ! git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
 fi
 
 # Every tracked C++ source, excluding build glue, vendored code, and docs demos.
-source_pathspec=('*.hpp' '*.cpp' '*.h' ':!:docs/**' ':!:thirdparty/**' ':!:cmake/**')
+source_pathspec=('*.hpp' '*.cpp' '*.cppm' '*.h' ':!:docs/**' ':!:thirdparty/**' ':!:cmake/**')
 
-checked=0
-while IFS= read -r -d '' file; do
-    checked=1
-    if ! "${CLANG_FORMAT}" --dry-run --Werror "${STYLE_ARGS[@]}" "${file}"; then
-        echo "Formatting check failed: ${file}"
-        echo "Run tools/apply_format.sh locally or fix the file manually."
-        exit 1
+check_sources() {
+    local file
+    local checked=0 failed=0
+
+    while IFS= read -r -d '' file; do
+        if [[ ! -f "${file}" ]]; then
+            continue
+        fi
+
+        checked=$((checked + 1))
+
+        if ! "${CLANG_FORMAT}" --dry-run --Werror "${STYLE_ARGS[@]}" "${file}"; then
+            echo "Formatting check failed: ${file}" >&2
+            failed=$((failed + 1))
+        fi
+    done
+
+    if (( failed )); then
+        echo "${failed} of ${checked} files need formatting." >&2
+        return 1
     fi
-done < <(git ls-files -z -- "${source_pathspec[@]}")
 
-if [ "${checked}" -eq 0 ]; then
-    echo "No source files found."
-    exit 0
-fi
+    if (( ! checked )); then
+        echo "No source files found."
+        return
+    fi
 
-echo "Formatting is up to date."
+    echo "Formatting is up to date."
+}
+
+git ls-files -z --cached --others --exclude-standard -- "${source_pathspec[@]}" | check_sources

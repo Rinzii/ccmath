@@ -1,0 +1,27 @@
+/**
+ * \fn T ccm::ext::clamp(T v, T lo, T hi)
+ * \anchor ccm_ext_clamp_details
+ * \par Bounds and special values
+ * Omitting both bounds selects [0, 1]. Supplying only the lower bound leaves the upper bound at one. The result is returned by value.
+ *
+ * CCMath takes the larger of v and lo, then the smaller of that value and hi. For ordered numeric bounds a quiet NaN input gives the lower bound. If the numeric bounds are reversed the upper argument wins.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/clamp.hpp>
+ * #include <type_traits>
+ *
+ * static_assert(ccm::ext::clamp(1.25) == 1.0);
+ * static_assert(ccm::ext::clamp(-4, -2, 2) == -2);
+ * static_assert(ccm::ext::clamp(1.5, 0, 2) == 1.5);
+ * static_assert(ccm::ext::clamp(-1, 0u, 1.5) == 0.0);
+ * static_assert(std::is_same_v<decltype(ccm::ext::clamp(1.5, 0, 2)), double>);
+ * \endcode
+ * \see ccm::ext::saturate, ccm::max, ccm::min, [std::clamp on cppreference](https://cppreference.com/cpp/algorithm/clamp).
+ */
+
+/**
+ * \fn std::common_type_t<TVal, TLow, THigh> ccm::ext::clamp(TVal v, TLow lo, THigh hi)
+ * Conversion precedes both comparisons. For example, a floating-point upper bound of 1.5 is preserved when the other two arguments are integers.
+ * \see \ref ccm_ext_clamp_details "Bounds and special values".
+ */

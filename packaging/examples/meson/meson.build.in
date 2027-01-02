@@ -1,0 +1,4 @@
+project('[[ example ]]', 'cpp', default_options: ['cpp_std=c++[[ cpp_standard ]]'])
+
+ccmath = subproject('ccmath').get_variable('ccmath_dep')
+executable('[[ example ]]', '[[ example ]].cpp', include_directories: 'common', dependencies: ccmath)

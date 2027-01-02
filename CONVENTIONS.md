@@ -1,184 +1,142 @@
 # CCMath conventions
 
-The code-level companion to [CONTRIBUTING.md](CONTRIBUTING.md), which has the tenets,
-accuracy policy, and PR workflow. These are the patterns you will see across the
-headers, and the ones easy to get wrong.
+## Making changes
+
+If you're [adding a function](CONTRIBUTING.md#adding-files), follow the naming conventions and layout of the other functions in that family.
+The same goes for tests, tools, and documentation.
 
 ## Project layout
 
-```mermaid
-graph LR
-    A["include/ccmath/"] --> B["ccmath.hpp (umbrella header)"]
-    A --> C["math/ (public headers, per family)"]
-    A --> D["internal/ (private, may change any commit)"]
-    D --> D1["config/ (CCM_CONFIG_* flags)"]
-    D --> D2["predef/ (compiler, platform wrappers)"]
-    D --> D3["support/ (fp, fenv, helpers)"]
-    D --> D4["types/ (internal aliases)"]
-    D --> D5["math/"]
-    D5 --> K1["generic/builtins/ : ccm::builtin"]
-    D5 --> K2["generic/func/ : ccm::gen (*_gen)"]
-    D5 --> K3["runtime/func/ : ccm::rt (*_rt)"]
+Put standard math functions in the ccm namespace and [extensions](include/ccmath/ext) in `ccm::ext`.
+Group the headers by family. If only one function needs a helper or a platform-specific workaround, keep it next to that function's header.
+
+Here's how we organize the headers for sin.
+
+```text
+include/ccmath/
+  ccmath.hpp          umbrella header
+  math/trig.hpp       trigonometric family
+  math/trig/sin.hpp   public sine functions
+  math/trig/__sin/    private sine implementation
 ```
 
-Public headers live under `math/`, one per function by family. Everything else is
-private under `internal/`. Families: `basic`, `compare`, `expo`, `fmanip`, `hyper`,
-`misc`, `nearest`, `power`, `special`, `trig`, matching
-[cppreference `<cmath>`](https://en.cppreference.com/w/cpp/header/cmath). The key part
-is the three-kernel split at the bottom: nearly every function has a `builtin`, a
-`gen`, and an `rt` kernel, and which runs depends on where you call it from.
+If several functions use the same helper, put it under [__internal](include/ccmath/__internal) in the ccm::_internal namespace.
+For example, sin and cos share the [range reduction code](include/ccmath/__internal/math/trig/sincos_double_impl.hpp).
+
+| Folder                                       | What to put there                                                                                                                                                                                           |
+|----------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [config](include/ccmath/__internal/config)   | Compiler and target settings, including CPU features and the format of long double.                                                                                                                         |
+| [math](include/ccmath/__internal/math)       | Shared math kernels, lookup tables, and dispatch code.                                                                                                                                                      |
+| [predef](include/ccmath/__internal/predef)   | Macros for compiler attributes, builtin checks, and branch hints.                                                                                                                                           |
+| [support](include/ccmath/__internal/support) | Common operations such as polynomial evaluation, [floating-point arithmetic](include/ccmath/__internal/support/fp), and [access to the floating-point environment](include/ccmath/__internal/support/fenv). |
+| [types](include/ccmath/__internal/types)     | Internal numeric types such as BigInt and DoubleDouble.                                                                                                                                                     |
+
+## ABI
+
+Keep the [public ABI](docs/ABI.md) stable across releases. Use CCM_BEGIN_NAMESPACE for public declarations
+and CCM_BEGIN_INTERNAL_NAMESPACE for private code. Declare nested namespaces normally inside these blocks.
+Keep implementation types out of public signatures.
+Constrain mixed overloads with a defaulted type parameter. A constraint in the return type can change the symbol name.
+
+[library.json](packaging/library.json) lists the build options and target features.
+Give each option that changes a declaration or an inline definition a permanent ABI tag.
+Use lowercase letters and digits starting with a letter. Names like p53 are reserved for long double precision.
+Set the abi field to null only when an option leaves the interface, definition tokens and name lookup unchanged.
+Keep the feature order and existing tags. Don't reuse a retired tag.
+Leave the default symbol names unchanged when adding a disabled option.
+
+The [template](packaging/configuration.hpp.in) emits conditional directives because
+[macro expansion can't introduce them](https://wg21.link/cpp.rescan).
+Each feature contributes a suffix or an empty argument. One [token paste](https://wg21.link/cpp.concat)
+combines all the arguments so the preprocessor can't expand a partial name as a macro.
+Keep the spaces around <code>##</code> and the extra macro expansion. Without them, the
+traditional MSVC preprocessor can corrupt the namespace or drop the mismatch record.
+The generator owns the formatting of configuration.hpp because clang-format removes those spaces.
+The checked-in header works without the generator.
+
+Run these checks with GCC or Clang after [regenerating the build files](CONTRIBUTING.md#library-build-files).
+
+```sh
+uv run --locked ccmath generate --all --check
+python3 tests/independence/configuration.py
+python3 tests/independence/abi.py
+```
+
+Review new symbols before adding them to
+[the ABI 1 list](tests/independence/abi_v1.symbols). Keep existing entries. Cover type and layout changes in
+[the C++ tests](tests/src/abi).
+
+If a break is unavoidable, increment CCMATH_ABI_VERSION in [version.hpp](include/ccmath/version.hpp),
+update the compatibility checks and explain the rebuild requirements in the release notes.
+
+## Modules and numerical tables
+
+Keep module exports in the matching [module](modules) .inc file. The individual modules and ccmath.all share these declarations.
+Run <code>python3 tools/check_module.py</code> to compare them with the public headers.
+
+Prefer handwritten code. Only generate a table when its coefficients need a numerical fit or high-precision arithmetic.
+Run <code>python3 tools/generate.py --check</code> with Sollya and the [proof dependencies](.github/ci/requirements-proofs.txt).
+If a fit changes, use the command in its header. See [build files](CONTRIBUTING.md#library-build-files) for packaging.
 
 ## Dispatch
 
-The public header owns the choice, and you should not add layers between it and the
-kernels. Every public `ccm` function is `constexpr` and routes on one question: is
-this a constant expression?
-
-```mermaid
-flowchart TD
-    A["ccm::fn(...)  public, constexpr"] --> B{"is_constant_evaluated()?"}
-    B -- "compile time" --> C{"constexpr builtin available?"}
-    C -- "yes" --> D["ccm::builtin::*_ct"]
-    C -- "no" --> E["ccm::gen::*_gen"]
-    B -- "runtime" --> F["ccm::rt::*_rt"]
-```
-
-At compile time, use the constexpr builtin if one exists (constant evaluation rounds
-to nearest, so it is correct), otherwise the generic kernel. At runtime, always `rt`,
-since a builtin lowers to libm and we trust it only under `FE_TONEAREST`. That is also
-why each non-generic runtime kernel sits in its own `*_rt.hpp` and guards the rounding
-mode. `include/ccmath/math/power/pow.hpp` is the shape to copy:
-
-```cpp
-template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-constexpr T pow(T base, T exp)
-{
-    if constexpr (ccm::builtin::has_constexpr_pow<T>)
-    {
-        if (support::is_constant_evaluated()) { return ccm::builtin::pow_ct(base, exp); }
-        return rt::pow_rt(base, exp);
-    }
-    else
-    {
-        if (support::is_constant_evaluated()) { return gen::pow_gen(base, exp); }
-        return rt::pow_rt(base, exp);
-    }
-}
-```
-
-## Standards conformance
-
-CCMath is a drop-in `<cmath>`: observable behavior matches what the C and C++
-standards specify, so swapping `std::` for `ccm::` changes no result. That is why the
-edge cases get the same care as ordinary inputs.
-
-The arithmetic overloads apply the [c.math]/3 promotion rule, promoting mixed inputs
-to the common floating type and integers to `double`, so `ccm::pow(2, 3.0)` matches
-the standard call (`pow.hpp` keeps this in `detail::cmath_pow_result_t`). Special
-values follow IEEE 754 and Annex F: NaN propagation, the standard-pinned sign of zero,
-and the infinities. Where the standard leaves a result implementation-defined (some
-`fmod` NaN cases, the `fpclassify` payload bits), we match the supported compilers
-rather than invent one.
-
-Errors follow the C `math_errhandling` model, `errno` plus a floating-point exception
-flag, so existing error checks keep working (mechanics under
-[Errors and rounding](#errors-and-rounding)). Recent C++ revisions also made `<cmath>`
-usable in constant expressions, which is what CCMath already does, so there is no
-separate constexpr API.
-
-## Namespaces
-
-The public API is `ccm`, names matching `<cmath>`. The three dispatch layers each get
-a namespace, and the rest is internal support.
-
-| Namespace                                                    | Role                                                      | Public |
-|--------------------------------------------------------------|-----------------------------------------------------------|--------|
-| `ccm`                                                        | public API, names match `<cmath>` (`pow`, `powf`, `powl`) | yes    |
-| `ccm::builtin`                                               | compiler-builtin wrappers (`*_ct`)                        | no     |
-| `ccm::gen`                                                   | generic kernels (`*_gen`)                                 | no     |
-| `ccm::rt`                                                    | runtime kernels (`*_rt`)                                  | no     |
-| `ccm::detail`                                                | trait and overload glue local to a public header          | no     |
-| `ccm::support` (`::fp`, `::fenv`, `::helpers`), `ccm::types` | internal utilities                                        | no     |
-
-If it is not in `ccm` proper, it is not API and can change in any commit.
-
-## Naming and macros
-
-Names follow `<cmath>` and the surrounding code. Functions are snake_case (`pow`,
-`pow_gen`), types PascalCase (`FPBits`, `NormalizedFloat`), and aliases snake_case
-with a `_t` suffix (`fp_bits_t`, `half_width_t`). Template parameters are `T` for the
-primary type, descriptive PascalCase otherwise (`Integer`, `Real`).
-
-Macros use `CCMATH_` for public, versioning, and compiler config, and `CCM_` for
-internal use and the `CCM_CONFIG_*` flags. No other prefixes. Leave a `TODO:` only
-when a gap genuinely cannot be closed in the change.
-
-## Support utilities
-
-Check `ccm::support` before hand-rolling anything low-level. `FPBits<T>` (`fp_bits_t`)
-takes a float apart into sign, exponent, and mantissa, and builds specials like
-`quiet_nan()`, so a raw `bit_cast` is rarely what you want. Use
-`ccm::support::is_constant_evaluated()` for the compile-time branch, not the `std::`
-one, since C++17 is the floor. Fused multiply-add and the error-free transforms on it
-live in `ccm::support::multiply_add`.
+In the public overload, handle any argument conversions required by cmath.
+If you need a separate implementation for constant evaluation, use our C++17 [is_constant_evaluated()](include/ccmath/__internal/support/is_constant_evaluated.hpp) helper to select it.
 
 ## Errors and rounding
 
-CCMath never throws. A domain, pole, or range error sets `errno` and raises the
-matching floating-point exception flag through the `ccm::support::fenv` helpers
-(`set_errno_if_required`, `raise_except_if_required`), which are config-guarded and
-stay quiet during constant evaluation. Report errors that way, not with a C++
-exception.
+Follow IEEE 754 and Annex F of the C standard for NaN propagation, signed zero, and infinities.
+If the result is implementation-defined, follow the behavior of the compiler you're using.
 
-Kernels honor all four IEEE rounding modes at runtime, so read the active mode and
-adjust the bit work or the final rounding around it. Never call `fesetround` inside a
-kernel, and do not use `#pragma STDC FENV_ACCESS`. The accuracy bar and the
-documented-compromise policy are in
-[CONTRIBUTING.md](CONTRIBUTING.md#accuracy-and-rounding-goals).
+When an error sets errno and raises an exception, use [report_error](include/ccmath/__internal/support/fenv/fenv_support.hpp).
 
-## File conventions
+Leave the caller's rounding mode in effect. Don't call fesetround in a kernel or use `#pragma STDC FENV_ACCESS`.
+If your function doesn't yet round correctly in all four modes, please [document the modes you support and the error bound you've tested](CONTRIBUTING.md#accuracy-and-rounding-goals).
 
-Each header opens with the SPDX license block (Apache-2.0 WITH LLVM-exception) and
-`#pragma once`. Project headers come first, as quoted includes from the include
-root (`"ccmath/..."`), then standard headers in angle brackets. No `<cmath>`
-under `include/`: CCMath is the `<cmath>` here, so use the internal `builtin`, `gen`,
-and `rt` kernels.
+In library headers, use the [CCM_FE_* macros](include/ccmath/__internal/support/fenv/host_fenv.hpp) for rounding modes and exception flags.
+These macros also work when fenv is disabled. In tests, you can use the `FE_*` macros directly.
 
-## C++ usage
+## Headers and C++
 
-C++17 is the minimum, so gate any newer feature on the standard it needs, not on what
-a given compiler accepts. Casts are C++-style only (`static_cast`, `reinterpret_cast`,
-`const_cast`, `bit_cast`), never the C form. Otherwise it is ordinary modern C++: the
-`_v` and `_t` aliases, `enum class`, `using` over `typedef`, and brace initialization.
+Start each header with the Apache-2.0 WITH LLVM-exception SPDX block followed by `#pragma once`.
+Include other CCMath headers first, using quoted paths relative to the current header.
+Then include standard headers in angle brackets. Don't include the standard cmath header in library headers.
 
-Two ccmath specifics. `[[nodiscard]]` goes on internal helpers and accessors, not the
-public entry points, which mirror the unmarked `<cmath>` signatures. Compiler and
-platform checks go through the `internal/predef` wrappers (`has_builtin`,
-`has_attribute`, `likely`, `unlikely`, `assume`), not raw `__GNUC__` or `_MSC_VER`.
-Everything builds clean under `-Werror` with aggressive warnings.
+Guard newer language features so the headers still compile as C++17.
+Use [[nodiscard]] on internal helpers and accessors. Leave it off the public API.
+
+Use named casts for conversions. If you need to copy a bit pattern, use bit_cast.
+We prefer scoped enums, type aliases declared with using, brace initialization, and the `*_v` and `*_t` forms of type traits.
+
+## Naming and macros
+
+Use snake_case for functions, PascalCase for types, and snake_case_t for aliases.
+For templates, use T for the primary type parameter and descriptive names such as Integer for the others.
+
+Use `CCMATH_*` for public macros, version numbers, and compiler configuration.
+Use `CCM_*` for internal macros, including the `CCM_CONFIG_*` build flags.
 
 ## Comments
 
-Public entry points get Doxygen: `@brief`, `@param` or `@tparam`, and `@return`.
-Implementation comments are for the why, not the what: the constraint, the tradeoff,
-the reason a builtin is or is not trusted. `pow.hpp` is a good model.
+When documenting a public function, use Doxygen's `\brief`, `\param`, `\tparam`, and `\return` commands as needed.
+If a kernel needs a workaround, leave a short comment explaining which inputs or compiler behavior require it.
 
-## Formatting
+## Build and lint
 
-clang-format is authoritative. Run `lint.sh` or `lint.bat` (which also runs
-clang-tidy) before pushing. The settings worth knowing:
+If you add a build option, set its default in the [headers](include/ccmath).
+Then add it to [library.json](packaging/library.json) and [regenerate the build files](CONTRIBUTING.md#library-build-files).
 
-| Setting               | Value            |
-|-----------------------|------------------|
-| Base style            | LLVM             |
-| Braces                | Allman           |
-| Indent                | tabs, width 4    |
-| Column limit          | 160              |
-| Namespace indentation | all              |
-| Pointer alignment     | middle (`T * x`) |
+If a build command fails, make sure the error message tells the user which file or setting to check.
 
-## Build systems
+Use <code>python3 tests/independence/check.py --source-only</code> to audit headers and examples with
+[Tree-sitter](.github/ci/requirements-cpp.txt). The compile and link checks run separately.
 
-CMake is the primary build. Meson and Premake are self-contained for consumers and
-need no CMake configure first. Library options are declared once in
-`cmake/config/BuildManifest.cmake` and flow to the secondary builds from there.
+Before pushing, [build with warnings treated as errors](CONTRIBUTING.md#build-from-the-command-line) and run the same checks we run in CI.
+
+```sh
+bash tools/ensure_format.sh
+bash tools/run_clang_tidy.sh
+```
+
+The [clang-tidy script](tools/run_clang_tidy.sh) uses the ninja-clang-debug preset by default.
+To check another build, pass the path to its `compile_commands.json` file.

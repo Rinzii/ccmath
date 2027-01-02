@@ -10,7 +10,12 @@
 
 #pragma once
 
+#include "rounding_mode.hpp"
+
 #include <gtest/gtest.h>
+
+#include <ccmath/__internal/predef/optimization.hpp> // IWYU pragma: keep
+#include <ccmath/__internal/support/fenv/fenv_support.hpp>
 
 #include <array>
 #include <cfenv>
@@ -26,7 +31,17 @@ namespace ccm::test
 		TowardZero,
 	};
 
-	inline constexpr std::array<int, 4> kStdRoundingModes = { FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO };
+#ifdef CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY
+	inline constexpr std::array<int, 1> kStdRoundingModes = {FE_TONEAREST};
+#else
+	inline constexpr std::array<int, 4> kStdRoundingModes = {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO};
+#endif
+
+#if defined(CCM_CONFIG_DISABLE_FENV) || defined(CCM_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY)
+	inline constexpr std::array<int, 1> kCcmathRoundingModes = {FE_TONEAREST};
+#else
+	inline constexpr std::array<int, 4> kCcmathRoundingModes = {FE_TONEAREST, FE_TOWARDZERO, FE_UPWARD, FE_DOWNWARD};
+#endif
 
 	inline constexpr const char * RoundingModeName(int rounding_mode)
 	{
@@ -51,18 +66,10 @@ namespace ccm::test
 		}
 	}
 
-	inline bool TrySetRoundingMode(int rounding_mode)
-	{
-		if (std::fesetround(rounding_mode) != 0)
-		{
-			return false;
-		}
-		return std::fegetround() == rounding_mode;
-	}
-
 	inline bool FenvIsSupported()
 	{
 		const int saved = std::fegetround();
+
 		for (int mode : kStdRoundingModes)
 		{
 			if (!TrySetRoundingMode(mode))
@@ -71,35 +78,10 @@ namespace ccm::test
 				return false;
 			}
 		}
+
 		std::fesetround(saved);
 		return true;
 	}
-
-	class ScopedRoundingMode
-	{
-	public:
-		explicit ScopedRoundingMode(int rounding_mode) : saved_(std::fegetround()), active_(TrySetRoundingMode(rounding_mode)) {}
-
-		ScopedRoundingMode(const ScopedRoundingMode &)			   = delete;
-		ScopedRoundingMode & operator=(const ScopedRoundingMode &) = delete;
-
-		~ScopedRoundingMode()
-		{
-			if (active_)
-			{
-				std::fesetround(saved_);
-			}
-		}
-
-		[[nodiscard]] bool active() const
-		{
-			return active_;
-		}
-
-	private:
-		int saved_;
-		bool active_;
-	};
 
 	class ScopedFenvEnvironment
 	{
@@ -126,6 +108,12 @@ namespace ccm::test
 		std::fenv_t saved_{};
 		bool active_;
 	};
+
+	constexpr bool ReportsFenvExceptions()
+	{
+		using namespace ccm::_internal::support::fenv;
+		return (ccm_math_err_handling() & get_mode(ccm_math_err_mode::eErrnoExcept)) != 0;
+	}
 
 	inline bool ClearFenvExceptions()
 	{
@@ -157,7 +145,8 @@ namespace ccm::test
 		ScopedRoundingMode scope_;
 	};
 
-	template <typename Fn> void ForEachRoundingMode(Fn && fn)
+	template <typename Fn>
+	void ForEachRoundingMode(Fn && fn)
 	{
 		for (int mode : kStdRoundingModes)
 		{
@@ -168,16 +157,19 @@ namespace ccm::test
 				ADD_FAILURE() << "failed to set " << RoundingModeName(mode);
 				continue;
 			}
+
 			fn(mode);
 		}
 	}
 
-	template <typename Fn> void ForEachRoundingModeOrSkip(Fn && fn)
+	template <typename Fn>
+	void ForEachRoundingModeOrSkip(Fn && fn)
 	{
 		if (!FenvIsSupported())
 		{
 			GTEST_SKIP() << "floating-point rounding modes are not supported on this platform";
 		}
+
 		ForEachRoundingMode(std::forward<Fn>(fn));
 	}
 

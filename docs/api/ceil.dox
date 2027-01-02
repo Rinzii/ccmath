@@ -1,0 +1,53 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::ceil(T num)
+ * \par Ceiling
+ * For finite \f$x\f$, the ceiling is the integer \f$n\f$ such that
+ * \f[ n-1 < x \le n. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::ceil(T num)
+ * \anchor ccm_ceil_special_values
+ * \par Special values
+ * A value strictly between -1 and 0 gives -0. For example, rounding -2.75 toward positive infinity gives -2. An integral input such as 2.0 is already its own ceiling.
+ *
+ * Signed zeros and infinities retain their signs and values. A quiet NaN gives NaN.
+ *
+ * \par Error handling
+ * The current rounding mode does not affect this operation. Rounding a finite noninteger can raise FE_INEXACT at runtime. The result stays in floating-point format, so check the range before converting it to an integer type.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/nearest/ceil.hpp>
+ * #include <iostream>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::ceil(-2.75) == -2.0);
+ *     static_assert(ccm::ceil(2.75) == 3.0);
+ *
+ *     constexpr double length = 10.0;
+ *     constexpr double tile_width = 3.0;
+ *     std::cout << ccm::ceil(length / tile_width) << '\n';
+ * }
+ * \endcode
+ * \see ccm::floor, ccm::trunc, [std::ceil on cppreference](https://cppreference.com/cpp/numeric/math/ceil).
+ */
+
+/**
+ * \fn double ccm::ceil(Integer num)
+ * An integer input needs no rounding. The conversion to double can still lose precision for a large integer.
+ * \see \ref ccm_ceil_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::ceilf(float num)
+ * \see \ref ccm_ceil_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::ceill(long double num)
+ * \see \ref ccm_ceil_special_values "Special values and errors".
+ */

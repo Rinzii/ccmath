@@ -1,0 +1,48 @@
+project('ccmath', 'cpp',
+  version: '[[ version ]]',
+  meson_version: '>=1.0.0',
+  default_options: ['cpp_std=c++[[ cpp_standard ]]'],
+)
+
+ccmath_args = ['-DCCMATH_CONFIGURED']
+{% for option in options %}
+if [[ "not " if option.inverse else "" ]]get_option('[[ option.inverse or option.name ]]')
+    ccmath_args += ['-DCCM_CONFIG_[[ option.definition ]]', '-DCCMATH_TARGET_[[ option.definition ]]']
+{% if option.non_msvc_flag %}
+    if meson.get_compiler('cpp').get_id() != 'msvc'
+        warning('CCMath [[ option.name ]] adds [[ option.non_msvc_flag ]] to targets using CCMath.')
+        ccmath_args += meson.get_compiler('cpp').get_argument_syntax() == 'msvc' ? '/clang:[[ option.non_msvc_flag ]]' : '[[ option.non_msvc_flag ]]'
+    endif
+{% endif %}
+endif
+{% endfor %}
+
+preference = get_option('enable_runtime_cpu_detection') ? 'sse2' : get_option('simd_prefer')
+if (preference != 'default' and host_machine.cpu_family() in ['x86', 'x86_64'] and
+    not get_option('deterministic') and not get_option('freestanding'))
+    compiler = meson.get_compiler('cpp')
+    ms = compiler.get_argument_syntax() == 'msvc'
+    avx2 = ms ? '/arch:AVX2' : '-mavx2'
+    if preference == 'avx2' and compiler.has_argument(avx2)
+        ccmath_args += [avx2, '-DCCMATH_TARGET_AVX2']
+    else
+        ccmath_args += '-DCCMATH_TARGET_SSE2'
+        if host_machine.cpu_family() == 'x86'
+            ccmath_args += ms ? '/arch:SSE2' : '-msse2'
+        elif not ms
+            ccmath_args += '-march=x86-64'
+        endif
+    endif
+
+    if host_machine.cpu_family() == 'x86' and compiler.get_id() == 'gcc'
+        ccmath_args += '-mfpmath=sse'
+    endif
+endif
+
+ccmath_inc = include_directories('[[ include_dir ]]')
+ccmath_dep = declare_dependency(
+    include_directories : ccmath_inc,
+    compile_args : ccmath_args,
+    version : meson.project_version(),
+)
+meson.override_dependency('ccmath', ccmath_dep)

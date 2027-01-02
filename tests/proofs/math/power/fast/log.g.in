@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# Low-word error in pow_kernel relative to the exact paired log2 polynomial.
+# Each I rounds the product only when that multiply-add is unfused.
+@rnd = float<ieee_64, @mode@>;
+C1 = @C1@; C2 = @C2@; C3 = @C3@; C4 = @C4@; C5 = @C5@; C6 = @C6@;
+dx2 = rnd(dx * dx); dx2M = dx * dx;
+c0 = rnd(@I0@(dx * C2) + C1); c0M = dx * C2 + C1;
+c1 = rnd(@I1@(dx * C4) + C3); c1M = dx * C4 + C3;
+c2 = rnd(@I2@(dx * C6) + C5); c2M = dx * C6 + C5;
+t = rnd(@I3@(dx2 * c2) + c1); tM = dx2M * c2M + c1M;
+p = rnd(@I4@(dx2 * t) + c0); pM = dx2M * tM + c0M;
+u = rnd(l0 + mid); uM = l0 + mid;
+lop = rnd(@I5@(dx2 * p) + u); lopM = dx2M * pM + uM;
+E = lop - lopM;
+{ dx in [-1b-8, 1b-7] /\ l0 in [-1b-59, 1b-59] /\ mid in [-@mid_max@, @mid_max@]
+  -> E in ? /\ lop in ? }

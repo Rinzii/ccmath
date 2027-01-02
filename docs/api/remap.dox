@@ -1,0 +1,50 @@
+#ifdef CCM_DOXYGEN_LATEX
+/**
+ * \fn T ccm::ext::remap(T src_start, T src_end, T dst_start, T dst_end, T x)
+ * \par Linear mapping
+ * For source endpoints \f$a\ne b\f$ and destination endpoints \f$c,d\f$, the mapped value is
+ * \f[ c+\frac{(x-a)(d-c)}{b-a}. \f]
+ */
+#endif
+
+/**
+ * \fn T ccm::ext::remap(T src_start, T src_end, T dst_start, T dst_end, T x)
+ * \tparam T Floating-point type of the arguments and result.
+ * \param src_start First source endpoint.
+ * \param src_end Second source endpoint.
+ * \param dst_start First destination endpoint.
+ * \param dst_end Second destination endpoint.
+ * \param x Source value to map.
+ * \return The unclamped destination value or dst_start for a zero source length.
+ *
+ * \anchor ccm_ext_remap_details
+ * \par Endpoints and extrapolation
+ * The first source endpoint maps to the first destination endpoint and the second maps to the second. Reversing either interval reverses the direction. Inputs outside the source interval extrapolate.
+ *
+ * When the computed source length is zero the result is dst_start. Otherwise the product is evaluated before division so an intermediate can overflow even if the final mathematical value would fit.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/ext/remap.hpp>
+ *
+ * static_assert(ccm::ext::remap(0.0, 8.0, 10.0, 14.0, 2.0) == 11.0);
+ * static_assert(ccm::ext::remap(0.0, 8.0, 10.0, 14.0, 12.0) == 16.0);
+ * static_assert(ccm::ext::remap(0.0, 0.0, 10.0, 14.0, 2.0) == 10.0);
+ * static_assert(ccm::ext::unsafe::remap(0.0, 8.0, 14.0, 10.0, 2.0) == 13.0);
+ * \endcode
+ * \see ccm::ext::unlerp, ccm::lerp, ccm::ext::unsafe::remap.
+ */
+
+/**
+ * \fn T ccm::ext::unsafe::remap(T src_start, T src_end, T dst_start, T dst_end, T x)
+ * \tparam T Floating-point type of the arguments and result.
+ * \param src_start First source endpoint.
+ * \param src_end Second source endpoint.
+ * \param dst_start First destination endpoint.
+ * \param dst_end Second destination endpoint.
+ * \param x Source value to map.
+ * \return The corresponding destination value without clamping.
+ *
+ * Use a nonzero source length. A zero length can give infinity or NaN on IEEE systems.
+ * \see \ref ccm_ext_remap_details "Endpoints and extrapolation".
+ */

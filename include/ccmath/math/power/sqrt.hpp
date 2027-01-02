@@ -8,54 +8,44 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/power/sqrt.hpp
+ * \ingroup power
+ * \brief Principal square roots of floating-point numbers and integers.
+ */
+
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/power/sqrt.hpp"
-#include "ccmath/internal/math/generic/func/power/sqrt_gen.hpp"
-#include "ccmath/internal/math/runtime/func/power/sqrt_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
+#include "__sqrt/policy.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
+	/**
+	 * \addtogroup power
+	 * \{
+	 */
 
 	/**
-	 * @brief Calculates the square root of a number.
-	 * @tparam T Floating-point type or integer type.
-	 * @param num Floating-point or integer number.
-	 * @return If no errors occur, square root of num (√num), is returned.
+	 * \brief Computes the principal square root of a floating-point value.
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T sqrt(T num)
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
+	constexpr T sqrt(T num)
 	{
-		if constexpr (ccm::builtin::has_constexpr_sqrt<T>)
-		{
-			return ccm::builtin::sqrt_ct(num);
-		} else
-		{
-			if (ccm::support::is_constant_evaluated())
-			{
-				return ccm::gen::sqrt_gen<T>(num);
-			}
-			return ccm::rt::sqrt_rt<T>(num);
-		}
+		return _internal::sqrt_impl(num);
 	}
 
 	/**
-	 * @brief Calculates the square root of a number.
-	 * @tparam Integer Integer type.
-	 * @param num Integer number.
-	 * @return If no errors occur, square root of num (√num), is returned.
+	 * \brief Computes a square root after conversion to double.
 	 */
-	template <typename Integer, std::enable_if_t<!std::is_floating_point_v<Integer>, bool> = true> constexpr double sqrt(Integer num)
+	template <typename Integer, _internal::cpp::enable_if_non_floating_point_t<Integer> = true>
+	constexpr double sqrt(Integer num)
 	{
 		return ccm::sqrt<double>(static_cast<double>(num));
 	}
 
 	/**
-	 * @brief Calculates the square root of a number.
-	 * @param num Floating-point number.
-	 * @return If no errors occur, square root of num (√num), is returned.
+	 * \brief Single-precision form of ccm::sqrt.
 	 */
 	constexpr float sqrtf(float num)
 	{
@@ -63,14 +53,15 @@ namespace ccm
 	}
 
 	/**
-	 * @brief Calculates the square root of a number.
-	 * @param num Floating-point number.
-	 * @return If no errors occur, square root of num (√num), is returned.
+	 * \brief Long double form of ccm::sqrt.
 	 */
 	constexpr long double sqrtl(long double num)
 	{
 		return ccm::sqrt<long double>(num);
 	}
-} // namespace ccm
 
-/// @ingroup power
+	/**
+	 * \}
+	 */
+
+CCM_END_NAMESPACE

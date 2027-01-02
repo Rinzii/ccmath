@@ -6,6 +6,7 @@
 # See LICENSE for more information.
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
 """Measure compile-time cost and object footprint for showcase backends."""
 
 from __future__ import annotations
@@ -18,74 +19,70 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from statistics import fmean
 
 ROOT = Path(__file__).resolve().parents[2]
 SHOWCASE = ROOT / "showcase"
 CONFIG = json.loads((SHOWCASE / "config" / "functions.json").read_text())
 TEMPLATE = (SHOWCASE / "common" / "compile" / "probe_template.cpp.in").read_text()
 
-CCMATH_PATHS = {
-    "sqrt": [
-        ("ccmath/public_default", '#include "ccmath/math/power/sqrt.hpp"', "ccm::sqrt({x})"),
-        ("ccmath/generic_gen", '#include "ccmath/internal/math/generic/func/power/sqrt_gen.hpp"', "ccm::gen::sqrt_gen<double>({x})"),
-        ("ccmath/runtime_rt", '#include "ccmath/internal/math/runtime/func/power/sqrt_rt.hpp"', "ccm::rt::sqrt_rt<double>({x})"),
-        ("ccmath/runtime_simd", '#include "ccmath/internal/math/runtime/simd/func/catalog.hpp"\n#include "ccmath/internal/math/runtime/func/rt_dispatch.hpp"', "ccm::rt::simd_impl::sqrt_simd_impl({x})"),
-        ("ccmath/runtime_builtin", '#include <cmath>', "__builtin_sqrt({x})"),
-    ],
-    "sin": [
-        ("ccmath/public_default", '#include "ccmath/math/trig/sin.hpp"', "ccm::sin({x})"),
-        ("ccmath/generic_gen", '#include "ccmath/internal/math/generic/func/trig/sin_gen.hpp"', "ccm::gen::sin_gen({x})"),
-        ("ccmath/runtime_rt", '#include "ccmath/internal/math/runtime/func/trig/sin_rt.hpp"', "ccm::rt::sin_rt({x})"),
-        ("ccmath/runtime_builtin", '#include <cmath>', "__builtin_sin({x})"),
-    ],
-}
-
-GCEM_BACKENDS = {
-    "sqrt": ('gcem', '#include "gcem.hpp"', "gcem::sqrt({x})"),
-    "sin": ('gcem', '#include "gcem.hpp"', "gcem::sin({x})"),
-}
+CONSTANT_BASELINE = "ccmath/public_default"
 
 
 def cxx_compiler() -> str:
     return os.environ.get("CXX", "clang++")
 
 
-def render_probe(function: str, label: str, include_line: str, expr: str, inputs: list[float]) -> str:
-    cases = []
-    for i, value in enumerate(inputs):
-        cases.append(f"  static_assert({expr.format(x=repr(value))} == {expr.format(x=repr(value))});")
-    include_block = include_line
-    return (
-        TEMPLATE.replace("@@INCLUDE_BLOCK@@", include_block)
-        .replace("@@CONSTEXPR_CASES@@", "\n".join(cases))
-    )
+def render_probe(evaluation: str, include_line: str, expr: str, inputs: list[float]) -> str:
+    if evaluation == "runtime":
+        call = expr.format(x="x")
+        body = f"double evaluate(double x) {{ return {call}; }}"
+    else:
+        calls = [expr.format(x=repr(value)) for value in inputs]
+        body = "\n".join(f"static_assert({call} == {call});" for call in calls)
+
+    return TEMPLATE.replace("@@INCLUDE_BLOCK@@", include_line).replace("@@PROBE_BODY@@", body)
 
 
 def object_text_bytes(obj_path: Path) -> int | None:
     size_tool = shutil.which("llvm-size") or shutil.which("size")
+
     if size_tool is None or not obj_path.exists():
         return None
+
     proc = subprocess.run([size_tool, "-A", str(obj_path)], capture_output=True, text=True, check=False)
+
+    if proc.returncode != 0 and sys.platform == "darwin":
+        proc = subprocess.run([size_tool, "-m", str(obj_path)], capture_output=True, text=True, check=False)
+
     if proc.returncode != 0:
         return None
+
+    sizes: list[int] = []
+
     for line in proc.stdout.splitlines():
         parts = line.split()
-        if len(parts) >= 2 and parts[0] == ".text":
-            try:
-                return int(parts[1]) * (16 if "llvm-size" in size_tool else 1)
-            except ValueError:
-                return int(parts[1])
-    return None
+
+        if len(parts) < 2:
+            continue
+
+        section = parts[0]
+
+        if section in (".text", "__text") or section.startswith((".text.", ".text$")):
+            sizes.append(int(parts[1]))
+        elif line.strip().startswith("Section (__TEXT, __text):"):
+            sizes.append(int(parts[-1]))
+
+    return sum(sizes) if sizes else None
 
 
-def compile_probe(src: Path, obj: Path, include_dirs: list[Path], extra_flags: list[str]) -> dict:
+def compile_probe(src: Path, obj: Path, include_dirs: list[Path]) -> dict:
     cmd = [
         cxx_compiler(),
         "-std=c++20",
         "-O2",
         "-c",
         *[f"-I{d}" for d in include_dirs],
-        *extra_flags,
         "-o",
         str(obj),
         str(src),
@@ -100,35 +97,61 @@ def compile_probe(src: Path, obj: Path, include_dirs: list[Path], extra_flags: l
         "text_section_bytes": object_text_bytes(obj),
         "command": " ".join(cmd),
     }
+
     if proc.returncode != 0:
         result["stderr"] = proc.stderr[-4000:]
+
     return result
 
 
 def run(function: str, out_dir: Path, gcem_include: Path | None) -> list[dict]:
     inputs = CONFIG[function]["compile_probe_inputs"]
-    include_dirs = [ROOT / "include", ROOT / "showcase" / "common"]
-    extra_flags: list[str] = []
+    include_dirs = [ROOT / "include"]
+    public = CONFIG[function]["ccmath"]
+    header = f'#include <{public["include"]}>'
+    expression = public["expr"]
+    backends = [
+        (CONSTANT_BASELINE, "constexpr", header, expression),
+        ("ccmath/public_runtime", "runtime", header, expression),
+    ]
+
     if gcem_include is not None:
         include_dirs.append(gcem_include)
+        gcem = CONFIG[function]["gcem"]
+        backends.append(("gcem", "constexpr", f'#include <{gcem["include"]}>', gcem["expr"]))
 
-    rows: list[dict] = []
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    for label, include_line, expr in CCMATH_PATHS[function]:
+    probes = {}
+
+    for label, evaluation, include_line, expr in backends:
         src = out_dir / f"{function}_{label.replace('/', '_')}.cpp"
         obj = out_dir / f"{function}_{label.replace('/', '_')}.o"
-        src.write_text(render_probe(function, label, include_line, expr, inputs))
-        metrics = compile_probe(src, obj, include_dirs, extra_flags)
-        rows.append({"function": function, "backend": label, **metrics})
+        src.write_text(render_probe(evaluation, include_line, expr, inputs))
+        probes[label] = (evaluation, src, obj)
+
+    metrics = {}
 
     if gcem_include is not None:
-        label, include_line, expr = GCEM_BACKENDS[function]
-        src = out_dir / f"{function}_{label}.cpp"
-        obj = out_dir / f"{function}_{label}.o"
-        src.write_text(render_probe(function, label, include_line, expr, inputs))
-        metrics = compile_probe(src, obj, include_dirs, extra_flags)
-        rows.append({"function": function, "backend": label, **metrics})
+        samples = {CONSTANT_BASELINE: [], "gcem": []}
+
+        for order in ((CONSTANT_BASELINE, "gcem"), ("gcem", CONSTANT_BASELINE), (CONSTANT_BASELINE, "gcem")):
+            for label in order:
+                _, src, obj = probes[label]
+                samples[label].append(compile_probe(src, obj, include_dirs))
+
+        for label, measurements in samples.items():
+            failure = next((sample for sample in measurements if not sample["compile_ok"]), None)
+            metrics[label] = failure if failure is not None else {
+                **measurements[-1],
+                "compile_seconds": fmean(sample["compile_seconds"] for sample in measurements),
+            }
+
+    rows = []
+
+    for label, (evaluation, src, obj) in probes.items():
+        measurement = metrics[label] if label in metrics else compile_probe(src, obj, include_dirs)
+        rows.append({"function": function, "backend": label, "evaluation": evaluation, **measurement})
 
     return rows
 
@@ -146,17 +169,20 @@ def main() -> int:
     from paths import find_build_dir, gcem_include_dir
 
     gcem_include = args.gcem_include
+
     if gcem_include is None:
         gcem_include = gcem_include_dir(find_build_dir(args.build_dir))
 
     functions = ["sqrt", "sin"] if args.function == "all" else [args.function]
     all_rows: list[dict] = []
+
     for fn in functions:
         all_rows.extend(run(fn, args.out_dir / fn, gcem_include))
 
     args.json_out.parent.mkdir(parents=True, exist_ok=True)
     args.json_out.write_text(json.dumps(all_rows, indent=2) + "\n")
     print(f"wrote {args.json_out} rows={len(all_rows)}")
+
     return 0 if all(row.get("compile_ok", False) for row in all_rows) else 1
 
 

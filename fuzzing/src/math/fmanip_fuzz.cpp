@@ -14,10 +14,12 @@
 #include <ccmath/ccmath.hpp>
 
 #include <cmath>
+#include <cstdint>
 
 namespace
 {
-	template <typename T> void fmanip(uint8_t const * data, size_t size)
+	template <typename T>
+	void fmanip(std::uint8_t const * data, size_t size)
 	{
 		ccm::fuzz::Inputs<T> in;
 		if (!in.load_xy_i(data, size))
@@ -25,18 +27,17 @@ namespace
 			return;
 		}
 
-		ccm::fuzz::fuzz_binary_vs_std(in.x, in.y, ccm::copysign<T>, [](T a, T b) { return std::copysign(a, b); });
-		ccm::fuzz::fuzz_binary_vs_std(in.x, in.y, ccm::nextafter<T>, [](T a, T b) { return std::nextafter(a, b); });
-		long double const toward = static_cast<long double>(in.y);
-		ccm::fuzz::check_same_floating(ccm::nexttoward(in.x, toward), std::nexttoward(in.x, toward));
-		ccm::fuzz::check_same_floating(ccm::scalbn(in.x, in.i), std::scalbn(in.x, in.i));
-		ccm::fuzz::check_same_floating(ccm::ldexp(in.x, in.i), std::ldexp(in.x, in.i));
+		ccm::fuzz::check_numeric("copysign", ccm::copysign(in.x, in.y), in.x, in.y);
+		ccm::fuzz::check_numeric("nextafter", ccm::nextafter(in.x, in.y), in.x, in.y);
+		ccm::fuzz::check_numeric("nexttoward", ccm::nexttoward(in.x, static_cast<long double>(in.y)), in.x, in.y);
+		ccm::fuzz::check_numeric("scalbn", ccm::scalbn(in.x, in.i), in.x, T{}, T{}, in.i);
+		ccm::fuzz::check_numeric("ldexp", ccm::ldexp(in.x, in.i), in.x, T{}, T{}, in.i);
 
-		ccm::fuzz::check_frexp_vs_std(in.x);
-		ccm::fuzz::check_modf_vs_std(in.x);
+		ccm::fuzz::check_frexp(in.x);
+		ccm::fuzz::check_modf(in.x);
 
-		FUZZ_CHECK(ccm::ilogb(in.x) == std::ilogb(in.x));
-		ccm::fuzz::check_same_floating(ccm::logb(in.x), std::logb(in.x));
+		ccm::fuzz::check_exact("ilogb", ccm::ilogb(in.x), std::ilogb(in.x), in.x);
+		ccm::fuzz::check_numeric("logb", ccm::logb(in.x), in.x);
 	}
 } // namespace
 

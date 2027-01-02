@@ -1,0 +1,212 @@
+[
+  {
+    "name": "erf",
+    "symbol": "ccm::erf",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::erf(x);",
+    "oracle": "erf"
+  },
+  {
+    "name": "erff",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::erff(x);",
+    "oracle": "erf"
+  },
+  {
+    "name": "erfl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::erfl(x);",
+    "oracle": "erf"
+  },
+  {
+    "name": "erf_i32",
+    "symbol": "ccm::erf",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::erf(x);",
+    "oracle": "erf"
+  },
+  {
+    "name": "erfc",
+    "symbol": "ccm::erfc",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::erfc(x);",
+    "oracle": "erfc"
+  },
+  {
+    "name": "erfcf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::erfcf(x);",
+    "oracle": "erfc"
+  },
+  {
+    "name": "erfcl",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["signed"],
+    "ccm": "r0 = ccm::erfcl(x);",
+    "oracle": "erfc"
+  },
+  {
+    "name": "erfc_i32",
+    "symbol": "ccm::erfc",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int"],
+    "ccm": "r0 = ccm::erfc(x);",
+    "oracle": "erfc"
+  },
+  {
+    "name": "tgamma",
+    "symbol": "ccm::tgamma",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::tgamma(x);",
+    "oracle": "gamma"
+  },
+  {
+    "name": "tgammaf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::tgammaf(x);",
+    "oracle": "gamma"
+  },
+  {
+    "name": "tgammal",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::tgammal(x);",
+    "oracle": "gamma"
+  },
+  {
+    "name": "tgamma_i32",
+    "symbol": "ccm::tgamma",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": [[1,10]],
+    "ccm": "r0 = ccm::tgamma(x);",
+    "oracle": "gamma"
+  },
+  {
+    "name": "lgamma",
+    "symbol": "ccm::lgamma",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::lgamma(x);",
+    "oracle": "lgamma"
+  },
+  {
+    "name": "lgammaf",
+    "inputs": ["f32"],
+    "outputs": ["f32"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::lgammaf(x);",
+    "oracle": "lgamma"
+  },
+  {
+    "name": "lgammal",
+    "inputs": ["ld"],
+    "outputs": ["ld"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::lgammal(x);",
+    "oracle": "lgamma"
+  },
+  {
+    "name": "lgamma_i32",
+    "symbol": "ccm::lgamma",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": [[1,10]],
+    "ccm": "r0 = ccm::lgamma(x);",
+    "oracle": "lgamma"
+  },
+  {
+    "name": "gamma",
+    "symbol": "ccm::gamma",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T"],
+    "outputs": ["T"],
+    "domains": ["positive"],
+    "ccm": "r0 = ccm::gamma(x);",
+    "oracle": "gamma"
+  },
+  {
+    "name": "gamma_i32",
+    "symbol": "ccm::gamma",
+    "inputs": ["i32"],
+    "outputs": ["f64"],
+    "domains": [[1,10]],
+    "ccm": "r0 = ccm::gamma(x);",
+    "oracle": "gamma"
+  },
+  {
+    "name": "lerp",
+    "symbol": "ccm::lerp",
+    "expand": ["f64","f32","ld"],
+    "inputs": ["T","T","T"],
+    "outputs": ["T"],
+    "domains": ["signed","signed","unit_positive"],
+    "ccm": "r0 = ccm::lerp(x, y, z);",
+    "oracle": "lerp",
+    "edge_rows": [[-1,1,0],[-1,1,0.5],[-1,1,1],[1,-1,0.75],[1,8,-0.5],[-2,4,1.5],[0,0,0.5],["-0",8,0],[2,2,0.5],[-1,0,1]]
+  },
+  {
+    "name": "lerp_i32",
+    "symbol": "ccm::lerp",
+    "inputs": ["i32","i32","i32"],
+    "outputs": ["f64"],
+    "domains": [[-8,8],[-8,8],[-2,3]],
+    "ccm": "r0 = ccm::lerp(x, y, z);",
+    "oracle": "lerp",
+    "edge_rows": [[-8,8,0],[-8,8,1],[0,4,-1],[1,2,2],[2,2,2]]
+  },
+  {
+    "name": "lerp_i32_i32_f64",
+    "symbol": "ccm::lerp",
+    "inputs": ["i32","i32","f64"],
+    "outputs": ["f64"],
+    "domains": ["bounded_int","bounded_int","unit_positive"],
+    "ccm": "r0 = ccm::lerp(x, y, z);",
+    "oracle": "lerp",
+    "edge_rows": [[-1,1,0],[-1,1,0.5],[-1,1,1],[1,-1,0.75],[1,8,-0.5],[-2,4,1.5],[0,0,0.5],[2,2,0.5],[-1,0,1]]
+  },
+  {
+    "name": "lerp_f32_f64_ld",
+    "symbol": "ccm::lerp",
+    "inputs": ["f32","f64","ld"],
+    "outputs": ["ld"],
+    "domains": ["signed","signed","unit_positive"],
+    "ccm": "r0 = ccm::lerp(x, y, z);",
+    "oracle": "lerp",
+    "edge_rows": [[-1,1,0],[-1,1,0.5],[-1,1,1],[1,-1,0.75],[1,8,-0.5],[-2,4,1.5],[0,0,0.5],["-0",8,0],[2,2,0.5],[-1,0,1]]
+  },
+  {
+    "name": "lerp_f32_i32_f32",
+    "symbol": "ccm::lerp",
+    "inputs": ["f32","i32","f32"],
+    "outputs": ["f64"],
+    "domains": ["signed","bounded_int","unit_positive"],
+    "ccm": "r0 = ccm::lerp(x, y, z);",
+    "oracle": "lerp",
+    "edge_rows": [[-1,1,0],[-1,1,0.5],[-1,1,1],[1,-1,0.75],[1,8,-0.5],[-2,4,1.5],[16777216,16777218,0.5]]
+  }
+]

@@ -15,6 +15,7 @@
 
 #include <cmath>
 #include <limits>
+#include <type_traits>
 
 TEST(CcmathFmanipTests, FrexpBasic)
 {
@@ -48,6 +49,19 @@ TEST(CcmathFmanipTests, FrexpPointerOverloadMatchesStd)
 	EXPECT_EQ(exp, std_exp);
 }
 
+TEST(CcmathFmanipTests, FrexpInteger)
+{
+	int exp{};
+	static_assert(std::is_same_v<decltype(ccm::frexp(12, &exp)), double>);
+	static_assert(std::is_same_v<decltype(ccm::frexp(12U, exp)), double>);
+
+	EXPECT_EQ(ccm::frexp(-12, &exp), -0.75);
+	EXPECT_EQ(exp, 4);
+
+	EXPECT_EQ(ccm::frexp(1U, exp), 0.5);
+	EXPECT_EQ(exp, 1);
+}
+
 TEST(CcmathFmanipTests, FrexpFloat)
 {
 	int exp{};
@@ -76,4 +90,38 @@ TEST(CcmathFmanipTests, FrexpSubnormal)
 	const double x = std::numeric_limits<double>::denorm_min();
 	ccm::test::ExpectSameAsStd(ccm::frexp(x, exp), std::frexp(x, &std_exp));
 	EXPECT_EQ(exp, std_exp);
+}
+
+TEST(CcmathFmanipTests, SubnormalExponentAndFraction)
+{
+	const auto check = [](auto one)
+	{
+		using T				 = decltype(one);
+		using Limits		 = std::numeric_limits<T>;
+		constexpr int lowest = Limits::min_exponent - Limits::digits;
+
+		// Check the first and last subnormal with each leading-bit position.
+		for (int exponent = lowest; exponent < Limits::min_exponent - 1; ++exponent)
+		{
+			const T first = std::ldexp(one, exponent);
+			const T last  = std::nextafter(first + first, T{0});
+
+			for (const T value : {first, -first, last, -last})
+			{
+				volatile T input = value;
+				int exp{};
+				int reference_exp{};
+				const T reference = std::frexp(value, &reference_exp);
+				EXPECT_EQ(ccm::frexp(input, exp), reference);
+				EXPECT_EQ(exp, reference_exp);
+				EXPECT_EQ(exp, exponent + 1);
+				EXPECT_EQ(ccm::ilogb(input), exponent);
+				EXPECT_EQ(ccm::logb(input), static_cast<T>(exponent));
+			}
+		}
+	};
+
+	check(1.0F);
+	check(1.0);
+	check(1.0L);
 }

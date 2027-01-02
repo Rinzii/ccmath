@@ -14,10 +14,12 @@
 #include <ccmath/ccmath.hpp>
 
 #include <cmath>
+#include <cstdint>
 
 namespace
 {
-	template <typename T> void compare(uint8_t const * data, size_t size)
+	template <typename T>
+	void compare(std::uint8_t const * data, size_t size)
 	{
 		ccm::fuzz::Inputs<T> in;
 		if (!in.load_xy(data, size))
@@ -25,19 +27,20 @@ namespace
 			return;
 		}
 
-		FUZZ_CHECK(ccm::fpclassify(in.x) == std::fpclassify(in.x));
-		FUZZ_CHECK(static_cast<bool>(ccm::isfinite(in.x)) == static_cast<bool>(std::isfinite(in.x)));
-		FUZZ_CHECK(static_cast<bool>(ccm::isinf(in.x)) == static_cast<bool>(std::isinf(in.x)));
-		FUZZ_CHECK(static_cast<bool>(ccm::isnan(in.x)) == static_cast<bool>(std::isnan(in.x)));
-		FUZZ_CHECK(static_cast<bool>(ccm::isnormal(in.x)) == static_cast<bool>(std::isnormal(in.x)));
-		FUZZ_CHECK(static_cast<bool>(ccm::signbit(in.x)) == static_cast<bool>(std::signbit(in.x)));
+		using ccm::fuzz::check_exact;
+		check_exact("fpclassify", ccm::fpclassify(in.x), std::fpclassify(in.x), in.x);
+		check_exact("isfinite", ccm::isfinite(in.x), std::isfinite(in.x), in.x);
+		check_exact("isinf", ccm::isinf(in.x), std::isinf(in.x), in.x);
+		check_exact("isnan", ccm::isnan(in.x), std::isnan(in.x), in.x);
+		check_exact("isnormal", ccm::isnormal(in.x), std::isnormal(in.x), in.x);
+		check_exact("signbit", ccm::signbit(in.x), std::signbit(in.x), in.x);
 
-		ccm::fuzz::fuzz_binary_exact_int(in.x, in.y, ccm::isgreater<T>, [](T a, T b) { return std::isgreater(a, b); });
-		ccm::fuzz::fuzz_binary_exact_int(in.x, in.y, ccm::isgreaterequal<T>, [](T a, T b) { return std::isgreaterequal(a, b); });
-		ccm::fuzz::fuzz_binary_exact_int(in.x, in.y, ccm::isless<T>, [](T a, T b) { return std::isless(a, b); });
-		ccm::fuzz::fuzz_binary_exact_int(in.x, in.y, ccm::islessequal<T>, [](T a, T b) { return std::islessequal(a, b); });
-		ccm::fuzz::fuzz_binary_exact_int(in.x, in.y, ccm::islessgreater<T>, [](T a, T b) { return std::islessgreater(a, b); });
-		ccm::fuzz::fuzz_binary_exact_int(in.x, in.y, ccm::isunordered<T>, [](T a, T b) { return std::isunordered(a, b); });
+		check_exact("isgreater", ccm::isgreater(in.x, in.y), std::isgreater(in.x, in.y), in.x, in.y);
+		check_exact("isgreaterequal", ccm::isgreaterequal(in.x, in.y), std::isgreaterequal(in.x, in.y), in.x, in.y);
+		check_exact("isless", ccm::isless(in.x, in.y), std::isless(in.x, in.y), in.x, in.y);
+		check_exact("islessequal", ccm::islessequal(in.x, in.y), std::islessequal(in.x, in.y), in.x, in.y);
+		check_exact("islessgreater", ccm::islessgreater(in.x, in.y), std::islessgreater(in.x, in.y), in.x, in.y);
+		check_exact("isunordered", ccm::isunordered(in.x, in.y), std::isunordered(in.x, in.y), in.x, in.y);
 	}
 } // namespace
 

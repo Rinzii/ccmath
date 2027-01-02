@@ -8,23 +8,47 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/ext/abs_diff.hpp
+ * \ingroup ext
+ * \brief Unsigned distance between integers.
+ */
+
 #pragma once
 
-#include <type_traits>
+#include "../__internal/config/abi.hpp"
+#include "../__internal/cpp/type_traits.hpp"
 
-namespace ccm::ext
-{
-	/**
-	 * @brief Compute the absolute difference between two integral values.
-	 * @tparam T Integral type of both inputs.
-	 * @param lhs The first value.
-	 * @param rhs The second value.
-	 * @return The absolute difference between lhs and rhs as the matching unsigned type.
-	 */
-	template <typename T, std::enable_if_t<std::is_integral_v<T> && !std::is_same_v<std::remove_cv_t<T>, bool>, bool> = true>
-	constexpr std::make_unsigned_t<T> abs_diff(T lhs, T rhs) noexcept
+CCM_BEGIN_NAMESPACE
+
+	namespace ext
 	{
-		using U = std::make_unsigned_t<T>;
-		return lhs > rhs ? static_cast<U>(static_cast<U>(lhs) - static_cast<U>(rhs)) : static_cast<U>(static_cast<U>(rhs) - static_cast<U>(lhs));
-	}
-} // namespace ccm::ext
+		/**
+		 * \addtogroup ext
+		 * \{
+		 */
+
+		/**
+		 * \brief Computes the absolute difference between two integers.
+		 * \tparam T Integer type other than bool.
+		 * \param lhs First integer.
+		 * \param rhs Second integer.
+		 * \return The distance between lhs and rhs in the corresponding unsigned type.
+		 */
+		template <typename T,
+				  typename = _internal::cpp::enable_if_t<_internal::cpp::is_integral_v<T> && !_internal::cpp::is_same_v<_internal::cpp::remove_cv_t<T>, bool>>,
+				  typename Unsigned = _internal::cpp::make_unsigned_t<T>>
+		constexpr Unsigned abs_diff(T lhs, T rhs) noexcept
+		{
+			static_assert(_internal::cpp::is_same_v<Unsigned, _internal::cpp::make_unsigned_t<T>>);
+			const auto x = static_cast<Unsigned>(lhs);
+			const auto y = static_cast<Unsigned>(rhs);
+			return static_cast<Unsigned>(lhs > rhs ? x - y : y - x);
+		}
+
+		/**
+		 * \}
+		 */
+	} // namespace ext
+
+CCM_END_NAMESPACE

@@ -1,0 +1,78 @@
+#pragma once
+
+#include "freestanding.hpp"
+
+#ifdef CCMATH_CONFIGURED
+{% for option in options %}
+	#if defined(CCM_CONFIG_[[ option.definition ]]) != defined(CCMATH_TARGET_[[ option.definition ]])
+		#error "CCM_CONFIG_[[ option.definition ]] conflicts with the CCMath target"
+	#endif
+{% endfor %}
+	#if defined(CCMATH_TARGET_AVX2) && !defined(__AVX2__)
+		#error "CCMath was configured for AVX2"
+	#endif
+	#if defined(CCMATH_TARGET_SSE2) && (defined(__AVX2__) || !(defined(__SSE2__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)))
+		#error "CCMath was configured for SSE2"
+	#endif
+#endif
+
+#define CCM_DETAIL_ABI_JOIN_IMPL(a, b) a##b
+
+#define CCM_DETAIL_ABI_JOIN(a, b) CCM_DETAIL_ABI_JOIN_IMPL(a, b)
+
+#ifdef CCM_MATH
+	#include "../predef/optimization.hpp"
+#endif
+
+#ifdef CCM_CONSTEXPR_ROUNDING_MODE
+	#include "fenv.hpp"
+#endif
+
+#if defined(__LDBL_MANT_DIG__)
+	#define CCM_DETAIL_ABI_PRECISION __LDBL_MANT_DIG__
+#elif defined(_MSC_VER)
+	#define CCM_DETAIL_ABI_PRECISION 53
+#endif
+
+#ifdef CCM_DETAIL_ABI_PRECISION
+	#ifdef cfg_p
+		#error "cfg_p conflicts with the CCMath ABI prefix"
+	#endif
+	#define CCM_DETAIL_ABI_BASE cfg_p
+#else
+	#ifdef cfg
+		#error "cfg conflicts with the CCMath ABI prefix"
+	#endif
+	#define CCM_DETAIL_ABI_BASE cfg
+
+	#define CCM_DETAIL_ABI_PRECISION
+#endif
+{% set features = target_features | abi_features %}
+{% set tags = ["base_", "precision_"] %}
+{% set parts = ["CCM_DETAIL_ABI_BASE", "CCM_DETAIL_ABI_PRECISION"] %}
+{% for condition, tag in features %}
+{% set _ = tags.append("tag_" + tag) %}
+{% set _ = parts.append("CCM_DETAIL_TAG_" + tag.upper()) %}
+
+#if !([[ condition ]])
+	#define CCM_DETAIL_TAG_[[ tag | upper ]]
+#elif defined(_[[ tag ]])
+	#error "_[[ tag ]] conflicts with the CCMath ABI tag"
+#else
+	#define CCM_DETAIL_TAG_[[ tag | upper ]] _[[ tag ]]
+#endif
+{% endfor %}
+
+{% filter continued_macro %}
+[[ tags | macro_arguments("#define CCM_DETAIL_PASTE_IMPL(") ]])
+	[[ tags | join(" ## ") ]]
+{% endfilter %}
+
+#define CCM_DETAIL_ABI_RESCAN(tokens) tokens
+
+#define CCM_DETAIL_PASTE(tags) CCM_DETAIL_ABI_RESCAN(CCM_DETAIL_PASTE_IMPL tags)
+
+{% filter continued_macro %}
+#define CCMATH_CONFIG_NAMESPACE
+[[ parts | macro_arguments("\tCCM_DETAIL_PASTE((") ]]))
+{% endfilter %}

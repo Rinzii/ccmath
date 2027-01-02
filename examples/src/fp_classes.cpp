@@ -9,7 +9,6 @@
 
 #include <ccmath/ccmath.hpp>
 
-#include <cmath>
 #include <limits>
 #include <string_view>
 
@@ -19,12 +18,12 @@ namespace
 	{
 		switch (ccm::fpclassify(x))
 		{
-		case FP_INFINITE : return "infinite";
-		case FP_NAN		 : return "nan";
-		case FP_NORMAL	 : return "normal";
-		case FP_SUBNORMAL: return "subnormal";
-		case FP_ZERO	 : return "zero";
-		default			 : return "unknown";
+		case ccm::fp_infinite : return "infinite";
+		case ccm::fp_nan	  : return "nan";
+		case ccm::fp_normal	  : return "normal";
+		case ccm::fp_subnormal: return "subnormal";
+		case ccm::fp_zero	  : return "zero";
+		default				  : return "unknown";
 		}
 	}
 

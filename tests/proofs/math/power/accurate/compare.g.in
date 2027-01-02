@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+{ fast-U in [-@err@,@err@] /\ U-L in [-@poly@,@poly@] /\
+  ah+al-L in [-@err@,@err@] /\ al in [-@low@,@low@] -> fast-L in [-@delta@,@delta@] /\ ah-fast in [-@delta@,@delta@] }
+ah-fast -> (ah+al-L)-al-(fast-U)-(U-L);

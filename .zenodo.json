@@ -1,0 +1,15 @@
+{
+  "title": "CCMath",
+  "upload_type": "software",
+  "description": "<p>CCMath is a header-only mathematics library for C++17 and later. Its goal is to make every function in its public interface usable both in constant expressions and at runtime. Examples include exponential, logarithmic, trigonometric, and power functions, as well as operations for rounding and classifying floating-point values.</p><p>CCMath aims for correctly rounded results in all four standard floating-point rounding modes. The project documents rounding-mode support by function and reports measured error in units of the last place (ULP) for the functions and precisions tested.</p><p>CCMath is distributed under the Apache License 2.0 with LLVM exceptions (Apache-2.0 WITH LLVM-exception).</p>",
+  "creators": [
+    {
+      "name": "Pike, Ian",
+      "orcid": "0009-0008-0203-7401"
+    },
+    {
+      "name": "CCMath contributors"
+    }
+  ],
+  "license": "other-open"
+}

@@ -1,0 +1,38 @@
+include("${CMAKE_CURRENT_LIST_DIR}/ccmath-arch.cmake")
+target_compile_definitions([[ target ]] INTERFACE CCMATH_CONFIGURED)
+
+function(ccmath_option name definition description)
+    option(CCMATH_${name} "${description}" OFF)
+    if (CCMATH_${name})
+        ccmath_target_definitions([[ target ]] INTERFACE CCM_CONFIG_${definition})
+        if (ARGC GREATER 3)
+            set(flag "${ARGV3}")
+            if (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+                set(flag "/clang:${flag}")
+            endif ()
+            target_compile_options([[ target ]] INTERFACE
+                    "$<BUILD_INTERFACE:$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<NOT:$<CXX_COMPILER_ID:MSVC>>>:${flag}>>")
+        endif ()
+    endif ()
+endfunction()
+
+{% for option in options %}
+ccmath_option([[ (option.cmake or option.name) | upper ]] [[ option.definition ]]
+        [[ option.help | quote ]]{% if option.non_msvc_flag %} [[ option.non_msvc_flag | quote ]]{% endif %})
+{% endfor %}
+
+if (NOT DEFINED CCMATH_SIMD_PREFER)
+    set(CCMATH_SIMD_PREFER DEFAULT CACHE STRING "x86 target (DEFAULT inherits the consumer's architecture)")
+    set_property(CACHE CCMATH_SIMD_PREFER PROPERTY STRINGS DEFAULT AVX2 SSE2 LOWEST HIGHEST)
+endif ()
+
+if (CCMATH_ENABLE_DETERMINISTIC)
+    if (NOT CCMATH_SIMD_PREFER STREQUAL "DEFAULT")
+        message(FATAL_ERROR "CCMath deterministic mode disables runtime SIMD. Remove CCMATH_SIMD_PREFER or disable deterministic mode.")
+    endif ()
+
+    message(WARNING "CCMath deterministic mode disables runtime SIMD and adds -ffp-contract=off to non-MSVC C++ compilations.")
+    return()
+endif ()
+
+ccmath_select_arch([[ target ]])

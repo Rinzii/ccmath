@@ -1,0 +1,39 @@
+/**
+ * \fn T ccm::atanh(T x)
+ * \anchor ccm_atanh_special_values
+ * \par Special values
+ * Both signed zeros retain their signs. The endpoints -1 and 1 give negative and positive infinity. A quiet NaN gives NaN.
+ *
+ * \par Error handling
+ * The endpoints are poles. At runtime a pole can set errno to ERANGE and raise FE_DIVBYZERO. A value outside [-1, 1] can set errno to EDOM and raise FE_INVALID.
+ *
+ * \par Example
+ * \code{.cpp}
+ * #include <ccmath/math/hyper/atanh.hpp>
+ * #include <iostream>
+ *
+ * int main()
+ * {
+ *     static_assert(ccm::atanh(0) == 0.0);
+ *
+ *     std::cout << ccm::atanh(-0.5) << '\n';
+ *     std::cout << ccm::atanh(0.5) << '\n';
+ * }
+ * \endcode
+ * \see ccm::tanh, ccm::asinh
+ */
+
+/**
+ * \fn double ccm::atanh(Integer x)
+ * \see \ref ccm_atanh_special_values "Special values and errors".
+ */
+
+/**
+ * \fn float ccm::atanhf(float x)
+ * \see \ref ccm_atanh_special_values "Special values and errors".
+ */
+
+/**
+ * \fn long double ccm::atanhl(long double x)
+ * \see \ref ccm_atanh_special_values "Special values and errors".
+ */

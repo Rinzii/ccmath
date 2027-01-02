@@ -1,0 +1,68 @@
+name: Prepare release candidate
+run-name: ${{ inputs.create_refs && 'Prepare' || 'Preview' }} ${{ inputs.version }}-RC${{ inputs.number }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Target release, e.g. v0.4.0
+        type: string
+        required: true
+      number:
+        description: Candidate number
+        type: string
+        required: true
+        default: '1'
+      create_refs:
+        description: Create branches
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    uses: ./.github/workflows/release-assets.yml
+    with:
+      version: ${{ inputs.version }}
+
+  review:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: read
+    concurrency: ccmath-release-${{ needs.prepare.outputs.version }}
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/ci/release.cjs
+
+      - name: Prepare candidate review
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+          NUMBER: ${{ inputs.number }}
+          CREATE_REFS: ${{ inputs.create_refs }}
+        with:
+          script: |
+            const { prepareCandidate } = require('./.github/ci/release.cjs')
+            const { VERSION, COMMIT, NUMBER, CREATE_REFS } = process.env
+
+            const summary = await prepareCandidate({
+              github, repo: context.repo, version: VERSION, number: NUMBER, commit: COMMIT,
+              branch: process.env.GITHUB_REF_TYPE === 'branch' ? process.env.GITHUB_REF_NAME : '',
+              createRefs: CREATE_REFS === 'true'
+            })
+            await core.summary.addRaw(summary).write()

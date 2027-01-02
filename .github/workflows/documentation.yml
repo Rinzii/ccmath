@@ -1,0 +1,57 @@
+name: Documentation
+
+on:
+  push:
+    branches: [main, 'release/**']
+  pull_request:
+    branches: [main, 'release/**']
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: documentation-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  documentation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c
+        with:
+          egress-policy: audit
+
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Fetch benchmark observations
+        run: bash .github/ci/pull-benchmarks.sh reports
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+
+      - name: Install documentation dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y doxygen
+          python -m pip install --require-hashes --only-binary=:all: -r .github/ci/requirements-docs.txt
+
+      - name: Build public and internal documentation
+        run: |
+          for config in Doxyfile tools/sphinx/Doxyfile.internal; do
+            printf '@INCLUDE = %s\nGENERATE_LATEX = NO\nWARN_AS_ERROR = FAIL_ON_WARNINGS\n' "$config" | doxygen -
+          done
+          sphinx-build -W -b html tools/sphinx out/sphinx-html
+
+      - name: Check local links and compile C++17 examples
+        run: |
+          python tests/independence/check.py --source-only --public-index out/doxygen-xml/index.xml
+          python tools/check_documentation.py out/sphinx-html

@@ -1,85 +1,189 @@
 name: ci-integration
 
 on:
-  push:
-    tags-ignore:
-      - v*.*
-    branches:
-      - '**'
-  pull_request:
-    branches:
-      - '**'
+  workflow_call:
+    inputs:
+      full:
+        type: boolean
+        required: true
 
 permissions:
   contents: read
 
 jobs:
-  vendored-integration:
-    runs-on: ubuntu-latest
+  consumers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      CONSUMER_WORKSPACE: ${{ github.workspace }}/out/ci-consumers
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411 # v2.19.4
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-
-      - name: Install dependencies
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -yqq --no-install-recommends ninja-build meson
-
-      - name: Cache premake5
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: .ci-cache/premake
-          key: premake-5.0.0-beta8-linux
+          persist-credentials: false
 
-      - name: Install premake5
-        env:
-          PREMAKE_CACHE_DIR: ${{ github.workspace }}/.ci-cache/premake
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: "0.11.30"
+
+      - name: Install build and consumer tools
+        run: bash .github/ci/quality-consumer-tools.sh
+
+      - name: Check packaging and generated files
+        run: uv run --locked ccmath check
+
+      - name: Prepare consumer projects
+        id: prepare
+        run: bash .github/ci/quality-consumers.sh prepare "$CONSUMER_WORKSPACE"
+
+      - name: Compile a renamed header tree without include flags
+        run: bash .github/ci/quality-consumers.sh headers "$CONSUMER_WORKSPACE"
+
+      - name: Run unit tests with only tests and headers
+        if: &consumer_checks ${{ (success() || failure()) && steps.prepare.outcome == 'success' }}
+        run: bash .github/ci/quality-consumers.sh tests "$CONSUMER_WORKSPACE"
+
+      - name: Test the installed CMake package
+        if: *consumer_checks
+        run: bash .github/ci/quality-consumers.sh installed "$CONSUMER_WORKSPACE"
+
+      - name: Test the CMake subproject
+        if: *consumer_checks
+        run: bash .github/ci/quality-consumers.sh cmake "$CONSUMER_WORKSPACE"
+
+      - name: Test the Meson subproject
+        if: *consumer_checks
+        run: bash .github/ci/quality-consumers.sh meson "$CONSUMER_WORKSPACE"
+
+      - name: Compile the freestanding C++17 consumer
+        if: &full_consumer_checks ${{ inputs.full && (success() || failure()) && steps.prepare.outcome == 'success' }}
+        run: bash .github/ci/quality-consumers.sh freestanding "$CONSUMER_WORKSPACE"
+
+      - name: Test the hosted extension option
+        if: *full_consumer_checks
+        run: bash .github/ci/quality-consumers.sh extensions "$CONSUMER_WORKSPACE"
+
+      - name: Test the Premake module
+        if: *consumer_checks
+        run: bash .github/ci/quality-consumers.sh premake "$CONSUMER_WORKSPACE"
+
+      - name: Check MSBuild property inheritance
+        if: *consumer_checks
+        run: bash .github/ci/quality-consumers.sh msbuild "$CONSUMER_WORKSPACE"
+
+      - name: Test Bazel with and without deterministic math
+        if: *consumer_checks
+        run: bash .github/ci/quality-consumers.sh bazel "$CONSUMER_WORKSPACE"
+
+  modules:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [clang++-21, g++-15]
+    env:
+      CXX: ${{ matrix.compiler }}
+      CXXFLAGS: -Werror
+      CONSUMER_WORKSPACE: ${{ github.workspace }}/out/ci-modules
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: "0.11.30"
+
+      - name: Match the symbol reader and dependency scanner to Clang
+        if: startsWith(matrix.compiler, 'clang')
         run: |
-          mkdir -p .ci-cache/premake
-          bash tools/install_premake5_linux.sh .ci-cache/premake
-          sudo install -m 755 .ci-cache/premake/premake5 /usr/local/bin/premake5
+          version=${CXX##*-}
+          if ! command -v "llvm-nm-$version" || ! command -v "clang-scan-deps-$version"; then
+            bash .github/ci/install-apt.sh "llvm-$version" "clang-tools-$version"
+          fi
+          echo "NM=llvm-nm-$version" >> "$GITHUB_ENV"
 
-      - name: Configure CCMath with CMake
+      - name: Check the public header ABI across builds
         run: |
-          cmake --preset ninja-clang-debug \
-            -DCCMATH_BUILD_TESTS=OFF \
-            -DCCMATH_BUILD_EXAMPLES=OFF \
-            -DCCMATH_BUILD_BENCHMARKS=OFF
+          python3 tests/independence/configuration.py
+          python3 tests/independence/abi.py
 
-      - name: Generate secondary build manifest
-        run: cmake --build out/build/ninja/ninja-clang-debug --target ccmath-generate-secondary-builds
+      - name: Check module exports against the public headers
+        if: startsWith(matrix.compiler, 'clang')
+        run: python3 tools/check_module.py --compiler "$CXX"
 
-      - name: Verify secondary build markers
+      - name: Test C++17 headers and C++20 imports from source and installed packages
         run: |
-          python3 tools/gen_secondary_builds.py \
-            --check \
-            --manifest out/build/ninja/ninja-clang-debug/ccmath-build-manifest.json \
-            --source-dir . \
-            --output-dir out/build/ninja/ninja-clang-debug/gen-secondary
+          bash .github/ci/quality-consumers.sh prepare "$CONSUMER_WORKSPACE"
+          bash .github/ci/quality-consumers.sh modules "$CONSUMER_WORKSPACE"
 
-      - name: Prepare vendored CCMath tree
-        run: bash tools/integration/prepare_vendored_tree.sh out/build/ninja/ninja-clang-debug
+  wasm:
+    if: inputs.full
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c
+        with:
+          egress-policy: audit
 
-      - name: CMake vendored integration
-        working-directory: integration/vendored-consumer
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: "0.11.30"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: emscripten-core/emsdk
+          ref: 5ae2b4675db7bf3f066f9b2c74f6e45837e2c0dd
+          path: out/emsdk
+          persist-credentials: false
+
+      - name: Run C++17 consumers with Emscripten and WASI
         run: |
-          cmake -B build-cmake -G Ninja -DCMAKE_BUILD_TYPE=Debug
-          cmake --build build-cmake
-          ./build-cmake/vendored-ccmath-consumer
+          out/emsdk/emsdk install 7.0.5
+          out/emsdk/emsdk activate 7.0.5
+          source out/emsdk/emsdk_env.sh
+          bash .github/ci/compiler-wasm.sh out/wasm
 
-      - name: Meson vendored integration
-        run: |
-          meson setup integration/vendored-consumer/build-meson integration/vendored-consumer
-          meson compile -C integration/vendored-consumer/build-meson
-          ./integration/vendored-consumer/build-meson/vendored-ccmath-consumer
+  msbuild:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
 
-      - name: Premake vendored integration
-        working-directory: integration/vendored-consumer
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: "0.11.30"
+
+      - uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57
+
+      - name: Generate and run the MSBuild examples
+        shell: pwsh
         run: |
-          premake5 gmake
-          make config=debug
-          ./bin/Debug/vendored-ccmath-consumer
+          uv run --locked --no-dev ccmath generate --msbuild --examples
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+          $projects = Get-ChildItem out/examples/*/*.vcxproj
+          if (-not $projects) { throw "No MSBuild examples generated" }
+
+          foreach ($project in $projects) {
+            MSBuild.exe $project.FullName /p:Configuration=Release /p:Platform=x64 /p:CCMATH_DETERMINISTIC=true /p:OutDir=bin\
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+            & "$($project.DirectoryName)\bin\$($project.BaseName).exe"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }

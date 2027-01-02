@@ -8,7 +8,20 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/nearest.hpp
+ * \brief Rounding to integral values with fixed rules or the current rounding mode.
+ * \see ccm::ceil, ccm::floor, ccm::round, ccm::rint, ccm::trunc
+ */
+
 #pragma once
+
+/**
+ * \defgroup nearest Rounding functions
+ * \brief Rounding to integral values with fixed rules or the current rounding mode.
+ *
+ * Include \c ccmath/math/nearest.hpp for the whole family.
+ */
 
 #include "nearest/ceil.hpp"
 #include "nearest/floor.hpp"

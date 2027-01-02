@@ -1,0 +1,49 @@
+/*
+ * Copyright (c) Ian Pike
+ * Copyright (c) CCMath contributors
+ *
+ * CCMath is provided under the Apache-2.0 License WITH LLVM-exception.
+ * See LICENSE for more information.
+ *
+ * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ */
+
+#pragma once
+
+#include "../../../__internal/config/abi.hpp"
+#include "../../../__internal/cpp/limits.hpp"
+#include "../../../__internal/cpp/type_traits.hpp"
+#include "../../../__internal/math/expo/exp_double_impl.hpp"
+#include "../../../__internal/math/expo/exp_float_impl.hpp"
+#include "../../../__internal/math/expo/extended.hpp"
+
+/// \cond CCMATH_INTERNAL
+CCM_BEGIN_INTERNAL_NAMESPACE
+
+	namespace gen
+	{
+		template <typename T, cpp::enable_if_floating_point_t<T> = true>
+		constexpr T exp_gen(T num) noexcept // NOLINT(bugprone-exception-escape)
+		{
+			if constexpr (cpp::is_same_v<T, float>)
+			{
+				return _internal::impl::exp_float_impl(num);
+			}
+			else if constexpr (cpp::is_same_v<T, double>)
+			{
+				return _internal::impl::exp_double_impl(num);
+			}
+			else if constexpr (cpp::numeric_limits<T>::digits > cpp::numeric_limits<double>::digits)
+			{
+				return _internal::impl::extended::exponential<_internal::impl::extended::Exponential::natural>(num);
+			}
+			else
+			{
+				return static_cast<T>(_internal::impl::exp_double_impl(static_cast<double>(num)));
+			}
+		}
+	} // namespace gen
+
+CCM_END_INTERNAL_NAMESPACE
+
+/// \endcond

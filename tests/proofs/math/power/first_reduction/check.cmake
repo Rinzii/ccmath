@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+cmake_minimum_required(VERSION 3.18)
+set(here "${CMAKE_CURRENT_LIST_DIR}")
+get_filename_component(root "${here}/../../../../.." ABSOLUTE)
+include("${CMAKE_CURRENT_LIST_DIR}/../source.cmake")
+bind_power(first_reduction)
+if(SMOKE)
+    return()
+endif()
+
+include("${here}/../native_replay/common.cmake")
+replay_run(sollya --noprompt --warnonstderr "${here}/buckets.sollya" --args "${RD}" "${CD}")
+if(NOT output STREQUAL "PASS binary64 reduction grids")
+    message(FATAL_ERROR "${output}")
+endif()
+replay_run("${CMAKE_COMMAND}" -P "${root}/tools/proofs/check.cmake" "${here}/reduction.g")
+message(STATUS "Binary64 first log reduction and exact_add(1, dx): all four modes passed")
+file(REMOVE_RECURSE "${work}")

@@ -8,69 +8,83 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/fmanip/modf.hpp
+ * \ingroup fmanip
+ * \brief Integral and fractional parts of floating-point values.
+ */
+
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/fmanip/modf.hpp"
-#include "ccmath/internal/math/runtime/func/fmanip/modf_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/fmanip/impl/modf_impl.hpp"
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
+#include "__modf/modf_impl.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
-	 * @brief Decomposes a floating-point value into fractional and integral parts.
-	 * @tparam T Floating-point type.
-	 * @param x Floating-point value to split.
-	 * @param iptr Pointer that receives the integral part.
-	 * @return Fractional part of x, with the same sign as x.
+	 * \addtogroup fmanip
+	 * \{
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T modf(T x, T * iptr) noexcept
+
+	/**
+	 * \brief Splits a floating-point value into its integral and fractional parts.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param x Value to split.
+	 * \param iptr Pointer to the value that receives the integral part.
+	 * \return The fractional part of x with the sign of x.
+	 */
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
+	constexpr T modf(T x, T * iptr) noexcept
 	{
-		if constexpr (ccm::builtin::has_constexpr_modf<T>)
-		{
-			return ccm::builtin::modf_ct(x, iptr);
-		} else if (!ccm::support::is_constant_evaluated())
-		{
-			T integer_part{};
-			const T fractional = ccm::rt::modf_rt(x, integer_part);
-			*iptr			   = integer_part;
-			return fractional;
-		} else if constexpr (std::is_same_v<T, float>)
-		{
-			return internal::impl::modf_impl(x, iptr);
-		} else if constexpr (std::is_same_v<T, double>)
-		{
-			return internal::impl::modf_impl(x, iptr);
-		} else
-		{
-			double integer_part{};
-			const double fractional = internal::impl::modf_impl(static_cast<double>(x), &integer_part);
-			*iptr					= static_cast<T>(integer_part);
-			return static_cast<T>(fractional);
-		}
+		return _internal::impl::modf_impl(x, iptr);
 	}
 
 	/**
-	 * @brief Decomposes a float into fractional and integral parts.
-	 * @param x Floating-point value to split.
-	 * @param iptr Pointer that receives the integral part.
-	 * @return Fractional part of x.
+	 * \brief Splits an integer after conversion to double.
+	 * \tparam Integer Integer type of the argument.
+	 * \param x Integer to convert.
+	 * \param iptr Pointer to the double that receives the converted value.
+	 * \return Zero with the sign of the converted value.
+	 */
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
+	constexpr double modf(Integer x, double * iptr) noexcept
+	{
+		return ccm::modf(static_cast<double>(x), iptr);
+	}
+
+	template <typename Input,
+			  typename T,
+			  typename = _internal::cpp::enable_if_t<_internal::cpp::is_arithmetic_v<Input> && _internal::cpp::is_floating_point_v<T> &&
+													 _internal::cpp::is_same_v<T, _internal::cpp::remove_cv_t<T>>>>
+	constexpr T modf(Input x, T * iptr) noexcept
+	{
+		return _internal::impl::modf_impl(x, iptr);
+	}
+
+	/**
+	 * \brief Single-precision form of ccm::modf.
+	 * \param x Value to split.
+	 * \param iptr Pointer to the value that receives the integral part.
+	 * \return The fractional part of x with the sign of x.
 	 */
 	constexpr float modff(float x, float * iptr) noexcept
 	{
-		return ccm::modf(x, iptr);
+		return modf(x, iptr);
 	}
 
 	/**
-	 * @brief Decomposes a long double into fractional and integral parts.
-	 * @param x Floating-point value to split.
-	 * @param iptr Pointer that receives the integral part.
-	 * @return Fractional part of x.
+	 * \brief Long double form of ccm::modf.
+	 * \param x Value to split.
+	 * \param iptr Pointer to the value that receives the integral part.
+	 * \return The fractional part of x with the sign of x.
 	 */
 	constexpr long double modfl(long double x, long double * iptr) noexcept
 	{
-		return ccm::modf(x, iptr);
+		return modf(x, iptr);
 	}
-} // namespace ccm
+
+	/**
+	 * \}
+	 */
+
+CCM_END_NAMESPACE

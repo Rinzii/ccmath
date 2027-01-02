@@ -8,55 +8,70 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/fmanip/logb.hpp
+ * \ingroup fmanip
+ * \brief Binary exponents as floating-point values.
+ */
+
 #pragma once
 
-#include "ccmath/internal/math/generic/builtins/fmanip/logb.hpp"
-#include "ccmath/internal/math/generic/func/fmanip/logb_gen.hpp"
-#include "ccmath/internal/math/runtime/func/fmanip/logb_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
+#include "__logb/logb_impl.hpp"
 
-#include <type_traits>
-
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
-	 * @brief Extracts the unbiased exponent of a floating-point value as a floating-point result.
-	 * @tparam T Floating-point type.
-	 * @param num Floating-point value.
-	 * @return Unbiased exponent of num in the return type T.
+	 * \addtogroup fmanip
+	 * \{
 	 */
-	template <typename T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true> constexpr T logb(T num) noexcept
+
+	/**
+	 * \brief Extracts the binary exponent as a floating-point value.
+	 * \tparam T Floating-point type of the argument and result.
+	 * \param num Value to decompose.
+	 * \return For finite nonzero num, the unbiased exponent in the same type as num.
+	 */
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
+	constexpr T logb(T num) noexcept
 	{
-		if constexpr (ccm::builtin::has_constexpr_logb<T>)
-		{
-			return ccm::builtin::logb_ct(num);
-		} else
-		{
-			if (ccm::support::is_constant_evaluated())
-			{
-				return ccm::gen::logb_gen(num);
-			}
-			return ccm::rt::logb_rt(num);
-		}
+		return _internal::impl::logb_impl(num);
 	}
 
 	/**
-	 * @brief Extracts the unbiased exponent of a float.
-	 * @param num Floating-point value.
-	 * @return Unbiased exponent as float.
+	 * \brief Extracts the binary exponent after converting an integer to double.
+	 * \tparam Integer Integer type of the input.
+	 * \param num Integer to decompose.
+	 * \return The exponent of the converted value as a double or negative infinity for zero.
+	 */
+	template <typename Integer, _internal::cpp::enable_if_integral_t<Integer> = true>
+	constexpr double logb(Integer num) noexcept
+	{
+		return ccm::logb(static_cast<double>(num));
+	}
+
+	/**
+	 * \brief Single-precision form of ccm::logb.
+	 * \param num Value to decompose.
+	 * \return For finite nonzero num, the unbiased exponent as a float.
 	 */
 	constexpr float logbf(float num) noexcept
 	{
-		return ccm::logb(num);
+		return logb(num);
 	}
 
 	/**
-	 * @brief Extracts the unbiased exponent of a long double.
-	 * @param num Floating-point value.
-	 * @return Unbiased exponent as long double.
+	 * \brief Long double form of ccm::logb.
+	 * \param num Value to decompose.
+	 * \return For finite nonzero num, the unbiased exponent as a long double.
 	 */
 	constexpr long double logbl(long double num) noexcept
 	{
-		return ccm::logb(num);
+		return logb(num);
 	}
-} // namespace ccm
+
+	/**
+	 * \}
+	 */
+
+CCM_END_NAMESPACE

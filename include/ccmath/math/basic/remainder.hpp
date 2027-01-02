@@ -8,55 +8,59 @@
  * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  */
 
+/**
+ * \file ccmath/math/basic/remainder.hpp
+ * \ingroup basic
+ * \brief Floating-point remainders with the quotient rounded to the nearest integer.
+ */
+
 #pragma once
 
-#include "ccmath/internal/math/runtime/func/basic/remainder_rt.hpp"
-#include "ccmath/internal/support/is_constant_evaluated.hpp"
-#include "ccmath/math/basic/remquo.hpp"
+#include "../../__internal/config/abi.hpp"
+#include "../../__internal/cpp/type_traits.hpp"
+#include "../../__internal/predef/attributes/always_inline.hpp"
+#include "../../__internal/support/cmath_result.hpp"
+#include "__fmod/fmod_impl.hpp"
 
-namespace ccm
-{
+CCM_BEGIN_NAMESPACE
 	/**
-	 * @brief Returns the remainder of the division of x by y.
-	 * @tparam T Type of the values to compare.
-	 * @param x Dividend.
-	 * @param y Divisor.
-	 * @return The remainder of the division of x by y.
+	 * \addtogroup basic
+	 * \{
 	 */
-	template <typename T, std::enable_if_t<!std::is_integral_v<T>, bool> = true> constexpr T remainder(T x, T y)
-	{
-		if (!ccm::support::is_constant_evaluated())
-		{
-			return ccm::rt::remainder_rt(x, y);
-		}
 
-		// remainder is the remainder component of remquo, so reuse the exact iterative reduction
-		// already implemented there. The quotient rounds to nearest, ties-to-even, which keeps the
-		// result in the closed interval from -abs(y) / 2 to +abs(y) / 2. The result is an exact
-		// subtraction, so it does not depend on the active rounding mode, and the remquo kernel also
-		// covers the special cases (remainder of a finite value by an infinity is that finite value,
-		// and NaN is returned for an infinite dividend, a zero divisor, or a NaN argument).
-		int quotient = 0;
-		return ccm::remquo<T>(x, y, &quotient);
+	/**
+	 * \brief Computes the remainder using the nearest integer quotient with ties to even.
+	 * \tparam T Floating-point type of the arguments and result.
+	 * \param x Dividend.
+	 * \param y Divisor.
+	 * \return The signed remainder or NaN for an infinite dividend or zero divisor.
+	 */
+	template <typename T, _internal::cpp::enable_if_floating_point_t<T> = true>
+	CCM_ALWAYS_INLINE constexpr T remainder(T x, T y)
+	{
+		return _internal::impl::remainder_kernel<true>(x, y);
 	}
 
 	/**
-	 * @brief Returns the remainder of the division of x by y.
-	 * @tparam Integer Type of the values to compare.
-	 * @param x Dividend.
-	 * @param y Divisor.
-	 * @return The remainder of the division of x by y as a double.
+	 * \brief Computes the nearest-quotient remainder after conversion to a common floating-point type.
+	 * \tparam T Arithmetic type of x.
+	 * \tparam U Arithmetic type of y.
+	 * \param x Dividend.
+	 * \param y Divisor.
+	 * \return The remainder in the common floating-point type.
 	 */
-	template <typename Integer, std::enable_if_t<std::is_integral_v<Integer>, bool> = true> constexpr double remainder(Integer x, Integer y)
+	template <typename T, typename U, typename = _internal::support::enable_if_mixed_arithmetic_t<T, U>>
+	constexpr auto remainder(T x, U y)
 	{
-		return ccm::remainder<double>(static_cast<double>(x), static_cast<double>(y));
+		using shared_type = _internal::support::cmath_result_t<T, U>;
+		return ccm::remainder<shared_type>(_internal::support::cmath_promote<shared_type>(x), _internal::support::cmath_promote<shared_type>(y));
 	}
 
 	/**
-	 * @brief Returns the remainder of the division of x by y.
-	 * @param x Dividend.
-	 * @param y Divisor.
-	 * @return The remainder of the division of x by y.
+	 * \brief Single-precision form of ccm::remainder.
+	 * \param x Dividend.
+	 * \param y Divisor.
+	 * \return The nearest-quotient remainder as a float.
 	 */
 	constexpr float remainderf(float x, float y)
 	{
@@ -64,15 +68,26 @@ namespace ccm
 	}
 
 	/**
-	 * @brief Returns the remainder of the division of x by y.
-	 * @param x Dividend.
-	 * @param y Divisor.
-	 * @return The remainder of the division of x by y.
+	 * \brief Long double form of ccm::remainder.
+	 * \param x Dividend.
+	 * \param y Divisor.
+	 * \return The nearest-quotient remainder as a long double.
 	 */
 	constexpr long double remainderl(long double x, long double y)
 	{
 		return ccm::remainder<long double>(x, y);
 	}
-} // namespace ccm
 
-/// @ingroup basic
+	/**
+	 * \}
+	 */
+
+#ifndef CCM_DOXYGEN
+	template <typename T, typename U, _internal::support::enable_if_same_floating_t<T, U> = true>
+	constexpr T remainder(T x, T y)
+	{
+		return ccm::remainder<T>(x, y);
+	}
+#endif
+
+CCM_END_NAMESPACE

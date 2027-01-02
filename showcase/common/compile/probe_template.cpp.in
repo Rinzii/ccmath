@@ -4,7 +4,7 @@
 
 namespace showcase_probe
 {
-@@CONSTEXPR_CASES@@
+@@PROBE_BODY@@
 } // namespace showcase_probe
 
 int main() { return 0; }

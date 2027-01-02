@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# The interval enforces binary64's finite range in Gappa's unbounded-exponent model.
+x = @input@;
+{ x in [-0x1.fffffffffffffp1023,0x1.fffffffffffffp1023] /\
+  float<ieee_64,ne>(x) in [@nearest@,@nearest@] /\
+  float<ieee_64,up>(x) in [@up@,@up@] /\
+  float<ieee_64,dn>(x) in [@down@,@down@] /\
+  float<ieee_64,zr>(x) in [@zero@,@zero@] }

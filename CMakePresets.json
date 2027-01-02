@@ -15,18 +15,7 @@
       "cacheVariables": {
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
         "CMAKE_INSTALL_PREFIX": "${sourceDir}/out/install/${presetName}",
-        "CMAKE_CONFIGURATION_TYPES": "Debug;Release;RelWithDebInfo;MinSizeRel",
-        "CMAKE_CXX_STANDARD": "17"
-      }
-    },
-    {
-      "name": "base-clion",
-      "description": "Single-config Ninja for CLion",
-      "generator": "Ninja",
-      "hidden": true,
-      "cacheVariables": {
-        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "CMAKE_CXX_STANDARD": "17"
+        "CMAKE_CONFIGURATION_TYPES": "Debug;Release;RelWithDebInfo;MinSizeRel"
       }
     },
     {
@@ -38,9 +27,6 @@
       "architecture": {
         "value": "x64",
         "strategy": "external"
-      },
-      "cacheVariables": {
-        "CMAKE_CXX_STANDARD": "17"
       }
     },
     {
@@ -52,37 +38,42 @@
       "architecture": {
         "value": "x64",
         "strategy": "external"
-      },
+      }
+    },
+    {
+      "name": "development",
+      "hidden": true,
       "cacheVariables": {
-        "CMAKE_CXX_STANDARD": "17"
+        "CCMATH_BUILD_TESTS": "ON",
+        "CCMATH_BUILD_EXAMPLES": "ON"
       }
     },
     {
       "name": "Debug",
       "hidden": true,
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug"
+        "CMAKE_DEFAULT_BUILD_TYPE": "Debug"
       }
     },
     {
       "name": "Release",
       "hidden": true,
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release"
+        "CMAKE_DEFAULT_BUILD_TYPE": "Release"
       }
     },
     {
       "name": "MinSizeRel",
       "hidden": true,
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "MinSizeRel"
+        "CMAKE_DEFAULT_BUILD_TYPE": "MinSizeRel"
       }
     },
     {
       "name": "RelWithDebInfo",
       "hidden": true,
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+        "CMAKE_DEFAULT_BUILD_TYPE": "RelWithDebInfo"
       }
     },
     {
@@ -96,10 +87,7 @@
     {
       "name": "gcc",
       "hidden": true,
-      "cacheVariables": {
-        "CMAKE_C_COMPILER": "gcc",
-        "CMAKE_CXX_COMPILER": "g++"
-      }
+      "toolchainFile": "${sourceDir}/cmake/toolchains/gcc.cmake"
     },
     {
       "name": "clang",
@@ -214,6 +202,7 @@
     {
       "name": "ninja-gcc-debug",
       "inherits": [
+        "development",
         "base",
         "gcc",
         "Debug"
@@ -223,6 +212,7 @@
     {
       "name": "ninja-gcc-release",
       "inherits": [
+        "development",
         "base",
         "gcc",
         "Release"
@@ -232,6 +222,7 @@
     {
       "name": "ninja-gcc-ccache-debug",
       "inherits": [
+        "development",
         "base",
         "ccache",
         "gcc",
@@ -242,64 +233,12 @@
     {
       "name": "ninja-clang-debug",
       "inherits": [
+        "development",
         "base",
         "clang",
         "Debug"
       ],
       "description": "Ninja Multi-config + Clang (Debug)"
-    },
-    {
-      "name": "clion-clang-debug",
-      "displayName": "CLion Clang Debug",
-      "inherits": [
-        "base-clion",
-        "clang",
-        "Debug"
-      ],
-      "binaryDir": "${sourceDir}/out/clang",
-      "description": "Single-config Ninja + Clang (Debug) for CLion"
-    },
-    {
-      "name": "clion-clang-debug-examples",
-      "displayName": "CLion Clang Debug + examples",
-      "inherits": [
-        "base-clion",
-        "clang",
-        "Debug",
-        "examples"
-      ],
-      "binaryDir": "${sourceDir}/out/clang-examples",
-      "description": "Single-config Ninja + Clang (Debug) for CLion examples"
-    },
-    {
-      "name": "clion-clang-debug-rigorous-dev",
-      "displayName": "CLion Clang Debug + rigorous",
-      "inherits": [
-        "base-clion",
-        "clang",
-        "Debug",
-        "rigorous"
-      ],
-      "binaryDir": "${sourceDir}/out/clang-rigorous-dev",
-      "description": "CLion Clang Debug with simple and rigorous test suites",
-      "cacheVariables": {
-        "CCMATH_BUILD_SIMPLE_TESTS": "ON",
-        "CCMATH_ENABLE_AGGRESSIVE_WARNINGS": "OFF",
-        "CCMATH_ENABLE_WARNINGS_AS_ERRORS": "OFF",
-        "CCMATH_ENABLE_COREMATH_TESTS": "OFF"
-      }
-    },
-    {
-      "name": "clion-clang-release-showcase",
-      "displayName": "CLion Clang Release + showcase",
-      "inherits": [
-        "base-clion",
-        "clang",
-        "Release",
-        "showcase"
-      ],
-      "binaryDir": "${sourceDir}/out/clang-showcase",
-      "description": "Single-config Release showcase comparisons for CLion"
     },
     {
       "name": "ninja-clang-debug-rigorous-dev",
@@ -310,7 +249,7 @@
         "rigorous",
         "rigorous-coremath"
       ],
-      "description": "Clang Debug with simple and rigorous test suites for CLion",
+      "description": "Clang Debug with simple and rigorous test suites",
       "cacheVariables": {
         "CCMATH_BUILD_SIMPLE_TESTS": "ON",
         "CCMATH_ENABLE_AGGRESSIVE_WARNINGS": "OFF",
@@ -340,6 +279,7 @@
     {
       "name": "ninja-clang-release",
       "inherits": [
+        "development",
         "base",
         "clang",
         "Release"
@@ -381,6 +321,7 @@
     {
       "name": "ninja-clang-minsizerel",
       "inherits": [
+        "development",
         "base",
         "clang",
         "MinSizeRel"
@@ -390,6 +331,7 @@
     {
       "name": "ninja-clang-libcpp-relwithdebinfo",
       "inherits": [
+        "development",
         "base",
         "clang-libcpp",
         "RelWithDebInfo"
@@ -399,6 +341,7 @@
     {
       "name": "ninja-intel-relwithdebinfo",
       "inherits": [
+        "development",
         "base",
         "intel",
         "RelWithDebInfo"
@@ -408,32 +351,32 @@
     {
       "name": "vs19-debug",
       "inherits": [
-        "base-vs19",
-        "Debug"
+        "development",
+        "base-vs19"
       ],
       "description": "VS2019 + Debug"
     },
     {
       "name": "vs19-release",
       "inherits": [
-        "base-vs19",
-        "Release"
+        "development",
+        "base-vs19"
       ],
       "description": "VS2019 + Release"
     },
     {
       "name": "vs22-debug",
       "inherits": [
-        "base-vs22",
-        "Debug"
+        "development",
+        "base-vs22"
       ],
       "description": "VS2022 + Debug"
     },
     {
       "name": "vs22-release",
       "inherits": [
-        "base-vs22",
-        "Release"
+        "development",
+        "base-vs22"
       ],
       "description": "VS2022 + Release"
     },
@@ -441,7 +384,6 @@
       "name": "vs22-release-rigorous",
       "inherits": [
         "base-vs22",
-        "Release",
         "rigorous",
         "rigorous-vcpkg"
       ],
@@ -451,9 +393,9 @@
     {
       "name": "vs22-clang-debug",
       "inherits": [
+        "development",
         "base-vs22",
-        "msvc-clang",
-        "Debug"
+        "msvc-clang"
       ],
       "description": "VS2022 + clang-cl (Debug)"
     }
@@ -489,36 +431,6 @@
       "configuration": "Debug",
       "targets": [
         "all"
-      ]
-    },
-    {
-      "name": "build-clion-clang-debug",
-      "configurePreset": "clion-clang-debug",
-      "targets": [
-        "all"
-      ]
-    },
-    {
-      "name": "build-clion-clang-debug-examples",
-      "configurePreset": "clion-clang-debug-examples",
-      "targets": [
-        "ccmath-example-all"
-      ]
-    },
-    {
-      "name": "build-clion-clang-debug-rigorous-dev",
-      "configurePreset": "clion-clang-debug-rigorous-dev",
-      "targets": [
-        "all"
-      ]
-    },
-    {
-      "name": "build-clion-clang-release-showcase",
-      "configurePreset": "clion-clang-release-showcase",
-      "targets": [
-        "showcase_bench_sqrt",
-        "showcase_bench_sin",
-        "showcase_accuracy"
       ]
     },
     {
@@ -678,32 +590,6 @@
       "inheritConfigureEnvironment": true
     },
     {
-      "name": "test-clion-clang-debug",
-      "configurePreset": "clion-clang-debug",
-      "inheritConfigureEnvironment": true,
-      "output": {
-        "outputOnFailure": true
-      },
-      "filter": {
-        "include": {
-          "label": "simple"
-        }
-      }
-    },
-    {
-      "name": "test-clion-clang-debug-rigorous-dev",
-      "configurePreset": "clion-clang-debug-rigorous-dev",
-      "inheritConfigureEnvironment": true,
-      "output": {
-        "outputOnFailure": true
-      },
-      "filter": {
-        "include": {
-          "label": "rigorous"
-        }
-      }
-    },
-    {
       "name": "test-ninja-clang-debug-rigorous-dev",
       "configurePreset": "ninja-clang-debug-rigorous-dev",
       "configuration": "Debug",
@@ -836,58 +722,9 @@
   ],
   "workflowPresets": [
     {
-      "name": "workflow-clion-clang-debug-examples",
-      "displayName": "CLion examples",
-      "description": "Configure and build the example targets for CLion",
-      "steps": [
-        {
-          "type": "configure",
-          "name": "clion-clang-debug-examples"
-        },
-        {
-          "type": "build",
-          "name": "build-clion-clang-debug-examples"
-        }
-      ]
-    },
-    {
-      "name": "workflow-clion-clang-debug-rigorous-dev",
-      "displayName": "CLion rigorous validation",
-      "description": "Configure, build, and run rigorous ctest for CLion",
-      "steps": [
-        {
-          "type": "configure",
-          "name": "clion-clang-debug-rigorous-dev"
-        },
-        {
-          "type": "build",
-          "name": "build-clion-clang-debug-rigorous-dev"
-        },
-        {
-          "type": "test",
-          "name": "test-clion-clang-debug-rigorous-dev"
-        }
-      ]
-    },
-    {
-      "name": "workflow-clion-clang-release-showcase",
-      "displayName": "CLion showcase",
-      "description": "Configure and build showcase comparison targets for CLion",
-      "steps": [
-        {
-          "type": "configure",
-          "name": "clion-clang-release-showcase"
-        },
-        {
-          "type": "build",
-          "name": "build-clion-clang-release-showcase"
-        }
-      ]
-    },
-    {
       "name": "workflow-ninja-clang-debug-rigorous-dev",
       "displayName": "Dev + rigorous (Clang Debug)",
-      "description": "Configure, build, and run all ctest suites for CLion development",
+      "description": "Configure, build, and run the simple and rigorous test suites",
       "steps": [
         {
           "type": "configure",
