@@ -48,12 +48,12 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 			if (x > T{0} && y < T{0} && x_bits.is_finite() && y_bits.is_finite())
 			{
 				const T large	= x > -y ? x : -y;
-				const T small	= x > -y ? -y : x;
+				const T smaller = x > -y ? -y : x;
 				constexpr T max = cpp::numeric_limits<T>::max();
-				if (large >= max / 2 && small > max - large)
+				if (large >= max / 2 && smaller > max - large)
 				{
 					// The gap from large to max is exact in the top binade.
-					const T excess = small - (max - large);
+					const T excess = smaller - (max - large);
 					constexpr T ulp =
 						max - FPBits_t::create_value(types::Sign::POS, FPBits_t::max_biased_exponent - 1, FPBits_t::significand_mask - 1).get_val();
 					int mode = support::fenv::get_rounding_mode();

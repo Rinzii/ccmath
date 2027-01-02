@@ -122,13 +122,13 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 			template <class T>
 			[[nodiscard]] CCM_ALWAYS_INLINE constexpr T finite_angle(T y, T x) noexcept
 			{
-				using Bits			 = support::fp::FPBits<T>;
-				constexpr bool small = cpp::numeric_limits<T>::digits == 24;
-				const double a		 = static_cast<double>(Bits::abs_value(y));
-				const double b		 = static_cast<double>(Bits::abs_value(x));
-				const bool swap		 = a > b;
-				double num			 = swap ? b : a;
-				double den			 = swap ? a : b;
+				using Bits			  = support::fp::FPBits<T>;
+				constexpr bool single = cpp::numeric_limits<T>::digits == 24;
+				const double a		  = static_cast<double>(Bits::abs_value(y));
+				const double b		  = static_cast<double>(Bits::abs_value(x));
+				const bool swap		  = a > b;
+				double num			  = swap ? b : a;
+				double den			  = swap ? a : b;
 #if defined(CCMATH_HAS_SCALAR_SSE2)
 				if (!support::is_constant_evaluated())
 				{
@@ -142,7 +142,7 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 				const auto sx			 = static_cast<unsigned>(Bits(x).uintval() >> shift);
 				const auto & rot		 = ROTATE[(sy << 2) + (sx << 1) + static_cast<unsigned>(swap)];
 				double correction		 = 0;
-				if constexpr (!small)
+				if constexpr (!single)
 				{
 					if (CCM_UNLIKELY(!support::fenv::rounding_mode_is_round_to_nearest()))
 					{
@@ -150,7 +150,7 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 					}
 				}
 
-				return static_cast<T>(evaluate<small>(ratio, rot, correction));
+				return static_cast<T>(evaluate<single>(ratio, rot, correction));
 			}
 
 			template <typename T>
@@ -178,18 +178,18 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 		{
 			using Bits = support::fp::FPBits<T>;
 			const Bits bits(x);
-			constexpr bool small	 = cpp::numeric_limits<T>::digits == 24;
+			constexpr bool single	 = cpp::numeric_limits<T>::digits == 24;
 			constexpr unsigned shift = Bits::fraction_length + Bits::exponent_length;
 			if constexpr (cpp::numeric_limits<T>::digits <= 53)
 			{
 				// Exclude signaling NaNs before widening to double.
-				constexpr auto least = Bits(small ? T(0x1p-12) : T(0x1p-27)).uintval();
+				constexpr auto least = Bits(single ? T(0x1p-12) : T(0x1p-27)).uintval();
 				const auto m		 = bits.abs().uintval();
 				if (CCM_LIKELY(m - least <= Bits(T(7)).uintval() - least))
 				{
 					const auto key	  = static_cast<unsigned>(bits.uintval() >> shift) << 2;
 					const double sign = atan_detail::ROTATE[key].sign;
-					return static_cast<T>(atan_detail::evaluate<small>(static_cast<double>(Bits::abs_value(x)), atan_detail::Orientation(sign, 0)));
+					return static_cast<T>(atan_detail::evaluate<single>(static_cast<double>(Bits::abs_value(x)), atan_detail::Orientation(sign, 0)));
 				}
 			}
 
@@ -216,7 +216,7 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 
 				const auto key = static_cast<unsigned>(bits.uintval() >> shift) << 2;
 				const double a = static_cast<double>(Bits::abs_value(x));
-				return static_cast<T>(atan_detail::evaluate<small>(1 / a, atan_detail::ROTATE[key + 1]));
+				return static_cast<T>(atan_detail::evaluate<single>(1 / a, atan_detail::ROTATE[key + 1]));
 			}
 		}
 

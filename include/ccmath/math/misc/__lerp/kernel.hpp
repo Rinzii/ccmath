@@ -5,6 +5,7 @@
 #include "../../../__internal/cpp/limits.hpp"
 #include "../../../__internal/cpp/type_traits.hpp"
 #include "../../../__internal/predef/attributes/always_inline.hpp"
+#include "../../../__internal/support/fp/directional_rounding_utils.hpp"
 #include "../../../__internal/support/fp/fma.hpp"
 #include "../../../__internal/support/fp/range_result.hpp"
 #include "../../../__internal/support/is_constant_evaluated.hpp"
@@ -16,6 +17,23 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 
 	namespace gen
 	{
+		template <typename T>
+		[[nodiscard]] constexpr T lerp_half(T value) noexcept
+		{
+			using Bits = support::fp::FPBits<T>;
+			Bits bits{value};
+			const auto exponent = bits.get_biased_exponent();
+			if (exponent > 1)
+			{
+				bits.set_biased_exponent(static_cast<typename Bits::storage_type>(exponent - 1));
+				return bits.get_val();
+			}
+
+			const auto mantissa	 = bits.get_explicit_mantissa();
+			const auto truncated = Bits::create_value(bits.sign(), 0, mantissa >> 1);
+			return support::fp::round_significand<false, false>(truncated, (mantissa & 1U) != 0, false, false);
+		}
+
 		template <typename T>
 		[[nodiscard]] constexpr T lerp_overflow(T a, T b, T t) noexcept
 		{
@@ -165,7 +183,7 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 				}
 				else
 				{
-					const T anchor = scale ? from / 2 : from;
+					const T anchor = scale ? lerp_half(from) : from;
 					T delta{};
 					T residual{};
 					if (!crosses_zero && Bits{to}.abs().uintval() == Bits::max_normal().uintval())
@@ -179,7 +197,7 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 					}
 					else
 					{
-						support::two_sum(delta, residual, scale ? to / 2 : to, -anchor);
+						support::two_sum(delta, residual, scale ? lerp_half(to) : to, -anchor);
 					}
 
 					x = Fused(weight, delta, anchor);

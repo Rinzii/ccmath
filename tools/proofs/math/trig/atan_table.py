@@ -258,16 +258,16 @@ def bind(src):
         "ratio=num/den;",
         "rot=ROTATE[(sy<<2)+(sx<<1)+static_cast<unsigned>(swap)];",
         "correction=quotient_tail(num,den,ratio);",
-        "evaluate<small>(ratio,rot,correction)",
+        "evaluate<single>(ratio,rot,correction)",
     ], ordered=True)
     circuit.require("atan_impl", [
-        "least=Bits(small?T(0x1p-12):T(0x1p-27)).uintval();",
+        "least=Bits(single?T(0x1p-12):T(0x1p-27)).uintval();",
         "m=bits.abs().uintval();",
         "if(CCM_LIKELY(m-least<=Bits(T(7)).uintval()-least))",
         "sign=atan_detail::ROTATE[key].sign;",
-        "atan_detail::evaluate<small>(static_cast<double>(Bits::abs_value(x)),"
+        "atan_detail::evaluate<single>(static_cast<double>(Bits::abs_value(x)),"
         "atan_detail::Orientation(sign,0))",
-        "atan_detail::evaluate<small>(1/a,atan_detail::ROTATE[key+1])",
+        "atan_detail::evaluate<single>(1/a,atan_detail::ROTATE[key+1])",
     ], ordered=True)
     circuit.require("atan2_impl", [
         "limit=cpp::numeric_limits<T>::digits+2;",

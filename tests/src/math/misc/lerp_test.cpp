@@ -149,6 +149,14 @@ TEST(CcmathBasicTests, LerpWidelySeparatedEndpoints)
 	const int exceptions = ccm::test::CurrentFenvExceptions();
 	EXPECT_EQ(value, -0x1p+1022);
 	EXPECT_EQ(exceptions & FE_UNDERFLOW, 0);
+
+	ASSERT_TRUE(ccm::test::ClearFenvExceptions());
+	const double forward = ccm::lerp(-low, 0x1p+1023, 0.25);
+	const double reverse = ccm::lerp(0x1p+1023, -low, 0.25);
+	const int flags		 = ccm::test::CurrentFenvExceptions();
+	EXPECT_EQ(forward, 0x1p+1021);
+	EXPECT_EQ(reverse, 0x1.8p+1022);
+	EXPECT_EQ(flags & FE_UNDERFLOW, 0);
 }
 
 TEST(CcmathBasicTests, LerpOverflowBoundary)

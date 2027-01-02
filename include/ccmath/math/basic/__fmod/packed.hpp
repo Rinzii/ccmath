@@ -481,17 +481,17 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 				bool all_below;
 				if constexpr (sizeof(T) == 4)
 				{
-					const auto diff	 = _mm_sub_epi32(a, b);
-					const auto small = Nearest ? _mm_add_epi32(diff, _mm_set1_epi32((1 << 23) - 1)) : diff;
-					const auto ok	 = _mm_andnot_si128(outside, small);
-					all_below		 = (_mm_movemask_ps(_mm_castsi128_ps(ok)) == 15);
+					const auto diff		= _mm_sub_epi32(a, b);
+					const auto adjusted = Nearest ? _mm_add_epi32(diff, _mm_set1_epi32((1 << 23) - 1)) : diff;
+					const auto ok		= _mm_andnot_si128(outside, adjusted);
+					all_below			= (_mm_movemask_ps(_mm_castsi128_ps(ok)) == 15);
 				}
 				else
 				{
-					const auto diff	 = _mm_sub_epi64(a, b);
-					const auto small = Nearest ? _mm_add_epi64(diff, _mm_set1_epi64x((1LL << 52) - 1)) : diff;
-					const auto ok	 = _mm_andnot_si128(outside, small);
-					all_below		 = (_mm_movemask_pd(_mm_castsi128_pd(ok)) == 3);
+					const auto diff		= _mm_sub_epi64(a, b);
+					const auto adjusted = Nearest ? _mm_add_epi64(diff, _mm_set1_epi64x((1LL << 52) - 1)) : diff;
+					const auto ok		= _mm_andnot_si128(outside, adjusted);
+					all_below			= (_mm_movemask_pd(_mm_castsi128_pd(ok)) == 3);
 				}
 
 				if (!all_below)
@@ -548,9 +548,9 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 					_mm256_cmpgt_epi32(_mm256_add_epi32(b, _mm256_set1_epi32(INT32_MAX - 2 * unit + 1)), _mm256_set1_epi32(INT32_MIN + maximum - 2 * unit - 1));
 				if constexpr (sizeof(T) == 4)
 				{
-					const auto diff	 = _mm256_sub_epi32(a, b);
-					const auto small = Nearest ? _mm256_add_epi32(diff, _mm256_set1_epi32((1 << 23) - 1)) : diff;
-					const auto ok	 = _mm256_andnot_si256(outside, small);
+					const auto diff		= _mm256_sub_epi32(a, b);
+					const auto adjusted = Nearest ? _mm256_add_epi32(diff, _mm256_set1_epi32((1 << 23) - 1)) : diff;
+					const auto ok		= _mm256_andnot_si256(outside, adjusted);
 					if (_mm256_movemask_ps(_mm256_castsi256_ps(ok)) != 255)
 					{
 						break;
@@ -558,9 +558,9 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 				}
 				else
 				{
-					const auto diff	 = _mm256_sub_epi64(a, b);
-					const auto small = Nearest ? _mm256_add_epi64(diff, _mm256_set1_epi64x((1LL << 52) - 1)) : diff;
-					const auto ok	 = _mm256_andnot_si256(outside, small);
+					const auto diff		= _mm256_sub_epi64(a, b);
+					const auto adjusted = Nearest ? _mm256_add_epi64(diff, _mm256_set1_epi64x((1LL << 52) - 1)) : diff;
+					const auto ok		= _mm256_andnot_si256(outside, adjusted);
 					if (_mm256_movemask_pd(_mm256_castsi256_pd(ok)) != 15)
 					{
 						break;

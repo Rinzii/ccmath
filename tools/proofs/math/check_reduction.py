@@ -865,13 +865,13 @@ def bypass_reduction(source):
         source.require(prefix, [
             f"{x}_cmpgt_epi32({x}_add_epi32(b,{x}_set1_epi32(INT32_MAX-2*unit+1)),"
             f"{x}_set1_epi32(INT32_MIN+maximum-2*unit-1))",
-            f"{x}_andnot_si{width}(outside,small)",
+            f"{x}_andnot_si{width}(outside,adjusted)",
         ])
 
         for f, lane, suffix, one in ((23,32,"32","1"), (52,64,"64x","1LL")):
             source.require(prefix, [
                 f"const auto diff={x}_sub_epi{lane}(a,b);"
-                f"const auto small=Nearest?{x}_add_epi{lane}(diff,{x}_set1_epi{suffix}(({one}<<{f})-1)):diff;",
+                f"const auto adjusted=Nearest?{x}_add_epi{lane}(diff,{x}_set1_epi{suffix}(({one}<<{f})-1)):diff;",
             ])
 
     for fp, one in (("ps","1.f"), ("pd","1.")):

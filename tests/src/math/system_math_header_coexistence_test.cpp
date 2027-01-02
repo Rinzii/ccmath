@@ -26,7 +26,15 @@
 // clang-format off
 #include <cmath>
 
+#if defined(_WIN32)
+	#ifndef NOMINMAX
+		#define NOMINMAX
+	#endif
+	#include <windows.h>
+#endif
+
 #include <ccmath/ccmath.hpp>
+#include <ccmath/ext/batch.hpp>
 // clang-format on
 
 #include <gtest/gtest.h>

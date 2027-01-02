@@ -256,11 +256,11 @@ CCM_BEGIN_INTERNAL_NAMESPACE
 		{
 			if constexpr (cpp::numeric_limits<T>::digits == 53)
 			{
-				const double r2	   = r * r;
-				const double r4	   = r2 * r2;
-				const double small = r + r2 * (0.5 + r * (1.0 / 6));
-				const double high  = (1.0 / 24 + r * (1.0 / 120)) + r2 * (1.0 / 720 + r * (1.0 / 5040));
-				return small + r4 * high;
+				const double r2			 = r * r;
+				const double r4			 = r2 * r2;
+				const double lower_terms = r + r2 * (0.5 + r * (1.0 / 6));
+				const double high		 = (1.0 / 24 + r * (1.0 / 120)) + r2 * (1.0 / 720 + r * (1.0 / 5040));
+				return lower_terms + r4 * high;
 			}
 			else
 			{

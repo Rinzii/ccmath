@@ -629,8 +629,8 @@ def bind(src):
         "const T h=head(a),l=a-h;return ((h*h-square)+T(2)*h*l)+l*l;",
     ])
     circuit.require("exp_tail", [
-        "r2=r*r;const double r4=r2*r2;const double small=r+r2*(0.5+r*(1.0/6));",
-        "high=(1.0/24+r*(1.0/120))+r2*(1.0/720+r*(1.0/5040));return small+r4*high;",
+        "r2=r*r;const double r4=r2*r2;const double lower_terms=r+r2*(0.5+r*(1.0/6));",
+        "high=(1.0/24+r*(1.0/120))+r2*(1.0/720+r*(1.0/5040));return lower_terms+r4*high;",
         "n=WidePolynomials<T>::exp_degree;const auto &terms=WIDE_POLY<T>.exponential;",
         "T v=terms[n];for(unsigned j=n;j>2;--j)v=terms[j-1]+r*v;return r+r*r*v;",
     ])
@@ -655,8 +655,12 @@ def bind(src):
         "constexpr T correction=static_cast<T>(TWO_OVER_ROOT_PI_MINUS_ONE);",
         "return scaled(support::fp::generic_fma(y,correction,y),scale);",
     ])
-    Circuit(src, "CCM_CONFIG_HAS_FENV", "CCMATH_HAS_FENV_EXCEPTIONS").require("tiny", [
-        "return scaled(y+y*T(TWO_OVER_ROOT_PI_MINUS_ONE),scale);",
+    fenv = Circuit(src, "CCM_CONFIG_HAS_FENV", "CCMATH_HAS_FENV_EXCEPTIONS")
+    fenv.require("tiny", [
+        "if constexpr(support::fp::deterministic_math && cpp::is_same_v<T,double>){"
+        "constexpr double correction=static_cast<double>(TWO_OVER_ROOT_PI_MINUS_ONE);"
+        "return scaled(y+y*correction,scale);"
+        "}else return scaled(y+y*static_cast<T>(TWO_OVER_ROOT_PI_MINUS_ONE),scale);",
     ])
     circuit.require("evaluate", [
         "if(CCM_LIKELY(exponent>=-d-2&&exponent<2)){if(exponent < -1)return central<Complement>(x);"
@@ -681,10 +685,15 @@ def bind(src):
         ("h*u", "h*v"),
         ("scaled_tail(E(1)/square)", "scaled_tail(E(2)/square)"),
         ("k+31", "k+32"),
+        ("support::fp::generic_fma(y,correction,y)", "y"),
         ("a>=T(underflow)", "a>T(underflow)"),
         ("d==64?7:10", "d==64?7:11"),
     ):
         circuit.reject(before, after)
+
+    fenv.reject("cpp::is_same_v<T,double>", "cpp::is_same_v<T,float>")
+    fenv.reject("y+y*correction", "y-y*correction")
+    fenv.reject("y+y*static_cast<T>(TWO_OVER_ROOT_PI_MINUS_ONE)", "y")
 
 
 def main():
